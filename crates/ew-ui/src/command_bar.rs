@@ -617,6 +617,7 @@ fn group_menu(ui: &mut Ui, g: &GroupModel, events: &mut Vec<Event>) {
                     enabled: b.enabled,
                     reason: b.reason.clone(),
                     checked: b.checked,
+                    icon: (!b.icon.is_empty()).then_some(b.icon),
                     topic: b.topic,
                     params: Value::Null,
                 }));

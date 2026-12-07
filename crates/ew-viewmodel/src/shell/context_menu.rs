@@ -523,14 +523,26 @@ impl ShellModel {
                 let label = strings::format(key!("canvas-cell-replace"), &[&position]);
                 out.extend(self.aimed("fluid.cell_fill", fill(true), label));
                 let label = strings::format(key!("canvas-cell-empty"), &[&position]);
-                out.extend(self.aimed("command.run", occupancy(json!("empty")), label));
+                out.extend(
+                    self.aimed("command.run", occupancy(json!("empty")), label)
+                        .map(|mut i| {
+                            i.icon = Some("x");
+                            i
+                        }),
+                );
                 if blank {
                     return;
                 }
             }
         }
         let label = strings::format(key!("canvas-cell-blank"), &[&position]);
-        out.extend(self.aimed("command.run", occupancy(json!({ "blank": {} })), label));
+        out.extend(
+            self.aimed("command.run", occupancy(json!({ "blank": {} })), label)
+                .map(|mut i| {
+                    i.icon = Some("circle-x");
+                    i
+                }),
+        );
     }
 
     /// A device's PLC entries, on its symbol on any page and on its rows in the Devices and Bus
@@ -1234,7 +1246,10 @@ impl ShellModel {
             .to_owned();
             let params = json!({ "cmd": "plc.unlock", "params": {
                 "config_project": cfg.to_string(), "group": group } });
-            out.extend(self.aimed("command.run", params, label));
+            out.extend(self.aimed("command.run", params, label).map(|mut i| {
+                i.icon = Some("lock");
+                i
+            }));
         }
         let label = strings::text(key!("action-plc-instrument-list")).to_owned();
         out.extend(self.aimed("plc.instrument_list", json!({ "config": cfg.to_string() }), label));
@@ -1326,11 +1341,17 @@ impl ShellModel {
         // An empty position is blanked from the module too.
         let blank = |out: &mut Vec<ActionItem>, module: Uuid, position: u32| {
             let label = strings::format(key!("canvas-valve-blank"), &[&position.to_string()]);
-            out.extend(self.aimed(
-                "command.run",
-                occupancy(module, position, &json!({ "blank": {} })),
-                label,
-            ));
+            out.extend(
+                self.aimed(
+                    "command.run",
+                    occupancy(module, position, &json!({ "blank": {} })),
+                    label,
+                )
+                .map(|mut i| {
+                    i.icon = Some("circle-x");
+                    i
+                }),
+            );
         };
         for (position, holds) in menu.positions.iter().filter(|_| positions) {
             if *holds != "valve" {
@@ -1346,10 +1367,10 @@ impl ShellModel {
             } else {
                 let spare = json!({ "valve": { "state": "spare" } });
                 let used = json!({ "valve": { "state": "used" } });
-                let (word, change) = if state == "spare" {
-                    (key!("canvas-valve-used"), used)
+                let (word, change, icon) = if state == "spare" {
+                    (key!("canvas-valve-used"), used, "circle-check")
                 } else {
-                    (key!("canvas-valve-spare"), spare)
+                    (key!("canvas-valve-spare"), spare, "circle-dot")
                 };
                 let mut run = occupancy(*module, *position, &change);
                 // A valve set spare has its open working ports plugged in the same step, so it asks for nothing (the
@@ -1364,18 +1385,36 @@ impl ShellModel {
                         .collect();
                     run = json!({ "cmd": "check.fix_all", "params": { "fixes": fixes } });
                 }
-                out.extend(self.aimed("command.run", run, strings::text(word).to_owned()));
+                out.extend(
+                    self.aimed("command.run", run, strings::text(word).to_owned())
+                        .map(|mut i| {
+                            i.icon = Some(icon);
+                            i
+                        }),
+                );
                 let label = strings::format(key!("canvas-valve-blank"), &[&position.to_string()]);
-                out.extend(self.aimed(
-                    "command.run",
-                    occupancy(*module, *position, &json!({ "blank": {} })),
-                    label,
-                ));
+                out.extend(
+                    self.aimed(
+                        "command.run",
+                        occupancy(*module, *position, &json!({ "blank": {} })),
+                        label,
+                    )
+                    .map(|mut i| {
+                        i.icon = Some("circle-x");
+                        i
+                    }),
+                );
             }
         }
         for (function, idx, designation) in &menu.open_ports {
             let label = strings::format(key!("canvas-port-plug"), &[designation]);
-            out.extend(self.aimed("command.run", super::fluid::plug_fix(*function, *idx), label));
+            out.extend(
+                self.aimed("command.run", super::fluid::plug_fix(*function, *idx), label)
+                    .map(|mut i| {
+                        i.icon = Some("plug");
+                        i
+                    }),
+            );
         }
     }
 

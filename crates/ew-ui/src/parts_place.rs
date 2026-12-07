@@ -63,6 +63,7 @@ pub(crate) const WIDE: f32 = 2200.0;
 #[derive(Default)]
 pub(crate) struct PlaceView {
     scroll_to: Option<Group>,
+    anchored_group: Option<Group>,
     /// The open part the view last showed, so that a part opened at a group scrolls there once.
     seen: Option<(Uuid, u64, Option<Group>)>,
 }
@@ -365,6 +366,7 @@ impl PlaceView {
         if anew {
             self.seen = Some(key);
             self.scroll_to = open.group;
+            self.anchored_group = open.group;
         }
         let width = ui
             .available_width()
@@ -402,6 +404,7 @@ impl PlaceView {
                             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &spoken));
                             if r.clicked() {
                                 self.scroll_to = Some(*g);
+                                self.anchored_group = Some(*g);
                             }
                         }
                         // The groups a part of its kind may have and does not show yet (network ports, a PLC section).
@@ -432,78 +435,110 @@ impl PlaceView {
                 crate::parts_sheet::forget_focus(ui.ctx());
                 let sent = events.len();
                 // Each opening has a scroll of its own: a part opened anew starts at its top.
-                ScrollArea::vertical()
+                let min_pad = 2.0 * t.size_row;
+                let gutter = ui.spacing().scroll.bar_width + t.space_2;
+                let shown = ScrollArea::vertical()
                     .id_salt(("parts-sheet", open.opened))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.vertical(|ui| {
-                            heading(ui, shell, place, open, events);
-                            let body = |ui: &mut Ui, groups: &[Group], events: &mut Vec<Event>| {
-                                // Each group wraps its texts at the card's width, even where a row of a group above
-                                // ran wider (a helper text ran past the card's edge, cut); its buttons keep their own
-                                // width, as in one column.
-                                let width = ui.available_width();
-                                for g in groups {
-                                    let r = ui
-                                        .vertical(|ui| {
-                                            ui.set_max_width(width);
-                                            group_body(ui, open, *g, anew, events);
-                                        })
-                                        .response;
-                                    if scroll_to == Some(*g) {
-                                        r.scroll_to_me(Some(egui::Align::TOP));
+                        egui::Frame::new()
+                            .inner_margin(egui::Margin {
+                                right: crate::theme::margin_px(gutter),
+                                ..egui::Margin::ZERO
+                            })
+                            .show(ui, |ui| {
+                                ui.vertical(|ui| {
+                                    heading(ui, shell, place, open, events);
+                                    let mut anchored_top = None;
+                                    let body =
+                                        |ui: &mut Ui,
+                                         groups: &[Group],
+                                         anchored_top: &mut Option<f32>,
+                                         events: &mut Vec<Event>| {
+                                            // Each group wraps its texts at the card's width, even where a row of a group above
+                                            // ran wider (a helper text ran past the card's edge, cut); its buttons keep their own
+                                            // width, as in one column.
+                                            let width = ui.available_width();
+                                            for g in groups {
+                                                let r = ui
+                                                    .vertical(|ui| {
+                                                        ui.set_max_width(width);
+                                                        group_body(ui, open, *g, anew, events);
+                                                    })
+                                                    .response;
+                                                if self.anchored_group == Some(*g) {
+                                                    *anchored_top = Some(r.rect.top());
+                                                }
+                                                if scroll_to == Some(*g) {
+                                                    r.scroll_to_me(Some(egui::Align::TOP));
+                                                }
+                                                // The group is a region named by its heading, as wide as the room it was given.
+                                                let room = egui::Rect::from_min_max(
+                                                    r.rect.min,
+                                                    pos2(r.rect.left() + width, r.rect.bottom()),
+                                                );
+                                                let name = strings::text(strings::Key::run_time(g.word()));
+                                                ui.interact(
+                                                    room,
+                                                    ui.scope_id().with(("parts-group", g.name())),
+                                                    Sense::hover(),
+                                                )
+                                                .widget_info(|| {
+                                                    egui::WidgetInfo::labeled(egui::Role::Group, true, name)
+                                                });
+                                            }
+                                        };
+                                    // In two columns the groups between two that span both stand side by side, the first
+                                    // half on the left; a group of its own spans both.
+                                    let mut rest = &groups[..];
+                                    while !rest.is_empty() {
+                                        let side = if two {
+                                            rest.iter().take_while(|g| !spans_both_columns(open, **g)).count()
+                                        } else {
+                                            rest.len()
+                                        };
+                                        let (run, after) = rest.split_at(side.max(1));
+                                        if two && run.len() > 1 {
+                                            let half = run.len().div_ceil(2);
+                                            ui.columns(2, |cols| {
+                                                body(&mut cols[0], &run[..half], &mut anchored_top, events);
+                                                body(&mut cols[1], &run[half..], &mut anchored_top, events);
+                                            });
+                                        } else {
+                                            body(ui, run, &mut anchored_top, events);
+                                        }
+                                        rest = after;
                                     }
-                                    // The group is a region named by its heading, as wide as the room it was given.
-                                    let room = egui::Rect::from_min_max(
-                                        r.rect.min,
-                                        pos2(r.rect.left() + width, r.rect.bottom()),
-                                    );
-                                    let name = strings::text(strings::Key::run_time(g.word()));
-                                    ui.interact(
-                                        room,
-                                        ui.scope_id().with(("parts-group", g.name())),
-                                        Sense::hover(),
-                                    )
-                                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, name));
-                                }
-                            };
-                            // In two columns the groups between two that span both stand side by side, the first
-                            // half on the left; a group of its own spans both.
-                            let mut rest = &groups[..];
-                            while !rest.is_empty() {
-                                let side = if two {
-                                    rest.iter().take_while(|g| !spans_both_columns(open, **g)).count()
-                                } else {
-                                    rest.len()
-                                };
-                                let (run, after) = rest.split_at(side.max(1));
-                                if two && run.len() > 1 {
-                                    let half = run.len().div_ceil(2);
-                                    ui.columns(2, |cols| {
-                                        body(&mut cols[0], &run[..half], events);
-                                        body(&mut cols[1], &run[half..], events);
+                                    // The foot keeps its line, empty or not, so that a message moves no field.
+                                    ui.add_space(t.space_3);
+                                    let foot =
+                                        open.foot_message()
+                                            .map(|m| ew_viewmodel::shell::parts_place::Says {
+                                                kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
+                                                line: m.clone(),
+                                                whole: m,
+                                            });
+                                    crate::parts_sheet::message_line(ui, foot.as_ref());
+                                    // Breathing room past the foot message, or runway so a late Contents link can align to the top.
+                                    let pad = anchored_top.map_or(min_pad, |top| {
+                                        (ui.clip_rect().height() - (ui.cursor().top() - top)).max(min_pad)
                                     });
-                                } else {
-                                    body(ui, run, events);
-                                }
-                                rest = after;
-                            }
-                            // The foot keeps its line, empty or not, so that a message moves no field.
-                            ui.add_space(t.space_3);
-                            let foot = open
-                                .foot_message()
-                                .map(|m| ew_viewmodel::shell::parts_place::Says {
-                                    kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
-                                    line: m.clone(),
-                                    whole: m,
-                                });
-                            crate::parts_sheet::message_line(ui, foot.as_ref());
-                            // Breathing room past the foot message so the bottom of the sheet is not flush against
-                            // the scroll edge.
-                            ui.add_space(2.0 * t.size_row);
-                            keep_in_place(ui, sent, events);
-                        })
+                                    ui.add_space(pad);
+                                    keep_in_place(ui, sent, events);
+                                    pad
+                                })
+                                .inner
+                            })
+                            .inner
                     });
+                let pad = shown.inner;
+                if scroll_to.is_none()
+                    && pad > min_pad
+                    && shown.state.clamped_offset().y + shown.inner_rect.height()
+                        <= shown.content_size.y - (pad - min_pad)
+                {
+                    self.anchored_group = None;
+                }
             });
         });
     }

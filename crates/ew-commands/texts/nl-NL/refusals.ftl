@@ -864,7 +864,7 @@ refusal-page-reorder-unchanged = de pagina's staan al in deze volgorde
 refusal-library-embed-held = het project bevat { $p0 } al; neem een andere versie ervan met bijwerken vanuit de bibliotheek
 refusal-library-update-cp-twice = twee bijgewerkte kopieën koppelen aansluitpunt { $p0 } van functie { $p1 } verschillend ({ $p2 } en { $p3 })
 refusal-library-update-blocked = de bijwerking neemt pennen weg waarop iets is aangesloten; houd die pennen in het artikel, of verwijder eerst wat erop is aangesloten: { $p0 }
-refusal-library-update-missing = de nieuwe versies noemen items die het project niet bevat; geef ze in `embed`: { $p0 }
+refusal-library-update-missing = de nieuwe versies noemen items die het project niet bevat; neem ze op in de bijwerking: { $p0 }
 refusal-library-update-overrides = de koppeling verplaatst twee aansluitpuntaanpassingen van functie { $p0 } naar aansluitpunt { $p1 }; wijzig eerst de aanpassingen
 refusal-library-copy-id = de kopie-ID is { $p0 }, niet de kopie-identiteit { $p1 } = v5(NS_LIBCOPY, library_id ‖ item_id)
 refusal-library-copy-hash = { $p0 } is niet de hash van de velden van het item (EW-CORE-014); de kopie klopt niet met de hash die ze opgeeft

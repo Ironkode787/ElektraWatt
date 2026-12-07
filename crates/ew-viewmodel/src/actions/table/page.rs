@@ -179,26 +179,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Move the legend to its own page: an older legend box becomes its layout's legend page (doc 12 §5.4); in Page ▸
     // Order and the legend's context menu, no button.
-    act(
-        "report_block.legend_to_page",
-        Command,
-        Menu::Page,
-        &[],
-        legend_movable,
-        grp(Group::Order),
-        |s, _| s.act_report_block_legend_to_page(),
+    with_icon(
+        "file-arrow-right",
+        act(
+            "report_block.legend_to_page",
+            Command,
+            Menu::Page,
+            &[],
+            legend_movable,
+            grp(Group::Order),
+            |s, _| s.act_report_block_legend_to_page(),
+        ),
     ),
     // Fit the layout to the sheet: the layout page takes the whole sheet at the fitting scale, centred, as a new view
     // does (doc 12 §5.1), once its legend box has gone to its own page; in Page ▸ Order, the page's context menu and
     // Enclosure's split on the Draw tab's layout group.
-    act(
-        "layout.fit_sheet",
-        Command,
-        Menu::Page,
-        &[],
-        sheet_fittable,
-        grp(Group::Order),
-        |s, _| s.act_layout_fit_sheet(),
+    with_icon(
+        "maximize",
+        act(
+            "layout.fit_sheet",
+            Command,
+            Menu::Page,
+            &[],
+            sheet_fittable,
+            grp(Group::Order),
+            |s, _| s.act_layout_fit_sheet(),
+        ),
     ),
     // Page, New section…
     with_params(

@@ -76,14 +76,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Edit.
     keeps_banner(with_params(
         "steps?:uint",
-        in_canvas(act(
-            "terminals.spacing",
-            Command,
-            Menu::Edit,
-            &[],
-            terminal_row,
-            slot(Menu::Edit),
-            |s, p| s.act_terminals_spacing(p),
+        in_canvas(with_icon(
+            "arrows-sort",
+            act(
+                "terminals.spacing",
+                Command,
+                Menu::Edit,
+                &[],
+                terminal_row,
+                slot(Menu::Edit),
+                |s, p| s.act_terminals_spacing(p),
+            ),
         )),
     )),
     keeps_banner(with_params(
@@ -117,16 +120,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     with_params(
         "kind?:enum(@STRUCTURE_KINDS), designation?:text, parent?:text, description?:text",
-        with_aliases(
-            &[("parent", ParamForm::Whole)],
-            act(
-                "structure.new",
-                Command,
-                Menu::Project,
-                &[],
-                writable,
-                grp(Group::Project),
-                |s, p| s.act_structure_new(p),
+        with_icon(
+            "folder-plus",
+            with_aliases(
+                &[("parent", ParamForm::Whole)],
+                act(
+                    "structure.new",
+                    Command,
+                    Menu::Project,
+                    &[],
+                    writable,
+                    grp(Group::Project),
+                    |s, p| s.act_structure_new(p),
+                ),
             ),
         ),
     ),
@@ -144,62 +150,77 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     with_params(
         "target_kind:text, target_id?:text, target_ids?:text, aspect:text, node?:text",
-        hidden(act(
-            "structure.assign",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_structure_assign(p),
+        hidden(with_icon(
+            "link",
+            act(
+                "structure.assign",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_structure_assign(p),
+            ),
         )),
     ),
     with_params(
         "node:text, parent?:text, order?:uint",
-        hidden(act(
-            "structure.move_node",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_structure_move_node(p),
+        hidden(with_icon(
+            "arrows-sort",
+            act(
+                "structure.move_node",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_structure_move_node(p),
+            ),
         )),
     ),
     with_params(
         "from:text, into?:text",
-        hidden(act(
-            "structure.merge",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_structure_merge(p),
+        hidden(with_icon(
+            "versions",
+            act(
+                "structure.merge",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_structure_merge(p),
+            ),
         )),
     ),
     with_params(
         "node:text, resolution?:text, target?:text, delete_children?:bool",
-        hidden(act(
-            "structure.delete",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_structure_delete(p),
+        hidden(with_icon(
+            "trash",
+            act(
+                "structure.delete",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_structure_delete(p),
+            ),
         )),
     ),
     with_params(
         "space:text, location?:text",
-        hidden(act(
-            "structure.move_layout",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_structure_move_layout(p),
+        hidden(with_icon(
+            "layout-board",
+            act(
+                "structure.move_layout",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_structure_move_layout(p),
+            ),
         )),
     ),
     with_params(
@@ -219,23 +240,26 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     keeps_banner(with_params(
         "symbol?:text, part?:text, function?:ref, device?:ref, port?:text, template?:uint, letter?:text, strip?:text, terminal_designation?:text, designation?:text, count?:uint",
-        hidden(in_canvas(with_aliases(
-            &[
-                ("symbol", ParamForm::Whole),
-                ("part", ParamForm::Whole),
-                ("strip", ParamForm::Whole),
-            ],
-            enabled_when_named(
-                &["port"],
-                port_named,
-                act(
-                    "place.pick",
-                    Command,
-                    Menu::Draw,
-                    &[],
-                    editable_page,
-                    None,
-                    |s, p| s.act_place_pick(p),
+        hidden(in_canvas(with_icon(
+            "circuit-switch-open",
+            with_aliases(
+                &[
+                    ("symbol", ParamForm::Whole),
+                    ("part", ParamForm::Whole),
+                    ("strip", ParamForm::Whole),
+                ],
+                enabled_when_named(
+                    &["port"],
+                    port_named,
+                    act(
+                        "place.pick",
+                        Command,
+                        Menu::Draw,
+                        &[],
+                        editable_page,
+                        None,
+                        |s, p| s.act_place_pick(p),
+                    ),
                 ),
             ),
         ))),
@@ -327,14 +351,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ))),
     // J opens the Place tool's Join chooser (doc 16a §6.22) while the armed symbol can be an
     // auxiliary function; the chooser's own keys are its actions.
-    keeps_banner(hidden(in_canvas(act(
-        "place.join",
-        Command,
-        Menu::Draw,
-        &["J"],
-        place_joinable,
-        None,
-        |s, _| s.act_place_join(),
+    keeps_banner(hidden(in_canvas(with_icon(
+        "link",
+        act(
+            "place.join",
+            Command,
+            Menu::Draw,
+            &["J"],
+            place_joinable,
+            None,
+            |s, _| s.act_place_join(),
+        ),
     )))),
     keeps_banner(with_params(
         "step?:int, to?:enum(first|last)",
@@ -385,14 +412,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_tool_key(crate::tools::ToolKey::RotateCw),
         ),
     ))),
-    keeps_banner(in_canvas(act(
-        "tool.rotate_ccw",
-        Command,
-        Menu::Draw,
-        &["Shift+R"],
-        editable_page,
-        grp(Group::Arrange),
-        |s, _| s.act_tool_key(crate::tools::ToolKey::RotateCcw),
+    keeps_banner(in_canvas(with_icon(
+        "rotate-clockwise",
+        act(
+            "tool.rotate_ccw",
+            Command,
+            Menu::Draw,
+            &["Shift+R"],
+            editable_page,
+            grp(Group::Arrange),
+            |s, _| s.act_tool_key(crate::tools::ToolKey::RotateCcw),
+        ),
     ))),
     keeps_banner(in_canvas(placed(
         place(Group::Arrange, 2, CommandSize::Small, Some(key!("bar-mirror"))),
@@ -407,41 +437,53 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_tool_key(crate::tools::ToolKey::MirrorX),
         ),
     ))),
-    keeps_banner(in_canvas(act(
-        "tool.mirror_y",
-        Command,
-        Menu::Draw,
-        &["Y"],
-        editable_page,
-        grp(Group::Arrange),
-        |s, _| s.act_tool_key(crate::tools::ToolKey::MirrorY),
+    keeps_banner(in_canvas(with_icon(
+        "flip-vertical",
+        act(
+            "tool.mirror_y",
+            Command,
+            Menu::Draw,
+            &["Y"],
+            editable_page,
+            grp(Group::Arrange),
+            |s, _| s.act_tool_key(crate::tools::ToolKey::MirrorY),
+        ),
     ))),
-    keeps_banner(in_canvas(act(
-        "tool.next_variant",
-        Command,
-        Menu::Draw,
-        &["V"],
-        editable_page,
-        grp(Group::Arrange),
-        |s, _| s.act_tool_key(crate::tools::ToolKey::NextVariant),
+    keeps_banner(in_canvas(with_icon(
+        "versions",
+        act(
+            "tool.next_variant",
+            Command,
+            Menu::Draw,
+            &["V"],
+            editable_page,
+            grp(Group::Arrange),
+            |s, _| s.act_tool_key(crate::tools::ToolKey::NextVariant),
+        ),
     ))),
-    keeps_banner(in_canvas(act(
-        "tool.next_rep_type",
-        View,
-        Menu::Draw,
-        &["Shift+V"],
-        editable_page,
-        grp(Group::Arrange),
-        |s, _| s.act_tool_key(crate::tools::ToolKey::NextRepType),
+    keeps_banner(in_canvas(with_icon(
+        "versions",
+        act(
+            "tool.next_rep_type",
+            View,
+            Menu::Draw,
+            &["Shift+V"],
+            editable_page,
+            grp(Group::Arrange),
+            |s, _| s.act_tool_key(crate::tools::ToolKey::NextRepType),
+        ),
     ))),
-    keeps_banner(in_canvas(act(
-        "tool.move",
-        Command,
-        Menu::Draw,
-        &["M"],
-        editable_page,
-        grp(Group::Arrange),
-        |s, _| s.act_tool_move(),
+    keeps_banner(in_canvas(with_icon(
+        "arrows-sort",
+        act(
+            "tool.move",
+            Command,
+            Menu::Draw,
+            &["M"],
+            editable_page,
+            grp(Group::Arrange),
+            |s, _| s.act_tool_move(),
+        ),
     ))),
     keeps_banner(in_canvas(with_icon(
         "trash",
@@ -500,14 +542,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // representation, doc 06 §6).
     reads_clipboard(with_params(
         "text?:text",
-        in_canvas(act(
-            "edit.paste_in_place",
-            Command,
-            Menu::Edit,
-            &[],
-            paste_page,
-            slot(Menu::Edit),
-            |s, p| s.act_paste_in_place(p),
+        in_canvas(with_icon(
+            "clipboard-list",
+            act(
+                "edit.paste_in_place",
+                Command,
+                Menu::Edit,
+                &[],
+                paste_page,
+                slot(Menu::Edit),
+                |s, p| s.act_paste_in_place(p),
+            ),
         )),
     )),
     // Move to page…: the selected symbols onto another schematic page, a wire to what stays behind kept as a pair of
@@ -771,128 +816,164 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_layout_nudge(p),
         ))),
     ),
-    hidden(in_canvas(act(
-        "layout.rotate",
-        Command,
-        Menu::Edit,
-        &[],
-        panel_page,
-        None,
-        |s, _| s.act_layout_turn(crate::tools::ToolKey::RotateCw),
+    hidden(in_canvas(with_icon(
+        "rotate-clockwise",
+        act(
+            "layout.rotate",
+            Command,
+            Menu::Edit,
+            &[],
+            panel_page,
+            None,
+            |s, _| s.act_layout_turn(crate::tools::ToolKey::RotateCw),
+        ),
     ))),
-    hidden(in_canvas(act(
-        "layout.flip",
-        Command,
-        Menu::Edit,
-        &[],
-        panel_page,
-        None,
-        |s, _| s.act_layout_turn(crate::tools::ToolKey::MirrorX),
+    hidden(in_canvas(with_icon(
+        "flip-vertical",
+        act(
+            "layout.flip",
+            Command,
+            Menu::Edit,
+            &[],
+            panel_page,
+            None,
+            |s, _| s.act_layout_turn(crate::tools::ToolKey::MirrorX),
+        ),
     ))),
-    hidden(in_canvas(act(
-        "layout.lock_selection",
-        Command,
-        Menu::Edit,
-        &[],
-        panel_selection,
-        None,
-        |s, _| s.act_layout_lock(true),
+    hidden(in_canvas(with_icon(
+        "lock",
+        act(
+            "layout.lock_selection",
+            Command,
+            Menu::Edit,
+            &[],
+            panel_selection,
+            None,
+            |s, _| s.act_layout_lock(true),
+        ),
     ))),
-    hidden(in_canvas(act(
-        "layout.unlock_selection",
-        Command,
-        Menu::Edit,
-        &[],
-        panel_selection,
-        None,
-        |s, _| s.act_layout_lock(false),
+    hidden(in_canvas(with_icon(
+        "lock",
+        act(
+            "layout.unlock_selection",
+            Command,
+            Menu::Edit,
+            &[],
+            panel_selection,
+            None,
+            |s, _| s.act_layout_lock(false),
+        ),
     ))),
     // Hide text in the canvas context menu over a text of the one selected symbol (doc 06 §2.5).
     with_params(
         "slot:uint",
-        hidden(in_canvas(act(
-            "rep.hide_text",
-            Command,
-            Menu::Edit,
-            &[],
-            one_rep_selected,
-            None,
-            |s, p| s.act_rep_hide_text(p),
+        hidden(in_canvas(with_icon(
+            "eye",
+            act(
+                "rep.hide_text",
+                Command,
+                Menu::Edit,
+                &[],
+                one_rep_selected,
+                None,
+                |s, p| s.act_rep_hide_text(p),
+            ),
         ))),
     ),
     // Put the text back in the canvas context menu over a text, and over a symbol whose texts were moved or turned.
-    hidden(in_canvas(act(
-        "rep.reset_texts",
-        Command,
-        Menu::Edit,
-        &[],
-        texts_moved,
-        None,
-        |s, _| s.act_rep_reset_texts(),
+    hidden(in_canvas(with_icon(
+        "restore",
+        act(
+            "rep.reset_texts",
+            Command,
+            Menu::Edit,
+            &[],
+            texts_moved,
+            None,
+            |s, _| s.act_rep_reset_texts(),
+        ),
     ))),
     // Keep in place in the canvas context menu over a symbol (doc 06a §2.4): checked while every selected symbol is
     // kept; it keeps them, or lets them go when all are kept.
-    hidden(in_canvas(act(
-        "rep.keep_in_place",
-        Command,
-        Menu::Edit,
-        &[],
-        reps_selected,
-        None,
-        |s, _| s.act_rep_keep_in_place(),
+    hidden(in_canvas(with_icon(
+        "pin",
+        act(
+            "rep.keep_in_place",
+            Command,
+            Menu::Edit,
+            &[],
+            reps_selected,
+            None,
+            |s, _| s.act_rep_keep_in_place(),
+        ),
     ))),
     // Texts bound to a part (doc 06 §3.8), in the canvas context menu over one symbol: its device's function text over
     // its path, and a terminal's strip named once on the page.
-    hidden(in_canvas(act(
-        "text.function_over_path",
-        Command,
-        Menu::Edit,
-        &[],
-        one_device_symbol,
-        None,
-        |s, _| s.act_text_function_over_path(),
+    hidden(in_canvas(with_icon(
+        "typography",
+        act(
+            "text.function_over_path",
+            Command,
+            Menu::Edit,
+            &[],
+            one_device_symbol,
+            None,
+            |s, _| s.act_text_function_over_path(),
+        ),
     ))),
-    hidden(in_canvas(act(
-        "text.strip_name",
-        Command,
-        Menu::Edit,
-        &[],
-        one_terminal_symbol,
-        None,
-        |s, _| s.act_text_strip_name(),
+    hidden(in_canvas(with_icon(
+        "tag",
+        act(
+            "text.strip_name",
+            Command,
+            Menu::Edit,
+            &[],
+            one_terminal_symbol,
+            None,
+            |s, _| s.act_text_strip_name(),
+        ),
     ))),
     // Reset label position in the canvas context menu over a placement whose label was dragged.
-    hidden(in_canvas(act(
-        "layout.reset_label",
-        Command,
-        Menu::Edit,
-        &[],
-        label_moved,
-        None,
-        |s, _| s.act_layout_reset_label(),
+    hidden(in_canvas(with_icon(
+        "restore",
+        act(
+            "layout.reset_label",
+            Command,
+            Menu::Edit,
+            &[],
+            label_moved,
+            None,
+            |s, _| s.act_layout_reset_label(),
+        ),
     ))),
     // Labels: Tags, Item numbers or Both in the canvas context menu over an empty spot of a panel page.
     with_params(
         "show:enum(tags|item_numbers|both|tags_or_numbers)",
-        hidden(in_canvas(act(
-            "layout.labels",
-            Command,
-            Menu::Edit,
-            &[],
-            panel_view,
-            None,
-            |s, p| s.act_layout_labels(p),
+        hidden(in_canvas(with_icon(
+            "tag",
+            act(
+                "layout.labels",
+                Command,
+                Menu::Edit,
+                &[],
+                panel_view,
+                None,
+                |s, p| s.act_layout_labels(p),
+            ),
         ))),
     ),
     // Reset label positions in the canvas context menu over an empty spot of a panel page whose labels were dragged.
-    hidden(in_canvas(act(
-        "layout.reset_labels",
-        Command,
-        Menu::Edit,
-        &[],
-        labels_moved,
-        None,
-        |s, _| s.act_layout_reset_labels(),
+    hidden(in_canvas(with_icon(
+        "restore",
+        act(
+            "layout.reset_labels",
+            Command,
+            Menu::Edit,
+            &[],
+            labels_moved,
+            None,
+            |s, _| s.act_layout_reset_labels(),
+        ),
     ))),
     with_params(
         "mode?:enum(free|push|swap), grid?:uint",
@@ -1283,14 +1364,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // folds the Draw tab at 1920 in the long-text locale (16a-layout 5.3 rule 3): held back, the app menu holds the three.
     keeps_banner(with_params(
         "scope?:enum(selection|page|project), include_frozen?:bool",
-        act(
-            "wires.renumber",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp_sub(Group::Connect, Submenu::WireNumbers),
-            |s, p| s.act_wires_renumber(p),
+        with_icon(
+            "ew-wire-number",
+            act(
+                "wires.renumber",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp_sub(Group::Connect, Submenu::WireNumbers),
+                |s, p| s.act_wires_renumber(p),
+            ),
         ),
     )),
     // End.
@@ -1401,26 +1485,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Supply comes in here… on the selected interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
         "location?:text, device?:text, remove?:bool, group?:bool",
-        in_canvas(act(
-            "ip.supply_in",
-            Command,
-            Menu::Draw,
-            &[],
-            ips_selected,
-            grp(Group::Connect),
-            |s, p| s.act_supply_in(p),
+        in_canvas(with_icon(
+            "ew-supply",
+            act(
+                "ip.supply_in",
+                Command,
+                Menu::Draw,
+                &[],
+                ips_selected,
+                grp(Group::Connect),
+                |s, p| s.act_supply_in(p),
+            ),
         )),
     )),
     keeps_banner(with_params(
         "folio?:text, x_mm?:mm, y_mm?:mm",
-        in_canvas(act(
-            "ip.continue_on",
-            Command,
-            Menu::Draw,
-            &[],
-            one_ip,
-            grp(Group::Connect),
-            |s, p| s.act_ip_continue_on(p),
+        in_canvas(with_icon(
+            "file-arrow-right",
+            act(
+                "ip.continue_on",
+                Command,
+                Menu::Draw,
+                &[],
+                one_ip,
+                grp(Group::Connect),
+                |s, p| s.act_ip_continue_on(p),
+            ),
         )),
     )),
     keeps_banner(with_params(
@@ -1462,25 +1552,31 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "idx:uint",
-        hidden(in_canvas(act(
-            "box.remove_pin",
-            Command,
-            Menu::Edit,
-            &[],
-            one_box,
-            None,
-            |s, p| s.act_box_remove_pin(p),
+        hidden(in_canvas(with_icon(
+            "trash",
+            act(
+                "box.remove_pin",
+                Command,
+                Menu::Edit,
+                &[],
+                one_box,
+                None,
+                |s, p| s.act_box_remove_pin(p),
+            ),
         ))),
     )),
     // Centre the pins: the one selected black box's pins centred on each side, its size kept.
-    keeps_banner(in_canvas(act(
-        "box.centre_pins",
-        Command,
-        Menu::Draw,
-        &[],
-        one_box,
-        grp(Group::Place),
-        |s, _| s.act_box_centre_pins(),
+    keeps_banner(in_canvas(with_icon(
+        "layout-align-left",
+        act(
+            "box.centre_pins",
+            Command,
+            Menu::Draw,
+            &[],
+            one_box,
+            grp(Group::Place),
+            |s, _| s.act_box_centre_pins(),
+        ),
     ))),
     // End.
     // Text and graphic tools.
@@ -1537,26 +1633,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     // Edit ▸ Bridge terminals.
-    keeps_banner(in_canvas(act(
-        "strip.bridge",
-        Command,
-        Menu::Draw,
-        &[],
-        two_strip_terminals,
-        grp(Group::Connect),
-        |s, _| s.act_strip_bridge(),
+    keeps_banner(in_canvas(with_icon(
+        "link",
+        act(
+            "strip.bridge",
+            Command,
+            Menu::Draw,
+            &[],
+            two_strip_terminals,
+            grp(Group::Connect),
+            |s, _| s.act_strip_bridge(),
+        ),
     ))),
     // The strip editor.
     with_params(
         "strip?:text",
-        act(
-            "strip.edit",
-            View,
-            Menu::Edit,
-            &[],
-            project_open,
-            slot(Menu::Edit),
-            |s, p| s.act_strip_edit(p),
+        with_icon(
+            "ew-terminal-strip",
+            act(
+                "strip.edit",
+                View,
+                Menu::Edit,
+                &[],
+                project_open,
+                slot(Menu::Edit),
+                |s, p| s.act_strip_edit(p),
+            ),
         ),
     ),
     with_params(
@@ -1626,24 +1728,30 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     // Swap sides: a terminal's side 1 and side 2 change places, its wires changing clamp (doc 08 §6.3).
-    keeps_banner(in_canvas(act(
-        "terminal.swap_sides",
-        Command,
-        Menu::Draw,
-        &[],
-        two_strip_terminals_or_one,
-        None,
-        |s, _| s.act_terminal_swap_sides(),
+    keeps_banner(in_canvas(with_icon(
+        "arrows-sort",
+        act(
+            "terminal.swap_sides",
+            Command,
+            Menu::Draw,
+            &[],
+            two_strip_terminals_or_one,
+            None,
+            |s, _| s.act_terminal_swap_sides(),
+        ),
     ))),
     // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
-    act(
-        "strip.unbridge",
-        Command,
-        Menu::Edit,
-        &[],
-        bridged_terminals,
-        None,
-        |s, _| s.act_strip_unbridge(),
+    with_icon(
+        "x",
+        act(
+            "strip.unbridge",
+            Command,
+            Menu::Edit,
+            &[],
+            bridged_terminals,
+            None,
+            |s, _| s.act_strip_unbridge(),
+        ),
     ),
     // Swap two cores of one cable (FR-CBL-016). The navigators have no row menu yet, so it sits
     // in the Edit menu with the strip editor's gestures.
@@ -1677,14 +1785,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // every device of a marked group, get one location in one undo step.
     with_params(
         "location?:text",
-        hidden(in_navigator(act(
-            "devices.set_location",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_devices_set_location(p),
+        hidden(in_navigator(with_icon(
+            "current-location",
+            act(
+                "devices.set_location",
+                Command,
+                Menu::Edit,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_devices_set_location(p),
+            ),
         ))),
     ),
     with_params(
@@ -1811,14 +1922,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Draw as one symbol (doc 10 §2.7): the selected boxes of a device on a bus page, drawn by an earlier version, become
     // its bus symbol.
-    keeps_banner(hidden(in_canvas(act(
-        "bus.one_symbol",
-        Command,
-        Menu::Draw,
-        &[],
-        bus_box,
-        None,
-        |s, _| s.act_one_symbol(),
+    keeps_banner(hidden(in_canvas(with_icon(
+        "ew-black-box",
+        act(
+            "bus.one_symbol",
+            Command,
+            Menu::Draw,
+            &[],
+            bus_box,
+            None,
+            |s, _| s.act_one_symbol(),
+        ),
     )))),
     // The Cable form of a bus line (doc 10 §2.7): Cable… on a selected bus line opens it.
     with_params(
@@ -1852,14 +1966,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The supply marks' Potential panel (it opens when marks are placed; Potential… on their right-click menu).
     keeps_banner(with_params(
         "row?:int, kind?:text, voltage?:text",
-        hidden(in_canvas(act(
-            "ip.supply_potential",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_supply_potential(p),
+        hidden(in_canvas(with_icon(
+            "ew-potential",
+            act(
+                "ip.supply_potential",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_supply_potential(p),
+            ),
         ))),
     )),
     // The panel's Apply, and its Enter, which takes every row (H9) before the canvas's Enter.

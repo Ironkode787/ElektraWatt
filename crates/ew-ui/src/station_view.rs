@@ -1266,6 +1266,9 @@ fn page_menu(
             enabled: true,
             reason: None,
             checked: false,
+            icon: ew_viewmodel::actions::find(id)
+                .and_then(|m| m.icon)
+                .or(Some("file")),
             topic: None,
         })
     };

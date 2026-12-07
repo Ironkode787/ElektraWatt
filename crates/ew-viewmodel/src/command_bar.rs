@@ -993,6 +993,10 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
                 keep,
                 strings::text(key!("canvas-keep-as-hole")).to_owned(),
             )
+            .map(|mut i| {
+                i.icon = Some("circle-dot");
+                i
+            })
             .into_iter()
             .collect();
         // A cable gland is taken off as a device is (it waits again, doc 12-3d §12.6); a hole whose cable is gone is
@@ -1040,6 +1044,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
                 enabled: b.enabled,
                 reason: b.reason.clone(),
                 checked: b.checked,
+                icon: (!b.icon.is_empty()).then_some(b.icon),
                 topic: b.topic,
             });
             items.extend(variants.iter().filter(|v| v.id != b.id).cloned());
@@ -1091,7 +1096,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
 
 /// Paste and Paste in place, which stand together wherever Paste stands in the canvas menu (Paste in place was in the
 /// command search alone).
-const PASTE: [&str; 2] = ["edit.paste_clip", "edit.paste_in_place"];
+pub const PASTE: [&str; 2] = ["edit.paste_clip", "edit.paste_in_place"];
 
 /// The context menu of the Pages tree's row `row`: on a page, what the Page tab offers for it
 /// (`ShellModel::page_row_fits`); elsewhere what the project can gain there, New page… (its folio proposed after the
