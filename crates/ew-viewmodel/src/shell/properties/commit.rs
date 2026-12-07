@@ -717,7 +717,6 @@ impl ShellModel {
                     reason,
                     edit,
                     origin: CardOrigin::Properties,
-                    tags_first: false,
                 });
                 self.props.edit = None;
                 self.props.error = None;

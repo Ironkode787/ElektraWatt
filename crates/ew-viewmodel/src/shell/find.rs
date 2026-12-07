@@ -389,7 +389,6 @@ impl ShellModel {
             },
             edit,
             origin: CardOrigin::Find { query, hits },
-            tags_first: false,
         });
         Outcome::Done
     }

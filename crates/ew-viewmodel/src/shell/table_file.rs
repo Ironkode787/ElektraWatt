@@ -383,7 +383,6 @@ impl ShellModel {
                 bytes,
                 take_file,
             })),
-            tags_first: false,
         });
         Outcome::Done
     }

@@ -2192,7 +2192,6 @@ impl ShellModel {
             changes,
             reason: key!("reason-bulk"),
             origin: CardOrigin::Reorder { notices },
-            tags_first: false,
         });
         Outcome::Done
     }

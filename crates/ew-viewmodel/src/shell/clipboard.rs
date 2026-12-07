@@ -334,7 +334,6 @@ impl ShellModel {
             changes: 0,
             reason: key!("reason-paste-versions"),
             origin: CardOrigin::PasteVersions(Box::new(choice)),
-            tags_first: false,
         });
         // The HUD's prompt follows the card ([`ShellModel::card_prompt`]), short, since the card
         // holds the choice; a stale tool notice must not stand over it.

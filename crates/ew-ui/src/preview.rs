@@ -966,7 +966,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 }
                 // The list that carries the change comes first and open (Tags for a renumber, the wire numbers for
                 // Renumber wires, the changed entities otherwise); the others follow, closed.
-                let renumber = card.tags_first && !tags.is_empty();
+                let renumber = card.tags_first() && !tags.is_empty();
                 let wires_first = matches!(card.origin, CardOrigin::Wires(_)) && !wires.is_empty();
                 let mut closed = 0.0;
                 if wires_first {

@@ -259,7 +259,7 @@ fn renumber_previews(mode: Mode) {
         "{section:#?}"
     );
     // The dialog's card leads with the tags it changes.
-    assert!(shell.properties().card().is_some_and(|c| c.tags_first));
+    assert!(shell.properties().card().is_some_and(|c| c.tags_first()));
     assert!(
         section
             .iter()

@@ -563,11 +563,18 @@ pub struct Card {
     pub reason: Key<'static>,
     /// Where it was opened.
     pub origin: CardOrigin,
-    /// Whether the card leads with its Tags list: a renumber dialog's, whose change is the tags.
-    pub tags_first: bool,
 }
 
 impl Card {
+    /// Whether the card leads with its Tags list: a renumber's, whose change is the tags, wherever it opened (a
+    /// renumber dialog, the quick fix "Renumber the newer").
+    pub fn tags_first(&self) -> bool {
+        matches!(
+            self.preview.name.as_str(),
+            "numbering.renumber" | "page.renumber"
+        )
+    }
+
     /// What the card's title names (`Preview: <it>`): the command's title, but for a route card the button that opened
     /// it, Route (the window check's C3).
     pub fn command(&self) -> &str {
