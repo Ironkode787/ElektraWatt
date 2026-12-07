@@ -242,14 +242,14 @@ pub struct LegendRow {
     pub qty: Option<Dec3>,
 }
 
-/// The first part use of `device` whose part copy satisfies `pred`, else its first part use.
+/// The first part use of `device` whose part copy satisfies `pred`, else its own part.
 fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Option<PartRef> {
     let parts = q.table::<LibCopy<Part>>();
     device
         .parts
         .iter()
         .find(|u| parts.get(u.part.copy).is_some_and(|c| pred(&c.item)))
-        .or_else(|| device.parts.first())
+        .or_else(|| device.own_part())
         .map(|u| u.part.clone())
 }
 

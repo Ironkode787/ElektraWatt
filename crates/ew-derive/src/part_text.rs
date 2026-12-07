@@ -10,9 +10,9 @@
 //!
 //! # The main part
 //!
-//! The part a device's slots print is its main part ([`main_part`]): the first part use
-//! whose copy's function template has a `main` function with the FnDef of the device's main function, else the
-//! first part use whose copy exists (doc 07 §3.3 step 6). A device with one part use prints
+//! The part a device's slots print is its main part ([`main_part`]): among its own part uses (an added part,
+//! `PartUse.added`, never), the first whose copy's function template has a `main` function with the FnDef of the
+//! device's main function, else the first whose copy exists (doc 07 §3.3 step 6). A device with one part use prints
 //! that part.
 //!
 //! # What a part use prints
@@ -80,16 +80,17 @@ pub fn printed_number(q: &Q, part: &PartRef) -> String {
     printed_part(q, part).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
 }
 
-/// The part a device's slots print: the first part use whose copy's template has a `main`
-/// function with the FnDef of the device's main function, else the first part use whose copy exists, as its variant is
-/// listed (`Part::with_variant`: the variant's numbers, description and technical values). The functions are read only
-/// when the device has more than one part use with a copy.
+/// The part a device's slots print: among its own part uses (an added part never prints on the device's main
+/// symbol), the first whose copy's template has a `main` function with the FnDef of the device's main function, else
+/// the first whose copy exists, as its variant is listed (`Part::with_variant`: the variant's numbers, description and
+/// technical values). The functions are read only when the device has more than one own part use with a copy.
 pub fn main_part(q: &Q, device: Id<Device>) -> Option<Arc<LibCopy<Part>>> {
     let dev = q.devices().get(device)?;
     let parts = q.parts();
     let held: Vec<(Arc<LibCopy<Part>>, &PartRef)> = dev
         .parts
         .iter()
+        .filter(|u| u.added.is_none())
         .filter_map(|u| Some((parts.get(u.part.copy).cloned()?, &u.part)))
         .collect();
     let chosen = if held.len() > 1

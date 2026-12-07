@@ -1144,7 +1144,7 @@ impl ShellModel {
         self.part_card(self.device_part(device)?)
     }
 
-    /// The part copy of device `device`'s first part use; `None` without a project or a part.
+    /// The part copy of device `device`'s own part; `None` without a project or a part of its own.
     pub fn device_part(&self, device: ew_api::output::Uuid) -> Option<ew_api::output::Uuid> {
         self.project.as_ref()?.session.device_part(device)
     }

@@ -413,7 +413,7 @@ pub fn on_parents(q: &Q, space: Id<ew_schema::LayoutSpace>) -> Vec<(Id<Device>, 
             Some((
                 natural_key(&crate::short_tag(q, id)),
                 id,
-                d.parts.first().map(|u| u.part.clone()),
+                d.own_part().map(|u| u.part.clone()),
                 on,
             ))
         })

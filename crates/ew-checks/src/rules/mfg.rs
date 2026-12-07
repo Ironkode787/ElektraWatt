@@ -346,7 +346,7 @@ impl Rule for ClampCapacity {
                         has_clamp.then(|| printed.item.part_number.as_str().to_owned())
                     })
                     .or_else(|| {
-                        d.parts.first().and_then(|u| {
+                        d.own_part().and_then(|u| {
                             ew_derive::printed_part(q, &u.part)
                                 .map(|p| p.item.part_number.as_str().to_owned())
                         })

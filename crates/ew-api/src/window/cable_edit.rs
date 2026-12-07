@@ -145,7 +145,7 @@ impl Session {
         let part = |id: Uuid| {
             q.devices()
                 .get(Id::from_uuid(id))
-                .and_then(|d| d.parts.first())
+                .and_then(|d| d.own_part())
                 .map(|p| ew_derive::printed_number(&q, &p.part))
         };
         for pass in 0..2 {

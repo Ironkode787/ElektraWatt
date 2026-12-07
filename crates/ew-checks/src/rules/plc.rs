@@ -1049,7 +1049,7 @@ impl Rule for NotAModule {
         let part = q
             .devices()
             .get(device)
-            .and_then(|d| d.parts.first().and_then(|u| q.parts().get(u.part.copy)))
+            .and_then(|d| d.own_part().and_then(|u| q.parts().get(u.part.copy)))
             .map(|c| c.item.part_number.to_string())
             .unwrap_or_default();
         vec![

@@ -65,7 +65,7 @@
 //!   `cp_designation(i)` → the designation of the function CP that symbol CP `i` draws; `function_text` → the
 //!   device's function text, or an interruption point's pairing name; `process_tag` → the device's process tag;
 //!   `xref` → `xref_text(rep)` with one link per listed item; `tech_data` → `tech_data_text(device)`;
-//!   `manufacturer`, `part_number` and `type_designation` → the device's main part (its first part use);
+//!   `manufacturer`, `part_number` and `type_designation` → the device's main part (its own part);
 //!   `order_code` → `order_code_text(device)` (the order code of its first assembly config, D-36); `plc_address` →
 //!   the first drawn function's `ew_derive::PlcAddressText` text; every other kind has no value. An
 //!   empty text is not listed.

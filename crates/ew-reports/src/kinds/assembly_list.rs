@@ -523,9 +523,9 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
     }
 }
 
-/// The part of the device `device`'s first part use, the part a device row prints.
+/// The device `device`'s own part (`Device::own_part`), the part a device row prints.
 fn device_part(q: &Q, device: Id<Device>) -> Option<PartRef> {
-    q.devices().get(device)?.parts.first().map(|u| u.part.clone())
+    q.devices().get(device)?.own_part().map(|u| u.part.clone())
 }
 
 /// A mounting plate's block (doc 13 §6.1): its heading (its enclosure, its page, the corner it is measured from), the

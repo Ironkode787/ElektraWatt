@@ -335,11 +335,11 @@ pub struct VtRow {
     pub state: Option<DeviceState>,
 }
 
-/// The part number a device's first part use prints ([`crate::printed_number`]); empty without.
+/// The part number a device's own part prints ([`crate::printed_number`]); empty without.
 pub fn part_number(q: &Q, d: Id<Device>) -> String {
     q.devices()
         .get(d)
-        .and_then(|dev| dev.parts.first().map(|u| crate::printed_number(q, &u.part)))
+        .and_then(|dev| dev.own_part().map(|u| crate::printed_number(q, &u.part)))
         .unwrap_or_default()
 }
 

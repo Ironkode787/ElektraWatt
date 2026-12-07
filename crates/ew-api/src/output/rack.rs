@@ -413,7 +413,7 @@ fn device_row(q: &Q, device: Id<Device>) -> RackRow {
     let described = ew_derive::module_part(q, device);
     let first = || {
         let d = q.devices().get(device)?;
-        q.parts().get(d.parts.first()?.part.copy).map(|c| c.item.clone())
+        q.parts().get(d.own_part()?.part.copy).map(|c| c.item.clone())
     };
     let part = described
         .as_ref()
@@ -490,7 +490,7 @@ fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
             let part = q
                 .devices()
                 .get(*device)
-                .and_then(|d| q.parts().get(d.parts.first()?.part.copy));
+                .and_then(|d| q.parts().get(d.own_part()?.part.copy));
             RackPosition {
                 holder: Some(device.as_uuid()),
                 valve: Some(tag(q, *device)),
@@ -1058,7 +1058,7 @@ impl Session {
         let devices: Vec<serde_json::Value> = to_draw(&q, Id::from_uuid(station))?
             .into_iter()
             .filter_map(|(d, drawn)| {
-                let part = q.devices().get(d)?.parts.first()?.part.copy;
+                let part = q.devices().get(d)?.own_part()?.part.copy;
                 Some(serde_json::json!([
                     d.as_uuid().to_string(),
                     part.as_uuid().to_string(),
@@ -1168,7 +1168,7 @@ impl Session {
                 ValveSlot::Valve { device, .. } => q
                     .devices()
                     .get(*device)
-                    .and_then(|d| d.parts.first())
+                    .and_then(|d| d.own_part())
                     .map(|u| u.part.copy.as_uuid()),
                 _ => None,
             })

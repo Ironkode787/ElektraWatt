@@ -723,11 +723,7 @@ impl ShellModel {
                         .terminal
                         .as_ref()
                         .filter(|t| t.strip.as_uuid() == strip)?;
-                    Some((
-                        t.seq,
-                        id.as_uuid(),
-                        d.parts.first().map(|u| u.part.copy.as_uuid()),
-                    ))
+                    Some((t.seq, id.as_uuid(), d.own_part().map(|u| u.part.copy.as_uuid())))
                 })
                 .filter(|(_, id, _)| {
                     session

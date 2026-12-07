@@ -1514,7 +1514,7 @@ impl DrawStation {
             return Ok(Some(PlaceTarget::ExistingFunction { function }));
         }
         let dev = tx.require::<Device>(device)?;
-        let Some(part) = dev.parts.first().map(|u| u.part.copy) else {
+        let Some(part) = dev.own_part().map(|u| u.part.copy) else {
             return Ok(None);
         };
         let Some(copy) = tx.get::<LibCopy<Part>>(part) else {

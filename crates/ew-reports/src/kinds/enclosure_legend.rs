@@ -185,7 +185,7 @@ fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, 
     terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
     let mut part_numbers: Vec<String> = Vec::new();
     for (_, _, t) in &terminals {
-        if let Some(u) = t.parts.first()
+        if let Some(u) = t.own_part()
             && let Some(copy) = ew_derive::printed_part(q, &u.part)
         {
             let num = copy.item.part_number.as_str();

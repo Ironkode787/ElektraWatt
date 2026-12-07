@@ -285,7 +285,7 @@ fn port_row(
         let part = q
             .devices()
             .get(d)
-            .and_then(|dev| dev.parts.first().map(|u| ew_derive::printed_number(q, &u.part)));
+            .and_then(|dev| dev.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
         put(
             c,
             &mut cells,
@@ -560,7 +560,7 @@ impl ReportKindDef for BusCableList {
             let part = q
                 .devices()
                 .get(cable)
-                .and_then(|d| d.parts.first().map(|u| ew_derive::printed_number(q, &u.part)));
+                .and_then(|d| d.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
             put(c, &mut cells, "part", Cell::ident(&part.unwrap_or_default()));
             put(c, &mut cells, "length", length_cell(q, cable));
             let end = |f: Id<Function>, plug: Option<Id<Part>>| {

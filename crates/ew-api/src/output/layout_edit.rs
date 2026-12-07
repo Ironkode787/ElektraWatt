@@ -1678,7 +1678,7 @@ impl Session {
                     .and_then(|t| t.as_ref().as_ref().map(|t| t.short()))
                     .unwrap_or_default();
                 let part = (q.devices().get(e.device))
-                    .and_then(|d| d.parts.first())
+                    .and_then(|d| d.own_part())
                     .map(|u| u.part.copy.as_uuid());
                 Some((location, tag, surface.as_uuid(), part))
             })

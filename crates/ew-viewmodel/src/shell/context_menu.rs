@@ -366,7 +366,7 @@ impl ShellModel {
             let part = self.project.as_ref().zip(rep.device).and_then(|(p, d)| {
                 let q = p.session.query();
                 let device = q.devices().get(d.to_string().parse().ok()?)?;
-                device.parts.first().map(|u| u.part.copy.as_uuid())
+                device.own_part().map(|u| u.part.copy.as_uuid())
             });
             if let Some(part) = part {
                 params["part"] = Value::String(part.to_string());

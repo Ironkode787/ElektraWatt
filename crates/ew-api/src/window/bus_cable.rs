@@ -164,7 +164,7 @@ impl Session {
         let device = cable.and_then(|c| q.devices().get(c).cloned());
         let part = device
             .as_ref()
-            .and_then(|d| d.parts.first().map(|u| u.part.copy.as_uuid()))
+            .and_then(|d| d.own_part().map(|u| u.part.copy.as_uuid()))
             .or_else(|| cables.first().filter(|o| o.made_for).map(|o| o.part));
         let length = match device
             .as_ref()
@@ -201,7 +201,7 @@ impl Session {
             .iter()
             .filter(|(_, d)| d.aspects.cable.is_some())
             .filter_map(|(id, d)| {
-                let copy = q.parts().get(d.parts.first()?.part.copy)?;
+                let copy = q.parts().get(d.own_part()?.part.copy)?;
                 let made_for = copy
                     .item
                     .sections

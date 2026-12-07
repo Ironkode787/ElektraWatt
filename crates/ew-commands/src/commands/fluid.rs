@@ -318,7 +318,7 @@ impl Command for SetValveOccupancy {
                 };
                 match valve {
                     Some(v) => {
-                        let own = v.parts.first().map(|u| u.part.copy);
+                        let own = v.own_part().map(|u| u.part.copy);
                         if let Some(part) = part.filter(|part| Some(*part) != own) {
                             tx.require::<LibCopy<Part>>(part)?;
                             let name = crate::words::device(tx, v.id);
@@ -361,7 +361,7 @@ impl Command for SetValveOccupancy {
                 match held {
                     Some(plate) if is_plate(&plate) => {
                         if let Some(part) = part
-                            && plate.parts.first().map(|u| u.part.copy) != Some(*part)
+                            && plate.own_part().map(|u| u.part.copy) != Some(*part)
                         {
                             // The template functions follow the part, the old part's going.
                             let old: Vec<_> = tx

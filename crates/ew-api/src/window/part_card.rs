@@ -76,11 +76,11 @@ impl Session {
             .map(|c| (c, false))
     }
 
-    /// The part copy of device `device`'s first part use; `None` for a device without a part.
+    /// The part copy of device `device`'s own part (`Device::own_part`); `None` for a device without one.
     pub fn device_part(&self, device: Uuid) -> Option<Uuid> {
         let q = self.query();
         let d = q.devices().get(Id::from_uuid(device))?;
-        Some(d.parts.first()?.part.copy.as_uuid())
+        Some(d.own_part()?.part.copy.as_uuid())
     }
 
     /// The card of part `id` (module documentation); `None` for a part neither the project nor a library has.

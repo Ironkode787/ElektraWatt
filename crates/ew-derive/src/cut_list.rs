@@ -227,7 +227,7 @@ fn cable_rows(q: &Q) -> Vec<CutRow> {
                 LengthSource::Missing => None,
                 LengthSource::FromPart | LengthSource::Unknown(_) => return None,
             };
-            let part = d.parts.first().map(|u| u.part.clone());
+            let part = d.own_part().map(|u| u.part.clone());
             Some((natural_key(&short_tag(q, id)), id, part, length))
         })
         .collect();
