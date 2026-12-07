@@ -456,11 +456,12 @@ fn rename_on_a_generated_page_renames_its_block_and_keeps_n() {
     let key = key_of(&s, "960");
     done(&mut s, "pages.row", json!({ "key": key }));
     done(&mut s, "navigator.rename", json!({"kind": "pages"}));
-    assert_eq!(
-        s.nav_rename().map(|r| r.text.as_str()),
-        Some("Safety I/O list")
+    assert_eq!(s.nav_rename().map(|r| r.text.as_str()), Some("Safety I/O list"));
+    done(
+        &mut s,
+        "navigator.rename",
+        json!({"kind": "pages", "cancel": true}),
     );
-    done(&mut s, "navigator.rename", json!({"kind": "pages", "cancel": true}));
     let key = key_of(&s, "901");
     done(&mut s, "pages.row", json!({ "key": key }));
     done(&mut s, "navigator.rename", json!({"kind": "pages"}));

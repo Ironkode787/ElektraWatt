@@ -516,7 +516,8 @@ impl ShellModel {
     /// its first (one `Session::property_sheet` call).
     fn field_source_text(&self, records: &[Uuid], row: &str) -> Option<String> {
         let sheet = self.project.as_ref()?.session.property_sheet(records);
-        let ew_api::output::RowValue::One { json, .. } = &crate::properties::find_row(&sheet, row)?.1.value else {
+        let ew_api::output::RowValue::One { json, .. } = &crate::properties::find_row(&sheet, row)?.1.value
+        else {
             return None;
         };
         Some(match json {
