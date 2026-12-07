@@ -442,14 +442,7 @@ impl PageNavigator {
 mod tests {
     use super::*;
 
-    fn row(
-        n: u128,
-        folio: &str,
-        title: &str,
-        kind_rank: u16,
-        section: Option<u32>,
-        f: Option<&str>,
-    ) -> PageRow {
+    fn row(n: u128, folio: &str, title: &str, kind_rank: u16, section: Option<u32>) -> PageRow {
         PageRow {
             id: std::str::FromStr::from_str(&format!("00000000-0000-0000-0000-{n:012x}")).unwrap(),
             folio: folio.into(),
@@ -458,8 +451,6 @@ mod tests {
             kind_rank,
             generated: false,
             section: section.map(|s| (s, format!("S{s}"))),
-            function: f.map(str::to_owned),
-            location: None,
             qet_grid: true,
             changed_in: None,
         }
@@ -467,11 +458,11 @@ mod tests {
 
     fn rows() -> Vec<PageRow> {
         vec![
-            row(1, "1", "Title", 0, None, None),
-            row(2, "101", "Power", 5, Some(1), Some("=P01")),
-            row(3, "102", "Control", 5, Some(1), Some("=P02")),
-            row(4, "201", "Overview", 6, Some(2), Some("=P01")),
-            row(5, "901", "Wire list", 13, Some(9), None),
+            row(1, "1", "Title", 0, None),
+            row(2, "101", "Power", 5, Some(1)),
+            row(3, "102", "Control", 5, Some(1)),
+            row(4, "201", "Overview", 6, Some(2)),
+            row(5, "901", "Wire list", 13, Some(9)),
         ]
     }
 

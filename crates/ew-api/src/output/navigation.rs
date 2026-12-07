@@ -61,10 +61,6 @@ pub struct PageRow {
     pub generated: bool,
     /// The section's number and neutral title; `None` for front matter.
     pub section: Option<(u32, String)>,
-    /// The page's `=` designation as printed (`=P01`); `None` when unassigned.
-    pub function: Option<String>,
-    /// The page's `+` designation as printed (`+J-E-2416`); `None` when unassigned.
-    pub location: Option<String>,
     /// Whether the page's connection grid is the QET grid `7_937_500/3` nm.
     pub qet_grid: bool,
     /// The label of the revision that last changed the page (doc 15 §5.6, `last_changed_in`; the
@@ -700,8 +696,6 @@ impl Session {
                         .section
                         .and_then(|s| q.sections().get(s))
                         .map(|s| (u32::from(s.number), neutral(&s.title))),
-                    function: aspect(&q, e.page, Aspect::Function),
-                    location: aspect(&q, e.page, Aspect::Location),
                     qet_grid: (grid.num(), grid.den()) == QET_GRID,
                     changed_in: super::revisions::last_changed_in(&q, e.page),
                 }
