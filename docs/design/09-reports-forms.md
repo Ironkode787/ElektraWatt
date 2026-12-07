@@ -345,7 +345,8 @@ page_order(q):
   no data rows and its `empty` is `omit_pages` (the default), its one page (§3.2, the same v5 ID its first page will
   have) is not printed (`GeneratedPage.printed` false) and stands beside the order in `PageOrderV::places`, sorted by
   the same key. Everything that prints or counts reads the entries (the PDF, print, the contents, Prev/Next, the
-  revision digests, the checks), so a project prints as it did before; the window's lookups alone
+  revision digests, the checks), so a project prints as it did before; EW-CORE-022 alone counts a place as holding its
+  folio, so a place on a folio another page prints is said while the block is still empty; the window's lookups alone
   (`PageOrderV::shown`, `shown_by_folio`, `shown_entries`) read the places as well: the Pages list shows the place
   ("912 Parts list", generated, not printed) and opens it, its page shows the frame, its title block and the note
   "No rows yet." before the sentence of what gives a list of its kind its rows, and an export or a print that names

@@ -452,6 +452,46 @@ fn a_pe_branch_deleted_leaves_one_pe_island() {
 // ---------------------------------------------------------------------------------------------------------
 // Cables, parts, devices, pages and texts on the sample.
 
+/// A report block's place on the folio of a drawn page of its section is the folio collision EW-CORE-022 while the
+/// block is still empty: an empty safety I/O list at 101 of section 1 (written into the file, as the window refuses that
+/// folio) beside the sample's drawn page 101.
+#[test]
+fn a_place_on_a_drawn_pages_folio_is_a_folio_collision() {
+    let s = sample_with(MemoMode::On, |records| {
+        let section = records
+            .iter()
+            .find_map(|r| match r {
+                Record::Section(s) if s.number == 1 => Some(s.id),
+                _ => None,
+            })
+            .expect("section 1");
+        let mut block = records
+            .iter()
+            .find_map(|r| match r {
+                Record::ReportBlock(b) if b.first_folio == Some(2) => Some(b.clone()),
+                _ => None,
+            })
+            .expect("the contents block");
+        block.id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x0e00_0000_0000_4000_8000_0000_0000_0101));
+        block.source = ew_schema::ReportSource::Kind(
+            ew_schema::ReportKind::from_name("safety_io_list").expect("a kind of the format"),
+        );
+        block.first_folio = Some(101);
+        block.section = Some(section);
+        records.push(Record::ReportBlock(block));
+    });
+    let order = s.query().get::<ew_derive::PageOrder>(());
+    assert!(
+        order.places.iter().any(|e| e.folio == "101"),
+        "the list is a place at 101"
+    );
+    let report = s.check(&PRE_DELIVERY, CheckMode::Release);
+    assert_eq!(
+        subjects(&report, "EW-CORE-022"),
+        [("error".to_owned(), "folio 101".to_owned())]
+    );
+}
+
 /// The EW-CORE rules of cables, parts and devices (EW-CORE-008, -031 … -048) and of pages, texts, designations and
 /// terminals report nothing on the sample in the pre-delivery scheme, the rule system itself (EW-CORE-083, -084) is
 /// quiet, and online in the drafting scheme EW-CORE-037, -063, -071, EW-RDS-002 (the sample's location codes have no
