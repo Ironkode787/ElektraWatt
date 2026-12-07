@@ -1121,9 +1121,11 @@ msgid ""
 "Output tab's **Report**) adds one, from the first folio you give: every "
 "list, a tube list or a PLC card list too, is made this way; a list is no "
 "page type of **New page**. Without a title of your own, its pages take the "
-"report's name (\"916 Tube list\"). A block with nothing to list yet still "
-"creates one report page showing a short note explaining what gives it rows, "
-"such as a valve terminal for the valve-terminal configuration."
+"report's name (\"916 Tube list\"). A block with nothing to list yet shows "
+"its page in **Pages**, marked _not printed_, with a sentence that says what "
+"fills it, such as a valve terminal for the valve-terminal configuration; it "
+"prints once it has rows. To remove a block, right-click one of its pages in "
+"**Pages** and choose **Delete report block**."
 msgstr ""
 "Een rapportblok genereert rapportpagina's uit het project: een stuklijst, "
 "klemmenschema's, een kabellijst en meer. **Uitvoer ▸ Rapportblok…** "
@@ -1131,11 +1133,14 @@ msgstr ""
 "folio dat u opgeeft: elke lijst, ook een slangenlijst of een "
 "PLC-kaartenlijst, wordt zo gemaakt; een lijst is geen paginatype van "
 "**Nieuwe pagina**. Zonder eigen titel krijgen de pagina's de naam van het "
-"rapport (\"916 Slangenlijst\"). Een blok dat nog niets te tonen heeft, maakt "
-"toch één rapportpagina met een korte melding die uitlegt wat er rijen aan "
-"geeft, zoals een ventieleiland voor de ventieleilandconfiguratie."
+"rapport (\"916 Slangenlijst\"). Een blok dat nog niets te tonen heeft, toont "
+"zijn pagina in **Pagina's**, gemarkeerd als _niet afgedrukt_, met een zin "
+"die zegt wat de lijst vult, zoals een ventieleiland voor de "
+"ventieleilandconfiguratie; het wordt afgedrukt zodra het rijen heeft. Om een "
+"blok te verwijderen klikt u met de rechtermuisknop op een van zijn pagina's "
+"in **Pagina's** en kiest u **Rapportblok verwijderen**."
 
-#: src/tutorials/reports-and-pdf.md:50
+#: src/tutorials/reports-and-pdf.md:52
 msgid ""
 "Report pages follow the drawing: change a device, a terminal or a cable, and "
 "its report pages change with it."
@@ -1143,7 +1148,7 @@ msgstr ""
 "Rapportpagina's volgen de tekening: verander een apparaat, een klem of een "
 "kabel, en de rapportpagina's veranderen mee."
 
-#: src/tutorials/reports-and-pdf.md:51
+#: src/tutorials/reports-and-pdf.md:53
 msgid ""
 "Wire colour and standard wire size tables come directly from the project's "
 "**Colour profile** and **Size profile**. Choose **Output ▸ Wire colour & "
@@ -1160,7 +1165,7 @@ msgstr ""
 "standard "
 "tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables))."
 
-#: src/tutorials/reports-and-pdf.md:55
+#: src/tutorials/reports-and-pdf.md:57
 msgid ""
 "**Output ▸ Export PDF…** writes the pages you choose (every page by default) "
 "into one PDF; **Output ▸ Print…** shows each page before it prints."
@@ -1169,7 +1174,7 @@ msgstr ""
 "elke pagina) in één PDF; **Uitvoer ▸ Afdrukken…** toont elke pagina voordat "
 "die wordt afgedrukt."
 
-#: src/tutorials/reports-and-pdf.md:57
+#: src/tutorials/reports-and-pdf.md:59
 msgid ""
 "[A terminal strip and a cable](terminal-strip-and-cable.md) shows where the "
 "terminal diagrams and the cable list take their rows from."
