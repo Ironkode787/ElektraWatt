@@ -302,6 +302,7 @@ commands! {
     layout::CreateEnclosureFromPart,
     layout::SetEnclosurePart,
     layout::EditLayoutSpace,
+    layout::MoveLayoutSpace,
     layout::EditEnclosure,
     layout::AddSurface,
     layout::EditSurface,

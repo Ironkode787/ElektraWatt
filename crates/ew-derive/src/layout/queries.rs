@@ -1254,15 +1254,15 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
         } else {
             let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
             for h in all_segs.iter().filter(|o| o.horizontal) {
-                let meets_x = if seg.half > 0 {
-                    h.lo < seg.fixed + seg.half && seg.fixed - seg.half < h.hi
+                let h_spans_across = h.lo < seg.fixed - seg.half && seg.fixed + seg.half < h.hi;
+                let meets_x = if h_spans_across {
+                    true
                 } else {
-                    h.lo <= seg.fixed && seg.fixed <= h.hi
+                    h.lo <= seg.fixed + seg.half && seg.fixed - seg.half <= h.hi
                 };
                 if !meets_x {
                     continue;
                 }
-                let h_spans_across = h.lo < seg.fixed - seg.half && seg.fixed + seg.half < h.hi;
                 if h_spans_across {
                     if seg.lo >= h.fixed - h.half && seg.lo <= h.fixed + h.half && seg.hi > h.fixed {
                         new_lo = new_lo.max(h.fixed + h.half);

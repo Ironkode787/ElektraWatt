@@ -12,19 +12,21 @@ use common::*;
 use ew_commands::commands::{
     AddCarrier, AssignModeParam, AssignPart, CarrierKindParam, CarrierParamsParam, CarrierThen,
     CreateEnclosure, CreateLayoutSpace, DeleteCarrier, DeleteEnclosure, DeleteLayoutSpace, DeleteSelection,
-    EditCarrier, EditLayoutSpace, EditPartCopy, KindName, LockPlacement, MoveLayoutLabel, MovePlacement,
-    PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
+    EditCarrier, EditLayoutSpace, EditPartCopy, KindName, LabelModeParam, LockPlacement, MoveLayoutLabel,
+    MoveLayoutSpace, MovePlacement, PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
 };
 use ew_commands::{CmdError, Command, Engine, Origin};
 use ew_ids::{Id, v5};
 use ew_model::fixture::*;
 use ew_model::{Model, ModelError};
 use ew_rds::Aspect;
+use ew_derive::{PageStructure, Q, StructureOf};
 use ew_schema::{
-    Carrier, CarrierRef, Device, Enclosure, Kind, LayoutSpace, LibCopy, LibDocument, MechData, MountKind,
-    MountingSurface, Part, PartRef, PartUse, Placement, Record, Slot, StructureNode, SurfaceKind,
+    BoxStyle, Carrier, CarrierRef, Device, Enclosure, Kind, LayoutSpace, LibCopy, LibDocument, MechData,
+    MountKind, MountingSurface, Page, PageType, Part, PartRef, PartUse, Placement, Record, Scale, Slot,
+    StructureAssignment, StructureBox, StructureNode, SurfaceKind,
 };
-use ew_units::{Dec3, Nm, Pose3, Pt2, Quat9};
+use ew_units::{Dec3, Grid, Nm, Pose3, Pt2, Quat9};
 
 /// The library of this file's part copies.
 const LIB_L: u128 = 0xd000;
@@ -1065,9 +1067,34 @@ fn a_part_without_a_width_moves_nothing() {
     assert_eq!((s_mm(&e, k1), s_mm(&e, k4)), (a, b));
 }
 
-/// Moving a layout space to another location moves its enclosure, plate, and placed devices whose own location is
-/// the old node along in the same transaction, requires preview (`Cost::Bulk`), leaves unplaced devices at the old
-/// node untouched, and restores everything in one undo step.
+/// `layout.space.edit` renames a layout space only (location moves belong to `layout.space.move`).
+#[test]
+fn edit_layout_space_renames_only() {
+    let Layout { mut e, space, .. } = layout();
+    e.execute(&EditLayoutSpace {
+        space,
+        name: Some(Some(ident("Cabinet A"))),
+    })
+    .unwrap();
+    assert_eq!(
+        get(&e, space).unwrap().name.as_ref().map(|n| n.as_str()),
+        Some("Cabinet A")
+    );
+    e.execute(&EditLayoutSpace {
+        space,
+        name: Some(None),
+    })
+    .unwrap();
+    assert_eq!(get(&e, space).unwrap().name, None);
+    assert!(matches!(
+        e.execute(&EditLayoutSpace { space, name: None }),
+        Err(CmdError::InvalidParams { path, .. }) if path == "/name"
+    ));
+}
+
+/// Moving a layout space to another location moves its enclosure and explicit devices, keeps inheriting placed
+/// devices' `None` slots while moving their owning page/section, requires preview (`Cost::Bulk`), leaves unplaced
+/// devices at the old node untouched, and restores everything in one undo step.
 #[test]
 fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
     let Layout {
@@ -1083,15 +1110,21 @@ fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
     })
     .unwrap();
 
-    let cmd = EditLayoutSpace {
+    // No-op move to the current location is Interactive.
+    let noop = MoveLayoutSpace {
         space,
-        name: None,
-        location: Some(LOC_206),
+        location: LOC,
+    };
+    assert_eq!(noop.cost(e.model()), ew_commands::Cost::Interactive);
+
+    let cmd = MoveLayoutSpace {
+        space,
+        location: LOC_206,
     };
     assert_eq!(cmd.cost(e.model()), ew_commands::Cost::Bulk);
     assert!(matches!(
         e.execute(&cmd),
-        Err(CmdError::NeedsPreview { command }) if command == "layout.space.edit"
+        Err(CmdError::NeedsPreview { command }) if command == "layout.space.move"
     ));
 
     let preview = e.preview(&cmd).unwrap();
@@ -1128,8 +1161,9 @@ fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
     assert_eq!(get(&e, DEV_K1).unwrap().structure.location, Some(Slot::Node(LOC)));
 }
 
-/// Moving a layout space also carries placed devices whose location is inherited (`None` on `device.structure`,
-/// inherited from their main rep's page or section), and undo restores their `None` slot cleanly.
+/// Moving a layout space moves the sections, pages (including panel layout pages with SurfaceView), and structure
+/// boxes that give its devices and layout pages the old location, keeps inheriting devices' `structure.location` as
+/// `None`, trims redundant page slots when both a section and its page move, and undoes cleanly.
 #[test]
 fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     let (p, mut records, _) = mini_project_parts();
@@ -1141,9 +1175,77 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
             Record::Page(pg) if pg.id == PAGE_101 => {
                 pg.structure.location = Some(Slot::Node(LOC));
             }
+            Record::Page(pg) if pg.id == PAGE_102 => {
+                pg.structure.location = None;
+            }
             _ => {}
         }
     }
+    let panel_page = id::<Page>(0xe01);
+    records.push(Record::Page(Page {
+        id: panel_page,
+        v: 1,
+        kind: PageType::PanelLayout,
+        folio: ew_schema::Folio {
+            section: Some(SEC1),
+            number: 109,
+            label: None,
+            extra: Default::default(),
+        },
+        title: Default::default(),
+        description_override: None,
+        scale: Scale::NotToScale,
+        form: None,
+        structure: StructureAssignment {
+            location: Some(Slot::Node(LOC)),
+            ..Default::default()
+        },
+        grid: Grid::mm(5).unwrap(),
+        source_ref: None,
+        user_props: Vec::new(),
+        extra: Default::default(),
+    }));
+    let box_page = id::<Page>(0xe02);
+    records.push(Record::Page(Page {
+        id: box_page,
+        v: 1,
+        kind: PageType::MultiLine,
+        folio: ew_schema::Folio {
+            section: None,
+            number: 205,
+            label: None,
+            extra: Default::default(),
+        },
+        title: Default::default(),
+        description_override: None,
+        scale: Scale::NotToScale,
+        form: None,
+        structure: StructureAssignment::default(),
+        grid: Grid::mm(5).unwrap(),
+        source_ref: None,
+        user_props: Vec::new(),
+        extra: Default::default(),
+    }));
+    let sbox_id = id::<StructureBox>(0xe03);
+    records.push(Record::StructureBox(StructureBox {
+        id: sbox_id,
+        v: 1,
+        page: box_page,
+        outline: vec![
+            Pt2::new(Nm(0), Nm(0)),
+            Pt2::new(Nm(100 * MM), Nm(0)),
+            Pt2::new(Nm(100 * MM), Nm(100 * MM)),
+            Pt2::new(Nm(0), Nm(100 * MM)),
+        ],
+        style: BoxStyle::DashDot,
+        caption: None,
+        assigns: StructureAssignment {
+            location: Some(Slot::Node(LOC)),
+            ..Default::default()
+        },
+        external: None,
+        extra: Default::default(),
+    }));
     let mut uc1 = device(DEV_UC1, "UC", 1);
     uc1.parts = uses(&[ITEM_ENCL]);
     let mut plate = device(DEV_PLATE, "UC", 2);
@@ -1155,28 +1257,36 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     let mut sec_dev = device(DEV_K4, "K", 4);
     sec_dev.structure.location = None;
     sec_dev.parts = uses(&[ITEM_MCB]);
-    // Unplaced device inheriting LOC from PAGE_101 must stay untouched.
+    let mut box_dev = device(DEV_K2, "K", 2);
+    box_dev.structure.location = None;
+    box_dev.parts = uses(&[ITEM_MCB]);
+    // Unplaced device with explicit LOC on an unrelated page must stay untouched.
     let mut unplaced_dev = device(DEV_K3, "K", 3);
-    unplaced_dev.structure.location = None;
+    unplaced_dev.structure.location = Some(Slot::Node(LOC));
     unplaced_dev.parts = uses(&[ITEM_MCB]);
 
     let fn_k1 = id(0xb01);
     let fn_k4 = id(0xb02);
     let fn_k3 = id(0xb03);
-    records.extend([uc1, plate, page_dev, sec_dev, unplaced_dev].map(Record::Device));
+    let fn_k2 = id(0xb04);
+    records.extend([uc1, plate, page_dev, sec_dev, box_dev, unplaced_dev].map(Record::Device));
     records.extend(
         [
             function(fn_k1, DEV_K1, FNDEF_MCB, ew_schema::FnRole::Main),
             function(fn_k4, DEV_K4, FNDEF_MCB, ew_schema::FnRole::Main),
             function(fn_k3, DEV_K3, FNDEF_MCB, ew_schema::FnRole::Main),
+            function(fn_k2, DEV_K2, FNDEF_MCB, ew_schema::FnRole::Main),
         ]
         .map(Record::Function),
     );
+    let mut box_rep = rep(id(0xc04), box_page, vec![fn_k2]);
+    box_rep.pos = Pt2::new(Nm(50 * MM), Nm(50 * MM));
     records.extend(
         [
             rep(id(0xc01), PAGE_101, vec![fn_k1]),
             rep(id(0xc02), PAGE_102, vec![fn_k4]),
-            rep(id(0xc03), PAGE_101, vec![fn_k3]),
+            rep(id(0xc03), box_page, vec![fn_k3]),
+            box_rep,
         ]
         .map(Record::Representation),
     );
@@ -1191,11 +1301,20 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     let mut e = engine(Model::from_records(p, records, lib).expect("valid"));
 
     let (space, _, surface) = space_with_enclosure(&mut e, DEV_UC1, Some(true));
+    e.execute(&ew_commands::commands::SetSurfaceView {
+        page: panel_page,
+        surface,
+        datum_at: Pt2::new(Nm(0), Nm(0)),
+        scale: None,
+        label_mode: LabelModeParam::Abbreviated,
+        labels: None,
+    })
+    .unwrap();
     let rail = made(
         e.execute(&rail_cmd(surface, 800, ITEM_RAIL35, MountKind::Ts35x7_5))
             .unwrap(),
     );
-    for (dev, x) in [(DEV_K1, 100), (DEV_K4, 200)] {
+    for (dev, x) in [(DEV_K1, 100), (DEV_K4, 200), (DEV_K2, 300)] {
         e.execute(&PlaceDevice {
             device: dev,
             function: None,
@@ -1212,31 +1331,44 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
 
     assert_eq!(get(&e, DEV_K1).unwrap().structure.location, None);
     assert_eq!(get(&e, DEV_K4).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K2).unwrap().structure.location, None);
 
-    let cmd = EditLayoutSpace {
+    let cmd = MoveLayoutSpace {
         space,
-        name: None,
-        location: Some(LOC_206),
+        location: LOC_206,
     };
     let preview = e.preview(&cmd).unwrap();
     e.commit(preview).unwrap();
     e.model().integrity_check().expect("valid after move");
 
     assert_eq!(get(&e, space).unwrap().location, LOC_206);
+    assert_eq!(get(&e, SEC1).unwrap().structure.location, Some(Slot::Node(LOC_206)));
+    // Redundant page slots trimmed when SEC1 moved to the same location.
+    assert_eq!(get(&e, PAGE_101).unwrap().structure.location, None);
+    assert_eq!(get(&e, panel_page).unwrap().structure.location, None);
     assert_eq!(
-        get(&e, DEV_K1).unwrap().structure.location,
+        get(&e, sbox_id).unwrap().assigns.location,
         Some(Slot::Node(LOC_206))
     );
-    assert_eq!(
-        get(&e, DEV_K4).unwrap().structure.location,
-        Some(Slot::Node(LOC_206))
-    );
-    assert_eq!(get(&e, DEV_K3).unwrap().structure.location, None);
+    // Inheriting devices keep their None slot and resolve to LOC_206.
+    assert_eq!(get(&e, DEV_K1).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K4).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K2).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K3).unwrap().structure.location, Some(Slot::Node(LOC)));
+
+    let q = Q::new(e.model());
+    assert_eq!(q.get::<PageStructure>(panel_page).node(Aspect::Location), Some(LOC_206));
+    assert_eq!(q.get::<StructureOf>(DEV_K1).node(Aspect::Location), Some(LOC_206));
+    assert_eq!(q.get::<StructureOf>(DEV_K4).node(Aspect::Location), Some(LOC_206));
+    assert_eq!(q.get::<StructureOf>(DEV_K2).node(Aspect::Location), Some(LOC_206));
 
     e.undo(&Origin::Gui).unwrap();
     e.model().integrity_check().expect("valid after undo");
     assert_eq!(get(&e, space).unwrap().location, LOC);
+    assert_eq!(get(&e, SEC1).unwrap().structure.location, Some(Slot::Node(LOC)));
+    assert_eq!(get(&e, sbox_id).unwrap().assigns.location, Some(Slot::Node(LOC)));
     assert_eq!(get(&e, DEV_K1).unwrap().structure.location, None);
     assert_eq!(get(&e, DEV_K4).unwrap().structure.location, None);
-    assert_eq!(get(&e, DEV_K3).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K2).unwrap().structure.location, None);
+    assert_eq!(get(&e, DEV_K3).unwrap().structure.location, Some(Slot::Node(LOC)));
 }

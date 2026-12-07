@@ -377,6 +377,10 @@ preview-move-layout-lead = { $p0 ->
         [one] Verplaatst layout { $p1 } en 1 apparaat naar { $p2 }
        *[other] Verplaatst layout { $p1 } en { $p0 } apparaten naar { $p2 }
     }
+preview-move-layout-sections = Secties: { $p0 }
+preview-move-layout-pages = Pagina's: { $p0 }
+preview-move-layout-boxes = Structuurkaders: { $p0 }
+preview-move-layout-devices = Apparaten: { $p0 }
 preview-tags-count = { $p0 ->
         [one] 1 kenmerk
        *[other] { $p0 } kenmerken

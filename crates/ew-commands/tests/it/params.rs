@@ -457,6 +457,10 @@ fn examples() -> Vec<(&'static str, Value)> {
             json!({"space": DEV_T1.to_string(), "name": null}),
         ),
         (
+            "layout.space.move",
+            json!({"space": DEV_T1.to_string(), "location": LOC.to_string()}),
+        ),
+        (
             "layout.enclosure.edit",
             json!({"enclosure": DEV_T1.to_string(), "pose": {"t": [100_000_000, 0, 0], "q": [1_000_000_000, 0, 0, 0]}}),
         ),

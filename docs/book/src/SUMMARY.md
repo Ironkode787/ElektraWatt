@@ -119,6 +119,7 @@
     - [`layout.space.create`](reference/commands/layout.space.create.md)
     - [`layout.space.delete`](reference/commands/layout.space.delete.md)
     - [`layout.space.edit`](reference/commands/layout.space.edit.md)
+    - [`layout.space.move`](reference/commands/layout.space.move.md)
     - [`layout.surface.add`](reference/commands/layout.surface.add.md)
     - [`layout.surface.edit`](reference/commands/layout.surface.edit.md)
     - [`library.embed`](reference/commands/library.embed.md)
