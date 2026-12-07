@@ -965,7 +965,7 @@ impl ShellModel {
             Ok(d) => d,
             Err(e) => {
                 return Outcome::Failed {
-                    message: e.to_string(),
+                    message: super::library_error(&e),
                 };
             }
         };

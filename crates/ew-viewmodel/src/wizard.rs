@@ -1884,34 +1884,14 @@ fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColou
     Some(codes)
 }
 
-fn iec_colour_key(code: &str) -> Option<Key<'static>> {
-    Some(match code {
-        "BK" => key!("colour-bk"),
-        "BN" => key!("colour-bn"),
-        "RD" => key!("colour-rd"),
-        "OG" => key!("colour-og"),
-        "YE" => key!("colour-ye"),
-        "GN" => key!("colour-gn"),
-        "BU" => key!("colour-bu"),
-        "VT" => key!("colour-vt"),
-        "GY" => key!("colour-gy"),
-        "WH" => key!("colour-wh"),
-        "PK" => key!("colour-pk"),
-        "GD" => key!("colour-gd"),
-        "TQ" => key!("colour-tq"),
-        "SR" => key!("colour-sr"),
-        _ => return None,
-    })
-}
-
 fn colour_word_current(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> String {
-    if let Some(k) = iec_colour_key(code) {
-        return strings::text(k).to_owned();
+    if let Some(k) = ew_api::output::iec_colour_key(code) {
+        return strings::text(Key::run_time(k)).to_owned();
     }
     if let Some(c) = declared.iter().find(|c| c.code == code)
-        && let Some(k) = iec_colour_key(&c.base)
+        && let Some(k) = ew_api::output::iec_colour_key(&c.base)
     {
-        let base = strings::text(k);
+        let base = strings::text(Key::run_time(k));
         return match c.shade.as_deref() {
             Some("dark") => strings::format(key!("colour-dark"), &[base]),
             Some("light") => strings::format(key!("colour-light"), &[base]),
@@ -1933,12 +1913,12 @@ fn shipped_colour_name(
             .map(|(_, s)| s)
     };
     let word =
-        if let Some(k) = iec_colour_key(code) {
-            text_for(k.as_str()).unwrap_or(code).to_owned()
+        if let Some(k) = ew_api::output::iec_colour_key(code) {
+            text_for(k).unwrap_or(code).to_owned()
         } else if let Some(c) = declared.iter().find(|c| c.code == code)
-            && let Some(k) = iec_colour_key(&c.base)
+            && let Some(k) = ew_api::output::iec_colour_key(&c.base)
         {
-            let base = text_for(k.as_str()).unwrap_or(&c.base);
+            let base = text_for(k).unwrap_or(&c.base);
             match c.shade.as_deref() {
                 Some("dark") => text_for("colour-dark")
                     .map_or_else(|| base.to_owned(), |pat| pat.replace("{ $p0 }", base)),

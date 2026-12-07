@@ -1387,6 +1387,15 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         json!({"space": space_id.to_string(), "location": "+CAB2"}),
     );
     assert_eq!(s.revision(), rev_before, "preview does not commit before Apply");
+    assert_eq!(
+        s.properties().card().expect("preview card").command(),
+        "Move layout to another location"
+    );
+    let card_line = ew_viewmodel::script::card_summary(&s).expect("card summary");
+    assert!(
+        card_line.starts_with("Preview: Move layout to another location"),
+        "expected move title in card summary: {card_line}"
+    );
     let summary = s.preview_summary().expect("preview summary");
     assert!(summary.contains("+CAB2"), "summary names target: {summary}");
     assert!(summary.contains("device"), "summary names devices: {summary}");
@@ -1407,11 +1416,11 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     let mismatches: Vec<_> = report
         .findings
         .iter()
-        .filter(|f| f.is_open() && f.rule == "EW-LAY-005")
+        .filter(|f| f.is_open() && f.rule == "EW-LAY-004")
         .collect();
     assert!(
         mismatches.is_empty(),
-        "expected 0 EW-LAY-005 findings: {mismatches:?}"
+        "expected 0 EW-LAY-004 findings: {mismatches:?}"
     );
     assert!(
         panel(&s).unplaced.is_empty(),
@@ -1425,22 +1434,34 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         .expect("moved layout space");
     let new_loc = loc.expect("moved location");
     assert_ne!(new_loc, old_loc);
+    let placed_devs: Vec<Uuid> = panel(&s).placements.iter().map(|p| p.device).collect();
+    assert!(!placed_devs.is_empty(), "sample has placed devices on 902");
     {
         let q = session.query();
         let cab_id = new_loc.to_string();
-        for (_, d) in q.devices().iter() {
-            if d.tag.letter.as_str() == "UC" {
+        for (id, d) in q.devices().iter() {
+            if d.tag.letter.as_str() == "UC" || placed_devs.contains(&id.as_uuid()) {
                 let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
-                assert_eq!(loc_slot, json!(cab_id));
+                assert_eq!(loc_slot, json!(cab_id), "device {} moved", d.tag.letter.as_str());
             }
         }
     }
 
-    // One undo step restores the layout space and all devices to the old location.
+    // One undo step restores the layout space and all devices (explicit and inherited) to the old location.
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(s.revision(), rev_before.map(|r| r + 2));
     done(&mut s, "file.save", json!({}));
     let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after undo");
+    let report = session.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online);
+    let mismatches: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|f| f.is_open() && f.rule == "EW-LAY-004")
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "expected 0 EW-LAY-004 findings after undo: {mismatches:?}"
+    );
     let (_, _, loc) = session
         .layout_spaces()
         .into_iter()
@@ -1456,8 +1477,20 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
                 assert_eq!(loc_slot, json!(old_id));
             }
         }
+        let non_uc_inherited = q.devices().iter().any(|(id, d)| {
+            placed_devs.contains(&id.as_uuid())
+                && d.tag.letter.as_str() != "UC"
+                && serde_json::to_value(&d.structure).unwrap()["location"].is_null()
+        });
+        assert!(non_uc_inherited, "undo restores inherited (null) location slots");
     }
-    assert!(panel(&s).unplaced.is_empty());
+    assert!(
+        session
+            .panel_tables("902")
+            .expect("902 panel tables")
+            .unplaced
+            .is_empty()
+    );
     s.shutdown();
 }
 
