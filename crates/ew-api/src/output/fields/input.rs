@@ -755,18 +755,16 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             cx,
             |id| serde_json::json!([{ "part": { "copy": id }, "qty": "1" }]),
         ),
-        FieldType::Slot => {
-            let mut nodes = cx.slot_nodes(member);
-            nodes.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
-            nodes
-                .into_iter()
-                .map(|(id, path, _)| FieldChoice {
-                    text: path,
-                    value: Value::String(id),
-                    note: None,
-                })
-                .collect()
-        }
+        // The nodes in the order `slot_nodes` gives: the one order of the structure, the Project structure panel's.
+        FieldType::Slot => cx
+            .slot_nodes(member)
+            .into_iter()
+            .map(|(id, path, _)| FieldChoice {
+                text: path,
+                value: Value::String(id),
+                note: None,
+            })
+            .collect(),
         _ => Vec::new(),
     };
     all.into_iter().filter(keep).collect()

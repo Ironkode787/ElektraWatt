@@ -204,15 +204,6 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(panel_nodes(&s, "+"), ["+CAB1", "+CAB2", "+FIELD"], "undo");
-    // Every picker lists the nodes in the panel's order.
-    done(&mut s, "section.new", json!({}));
-    let picked: Vec<String> = form_options(&s, "location")
-        .into_iter()
-        .filter(|(v, _)| !v.is_empty())
-        .map(|(_, l)| l)
-        .collect();
-    assert_eq!(picked, panel_nodes(&s, "+"));
-    done(&mut s, "ui.dismiss", json!({}));
 
     for (aspect, node) in [("function", "=PUMP1"), ("location", "+CAB1")] {
         done(
@@ -251,6 +242,61 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
     }
     for tag in ["=PUMP2+CAB1-801K1", "=PUMP2+CAB1-802K1", "=PUMP1+CAB1-701K1"] {
         assert!(prints(&after, tag), "{tag} after the copy");
+    }
+    s.shutdown();
+}
+
+/// The locations of the choice editor of the Properties row `row` of what `refs` selects (nothing: the page shown).
+fn row_choices(s: &mut ShellModel, refs: &[&str], row: &str) -> Vec<String> {
+    done(s, "select.set", json!({"refs": refs}));
+    done(s, "props.edit", json!({"row": row}));
+    let picked = s
+        .properties()
+        .choices()
+        .unwrap_or_else(|| panic!("the choices of {row}"))
+        .items
+        .iter()
+        .map(|(text, _)| text.clone())
+        .filter(|text| text.starts_with('+'))
+        .collect();
+    done(s, "props.cancel", json!({}));
+    picked
+}
+
+/// After a Move that puts +FIELD first (an order no sort by code gives), every picker of a location lists the nodes in
+/// the panel's order: the section form's, and the Properties slot rows of a page, a section, a device and a terminal
+/// strip.
+#[test]
+fn every_picker_lists_the_locations_in_the_panels_order() {
+    let tmp = Tmp::new("section-structure-pickers");
+    let mut s = owners_project(&tmp);
+    done(&mut s, "strip.new", json!({"tag": "-X1"}));
+    done(&mut s, "structure.show", json!({}));
+    let up = node_menu(&s, "+FIELD")
+        .into_iter()
+        .find(|(id, p)| id == "structure.move_node" && p.get("order") == Some(&json!(0)))
+        .expect("Move up");
+    done(&mut s, &up.0, up.1);
+    let panel = panel_nodes(&s, "+");
+    assert_eq!(panel, ["+FIELD", "+CAB1", "+CAB2"]);
+
+    done(&mut s, "section.new", json!({}));
+    let form: Vec<String> = form_options(&s, "location")
+        .into_iter()
+        .filter(|(v, _)| !v.is_empty())
+        .map(|(_, l)| l)
+        .collect();
+    assert_eq!(form, panel, "the section form");
+    done(&mut s, "ui.dismiss", json!({}));
+
+    done(&mut s, "page.goto", json!({"folio": "701"}));
+    for (refs, row) in [
+        (&[][..], "page/structure.location"),
+        (&["section:7"][..], "section/structure.location"),
+        (&["tag:-701K1"][..], "device/derived.structure.location"),
+        (&["tag:-X1"][..], "device/derived.structure.location"),
+    ] {
+        assert_eq!(row_choices(&mut s, refs, row), panel, "{refs:?} {row}");
     }
     s.shutdown();
 }
