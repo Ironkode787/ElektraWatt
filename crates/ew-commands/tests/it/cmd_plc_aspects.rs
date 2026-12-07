@@ -134,9 +134,9 @@ fn invalid(r: Result<Receipt, CmdError>) -> (String, String) {
 // ---------------------------------------------------------------------------------------------------------
 // N0: the registry row
 
-/// N0 runs first after N-FL-1 (`valve_functions`), which gives valves their functions, and before N1.
+/// N0 runs right after N-FL-1 (`valve_functions`), which gives valves their functions, and before N1.
 #[test]
-fn is_the_first_row_of_the_registry_before_n1() {
+fn runs_right_after_valve_functions_and_before_n1() {
     let order = order();
     let valves = order.iter().position(|n| *n == "valve_functions");
     assert_eq!(
