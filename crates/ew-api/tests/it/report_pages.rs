@@ -396,17 +396,19 @@ fn a_generated_page_on_a_drawn_folio_follows_the_drawn_page() {
     assert_eq!(order.entries[i + 1].origin, Origin::Generated);
 }
 
-/// A new project with an empty Parts list at 912 (the default `empty`, omit): the list is a place, beside the page
-/// order. The order, the contents and every export are the same as without the block; the window shows the place as
-/// "912" marked generated and not printed, with the sentence of what gives a parts list its rows, and the Report blocks
-/// list shows its folio, no printed page and "no rows yet", and opens the place. The folio stays held: `page.create`
-/// at 912 is refused, and succeeds once the block is deleted.
+/// The sample with an empty safety I/O list at 960 (the default `empty`, omit; the sample has no safety channel): the
+/// list is a place, beside the page order. The order, the rows of the sample's contents and the pages an export of the
+/// whole project takes are the same as without the block; an export that names 960 is refused, the window draws it.
+/// The window shows the place as "960" marked generated and not printed, with "No rows yet." and what gives a safety
+/// I/O list its rows, and the Report blocks list shows its folio, no printed page and "no rows yet", and opens the
+/// place. The folio stays held: `page.create` at 960 is refused, and succeeds once the block is deleted.
 #[test]
 fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints() {
     use ew_api::output::{ExportOptions, NavKind, NavRole, PageSelection, page_uuid, page_view};
     use serde_json::json;
 
-    let mut s = empty_project();
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
     let labels = |s: &ew_api::Session, screen: bool, pages: PageSelection| {
         s.export_pages(&ExportOptions {
             pages,
@@ -416,37 +418,49 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
         .map(|e| e.pages.iter().map(|p| p.label.clone()).collect::<Vec<_>>())
         .map_err(|e| e.to_string())
     };
+    // The folios an export of the whole project takes.
+    let whole = |s: &ew_api::Session| {
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        PageSelection::All
+            .resolve(&order, q.sections())
+            .expect("the whole project")
+            .into_iter()
+            .map(|i| order.entries[i].folio.clone())
+            .collect::<Vec<_>>()
+    };
     let before = s.query().get::<PageOrder>(());
-    let printed_before = labels(&s, false, PageSelection::All).expect("the project prints");
+    let whole_before = whole(&s);
     let toc_before = toc_rows(&s);
+    assert!(
+        toc_before.iter().any(|t| !t.rows.is_empty()),
+        "the sample's contents list its pages"
+    );
 
-    let block = create_block(&mut s, "parts_list", 912);
+    let block = create_block(&mut s, "safety_io_list", 960);
     let q = s.query();
     let order = q.get::<PageOrder>(());
     let place = PageRef::Generated { block, index: 0 };
     assert_eq!(order.entries, before.entries, "the printed order is the same");
-    assert_eq!(order.by_folio("912"), None);
+    assert_eq!(order.by_folio("960"), None);
     assert_eq!(
         order
             .places
             .iter()
             .map(|e| (e.page, e.folio.as_str()))
             .collect::<Vec<_>>(),
-        [(place, "912")]
+        [(place, "960")]
     );
-    assert_eq!(order.shown(place).map(|e| e.folio.as_str()), Some("912"));
+    assert_eq!(order.shown(place).map(|e| e.folio.as_str()), Some("960"));
+    assert_eq!(whole(&s), whole_before, "an export takes the same pages");
+    assert_eq!(toc_rows(&s), toc_before, "the contents list the same rows");
     assert_eq!(
-        labels(&s, false, PageSelection::All).as_ref(),
-        Ok(&printed_before)
-    );
-    assert_eq!(toc_rows(&s), toc_before, "the contents list the same pages");
-    assert_eq!(
-        labels(&s, false, PageSelection::Folios(vec!["912".into()])),
-        Err("page selection: 912 is not printed: its report has no rows yet".to_owned()),
+        labels(&s, false, PageSelection::Folios(vec!["960".into()])),
+        Err("page selection: 960 is not printed: its report has no rows yet".to_owned()),
     );
     assert_eq!(
-        labels(&s, true, PageSelection::Folios(vec!["912".into()])),
-        Ok(vec!["912".to_owned()]),
+        labels(&s, true, PageSelection::Folios(vec!["960".into()])),
+        Ok(vec!["960".to_owned()]),
         "the window draws the place"
     );
     let entry = order.shown(place).expect("the place").clone();
@@ -456,7 +470,7 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
         table.note,
         Some(format!(
             "No rows yet. {}",
-            ew_reports::words::fills_in("parts_list", "en-GB")
+            ew_reports::words::fills_in("safety_io_list", "en-GB")
         ))
     );
 
@@ -464,8 +478,8 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
     let row = pages
         .nodes
         .iter()
-        .find(|n| n.role == NavRole::Page && n.label == "912")
-        .expect("912 in Pages");
+        .find(|n| n.role == NavRole::Page && n.label == "960")
+        .expect("960 in Pages");
     assert_eq!(row.badges, ["generated", "not printed"]);
     let blocks = s.navigator_table(NavKind::Blocks);
     let node = blocks
@@ -473,22 +487,22 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
         .iter()
         .find(|n| n.role == NavRole::ReportBlock && n.records == [block.as_uuid()])
         .expect("the block in Report blocks");
-    assert_eq!((node.cells[2].as_str(), node.cells[4].as_str()), ("912", "0"));
+    assert_eq!((node.cells[2].as_str(), node.cells[4].as_str()), ("960", "0"));
     assert_eq!(node.badges, ["no rows yet"]);
     assert_eq!(node.open.as_ref().map(|o| o.page), Some(page_uuid(place)));
 
-    let page_at_912 = AnyCommand {
+    let page_at_960 = AnyCommand {
         name: "page.create".into(),
-        params: json!({"number": 912}),
+        params: json!({"number": 960}),
     };
-    assert!(s.execute(&page_at_912).is_err(), "the place holds its folio");
+    assert!(s.execute(&page_at_960).is_err(), "the place holds its folio");
     common::run_cmd(
         &mut s,
         "edit.delete",
         json!({"targets": [{"kind": "report_block", "id": block.as_uuid().to_string()}]}),
     );
-    s.execute(&page_at_912)
-        .expect("912 is free once the block is gone");
+    s.execute(&page_at_960)
+        .expect("960 is free once the block is gone");
 }
 
 /// The block fills: a device gives a device list its rows, and its place becomes its first printed page under the same
@@ -566,7 +580,8 @@ fn empty_project() -> ew_api::Session {
     .expect("built-in basic project")
 }
 
-/// A report block of `kind` at `folio` on the no-grid frame, as the window makes it.
+/// A report block of `kind` at `folio` on the no-grid frame, as the window makes it: with the frame and its title block
+/// where the project does not hold them yet.
 fn create_block(s: &mut ew_api::Session, kind: &str, folio: u32) -> Id<ReportBlock> {
     use serde_json::{Value, json};
     let repo = common::repo();
@@ -575,27 +590,34 @@ fn create_block(s: &mut ew_api::Session, kind: &str, folio: u32) -> Id<ReportBlo
     };
     let nogrid = parse("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
     let title_block = parse("content/forms/ew.titleblock.qet-a4.json");
+    let held = nogrid["id"]
+        .as_str()
+        .and_then(|id| id.parse::<ew_ids::Uuid>().ok())
+        .is_some_and(|id| s.query().forms().get(Id::from_uuid(id)).is_some());
+    let mut params = json!({
+        "source": {"kind": kind},
+        "form": nogrid["id"],
+        "first_folio": folio,
+        "title": "List {n}",
+    });
+    if !held {
+        params["form_copies"] = json!([nogrid, title_block]);
+    }
     let receipt = s
         .execute(&AnyCommand {
             name: "report_block.create".into(),
-            params: json!({
-                "source": {"kind": kind},
-                "form": nogrid["id"],
-                "form_copies": [nogrid, title_block],
-                "first_folio": folio,
-                "title": "List {n}",
-            }),
+            params,
         })
         .expect("report_block.create");
     receipt.outcome.primary.expect("block").1.cast()
 }
 
 /// The rows of every table of contents of the project, in block order.
-fn toc_rows(s: &ew_api::Session) -> Vec<usize> {
+fn toc_rows(s: &ew_api::Session) -> Vec<ew_reports::RowSet> {
     let q = s.query();
     q.report_blocks()
         .iter()
         .filter(|(_, b)| matches!(b.source, ReportSource::Kind(ReportKind::Toc)))
-        .map(|(id, _)| ew_reports::rows_of(&q, id).rows.len())
+        .map(|(id, _)| (*ew_reports::rows_of(&q, id)).clone())
         .collect()
 }
