@@ -174,8 +174,8 @@ impl FormDialog {
 }
 
 impl ShellModel {
-    /// Descriptive hover tooltip for one option `choice` of a form field (NIT-4: `page.new` types and
-    /// `report_block.new` kinds).
+    /// The hover tooltip of the option `choice` of a form's field: what a page type of New page… holds, and what gives a
+    /// list of a kind of Report block… its rows; `None` for another field.
     pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         match (form.action, field) {
             ("page.new", "type") => {

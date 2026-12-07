@@ -129,7 +129,8 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             Some(cells),
             facets,
         );
-        // A paged block opens its first generated page with the block selected (R30 F9).
+        // A paged block opens its first generated page (its place while it has no rows) with the block selected, so
+        // Properties shows the block.
         b.nodes[n as usize].open = open.map(|p| NavOpen {
             page: p,
             select: vec![id],

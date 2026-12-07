@@ -1252,8 +1252,9 @@ impl ShellModel {
         }
     }
 
-    /// Cached single-page preview for `kind` (using the open project when it has rows for `kind`, else `sample.ew`)
-    /// so `report_block.new` and `report_block.wire_standard` can show a live `PageView` preview (NF-2).
+    /// The first page of a list of `kind` (the open project's when it has rows for `kind`, else the sample's), cached by
+    /// project revision: the page the forms of `report_block.new` and `report_block.wire_standard` show beside their
+    /// fields, so a person sees what the list will look like before it is made.
     pub fn report_preview_for(
         &self,
         kind: &str,
