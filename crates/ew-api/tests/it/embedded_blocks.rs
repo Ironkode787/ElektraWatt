@@ -626,10 +626,17 @@ fn generated_cover(s: &Session, block: Id<ReportBlock>) -> ew_scene::embedded::E
     let page = PageRef::Generated { block, index: 0 };
     let q = s.query();
     let order = q.get::<PageOrder>(());
-    let entry = order.entries.iter().find(|e| e.page == page).expect("the block's page");
+    let entry = order
+        .entries
+        .iter()
+        .find(|e| e.page == page)
+        .expect("the block's page");
     let view = page_view(&q, entry);
     let [embed] = view.embedded.as_slice() else {
-        panic!("the block prints as one page in the cover's arrangement: {:?}", view.embedded);
+        panic!(
+            "the block prints as one page in the cover's arrangement: {:?}",
+            view.embedded
+        );
     };
     embed.clone()
 }
@@ -669,7 +676,10 @@ fn the_generated_cover_follows_its_profile_its_form_and_its_content() {
         json!({"kind": "report_block", "targets": target, "path": "form", "value": grid["id"]}),
     );
     let after_form = generated_cover(&s, block);
-    assert_ne!(after_form.rect, after_profile.rect, "another form gives another list area");
+    assert_ne!(
+        after_form.rect, after_profile.rect,
+        "another form gives another list area"
+    );
 
     common::run_cmd(
         &mut s,
@@ -677,7 +687,10 @@ fn the_generated_cover_follows_its_profile_its_form_and_its_content() {
         json!({"kind": "report_block", "targets": target, "path": "legend", "value": "Our wires"}),
     );
     let after_legend = generated_cover(&s, block);
-    assert_ne!(after_legend.rect, after_form.rect, "a legend under the table takes room from it");
+    assert_ne!(
+        after_legend.rect, after_form.rect,
+        "a legend under the table takes room from it"
+    );
 }
 
 /// A project that prints in Dutch prints the company colour profile's groups, functions and colour names in Dutch:
@@ -697,10 +710,22 @@ fn a_dutch_project_prints_the_company_profiles_rows_in_dutch() {
         panic!("a cover: {:?}", view.content);
     };
     let cells: Vec<&str> = rows.colours.rows.iter().flatten().map(String::as_str).collect();
-    for dutch in ["Analoge signalen", "Positief", "Neutraal", "Donkerblauw", "Geel / Groen"] {
+    for dutch in [
+        "Analoge signalen",
+        "Positief",
+        "Neutraal",
+        "Donkerblauw",
+        "Geel / Groen",
+    ] {
         assert!(cells.contains(&dutch), "{dutch} in {cells:?}");
     }
-    for english in ["Analogue Signals", "Positive", "Neutral", "Dark Blue", "Yellow / Green"] {
+    for english in [
+        "Analogue Signals",
+        "Positive",
+        "Neutral",
+        "Dark Blue",
+        "Yellow / Green",
+    ] {
         assert!(!cells.contains(&english), "{english} in {cells:?}");
     }
 }
@@ -731,7 +756,8 @@ fn the_cover_table_stands_clear_of_the_covers_cells_and_a_full_cover_has_no_room
     let [[x0, y0], [x1, y1]] = rect.expect("room on the sample's cover");
     assert!(!cells.is_empty(), "the sample's cover form has cells");
     for cell in &cells {
-        let apart = x1 <= cell.min().x.0 || cell.max().x.0 <= x0 || y1 <= cell.min().y.0 || cell.max().y.0 <= y0;
+        let apart =
+            x1 <= cell.min().x.0 || cell.max().x.0 <= x0 || y1 <= cell.min().y.0 || cell.max().y.0 <= y0;
         assert!(apart, "the table {rect:?} stands clear of the cell {cell:?}");
     }
 
@@ -740,10 +766,16 @@ fn the_cover_table_stands_clear_of_the_covers_cells_and_a_full_cover_has_no_room
             && copy.id == form
         {
             let mut full = copy.item.cells[0].clone();
-            full.rect.0 = Rect::from_points(Pt2::new(Nm(0), Nm(0)), Pt2::new(Nm(1_000_000_000), Nm(1_000_000_000)));
+            full.rect.0 = Rect::from_points(
+                Pt2::new(Nm(0), Nm(0)),
+                Pt2::new(Nm(1_000_000_000), Nm(1_000_000_000)),
+            );
             copy.item.cells.push(full);
         }
     }
     let (_, rect, _) = cover_of(&common::session_of(project, records, lib));
-    assert_eq!(rect, None, "a cover form that fills its drawing area leaves no room");
+    assert_eq!(
+        rect, None,
+        "a cover form that fills its drawing area leaves no room"
+    );
 }

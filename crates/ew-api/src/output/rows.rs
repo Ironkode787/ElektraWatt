@@ -1139,7 +1139,9 @@ pub fn profile_table_place(q: &Q) -> Option<(String, bool)> {
             let at = b
                 .embedded
                 .as_ref()
-                .map_or(PageRef::Generated { block: id, index: 0 }, |e| PageRef::Drawn(e.page));
+                .map_or(PageRef::Generated { block: id, index: 0 }, |e| {
+                    PageRef::Drawn(e.page)
+                });
             order
                 .entries
                 .iter()

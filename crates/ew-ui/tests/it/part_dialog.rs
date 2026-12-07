@@ -210,7 +210,12 @@ fn a_technical_value_shows_its_unit_once() {
         .shell()
         .parts_place()
         .and_then(|p| p.sheet.as_ref())
-        .and_then(|o| o.sheet.tech_rows().into_iter().find(|(k, _)| k == "rated_current"))
+        .and_then(|o| {
+            o.sheet
+                .tech_rows()
+                .into_iter()
+                .find(|(k, _)| k == "rated_current")
+        })
         .map(|(_, v)| v)
         .expect("the device's starter part has a rated current");
     let unit = ew_viewmodel::ew_api::unit_of("tech:rated_current").expect("a current has a unit");

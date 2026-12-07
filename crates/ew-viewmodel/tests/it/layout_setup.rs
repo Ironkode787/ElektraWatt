@@ -1372,7 +1372,11 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     // A device that takes its location from its page, taken off the layout: the move carries it all the same.
     let inherits = |session: &ew_api::Session, device: Uuid| {
         let q = session.query();
-        let d = q.devices().iter().find(|(id, _)| id.as_uuid() == device).map(|(_, d)| d.clone());
+        let d = q
+            .devices()
+            .iter()
+            .find(|(id, _)| id.as_uuid() == device)
+            .map(|(_, d)| d.clone());
         d.is_some_and(|d| serde_json::to_value(&d.structure).unwrap()["location"].is_null())
     };
     done(&mut s, "file.save", json!({}));
@@ -1407,21 +1411,28 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     };
     // Every device's full designation and every page's location, as the saved project has them.
     let designations = |session: &ew_api::Session| -> BTreeMap<Uuid, (String, String)> {
-        let ids: Vec<Uuid> = session.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
+        let ids: Vec<Uuid> = session
+            .query()
+            .devices()
+            .iter()
+            .map(|(id, _)| id.as_uuid())
+            .collect();
         ids.into_iter()
             .map(|id| {
-                let tag = session.run_query("device_tag", &format!("id:{id}"), false).expect("a device's tag");
+                let tag = session
+                    .run_query("device_tag", &format!("id:{id}"), false)
+                    .expect("a device's tag");
                 let text = |k: &str| tag.output[k].as_str().unwrap_or_default().to_owned();
                 (id, (text("full"), text("displayed")))
             })
             .collect()
     };
-    let page_locations = |session: &ew_api::Session, rows: &[ew_api::output::PageRow]| -> BTreeMap<String, Option<Uuid>> {
-        rows
-            .iter()
-            .map(|r| (r.folio.clone(), session.page_structure(r.id).0))
-            .collect()
-    };
+    let page_locations =
+        |session: &ew_api::Session, rows: &[ew_api::output::PageRow]| -> BTreeMap<String, Option<Uuid>> {
+            rows.iter()
+                .map(|r| (r.folio.clone(), session.page_structure(r.id).0))
+                .collect()
+        };
 
     let (space_id, old_loc, before_findings, before, pages_before) = {
         let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
@@ -1492,18 +1503,38 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     // The lead counts the devices whose designation the move changed, the device off the layout among them, and the
     // Devices line names each of them by its tag.
     let after = designations(&session);
-    let moved: Vec<&Uuid> = after.keys().filter(|id| before.get(id) != after.get(id)).collect();
-    assert!(moved.contains(&&unplaced.device), "the device off the layout moves: {moved:?}");
+    let moved: Vec<&Uuid> = after
+        .keys()
+        .filter(|id| before.get(id) != after.get(id))
+        .collect();
+    assert!(
+        moved.contains(&&unplaced.device),
+        "the device off the layout moves: {moved:?}"
+    );
     let count = format!(" {} devices ", moved.len());
     assert!(summary.contains(&count), "the lead counts{count}: {summary}");
-    assert_eq!(summary.matches("device").count(), 1, "one count of devices: {summary}");
-    let devices_line = notices.iter().find(|n| n.starts_with("Devices: ")).expect("a Devices line");
+    assert_eq!(
+        summary.matches("device").count(),
+        1,
+        "one count of devices: {summary}"
+    );
+    let devices_line = notices
+        .iter()
+        .find(|n| n.starts_with("Devices: "))
+        .expect("a Devices line");
     let named: Vec<&str> = devices_line["Devices: ".len()..].split(", ").collect();
-    assert_eq!(named.len(), moved.len(), "the line names as many as the lead counts: {devices_line}");
+    assert_eq!(
+        named.len(),
+        moved.len(),
+        "the line names as many as the lead counts: {devices_line}"
+    );
     for id in &moved {
         let displayed = after[*id].1.as_str();
         assert!(named.contains(&displayed), "{displayed} in {devices_line}");
-        assert!(!displayed.contains('+'), "a moved tag prints without its location: {displayed}");
+        assert!(
+            !displayed.contains('+'),
+            "a moved tag prints without its location: {displayed}"
+        );
     }
 
     // The pages the move gives the new location are listed.
@@ -1516,7 +1547,10 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     assert!(!moved_pages.is_empty(), "the move takes pages along");
     let joined_notices = notices.join("\n");
     for folio in &moved_pages {
-        assert!(joined_notices.contains(folio.as_str()), "page {folio} in {joined_notices}");
+        assert!(
+            joined_notices.contains(folio.as_str()),
+            "page {folio} in {joined_notices}"
+        );
     }
 
     // One undo step restores the layout space, pages, and devices to the old location, and its toast names the move
@@ -1544,8 +1578,16 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         .find(|(id, _, _)| *id == space_id)
         .expect("restored layout space");
     assert_eq!(loc, Some(old_loc));
-    assert_eq!(page_locations(&session, s.page_rows()), pages_before, "every page stands where it stood");
-    assert_eq!(designations(&session), before, "every device is designated as it was");
+    assert_eq!(
+        page_locations(&session, s.page_rows()),
+        pages_before,
+        "every page stands where it stood"
+    );
+    assert_eq!(
+        designations(&session),
+        before,
+        "every device is designated as it was"
+    );
     s.shutdown();
 }
 

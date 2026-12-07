@@ -71,7 +71,11 @@ fn read_record(q: &Q, key: PageRef) {
 
 /// See [`GeneratedCoverOf`].
 fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
-    let PageRef::Generated { block: block_id, index } = page else {
+    let PageRef::Generated {
+        block: block_id,
+        index,
+    } = page
+    else {
         read_record(q, page);
         return None;
     };

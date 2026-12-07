@@ -1073,7 +1073,8 @@ mod tests {
     #[test]
     fn a_long_colour_takes_room_from_the_other_columns_and_is_never_cut() {
         let long = "green / yellow, blue marking";
-        let free = "a free text of a person's own colour convention, longer than any column of the table could hold";
+        let free =
+            "a free text of a person's own colour convention, longer than any column of the table could hold";
         let mut c = cover();
         c.colours.rows = vec![
             ["400 VAC", "PEN", "PEN", long].map(str::to_owned).to_vec(),
@@ -1093,7 +1094,10 @@ mod tests {
             })
             .collect();
         assert!(runs.contains(&long), "the colour on one line: {runs:?}");
-        assert!(!runs.iter().any(|r| r.contains(crate::forms::ELLIPSIS)), "{runs:?}");
+        assert!(
+            !runs.iter().any(|r| r.contains(crate::forms::ELLIPSIS)),
+            "{runs:?}"
+        );
         let printed = runs.join(" ");
         for word in free.split(' ') {
             assert!(printed.contains(word), "{word} of the free text in {runs:?}");

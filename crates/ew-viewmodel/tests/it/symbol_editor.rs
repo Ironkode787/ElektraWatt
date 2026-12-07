@@ -1838,7 +1838,9 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
     done(&mut shell, "parts.open", json!({}));
     let index = tiers.cache.join(ew_viewmodel::ew_api::library::INDEX_FILE);
     let writable = |on: bool| {
-        let mut rights = std::fs::metadata(&index).expect("the project holds the index").permissions();
+        let mut rights = std::fs::metadata(&index)
+            .expect("the project holds the index")
+            .permissions();
         rights.set_readonly(!on);
         std::fs::set_permissions(&index, rights).expect("index rights");
     };
