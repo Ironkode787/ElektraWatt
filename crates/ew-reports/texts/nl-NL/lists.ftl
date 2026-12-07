@@ -203,8 +203,8 @@ cell-cable-overview = Kabeloverzicht
 cell-bridges = Bruggen
 read-head = Zo leest u deze papieren
 read-length = Lengte mm is de lengte om af te knippen: { $p0 }.
-read-length-routed = gerouteerd, de weg door de goten met { $p0 } mm aan elk eind
-read-length-routed-door = gerouteerd, de weg door de goten met { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
+read-length-routed = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind
+read-length-routed-door = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
 read-length-typed = getypt, zoals getypt
 read-length-stale = Een lengte na ≈ is gelegd langs een weg die sindsdien veranderd is: controleer hem.
 read-length-missing = Bij — is er geen lengte: de monteur meet de draad.
@@ -375,7 +375,7 @@ cell-order-code = Bestelcode { $p0 }
 
 ## The name of a list kind, and the words it is searched for by
 
-report-kind-profile-tables = Draadkleuren en doorsneden
+report-kind-profile-tables = Aderkleuren en doorsneden
 report-kind-part-data = Artikelgegevens
 report-kind-toc = Inhoudsopgave
 report-kind-structure-overview = Structuuroverzicht
@@ -527,12 +527,12 @@ cell-counted-stud-ends = { $count ->
        *[other] { $count } draadeinden op een tapeind
     }
 cell-counted-tags = { $count ->
-        [one] 1 apparaat
-       *[other] { $count } apparaten
+        [one] 1 kenmerk
+       *[other] { $count } kenmerken
     }
 cell-counted-tags-each = { $count ->
-        [one] 1 apparaat
-       *[other] { $count } apparaten
+        [one] 1 kenmerk
+       *[other] { $count } kenmerken
     }, elk { $each }
 cell-counted-per-piece = bij { $parts }, per stuk: { $units }
 cell-counted-per-metre = bij { $parts }, per meter: { $units } m
@@ -621,7 +621,7 @@ read-terminal-decks = { $three ->
         [yes] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek, Etage 3 bodemdek.
        *[no] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek.
     }
-read-assembly-mounting-order = Bout rails en kabelgoten op de montageplaat vast voordat u componenten vastklikt.
+read-assembly-mounting-order = Bout rails en kabelgoten op de montageplaat vast voordat u apparaten vastklikt.
 cell-terminal-strip = Klemmenstrook
 cell-strip-summary = { $terminals ->
         [0] Klemmenstrook

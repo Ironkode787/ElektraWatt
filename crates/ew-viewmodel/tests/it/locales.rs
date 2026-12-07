@@ -438,6 +438,16 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "template",
         "a template for drilling (boormal)",
     ),
+    (
+        "report-kind-valve-terminal-config",
+        "terminal",
+        "a valve terminal (ventieleiland), not a strip's terminal",
+    ),
+    (
+        "title-colour-definitions",
+        "cable",
+        "the cover's title of the wire colours (aderkleuren), worded as the drawings print it",
+    ),
     ("action-view-frame-stats", "frame", "a drawn frame of the window"),
     ("canvas-stats-frame", "frame", "a drawn frame of the window"),
     (
@@ -637,10 +647,27 @@ fn the_terminology_table_is_followed() {
             })
         })
         .collect();
+    // The lists' and forms' texts (`ew-reports`), which the window prints on its pages: every file of a language.
+    let report_files = |locale: &str| {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../ew-reports/texts")
+            .join(locale);
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "ftl"))
+            .collect();
+        files.sort();
+        files
+            .iter()
+            .map(|p| std::fs::read_to_string(p).unwrap().replace("\r\n", "\n"))
+            .collect::<String>()
+    };
     let mut wrong = Vec::new();
     for (en_file, nl_file) in [
         (shipped_file("en-GB"), nl.clone()),
         (rule_file("en-GB"), rule_messages_nl()),
+        (report_files("en-GB"), report_files("nl-NL")),
     ] {
         let dutch_messages = messages_of(&nl_file);
         for (key, en) in messages_of(&en_file) {
