@@ -185,7 +185,9 @@ row alone, a category, the fields of one's own) and the tier they stand in; the 
 - **Advanced**: the internal members (ID, source reference, counters, a page's own form, a grid's fraction, a
   connection's route), in every face, only while Show advanced is on, under their caption at the foot.
 
-The face is chosen by the kinds picked: a symbol, a device in a navigator and every nature of one (terminal, strip,
+The face is chosen by the kinds of the sheet's sections where one face holds them all (a cable's mark shows its
+cable's rows, so it takes the device face, alone or beside a bus symbol), else by the kinds picked (a wire's sheet
+holds its potential's definition too): a symbol, a device in a navigator and every nature of one (terminal, strip,
 cable or its mark, PLC, valve, interruption point, bus symbol) take the device face, whose device, function and
 representation rows form one list; a wire, a bus line and a tube the connection face; a page; a generated page and a
 report block; a section; the project; a rail or a duct; a placement, a surface, an enclosure, a layout space, a hole

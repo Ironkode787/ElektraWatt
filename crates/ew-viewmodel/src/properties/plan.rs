@@ -627,21 +627,20 @@ pub static GENERIC: Face = Face {
     lines: &[],
 };
 
-/// The face of `sheet`: the one whose kinds hold every kind picked (the sections' kinds where the header names none,
-/// as the frame's sheet), else [`GENERIC`].
+/// The face of `sheet`: the one whose kinds hold every kind of its sections, where one does (a cable's mark shows its
+/// cable's rows, so it is laid out as the device it stands for; the frame's sheet names no kind picked), else the one
+/// whose kinds hold every kind picked (a wire's sheet holds its potential's definition too), else [`GENERIC`].
 pub fn face_of(sheet: &PropertySheet) -> &'static Face {
-    let picked: Vec<&str> = if sheet.header.kinds.is_empty() {
-        sheet.sections.iter().map(|s| s.kind.as_str()).collect()
-    } else {
-        sheet.header.kinds.iter().map(|(k, _)| k.as_str()).collect()
+    let holding = |kinds: &[&str]| {
+        FACES
+            .iter()
+            .copied()
+            .find(|f| !kinds.is_empty() && kinds.iter().all(|k| f.picks.contains(k)))
     };
-    if picked.is_empty() {
-        return &GENERIC;
-    }
-    FACES
-        .iter()
-        .copied()
-        .find(|f| picked.iter().all(|k| f.picks.contains(k)))
+    let sections: Vec<&str> = sheet.sections.iter().map(|s| s.kind.as_str()).collect();
+    let picked: Vec<&str> = sheet.header.kinds.iter().map(|(k, _)| k.as_str()).collect();
+    holding(&sections)
+        .or_else(|| holding(&picked))
         .unwrap_or(&GENERIC)
 }
 

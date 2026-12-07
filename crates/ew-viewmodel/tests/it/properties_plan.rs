@@ -16,6 +16,12 @@ use ew_viewmodel::properties::{Block, PropertySheet, face_of, lay_out, rows_on_s
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
+/// The mark of the cable -101W1 on folio 101, a page item.
+const MARK_101W1: &str = "019b76da-a86a-7000-8000-00000000006a";
+
+/// The bus symbol of the PLC station -104A1 on folio 105.
+const BUS_SYMBOL_105: &str = "019b76da-a93d-7000-8000-00000000013d";
+
 /// `sheet` laid out by its face with every topic open and Advanced on.
 fn every_topic_open(sheet: &PropertySheet) -> Vec<Block<'_>> {
     let face = face_of(sheet);
@@ -72,9 +78,10 @@ fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::Topi
 
 /// Every row of every kind of sheet stands in its face exactly once (every topic open, Advanced on): a symbol with a
 /// starter part, a device with a part of one's own, a terminal, a cable, a bus symbol of two ports, an interruption
-/// point, a wire, a tube, a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement,
-/// two devices, and a device with a wire. And no line of a face names a field the program does not have: a stored
-/// path is one of its kind's field catalogue, or a row the sheets above show.
+/// point, a wire, a tube, every page item (a cable's mark, which is laid out as its cable, a free text, a panel page's
+/// view), a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement, two devices,
+/// and a device with a wire. And no line of a face names a field the program does not have: a stored path is one of
+/// its kind's field catalogue, or a row the sheets above show.
 #[test]
 fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let tmp = Tmp::new("plan-places");
@@ -138,6 +145,41 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         select(&mut s, refs);
         check(&s, &refs.join(", "));
     }
+    // Every page item of the sample, each on its page: a cable's mark stands for its cable, so it is laid out as that
+    // device with what it is in its fact line, alone and beside a bus symbol; a free text and a panel page's view stand
+    // for themselves.
+    for (folio, items, mark) in [
+        ("101", &[MARK_101W1][..], true),
+        ("103", &["019b76da-a8f5-7000-8000-0000000000f5"], true),
+        ("105", &["019b76da-a975-7000-8000-000000000175"], true),
+        (
+            "105",
+            &["019b76da-a975-7000-8000-000000000175", BUS_SYMBOL_105],
+            false,
+        ),
+        ("201", &["019b76da-a984-7000-8000-000000000184"], true),
+        ("102", &["019b76da-a9fb-7000-8000-0000000001fb"], false),
+        ("902", &["019b76da-a991-7000-8000-000000000191"], false),
+    ] {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        done(&mut s, "select.set", json!({ "ids": items }));
+        check(&s, &items.join(", "));
+        let sheet = s.properties().sheet().expect("a sheet");
+        let stands_for_a_device = sheet.sections.iter().all(|x| x.kind == "device");
+        assert_eq!(
+            face_of(sheet).id == "device",
+            stands_for_a_device,
+            "{items:?}: the device face exactly where its rows are a device's"
+        );
+        if mark {
+            let facts = ew_viewmodel::properties::fact_line(sheet, face_of(sheet));
+            assert!(
+                facts.iter().any(|f| f.text.starts_with("Mark of the cable")),
+                "{items:?}: what it is in its fact line: {facts:?}"
+            );
+        }
+    }
+    done(&mut s, "page.goto", json!({"folio": "101"}));
     for id in [
         "257e10d9-1804-56bd-8fef-c7e27c426295",
         "019b76da-a993-7000-8000-000000000193",
