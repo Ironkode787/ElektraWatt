@@ -1496,6 +1496,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     assert!(moved.contains(&&unplaced.device), "the device off the layout moves: {moved:?}");
     let count = format!(" {} devices ", moved.len());
     assert!(summary.contains(&count), "the lead counts{count}: {summary}");
+    assert_eq!(summary.matches("device").count(), 1, "one count of devices: {summary}");
     let devices_line = notices.iter().find(|n| n.starts_with("Devices: ")).expect("a Devices line");
     let named: Vec<&str> = devices_line["Devices: ".len()..].split(", ").collect();
     assert_eq!(named.len(), moved.len(), "the line names as many as the lead counts: {devices_line}");

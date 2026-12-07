@@ -129,8 +129,13 @@ impl ShellModel {
         {
             return Some(crate::preview::part_save_lead(p));
         }
-        // A card with a lead (Move to page's) says what it does, then what its count of items is made of.
+        // A card with a lead (Move to page's) says what it does, then what its count of items is made of. Move layout's
+        // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
+        // it sets) would contradict: its lead stands alone, its lines below it.
         if let crate::properties::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
+            if card.preview.name == "layout.space.move" {
+                return Some(lead.clone());
+            }
             let made_of = crate::preview::records_made_of(self.preview.entities());
             return Some(format!("{lead} \u{b7} {made_of}"));
         }
