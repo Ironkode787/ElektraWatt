@@ -75,7 +75,12 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
                 _ => None,
             })
             .collect();
-        let rows = || sheet.sections.iter().flat_map(|x| x.rows.iter().map(move |r| (x, r)));
+        let rows = || {
+            sheet
+                .sections
+                .iter()
+                .flat_map(|x| x.rows.iter().map(move |r| (x, r)))
+        };
         let mut all: Vec<&str> = rows()
             .filter(|(x, r)| !(is_header(x, r) && titles.contains(&row_label(x, r).to_lowercase())))
             .map(|(_, r)| r.key.as_str())
@@ -194,7 +199,11 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let first = s.frame_facts().expect("the frame").cells[0].index;
     done(&mut s, "frame.choose", json!({ "cells": [first] }));
     check(&s, "a cell of the frame");
-    assert!(raw.is_empty(), "rows that print their JSON:\n{}", Vec::from_iter(raw).join("\n"));
+    assert!(
+        raw.is_empty(),
+        "rows that print their JSON:\n{}",
+        Vec::from_iter(raw).join("\n")
+    );
     // A row the program makes (`derived.`) is in no catalogue: it is a row a sheet above shows, or one the program
     // explains by its own text (a fluid source's Medium, a bus line's Cable), as it explains every row it shows
     // (`props_explain`); a list's items by their item's text.
@@ -929,15 +938,16 @@ fn a_cable_mark_says_where_it_stands_and_its_cable_topic_has_no_second_heading()
     let on_page = topic_line(&s, "on_page").expect("On page").summary;
     assert!(on_page.starts_with("101-"), "{on_page}");
     let sheet = s.properties().sheet().expect("a sheet");
-    let facts: Vec<String> = fact_line(sheet, face_of(sheet)).into_iter().map(|f| f.text).collect();
+    let facts: Vec<String> = fact_line(sheet, face_of(sheet))
+        .into_iter()
+        .map(|f| f.text)
+        .collect();
     assert!(facts.contains(&on_page), "{facts:?}");
     let cable: Vec<&str> = every_topic_open(sheet, false)
         .iter()
         .find_map(|b| match b {
             Block::Rows {
-                rows,
-                topic: Some(t),
-                ..
+                rows, topic: Some(t), ..
             } if t == "device/cable" => Some(rows.iter().map(|v| v.row.key.as_str()).collect()),
             _ => None,
         })

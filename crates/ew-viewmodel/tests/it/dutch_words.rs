@@ -1505,7 +1505,10 @@ fn the_place_a_row_is_changed_in_reads_in_dutch() {
     };
     done(&mut shell, "props.project", json!({}));
     let stock = refusal(&shell, "project/settings.workshop.stock");
-    assert!(stock.contains("in Artikelen") && !stock.contains("Parts"), "{stock}");
+    assert!(
+        stock.contains("in Artikelen") && !stock.contains("Parts"),
+        "{stock}"
+    );
     let styles = refusal(&shell, "project/settings.text_styles");
     assert!(styles.contains("Tekststijlen…"), "{styles}");
     done(
