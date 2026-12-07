@@ -271,7 +271,7 @@ pub static DEVICE: Face = Face {
     lines: &[
         Line::key(At::Only("device/derived.tag")),
         Line::key(At::Only("device/function_text")),
-        Line::key(At::Only("device/parts")).or_says(key!("props-hero-assign-part")),
+        Line::key(At::Only("device/parts")).or_says(key!("props-part-row-empty")),
         Line::key(At::Row("device/derived.variant")),
         Line::key(At::Row("device/derived.structure.location")),
         // By nature: a bus device's PLC, a fluid source's medium, any other fluid device's ports, a valve's
