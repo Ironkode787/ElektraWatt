@@ -958,6 +958,7 @@ impl PropertiesPane {
             Some(tip) => label_button.tip(&tip),
             None => label_button,
         };
+        Self::follow_focus(&label_button, p, events);
         if label_button.clicked() {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action("props.row", json!({"to": p.row.key})));
@@ -965,6 +966,14 @@ impl PropertiesPane {
         // A double click on an editable row's label edits it, as a click on its value does (it chose the row only).
         if label_button.double_clicked() && p.row.actions.contains(&RowAction::Edit) {
             events.push(Event::Action("props.edit", json!({})));
+        }
+    }
+
+    /// A part of a row the keyboard focused (Tab to its label, value, link, chip or "…") puts the row cursor on the row,
+    /// so that the row's keys and what is typed next go there.
+    fn follow_focus(response: &egui::Response, p: &RowParts<'_>, events: &mut Vec<Event>) {
+        if response.gained_focus() && !p.selected {
+            events.push(Event::Action("props.row", json!({"to": p.row.key})));
         }
     }
 
@@ -1019,6 +1028,7 @@ impl PropertiesPane {
         child.advance_cursor_after_rect(area);
         let name = p.label.to_owned();
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, was, &name));
+        Self::follow_focus(&response, p, events);
         if on != was {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action(
@@ -1122,6 +1132,7 @@ impl PropertiesPane {
             egui::Role::Label
         };
         response.widget_info(|| egui::WidgetInfo::labeled(role, true, &cell_name));
+        Self::follow_focus(&response, p, events);
         if role == egui::Role::ComboBox {
             // Its list opens with the editor, which stands in the cell's place.
             child
@@ -1273,6 +1284,7 @@ impl PropertiesPane {
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("row-link"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &words));
+            Self::follow_focus(&link, p, events);
             if link.hovered() {
                 child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 child.painter().hline(
@@ -1301,6 +1313,7 @@ impl PropertiesPane {
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("part-details"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::selected(egui::Role::Link, true, open, &words));
+            Self::follow_focus(&link, p, events);
             if link.hovered() {
                 child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 child.painter().hline(
@@ -1386,6 +1399,7 @@ impl PropertiesPane {
                 sense: Sense::click(),
             },
         );
+        Self::follow_focus(&response, p, events);
         if actions_on || response.has_focus() {
             crate::command_bar::state_overlay(child, t, &response, true, t.radius_sm);
             let icon = egui::Rect::from_center_size(r.center(), Vec2::splat(t.icon_sm));
