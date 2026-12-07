@@ -411,6 +411,10 @@ preview-move-layout-lead = { $p0 ->
         [one] Moves layout { $p1 } and 1 device to { $p2 }
        *[other] Moves layout { $p1 } and { $p0 } devices to { $p2 }
     }
+preview-move-layout-sections = Sections: { $p0 }
+preview-move-layout-pages = Pages: { $p0 }
+preview-move-layout-boxes = Structure boxes: { $p0 }
+preview-move-layout-devices = Devices: { $p0 }
 preview-tags-count = { $p0 ->
         [one] 1 tag
        *[other] { $p0 } tags

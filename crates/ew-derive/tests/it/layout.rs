@@ -513,6 +513,124 @@ fn ducts_extend_near_wall_corners_and_split_four_way_crossings() {
     assert!(!interior_overlap(vc.outline[0], hc.outline[1]));
 }
 
+/// Horizontal ducts ending flush against either the left near wall or the right near wall of a vertical duct (at both
+/// top and bottom corners) extend the vertical duct across the corner without leaving an open corner square, while far
+/// walls and 4-way crossings continue to butt-joint cleanly.
+#[test]
+fn ducts_close_corners_on_both_left_and_right_near_walls() {
+    let interior_overlap = |a: Rect, b: Rect| {
+        a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
+    };
+    let mut fx = fixture(false);
+    // Top-right corner: V_TR x=100 (x in [70, 130]), y=100..500; H_TR y=500 (y in [480, 520]), flush at right wall x=130..400.
+    // Top-left corner: V_TL x=600 (x in [570, 630]), y=100..500; H_TL y=500 (y in [480, 520]), flush at left wall x=300..570.
+    // Bottom-right corner: V_BR x=100 (x in [70, 130]), y=1200..1500; H_BR y=1200 (y in [1180, 1220]), flush at right wall x=130..400.
+    // Bottom-left corner: V_BL x=600 (x in [570, 630]), y=1200..1500; H_BL y=1200 (y in [1180, 1220]), flush at left wall x=300..570.
+    // Far-wall corner: V_FAR x=1000 (x in [970, 1030]), y=100..500; H_FAR y=500 (y in [480, 520]), drawn to far wall x=970..1300.
+    const V_TR: u128 = 0x40;
+    const H_TR: u128 = 0x41;
+    const V_TL: u128 = 0x42;
+    const H_TL: u128 = 0x43;
+    const V_BR: u128 = 0x44;
+    const H_BR: u128 = 0x45;
+    const V_BL: u128 = 0x46;
+    const H_BL: u128 = 0x47;
+    const V_FAR: u128 = 0x48;
+    const H_FAR: u128 = 0x49;
+    let push_duct = |fx: &mut Fx, n: u128, path: &[(i64, i64)], w: i64| {
+        let path: Vec<Value> = path.iter().map(|(u, v)| json!([mm(*u), mm(*v)])).collect();
+        fx.push(json!({
+            "$k": "carrier", "id": uid(n), "surface": uid(SURFACE), "kind": "duct",
+            "path": path, "params": {"duct": {"width": mm(w), "height": mm(60)}},
+        }));
+    };
+    push_duct(&mut fx, V_TR, &[(100, 100), (100, 500)], 60);
+    push_duct(&mut fx, H_TR, &[(130, 500), (400, 500)], 40);
+    push_duct(&mut fx, V_TL, &[(600, 100), (600, 500)], 60);
+    push_duct(&mut fx, H_TL, &[(300, 500), (570, 500)], 40);
+    push_duct(&mut fx, V_BR, &[(100, 1200), (100, 1500)], 60);
+    push_duct(&mut fx, H_BR, &[(130, 1200), (400, 1200)], 40);
+    push_duct(&mut fx, V_BL, &[(600, 1200), (600, 1500)], 60);
+    push_duct(&mut fx, H_BL, &[(300, 1200), (570, 1200)], 40);
+    push_duct(&mut fx, V_FAR, &[(1000, 100), (1000, 500)], 60);
+    push_duct(&mut fx, H_FAR, &[(970, 500), (1300, 500)], 40);
+
+    let m = fx.build();
+    let q = Q::new(&m);
+
+    let vtr = q.get::<CarrierGeometry>(id(V_TR)).as_ref().clone().unwrap();
+    let htr = q.get::<CarrierGeometry>(id(H_TR)).as_ref().clone().unwrap();
+    assert_eq!(vtr.outline, vec![rect((70, 100), (130, 520))]);
+    assert_eq!(htr.outline, vec![rect((130, 480), (400, 520))]);
+    assert!(!interior_overlap(vtr.outline[0], htr.outline[0]));
+
+    let vtl = q.get::<CarrierGeometry>(id(V_TL)).as_ref().clone().unwrap();
+    let htl = q.get::<CarrierGeometry>(id(H_TL)).as_ref().clone().unwrap();
+    assert_eq!(vtl.outline, vec![rect((570, 100), (630, 520))]);
+    assert_eq!(htl.outline, vec![rect((300, 480), (570, 520))]);
+    assert!(!interior_overlap(vtl.outline[0], htl.outline[0]));
+
+    let vbr = q.get::<CarrierGeometry>(id(V_BR)).as_ref().clone().unwrap();
+    let hbr = q.get::<CarrierGeometry>(id(H_BR)).as_ref().clone().unwrap();
+    assert_eq!(vbr.outline, vec![rect((70, 1180), (130, 1500))]);
+    assert_eq!(hbr.outline, vec![rect((130, 1180), (400, 1220))]);
+    assert!(!interior_overlap(vbr.outline[0], hbr.outline[0]));
+
+    let vbl = q.get::<CarrierGeometry>(id(V_BL)).as_ref().clone().unwrap();
+    let hbl = q.get::<CarrierGeometry>(id(H_BL)).as_ref().clone().unwrap();
+    assert_eq!(vbl.outline, vec![rect((570, 1180), (630, 1500))]);
+    assert_eq!(hbl.outline, vec![rect((300, 1180), (570, 1220))]);
+    assert!(!interior_overlap(vbl.outline[0], hbl.outline[0]));
+
+    let vfar = q.get::<CarrierGeometry>(id(V_FAR)).as_ref().clone().unwrap();
+    let hfar = q.get::<CarrierGeometry>(id(H_FAR)).as_ref().clone().unwrap();
+    assert_eq!(vfar.outline, vec![rect((970, 100), (1030, 520))]);
+    assert_eq!(hfar.outline, vec![rect((1030, 480), (1300, 520))]);
+    assert!(!interior_overlap(vfar.outline[0], hfar.outline[0]));
+}
+
+/// `stale_why` handles empty or matching `from`/`to` endpoints without producing a double space (`"from  to"`).
+#[test]
+fn stale_why_end_changed_avoids_empty_endpoints() {
+    use ew_derive::layout::StaleWhy;
+    use ew_derive::text::stale_why;
+    use ew_mltext::LangTag;
+    use ew_schema::Function;
+
+    let fx = fixture(false);
+    let m = fx.build();
+    let q = Q::new(&m);
+    let en = LangTag::parse_lenient("en-GB").unwrap();
+    let nl = LangTag::parse_lenient("nl-NL").unwrap();
+    let fn_live = id::<Function>(D_MCB + 0x1000);
+    let fn_gone = id::<Function>(0x903);
+
+    for why in [
+        StaleWhy::EndChanged {
+            from: (fn_gone, 1),
+            to: (fn_live, 2),
+        },
+        StaleWhy::EndChanged {
+            from: (fn_live, 1),
+            to: (fn_live, 1),
+        },
+        StaleWhy::EndChanged {
+            from: (fn_live, 1),
+            to: (fn_gone, 2),
+        },
+        StaleWhy::EndChanged {
+            from: (fn_gone, 1),
+            to: (fn_gone, 2),
+        },
+    ] {
+        let t = stale_why(&q, why);
+        let en_text = ew_derive::catalogue().text_for(&t, Some(&en));
+        let nl_text = ew_derive::catalogue().text_for(&t, Some(&nl));
+        assert!(!en_text.contains("from  to") && !en_text.contains("  "), "{en_text}");
+        assert!(!nl_text.contains("van  naar") && !nl_text.contains("  "), "{nl_text}");
+    }
+}
+
 /// The footprint of D_MCB placed on RAIL_H at `s_um` µm, flipped by 180° when `half`.
 fn mcb_at(s_um: i64, half: bool) -> Rect {
     let mut fx = fixture(false);

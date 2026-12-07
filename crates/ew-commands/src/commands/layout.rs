@@ -20,7 +20,10 @@ use ew_derive::layout::{
     plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size,
 };
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
-use ew_derive::{DeviceTag, DrawnPageOrder, PageRef, StructureOf, StructurePath};
+use ew_derive::{
+    DeviceTag, DrawnPageOrder, MainRep, PageRef, PageStructure, RepStructureBox, SlotSource, StructureOf,
+    StructurePath,
+};
 use ew_ids::Id;
 use ew_mltext::{Ident, natural_key};
 use ew_model::{AnyKey, Model};
@@ -28,8 +31,9 @@ use ew_rds::Aspect;
 use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, Corner, Device, DeviceAspects, DuctParams, Enclosure,
     EnclosureSection, Extra, FnDef, Function, Kind, LayoutSpace, LibCopy, MechData, MountKind,
-    MountingSurface, Open, Page, Part, PartRef, PartUse, Placement, RailParams, Representation, Section,
-    Slot, StructureAssignment, StructureNode, SurfaceKind, TagScheme, TagSpec,
+    MountingSurface, Open, Page, PageItem, PageItemKind, Part, PartRef, PartUse, Placement, RailParams,
+    Representation, Section, Slot, StructureAssignment, StructureBox, StructureNode, SurfaceKind, TagScheme,
+    TagSpec,
 };
 use ew_units::{Dec3, Nm, Pose3, Pt2};
 use schemars::JsonSchema;
@@ -2219,16 +2223,21 @@ impl Command for SetEnclosurePart {
     }
 }
 
-/// Devices in `space` (its enclosures' devices, surfaces' plate devices, and placed devices on its surfaces or
-/// carriers) whose resolved location (`StructureOf`) is `old_loc`, in ID order.
-fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<StructureNode>) -> Vec<Id<Device>> {
+/// Devices and surfaces belonging to `space`: its enclosures' devices, surfaces' plate devices, and placed devices
+/// on its surfaces or carriers.
+struct SpaceMembers {
+    devices: BTreeSet<Id<Device>>,
+    surface_ids: BTreeSet<Id<MountingSurface>>,
+}
+
+fn space_members(model: &Model, space: Id<LayoutSpace>) -> SpaceMembers {
     let enc_ids: BTreeSet<Id<Enclosure>> = model
         .table::<Enclosure>()
         .iter()
         .filter(|(_, e)| e.space == space)
         .map(|(id, _)| *id)
         .collect();
-    let mut candidates: BTreeSet<Id<Device>> = model
+    let mut devices: BTreeSet<Id<Device>> = model
         .table::<Enclosure>()
         .iter()
         .filter(|(id, _)| enc_ids.contains(id))
@@ -2239,7 +2248,7 @@ fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<Structure
         if enc_ids.contains(&s.enclosure) {
             surface_ids.insert(*sid);
             if let Some(dev) = s.device {
-                candidates.insert(dev);
+                devices.insert(dev);
             }
         }
     }
@@ -2256,26 +2265,235 @@ fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<Structure
             CarrierRef::Unknown(_) => false,
         };
         if on_space {
-            candidates.insert(p.device);
+            devices.insert(p.device);
         }
     }
-    let q = Q::new(model);
-    candidates
-        .into_iter()
-        .filter(|id| {
-            q.try_get::<StructureOf>(*id)
-                .ok()
-                .and_then(|s| s.node(Aspect::Location))
-                == Some(old_loc)
-        })
-        .collect()
+    SpaceMembers { devices, surface_ids }
 }
 
-/// `layout.space.edit` (`EditLayoutSpace`): renames a layout space (`name: null` clears its name) and/or moves it
-/// to another location node (`location`), carrying every enclosure device, surface device, and placed device in the
-/// space whose resolved location is the old node along in the same transaction. `Bulk` when moving devices, otherwise
-/// `Interactive`. Rejected: a space that does not exist (`/space`); neither `name` nor `location` given (`/name`); a
-/// target location that is not a location node or already owns a layout space.
+#[derive(Clone, Copy)]
+enum PageLocationSource {
+    Page(Id<Page>),
+    Section(Id<Section>),
+}
+
+/// Walks `ew_derive`-style inheritance (`terminal.strip`, `TagScheme::Child` `dev.parent`, or unplaced `dev.parent`)
+/// to find the ancestor/self `carrier_dev` owning `Aspect::Location` resolution and its `ResolvedSlot`.
+fn structure_carrier(q: &Q, start: Id<Device>) -> Option<(Id<Device>, ew_derive::ResolvedSlot)> {
+    let mut cur = start;
+    let mut seen = BTreeSet::new();
+    while seen.insert(cur) {
+        let slot = q
+            .try_get::<StructureOf>(cur)
+            .ok()?
+            .slots
+            .get(&Aspect::Location)
+            .cloned()?;
+        if slot.source != SlotSource::Parent {
+            return Some((cur, slot));
+        }
+        let dev = q.devices().get(cur)?;
+        let next = dev.aspects.terminal.as_ref().map(|t| t.strip).or(dev.parent)?;
+        cur = next;
+    }
+    None
+}
+
+/// Returns whether `page_id` resolves `Aspect::Location` to `old_loc` via its own slot or its section's slot.
+fn page_source_for(q: &Q, page_id: Id<Page>, old_loc: Id<StructureNode>) -> Option<PageLocationSource> {
+    if q.get::<PageStructure>(page_id).node(Aspect::Location) != Some(old_loc) {
+        return None;
+    }
+    let page = q.pages().get(page_id)?;
+    if page.structure.location == Some(Slot::Node(old_loc)) {
+        return Some(PageLocationSource::Page(page_id));
+    }
+    if let Some(sec_id) = page.folio.section
+        && q.sections()
+            .get(sec_id)
+            .is_some_and(|s| s.structure.location == Some(Slot::Node(old_loc)))
+    {
+        return Some(PageLocationSource::Section(sec_id));
+    }
+    None
+}
+
+/// All pages drawn for `members` (`SurfaceView` on any surface of `members`, or schematic/overview/layout pages
+/// drawing a representation of `members`' devices).
+fn space_layout_pages(model: &Model, q: &Q, members: &SpaceMembers) -> BTreeSet<Id<Page>> {
+    let mut pages = BTreeSet::new();
+    for (_, item) in model.table::<PageItem>().iter() {
+        if matches!(&item.kind, PageItemKind::SurfaceView(v) if members.surface_ids.contains(&v.surface)) {
+            pages.insert(item.page);
+        }
+    }
+    for dev in &members.devices {
+        for f in q.idx().functions_of_device(*dev) {
+            for r in q.idx().reps_of_function(f) {
+                if let Some(rep) = q.reps().get(r)
+                    && q.pages().contains(rep.page)
+                {
+                    pages.insert(rep.page);
+                }
+            }
+        }
+    }
+    pages
+}
+
+#[derive(Default)]
+struct MoveSpacePlan {
+    sections: BTreeSet<Id<Section>>,
+    pages: BTreeSet<Id<Page>>,
+    boxes: BTreeSet<Id<StructureBox>>,
+    devices: BTreeSet<Id<Device>>,
+}
+
+fn plan_move_layout_space(
+    model: &Model,
+    space: Id<LayoutSpace>,
+    old_loc: Id<StructureNode>,
+) -> MoveSpacePlan {
+    let q = Q::new(model);
+    let mut mixed_sections = BTreeSet::new();
+    let mut mixed_pages = BTreeSet::new();
+    let mut mixed_boxes = BTreeSet::new();
+    for (other_id, _) in model.table::<LayoutSpace>().iter() {
+        if *other_id == space {
+            continue;
+        }
+        let other = space_members(model, *other_id);
+        for page_id in space_layout_pages(model, &q, &other) {
+            match page_source_for(&q, page_id, old_loc) {
+                Some(PageLocationSource::Page(pid)) => {
+                    mixed_pages.insert(pid);
+                }
+                Some(PageLocationSource::Section(sid)) => {
+                    mixed_sections.insert(sid);
+                }
+                None => {}
+            }
+        }
+        for dev in &other.devices {
+            if q.try_get::<StructureOf>(*dev)
+                .ok()
+                .and_then(|s| s.node(Aspect::Location))
+                != Some(old_loc)
+            {
+                continue;
+            }
+            let Some((carrier_dev, slot)) = structure_carrier(&q, *dev) else {
+                continue;
+            };
+            match slot.source {
+                SlotSource::StructureBox => {
+                    if let Some(rep) = *q.get::<MainRep>(carrier_dev)
+                        && let Some(box_id) = *q.get::<RepStructureBox>(rep)
+                    {
+                        mixed_boxes.insert(box_id);
+                    }
+                }
+                SlotSource::MainRepPage | SlotSource::Section => {
+                    if let Some(rep) = *q.get::<MainRep>(carrier_dev)
+                        && let Some(page_id) = q.reps().get(rep).map(|r| r.page)
+                    {
+                        match page_source_for(&q, page_id, old_loc) {
+                            Some(PageLocationSource::Page(pid)) => {
+                                mixed_pages.insert(pid);
+                            }
+                            Some(PageLocationSource::Section(sid)) => {
+                                mixed_sections.insert(sid);
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                SlotSource::Explicit | SlotSource::Parent => {}
+            }
+        }
+    }
+
+    let mut plan = MoveSpacePlan::default();
+    let mine = space_members(model, space);
+    for page_id in space_layout_pages(model, &q, &mine) {
+        match page_source_for(&q, page_id, old_loc) {
+            Some(PageLocationSource::Section(sec_id)) => {
+                if !mixed_sections.contains(&sec_id) {
+                    plan.sections.insert(sec_id);
+                } else if !mixed_pages.contains(&page_id) {
+                    plan.pages.insert(page_id);
+                }
+            }
+            Some(PageLocationSource::Page(pid)) => {
+                if !mixed_pages.contains(&pid) {
+                    plan.pages.insert(pid);
+                }
+            }
+            None => {}
+        }
+    }
+    for dev in &mine.devices {
+        if q.try_get::<StructureOf>(*dev)
+            .ok()
+            .and_then(|s| s.node(Aspect::Location))
+            != Some(old_loc)
+        {
+            continue;
+        }
+        let Some((carrier_dev, slot)) = structure_carrier(&q, *dev) else {
+            continue;
+        };
+        match slot.source {
+            SlotSource::Explicit => {
+                plan.devices.insert(carrier_dev);
+            }
+            SlotSource::StructureBox => {
+                if let Some(rep) = *q.get::<MainRep>(carrier_dev)
+                    && let Some(box_id) = *q.get::<RepStructureBox>(rep)
+                    && q.structure_boxes()
+                        .get(box_id)
+                        .is_some_and(|b| b.assigns.location == Some(Slot::Node(old_loc)))
+                {
+                    if !mixed_boxes.contains(&box_id) {
+                        plan.boxes.insert(box_id);
+                    } else {
+                        plan.devices.insert(carrier_dev);
+                    }
+                }
+            }
+            SlotSource::MainRepPage | SlotSource::Section => {
+                if let Some(rep) = *q.get::<MainRep>(carrier_dev)
+                    && let Some(page_id) = q.reps().get(rep).map(|r| r.page)
+                {
+                    match page_source_for(&q, page_id, old_loc) {
+                        Some(PageLocationSource::Section(sec_id)) => {
+                            if !mixed_sections.contains(&sec_id) {
+                                plan.sections.insert(sec_id);
+                            } else if !mixed_pages.contains(&page_id) {
+                                plan.pages.insert(page_id);
+                            } else {
+                                plan.devices.insert(carrier_dev);
+                            }
+                        }
+                        Some(PageLocationSource::Page(pid)) => {
+                            if !mixed_pages.contains(&pid) {
+                                plan.pages.insert(pid);
+                            } else {
+                                plan.devices.insert(carrier_dev);
+                            }
+                        }
+                        None => {}
+                    }
+                }
+            }
+            SlotSource::Parent => {}
+        }
+    }
+    plan
+}
+
+/// `layout.space.edit` (`EditLayoutSpace`): renames a layout space; `name: null` clears its name. Nothing else
+/// changes. Rejected: a space that does not exist (`/space`); `name` absent (`/name`). Interactive. Outcome: the space.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditLayoutSpace {
@@ -2290,10 +2508,6 @@ pub struct EditLayoutSpace {
     )]
     #[schemars(with = "Option<IdentS>")]
     pub name: Option<Option<Ident>>,
-    /// The new location structure node (must be a `Location` without another layout space).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<UuidS>")]
-    pub location: Option<Id<StructureNode>>,
 }
 
 impl Command for EditLayoutSpace {
@@ -2303,15 +2517,59 @@ impl Command for EditLayoutSpace {
         CommandMeta::edit(Self::NAME)
     }
 
-    fn cost(&self, model: &Model) -> Cost {
-        if let Some(new_loc) = self.location
-            && let Some(space) = model.table::<LayoutSpace>().get(&self.space)
-            && space.location != new_loc
-            && !space_devices_at(model, self.space, space.location).is_empty()
-        {
-            return Cost::Bulk;
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        if !tx.exists::<LayoutSpace>(self.space) {
+            return Err(CmdError::invalid_params(
+                Self::NAME,
+                "/space",
+                text!("refusal-params-space-gone"),
+            ));
         }
-        Cost::Interactive
+        let Some(name) = self.name.clone() else {
+            return Err(CmdError::invalid_params(
+                Self::NAME,
+                "/name",
+                text!("refusal-layout-space-edit-no-name"),
+            ));
+        };
+        tx.update::<LayoutSpace>(self.space, |s| s.name = name)?;
+        Ok(Outcome::primary((Kind::LayoutSpace, self.space.cast())))
+    }
+}
+
+/// `layout.space.move` (`MoveLayoutSpace`): moves a layout space to another location node (`location`), moving the
+/// sections, pages, structure boxes, and explicit devices that give the space's layout pages and devices the old
+/// location while keeping inheriting devices' `None` slots intact. `Bulk` whenever the location changes (so the
+/// preview card always shows before Apply); `Interactive` when already at `location`. Rejected: a space or location
+/// that does not exist (`/space`, `/location`); a target that is not a location node or already owns another layout
+/// space. Outcome: the space.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveLayoutSpace {
+    /// The layout space.
+    #[schemars(with = "UuidS")]
+    pub space: Id<LayoutSpace>,
+    /// The new location structure node (must be a `Location` without another layout space).
+    #[schemars(with = "UuidS")]
+    pub location: Id<StructureNode>,
+}
+
+impl Command for MoveLayoutSpace {
+    const NAME: &'static str = "layout.space.move";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME)
+    }
+
+    fn cost(&self, model: &Model) -> Cost {
+        if model
+            .table::<LayoutSpace>()
+            .get(&self.space)
+            .is_some_and(|s| s.location == self.location)
+        {
+            return Cost::Interactive;
+        }
+        Cost::Bulk
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
@@ -2322,44 +2580,44 @@ impl Command for EditLayoutSpace {
                 text!("refusal-params-space-gone"),
             ));
         };
-        if self.name.is_none() && self.location.is_none() {
-            return Err(CmdError::invalid_params(
-                Self::NAME,
-                "/name",
-                text!("refusal-layout-space-edit-no-name"),
-            ));
-        }
-        if let Some(loc) = self.location {
-            let node = checked_location(tx, Self::NAME, loc)?;
-            if let Some(existing) = tx
-                .iter::<LayoutSpace>()
-                .into_iter()
-                .find(|s| s.id != self.space && s.location == loc)
-            {
-                let code = node.code.as_str();
-                return tx.reject(match existing.name.as_ref() {
-                    Some(n) => text!("refusal-layout-space-named-exists", code, n.as_str()),
-                    None => text!("refusal-layout-space-exists", code),
-                });
-            }
-        }
-        if let Some(new_loc) = self.location
-            && new_loc != old_loc
+        let node = checked_location(tx, Self::NAME, self.location)?;
+        if let Some(existing) = tx
+            .iter::<LayoutSpace>()
+            .into_iter()
+            .find(|s| s.id != self.space && s.location == self.location)
         {
-            for dev_id in space_devices_at(tx.base_model(), self.space, old_loc) {
-                tx.update::<Device>(dev_id, |d| {
-                    d.structure.location = Some(Slot::Node(new_loc));
-                })?;
-            }
+            let code = node.code.as_str();
+            return tx.reject(match existing.name.as_ref() {
+                Some(n) => text!("refusal-layout-space-named-exists", code, n.as_str()),
+                None => text!("refusal-layout-space-exists", code),
+            });
         }
-        tx.update::<LayoutSpace>(self.space, |s| {
-            if let Some(name) = self.name.clone() {
-                s.name = name;
-            }
-            if let Some(loc) = self.location {
-                s.location = loc;
-            }
-        })?;
+        if old_loc == self.location {
+            return Ok(Outcome::primary((Kind::LayoutSpace, self.space.cast())));
+        }
+        let plan = plan_move_layout_space(tx.base_model(), self.space, old_loc);
+        let new_loc = self.location;
+        tx.update::<LayoutSpace>(self.space, |s| s.location = new_loc)?;
+        for sec_id in plan.sections {
+            tx.update::<Section>(sec_id, |s| {
+                s.structure.location = Some(Slot::Node(new_loc));
+            })?;
+        }
+        for page_id in plan.pages {
+            tx.update::<Page>(page_id, |p| {
+                p.structure.location = Some(Slot::Node(new_loc));
+            })?;
+        }
+        for box_id in plan.boxes {
+            tx.update::<StructureBox>(box_id, |b| {
+                b.assigns.location = Some(Slot::Node(new_loc));
+            })?;
+        }
+        for dev_id in plan.devices {
+            tx.update::<Device>(dev_id, |d| {
+                d.structure.location = Some(Slot::Node(new_loc));
+            })?;
+        }
         Ok(Outcome::primary((Kind::LayoutSpace, self.space.cast())))
     }
 }

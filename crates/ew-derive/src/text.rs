@@ -1912,7 +1912,15 @@ pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
     let pin = |(f, i)| crate::cp_label(q, crate::CpRef::new(f, i));
     match why {
         StaleWhy::Moved(d) => text!("way-moved", crate::short_tag(q, d)),
-        StaleWhy::EndChanged { from, to } => text!("way-end-moved", pin(from), pin(to)),
+        StaleWhy::EndChanged { from, to } => {
+            let (from_s, to_s) = (pin(from), pin(to));
+            match (from_s.is_empty(), to_s.is_empty(), from_s == to_s) {
+                (false, false, false) => text!("way-end-moved", from_s, to_s),
+                (true, false, _) | (false, false, true) => text!("way-end-moved-to", to_s),
+                (false, true, _) => text!("way-end-moved-from", from_s),
+                (true, true, _) => text!("way-end-changed"),
+            }
+        }
         StaleWhy::Unplaced(d) => text!("way-unplaced", crate::short_tag(q, d)),
         StaleWhy::DuctChanged(c) => match crate::layout::carrier_label(q, c) {
             Some(l) => text!("way-duct-changed", carrier_in_sentence(l)),

@@ -654,6 +654,9 @@ rule-ew-lay-011 = { $form ->
             [one] De loop van 1 draad door { $at } naar { $door } klopt niet meer: de kabelgoot of de deur is veranderd. Routeren geeft een nieuwe.
            *[other] De lopen van { $count } draden door { $at } naar { $door } kloppen niet meer: de kabelgoot of de deur is veranderd. Routeren geeft nieuwe.
         }
+        [end_to] De loop van { $at } klopt niet meer: het uiteinde is verplaatst naar { $to }. Routeren geeft een nieuwe.
+        [end_from] De loop van { $at } klopt niet meer: het uiteinde vanaf { $from } is verplaatst. Routeren geeft een nieuwe.
+        [end_changed] De loop van { $at } klopt niet meer: het uiteinde is gewijzigd. Routeren geeft een nieuwe.
        *[end] De loop van { $at } klopt niet meer: het eind ging van { $from } naar { $to }. Routeren geeft een nieuwe.
     }
     .title = Verouderde loop
