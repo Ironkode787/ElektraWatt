@@ -361,6 +361,28 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     s.shutdown();
 }
 
+/// The text styles are edited in their dialog: the row is read-only, its refusal names Text styles…, and its link
+/// stays.
+#[test]
+fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
+    use ew_viewmodel::properties::{RowAction, find_row, refusal_text};
+    let tmp = Tmp::new("plan-elsewhere");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let (key, place) = ("project/settings.text_styles", "Text styles…");
+    done(&mut s, "props.project", json!({}));
+    let sheet = s.properties().sheet().expect("a sheet");
+    let (section, row) = find_row(sheet, key).expect("the row");
+    assert!(
+        !row.actions.iter().any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
+        "{key}: {:?}",
+        row.actions
+    );
+    let refusal = refusal_text(sheet, section, row).expect("read-only");
+    assert!(refusal.contains(place), "{key}: {refusal}");
+    assert!(row.link.is_some(), "{key}");
+    s.shutdown();
+}
+
 /// A closed Structure topic of a page shows its location; after the location is set it shows the new one.
 #[test]
 fn a_closed_topic_shows_its_values() {

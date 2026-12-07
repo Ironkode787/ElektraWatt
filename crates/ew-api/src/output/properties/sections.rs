@@ -295,10 +295,20 @@ impl SectionCx<'_, '_> {
     }
 }
 
-/// The project's sets edited in a place of their own stand as one row each with a link there (doc 16 §6.1): the
-/// workshop stock as its number of parts with Open in Parts (Parts ▸ Workshop stock edits it), its parts no rows; the
-/// text styles with Text styles… (whose dialog holds the typeface too, which is no row).
+/// The project's sets edited in a place of their own stand as one read-only row each with a link there, its refusal
+/// naming that place (doc 16 §6.1): the workshop stock as its number of parts with Open in Parts (Parts ▸ Workshop
+/// stock edits it), its parts no rows; the text styles with Text styles… (whose dialog holds the typeface too, which is
+/// no row).
 fn sets_edited_elsewhere(built: &mut Vec<Built>) {
+    /// The row edited in a place of its own: read-only, the place in its reason.
+    fn elsewhere(row: &mut PropRow, command: &str, place: &str) {
+        row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
+            command: command.to_owned(),
+            action: Some(place.to_owned()),
+        });
+        row.actions
+            .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
+    }
     const STOCK: &str = "settings.workshop.stock";
     built.retain(|b| {
         !(b.row
@@ -320,6 +330,11 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 actions: vec![("parts.stock", Value::Null)],
             });
         } else if b.row.path == "settings.text_styles" {
+            elsewhere(
+                &mut b.row,
+                "project.settings.set",
+                "Text styles… (Project ▸ Setup)",
+            );
             b.row.words = Vec::new();
             b.row.link = Some(super::RowLink {
                 label: text!("action-text-styles-link"),
