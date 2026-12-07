@@ -1252,8 +1252,10 @@ fn piece_head(
         key!("symbol-piece-pins"),
         key!("parts-piece-symbol"),
     ];
-    // Each column as wide as its widest cell; where What it is and Symbol do not both fit beside Pins, the wider of
-    // them is cut (its whole text on hover), never under half of what Pins leaves: the table never widens the pane.
+    // Each column as wide as its widest cell, a table's gap between two; where What it is and Symbol do not both fit
+    // beside Pins, the wider of them is cut (its whole text on hover), never under half of what Pins leaves: the table
+    // never widens the pane.
+    let gap = t.space_4;
     let font = theme::font(&t.type_body);
     let widest = |c: usize| {
         cells
@@ -1268,10 +1270,11 @@ fn piece_head(
             })
             .fold(0.0_f32, f32::max)
     };
-    let left = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x - widest(1)).max(0.0);
+    let left = (ui.available_width() - 2.0 * gap - widest(1)).max(0.0);
     let col = (left - widest(0).min(widest(2))).max(left / 2.0);
     egui::Grid::new("piece-head-drawn-as")
         .num_columns(3)
+        .spacing([gap, ui.spacing().item_spacing.y])
         .striped(true)
         .max_col_width(col)
         .show(ui, |ui| {
