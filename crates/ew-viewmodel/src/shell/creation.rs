@@ -954,7 +954,7 @@ impl ShellModel {
 
     /// The UUID text of the structure node `text` names in the aspect `aspect`: its alias or UUID (resolved by
     /// dispatch), or its code (with the aspect's own prefix sign, which is taken off) when exactly one node of the aspect
-    /// has it. Several nodes with the code are refused listing them as aliases `@n` with their parent's code, ordered by
+    /// has it, or else its dotted path of codes from the root (`=P01.S1`). Several nodes with the code are refused listing them as aliases `@n` with their parent's code, ordered by
     /// their codes from the root, because no navigator prints a node's alias yet.
     pub(super) fn structure_node(&self, aspect: &str, text: &str) -> Result<String, String> {
         let Some(project) = &self.project else {
@@ -980,7 +980,7 @@ impl ShellModel {
                 node.parent.map(|p| p.as_uuid().to_string()),
             ));
         }
-        let hits: Vec<&(String, String, Option<String>)> = all
+        let mut hits: Vec<&(String, String, Option<String>)> = all
             .iter()
             .filter(|n| {
                 if whole_uuid {
@@ -990,6 +990,14 @@ impl ShellModel {
                 }
             })
             .collect();
+        // A dotted designation no node has as its own code is a path from the root (`=P01.S1`, as the Pages tree's
+        // Structure mode and the navigators print a nested node).
+        if hits.is_empty() && !whole_uuid && code.contains('.') {
+            hits = all
+                .iter()
+                .filter(|n| node_path(&all, &n.0).join(".") == code)
+                .collect();
+        }
         match hits.len() {
             0 => Err(strings::format(
                 key!("error-no-node"),

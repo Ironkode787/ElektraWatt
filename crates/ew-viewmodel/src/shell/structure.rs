@@ -47,6 +47,16 @@ pub(super) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Op
         .map(str::to_owned)
 }
 
+/// The raw slot text of a `StructureAssignment` for `aspect`: a node UUID, `"none"`, or `None` when unset.
+fn slot_text(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
+    serde_json::to_value(assign)
+        .ok()?
+        .get(aspect)?
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
 /// Extracts a human-readable single string preview from a serialized `MlText`.
 fn ml_text_preview(text: &impl serde::Serialize) -> String {
     let Ok(val) = serde_json::to_value(text) else {
@@ -338,15 +348,55 @@ impl ShellModel {
         };
 
         let path = format!("structure.{aspect}");
-        self.commit_from_host(&AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": target_kind,
-                "targets": resolved_targets,
-                "path": path,
-                "value": value,
-            }),
-        })
+        // A page's override is only stored where it differs from what its section gives: the section's own node goes
+        // back to inheriting it, and an explicit none where the section gives nothing is no override (doc 11 §2.3).
+        let mut groups: Vec<(Value, Vec<String>)> = Vec::new();
+        for target in resolved_targets {
+            let mut v = value.clone();
+            if target_kind == "page" {
+                let section_slot = target
+                    .parse()
+                    .ok()
+                    .and_then(|pid| q.pages().get(pid))
+                    .and_then(|pg| pg.folio.section)
+                    .and_then(|sid| q.sections().get(sid))
+                    .and_then(|sec| slot_text(&sec.structure, aspect));
+                let redundant = match (&v, section_slot.as_deref()) {
+                    (Value::String(s), Some(sec)) if s != "none" => s.eq_ignore_ascii_case(sec),
+                    (Value::String(s), None | Some("none")) => s == "none",
+                    _ => false,
+                };
+                if redundant {
+                    v = Value::Null;
+                }
+            }
+            match groups.iter_mut().find(|(gv, _)| *gv == v) {
+                Some((_, ts)) => ts.push(target),
+                None => groups.push((v, vec![target])),
+            }
+        }
+        let edits: Vec<Value> = groups
+            .into_iter()
+            .map(|(v, ts)| {
+                json!({
+                    "kind": target_kind,
+                    "targets": ts,
+                    "path": path,
+                    "value": v,
+                })
+            })
+            .collect();
+        let cmd = match <[Value; 1]>::try_from(edits) {
+            Ok([one]) => AnyCommand {
+                name: "fields.set".into(),
+                params: one,
+            },
+            Err(edits) => AnyCommand {
+                name: "fields.set_many".into(),
+                params: json!({ "edits": edits }),
+            },
+        };
+        self.commit_from_host(&cmd)
     }
 
     /// `structure.move_node {node, parent?, order?}`: re-parents and/or reorders a structure node.

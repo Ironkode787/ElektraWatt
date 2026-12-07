@@ -502,3 +502,207 @@ fn structure_unified_attach_merge_delete_and_page_form() {
     );
     shell.shutdown();
 }
+
+/// The action ids and parameters of the context menu of the first Structure row `pick` accepts.
+fn structure_menu(
+    shell: &ShellModel,
+    pick: impl Fn(&ew_viewmodel::navigators::NavNode) -> bool,
+) -> Vec<(String, serde_json::Value)> {
+    let t = shell.nav(NavKind::Structure).and_then(|n| n.table()).unwrap();
+    let node = t.nodes.iter().find(|n| pick(n)).cloned().unwrap_or_else(|| {
+        panic!(
+            "the row in {:?}",
+            t.nodes.iter().map(|n| &n.key).collect::<Vec<_>>()
+        )
+    });
+    ew_viewmodel::command_bar::navigator_row_menu(shell, NavKind::Structure, &node)
+        .into_iter()
+        .map(|i| (i.id.to_owned(), i.params))
+        .collect()
+}
+
+fn ids(menu: &[(String, serde_json::Value)]) -> Vec<&str> {
+    menu.iter().map(|(id, _)| id.as_str()).collect()
+}
+
+/// NF-4: every row of the Project structure navigator (hierarchical keys `aspect:<w>/structure_node:<id>/...`) offers
+/// its own context menu: an aspect root New node, a node New child / Rename / Merge / Delete, a section Edit section and
+/// Remove, an inherited page Open in new tab and Block inheritance, a layout Move layout, and an `Unassigned` child
+/// its entries without Remove; the `Unassigned` bucket itself offers nothing.
+#[test]
+fn every_structure_row_offers_its_own_context_menu() {
+    let tmp = Tmp::new("nav2-struct-menus");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut shell, "structure.show", json!({}));
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+PANEL1" }),
+    );
+    done(
+        &mut shell,
+        "section.new",
+        json!({ "number": 4, "title": "Controls", "first": 400, "last": 499, "location": "+PANEL1" }),
+    );
+    done(
+        &mut shell,
+        "page.new",
+        json!({ "folio": "401", "type": "multi_line", "title": "Loop 1", "section": "4" }),
+    );
+    let _ = shell.shown_rows(NavKind::Structure);
+    let has = |n: &ew_viewmodel::navigators::NavNode, role: NavRole, root: &str| {
+        n.role == role && n.key.starts_with(root)
+    };
+
+    // The aspect root.
+    let root = structure_menu(&shell, |n| n.key == "aspect:function");
+    assert_eq!(ids(&root), ["structure.new"], "{root:?}");
+    assert_eq!(root[0].1["kind"], "function");
+
+    // A node: New child node, Rename, Merge, Delete, Properties (+PANEL1 is top level: no Move to top level).
+    let node = structure_menu(&shell, |n| {
+        has(n, NavRole::StructureNode, "aspect:location/") && n.label.starts_with("+PANEL1")
+    });
+    let node_ids = ids(&node);
+    for id in [
+        "structure.new",
+        "navigator.rename",
+        "structure.merge",
+        "structure.delete",
+    ] {
+        assert!(node_ids.contains(&id), "{id} in {node_ids:?}");
+    }
+    assert_eq!(node[0].1["kind"], "location", "{node:?}");
+    assert!(node[0].1["parent"].is_string(), "{node:?}");
+
+    // A section attached to +PANEL1: Edit section and Remove from the node.
+    let section = structure_menu(&shell, |n| {
+        has(n, NavRole::Section, "aspect:location/structure_node:") && n.records.len() == 1
+    });
+    let section_ids = ids(&section);
+    assert!(section_ids.contains(&"section.edit"), "{section_ids:?}");
+    let unassign = section
+        .iter()
+        .find(|(id, _)| id == "structure.assign")
+        .expect("Remove from node");
+    assert_eq!(unassign.1["aspect"], "location");
+    assert_eq!(unassign.1["node"], "");
+
+    // Its inheriting page: Open in new tab and Block inheritance.
+    let page = structure_menu(&shell, |n| {
+        has(n, NavRole::Page, "aspect:location/structure_node:") && n.badges.iter().any(|b| b == "inherited")
+    });
+    let page_ids = ids(&page);
+    assert!(page_ids.contains(&"navigator.open"), "{page_ids:?}");
+    let block = page
+        .iter()
+        .find(|(id, _)| id == "structure.assign")
+        .expect("Block inheritance");
+    assert_eq!(block.1["node"], "__none__");
+    assert_eq!(block.1["aspect"], "location");
+
+    // A section and a page in Functions ▸ Unassigned: their entries, without Remove.
+    let un_section = structure_menu(&shell, |n| {
+        has(n, NavRole::Section, "aspect:function/unassigned:function/") && n.records.len() == 1
+    });
+    assert!(ids(&un_section).contains(&"section.edit"), "{un_section:?}");
+    assert!(!ids(&un_section).contains(&"structure.assign"), "{un_section:?}");
+    let un_page = structure_menu(&shell, |n| {
+        has(n, NavRole::Page, "aspect:function/unassigned:function/")
+    });
+    assert!(ids(&un_page).contains(&"navigator.open"), "{un_page:?}");
+    assert!(!ids(&un_page).contains(&"structure.assign"), "{un_page:?}");
+
+    // The bucket itself offers nothing.
+    let bucket = structure_menu(&shell, |n| n.key == "aspect:function/unassigned:function");
+    assert!(bucket.is_empty(), "{bucket:?}");
+
+    // A panel layout space under its Location node: Move layout.
+    let t = shell.nav(NavKind::Structure).and_then(|n| n.table()).unwrap();
+    if t.nodes.iter().any(|n| n.role == NavRole::LayoutSpace) {
+        let layout = structure_menu(&shell, |n| n.role == NavRole::LayoutSpace);
+        assert!(ids(&layout).contains(&"structure.move_layout"), "{layout:?}");
+    }
+    shell.shutdown();
+}
+
+/// NF-4: a page given the node its section already gives goes back to inheriting it, a page put in `Unassigned`
+/// whose section gives no node stores nothing (no explicit none), and a page dropped onto a nested group of the Pages
+/// tree's Structure mode (`=P01.S1`, the rendered full path) finds the node.
+#[test]
+fn structure_assign_keeps_inheritance_clean_and_finds_nested_groups() {
+    let tmp = Tmp::new("nav2-struct-assign");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+PANEL1" }),
+    );
+    done(
+        &mut shell,
+        "section.new",
+        json!({ "number": 4, "title": "Controls", "first": 400, "last": 499, "location": "+PANEL1" }),
+    );
+    done(
+        &mut shell,
+        "page.new",
+        json!({ "folio": "401", "type": "multi_line", "title": "Loop 1", "section": "4" }),
+    );
+    // Page 401's stored slot of `aspect`, read back from the saved project.
+    let slot = |shell: &mut ShellModel, aspect: &str| -> serde_json::Value {
+        done(shell, "file.save", json!({}));
+        let id = shell
+            .page_rows()
+            .iter()
+            .find(|r| r.folio == "401")
+            .map(|r| r.id.to_string())
+            .expect("page 401");
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the copy");
+        let q = session.query();
+        let page = q.pages().get(id.parse().unwrap()).cloned().expect("page 401");
+        serde_json::to_value(&page.structure).unwrap()[aspect].clone()
+    };
+    // The section's own node: the page keeps inheriting (no override stored).
+    done(
+        &mut shell,
+        "structure.assign",
+        json!({ "target_kind": "page", "target_id": "401", "aspect": "location", "node": "+PANEL1" }),
+    );
+    let s = slot(&mut shell, "location");
+    assert!(s.is_null(), "{s:?}");
+    // Unassigned where the section gives no function: nothing stored.
+    done(
+        &mut shell,
+        "structure.assign",
+        json!({ "target_kind": "page", "target_id": "401", "aspect": "function", "node": "__none__" }),
+    );
+    let s = slot(&mut shell, "function");
+    assert!(s.is_null(), "{s:?}");
+    // Unassigned where the section gives +PANEL1: an explicit none blocks the inheritance.
+    done(
+        &mut shell,
+        "structure.assign",
+        json!({ "target_kind": "page", "target_id": "401", "aspect": "location", "node": "__none__" }),
+    );
+    assert_eq!(slot(&mut shell, "location"), "none");
+
+    // A nested node found by its full path.
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "function", "designation": "=P77" }),
+    );
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "function", "designation": "S9", "parent": "=P77" }),
+    );
+    done(
+        &mut shell,
+        "structure.assign",
+        json!({ "target_kind": "page", "target_id": "401", "aspect": "function", "node": "=P77.S9" }),
+    );
+    let s = slot(&mut shell, "function");
+    assert!(s.is_string(), "{s:?}");
+    shell.shutdown();
+}

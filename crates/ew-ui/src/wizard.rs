@@ -392,20 +392,20 @@ fn footer(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
     let size = Vec2::new(ui.available_width(), t.size_control);
     // Close with answers in the wizard asks first: they are kept, or dropped, or the person goes back.
     if wizard.closing() {
-        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        // The question on its own (wrapping) line, the three answers in a row under it at the right.
+        ui.add(egui::Label::new(strings::text(key!("wizard-closing"))).wrap());
+        ui.add_space(t.space_3);
+        ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = t.space_3;
-            ui.label(strings::text(key!("wizard-closing")));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                for (kind, label, answer) in [
-                    (Kind::Primary, key!("wizard-cancel"), "keep"),
-                    (Kind::Secondary, key!("wizard-closing-stay"), "stay"),
-                    (Kind::Danger, key!("wizard-closing-discard"), "discard"),
-                ] {
-                    if components::button(ui, kind, strings::text(label), None, 0.0).clicked() {
-                        events.push(Event::Action("wizard.cancel", json!({ "answer": answer })));
-                    }
+            for (kind, label, answer) in [
+                (Kind::Primary, key!("wizard-cancel"), "keep"),
+                (Kind::Secondary, key!("wizard-closing-stay"), "stay"),
+                (Kind::Danger, key!("wizard-closing-discard"), "discard"),
+            ] {
+                if components::button(ui, kind, strings::text(label), None, 0.0).clicked() {
+                    events.push(Event::Action("wizard.cancel", json!({ "answer": answer })));
                 }
-            });
+            }
         });
         return;
     }
@@ -629,7 +629,8 @@ fn example(
 /// The editable colour profile table shown when `"custom"` is selected in the Colour step (NF-1).
 fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.y = t.space_2;
         ui.label(components::small_secondary(
             &t,
             strings::text(key!("wizard-colour-copy-from")),

@@ -833,40 +833,18 @@ impl ShellModel {
     /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
     /// `LayoutSpace`, `Section`, `Page`).
     fn structure_row_fits(&self, node: &NavNode, out: &mut Vec<ActionItem>) {
-        let Some(table) = self.nav(NavKind::Structure).and_then(|n| n.table()) else {
-            return;
-        };
-        let mut aspect: Option<&str> = None;
-        let mut unassigned = false;
-        let mut cur_key = Some(node.key.as_str());
-        let mut steps = 0usize;
-        while let Some(k) = cur_key {
-            if steps > table.nodes.len() {
-                break;
-            }
-            steps += 1;
-            if k.starts_with("unassigned:") {
-                unassigned = true;
-            }
-            if let Some(a) = k.strip_prefix("aspect:") {
-                aspect = Some(a);
-                break;
-            }
-            cur_key = table
-                .nodes
-                .iter()
-                .find(|n| n.key == k)
-                .and_then(|n| n.parent)
-                .and_then(|pi| table.nodes.get(pi as usize))
-                .map(|p| p.key.as_str());
-        }
+        let place = structure_row_place(node);
+        let aspect = place.aspect.as_deref();
+        let unassigned = place.under_unassigned;
 
-        if let Some(a) = node.key.strip_prefix("aspect:") {
-            let label = strings::text(key!("action-structure-new")).to_owned();
-            out.extend(self.aimed("structure.new", json!({ "kind": a }), label));
+        if place.root {
+            if let Some(a) = aspect {
+                let label = strings::text(key!("action-structure-new")).to_owned();
+                out.extend(self.aimed("structure.new", json!({ "kind": a }), label));
+            }
             return;
         }
-        if node.key.starts_with("unassigned:") {
+        if place.bucket {
             return;
         }
 
@@ -1636,5 +1614,49 @@ impl ShellModel {
             .min_by_key(|(p, _)| crate::tools::dist2(*p, mid))?;
         let mm = |v: i64| v as f64 / 1e6;
         Some((json!({"x_mm": mm(at.0), "y_mm": mm(at.1)}), label))
+    }
+}
+
+/// Where a row of the Project structure navigator sits, read from its hierarchical key (`aspect:function`,
+/// `aspect:function/unassigned:function/page:<uuid>`, `aspect:location/structure_node:<uuid>/layout:<uuid>`).
+#[derive(Debug, Default, PartialEq, Eq)]
+struct StructurePlace {
+    /// The aspect word of the root the row is under (`function`, `location`, ...).
+    aspect: Option<String>,
+    /// The row is an aspect root itself (`aspect:<word>`, no parent).
+    root: bool,
+    /// The row is an `Unassigned` bucket itself.
+    bucket: bool,
+    /// The row is inside an `Unassigned` bucket.
+    under_unassigned: bool,
+}
+
+/// A segment of a navigator key without its `#n` de-duplication suffix.
+fn bare_segment(s: &str) -> &str {
+    s.split('#').next().unwrap_or(s)
+}
+
+fn structure_row_place(node: &NavNode) -> StructurePlace {
+    let segments: Vec<&str> = node.key.split('/').map(bare_segment).collect();
+    let facet = |name: &str| {
+        node.facets
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
+    };
+    let aspect = segments
+        .first()
+        .and_then(|s| s.strip_prefix("aspect:"))
+        .map(str::to_owned)
+        .or_else(|| facet("aspect"));
+    let last = segments.last().copied().unwrap_or_default();
+    let n = segments.len();
+    StructurePlace {
+        aspect,
+        root: n == 1 && last.starts_with("aspect:"),
+        bucket: last.starts_with("unassigned:"),
+        under_unassigned: segments[..n.saturating_sub(1)]
+            .iter()
+            .any(|s| s.starts_with("unassigned:")),
     }
 }

@@ -878,6 +878,36 @@ fn the_preview_follows_the_draft_and_the_default_draft_reproduces_the_sample() {
     done(&mut shell, "wizard.cancel", json!({}));
 }
 
+/// The first revision label typed in the wizard reaches the live preview: the sample's open revision is relabelled
+/// (not refused), and the preview prints the new label.
+#[test]
+fn the_preview_relabels_the_open_revision_with_the_first_revision() {
+    let tmp = Tmp::new(STEM);
+    let mut shell = tmp.shell();
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "first_revision", "value": "V7.3"}),
+    );
+    let mut seen = Vec::new();
+    for preview in ["page", "cover"] {
+        done(
+            &mut shell,
+            "wizard.set",
+            json!({"field": "preview", "value": preview}),
+        );
+        let content = shell.wizard_preview_content();
+        assert!(content.is_ok(), "{preview}: {:?}", content.err());
+        seen.extend(page_texts(&content.unwrap()));
+    }
+    assert!(
+        seen.iter().any(|t| t.contains("V7.3")),
+        "the edited revision label in the preview: {seen:?}"
+    );
+    done(&mut shell, "wizard.cancel", json!({}));
+}
+
 #[test]
 fn every_choice_of_the_wizard_is_accepted_by_the_commands() {
     // The preview applies the settings commands to the sample project, so a refused value shows at once. Every

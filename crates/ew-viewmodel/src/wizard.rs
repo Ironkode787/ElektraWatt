@@ -1776,7 +1776,7 @@ fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session
                 "fields.set",
                 json!({
                     "kind": "revision",
-                    "target": id.to_string(),
+                    "targets": [id.to_string()],
                     "path": "label",
                     "value": rev,
                 }),

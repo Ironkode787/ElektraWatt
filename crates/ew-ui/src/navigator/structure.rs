@@ -154,6 +154,7 @@ pub(super) fn set_drag_payload(row: &ShownRow, visible: &[ShownRow], response: &
 }
 
 /// Target node / bucket described by a row that can receive structure drops.
+#[derive(Debug, PartialEq, Eq)]
 enum DropSlot {
     /// An assigned node (`aspect`, `node_token`).
     Node { aspect: String, node: String },
@@ -163,21 +164,33 @@ enum DropSlot {
     AspectRoot { aspect: String },
 }
 
+/// The drop slot of a `Project structure` row from its hierarchical key (`aspect:function`,
+/// `aspect:function/unassigned:function`, `aspect:function/structure_node:<uuid>/…`) and what a drag of it carries:
+/// only the top-level `aspect:` row is an aspect root, and only an `unassigned:` last segment is the bucket.
+fn structure_drop_slot(key: &str, drag: Option<&DragSource>) -> Option<DropSlot> {
+    if let Some(a) = key.strip_prefix("aspect:").filter(|a| !a.contains('/')) {
+        let a = a.split('#').next().unwrap_or(a);
+        return Some(DropSlot::AspectRoot { aspect: a.to_owned() });
+    }
+    let last = key.rsplit('/').next().unwrap_or(key);
+    if let Some(a) = last.strip_prefix("unassigned:") {
+        let a = a.split('#').next().unwrap_or(a);
+        return Some(DropSlot::Unassigned { aspect: a.to_owned() });
+    }
+    if last.starts_with("structure_node:")
+        && let Some(DragSource::StructureNode { id, aspect }) = drag
+    {
+        return Some(DropSlot::Node {
+            aspect: aspect.clone(),
+            node: id.clone(),
+        });
+    }
+    None
+}
+
 fn row_drop_slot(kind: NavKind, pages: bool, shell: &ShellModel, row: &ShownRow) -> Option<DropSlot> {
     if kind == NavKind::Structure {
-        if let Some(a) = row.key.strip_prefix("aspect:") {
-            return Some(DropSlot::AspectRoot { aspect: a.to_owned() });
-        }
-        if let Some(a) = row.key.strip_prefix("unassigned:") {
-            return Some(DropSlot::Unassigned { aspect: a.to_owned() });
-        }
-        if let Some(DragSource::StructureNode { id, aspect }) = &row.drag {
-            return Some(DropSlot::Node {
-                aspect: aspect.clone(),
-                node: id.clone(),
-            });
-        }
-        return None;
+        return structure_drop_slot(&row.key, row.drag.as_ref());
     }
     if pages && shell.navigator().mode == NavMode::Structure {
         if row.role == "function" {
@@ -370,4 +383,77 @@ pub(super) fn handle_drop(
         return true;
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ID: &str = "00000000-0000-0000-0000-00000000000a";
+
+    fn node_drag() -> DragSource {
+        DragSource::StructureNode {
+            id: ID.to_owned(),
+            aspect: "function".to_owned(),
+        }
+    }
+
+    #[test]
+    fn only_the_top_level_aspect_row_is_an_aspect_root() {
+        assert_eq!(
+            structure_drop_slot("aspect:function", None),
+            Some(DropSlot::AspectRoot {
+                aspect: "function".to_owned()
+            })
+        );
+        assert_eq!(
+            structure_drop_slot(
+                &format!("aspect:function/structure_node:{ID}"),
+                Some(&node_drag())
+            ),
+            Some(DropSlot::Node {
+                aspect: "function".to_owned(),
+                node: ID.to_owned()
+            })
+        );
+        assert_eq!(
+            structure_drop_slot(
+                &format!("aspect:function/structure_node:{ID}/structure_node:{ID}"),
+                Some(&node_drag())
+            ),
+            Some(DropSlot::Node {
+                aspect: "function".to_owned(),
+                node: ID.to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn the_unassigned_bucket_is_its_last_segment() {
+        assert_eq!(
+            structure_drop_slot("aspect:function/unassigned:function", None),
+            Some(DropSlot::Unassigned {
+                aspect: "function".to_owned()
+            })
+        );
+        assert_eq!(
+            structure_drop_slot("aspect:location/unassigned:location", None),
+            Some(DropSlot::Unassigned {
+                aspect: "location".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn sections_pages_and_layouts_are_no_drop_slots() {
+        for key in [
+            format!("aspect:function/structure_node:{ID}/section:{ID}"),
+            format!("aspect:function/structure_node:{ID}/page:{ID}"),
+            format!("aspect:location/structure_node:{ID}/layout:{ID}"),
+            format!("aspect:function/unassigned:function/page:{ID}"),
+            format!("aspect:function/unassigned:function/section:{ID}"),
+        ] {
+            assert_eq!(structure_drop_slot(&key, None), None, "{key}");
+        }
+    }
 }
