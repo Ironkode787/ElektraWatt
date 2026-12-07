@@ -202,8 +202,9 @@ A section gives its pages a function and a location: drag the section onto a nod
 takes its section's unless it has its own: drag the page onto another node, or onto **Unassigned** for none. Under a
 node, a section's row offers **Unassign**; a page's row **Unassign on this page** where it inherits the node, else
 **Reset to section** where its section gives one and **Unassign** where it does not. Under **Unassigned** are the
-sections that give no node, each with its pages that stand in none, and the pages of no section. A page stores only
-what differs from its section, so when the section changes, its pages follow.
+sections that give no node, each with its pages that stand in none, then the pages of no section and the pages set to
+none in a section that gives a node. A page stores only what differs from its section, so when the section changes,
+its pages follow.
 
 A copy of pages keeps the function and location its pages stand in; Copy pages… offers to replace one of them. See
 [Copy pages…](command-bar.md#copy-pages).
