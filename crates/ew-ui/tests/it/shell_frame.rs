@@ -526,6 +526,12 @@ fn a_pane_dragged_by_its_heading_stands_in_a_column_of_its_own() {
     assert_eq!(&saved, h.state().shell().layout());
     let share = last_column(&h).map_or(0, |(s, _)| s);
     assert!(share >= 150, "the file holds the column's share: {share}");
+    // The left column nobody dragged keeps its default share (its width rule), not the width it was shown at.
+    let first = |l: &Layout| match &l.root {
+        LayoutNode::Split { children, .. } => children.first().map(|(s, _)| *s),
+        _ => None,
+    };
+    assert_eq!(first(&saved), first(&Layout::schematic()), "{saved:?}");
     h.state_mut().shell_mut().shutdown();
     drop(h);
     // The next start reads the workspace file.

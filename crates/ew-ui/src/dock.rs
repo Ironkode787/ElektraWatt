@@ -238,6 +238,10 @@ impl Dock {
     ) -> Vec<Event> {
         let tokens = crate::theme::current(ui.ctx());
         let height = ui.available_height();
+        // egui_tiles simplifies the tree as `Tree::ui` starts (the dock keeps its default options); done first, the
+        // display clamps below see the tree this frame draws. Else a split a drop left with one child is replaced
+        // after its clamp, `restore` no longer finds it, and the width the left column was shown at becomes its share.
+        self.tree.simplify(&egui_tiles::SimplificationOptions::default());
         self.collapse_left(collapsed);
         // The page view (the canvas and its tab bar) keeps at least half the window's client height (the
         // default 1536 × 994 included); the 300-point least height gives way to it in a short window.
