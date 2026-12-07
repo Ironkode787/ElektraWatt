@@ -392,6 +392,27 @@ impl ShellModel {
         reason: Key<'static>,
         origin: CardOrigin,
     ) -> Outcome {
+        self.open_host_card(name, params, reason, origin, false)
+    }
+
+    /// The bulk card of a renumber dialog, which leads with the tags it changes.
+    fn preview_renumber(&mut self, name: &str, params: Value) -> Outcome {
+        let origin = CardOrigin::Bulk {
+            rows: Vec::new(),
+            lead: None,
+        };
+        self.open_host_card(name, params, key!("reason-bulk"), origin, true)
+    }
+
+    /// [`ShellModel::preview_host_card_as`], the card leading with its Tags list where `tags_first`.
+    fn open_host_card(
+        &mut self,
+        name: &str,
+        params: Value,
+        reason: Key<'static>,
+        origin: CardOrigin,
+        tags_first: bool,
+    ) -> Outcome {
         let Some(rev) = self.revision() else {
             return Outcome::refused(key!("reason-no-project"));
         };
@@ -430,6 +451,7 @@ impl ShellModel {
             changes,
             reason,
             origin,
+            tags_first,
         });
         Outcome::Done
     }
@@ -465,7 +487,13 @@ impl ShellModel {
             }
             return out;
         }
-        self.preview_host_card_as(&card.edit.name, card.edit.params, card.reason, card.origin)
+        self.open_host_card(
+            &card.edit.name,
+            card.edit.params,
+            card.reason,
+            card.origin,
+            card.tags_first,
+        )
     }
 
     /// Completion toast after `library.update` applies, counting how many copies were updated.
@@ -660,7 +688,7 @@ impl ShellModel {
             };
             json!({ "section": id })
         };
-        self.preview_bulk(
+        self.preview_renumber(
             "page.renumber",
             json!({ "scope": scope, "start": start, "step": step, "keep_gaps": keep_gaps }),
         )
@@ -773,7 +801,7 @@ impl ShellModel {
             }
             _ => return failed(key!("error-bad-param"), &["scope"]),
         };
-        self.preview_bulk(
+        self.preview_renumber(
             "numbering.renumber",
             json!({
                 "scope": scope,

@@ -695,6 +695,7 @@ impl ShellModel {
             origin: CardOrigin::Table {
                 gesture: TableGesture(gesture),
             },
+            tags_first: false,
         });
     }
 

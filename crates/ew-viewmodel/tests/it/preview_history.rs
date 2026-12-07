@@ -258,6 +258,8 @@ fn renumber_previews(mode: Mode) {
         section[1].starts_with("  summary records 1 tags "),
         "{section:#?}"
     );
+    // The dialog's card leads with the tags it changes.
+    assert!(shell.properties().card().is_some_and(|c| c.tags_first));
     assert!(
         section
             .iter()

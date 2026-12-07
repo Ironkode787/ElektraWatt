@@ -734,6 +734,7 @@ impl ShellModel {
                 fields,
                 conflicts,
             })),
+            tags_first: false,
         });
         Outcome::Done
     }

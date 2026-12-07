@@ -1103,6 +1103,7 @@ impl ShellModel {
             changes,
             reason: key!("reason-quick-fix"),
             origin: CardOrigin::QuickFix { rule },
+            tags_first: false,
         });
         Outcome::Done
     }

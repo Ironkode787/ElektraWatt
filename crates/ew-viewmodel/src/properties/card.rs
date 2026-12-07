@@ -563,6 +563,8 @@ pub struct Card {
     pub reason: Key<'static>,
     /// Where it was opened.
     pub origin: CardOrigin,
+    /// Whether the card leads with its Tags list: a renumber dialog's, whose change is the tags.
+    pub tags_first: bool,
 }
 
 impl Card {
@@ -578,11 +580,6 @@ impl Card {
             CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
             _ => strings::command_title(&self.preview.name),
         }
-    }
-
-    /// Whether the card leads with its Tags list: a renumber's, whose change is the tags.
-    pub fn tags_first(&self) -> bool {
-        self.preview.name.ends_with("renumber")
     }
 
     /// The lead line of a failed card (doc 16a P3, words not IDs) and the rule code that may follow it
