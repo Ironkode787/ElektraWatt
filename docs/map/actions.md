@@ -96,7 +96,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `view.pan_up` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_pan_step` `crates/ew-viewmodel/src/shell/canvas_actions.rs` | `action-view-pan-up` |
 | `view.pan_down` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_pan_step` `crates/ew-viewmodel/src/shell/canvas_actions.rs` | `action-view-pan-down` |
 | `view.side_by_side` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_side_by_side` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-view-side-by-side` |
-| `pages.mode` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_pages_mode` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-pages-mode`, `pages-mode-flat`, `pages-mode-section`, `pages-mode-structure` |
+| `pages.mode` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_pages_mode` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-pages-mode`, `pages-mode-flat`, `pages-mode-section` |
 | `pages.sort` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_pages_sort` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-pages-sort` |
 | `view.grid` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_grid` `crates/ew-viewmodel/src/shell/canvas_actions.rs` | `action-view-grid` |
 | `view.frame_stats` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_frame_stats` `crates/ew-viewmodel/src/shell/canvas_actions.rs` | `action-view-frame-stats` |
@@ -168,7 +168,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `terminals.spacing` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_terminals_spacing` `crates/ew-viewmodel/src/shell/terminals.rs` | `action-terminals-spacing`, `reason-terminals-spacing`, `terminals-spacing-ok`, `terminals-spacing-title` |
 | `strip.new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_new` `crates/ew-viewmodel/src/shell/terminals.rs` | `action-strip-new`, `form-terminal-strip-new`, `form-terminal-strip-new-plain`, `place-target-strip-new`, `toast-strip-new`, `toast-strip-new-for-terminal`, `toast-strip-new-no-example`, `toast-strip-new-tagged`, `tool-strip-new` |
 | `structure.show` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_show` `crates/ew-viewmodel/src/shell/structure.rs` | `action-structure-show` |
-| `structure.new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_new` `crates/ew-viewmodel/src/shell/creation/pages.rs` | `action-structure-new`, `action-structure-new-child`, `action-structure-new-function`, `action-structure-new-location`, `toast-structure-new` |
+| `structure.new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_new` `crates/ew-viewmodel/src/shell/creation/pages.rs` | `action-structure-new`, `action-structure-new-child`, `action-structure-new-function`, `action-structure-new-location`, `action-structure-new-section-here`, `toast-structure-new` |
 | `structure.more_aspects` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_more_aspects` `crates/ew-viewmodel/src/shell/structure.rs` | `action-structure-more-aspects` |
 | `structure.assign` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_assign` `crates/ew-viewmodel/src/shell/structure.rs` | `action-structure-assign` |
 | `structure.move_node` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_structure_move_node` `crates/ew-viewmodel/src/shell/structure.rs` | `action-structure-move-node` |

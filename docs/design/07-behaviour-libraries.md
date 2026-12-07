@@ -293,8 +293,11 @@ non-verified part data, and the release report lists it (FR-PRT-031).
 **Save as macro** (FR-MAC-001, FR-MAC-002):
 - The selection is copied into a fragment with local IDs, together with its embedded closure and its structure
   references.
-- **Structure.** References equal to the page's structure become `PageRelative`, so the macro rebinds wherever it is
-  inserted (FR-MAC-003).
+- **Structure.** References equal to the page's function and location become `PageRelative`, so the macro rebinds
+  wherever it is inserted (FR-MAC-003). The page's function and location are its own or its section's
+  (`page_assignment`, [03](03-project-pages.md) §5): a device whose own slot names the node its page's section gives
+  carries no node, and a page macro's pages carry their section's nodes as their own, found by path at the target and
+  trimmed against its section there.
 - **Tags.** Frozen tags are cleared (S51 becomes a derived tag), unless the user marks a device "keep tag"; a kept
   tag makes every insertion a tag conflict, and EW-LIB-012 warns about it in shared libraries.
 - **Open ends.** Connections to objects outside the selection are dropped; their CPs become the macro's open ends.

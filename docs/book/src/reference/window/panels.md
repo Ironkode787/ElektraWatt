@@ -77,7 +77,8 @@ offers on the page, listed below for each navigator.
 
 ### Pages
 
-The pages in folio order, flat, by section or by structure.
+The pages in folio order, flat or by section. The pages by function and location are in
+[Project structure](#project-structure).
 
 The two buttons beside the filter make a page and a section; a right click on a section offers the same, and Edit
 section… changes that section's title and folio range (Project properties link each section to it as well). A right click
@@ -183,17 +184,29 @@ The interruption points grouped by name, with their partners.
 
 <a id="structure-identifiers"></a>
 
-The project's structure trees by aspect: **Functions (`=`)** and **Locations (`+`)**, with secondary aspects
-(**More aspects**). Under each node sit its child nodes, any attached panel **Layout** space (under Locations),
-attached **Sections**, pages inheriting from a section (marked **inherited**) or assigned directly (marked
-**override** when overriding the section), and **Unassigned** buckets for sections and pages without an assignment in
-that aspect.
+The project's functions (`=`) and locations (`+`), and the other aspects of the structure when they hold something or
+**More aspects** is on. It is the one list of the structure: every list that names a function or location (the
+overview page, the choices of a form) shows them in its order, functions before locations, each node after the one
+above it. Under each node sit its child nodes, the panel **Layout** space of a location, the **Sections** that give
+the node with their pages (marked **inherited**), and the pages that hold the node themselves (marked **override**
+where their section gives another).
 
-Drag a node onto another node or aspect root to move or reorder it, drag a section or page onto a node to attach it,
-or drag a layout space onto another Location node to move it. Right-click any row for **New Function (=)…** /
-**New Location (+)…**, **New child node…**, **Rename**, **Merge into…** (combining two nodes and keeping the merged
-code as an alias), **Move to root**, **Move layout to another location…**, **Delete…** (reassigning or clearing
-references), or inheritance overrides (**Unassign**, **Unassign on this page**, **Reset to section**).
+**+ Function (=)** and **+ Location (+)** make a node; a new node comes last. A right click on a node offers New child
+node…, **Move up** and **Move down** among the nodes beside it, **New section here…** (a section that gives this
+function or location), Rename, Move to root, **Merge into…** (combining two nodes and keeping the merged code as an
+alias) and **Delete…** (reassigning or clearing references); on a layout space, **Move layout to another location…**.
+Drag a node onto another to make it its child, or onto an aspect root to make it a root, and a layout space onto
+another location to move it there.
+
+A section gives its pages a function and a location: drag the section onto a node, or choose them in its form. A page
+takes its section's unless it has its own: drag the page onto another node, or onto **Unassigned** for none. Under a
+node, a section's row offers **Unassign**; a page's row **Unassign on this page** where it inherits the node, else
+**Reset to section** where its section gives one and **Unassign** where it does not. Under **Unassigned** are the
+sections that give no node, each with its pages that stand in none, and the pages of no section. A page stores only
+what differs from its section, so when the section changes, its pages follow.
+
+A copy of pages keeps the function and location its pages stand in; Copy pages… offers to replace one of them. See
+[Copy pages…](command-bar.md#copy-pages).
 
 ### Parts
 

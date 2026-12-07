@@ -18,9 +18,10 @@ Opens the Project structure navigator; its split menu offers **New Function (=)�
 
 ### Structure node…
 
-Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). Devices,
-sections and pages are given their nodes in Properties or by dragging and assigning in **Project structure** (pages
-inherit their section's structure unless overridden). See [Project structure](panels.md#project-structure).
+Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). A section
+gives its pages a function and a location, which they take unless they have their own; devices and pages are given
+their own in Properties or by dragging them onto a node in Project structure. See
+[Project structure](panels.md#project-structure).
 
 ### Enclosure…
 
@@ -71,10 +72,13 @@ Moves the page shown one place down in the page order.
 
 Copies the marked pages (else the page shown) for a second, identical installation: each device with all its
 functions, so a coil and its contacts stay together, each strip with its terminals, each cable with its cores. The form
-asks for the new folio numbers (a number added to each, or the page the copies follow), a structure node the copy gets
-of its own, and texts to change in frozen tags and in the names of interruption points (24V into 24V.2). The tags follow
-the new pages. Copies whose new numbers no section holds get a section of their own over that hundred, titled as
-their pages' section. The preview says what the copy leaves on pages that are not copied and which section it makes;
+asks for the new folio numbers (a number added to each, or the page the copies follow), a function or location to
+replace (one the pages stand in, their own or their section's) with the code of the copy's, and texts to change in
+frozen tags and in the names of interruption points (24V into 24V.2). The tags follow the new pages. The copies keep
+the function and location their pages stand in: in a section that gives the same they store nothing of their own, in
+one that gives another they keep theirs, and the preview says so. Copies whose new numbers no section holds get a
+section of their own over that hundred, titled as their pages' section and giving its function and location, the
+replaced one swapped. The preview says what the copy leaves on pages that are not copied and which section it makes;
 Apply makes the copy in one undo step.
 
 ### Move to page…

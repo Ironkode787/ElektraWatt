@@ -106,7 +106,7 @@ classDiagram
 | `ProjectSettings`: named, versioned schemes | A | `identifier_set?: Ident` (EN 81346-2:2009 by default, ADR-0026); `ip_pairing?{mode: Star \| Chain, scope: Project \| Function \| Location}` (the pairing scope of every interruption point, §10); `formatting{date: DdMmYyyy \| Iso8601, decimal_separator: Point \| Comma, tag_case: Sensitive \| Insensitive}`; the schemes of §5.1: `numbering`, `xref_format`, `colour_profile`, `size_profile`, `wire_default`, `frames`; later `checks: CheckSettings` (§19), `fluid{default_tube}` (§15), `workshop: WorkshopSettings` (§17) | Inherited from the basic project, project level wins; exportable as files (FR-PRJ-008) | — |
 | `UserPropDef` (added): a project-local property definition (FR-PRJ-007) | A, inside `Project.user_prop_defs`, keyed by `key` | `key: Ident` (snake_case, unique in the project); `label: MlText`; `value_kind: Text \| Number \| Bool \| Date \| Enum{options: Vec<Ident>} \| Quantity{unit: Unit}`; `scope`: a set of `Project \| Page \| Device \| Function \| Connection`; later appended: `default`, `category`, `personal_data: bool` (FR-PRJ-024, 1.0) and the part scope | Values live on the records of a scope as `user_props: Vec<UserPropValue{key, value}>`, keyed by `key`. `value` is encoded like a tech value ([05](05-project-format-and-persistence.md) §3.2): a `Quantity` object, an `MlText` for Text, otherwise a string read by the definition's kind (`Dec3` for Number, `"true"` or `"false"`, the enum option, `"YYYY-MM-DD"`). | P: a value's key is defined, the definition's scope includes the record's kind, and the value parses as the definition's kind |
 | `StructureNode`: one identifier in one aspect tree | A, `structure.jsonl` | `aspect`; `code: Ident` (atomic, FR-PRJ-017); `aliases: Vec<Ident>` (added); `parent?`; `description: MlText`; `order: u32` (defines sort order, FR-PRJ-012) | Pages, devices, layout spaces and external refs point to nodes. UUIDv7. Rename and merge are previewed commands (FR-PRJ-018) | S: parent has the same aspect; tree acyclic. P: code unique among siblings. Chk EW-RDS-002 (FR-CHK-027): a code with prefix characters, such as "J-E-2416", is reported as info in the `drafting` and `full` schemes, not in `pre-delivery` |
-| `StructureAssignment`: which node a page or device belongs to, per aspect | A, value on `Page`, `Device`, `StructureBox` | one slot per aspect: `Inherit \| None \| Node(StructureNodeId)` | Device resolution: explicit slot, else the structure box around its main representation, else the page of its main representation (FR-PRJ-019) | — |
+| `StructureAssignment`: which node a page, section or device belongs to, per aspect | A, value on `Page`, `Section`, `Device`, `StructureBox` | one slot per aspect: `Inherit \| None \| Node(StructureNodeId)` | Page resolution: its own slot, else its section's (the rule of inheritance below). Device resolution: explicit slot, else the structure box around its main representation, else the page of its main representation (FR-PRJ-019). A page stores a slot only where it differs from its section's (normaliser `page_slots`) | — |
 | `StructureBox` (added): dotted or dash-dot box that assigns a structure | A, page-owned (rank 44, page file, [05](05-project-format-and-persistence.md) §2.2) | `page`, `outline: Vec<Pt2>` (at least 3 vertices), `style: dotted \| dash_dot`, `caption?: MlText`, `assigns: StructureAssignment`, `external?: ExternalRefId`; its shape is below | Containment of a representation's anchor point is derived (FR-PRJ-020). Deleted with its page (EW-INV-022) | S: its page exists (EW-INV-022, §6) |
 | `ExternalRef`: a target in another project or cabinet | A | `project?`, `location?: StructureNodeId` (+J-E-206), `device?: Ident` ("JE-N1000-03", or an address there, "Q4.1"), `connection?: Ident` ("L"); `location` and `device` are optional: a reference holds what is known of the far end, nothing for a far end not known ([06](06-schematic-editor.md) §3.5) | Used by external connection points (§10), cable ends (FR-CBL-015) and external bus partners (§14) | Chk: stale when the referenced project is available and the target changed (FR-PRJ-022) |
 | `Comment`: review note | A, `comments.jsonl` | `anchor: EntityRef \| (PageId, Pt2)`, `author`, `status: Open \| Resolved`, `text: MlText`; added: `kind: Note \| Issue`, `revision?`, `parent?` (thread), `resolved?{by, date}` ([15](15-checks-revisions-collaboration.md) §6.7) | Anchored by UUID, so it survives renumbering (FR-COL-018) | — |
@@ -151,6 +151,44 @@ EN 81346 and EPLAN's identifier blocks:
 | `StructureNode` | rendered identifiers, structure-identifier overview (FR-REP-017) | Structure identifier management, identifier blocks | none: `plant`/`location` element-info strings and folio `plant`/`locmach` attributes |
 | `StructureBox` | structure of enclosed representations | Structure box | dotted shapes without semantics |
 | `ExternalRef` | external xref texts "+J-E-206 / JE-N1000-03" | none typed (structure box plus free text) | none (free text) |
+
+**The rule of inheritance.** A page's function and location is one value with one rule, and it travels as that value
+(through a copy of pages and a page macro). It is stored in the smallest form: only where it differs from the section.
+`Section.structure` carries optional `StructureAssignment` slots (load-tolerant on `SECTION_SLOTS`, validated by
+`EW-INV-026` so every populated slot references a `StructureNode` of that slot's aspect).
+
+1. **Section.** A section gives, per aspect, the node of its own slot or nothing. It inherits from nothing; the project
+   stores no structure.
+2. **Page.** Per aspect: the page's own slot (a node, or `none`, which means no node even where the section gives one),
+   else its section's node. `page_structure(page)` is the only reader of this (`SlotSource::Explicit` for its own,
+   `SlotSource::Section` for its section's); `page_assignment(page)` is the same nodes as slots, what a page carries when
+   it leaves its section.
+3. **Device.** Its own slot, else its strip or parent, else the structure box around its main representation, else rule 2
+   for the page of its main symbol, else the parent for an unplaced device (`structure_of`, §8.2 step 5).
+4. **Generated page** (divider, list page, contents). Per aspect: the node its section gives, else the node every drawn
+   page of the section stands in; outside a section, the node every drawn page of the project stands in. One helper,
+   `shared_structure(pages)`, gives it at both levels. A legend list's page takes the structure of the layout page it
+   follows.
+5. **Stored form.** A page holds a slot only where it differs from rule 2's section value: a node equal to the section's
+   is dropped, and `none` where the section gives no node or the page has no section. Normaliser `page_slots`
+   ([06](06-commands-connecting.md) §3.2) enforces it after every command, so no call site can forget it; it changes no
+   node a page stands in.
+
+6. **The order.** `structure_order()` is the one order of the structure: the aspect trees in page-aspect order (`==`,
+   `=`, `++`, `+`, `&`, `#`, `%`, an aspect this version does not know last), each depth first, siblings by (`order`,
+   code in natural order, ID). A node whose parent is missing or of another aspect is a root. Every list of nodes reads
+   it: the Project structure panel, the structure overview's node rows (its device rows stay by tag), the pickers of the
+   window (`Session::structure_nodes`), the layout locations, the Properties slot picker and the Copy pages form. A new
+   node comes last among its siblings; Move up and Move down change `order`.
+
+What a copy of pages and a macro do with these values is [06](06-copy-select-undo.md)'s ("Structure"); the queries are
+[04b](04b-derived-data.md)'s.
+
+`fields.set` accepts single-aspect `structure.<aspect>` paths on `page`, `section`, and `device`, rejecting cross-aspect
+assignments. `structure.move_node`, `structure.merge_nodes`, and `structure.delete_node` manage hierarchy
+re-parenting/reordering, reference rewiring with alias preservation, and deletion modes (`fail_if_used`, `reassign_to`,
+`clear_references`), enforcing the 1:1 `LayoutSpace.location` invariant so a location bound to a panel layout must be
+reassigned rather than cleared.
 
 ### 5.1 Project settings: record shapes
 
@@ -467,16 +505,6 @@ A build from before part 4a keeps `page_item` records verbatim and does not enfo
 arrive with a marker that lists a deleted connection or one on another page. On load this is **reported, not refused**:
 a load finding names the marker and the connection, the derivation and the drawing ignore the stale entry, and the next
 edit of the marker writes a clean list ([05](05-project-format-and-persistence.md) §2.2).
-
-**Section-level structure inheritance and structural operations.** `Section.structure` carries optional `StructureAssignment`
-slots (load-tolerant on `SECTION_SLOTS`, validated by `EW-INV-026` so every populated slot references a `StructureNode` of that
-slot's aspect). `PageStructure` resolves each page aspect in precedence order: an explicit page `Slot::Node(n)` (`SlotSource::Explicit`)
-or explicit `Slot::None` (blocking inheritance), else the containing section's `Section.structure` `Slot::Node(n)` (`SlotSource::Section`).
-`SectionStructure` reads explicit section slots first and falls back per aspect to consensus across its pages' resolved nodes.
-`fields.set` accepts single-aspect `structure.<aspect>` paths on `page`, `section`, and `device`, rejecting cross-aspect assignments.
-`structure.move_node`, `structure.merge_nodes`, and `structure.delete_node` manage hierarchy re-parenting/reordering, reference
-rewiring with alias preservation, and deletion modes (`fail_if_used`, `reassign_to`, `clear_references`), enforcing the 1:1
-`LayoutSpace.location` invariant so a location bound to a panel layout must be reassigned rather than cleared.
 
 A cross-page `rep.move` takes each moved connection out of the old page's wire annotations in the same transaction (a marker left empty is deleted), so EW-INV-023 holds after a move; when the junction clean-up dissolves a junction, the kept member takes the removed one's place in every marker list. `item.place` and `box.structure` also refuse collinear polygons and box outlines of zero area. A page file whose items an older build wrote (reserved kinds, members in byte-wise order) loads typed and is rewritten canonically with a `NonCanonical` finding ([05](05-project-format-and-persistence.md) §10.3).
 

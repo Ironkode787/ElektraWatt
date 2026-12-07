@@ -22,7 +22,7 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 
 | Navigator | Tree levels | Table-mode columns, badges | Drag source to | Release | Domain doc |
 |---|---|---|---|---|---|
-| Pages | structure (=, +) → section → page; flat and section views | folio, title, type, frame, change status, generated badge | reorder (renumber preview) | MVP | [06](06-schematic-editor.md), [09](09-reports-forms-output.md) |
+| Pages | section → page; flat and section views (the pages by function and location are Project structure's) | folio, title, type, frame, change status, generated badge | reorder (renumber preview) | MVP | [06](06-schematic-editor.md), [09](09-reports-forms-output.md) |
 | Devices | structure → device → functions (main or auxiliary, placed or unplaced) → representations; parts | DT, kind, function text, part, main location, findings | canvas | MVP | 06, [07](07-symbols-parts-macros.md) |
 | Connections | potential → connection, or flat | wire ID, from, to, potential, csa, colour code, source, number, page | — | MVP (FR-UI-005) | [08](08-connections-terminals-cables.md) |
 | Terminal strips | strip → terminal → clamps | designation, function text, level, part, potential, sides, bridge, state | strip editor (FR-TRM-013) | MVP | 08 |
@@ -30,27 +30,26 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 | PLC | configuration project → station → rack → module → channel; bus ports | the PLC grid columns (FR-PLC-021) | coil or channel symbol | MVP (FR-PLC-020) | [10](10-plc-and-bus.md) |
 | Potentials | potential → signals → nets → CPs | canonical name, aliases, type, voltage, class, colour, size, pages, members | — | MVP | 08 |
 | Interruption points | name → points with direction and star source → partner cell | name, page-cell, direction, partner, state | — | MVP | 06 |
-| Project structure | aspect → node → layout / section / page; Unassigned | code, description, counts, aliases | attach sections/pages, move/reorder nodes, move layout | MVP | [03](03-project-pages.md) §5 |
+| Project structure | aspect → node → layout / section / page; Unassigned → section → page; the one order of the structure | code, description, counts, aliases | attach sections/pages, move/reorder nodes (Move up, Move down), move layout | MVP | [03](03-project-pages.md) §5 |
 | Messages | severity → rule → finding | §8.4 | — | MVP | [15](15-checks-revisions-collaboration.md) |
 | Parts | manufacturer → part → devices, under a line that leads to the Parts place (Open Parts) | quantity, library status (current, update available, local fork) | — | MVP Should | 07 |
 | Unplaced devices | location → device | part, dimensions | rail or surface | MVP | [12](12-panel-layout.md) |
 | Report blocks | section → block | kind, folio, filter, pages | — | MVP | 09 |
 | Bus networks, fluid, layout, comments | per FR-UI-006 | — | — | 1.0 | 10, [11](11-fluid-power.md), 12, 15 |
 
-**The Pages navigator.** The `pages` pane is a navigator, built from `Session::page_rows` once per revision. **Views:** flat (one level), by section (the default: a node per section in section order, front
-matter first, then its pages) or by structure (function nodes, location nodes inside them, section nodes inside those; a
-page without a function or location sits under a `(none)` node). **Sort:** by folio (page order, the default) or by
+**The Pages navigator.** The `pages` pane is a navigator, built from `Session::page_rows` once per revision. **Views:** flat (one level) or by section (the default: a node per section in section order, front
+matter first, then its pages); the pages by function and location are the Project structure panel's, the one tree of
+the structure, and `pages.mode {mode: "structure"}` is refused as any unknown view is. **Sort:** by folio (page order, the default) or by
 type (the page type's declaration order, then page order). **Filter:** a text field; a row matches when the typed text,
 case-folded, is a substring of its folio or its title, and the parents of a match stay shown and expand; the facets of
 §5.3 are not built. **Rows:** a page row reads `<folio> <title>` with the badges `generated`, `QET grid` and `current`
-(the focused tab's page); every node starts expanded. **Node keys** are path strings (`s:<n>`, `s:front`, `f:<text>`,
-`f:<text>/l:<text>/s:<n>`, `f:-`, `l:-`, and `<parent key>/p:<page uuid>` for a page) because a location or a section
-repeats under different parents, so a key is unique in every view. **Keys:** Up and Down move the row cursor, Left
+(the focused tab's page); every node starts expanded. **Node keys** are path strings (`s:<n>`, `s:front`, and `<parent key>/p:<page uuid>`
+for a page, `p:<page uuid>` in the flat view), so a key is unique in every view. **Keys:** Up and Down move the row cursor, Left
 collapses (or moves to the parent), Right expands, Home and End go to the first and last row, Enter opens the page in
 the focused tab as a jump, Ctrl+Enter in a new tab; a click opens, a middle click opens in a new tab. A page opened
 from the list takes the keyboard focus, so a tool's key works on it at once. Rows are drawn
 with row virtualisation. **Accessibility** (§10.1): the list is a `Tree`; a page row is a `TreeItem` named `<folio>
-<title>, page, <badges>` and a node a `TreeItem` named `<label>, <section|function|location>`; the level, the position
+<title>, page, <badges>` and a node a `TreeItem` named `<label>, section`; the level, the position
 in the set, the set size and the expanded state are AccessKit's own properties, which a screen reader speaks in its own
 way (they carry the "level n, m of k" of §5.1 instead of words in the name). Every view lists the page records and the
 generated pages (FR-PAG-024's viewing part). **Not built:** multi-selection and drag to reorder with the renumber
@@ -66,14 +65,22 @@ tag › functions, labelled by their FnDef key (a function has no text of its ow
 representations `<folio>-<cell>`; -201U3 sits at level 4, under -201U1. **Connections:** the wire list's rows, under
 potentials, with the bridges under a group "Bridges"; a connection's drawable is the cell of its first end that is a
 CP drawn on the page; an unnumbered wire reads `<from> <cp> → <to> <cp>`; every wire and core connection appears at
-least once, shared only by junction arms. **Project structure:** shows **Functions (`=`)** and **Locations (`+`)** roots by default
-with a **More aspects** toggle revealing secondary aspects (`==`, `++`, `&`, `#`, `%`); nodes are sorted by `order` then code, displaying
-descriptions, device/page/layout counts, nested panel `LayoutSpace` rows, attached `Section` rows (with inheriting pages marked `inherited`),
-directly assigned or overriding `Page` rows (`override`), and per-aspect **Unassigned** buckets. Its toolbar provides `+ Function (=)`,
-`+ Location (+)`, and `More aspects`; the `Pages` navigator adds a segmented mode toggle (**Sections | Structure | Flat**). Dragging
-pages or sections onto structure nodes (or **Unassigned**), dragging structure nodes within an aspect, or dragging a panel layout onto a
-`Location (+)` node attaches or moves them directly, alongside row context menus (`Merge into…`, `Delete…`, `Move layout to another location…`,
-and `Override`/`Reset` in Properties). **PLC:** a channel's label is its address, else its number; it opens at its pin on its
+least once, shared only by junction arms. **Project structure:** the one tree of the structure ([03](03-project-pages.md) §5).
+Its roots stand in the one order of the structure (`==`, `=`, `++`, `+`, `&`, `#`, `%`): **Functions (`=`)** and
+**Locations (`+`)** always, the others when they hold something or **More aspects** is on; its nodes in that order
+(`structure_order`: depth first, siblings by `order`, then code), which is the panel's sort (Order) by default, and every
+picker of nodes in the window lists them so (`Session::structure_nodes`). A node row shows its description and its
+device/page/layout counts, nested panel `LayoutSpace` rows, attached `Section` rows (with inheriting pages marked
+`inherited`) and the pages that stand in it by their own slot (`override` where their section gives another). An aspect
+with nodes has an **Unassigned** bucket: the sections that give no node, each with its pages that stand in none under it,
+then the pages of no section (or with a `none` of their own); an aspect without nodes has none. Its toolbar provides
+`+ Function (=)`, `+ Location (+)`, and `More aspects`; the `Pages` navigator's segmented mode toggle is **Sections |
+Flat**. Dragging pages or sections onto structure nodes (or **Unassigned**), dragging a structure node onto another (it
+becomes its child) or an aspect root, or dragging a panel layout onto a `Location (+)` node attaches or moves them
+directly. A node's row menu has New child node…, **Move up** and **Move down** where a sibling stands before or after it
+(`structure.move_node {node, parent, order}`, its parent sent), **New section here…** on a function or location (the
+section form with the node filled in), Rename, Move to root, `Merge into…` and `Delete…`; a layout row has `Move layout
+to another location…`; Properties has `Override`/`Reset`. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
 card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
 and no open target; a block's section is that of its first page.
 

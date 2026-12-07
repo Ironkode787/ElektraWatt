@@ -75,9 +75,27 @@ pasted by `edit.paste`'s engine with the pages' positions kept: no second machin
   holds its new folio; a page of no section stays in none. Without an offset, **After** names the page after which the
   copies go, default the last copied page, and the folios are proposed after it as a page macro's are (§5.6). The two
   are one choice: typing into one clears the other.
-- **Structure**: a structure node the copied pages or their devices name, and the code of the copy's node (CAB and
-  CAB2): the copy names the node of that code beside it (same aspect, same parent), which is created in the same step
-  when there is none.
+- **Structure** ("Function or location to replace"): a node the copied pages or their devices stand in, and the code of
+  the copy's node (CAB and CAB2). The form offers only those nodes, by their full designation (`=PLANT.P01`) in the one
+  order of the structure (`Session::copied_page_nodes`); the dialog keeps one swap, a script may send several, and a
+  node no copied page or device stands in is refused in words that name the nodes offered. The copy names the node of
+  that code beside it (same aspect, same parent), which is created in the same step when there is none. Every copied
+  page, device or box that stands in the node, by its own slot or its section's, stands in the copy's node: a copy
+  keeps its function and location, and the swap is the only way to change them.
+
+  The fragment carries each page's nodes, its section's included (`page_assignment`, [03](03-project-pages.md) §5), and
+  normaliser `page_slots` trims them against the section the copy lands in:
+
+  | Destination | What the copies hold |
+  |---|---|
+  | The same section (After) | No slot; they follow the section, as their originals do |
+  | Another section that gives the same node | No slot |
+  | Another section that gives another node, or none | Their own node; no tag changes. The card says so: "The copies keep +CAB1; section 9 gives +CAB2 …", one row per node and section |
+  | A section the copy makes | No slot: the made section takes the source section's structure with the swaps applied, as it takes its title |
+  | No section | Their own node |
+  | Another project, through a page macro | The node by its path, found by path or alias; where the target has none the slot is empty, the paste's notice names it (`+FIELD`), and the page follows its section there. A paste creates no nodes |
+
+  The command resolves the swaps first, so a section it makes for the copies takes the copy's nodes.
 - **Rename**: pairs of an old and a new text for the copies' page titles and descriptions, frozen tags and
   interruption-point names (6 and 7; 24V and 24V.2; Inst 1 and Inst 2), as the line over the table says. The table
   opens with one empty row, its old text's field showing a hint, and a row added is empty too; the card lists the titles that change, old → new. Every occurrence is replaced, at each place the longest old text first, in one pass: 26 → 27 and 6 → 7 together
