@@ -1380,17 +1380,19 @@ impl ShellModel {
         let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
         let parsed = ew_api::CmdLog::parse(&log).ok()?;
         tmp.run_script(&parsed, "report-preview").ok()?;
-        let folio = ew_api::output::report_folios(&tmp.query(), &preview_folio.to_string())
-            .ok()?
+        // Its first page as the window shows it: a list of rows, else the block's place, which the window draws.
+        let first = tmp
+            .page_rows()
             .into_iter()
-            .next()?;
+            .find(|r| r.generated && r.folio == preview_folio.to_string())?;
         let pages = tmp
             .export_pages(&ExportOptions {
-                pages: PageSelection::Folios(vec![folio.clone()]),
+                pages: PageSelection::Folios(vec![first.folio.clone()]),
+                screen: !first.printed,
                 ..ExportOptions::default()
             })
             .map_err(|e| e.to_string());
-        Some((folio, pages))
+        Some((first.folio, pages))
     }
 }
 

@@ -260,6 +260,19 @@ fn the_menu_of_a_marked_row_says_what_the_marking_deletes() {
     assert_eq!(delete.label, "Delete report block “Safety I/O list” (960)");
 }
 
+/// Report block…'s preview of a kind that has rows neither in the project nor in the sample shows the list's place, as
+/// the new list will stand: no project is open and the sample has no safety channel.
+#[test]
+fn the_report_forms_preview_shows_the_place_of_a_kind_without_rows() {
+    let tmp = Tmp::new("report-place-preview");
+    let mut config = tmp.config();
+    config.resources.sample_dir = Some(std::path::PathBuf::from(common::SAMPLE));
+    let s = ShellModel::new(Mode::Gui, config);
+    let (_, folio, pages) = s.report_preview_for("safety_io_list", false);
+    let pages = pages.as_ref().as_ref().map(|p| p.pages.len());
+    assert_eq!((folio.as_str(), pages), ("99999", Ok(1)));
+}
+
 /// A block's place is a page of its list at the window: its title block prints its folio and title, and the function
 /// and location a printed list page of its section prints; List columns… and Rows of your own… open their forms on it,
 /// and Export list… writes the empty list: its headings and no row.
