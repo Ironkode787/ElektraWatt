@@ -11,6 +11,6 @@ key,voltage_class,function,potential_type,colour,code,ptype,ac_dc,u_min,u_max,an
 10,400 VAC,Phase 3,L3,Black,BK,l3,ac,250,1000,
 11,400 VAC,Neutral,N,Blue,BU,n,ac,250,1000,
 12,400 VAC,Earth,PE,Yellow / Green,GNYE,pe,,,,
-13,Analogue Signals,Positive,signal +,Gray,GY,l_plus,,,,true
+13,Analogue Signals,Positive,signal +,Grey,GY,l_plus,,,,true
 14,Analogue Signals,Negative,signal −,White,WH,l_minus,,,,true
 15,Analogue Signals,Earth,PE,Yellow / Green,GNYE,pe,,,,

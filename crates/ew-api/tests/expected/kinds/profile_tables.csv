@@ -12,7 +12,7 @@ data,400 VAC,Phase 2,L2,Black,BK,,colours
 data,400 VAC,Phase 3,L3,Black,BK,,colours
 data,400 VAC,Neutral,N,Blue,BU,,colours
 data,400 VAC,Earth,PE,Yellow / Green,GNYE,,colours
-data,Analogue Signals,Positive,signal +,Gray,GY,,colours
+data,Analogue Signals,Positive,signal +,Grey,GY,,colours
 data,Analogue Signals,Negative,signal −,White,WH,,colours
 data,Analogue Signals,Earth,PE,Yellow / Green,GNYE,,colours
 heading,IEC60757 / EN60204-1,,,,,,colours

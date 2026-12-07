@@ -26,6 +26,39 @@ fn an_unknown_colour_code_prints_one_word() {
     );
 }
 
+/// The colour names a shipped colour profile stores as text (its cover table prints them) hold the words the
+/// colour-word rule gives their codes, in en-GB ("Grey", never "Gray"), in any order and capitals ("Yellow / Green"
+/// for GN and YE) and with words of their own beside them ("Light Blue", "blue marking").
+#[test]
+fn a_shipped_profile_names_its_colours_by_the_colour_words() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/profiles/colour");
+    let words = |s: &str| -> std::collections::BTreeSet<String> {
+        s.split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let mut wrong = Vec::new();
+    for file in std::fs::read_dir(&dir).expect("the colour profiles") {
+        let path = file.expect("a profile").path();
+        let profile: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).expect("its bytes")).expect("a profile");
+        for row in profile["rows"].as_array().into_iter().flatten() {
+            let colour: ColourSpec = serde_json::from_value(row["colour"].clone()).expect("a colour");
+            let Some(name) = row["colour_name"]["en"].as_str() else {
+                continue;
+            };
+            let rule = ew_derive::text::profile_colour_words(Some(&profile), &colour, " / ")
+                .map(|t| t.to_string())
+                .unwrap_or_default();
+            if !words(name).is_superset(&words(&rule)) {
+                wrong.push(format!("{}: {name:?}, the words say {rule:?}", path.display()));
+            }
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
 /// A potential type of a newer format prints as the SQL view publishes it, `other`, in the checks' messages too; an
 /// undefined type prints `undefined`.
 #[test]
