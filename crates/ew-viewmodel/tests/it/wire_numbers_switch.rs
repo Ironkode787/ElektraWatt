@@ -17,13 +17,19 @@ const ROW: &str = "project/settings.drawing.wire_numbers";
 /// The label and the checkbox's state of the wire-number switch among the project's rows the filter `filter` leaves.
 fn row_under_filter(s: &ShellModel, filter: &str) -> Option<(String, bool)> {
     let sheet = s.properties().sheet()?;
-    rows_on_show(&lay_out(sheet, face_of(sheet), &Default::default(), false, filter))
-        .into_iter()
-        .find(|v| v.row.key == ROW)
-        .map(|v| {
-            let on = matches!(&v.row.value, RowValue::One { json, .. } if json.as_bool() == Some(true));
-            (row_label(v.section, v.row), on)
-        })
+    rows_on_show(&lay_out(
+        sheet,
+        face_of(sheet),
+        &Default::default(),
+        false,
+        filter,
+    ))
+    .into_iter()
+    .find(|v| v.row.key == ROW)
+    .map(|v| {
+        let on = matches!(&v.row.value, RowValue::One { json, .. } if json.as_bool() == Some(true));
+        (row_label(v.section, v.row), on)
+    })
 }
 
 fn palette_crumb(s: &mut ShellModel) -> String {

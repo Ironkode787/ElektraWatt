@@ -371,7 +371,9 @@ fn clicks_right_clicks_typing_and_drags_reach_the_widgets() {
     d.input(&key("escape"));
     // Typing into the properties' filter filters on every character and puts the cursor on the first match.
     // The header's filter icon opens the field.
-    let at = d.find("Filter properties (Ctrl+F)").expect("the properties' filter icon");
+    let at = d
+        .find("Filter properties (Ctrl+F)")
+        .expect("the properties' filter icon");
     d.input(&click(at));
     d.settle();
     let at = d.find("Filter properties").expect("the field opened");

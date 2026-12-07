@@ -140,9 +140,8 @@ fn only_the_rows_that_belong_are_shown() {
         crate::common::topic_keys(&s, Some("device/more")).is_empty(),
         "More is closed"
     );
-    let shown = |s: &ShellModel| -> Vec<String> {
-        s.properties_rows().iter().map(|v| v.row.key.clone()).collect()
-    };
+    let shown =
+        |s: &ShellModel| -> Vec<String> { s.properties_rows().iter().map(|v| v.row.key.clone()).collect() };
     assert!(!shown(&s).contains(&"device/kind".to_owned()));
     done(&mut s, "props.filter", json!({"text": "Kind"}));
     assert!(
@@ -346,7 +345,11 @@ fn the_project_shows_what_a_drafter_fills_first_as_its_key_rows() {
         "project/master.drawing_id",
         "project/master.description",
     ];
-    let first: Vec<&str> = key.iter().map(String::as_str).filter(|k| want.contains(k)).collect();
+    let first: Vec<&str> = key
+        .iter()
+        .map(String::as_str)
+        .filter(|k| want.contains(k))
+        .collect();
     assert_eq!(first, want, "{key:?}");
     s.shutdown();
 }

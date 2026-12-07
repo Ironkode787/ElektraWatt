@@ -760,7 +760,8 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
         .flat_map(|s| s.rows.iter().map(move |r| (s, r)))
         .find(|(s, r)| {
             !r.actions.is_empty()
-                && ew_viewmodel::properties::place_of(&sheet, &r.key) == Some(ew_viewmodel::properties::Place::Key)
+                && ew_viewmodel::properties::place_of(&sheet, &r.key)
+                    == Some(ew_viewmodel::properties::Place::Key)
                 && !ew_viewmodel::properties::is_header(s, r)
         })
         .expect("a Key row with actions");
@@ -923,7 +924,10 @@ fn the_properties_filter_stands_in_the_header() {
     settle(&mut h);
     assert_eq!(h.state().shell().properties().filter(), "Size profile");
     let kept = row_names(&h);
-    assert!(kept.contains(&"Size profile".to_owned()), "found in the closed Standards: {kept:?}");
+    assert!(
+        kept.contains(&"Size profile".to_owned()),
+        "found in the closed Standards: {kept:?}"
+    );
     assert!(kept.len() < all.len(), "the filter hides rows: {kept:?}");
     // The painted rows are the kept rows.
     let painted_rows: Vec<String> = h
@@ -1548,9 +1552,11 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
     let last_key = layout
         .iter()
         .find_map(|b| match b {
-            Block::Rows { rows, topic: None, .. } => rows.last().map(|v| {
-                ew_viewmodel::properties::row_label(v.section, v.row)
-            }),
+            Block::Rows {
+                rows, topic: None, ..
+            } => rows
+                .last()
+                .map(|v| ew_viewmodel::properties::row_label(v.section, v.row)),
             _ => None,
         })
         .expect("Key rows");
@@ -1568,10 +1574,16 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
         .find(|n| n.accesskit_node().label().as_deref() == Some(last_key.as_str()))
         .unwrap_or_else(|| panic!("the row {last_key}"))
         .rect();
-    assert!(pane.expand(1.0).contains_rect(row), "{last_key} {row:?} inside {pane:?}");
+    assert!(
+        pane.expand(1.0).contains_rect(row),
+        "{last_key} {row:?} inside {pane:?}"
+    );
     for title in &topics {
         let line = h.get_by_role_and_label(egui::Role::Button, title).rect();
-        assert!(pane.expand(1.0).contains_rect(line), "{title} {line:?} inside {pane:?}");
+        assert!(
+            pane.expand(1.0).contains_rect(line),
+            "{title} {line:?} inside {pane:?}"
+        );
     }
     // A hover border: a stroked rectangle of the value cell's size under the pointer.
     let bordered = |h: &mut Harness<'_, App>, row: &str| {
@@ -1595,7 +1607,10 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
                 if r.stroke.color == t.border_control.color32() && (r.rect.width() - cell.width()).abs() < 1.0)
         })
     };
-    assert!(bordered(&mut h, "Function text"), "an editable value takes a hover border");
+    assert!(
+        bordered(&mut h, "Function text"),
+        "an editable value takes a hover border"
+    );
     dispatch(
         &mut h,
         "props.category",

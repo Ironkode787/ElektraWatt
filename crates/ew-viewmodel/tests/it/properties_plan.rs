@@ -85,7 +85,10 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     common::give_part(&mut s, "MY-MCB-1");
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut check = |s: &ShellModel, what: &str| {
-        let sheet = s.properties().sheet().unwrap_or_else(|| panic!("{what}: a sheet"));
+        let sheet = s
+            .properties()
+            .sheet()
+            .unwrap_or_else(|| panic!("{what}: a sheet"));
         let blocks = every_topic_open(sheet);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
         let mut all: Vec<&str> = sheet
@@ -200,10 +203,10 @@ fn a_row_no_line_names_stands_under_more() {
     sheet.sections[0].rows.push(row);
     let face = face_of(&sheet);
     let more: BTreeSet<String> = ["device/more".to_owned()].into();
-    let in_more = lay_out(&sheet, face, &more, false, "")
-        .into_iter()
-        .any(|b| matches!(b, Block::Rows { rows, topic: Some(t), .. }
-            if t == "device/more" && rows.iter().any(|v| v.row.key == "device/brand_new")));
+    let in_more = lay_out(&sheet, face, &more, false, "").into_iter().any(|b| {
+        matches!(b, Block::Rows { rows, topic: Some(t), .. }
+            if t == "device/more" && rows.iter().any(|v| v.row.key == "device/brand_new"))
+    });
     assert!(in_more, "the new row under More");
     let found = lay_out(&sheet, face, &BTreeSet::new(), false, "brand");
     assert!(
@@ -236,7 +239,9 @@ fn a_part_of_ones_own_shows_its_new_technical_value() {
     assert_eq!(value_text(row), "Class 7");
     assert_eq!(
         ew_viewmodel::properties::place_of(sheet, &row.key),
-        Some(ew_viewmodel::properties::Place::Topic("device/technical".to_owned()))
+        Some(ew_viewmodel::properties::Place::Topic(
+            "device/technical".to_owned()
+        ))
     );
     let technical = topic_line(&s, "technical").expect("Technical data");
     assert!(!technical.open, "closed at first");
@@ -251,11 +256,7 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     let tmp = Tmp::new("plan-project");
     let mut s = tmp.sample_shell("101");
     done(&mut s, "props.project", json!({}));
-    let shown: Vec<String> = s
-        .properties_rows()
-        .iter()
-        .map(|v| v.row.key.clone())
-        .collect();
+    let shown: Vec<String> = s.properties_rows().iter().map(|v| v.row.key.clone()).collect();
     for key in [
         // A row key with a bracketed name, not a list index.
         "project/[ew.company].notice",
@@ -269,7 +270,9 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     let sheet = s.properties().sheet().expect("a sheet");
     let rows: Vec<&ew_viewmodel::properties::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
     assert!(
-        !rows.iter().any(|r| r.path.starts_with("settings.workshop.stock[")),
+        !rows
+            .iter()
+            .any(|r| r.path.starts_with("settings.workshop.stock[")),
         "no stock part is a row"
     );
     let stock = rows
@@ -281,7 +284,11 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     assert!(value_text(stock).ends_with(" parts"), "{}", value_text(stock));
     // The Workshop line's summary starts with the stock.
     let workshop = topic_line(&s, "workshop").expect("Workshop");
-    assert!(workshop.summary.starts_with(&value_text(stock)), "{}", workshop.summary);
+    assert!(
+        workshop.summary.starts_with(&value_text(stock)),
+        "{}",
+        workshop.summary
+    );
     s.shutdown();
 }
 
@@ -322,7 +329,10 @@ fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
     drop(s);
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "props.project", json!({}));
-    assert!(!topic_line(&s, "people").unwrap().open, "People and dates stays closed");
+    assert!(
+        !topic_line(&s, "people").unwrap().open,
+        "People and dates stays closed"
+    );
     assert!(topic_line(&s, "standards").unwrap().open, "Standards stays open");
     s.shutdown();
     drop(s);
@@ -412,7 +422,11 @@ fn two_devices_share_the_device_face_and_one_edit() {
     let text = |s: &mut ShellModel, tag: &str| {
         done(s, "select.set", json!({ "refs": [tag] }));
         let sheet = s.properties().sheet().unwrap();
-        value_text(ew_viewmodel::properties::find_row(sheet, "device/function_text").unwrap().1)
+        value_text(
+            ew_viewmodel::properties::find_row(sheet, "device/function_text")
+                .unwrap()
+                .1,
+        )
     };
     done(
         &mut s,

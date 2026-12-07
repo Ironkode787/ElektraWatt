@@ -613,7 +613,10 @@ fn the_surface_view_rows_stand_among_the_key_rows() {
     };
     let sheet = h.get_by_role_and_label(egui::Role::Button, "Sheet").rect();
     for label in ["Surface", "Label mode", "Measured from"] {
-        assert!(row(label).bottom() <= sheet.top() + 0.5, "{label} above the topics");
+        assert!(
+            row(label).bottom() <= sheet.top() + 0.5,
+            "{label} above the topics"
+        );
     }
 }
 
@@ -642,16 +645,16 @@ fn an_editor_opened_out_of_view_scrolls_into_view() {
     // The last editable row on show, in the order the pane draws them (Key rows first, More last).
     let shell = h.state().shell();
     let last = shell
-            .properties_rows()
-            .into_iter()
-            .map(|v| v.row)
-            .rev()
-            .find(|r| {
-                r.actions.contains(&ew_viewmodel::ew_api::output::RowAction::Edit)
-                    && !matches!(r.ty.inner(), ew_viewmodel::properties::FieldType::Bool)
-            })
-            .map(|r| r.key.clone())
-            .expect("an editable row");
+        .properties_rows()
+        .into_iter()
+        .map(|v| v.row)
+        .rev()
+        .find(|r| {
+            r.actions.contains(&ew_viewmodel::ew_api::output::RowAction::Edit)
+                && !matches!(r.ty.inner(), ew_viewmodel::properties::FieldType::Bool)
+        })
+        .map(|r| r.key.clone())
+        .expect("an editable row");
     let row_name = {
         let sheet = h.state().shell().properties().sheet().unwrap();
         let (section, row) = ew_viewmodel::properties::find_row(sheet, &last).unwrap();

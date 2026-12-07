@@ -810,7 +810,10 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
         })
         .expect("the Valve position row");
     assert!(
-        d.shell_mut().properties_rows().iter().any(|v| v.row.key == row.key),
+        d.shell_mut()
+            .properties_rows()
+            .iter()
+            .any(|v| v.row.key == row.key),
         "Valve position is on show at once"
     );
     let set = json!({"row": "device/derived.position", "value": "4"});

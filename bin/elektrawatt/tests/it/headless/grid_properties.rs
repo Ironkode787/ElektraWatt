@@ -426,17 +426,17 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
     ] {
         assert!(paths.iter().any(|p| p == want), "{want}: {paths:?}");
     }
-    // The interruption point's sheet shows its own rows (its name among them); the kind they hang under is a rare
-    // row and waits in the closed More.
+    // The interruption point's sheet shows its own rows among its Key rows (its name among them); the kind they hang
+    // under is a rare row and stands under More (open here: the script set the device's State, a row of More).
     let ip = steps
         .iter()
         .filter_map(|s| s["describe"].as_str())
-        .find(|d| d.contains("  section function targets 1"))
+        .find(|d| d.contains("row \"function/kind.ip.name\""))
         .expect("the interruption point's sheet");
-    assert!(
-        ip.contains("row \"function/kind.ip.name\"") && !ip.contains("row \"function/kind\" "),
-        "{ip}"
-    );
+    let at = |needle: &str| ip.find(needle).unwrap_or_else(|| panic!("{needle}: {ip}"));
+    let first_topic = at("  topic \"");
+    assert!(at("row \"function/kind.ip.name\"") < first_topic, "{ip}");
+    assert!(at("  topic \"More\"") < at("row \"function/kind\" "), "{ip}");
 }
 
 /// §6.12: a counter collision on -102S1 (with -102S2) is refused with the next free counter; the run stops at that step.

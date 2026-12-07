@@ -263,11 +263,11 @@ fn properties_key_rows_first_and_advanced_on_demand() {
         .shell()
         .properties_layout()
         .into_iter()
-        .filter_map(|b| match b {
+        .rev()
+        .find_map(|b| match b {
             ew_viewmodel::properties::Block::Topic(t) => Some(t.title),
             _ => None,
-        })
-        .last();
+        });
     assert_eq!(last_topic.as_deref(), Some("More"), "More is the last topic");
     settle(&mut h);
     let groups = |h: &Harness<'_, App>| h.get_all_by_role(egui::Role::Group).count();

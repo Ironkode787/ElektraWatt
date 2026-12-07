@@ -1005,7 +1005,10 @@ fn a_terminal_lists_its_connection_point_labels() {
     );
     let d = shell.describe();
     // A device picked in a navigator: its own points, under Connection points, closed at first.
-    assert!(d.contains("  topic \"Connection points\" closed \"1 · 2\""), "{d}");
+    assert!(
+        d.contains("  topic \"Connection points\" closed \"1 · 2\""),
+        "{d}"
+    );
     done(
         &mut shell,
         "props.category",
