@@ -116,6 +116,7 @@ fn uses(part: Id<Part>) -> Vec<PartUse> {
             extra: Extra::new(),
         },
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }]
 }
@@ -313,15 +314,9 @@ fn each_refusal_names_its_pointer_and_writes_nothing() {
     // (doc 08 §6.3): another device is refused at `/device`.
     invalid_at(e.execute(&join(REP_IP_101, DEV_K1)), "/rep", "interruption point");
     invalid_at(e.execute(&join(REP_T1, DEV_K1)), "/device", "is no terminal of");
-    // `/device`: the representation's own device; a device whose family takes no auxiliary contacts; a terminal, which
-    // takes no further function (a function of another kind than a contact joins any other device); a part
-    // whose template draws other CPs than the connected ones.
+    // `/device`: the representation's own device; a terminal, which takes no further function (any other device
+    // takes one); a part whose template draws other CPs than the connected ones.
     invalid_at(e.execute(&join(REP_K2, DEV_K2)), "/device", "name another device");
-    invalid_at(
-        e.execute(&join(REP_K2, DEV_H1)),
-        "/device",
-        "takes no auxiliary contacts",
-    );
     invalid_at(
         e.execute(&join(REP_H1, DEV_T1)),
         "/device",

@@ -1415,12 +1415,16 @@ pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
     Ok(())
 }
 
-/// Attach auxiliary part…: a project open and writable.
-pub(super) fn part_attachable(m: &ShellModel) -> Result<(), Text> {
+/// Add to a device… on a part of Parts (doc 07 §5.11): a project open and writable, a part open in Parts.
+pub(super) fn part_addable(m: &ShellModel) -> Result<(), Text> {
     if m.project_session().is_none() {
         return Err(key!("reason-no-project").into());
     }
-    writable(m)
+    writable(m)?;
+    if m.parts_place().and_then(|p| p.sheet.as_ref()).is_none() {
+        return Err(key!("reason-no-parts-place").into());
+    }
+    Ok(())
 }
 
 /// Parts is shown (doc 07 §5).

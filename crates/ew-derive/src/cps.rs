@@ -16,7 +16,7 @@ use ew_ids::{Id, v5};
 use ew_mltext::MlText;
 use ew_schema::{
     ClampKey, ClampType, CpData, CpDef, Discipline, FluidPortRole, FnDef, Function, FunctionKind, PinFace,
-    PotentialType, Representation, Side, TemplateFn, template_entry_for_use,
+    PotentialType, Representation, Side, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
@@ -336,11 +336,12 @@ fn fndef_cps(q: &Q, function: &Function) -> Vec<Cp> {
 /// FnDef CPs they stand for. `None` when no part of the device has a template entry naming the function's FnDef
 /// copy, or when the entry selects no pattern CP.
 ///
-/// The entry is the one at the function's `template_entry` index in the first part use whose template has, at that
-/// index, an entry naming the function's FnDef copy; without the member, or when the index names no such
-/// entry in any part use (out of range, or another FnDef), it is the first entry naming the FnDef copy, in
-/// `Device.parts` order. A stale index therefore never panics and never needs a finding: it derives as a file
-/// without the member does.
+/// The entry is `ew_schema::template_entry_of_function`'s: a function of an added part (`Function.added`) follows that
+/// part use only; another follows the device's own part uses, at the function's `template_entry` index in the first
+/// whose template has, at that index, an entry naming the function's FnDef copy; without the member, or when the index
+/// names no such entry (out of range, or another FnDef), the first entry naming the FnDef copy, in `Device.parts`
+/// order. A stale index therefore never panics and never needs a finding: it derives as a file without the member
+/// does.
 ///
 /// How the entry's `cps` pair with the FnDef's CPs: when `cps` is not empty, names as many pattern entries
 /// as the FnDef copy has CPs and every index it lists is in the pattern, they pair **by position**: the FnDef's
@@ -349,7 +350,7 @@ fn fndef_cps(q: &Q, function: &Function) -> Vec<Cp> {
 /// gets CPs 0, 1 and 2 printed "21", "22" and "24"). Otherwise (an empty `cps`, a missing FnDef copy, another
 /// count, an index outside the pattern) the pattern entries keep their own `idx` and merge with the FnDef CP of the
 /// same `idx`, as before; where the pattern's indices are the FnDef's, both readings agree. The entry choice
-/// and the pairing are `ew_schema::template_entry_of` and `TemplateFn::function_cps`, the one rule the importer,
+/// and the pairing are `ew_schema::template_entry_of_function` and `TemplateFn::function_cps`, the one rule the importer,
 /// `library.update` and the place catalogue also read.
 fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
     let device = q.devices().get(function.device?)?;
@@ -358,15 +359,11 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
         let copy: Id<FnDef> = v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == function.def
     };
-    let preferred = function
-        .part_use
-        .and_then(|u| device.parts.get(usize::from(u)))
-        .and_then(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
     let uses = device
         .parts
         .iter()
-        .filter_map(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
-    let ((), part, n) = template_entry_for_use(uses, preferred, function.template_entry, names_def)?;
+        .filter_map(|u| parts.get(u.part.copy).map(|p| ((), u.added, &p.item)));
+    let ((), part, n) = template_entry_of_function(uses, function.added, function.template_entry, names_def)?;
     let template = &part.function_template[n];
     let fndefs = q.fndefs();
     let def = fndefs.get(function.def);

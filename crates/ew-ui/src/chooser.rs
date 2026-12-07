@@ -140,9 +140,9 @@ pub(crate) fn show(
                     let row = &ch.rows[i];
                     let glyph = match row.value {
                         ChooserValue::NewDevice => IconId::plus,
-                        ChooserValue::Join { .. } | ChooserValue::JoinRep { .. } => {
-                            IconId::circuit_switch_open
-                        }
+                        ChooserValue::Join { .. }
+                        | ChooserValue::JoinRep { .. }
+                        | ChooserValue::AddPart { .. } => IconId::circuit_switch_open,
                     };
                     components::chooser_row(ui, &t, r, glyph, &row.name, &row.kind);
                 };
@@ -158,6 +158,11 @@ pub(crate) fn show(
                     paint,
                 ) {
                     events.push(Event::Action("chooser.choose", json!({ "row": i })));
+                }
+                // What choosing a row does, said before it runs (doc 16a §6.22): one caption line above the key chips.
+                if let Some(note) = &ch.note {
+                    ui.add_space(t.space_1);
+                    ui.add(egui::Label::new(components::small_secondary(&t, note.as_str())).wrap());
                 }
                 components::chooser_keys(ui, &t);
             });

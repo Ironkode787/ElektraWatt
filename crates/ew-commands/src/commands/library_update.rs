@@ -11,7 +11,7 @@ use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, EndpointKey};
 use ew_schema::{
     AnyId, Bond, Channel, Connection, Device, Endpoint, FnDef, Function, FunctionKind, LibCopy, LibDocument,
-    Page, Part, PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of,
+    Page, Part, PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of_function,
 };
 use ew_units::Pt2;
 use schemars::JsonSchema;
@@ -506,7 +506,7 @@ fn affected_functions(tx: &TxBuilder<'_>, doc: &LibDocument) -> Vec<Id<Function>
 struct Anchor(Id<Part>, u16);
 
 /// The CPs of template-origin function `func` with `doc` in place of the held copy of the same item, by the rule
-/// `function_cps` derives (`ew_schema::template_entry_of`, `TemplateFn::function_cps`): each CP's
+/// `function_cps` derives (`ew_schema::template_entry_of_function`, `TemplateFn::function_cps`): each CP's
 /// endpoint, anchor and designation. `None` when the function is not template-origin in that world.
 fn template_anchors(
     tx: &TxBuilder<'_>,
@@ -514,22 +514,23 @@ fn template_anchors(
     doc: &LibDocument,
 ) -> Option<Vec<(u16, Anchor, String)>> {
     let device = tx.get::<Device>(func.device?)?;
-    let parts: Vec<(Id<Part>, Part)> = device
+    let parts: Vec<(Id<Part>, Option<u16>, Part)> = device
         .parts
         .iter()
         .filter_map(|u| match doc {
-            LibDocument::Part(c) if c.id == u.part.copy => Some((c.id, c.item.clone())),
+            LibDocument::Part(c) if c.id == u.part.copy => Some((c.id, u.added, c.item.clone())),
             _ => tx
                 .get::<LibCopy<Part>>(u.part.copy)
-                .map(|c| (u.part.copy, c.item.clone())),
+                .map(|c| (u.part.copy, u.added, c.item.clone())),
         })
         .collect();
     let names_def = |t: &TemplateFn| {
         let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == func.def
     };
-    let (pid, part, n) = template_entry_of(
-        parts.iter().map(|(id, p)| (*id, p)),
+    let (pid, part, n) = template_entry_of_function(
+        parts.iter().map(|(id, added, p)| (*id, *added, p)),
+        func.added,
         func.template_entry,
         names_def,
     )?;

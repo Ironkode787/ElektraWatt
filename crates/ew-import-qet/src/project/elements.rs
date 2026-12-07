@@ -556,7 +556,7 @@ impl Mx<'_, '_> {
             source_ref: Some(ids.source_ref(&fkey)),
             template_entry: None,
             bus_port: None,
-            part_use: None,
+            added: None,
             extra,
         }));
         let page = self.inp.pages.pages[e.diagram].id;

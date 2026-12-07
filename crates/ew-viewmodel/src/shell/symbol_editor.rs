@@ -289,6 +289,29 @@ impl SymbolEditor {
             .map(|k| k.key.to_owned())
     }
 
+    /// The line under What it is of a symbol of its own whose function has pin numbers of its own (doc 07 §5.6): "NO
+    /// contact, with pin numbers of its own (1, 2). A part's NO contact is not drawn with this symbol.", and the link
+    /// that gives it the starter function's again ("Use 13, 14 again", `symbol.reset_pins`); `None` where its pins
+    /// are the starter function's or it has none to go back to.
+    pub fn own_pins_line(&self) -> Option<(String, String)> {
+        if !self.can_reset_pins() {
+            return None;
+        }
+        let def = ew_api::symbols::starter_function(&self.standard_what()?)?;
+        let standard: Vec<String> = def.cps.iter().map(|c| c.designation.to_string()).collect();
+        let own: Vec<String> = (self.draft.function.cps.iter())
+            .map(|c| c.designation.to_string())
+            .collect();
+        if own == standard {
+            return None;
+        }
+        let kind = self.what_words();
+        Some((
+            strings::format(key!("symbol-own-pins-line"), &[&kind, &own.join(", ")]),
+            strings::format(key!("symbol-use-pins-again"), &[&standard.join(", ")]),
+        ))
+    }
+
     /// Whether "Reset to standard pins" is available for the current symbol draft.
     pub fn can_reset_pins(&self) -> bool {
         self.draft.function_ref.is_none()
@@ -1330,10 +1353,11 @@ impl ShellModel {
         } else {
             false
         };
+        // A symbol of its own takes pin numbers of its own on a copy of the starter function, which keeps its internal
+        // links; the line under What it is says so and leads back.
         if needs_fork {
             d["function_ref"] = Value::Null;
             if let Some(function) = d["function"].as_object_mut() {
-                function.remove("internal");
                 if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
                     meta.remove("key");
                 }

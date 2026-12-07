@@ -972,17 +972,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_part_replace(p),
         ),
     ),
-    with_params(
-        "device?:text, use?:uint",
-        act(
-            "part.attach_aux",
-            View,
-            Menu::Edit,
-            &[],
-            part_attachable,
-            slot(Menu::Edit),
-            |s, p| s.act_part_attach_aux(p),
-        ),
+    // Add to a device… on a part of Parts (doc 07 §5.11): the chooser of the project's devices; Enter adds the part.
+    act(
+        "part.add_to",
+        View,
+        Menu::Edit,
+        &[],
+        part_addable,
+        None,
+        |s, _| s.act_part_add_to(),
     ),
     with_params(
         "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace)",
@@ -997,7 +995,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
-        "index?:uint, part?:text, attach_aux?:bool",
+        "index?:uint, part?:text, add?:bool",
         hidden(act(
             "part.pick",
             Command,

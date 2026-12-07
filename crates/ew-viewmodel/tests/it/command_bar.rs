@@ -50,6 +50,7 @@ const KEY_ONLY: &[&str] = &[
     // The menus only the window draws, opened by their keys: the app menu itself and a canvas's context menu.
     "ui.app_menu",
     "ui.context_menu",
+    "part.add_to",
     // Export of Parts, in its bar and the palette.
     "parts.export",
     // A PLC module's and a channel's own settings, reached through their row menus.

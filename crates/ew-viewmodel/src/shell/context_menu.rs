@@ -616,22 +616,19 @@ impl ShellModel {
         if joinable {
             out.extend(self.menu_item("place.join"));
         }
-        let (has_part, hosts_aux) = session
-            .map(|s| s.device_can_attach_aux(thing.device))
-            .unwrap_or((false, false));
+        let has_part = session.and_then(|s| s.device_part(thing.device)).is_some();
         out.extend(self.menu_item("part.choose").map(|mut i| {
             if has_part {
                 i.label = strings::text(key!("action-part-replace")).to_owned();
             }
             i
         }));
-        if has_part && hosts_aux {
-            out.extend(self.aimed(
-                "part.attach_aux",
-                json!({ "device": thing.device.to_string() }),
-                strings::text(key!("action-part-attach-aux")).to_owned(),
-            ));
-        }
+        // Add part… (doc 07 §5.11): a part added to the device, its own part kept.
+        out.extend(self.aimed(
+            "part.choose",
+            json!({ "add": true }),
+            strings::text(key!("action-part-add")).to_owned(),
+        ));
         // A device drawn as a box: its part's pins and where they stand on the box, arranged in Parts; a box drawn
         // without a part has pins of its own, added with Add pin beside it (the entry answered with a toast there).
         if thing

@@ -733,7 +733,12 @@ impl Session {
                     continue;
                 }
                 let main = func.role == ew_schema::FnRole::Main;
-                let Some(n) = ew_commands::normalise::entry_for(template, main, func.template_entry) else {
+                let added = func.added.is_some_and(|n| {
+                    (q.devices().get(Id::from_uuid(*d)))
+                        .is_some_and(|dev| dev.parts.iter().any(|u| u.added == Some(n)))
+                });
+                let Some(n) = ew_commands::normalise::entry_for(template, main, func.template_entry, added)
+                else {
                     continue;
                 };
                 let entry = &template[n];
@@ -816,7 +821,6 @@ impl Session {
             qty: (qty != Dec3::ONE).then_some(qty),
             variant: None,
             on_rail: Default::default(),
-            instantiate_aux: false,
         };
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }

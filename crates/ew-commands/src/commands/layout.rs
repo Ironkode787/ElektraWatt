@@ -1800,6 +1800,7 @@ fn one_of(part: Id<Part>) -> PartUse {
     PartUse {
         part: PartRef::new(part),
         qty: Dec3::ONE,
+        added: None,
         extra: Extra::new(),
     }
 }

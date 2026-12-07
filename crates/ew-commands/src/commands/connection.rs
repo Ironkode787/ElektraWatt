@@ -239,7 +239,7 @@ fn new_ip(tx: &mut TxBuilder<'_>, ip: NewIp) -> Result<Id<Function>, CmdError> {
         source_ref: None,
         template_entry: None,
         bus_port: None,
-        part_use: None,
+        added: None,
         extra: Extra::new(),
     })?;
     tx.insert(Representation {
@@ -434,17 +434,20 @@ pub(crate) fn cp_fluid_class(tx: &TxBuilder<'_>, f: Id<Function>, idx: u16) -> F
         return FluidPortClass::Other;
     };
     let def = tx.get::<LibCopy<FnDef>>(function.def);
-    let parts: Vec<Arc<LibCopy<ew_schema::Part>>> = function
+    let parts: Vec<(Option<u16>, Arc<LibCopy<ew_schema::Part>>)> = function
         .device
         .and_then(|d| tx.get::<Device>(d))
         .map(|d| {
             d.parts
                 .iter()
-                .filter_map(|u| tx.get::<LibCopy<ew_schema::Part>>(u.part.copy))
+                .filter_map(|u| {
+                    tx.get::<LibCopy<ew_schema::Part>>(u.part.copy)
+                        .map(|c| (u.added, c))
+                })
                 .collect()
         })
         .unwrap_or_default();
-    let parts: Vec<&ew_schema::Part> = parts.iter().map(|p| &p.item).collect();
+    let parts: Vec<(Option<u16>, &ew_schema::Part)> = parts.iter().map(|(a, p)| (*a, &p.item)).collect();
     fluid_port_class(&function, def.as_ref().map(|d| &d.item), &parts, idx)
 }
 

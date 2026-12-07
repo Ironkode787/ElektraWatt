@@ -27,7 +27,8 @@ reason-join-terminal = Een klem of een klemmenstrook neemt geen verdere functie 
 reason-port-drawn = Deze poort staat al op deze pagina, of het artikel van het apparaat heeft zo'n interface niet
 reason-port-bus-page = Een poort wordt op een bustopologiepagina getekend, als kader met zijn aansluitingen: open er een, of maak er een met Nieuwe pagina… en het type Bustopologie
 reason-join-select = Selecteer één geplaatst symbool om het bij een ander apparaat te voegen, of druk J tijdens het plaatsen van een contact
-reason-join-no-device = Geen ander apparaat kan de functie van dit symbool opnemen: een contact gaat bij een relais of magneetschakelaar, elke functie bij een apparaat waarvan het artikel haar nog ongeplaatst heeft
+reason-join-no-device = Geen ander apparaat kan de functie van dit symbool opnemen: een klem, een klemmenstrook of een kabel neemt er geen op
+reason-part-add-no-device = Het project heeft geen apparaat om het artikel aan toe te voegen
 error-join-device = Kan niet bij { $p0 } voegen: { $p1 }
 error-join-not-device = { $p0 } is geen apparaat
 error-join-no-slot = { $p0 } heeft geen ongeplaatste functie { $p1 }; device={ $p0 } voegt er een toe als hulpfunctie
@@ -481,7 +482,6 @@ reason-variable-derived = Een afgeleide waarde kan geen variabele zijn
 error-no-library = Geen geïnstalleerde bibliotheek heet "{ $p0 }"
 error-macro-save = De macro is niet opgeslagen: { $p0 }
 reason-part-choose-target = Selecteer eerst een apparaat, een klem of een artikelcel
-reason-part-attach-aux-target = Selecteer eerst een apparaat dat hulpartikelen kan opnemen
 reason-part-choose-none = Kies eerst een artikel uit de lijst
 reason-part-not-installed = De bibliotheek van dit artikel is niet geïnstalleerd
 reason-part-other-version = Het project bevat een andere versie van dit artikel; werk het eerst bij vanuit de navigator Bibliotheken

@@ -1984,8 +1984,12 @@ pub enum RowMenuItem {
     },
     /// Add part… on a Parts row: `part.choose add=true`.
     AddPart,
-    /// Attach auxiliary part… on a Parts row that names a part: `part.attach_aux`.
-    AttachAuxPart,
+    /// Remove part on an added part's Part row: the part use removed (`fields.set` of `parts`), its functions that are
+    /// neither drawn nor wired with it (doc 07 §5.11).
+    RemovePart {
+        /// The part use.
+        index: usize,
+    },
     /// Type not known yet… on a Parts row, beside Choose part…: `part.placeholder` (the part dialog with its field).
     Placeholder,
     /// Edit part… on a Parts row that names a part: `parts.open`.
@@ -2038,7 +2042,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::ChoosePart { first_use: true } => strings::text(key!("action-part-replace")),
         RowMenuItem::ReplacePart { .. } => strings::text(key!("action-part-replace")),
         RowMenuItem::AddPart => strings::text(key!("action-part-add")),
-        RowMenuItem::AttachAuxPart => strings::text(key!("action-part-attach-aux")),
+        RowMenuItem::RemovePart { .. } => strings::text(key!("action-part-remove")),
         RowMenuItem::Placeholder => strings::text(key!("action-part-placeholder")),
         RowMenuItem::EditPart => strings::text(key!("action-part-edit-card")),
         RowMenuItem::GoToSource => strings::text(key!("props-action-go-to-source")),

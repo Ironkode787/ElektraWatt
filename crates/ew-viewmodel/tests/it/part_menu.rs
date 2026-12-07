@@ -38,6 +38,7 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
             "parts.own",
             "parts.keep",
             "part.replace",
+            "part.add_to",
             "parts.remove"
         ]
     );

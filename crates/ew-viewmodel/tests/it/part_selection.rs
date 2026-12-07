@@ -700,7 +700,7 @@ fn the_empty_search_says_it_once_and_chooses_nothing() {
 }
 
 /// The Parts row's actions menu lists Replace part…, Add part… and Edit part… after its row actions; each
-/// opens the part dialog (replace the first use, append) or Parts.
+/// opens the part dialog (replace the own part; add a part, headed "Add a part to …") or Parts.
 #[test]
 fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
     let tmp = Tmp::new("part-sel-menu");
@@ -726,7 +726,7 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
     for (i, title) in [
         (n - 4, "dialog \"Another part for -101F2\""),
         (n - 3, "dialog \"Another part for -101F2\""),
-        (n - 2, "dialog \"A part for -101F2\""),
+        (n - 2, "dialog \"Add a part to -101F2\""),
         (n - 1, "open \"EW-GEN-MCB-2\" Starter part"),
     ] {
         done(&mut s, "props.row", json!({ "to": key }));

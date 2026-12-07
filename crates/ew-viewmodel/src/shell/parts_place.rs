@@ -770,6 +770,8 @@ impl ShellModel {
                 serde_json::json!({}),
                 strings::text(key!("parts-menu-replace")).to_owned(),
             ));
+            // Add to a device… (doc 07 §5.11): the part added to a device of the project, its own part kept.
+            items.extend(self.menu_item("part.add_to"));
         }
         items.extend(self.menu_item("parts.remove"));
         let used_by: Vec<crate::actions::ActionItem> = open

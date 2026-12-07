@@ -35,6 +35,14 @@ pub(crate) fn device(tx: &TxBuilder<'_>, id: ew_ids::Id<Device>) -> TextArg {
     existing_tag(tx, id).map_or_else(|| text!("refusal-words-device-gone").into(), TextArg::Plain)
 }
 
+/// A part copy by its part number (`AUX-N`), or a part by its kind's words when the project does not hold it.
+pub(crate) fn part(tx: &TxBuilder<'_>, id: ew_ids::Id<ew_schema::Part>) -> TextArg {
+    tx.get::<ew_schema::LibCopy<ew_schema::Part>>(id).map_or_else(
+        || kind_words(Kind::Part),
+        |c| TextArg::Plain(c.item.part_number.as_str().to_owned()),
+    )
+}
+
 /// A function by its device's tag, or "a function without a device".
 pub(crate) fn function(tx: &TxBuilder<'_>, id: ew_ids::Id<Function>) -> TextArg {
     tx.get::<Function>(id)

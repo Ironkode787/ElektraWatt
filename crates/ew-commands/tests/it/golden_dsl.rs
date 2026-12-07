@@ -100,6 +100,7 @@ fn part_use(part: Id<Part>) -> Vec<PartUse> {
     vec![PartUse {
         part: PartRef::new(part),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }]
 }
@@ -473,6 +474,7 @@ fn expected_records(i: &Ids) -> Vec<Record> {
     d101f1.parts = vec![PartUse {
         part: PartRef::new(PART_MCB),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
     let mut d102g1 = device(i.d102g1, "G", 1);
@@ -480,6 +482,7 @@ fn expected_records(i: &Ids) -> Vec<Record> {
     d102g1.parts = vec![PartUse {
         part: PartRef::new(PART_PSU),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
     let mut terminals: Vec<Device> = Vec::new();

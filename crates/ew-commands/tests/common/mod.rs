@@ -404,6 +404,7 @@ pub fn part_uses(library: u128, items: &[u128]) -> Vec<PartUse> {
         .map(|i| PartUse {
             part: PartRef::new(lib_part_id(library, *i)),
             qty: Dec3::ONE,
+            added: None,
             extra: Default::default(),
         })
         .collect()

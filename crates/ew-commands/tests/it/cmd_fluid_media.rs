@@ -407,6 +407,7 @@ fn valve_add_refuses_a_plc_module_part() {
         part: PartUse {
             part: ew_schema::PartRef::new(id(0x7a50)),
             qty: Dec3::ONE,
+            added: None,
             extra: Default::default(),
         },
         letter: None,

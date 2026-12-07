@@ -8,15 +8,14 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_mltext::Ident;
 
-use ew_schema::{
-    ContactKind, Device, Extra, FnDef, FnRole, Function, FunctionKind, Kind, LibCopy, Part, PartRef, PartUse,
-};
+use ew_schema::{Device, Kind, LibCopy, Part, PartRef, PartUse};
 use ew_units::Dec3;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
+use crate::commands::added_part;
 use crate::commands::library::check_copy;
 use crate::error::CmdError;
 use crate::meta::{CommandMeta, Cost};
@@ -30,12 +29,13 @@ pub const ASSIGN_BULK_FROM: usize = 50;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AssignModeParam {
-    /// Adds a part use after the device's existing ones (the default).
+    /// Adds the part to the device as an added part with its functions (Add part…, the default).
     #[default]
     Append,
-    /// Replaces every part use of the device by the one part use.
+    /// Replaces every part use of the device by the one part use, the device's own.
     ReplaceAll,
-    /// Replaces each part use of the copy `from` by the part (a device that does not use `from` is refused).
+    /// Replaces each part use of the copy `from` by the part, which keeps the use's added-part number (a device that
+    /// does not use `from` is refused).
     Replace,
 }
 
@@ -61,10 +61,18 @@ fn is_push(o: &OnRail) -> bool {
 /// `library.embed` checks it, at `/copies/i`; a copy the project holds with the same hash is reused (not inserted
 /// again), one it holds with another hash (another version of the item) is refused: "update from library first"
 /// (`library.update`, FR-PRT-014). The others are inserted. Then each device's part uses change by `mode`:
-/// - `append` (the default): a part use `{part, qty}` is added after the existing ones;
-/// - `replace_all`: the part uses become the one `{part, qty}`;
+/// - `append` (the default, Add part…, doc 07 §5.11): the part is added to the device as an added part: a part use
+///   `{part, qty, added: n}` after the existing ones, `n` the lowest number the device's uses do not carry, and every
+///   entry of the part's function template as an unplaced auxiliary function carrying `n` (none for a part without a
+///   template, a handle). The device's main function, own part and tag do not change. Where a pin name of the new
+///   functions is printed on the device already, the new pins are named in the same step (13-14 becomes 23-24, 1 and
+///   2 become 1.1 and 1.2), which a notice says. A device without a main function (made without a symbol) takes the
+///   part as its own instead: a use without a number, no function made;
+/// - `replace_all`: the part uses become the one `{part, qty}`, the device's own part; the functions of the added parts
+///   that leave go with them where neither drawn nor wired (else the step is refused);
 /// - `replace`: every part use of the copy `from` becomes `{part, qty}` (without `qty`: the replaced use's
-///   quantity); the variant is dropped. A device without a part use of `from` is refused.
+///   quantity), keeping its added-part number; the variant is dropped. A device without a part use of `from` is
+///   refused.
 ///
 /// A placement of a device whose part copy leaves the device follows the one copy the change adds, and a placement on
 /// a rail keeps its edge towards the rail's start, a wider part pushing the items after it: the normaliser
@@ -116,102 +124,6 @@ pub struct AssignPart {
     /// What a device placed on a rail does: `push` (the default) or `unplace`.
     #[serde(default, skip_serializing_if = "is_push")]
     pub on_rail: OnRail,
-    /// When `mode` is `append`, also instantiate the appended part's `function_template` entries as unplaced
-    /// `FnRole::Aux` functions attributed to the appended `PartUse` (without touching `parts[0]` or `Main`).
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub instantiate_aux: bool,
-}
-
-fn is_false(b: &bool) -> bool {
-    !*b
-}
-
-/// `part.attach_aux` (`AttachAuxPart`): appends an auxiliary part to a device (with `qty` and optional `variant`)
-/// and instantiates its `function_template` entries as unplaced `FnRole::Aux` functions without ever replacing
-/// `parts[0]` or the parent's `Main` function.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct AttachAuxPart {
-    /// The parent device.
-    #[schemars(with = "UuidS")]
-    pub device: Id<Device>,
-    /// The auxiliary part's copy ID, `v5(NS_LIBCOPY, library ‖ item)`: held by the project or in `copies`.
-    #[schemars(with = "UuidS")]
-    pub part: Id<Part>,
-    /// The library documents to embed (`lib/` JSON form): the part and its closure.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub copies: Vec<Value>,
-    /// The quantity in the part's order unit; default 1.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<Dec3S>")]
-    pub qty: Option<Dec3>,
-    /// A variant key of the part; absent: the part's own numbers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<IdentS>")]
-    pub variant: Option<Ident>,
-}
-
-impl Command for AttachAuxPart {
-    const NAME: &'static str = "part.attach_aux";
-
-    fn meta() -> CommandMeta {
-        CommandMeta::edit(Self::NAME)
-    }
-
-    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
-        AssignPart {
-            devices: vec![self.device],
-            part: self.part,
-            copies: self.copies.clone(),
-            mode: AssignModeParam::Append,
-            from: None,
-            qty: self.qty,
-            variant: self.variant.clone(),
-            on_rail: OnRail::Push,
-            instantiate_aux: true,
-        }
-        .run(tx)
-    }
-}
-
-/// Instantiates every `function_template` entry of `part_id` onto `device` as an unplaced `FnRole::Aux` function
-/// attributed to `PartUse` index `use_idx`.
-fn instantiate_aux_functions(
-    tx: &mut TxBuilder<'_>,
-    device: Id<Device>,
-    part_id: Id<Part>,
-    use_idx: Option<u16>,
-) -> Result<(), CmdError> {
-    let part = tx.require::<LibCopy<Part>>(part_id)?;
-    let entries = part.item.function_template.clone();
-    for (i, entry) in entries.iter().enumerate() {
-        let def: Id<FnDef> =
-            ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
-        let kind = if tx
-            .get::<LibCopy<FnDef>>(def)
-            .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox)
-        {
-            FunctionKind::BlackBox
-        } else {
-            FunctionKind::Normal
-        };
-        let f_id: Id<Function> = tx.mint();
-        tx.insert(Function {
-            id: f_id,
-            v: 1,
-            device: Some(device),
-            def,
-            role: FnRole::Aux,
-            kind,
-            cp_overrides: Default::default(),
-            source_ref: None,
-            template_entry: u16::try_from(i).ok(),
-            part_use: use_idx,
-            bus_port: None,
-            extra: Extra::new(),
-        })?;
-    }
-    Ok(())
 }
 
 pub(super) fn is_append(m: &AssignModeParam) -> bool {
@@ -336,13 +248,6 @@ impl Command for AssignPart {
             }
             _ => {}
         }
-        if self.instantiate_aux && self.mode != AssignModeParam::Append {
-            return Err(CmdError::invalid_params(
-                name,
-                "/mode",
-                text!("refusal-assign-instantiate-aux-mode"),
-            ));
-        }
         if let Some(from) = self.from {
             for (i, d) in self.devices.iter().enumerate() {
                 let dev = tx.require::<Device>(*d)?;
@@ -378,34 +283,43 @@ impl Command for AssignPart {
             }
         }
         let qty = self.qty.unwrap_or(Dec3::ONE);
-        let new_use = |qty: Dec3| PartUse {
-            part: PartRef {
-                variant: self.variant.clone(),
-                ..PartRef::new(self.part)
-            },
+        let part_ref = PartRef {
+            variant: self.variant.clone(),
+            ..PartRef::new(self.part)
+        };
+        let new_use = |qty: Dec3, added: Option<u16>| PartUse {
+            part: part_ref.clone(),
             qty,
+            added,
             extra: ew_schema::Extra::new(),
         };
+        let mut notices = Vec::new();
         for d in &self.devices {
             match self.mode {
+                // A device without a main function (made without a symbol) has nothing to add to: the part is its
+                // own, as it always was.
+                AssignModeParam::Append if !added_part::has_main(tx, *d) => {
+                    tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty, None)))?
+                }
                 AssignModeParam::Append => {
-                    let use_idx = tx
-                        .get::<Device>(*d)
-                        .and_then(|dev| u16::try_from(dev.parts.len()).ok());
-                    tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty)))?;
-                    if self.instantiate_aux {
-                        instantiate_aux_functions(tx, *d, self.part, use_idx)?;
-                    }
+                    let n = added_part::add_use(tx, *d, part_ref.clone(), qty)?;
+                    let made = added_part::make_functions(tx, *d, self.part, n)?;
+                    notices.push(text!(
+                        "notice-part-added",
+                        crate::words::part(tx, self.part),
+                        crate::words::device(tx, *d)
+                    ));
+                    notices.extend(added_part::name_pins(tx, *d, &made)?);
                 }
                 AssignModeParam::ReplaceAll => {
-                    tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty)])?
+                    tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty, None)])?
                 }
                 AssignModeParam::Replace => {
                     let from = self.from.expect("checked above");
                     tx.update::<Device>(*d, |dev| {
                         for u in &mut dev.parts {
                             if u.part.copy == from {
-                                *u = new_use(self.qty.unwrap_or(u.qty));
+                                *u = new_use(self.qty.unwrap_or(u.qty), u.added);
                             }
                         }
                     })?;
@@ -441,6 +355,7 @@ impl Command for AssignPart {
         // part has not is said.
         let lost = crate::commands::box_follow::follow_bus_symbols_of(tx, &self.devices)?.lost;
         let mut outcome = Outcome::primary((Kind::Device, self.devices[0].cast()));
+        outcome.notices = notices;
         if !lost.is_empty() {
             let ends: Vec<ew_l10n::TextArg> = lost
                 .iter()

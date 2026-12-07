@@ -133,6 +133,7 @@ fn mcb_use() -> PartUse {
     PartUse {
         part: PartRef::new(PART_MCB),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }
 }

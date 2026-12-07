@@ -57,6 +57,7 @@ fn part_uses(cx: &Cx<'_>, r: &mut Rd<'_>) -> (Vec<PartUse>, Vec<String>) {
                 out.push(PartUse {
                     part: PartRef::new(p.id),
                     qty,
+                    added: None,
                     extra: Default::default(),
                 });
                 keys.push(key.to_owned());
@@ -646,7 +647,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                 source_ref: Some(source_ref("functions", row.key())),
                 template_entry,
                 bus_port: None,
-                part_use: None,
+                added: None,
                 extra: Default::default(),
             },
             FnInfo {

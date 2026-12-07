@@ -775,6 +775,7 @@ fn from_part_gives_a_device_with_a_black_box_and_a_contact_that_is_not_drawn() {
                 extra: ew_schema::Extra::new()
             },
             qty: "1".parse().expect("a decimal"),
+            added: None,
             extra: ew_schema::Extra::new()
         }]
     );

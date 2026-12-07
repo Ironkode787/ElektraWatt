@@ -1149,10 +1149,8 @@ impl ShellModel {
         self.project.as_ref()?.session.device_part(device)
     }
 
-    /// Whether `device` has a part assigned and whether its main function hosts auxiliary parts (`(has_part, hosts_aux)`).
-    pub fn device_part_actions(&self, device: ew_api::output::Uuid) -> (bool, bool) {
-        self.project
-            .as_ref()
-            .map_or((false, false), |p| p.session.device_can_attach_aux(device))
+    /// Whether `device` has a part of its own.
+    pub fn device_has_part(&self, device: ew_api::output::Uuid) -> bool {
+        self.device_part(device).is_some()
     }
 }

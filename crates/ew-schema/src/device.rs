@@ -119,6 +119,15 @@ impl<'de> Deserialize<'de> for Device {
     }
 }
 
+impl Device {
+    /// The device's own part: its first part use without an added-part number (`PartUse.added`). The order of `parts`
+    /// is the order of adding; an added part (an auxiliary block on a main switch) is never the device's own.
+    #[must_use]
+    pub fn own_part(&self) -> Option<&PartUse> {
+        self.parts.iter().find(|u| u.added.is_none())
+    }
+}
+
 impl DeviceAspects {
     /// Removes the known aspects from a device object and reads them.
     fn take(map: &mut Map<String, Value>) -> Result<DeviceAspects, SchemaError> {
@@ -677,11 +686,12 @@ pub struct Function {
     /// unreleased format under ADR-0011 amendment 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus_port: Option<crate::BusPort>,
-    /// The 0-based index in `Device.parts` of the part use that owns this function (such as an attached auxiliary
-    /// contact block); absent for legacy records or primary part 0. Appended, since 0.1: an optional member without
-    /// cascade semantics, additive within format 0.1 (ADR-0011).
+    /// The added part of the device this function belongs to: the `PartUse.added` number of that part use (doc 07
+    /// §5.11). Absent for a function of the device's own parts, which follows them by the template search of
+    /// [`template_entry_of_function`](crate::template_entry_of_function). Appended, since 0.1: an optional member
+    /// without cascade semantics (ADR-0011).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub part_use: Option<u16>,
+    pub added: Option<u16>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

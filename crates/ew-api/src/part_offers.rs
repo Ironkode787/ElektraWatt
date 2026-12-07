@@ -890,7 +890,6 @@ impl Session {
                     qty: None,
                     variant: None,
                     on_rail: Default::default(),
-                    instantiate_aux: false,
                 };
                 AnyCommand::of(&cmd).map_err(ApiError::Cmd)
             }

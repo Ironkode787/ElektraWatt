@@ -254,7 +254,7 @@ fn own_cps(
     func: &Function,
     device: &ew_schema::Device,
 ) -> Vec<(u16, Option<u8>, Option<ew_schema::Side>)> {
-    use ew_schema::{FnDef, FunctionKind, LibCopy, Part, TemplateFn, template_entry_for_use};
+    use ew_schema::{FnDef, FunctionKind, LibCopy, Part, TemplateFn, template_entry_of_function};
     let def_cps: Vec<(u16, Option<u8>, Option<ew_schema::Side>)> = tx
         .get::<LibCopy<FnDef>>(func.def)
         .map(|c| {
@@ -266,14 +266,17 @@ fn own_cps(
         })
         .unwrap_or_default();
     let def: Vec<u16> = def_cps.iter().map(|(i, _, _)| *i).collect();
-    let parts: Vec<(Id<Part>, std::sync::Arc<LibCopy<Part>>)> = device
+    let parts: Vec<(Id<Part>, Option<u16>, std::sync::Arc<LibCopy<Part>>)> = device
         .parts
         .iter()
-        .filter_map(|u| tx.get::<LibCopy<Part>>(u.part.copy).map(|c| (u.part.copy, c)))
+        .filter_map(|u| {
+            tx.get::<LibCopy<Part>>(u.part.copy)
+                .map(|c| (u.part.copy, u.added, c))
+        })
         .collect();
     if let Some(port) = &func.bus_port
         && !def.is_empty()
-        && let Some(n) = parts.iter().find_map(|(_, c)| {
+        && let Some(n) = parts.iter().find_map(|(_, _, c)| {
             let bus = c.item.sections.bus.as_ref()?;
             bus.ports
                 .iter()
@@ -292,13 +295,9 @@ fn own_cps(
         let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == func.def
     };
-    let preferred = func
-        .part_use
-        .and_then(|u| device.parts.get(usize::from(u)))
-        .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy).map(|c| (u.part.copy, c)));
-    let template = template_entry_for_use(
-        parts.iter().map(|(id, c)| (*id, &c.item)),
-        preferred.as_ref().map(|(id, c)| (*id, &c.item)),
+    let template = template_entry_of_function(
+        parts.iter().map(|(id, added, c)| (*id, *added, &c.item)),
+        func.added,
         func.template_entry,
         names_def,
     );
@@ -322,7 +321,7 @@ fn own_cps(
         }
     }
     if matches!(func.kind, FunctionKind::BlackBox) {
-        if let Some((_, part)) = parts.iter().find(|(_, p)| !p.item.cp_pattern.is_empty()) {
+        if let Some((_, _, part)) = parts.iter().find(|(_, _, p)| !p.item.cp_pattern.is_empty()) {
             return part
                 .item
                 .cp_pattern

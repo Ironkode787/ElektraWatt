@@ -751,6 +751,7 @@ fn moving_a_slotted_manifold_box_moves_seated_valves_and_supply() {
     term.parts.push(PartUse {
         part: PartRef::new(vt_part),
         qty: Dec3::ONE,
+        added: None,
         extra: Extra::new(),
     });
     recs.push(Record::Device(term));
@@ -775,6 +776,7 @@ fn moving_a_slotted_manifold_box_moves_seated_valves_and_supply() {
     sup_d.parts.push(PartUse {
         part: PartRef::new(sup_part),
         qty: Dec3::ONE,
+        added: None,
         extra: Extra::new(),
     });
     recs.push(Record::Device(sup_d));

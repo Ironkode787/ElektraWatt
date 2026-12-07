@@ -1055,9 +1055,12 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
             label(key!("symbol-what-kept")),
         ));
     }
-    if editor.can_reset_pins() {
+    // A symbol of its own with pin numbers of its own says so under What it is, with the way back (doc 07 §5.6).
+    if let Some((line, back)) = editor.own_pins_line() {
         ui.add_space(t.space_1);
-        if panels::button(ui, key!("symbol-reset-pins")) {
+        ui.add(egui::Label::new(crate::components::small_secondary(&t, line.as_str())).wrap());
+        let link = egui::Link::new(crate::components::styled(&back, &t.type_small, t.accent));
+        if ui.add(link).clicked() {
             action(events, "symbol.reset_pins", json!({}));
         }
     }

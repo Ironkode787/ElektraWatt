@@ -426,7 +426,7 @@ impl SymbolEditor {
 
     /// What the symbol is, in a panel builder's words: a part's bus symbol by its part ("Bus symbol of CPL-PN-DP"), its
     /// [`what_kinds`] words, else its function type's own.
-    fn what_words(&self) -> String {
+    pub(super) fn what_words(&self) -> String {
         if let super::Drawing::BusSymbol(b) = &self.purpose {
             return strings::format(key!("symbol-what-bus"), &[&b.part]);
         }
@@ -1109,10 +1109,11 @@ impl SymbolEditor {
                     .and_then(|pins| pins.iter().find(|p| p["idx"] == *fn_cp))
                     .and_then(|p| p["designation"].as_str())
                     .unwrap_or_default();
+                // A symbol of its own takes pin numbers of its own on a copy of the starter function, which keeps its
+                // internal links (doc 07 §5.6); the line under What it is says so and leads back.
                 if s != current_des && !own_function {
                     doc["function_ref"] = Value::Null;
                     if let Some(function) = doc["function"].as_object_mut() {
-                        function.remove("internal");
                         if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
                             meta.remove("key");
                         }
@@ -1528,6 +1529,39 @@ impl ShellModel {
             .as_ref()
             .ok_or_else(|| words(key!("symbol-not-open")))?;
         let selection = editor.selection.clone();
+        // A part's piece: a connection point's Name is the part's pin, the same value as Pins on the Part tab
+        // (`parts.field pieces[i].pins`, doc 07 §5.6); the drawing's function stays as it is.
+        if let (super::Drawing::Piece(piece), "name", [Item::Cp(i)]) =
+            (&editor.purpose, key, selection.as_slice())
+        {
+            let name = value
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(refused)?;
+            let fn_cp = (editor.draft.symbol.cps.as_slice().get(*i))
+                .map(|c| c.fn_cp)
+                .ok_or_else(refused)?;
+            let at = (editor.draft.function.cps.iter())
+                .position(|c| c.idx == fn_cp)
+                .filter(|k| *k < piece.pins.len())
+                .ok_or_else(refused)?;
+            let mut pins = piece.pins.clone();
+            pins[at] = name.to_owned();
+            let field = format!("pieces[{}].pins", piece.index);
+            return match self.dispatch("parts.field", &json!({"field": field, "value": pins.join(", ")})) {
+                crate::shell::Outcome::Done => {
+                    if let Some(super::Drawing::Piece(p)) =
+                        self.symbol_editor.as_mut().map(|e| &mut e.purpose)
+                    {
+                        p.pins = pins;
+                    }
+                    Ok(())
+                }
+                crate::shell::Outcome::Failed { message } => Err(message),
+                _ => Err(refused()),
+            };
+        }
         let param = |pairs: Value| pairs.as_object().cloned().unwrap_or_default();
         // The rows other operations set: a connection point's discipline and function pin.
         match (key, selection.as_slice()) {

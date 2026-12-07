@@ -514,11 +514,23 @@ impl PlaceTool {
                 "function",
                 strings::text(key!("place-target-function")).to_owned(),
             ),
-            // A slot is filled before a new auxiliary function is made.
+            // A slot is filled before a new auxiliary function is made; a part's entry adds its part to the device
+            // (doc 06 §3.3), never a bare function.
             PlaceTarget::Join { device, tag, slots } => (
-                match slots.first() {
-                    Some(function) => json!({"existing_function": {"function": function}}),
-                    None => json!({"join_device": {"device": device, "role": "aux"}}),
+                match (slots.first(), &self.base) {
+                    (Some(function), _) => json!({"existing_function": {"function": function}}),
+                    (
+                        None,
+                        Some(PlaceTarget::Part {
+                            part,
+                            template,
+                            letter,
+                            ..
+                        }),
+                    ) => {
+                        json!({"from_part": {"part": part, "template": template, "letter": letter, "device": device}})
+                    }
+                    (None, _) => json!({"join_device": {"device": device, "role": "aux"}}),
                 },
                 "join",
                 strings::format(key!("place-target-join"), &[tag]),

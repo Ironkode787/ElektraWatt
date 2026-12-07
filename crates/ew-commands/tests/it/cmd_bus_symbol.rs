@@ -137,6 +137,7 @@ fn records_of(boxes: bool) -> (ew_schema::Project, Vec<Record>, Vec<LibDocument>
     dev.parts = vec![PartUse {
         part: PartRef::new(HEAD),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
     records.push(Record::Device(dev));
@@ -490,6 +491,7 @@ fn place_symbols_is_all_or_nothing() {
             d.parts = vec![PartUse {
                 part: PartRef::new(HEAD),
                 qty: dec3("1"),
+                added: None,
                 extra: Extra::new(),
             }];
         }
@@ -553,7 +555,6 @@ fn assigning_another_bus_part_moves_the_lines_and_says_a_socket_gone() {
             qty: None,
             variant: None,
             on_rail: Default::default(),
-            instantiate_aux: false,
         })
         .expect("part.assign");
     let r = e.commit(p).expect("committed");

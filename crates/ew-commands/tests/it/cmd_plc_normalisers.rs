@@ -129,6 +129,7 @@ fn add_valve(e: &mut Engine, position: u32, part: Id<Part>) -> (Receipt, Id<Devi
             part: PartUse {
                 part: PartRef::new(part),
                 qty: dec3("1"),
+                added: None,
                 extra: Extra::new(),
             },
             letter: None,
@@ -368,7 +369,6 @@ fn replace_part(device: Id<Device>, from: Id<Part>, to: Id<Part>) -> ew_commands
         qty: None,
         variant: None,
         on_rail: Default::default(),
-        instantiate_aux: false,
     }
 }
 
@@ -780,6 +780,7 @@ fn n_fl_1_leaves_the_valve_function_alone_when_an_accessory_part_is_added() {
     device.parts = vec![PartUse {
         part: PartRef::new(VALVE),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
     let coil = function(
@@ -1012,6 +1013,7 @@ fn set_part(parts: Option<Id<Part>>) -> SetModulePart {
             vec![PartUse {
                 part: PartRef::new(p),
                 qty: dec3("1"),
+                added: None,
                 extra: Extra::new(),
             }]
         }),

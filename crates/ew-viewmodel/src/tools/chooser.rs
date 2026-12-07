@@ -29,6 +29,11 @@ pub enum ChooserValue {
         /// The device's ID text.
         device: String,
     },
+    /// A device the part open in Parts is added to (Add to a device…, `part.assign` mode `append`).
+    AddPart {
+        /// The device's ID text.
+        device: String,
+    },
 }
 
 /// One row of a chooser list.
@@ -53,6 +58,9 @@ pub struct Chooser {
     pub row: usize,
     /// The type-ahead text the active row was last moved by.
     pub typed: String,
+    /// One caption line above the key chips that says beforehand what choosing a row does ("-S2 and its part AUX-N
+    /// become part of the device you choose."); `None` for none.
+    pub note: Option<String>,
 }
 
 impl Chooser {
@@ -64,6 +72,7 @@ impl Chooser {
             rows,
             row,
             typed: String::new(),
+            note: None,
         }
     }
 

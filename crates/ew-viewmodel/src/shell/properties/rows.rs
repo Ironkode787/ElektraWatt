@@ -55,24 +55,22 @@ impl ShellModel {
         // row names a part), Add part… and, when it names a part, Edit part….
         if row.ty.is_part_uses() && row.actions.contains(&RowAction::Edit) {
             let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
-            if has_part
-                && section.kind == "device"
-                && !section.targets.is_empty()
-                && self.project.as_ref().is_some_and(|p| {
-                    section
-                        .targets
-                        .iter()
-                        .all(|d| p.session.device_can_attach_aux(*d) == (true, true))
-                })
-            {
-                out.push(RowMenuItem::AttachAuxPart);
-            }
             out.push(RowMenuItem::ChoosePart { first_use: has_part });
             out.push(RowMenuItem::Placeholder);
             out.push(RowMenuItem::AddPart);
             if has_part {
                 out.push(RowMenuItem::EditPart);
             }
+        }
+        // An added part's Part row: Remove part (doc 07 §5.11).
+        if let Some(index) = part_use
+            && row.actions.contains(&RowAction::Edit)
+            && section.rows.iter().any(|r| {
+                r.ty.is_part_uses()
+                    && matches!(&r.value, RowValue::One { json, .. } if json.get(index).is_some_and(|u| u.get("added").is_some()))
+            })
+        {
+            out.push(RowMenuItem::RemovePart { index });
         }
         // A placement's Realised part row chooses among its device's parts; Replace part… gives the device another, from
         // the cabinet's picture where the person stands (doc 07 §5.11).

@@ -111,6 +111,7 @@ fn add_valve(e: &mut Engine, position: u32) -> (Receipt, Id<Device>, Id<Function
             part: PartUse {
                 part: PartRef::new(VALVE),
                 qty: dec3("1"),
+                added: None,
                 extra: Extra::new(),
             },
             letter: None,
@@ -379,7 +380,6 @@ fn replace(from: Id<Part>, to: Id<Part>) -> AssignPart {
         qty: None,
         variant: None,
         on_rail: Default::default(),
-        instantiate_aux: false,
     }
 }
 

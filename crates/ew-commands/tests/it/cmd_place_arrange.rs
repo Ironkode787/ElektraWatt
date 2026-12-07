@@ -320,6 +320,7 @@ fn from_part(part: Id<ew_schema::Part>, template: u16, letter: &str) -> PlaceTar
         template,
         letter: ident(letter),
         part_variant: None,
+        device: None,
     }
 }
 
@@ -387,6 +388,7 @@ fn from_part_makes_the_device_with_one_function_per_template_entry() {
                 extra: Extra::new()
             },
             qty: dec3("1"),
+            added: None,
             extra: Extra::new()
         }],
         "the part, quantity 1"
@@ -789,6 +791,7 @@ fn new_terminal_with_a_part_carries_the_part_use() {
                 extra: Extra::new()
             },
             qty: dec3("1"),
+            added: None,
             extra: Extra::new()
         }]
     );

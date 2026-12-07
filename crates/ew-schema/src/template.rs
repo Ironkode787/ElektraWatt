@@ -77,14 +77,44 @@ pub fn pair_template_cps(entry_cps: &[u16], pattern: &[u16], def_cps: &[u16]) ->
         .collect()
 }
 
-/// The template entry a function follows among its device's part uses: `parts` gives each part use, in
-/// `Device.parts` order, as a caller's key and the part copy (a use whose copy is missing is left out);
+/// The template entry a function follows among its device's part uses, the one rule every reader takes (the CP
+/// derivation, the normaliser `part_functions`, `library.update`, the place catalogue and the invariants).
+///
+/// `uses` gives each part use of the device, in `Device.parts` order, as a caller's key, its added-part number
+/// (`PartUse.added`) and the part copy (a use whose copy is missing is left out); `added` is `Function.added`,
 /// `template_entry` is `Function.template_entry`; `names_def` tells whether an entry names the function's FnDef copy.
 ///
-/// The entry is the one at `template_entry` in the first part use whose template has, at that index, an entry naming
-/// the FnDef; without the index, or when it names no such entry in any part use, it is the first entry naming the
-/// FnDef, in part-use order. `None` when no entry names it (the function is not template-origin).
-pub fn template_entry_of<'a, K, I, F>(
+/// - A function with a number that a use carries follows that use only: the entry at `template_entry` where it names
+///   the FnDef, else the use's first entry naming it. Two identical blocks on one device stay apart.
+/// - Otherwise (the device's own functions, or a number no use carries) it follows the uses without a number: the
+///   entry at `template_entry` in the first of them whose template has, at that index, an entry naming the FnDef;
+///   without the index, or when it names no such entry, the first entry naming the FnDef in part-use order. This is
+///   the rule of a file written before added parts.
+///
+/// `None` when no entry names it (the function is not template-origin).
+pub fn template_entry_of_function<'a, K, I, F>(
+    uses: I,
+    added: Option<u16>,
+    template_entry: Option<u16>,
+    names_def: F,
+) -> Option<(K, &'a Part, usize)>
+where
+    K: Copy,
+    I: IntoIterator<Item = (K, Option<u16>, &'a Part)> + Clone,
+    F: Fn(&TemplateFn) -> bool,
+{
+    let numbered = added.filter(|n| uses.clone().into_iter().any(|(_, a, _)| a == Some(*n)));
+    let group: Vec<(K, &'a Part)> = uses
+        .into_iter()
+        .filter(|(_, a, _)| *a == numbered)
+        .map(|(k, _, p)| (k, p))
+        .collect();
+    template_entry_of(group, template_entry, names_def)
+}
+
+/// The entry at `template_entry` in the first of `parts` whose template has, at that index, one naming the FnDef;
+/// else the first entry naming it, in order.
+fn template_entry_of<'a, K, I, F>(
     parts: I,
     template_entry: Option<u16>,
     names_def: F,
@@ -113,30 +143,10 @@ where
     })
 }
 
-/// Like [`template_entry_of`], checking `preferred` (the part use named by `Function::part_use`) first when present.
-pub fn template_entry_for_use<'a, K, I, F>(
-    parts: I,
-    preferred: Option<(K, &'a Part)>,
-    template_entry: Option<u16>,
-    names_def: F,
-) -> Option<(K, &'a Part, usize)>
-where
-    K: Copy,
-    I: IntoIterator<Item = (K, &'a Part)> + Clone,
-    F: Fn(&TemplateFn) -> bool,
-{
-    if let Some(one) = preferred
-        && let Some(hit) = template_entry_of(std::iter::once(one), template_entry, &names_def)
-    {
-        return Some(hit);
-    }
-    template_entry_of(parts, template_entry, names_def)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::TemplateCp;
-    use crate::library::TemplateFn;
+    use super::{TemplateCp, template_entry_of_function};
+    use crate::library::{Part, TemplateFn};
     use crate::value::LibRef;
 
     fn entry(cps: &[u16]) -> TemplateFn {
@@ -152,6 +162,42 @@ mod tests {
             symbol: None,
             extra: Default::default(),
         }
+    }
+
+    /// Two added parts whose templates name the same FnDef at the same index give each function its own use's entry
+    /// (its pins); a number no use carries falls back to the device's own parts, as a file before added parts reads.
+    #[test]
+    fn a_numbered_function_follows_its_own_use_and_a_stray_number_the_own_parts() {
+        let part = |cps: &[u16]| {
+            let mut p: Part = serde_json::from_value(serde_json::json!({
+                "part_number": "P",
+                "manufacturer": {
+                    "library": "00000000-0000-4000-8000-000000000001",
+                    "item": "00000000-0000-4000-8000-000000000003",
+                    "version_req": "^0.1"
+                },
+                "kind": "device"
+            }))
+            .expect("a part");
+            p.function_template = vec![entry(cps)];
+            p
+        };
+        let (own, first, second) = (part(&[0, 1]), part(&[2, 3]), part(&[4, 5]));
+        let uses = [
+            ("own", None, &own),
+            ("a", Some(1), &first),
+            ("b", Some(2), &second),
+        ];
+        let of = |added| {
+            template_entry_of_function(uses.iter().map(|(k, a, p)| (*k, *a, *p)), added, Some(0), |_| {
+                true
+            })
+            .map(|(k, _, n)| (k, n))
+        };
+        assert_eq!(of(Some(1)), Some(("a", 0)));
+        assert_eq!(of(Some(2)), Some(("b", 0)));
+        assert_eq!(of(Some(7)), Some(("own", 0)));
+        assert_eq!(of(None), Some(("own", 0)));
     }
 
     fn cp(pattern: u16, idx: u16, def: Option<u16>) -> TemplateCp {

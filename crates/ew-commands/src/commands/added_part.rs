@@ -1,0 +1,315 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Added parts of a device (doc 07 §5.11): the one primitive that `part.assign` mode `append` (Add part…),
+//! `rep.join_device` of a device that joins whole and `device.place` `from_part` with a `device` share, so that every
+//! entry reaches the same device and functions.
+//!
+//! A device has parts of its own and added parts. An added part is a part use with a number (`PartUse.added`, the
+//! lowest free one); its functions are auxiliary functions that carry that number (`Function.added`) and follow that
+//! part use alone (`ew_schema::template_entry_of_function`). Adding never changes the device's main function, its own
+//! part or its tag.
+
+use std::collections::BTreeSet;
+
+use ew_ids::Id;
+use ew_l10n::{Text, TextArg};
+use ew_mltext::Ident;
+use ew_schema::{
+    ContactKind, CpOverride, Device, Extra, FnDef, FnRole, Function, FunctionKind, KeyedList, LibCopy, Part,
+    PartRef, PartUse,
+};
+use ew_units::Dec3;
+
+use crate::error::CmdError;
+use crate::tx::TxBuilder;
+
+/// Adds `part` to `device` as an added part with the lowest free number; returns the number.
+pub(crate) fn add_use(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    part: PartRef,
+    qty: Dec3,
+) -> Result<u16, CmdError> {
+    let dev = tx.require::<Device>(device)?;
+    let n = free_number(&dev);
+    tx.update::<Device>(device, |d| {
+        d.parts.push(PartUse {
+            part,
+            qty,
+            added: Some(n),
+            extra: Extra::new(),
+        });
+    })?;
+    Ok(n)
+}
+
+/// Whether `device` has a main function: a part is added only to a device that has one (EW-INV-002 holds a device's
+/// functions to exactly one main).
+pub(crate) fn has_main(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+    tx.functions_of_device(device)
+        .into_iter()
+        .any(|f| tx.get::<Function>(f).is_some_and(|f| f.role == FnRole::Main))
+}
+
+/// The lowest number `n ≥ 1` no part use of `device` carries.
+pub(crate) fn free_number(device: &Device) -> u16 {
+    let taken: BTreeSet<u16> = device.parts.iter().filter_map(|u| u.added).collect();
+    (1..=u16::MAX).find(|n| !taken.contains(n)).unwrap_or(u16::MAX)
+}
+
+/// Makes every template entry of `part` an unplaced auxiliary function of `device` carrying the added-part number `n`
+/// and its entry's index (a black box where the entry's FnDef is one, as a part-first placement makes them); the
+/// functions in entry order. A part without a function template makes none (a handle). Refused, naming the part: an
+/// entry whose FnDef the project does not hold.
+pub(crate) fn make_functions(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    part: Id<Part>,
+    n: u16,
+) -> Result<Vec<Id<Function>>, CmdError> {
+    let copy = tx.require::<LibCopy<Part>>(part)?;
+    let mut defs: Vec<(Id<FnDef>, FunctionKind)> = Vec::new();
+    for (i, entry) in copy.item.function_template.iter().enumerate() {
+        let def: Id<FnDef> =
+            ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+        let Some(fndef) = tx.get::<LibCopy<FnDef>>(def) else {
+            return tx.reject(text!(
+                "refusal-part-entry-fndef-missing",
+                i.to_string(),
+                copy.item.part_number.as_str()
+            ));
+        };
+        let kind = if fndef.item.contact_kind == ContactKind::BlackBox {
+            FunctionKind::BlackBox
+        } else {
+            FunctionKind::Normal
+        };
+        defs.push((def, kind));
+    }
+    let mut made = Vec::new();
+    for (i, (def, kind)) in defs.into_iter().enumerate() {
+        let id: Id<Function> = tx.mint();
+        tx.insert(Function {
+            id,
+            v: 1,
+            device: Some(device),
+            def,
+            role: FnRole::Aux,
+            kind,
+            cp_overrides: KeyedList::default(),
+            source_ref: None,
+            template_entry: u16::try_from(i).ok(),
+            bus_port: None,
+            added: Some(n),
+            extra: Extra::new(),
+        })?;
+        made.push(id);
+    }
+    Ok(made)
+}
+
+/// Moves the existing `functions` onto `device` as its auxiliary functions of the added part `added` (`None`: a
+/// function without a part, which then follows nothing but its FnDef). Records, overrides and what is attached stay.
+pub(crate) fn adopt(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    functions: &[Id<Function>],
+    added: Option<u16>,
+) -> Result<(), CmdError> {
+    for f in functions {
+        tx.update::<Function>(*f, |func| {
+            func.device = Some(device);
+            func.role = FnRole::Aux;
+            func.added = added;
+        })?;
+    }
+    Ok(())
+}
+
+/// The ASCII-folded form a pin name is compared in.
+fn fold(s: &str) -> String {
+    s.to_ascii_lowercase()
+}
+
+/// Whether `s` is a contact number of two digits (`13`).
+fn two_digits(s: &str) -> bool {
+    s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The default pin names of an arriving group on `device` (doc 03 §7 "pin names", rule of the default on attaching):
+/// `group` is the functions of one arriving part use, or the one function without a part, already on `device`. Where
+/// one of its printed names is printed on another function of `device` already (ASCII case-insensitive), every pin of
+/// the group without a name the person gave is renamed in the same step, stored as a rename (`cp_overrides`), so that
+/// a printed name does not change when another part is added later:
+///
+/// - names that are all contact numbers of two digits move to the lowest free tens (13-14 becomes 23-24; a group of
+///   several tens takes as many free tens, in order);
+/// - otherwise the lowest free `n ≥ 1` goes in front (1, 2 become 1.1, 1.2; a second block 2.1, 2.2).
+///
+/// The notice that says so ("pins 1 and 2 are named 1.1 and 1.2 on -Q1: 1 and 2 are taken there"); `None` where
+/// nothing collides.
+pub(crate) fn name_pins(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    group: &[Id<Function>],
+) -> Result<Option<Text>, CmdError> {
+    let (others, pins) = {
+        let q = ew_derive::Q::new(tx.planning_model()?);
+        let mut others: Vec<String> = Vec::new();
+        for f in tx.functions_of_device(device) {
+            if !group.contains(&f) {
+                others.extend(
+                    q.get::<ew_derive::FunctionCps>(f)
+                        .iter()
+                        .map(|c| c.designation.to_string()),
+                );
+            }
+        }
+        // The group's pins without a name the person gave, each with its printed name.
+        let mut pins: Vec<(Id<Function>, u16, String)> = Vec::new();
+        for f in group {
+            let renamed: BTreeSet<u16> = tx
+                .get::<Function>(*f)
+                .map(|func| {
+                    func.cp_overrides
+                        .iter()
+                        .filter(|o| o.designation.is_some())
+                        .map(|o| o.idx)
+                        .collect()
+                })
+                .unwrap_or_default();
+            pins.extend(
+                q.get::<ew_derive::FunctionCps>(*f)
+                    .iter()
+                    .filter(|c| !renamed.contains(&c.idx))
+                    .map(|c| (*f, c.idx, c.designation.to_string())),
+            );
+        }
+        (others, pins)
+    };
+    let taken: BTreeSet<String> = others.iter().map(|o| fold(o)).collect();
+    let colliding: Vec<String> = pins
+        .iter()
+        .filter(|(_, _, name)| taken.contains(&fold(name)))
+        .map(|(_, _, name)| name.clone())
+        .collect();
+    if colliding.is_empty() {
+        return Ok(None);
+    }
+    let names: Vec<&str> = pins.iter().map(|(_, _, n)| n.as_str()).collect();
+    let new = by_tens(&names, &others).unwrap_or_else(|| by_prefix(&names, &taken));
+    for ((f, idx, _), name) in pins.iter().zip(&new) {
+        let Ok(designation) = Ident::from_input(name) else {
+            continue;
+        };
+        let func = tx.require::<Function>(*f)?;
+        let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
+        match overrides.iter_mut().find(|o| o.idx == *idx) {
+            Some(o) => o.designation = Some(designation),
+            None => overrides.push(CpOverride {
+                idx: *idx,
+                designation: Some(designation),
+                alias: None,
+                description: None,
+                unused: false,
+                closure: None,
+                extra: Extra::new(),
+            }),
+        }
+        let overrides = KeyedList::from_vec(overrides)
+            .map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
+        tx.update::<Function>(*f, |func| func.cp_overrides = overrides)?;
+    }
+    let words = |list: &[String]| -> TextArg {
+        crate::words::and_list(list.iter().map(|s| TextArg::Plain(s.clone())).collect())
+    };
+    let old: Vec<String> = names.iter().map(|s| (*s).to_owned()).collect();
+    let mut colliding = colliding;
+    colliding.dedup();
+    Ok(Some(text!(
+        "notice-pins-named",
+        words(&old),
+        words(&new),
+        crate::words::device(tx, device),
+        words(&colliding)
+    )))
+}
+
+/// The names of `names` (all contact numbers of two digits) moved to the lowest free tens on a device that prints
+/// `others`: each distinct tens of the group, in order, to the next tens no two-digit name of `others` uses. `None`
+/// where a name is no such number or the free tens do not suffice.
+fn by_tens(names: &[&str], others: &[String]) -> Option<Vec<String>> {
+    if !names.iter().all(|n| two_digits(n)) {
+        return None;
+    }
+    let used: BTreeSet<u8> = others
+        .iter()
+        .filter(|o| two_digits(o))
+        .map(|o| o.as_bytes()[0])
+        .collect();
+    let mut tens: Vec<u8> = names.iter().map(|n| n.as_bytes()[0]).collect();
+    tens.sort_unstable();
+    tens.dedup();
+    let free: Vec<u8> = (b'1'..=b'9').filter(|t| !used.contains(t)).collect();
+    if free.len() < tens.len() {
+        return None;
+    }
+    Some(
+        names
+            .iter()
+            .map(|n| {
+                let at = tens.iter().position(|t| *t == n.as_bytes()[0]).unwrap_or(0);
+                format!("{}{}", char::from(free[at]), &n[1..])
+            })
+            .collect(),
+    )
+}
+
+/// The names of `names` with the lowest free `n ≥ 1` and a dot in front, on a device whose printed names (folded) are
+/// `taken`: free where no taken name starts with `n.` and none of the new names is taken.
+fn by_prefix(names: &[&str], taken: &BTreeSet<String>) -> Vec<String> {
+    let with = |n: u32| -> Vec<String> { names.iter().map(|s| format!("{n}.{s}")).collect() };
+    (1..=u32::from(u16::MAX))
+        .find(|n| {
+            let prefix = format!("{n}.");
+            !taken.iter().any(|t| t.starts_with(&prefix))
+                && with(*n).iter().all(|s| !taken.contains(&fold(s)))
+        })
+        .map_or_else(|| names.iter().map(|s| (*s).to_owned()).collect(), with)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::{by_prefix, by_tens};
+
+    fn owned(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    /// Contact numbers move to the lowest free tens, a group of two tens to two free tens in order; a name of another
+    /// form takes no tens.
+    #[test]
+    fn contact_numbers_move_to_the_lowest_free_tens() {
+        assert_eq!(
+            by_tens(&["13", "14"], &owned(&["13", "14", "A1"])),
+            Some(owned(&["23", "24"]))
+        );
+        assert_eq!(
+            by_tens(&["53", "54", "61", "62"], &owned(&["13", "14", "21", "22"])),
+            Some(owned(&["33", "34", "41", "42"]))
+        );
+        assert_eq!(by_tens(&["1", "2"], &owned(&["1", "2"])), None);
+    }
+
+    /// Other names take the lowest free number with a dot in front; a second block the next one.
+    #[test]
+    fn other_names_take_the_lowest_free_number_in_front() {
+        let taken: BTreeSet<String> = ["1", "2", "3", "4"].iter().map(|s| (*s).to_owned()).collect();
+        assert_eq!(by_prefix(&["1", "2"], &taken), owned(&["1.1", "1.2"]));
+        let taken: BTreeSet<String> = ["1", "2", "1.1", "1.2"].iter().map(|s| (*s).to_owned()).collect();
+        assert_eq!(by_prefix(&["1", "2"], &taken), owned(&["2.1", "2.2"]));
+    }
+}

@@ -4,7 +4,8 @@
 //! The part selection dialog, and the words and presets Parts shares with it.
 //!
 //! **Choosing**. `part.choose {target?, use?, add?}` opens [`Dialog::PartChoose`] for the property
-//! grid's devices (a part use `use` is replaced, `add` appends, a device without part uses appends), the strip editor's
+//! grid's devices (a part use `use` is replaced, the device's own part without `use`; `add` adds a part to the device,
+//! its own part kept, doc 07 §5.11; a device without part uses takes the part as its own), the strip editor's
 //! marked terminal rows (their Part cell: every part use replaced), a Bridge part cell or an accessory Part cell (the
 //! kind filter preset by the kinds). `part.search` changes the query and lists `Session::part_offers` again;
 //! `part.pick` compiles the active row, a 1-based `index` or a part text into the one command of
@@ -24,6 +25,7 @@ use super::{Dialog, Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::{Chooser, ChooserRow, ChooserValue};
 
 mod targets;
 
@@ -65,19 +67,17 @@ pub struct PartChooser {
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
     /// offers' order.
     pub notes: Vec<Option<String>>,
-    /// Whether the dialog attaches an auxiliary part onto the selected parent device instead of replacing its main part.
-    pub attach_aux: bool,
 }
 
 impl PartChooser {
     /// The title: "A part for -102F1", "Another part for -102F1" where a part is replaced, "Replace EW-GEN-MCB-1 in this
-    /// project", or "Attach auxiliary part to -102F1".
+    /// project", or "Add a part to -102F1" where a part is added (Add part…, doc 07 §5.11).
     pub fn title(&self) -> String {
         if let Some(number) = &self.replacing {
             return strings::format(key!("dialog-part-choose-title-project"), &[number]);
         }
-        if self.attach_aux {
-            return strings::format(key!("dialog-part-attach-aux-title"), &[&self.target_text]);
+        if self.adds() {
+            return strings::format(key!("dialog-part-add-title"), &[&self.target_text]);
         }
         let key = if self.another {
             key!("dialog-part-choose-title-another")
@@ -94,6 +94,17 @@ impl PartChooser {
         } else {
             self.offers.len()
         }
+    }
+
+    /// Whether the dialog adds a part to its devices (Add part…: `part.assign` mode `append`), not one of their own.
+    pub fn adds(&self) -> bool {
+        matches!(
+            self.target,
+            PartTarget::Devices {
+                mode: AssignMode::Append,
+                ..
+            }
+        )
     }
 
     /// Whether `o` is the part in use now.
@@ -169,9 +180,12 @@ pub struct ReplaceWords {
     pub wires: Vec<String>,
     /// The parts list's lines that change.
     pub lists: Vec<String>,
-    /// Safety warning when replacing a parent device's main part with a different FnDef that would wipe its `Main`
-    /// function; offers 1-click "Attach as auxiliary instead".
-    pub replace_main_warning: Option<String>,
+    /// What adding the part does instead of replacing (Add part…): "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO
+    /// contact waits to be placed. Pins 1 and 2 are named 1.1 and 1.2.", in the dialog that adds.
+    pub adds: Option<String>,
+    /// The link that adds an offer of another kind to the device instead of replacing its part ("Add it to -Q1
+    /// instead", doc 07 §5.11), in the dialog that replaces the part of one device.
+    pub add_instead: Option<String>,
 }
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
@@ -422,7 +436,6 @@ struct Target {
     kinds: Vec<String>,
     /// The part replaced in the whole project, by its number (Replace in this project…).
     replacing: Option<String>,
-    attach_aux: bool,
 }
 
 impl ShellModel {
@@ -487,21 +500,16 @@ impl ShellModel {
         .concat();
         // Where ways no longer hold, the wire metres are approximate until Route (doc 07 §5.11, part 4).
         lists.extend(plan.lengths.as_ref().map(strings::render));
-        let replace_main_warning = if !c.attach_aux
+        // A part of another kind for a device's own part: offered as an added part instead (doc 07 §5.11).
+        let add_instead = (!c.adds()
             && c.in_use.is_some()
-            && c.query.function.is_some()
-            && offer.fit != Fit::SameFnDef
-            && let PartTarget::Devices { devices, .. } = &c.target
-            && devices.len() == 1
-            && session.device_can_attach_aux(devices[0]).1
-        {
-            Some(strings::format(
-                key!("part-replace-main-warning"),
-                &[&tag, &offer.part_number],
-            ))
-        } else {
-            None
-        };
+            && offer.fit == Fit::Other
+            && matches!(&c.target, PartTarget::Devices { devices, .. } if devices.len() == 1))
+        .then(|| strings::format(key!("part-add-instead"), &[&tag]));
+        let adds = c
+            .adds()
+            .then(|| self.add_words(&c.target, &offer.pick, &tag))
+            .flatten();
         Some(ReplaceWords {
             stands,
             values,
@@ -517,8 +525,35 @@ impl ShellModel {
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
-            replace_main_warning,
+            adds,
+            add_instead,
         })
+    }
+
+    /// What adding `pick` to the devices of `target` does, in words, from the command's own preview ("-Q1 keeps
+    /// EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named 1.1 and 1.2.").
+    fn add_words(&self, target: &PartTarget, pick: &ew_api::PartPick, tag: &str) -> Option<String> {
+        let PartTarget::Devices { devices, .. } = target else {
+            return None;
+        };
+        let session = self.project_session()?;
+        let plan = session.add_plan(devices, pick)?;
+        let mut words = Vec::new();
+        if let Some(own) = &plan.own {
+            words.push(strings::format(key!("part-add-keeps"), &[tag, own]));
+        }
+        let kinds = strings::and_list(&plan.waiting.iter().map(strings::render).collect::<Vec<_>>());
+        words.push(match plan.waiting.len() {
+            0 => strings::format(key!("part-add-added"), &[&plan.number]),
+            1 => strings::format(key!("part-add-added-waiting-one"), &[&plan.number, &kinds]),
+            _ => strings::format(key!("part-add-added-waiting-many"), &[&plan.number, &kinds]),
+        });
+        words.extend(
+            plan.notices
+                .iter()
+                .map(|t| strings::sentence(&strings::render(t))),
+        );
+        Some(words.join(" "))
     }
 
     /// The open part dialog.
@@ -674,7 +709,6 @@ impl ShellModel {
                 function: None,
                 kinds: vec!["cable".to_owned()],
                 replacing: None,
-                attach_aux: false,
             });
         }
         // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
@@ -701,7 +735,6 @@ impl ShellModel {
                     .map(|k| (*k).to_owned())
                     .collect(),
                 replacing: None,
-                attach_aux: false,
             });
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {
@@ -804,59 +837,127 @@ impl ShellModel {
             function,
             kinds: Vec::new(),
             replacing: Some(number),
-            attach_aux: false,
         })
     }
 
-    /// `part.attach_aux {device?, use?}`: opens the part dialog to attach an auxiliary part onto a parent device without
-    /// replacing its main part.
-    pub(crate) fn act_part_attach_aux(&mut self, p: &Map<String, Value>) -> Outcome {
+    /// `part.add_to` (Add to a device… on a part of Parts, doc 07 §5.11): the chooser list (doc 16a §6.22) of the
+    /// project's devices in natural tag order; Enter adds the open part to the chosen one ([`Self::add_open_part_to`]).
+    pub(crate) fn act_part_add_to(&mut self) -> Outcome {
         let Some(session) = self.project_session() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let devices = match or_return!(string_param(p, "device")) {
-            Some(raw) => {
-                let Ok(id) = raw.parse::<Uuid>() else {
-                    return failed(key!("error-bad-param"), &["device"]);
-                };
-                if session.device_tag(id).is_none() {
-                    return failed(key!("error-bad-param"), &["device"]);
-                }
-                vec![id]
-            }
-            None => match self.grid_part_target(None, true) {
-                Ok(Some(Target {
-                    target: PartTarget::Devices { devices, .. },
-                    ..
-                })) if !devices.is_empty() => devices,
-                Ok(_) => return Outcome::refused(key!("reason-part-attach-aux-target")),
-                Err(e) => return e,
-            },
-        };
-        if !devices
-            .iter()
-            .all(|d| session.device_can_attach_aux(*d) == (true, true))
-        {
-            return Outcome::refused(key!("reason-part-attach-aux-target"));
+        let q = session.query();
+        let mut rows: Vec<ChooserRow> = (q.devices().iter())
+            .map(|(id, _)| ChooserRow {
+                name: session.device_tag(id.as_uuid()).unwrap_or_default(),
+                kind: String::new(),
+                value: ChooserValue::AddPart {
+                    device: id.to_string(),
+                },
+            })
+            .filter(|r| !r.name.is_empty())
+            .collect();
+        rows.sort_by(|a, b| super::interruption::natural_cmp(&a.name, &b.name));
+        if rows.is_empty() {
+            return Outcome::refused(key!("reason-part-add-no-device"));
         }
-        let tag = self.tag_of(devices[0]);
-        let text = if devices.len() == 1 {
-            tag.clone()
-        } else {
-            strings::format(key!("part-choose-target-devices"), &[&devices.len().to_string()])
+        self.palette = None;
+        self.tools.picker = None;
+        self.tools.chooser = Some(Chooser::new(
+            strings::text(key!("chooser-add-part-question")).to_owned(),
+            rows,
+            0,
+        ));
+        Outcome::Done
+    }
+
+    /// The part open in Parts added to `device` (its ID text): `part.assign` mode `append`, the command's notices and
+    /// Undo in the toast.
+    pub(super) fn add_open_part_to(&mut self, device: &str) -> Outcome {
+        let Ok(device) = device.parse::<Uuid>() else {
+            return failed(key!("error-bad-param"), &["device"]);
         };
-        self.open_part_chooser(Target {
-            text,
-            target: PartTarget::Devices {
-                devices,
-                mode: AssignMode::Append,
-            },
-            tag: Some(tag),
-            function: None,
-            kinds: Vec::new(),
-            replacing: None,
-            attach_aux: true,
-        })
+        let Some(sheet) = self
+            .parts_place()
+            .and_then(|pl| pl.sheet.as_ref())
+            .map(|o| o.sheet.clone())
+        else {
+            return Outcome::refused(key!("reason-no-parts-place"));
+        };
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let pick = match (session.held_part_number(sheet.copy), sheet.source) {
+            (Some(_), _) => PartPick::Held(sheet.copy),
+            (None, Some((library, item))) => PartPick::Library { library, item },
+            (None, None) => return Outcome::refused(key!("reason-part-unused-here")),
+        };
+        let target = PartTarget::Devices {
+            devices: vec![device],
+            mode: AssignMode::Append,
+        };
+        let cmd = match session.part_pick_command(&target, &pick) {
+            Ok(cmd) => cmd,
+            Err(e) => return api_refusal(e),
+        };
+        let out = self.run_commit(&cmd);
+        if matches!(out, Outcome::Done) {
+            let sentences = self.notice_sentences();
+            if !sentences.is_empty() {
+                let undo = self.undo_offer();
+                self.notes
+                    .push(crate::notifications::Note::of("edit", sentences).offering([undo]));
+            }
+        }
+        out
+    }
+
+    /// Remove part on the Part row of the added part `index` of the property grid's devices (doc 07 §5.11): their
+    /// part uses without it (`fields.set` of `parts`); its functions that are neither drawn nor wired go with it, one
+    /// that is drawn or wired refuses the step in words.
+    pub(crate) fn remove_part_use(&mut self, index: usize) -> Outcome {
+        let Some(section) = self
+            .props
+            .sheet()
+            .and_then(|s| {
+                s.sections
+                    .iter()
+                    .find(|s| s.kind == "device" && !s.targets.is_empty())
+            })
+            .cloned()
+        else {
+            return Outcome::refused(key!("reason-part-choose-target"));
+        };
+        let Some(ew_api::output::RowValue::One { json, .. }) = section
+            .rows
+            .iter()
+            .find(|r| r.ty.is_part_uses())
+            .map(|r| r.value.clone())
+        else {
+            return Outcome::refused(key!("reason-part-choose-target"));
+        };
+        let mut uses = json.as_array().cloned().unwrap_or_default();
+        if index >= uses.len() {
+            return failed(key!("error-bad-param"), &["index"]);
+        }
+        uses.remove(index);
+        let params = serde_json::json!({
+            "kind": "device",
+            "targets": section.targets.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "path": "parts",
+            "value": uses,
+        });
+        let (out, notices) = self.run_logged_or_commit("fields.set", &params, None);
+        if out == Outcome::Done {
+            let sentences: Vec<String> = notices.iter().map(|n| strings::sentence(n)).collect();
+            let text = if sentences.is_empty() {
+                strings::text(key!("toast-part-removed")).to_owned()
+            } else {
+                sentences.join(" ")
+            };
+            self.notify(text, true);
+        }
+        out
     }
 
     /// Opens the part dialog for `t` with its offers.
@@ -896,7 +997,6 @@ impl ShellModel {
             standing: 0,
             in_use,
             notes: Vec::new(),
-            attach_aux: t.attach_aux,
         };
         let out = self.open_dialog(Dialog::PartChoose(Box::new(chooser)));
         self.part_refresh();
@@ -1000,7 +1100,8 @@ impl ShellModel {
             .ok_or(Outcome::refused(key!("reason-part-choose-none")))
     }
 
-    /// `part.pick {index?, part?}` (Enter): commits the choice and records a library part as recently used.
+    /// `part.pick {index?, part?, add?}` (Enter): commits the choice and records a library part as recently used; `add`
+    /// adds the part to the device instead of replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
         let Some(c) = self.part_chooser() else {
@@ -1009,8 +1110,8 @@ impl ShellModel {
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
-        let attach_aux = flag(p, "attach_aux") || c.attach_aux;
-        let pick_target = if attach_aux {
+        let adds = flag(p, "add") || c.adds();
+        let pick_target = if adds {
             match &c.target {
                 PartTarget::Devices { devices, .. } => PartTarget::Devices {
                     devices: devices.clone(),
@@ -1023,7 +1124,7 @@ impl ShellModel {
         };
         // A cabinet chosen for an enclosure's device changes the enclosure with its plate and its surfaces, one step,
         // its card first (doc 12 §3.1).
-        if !attach_aux
+        if !adds
             && let PartTarget::Devices { devices, .. } = &pick_target
             && let [device] = devices.as_slice()
             && let Some(plan) = project.session.enclosure_part_plan(*device, &offer.pick)
@@ -1037,14 +1138,11 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(e) => return api_refusal(e),
         };
-        if attach_aux && cmd.name == "part.assign" {
-            cmd.params["instantiate_aux"] = Value::Bool(true);
-        }
         if c.unplace && cmd.name == "part.assign" {
             cmd.params["on_rail"] = Value::String("unplace".to_owned());
         }
         // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
-        let stays = if attach_aux {
+        let stays = if adds {
             None
         } else {
             project
@@ -1055,12 +1153,11 @@ impl ShellModel {
                         .map(|d| drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
                 })
         };
-        // What was done: the devices and the part they have now (doc 07 §5.11).
+        // What was done: the devices and the part they have now (doc 07 §5.11); an added part says so in the command's
+        // own notices.
         let chosen = match &pick_target {
-            PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(
-                if attach_aux {
-                    key!("toast-part-attached")
-                } else if devices.len() == 1 {
+            PartTarget::Devices { devices, .. } if !devices.is_empty() && !adds => Some(strings::format(
+                if devices.len() == 1 {
                     key!("toast-part-chosen")
                 } else {
                     key!("toast-part-chosen-many")
@@ -1072,10 +1169,13 @@ impl ShellModel {
             )),
             _ => None,
         };
-        let attach_device = if attach_aux && let PartTarget::Devices { devices, .. } = &pick_target {
-            devices.first().copied()
-        } else {
-            None
+        // The device a part is added to, with the numbers of its added parts before: the new one is the number that
+        // was not there.
+        let adding = match &pick_target {
+            PartTarget::Devices { devices, .. } if adds => {
+                devices.first().map(|d| (*d, project.session.added_numbers(*d)))
+            }
+            _ => None,
         };
         let out = self.run_commit(&cmd);
         if matches!(out, Outcome::Done) {
@@ -1086,9 +1186,13 @@ impl ShellModel {
             sentences.splice(0..0, chosen.into_iter().chain(stays));
             if !sentences.is_empty() {
                 let mut offers = Vec::new();
-                if let Some(dev) = attach_device
+                // Place contact arms a contact of the part just added, never one of the device's own part.
+                if let Some((dev, before)) = adding
                     && let Some(project) = &self.project
-                    && let Some((fn_id, _slot)) = project.session.unplaced_contacts(dev).into_iter().next()
+                    && let Some(n) =
+                        (project.session.added_numbers(dev).into_iter()).find(|n| !before.contains(n))
+                    && let Some((fn_id, _slot)) = (project.session.unplaced_contacts(dev).into_iter())
+                        .find(|(f, _)| project.session.function_added(*f) == Some(n))
                 {
                     offers.push(Some(
                         crate::notifications::Offer::steps(

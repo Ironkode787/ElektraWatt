@@ -70,6 +70,7 @@ fn uses(part: Id<Part>) -> Vec<PartUse> {
     vec![PartUse {
         part: PartRef::new(part),
         qty: dec3("1"),
+        added: None,
         extra: ew_schema::Extra::new(),
     }]
 }

@@ -274,6 +274,7 @@ impl Command for SetBusCable {
                     None => d.parts.push(ew_schema::PartUse {
                         part: PartRef::new(p),
                         qty: ew_units::Dec3::ONE,
+                        added: None,
                         extra: Extra::new(),
                     }),
                 })?;

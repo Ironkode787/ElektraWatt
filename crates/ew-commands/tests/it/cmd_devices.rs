@@ -126,6 +126,7 @@ fn create_device_without_function_stays_unnumbered() {
     cmd.parts = vec![PartUse {
         part: PartRef::new(PART_MCB),
         qty: dec3("1"),
+        added: None,
         extra: Default::default(),
     }];
     let r = e.execute(&cmd).expect("device.create");
@@ -210,6 +211,7 @@ fn create_device_needs_existing_parts_and_fndef() {
     cmd.parts = vec![PartUse {
         part: PartRef::new(id(0xbeef)),
         qty: dec3("1"),
+        added: None,
         extra: Default::default(),
     }];
     not_found(e.execute(&cmd));
@@ -1382,7 +1384,6 @@ fn a_part_given_to_a_cable_sets_its_cores() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
-        instantiate_aux: false,
     };
     let rev = e.model().rev();
     rejected(e.execute(&assign(2)));

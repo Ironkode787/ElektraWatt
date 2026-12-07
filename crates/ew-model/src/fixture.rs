@@ -258,7 +258,7 @@ pub fn function(function_id: Id<Function>, device: Id<Device>, def: Id<FnDef>, r
         source_ref: None,
         template_entry: None,
         bus_port: None,
-        part_use: None,
+        added: None,
         extra: Extra::new(),
     }
 }
@@ -283,7 +283,7 @@ pub fn ip_function(function_id: Id<Function>, name: &str, direction: IpDirection
         source_ref: None,
         template_entry: None,
         bus_port: None,
-        part_use: None,
+        added: None,
         extra: Extra::new(),
     }
 }
@@ -651,6 +651,7 @@ pub fn mini_project_parts() -> (Project, Vec<Record>, Vec<LibDocument>) {
     dev_101f1.parts = vec![PartUse {
         part: PartRef::new(PART_MCB),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
 
@@ -659,6 +660,7 @@ pub fn mini_project_parts() -> (Project, Vec<Record>, Vec<LibDocument>) {
     dev_102g1.parts = vec![PartUse {
         part: PartRef::new(PART_PSU),
         qty: dec3("1"),
+        added: None,
         extra: Extra::new(),
     }];
 

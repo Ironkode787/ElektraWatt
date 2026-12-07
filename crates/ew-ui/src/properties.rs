@@ -230,10 +230,7 @@ impl PropertiesPane {
                     _ => None,
                 });
             let part_card = one_device.and_then(|d| shell.device_part_card(d).map(|v| (d, v)));
-            let part_actions = one_device.map(|d| {
-                let (has_part, hosts_aux) = shell.device_part_actions(d);
-                (d, has_part, hosts_aux)
-            });
+            let part_actions = one_device.map(|d| (d, shell.device_has_part(d)));
             Self::header(
                 ui,
                 sheet,

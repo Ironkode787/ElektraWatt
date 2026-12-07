@@ -164,7 +164,8 @@ use ew_store::{Changes, LockState, SaveReport, Store};
 
 pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
 pub use ew_commands::commands::{
-    BULK_ABOVE, ChangeClass, FieldChange, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update, next_in_series,
+    BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,
+    next_in_series,
 };
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds
 /// by them; and the sentence of what gives a list of the kind its rows, the kind's hint, which an empty list's page

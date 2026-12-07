@@ -17,6 +17,7 @@
 //! `external.apply` is of exposure class `Internal`: only the session's external-change apply submits it, from the
 //! origin `external`.
 
+mod added_part;
 mod assembly;
 mod assets;
 mod assign;
@@ -95,7 +96,7 @@ pub use items::{
     AlignParam, AnchorParam, DashParam, FreeTextParam, GraphicParam, ImageParam, ItemKindParam, ShapeParam,
     StrokeParam,
 };
-pub use join::{JoinClass, fndef_takes_auxiliary};
+pub use join::{JoinClass, JoinWay, takes_no_function};
 pub use layout::{
     CarrierKindParam, CarrierParamsParam, CarrierThen, FaceParam, FillOrder, PlaceMode, PlaceOnParam,
 };
@@ -262,7 +263,6 @@ commands! {
     items::PlaceMarker,
     parts::ImportParts,
     assign::AssignPart,
-    assign::AttachAuxPart,
     // A part whose type is not known yet
     placeholder::AssignPlaceholder,
     library_update::UpdateLibraryCopies,

@@ -591,7 +591,6 @@ fn what_follows(
                 c.offers.len(),
                 c.query.text.clone(),
                 c.unplace,
-                c.attach_aux,
             ));
             let words: Option<ReplaceWords> = match ui.data(|d| d.get_temp::<Option<ReplaceWords>>(key)) {
                 Some(w) => w,
@@ -625,32 +624,18 @@ fn what_follows(
                 }
                 ui.add(egui::Label::new(RichText::new(said).font(theme::font(&t.type_small))).wrap());
             });
-            if let Some(warning) = &w.replace_main_warning {
+            // Add part…: what the device keeps and what the added part brings (doc 07 §5.11).
+            if let Some(adds) = &w.adds {
                 ui.add_space(t.space_2);
-                egui::Frame::new()
-                    .fill(t.warning_subtle.color32())
-                    .stroke(egui::Stroke::new(t.border_width, t.warning.color32()))
-                    .corner_radius(t.radius_sm)
-                    .inner_margin(egui::Margin::same(t.space_2 as i8))
-                    .show(ui, |ui| {
-                        ui.horizontal_top(|ui| {
-                            crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
-                            ui.add(
-                                egui::Label::new(RichText::new(warning).font(theme::font(&t.type_small)))
-                                    .wrap(),
-                            );
-                        });
-                        ui.add_space(t.space_1);
-                        if ui
-                            .button(strings::text(key!("part-attach-aux-instead")))
-                            .clicked()
-                        {
-                            events.push(Event::Action(
-                                "part.pick",
-                                json!({ "index": i + 1, "attach_aux": true }),
-                            ));
-                        }
-                    });
+                ui.add(egui::Label::new(RichText::new(adds).font(theme::font(&t.type_small))).wrap());
+            }
+            // A part of another kind for the device's own part: added to the device instead, one link.
+            if let Some(instead) = &w.add_instead {
+                ui.add_space(t.space_1);
+                let link = egui::Link::new(crate::components::styled(instead, &t.type_small, t.accent));
+                if ui.add(link).clicked() {
+                    events.push(Event::Action("part.pick", json!({ "index": i + 1, "add": true })));
+                }
             }
             let heading = |ui: &mut Ui, key: strings::Key<'static>| follows_heading(ui, strings::text(key));
             let line = |ui: &mut Ui, text: &str| follows_line(ui, text, false);

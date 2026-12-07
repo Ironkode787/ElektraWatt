@@ -72,7 +72,6 @@ impl ShellModel {
                         .map(|k| (*k).to_owned())
                         .collect(),
                     replacing: None,
-                    attach_aux: false,
                 })
             }
             "accessory_part" => {
@@ -105,7 +104,6 @@ impl ShellModel {
                         .map(|k| (*k).to_owned())
                         .collect(),
                     replacing: None,
-                    attach_aux: false,
                 })
             }
             _ => {
@@ -135,7 +133,6 @@ impl ShellModel {
                     function,
                     kinds: Vec::new(),
                     replacing: None,
-                    attach_aux: false,
                 })
             }
         }
@@ -158,15 +155,22 @@ impl ShellModel {
             .iter()
             .find(|r| r.ty.is_part_uses())
             .map(|r| &r.value);
-        let copy_at = |i: usize| -> Option<Option<Uuid>> {
+        // The use replaced: the one named, else the device's own part (its first use without an added-part number).
+        let copy_at = |i: Option<usize>| -> Option<Option<Uuid>> {
             match uses {
-                Some(ew_api::output::RowValue::One { json, .. }) => Some(
-                    json.get(i)
-                        .and_then(|u| u.get("part"))
-                        .and_then(|p| p.get("copy"))
-                        .and_then(Value::as_str)
-                        .and_then(|s| s.parse().ok()),
-                ),
+                Some(ew_api::output::RowValue::One { json, .. }) => {
+                    let list = json.as_array().map(Vec::as_slice).unwrap_or_default();
+                    let at = match i {
+                        Some(i) => list.get(i),
+                        None => list.iter().find(|u| u.get("added").is_none()),
+                    };
+                    Some(
+                        at.and_then(|u| u.get("part"))
+                            .and_then(|p| p.get("copy"))
+                            .and_then(Value::as_str)
+                            .and_then(|s| s.parse().ok()),
+                    )
+                }
                 Some(ew_api::output::RowValue::Varies { .. }) => None,
                 _ => Some(None),
             }
@@ -174,10 +178,18 @@ impl ShellModel {
         let mode = if add {
             AssignMode::Append
         } else {
-            match (use_, copy_at(use_.unwrap_or(0))) {
+            match (use_, copy_at(use_)) {
                 (_, None) => AssignMode::ReplaceAll,
                 (Some(_), Some(None)) => return Err(failed(key!("error-bad-param"), &["use"])),
-                (None, Some(None)) => AssignMode::Append,
+                // A device without a part of its own takes the part as its own; one that has added parts only adds it.
+                (None, Some(None)) => match uses {
+                    Some(ew_api::output::RowValue::One { json, .. })
+                        if json.as_array().is_some_and(|l| !l.is_empty()) =>
+                    {
+                        AssignMode::Append
+                    }
+                    _ => AssignMode::ReplaceAll,
+                },
                 (_, Some(Some(from))) => AssignMode::Replace { from },
             }
         };
@@ -219,7 +231,6 @@ impl ShellModel {
             function,
             kinds,
             replacing: None,
-            attach_aux: false,
         }))
     }
 
@@ -245,7 +256,6 @@ impl ShellModel {
             function: session.main_function(device).map(|f| f.0),
             kinds: Vec::new(),
             replacing: None,
-            attach_aux: false,
         })
     }
 
@@ -371,7 +381,6 @@ impl ShellModel {
             tag: Some(tag),
             kinds: Vec::new(),
             replacing: None,
-            attach_aux: false,
         })
     }
 }

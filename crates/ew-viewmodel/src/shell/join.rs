@@ -30,6 +30,8 @@ use std::sync::Arc;
 use ew_api::output::{PlaceCatalogue, Uuid};
 use serde_json::{Map, Value};
 
+use ew_api::JoinWay;
+
 use super::{Outcome, ShellModel, failed};
 use crate::key;
 use crate::strings;
@@ -393,12 +395,33 @@ impl ShellModel {
         }
         self.palette = None;
         self.tools.picker = None;
-        self.tools.chooser = Some(Chooser::new(
+        let mut chooser = Chooser::new(
             strings::text(key!("chooser-rep-join-question")).to_owned(),
             rows,
             0,
-        ));
+        );
+        chooser.note = self.join_note_words(rep);
+        self.tools.chooser = Some(chooser);
         Outcome::Done
+    }
+
+    /// What goes along when the placed symbol `rep` joins another device, said in the Join chooser before it runs
+    /// (doc 06 §3.3): "-S2 and its part AUX-N become part of the device you choose.", "Only this NO contact moves. -K2
+    /// goes with its part LC1D09.", "-S2 becomes part of the device you choose.".
+    fn join_note_words(&self, rep: Uuid) -> Option<String> {
+        let note = self.project.as_ref()?.session.join_note(rep)?;
+        let parts = strings::and_list(&note.parts);
+        Some(match note.way {
+            JoinWay::Whole if note.parts.len() > 1 => {
+                strings::format(key!("chooser-note-whole-many"), &[&note.tag, &parts])
+            }
+            JoinWay::Whole => strings::format(key!("chooser-note-whole"), &[&note.tag, &parts]),
+            JoinWay::Spare => strings::format(
+                key!("chooser-note-spare"),
+                &[&strings::render(&note.kind), &note.tag, &parts],
+            ),
+            JoinWay::Function => strings::format(key!("chooser-note-function"), &[&note.tag]),
+        })
     }
 
     /// `chooser.row {step | to}`: Up and Down (`step` −1, 1, wrapping), Home (`to` 0), End (`to` −1).
@@ -457,6 +480,7 @@ impl ShellModel {
                 }
                 return outcome;
             }
+            ChooserValue::AddPart { device } => return self.add_open_part_to(&device),
             ChooserValue::NewDevice => self.with_tool(|t, cx| {
                 t.as_any_mut()
                     .and_then(|a| a.downcast_mut::<PlaceTool>())
@@ -520,7 +544,12 @@ impl ShellModel {
             if idx.reps_of_function(id).next().is_some() {
                 continue;
             }
-            let Some(part) = q.devices().get(device).and_then(|d| d.parts.first()) else {
+            // The part use the function follows: its added part's, else the device's own.
+            let Some(part) = q.devices().get(device).and_then(|d| {
+                (d.parts.iter())
+                    .find(|u| f.added.is_some() && u.added == f.added)
+                    .or_else(|| d.own_part())
+            }) else {
                 continue;
             };
             let (device, function) = (device.as_uuid(), id.as_uuid());

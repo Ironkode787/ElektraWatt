@@ -848,7 +848,7 @@ fn function(ids: &Ids, key: &str, device: Id<Device>, def: Id<ew_interop_api::ew
         source_ref: Some(ids.source_ref(&format!("{key}#function"))),
         template_entry: None,
         bus_port: None,
-        part_use: None,
+        added: None,
         extra: Extra::new(),
     }
 }

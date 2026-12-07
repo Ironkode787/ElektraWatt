@@ -15,7 +15,7 @@ pub(super) struct HeaderContext<'a> {
         ew_viewmodel::ew_api::output::Uuid,
         &'a ew_viewmodel::part_card::PartCardView,
     )>,
-    pub part_actions: Option<(ew_viewmodel::ew_api::output::Uuid, bool, bool)>,
+    pub part_actions: Option<(ew_viewmodel::ew_api::output::Uuid, bool)>,
     pub project_sections: &'a [(u16, String)],
 }
 
@@ -345,7 +345,7 @@ impl PropertiesPane {
             .is_none()
             .then_some(ctx.part_actions)
             .flatten()
-            .filter(|(_, has_part, _)| *has_part);
+            .filter(|(_, has_part)| *has_part);
         let has_footer = is_page
             || is_project
             || !active_links.is_empty()
@@ -382,29 +382,15 @@ impl PropertiesPane {
                             events.push(Event::Action(item.id, item.params.clone()));
                         }
                     }
-                    if let Some((dev_id, _, hosts_aux)) = part_links {
-                        if ui
+                    if part_links.is_some()
+                        && ui
                             .add(egui::Link::new(small_link(
                                 strings::text(key!("action-part-replace")),
                                 t.accent,
                             )))
                             .clicked()
-                        {
-                            events.push(Event::Action("part.choose", json!({ "use": 0 })));
-                        }
-                        if hosts_aux
-                            && ui
-                                .add(egui::Link::new(small_link(
-                                    strings::text(key!("action-part-attach-aux")),
-                                    t.accent,
-                                )))
-                                .clicked()
-                        {
-                            events.push(Event::Action(
-                                "part.attach_aux",
-                                json!({ "device": dev_id.to_string() }),
-                            ));
-                        }
+                    {
+                        events.push(Event::Action("part.choose", json!({ "use": 0 })));
                     }
                     if is_project {
                         ui.label(small_link(

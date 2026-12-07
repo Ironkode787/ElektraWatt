@@ -11,10 +11,10 @@
 
 use std::cmp::Ordering;
 
-use ew_commands::commands::{JoinClass, fndef_takes_auxiliary};
+use ew_commands::commands::{JoinClass, JoinWay, takes_no_function};
 use ew_derive::{FunctionCps, PageOrder, PageRef, Q, RepAnchorCell, short_tag};
 use ew_ids::{Id, Uuid, v5};
-use ew_schema::{ContactKind, Device, FnDef, FnRole, Function, FunctionKind, LibRef, Representation};
+use ew_schema::{ContactKind, Device, FnDef, Function, FunctionKind, LibRef, Representation};
 
 use crate::Session;
 
@@ -36,8 +36,8 @@ pub struct JoinCandidates {
     /// device takes as its own whatever its family. The chooser is offered only then.
     pub auxiliary: bool,
     /// The rows: every unplaced function of the FnDef (a slot), by its device's tag in natural order and then by
-    /// its slot; then every other device whose family takes auxiliary functions of it (for a function of the second
-    /// kind, every device but terminals and strips), in natural tag order.
+    /// its slot; then every other device that takes a further function (every device but terminals, strips and
+    /// cables), in natural tag order.
     pub rows: Vec<JoinCandidate>,
 }
 
@@ -133,63 +133,6 @@ fn held_or_starter(q: &Q, def: Id<FnDef>) -> Option<FnDef> {
         .or_else(|| super::editing::starter_fndef(def).map(|c| c.item.clone()))
 }
 
-/// Whether `device` is a pure contact device (its main function is NO/NC/CO and it hosts no aux).
-fn is_pure_contact(q: &Q, id: Id<Device>) -> bool {
-    let mut has_contact_main = false;
-    for f in q.idx().functions_of_device(id) {
-        let Some(f) = q.functions().get(f) else {
-            continue;
-        };
-        if f.role == FnRole::Main
-            && let Some(d) = q.fndefs().get(f.def)
-        {
-            if fndef_takes_auxiliary(&d.item) {
-                return false;
-            }
-            if matches!(
-                d.item.contact_kind,
-                ContactKind::No | ContactKind::Nc | ContactKind::Co
-            ) {
-                has_contact_main = true;
-            }
-        }
-    }
-    has_contact_main
-}
-
-/// Whether `device`'s family takes auxiliary functions of FnDef `def` (D2): its main function hosts auxiliaries
-/// (coils, main switches, disconnectors, MCBs, RCDs, switchgear, PLCs, PSUs; never terminals, strips, cables,
-/// graphics, indicator lamps, or pure contacts), or one of its parts' templates has an entry of `def`; a function
-/// of the join class `Own` (`ew_commands::commands::JoinClass`) any non-terminal, non-pure-contact device does.
-fn takes_auxiliary(q: &Q, id: Id<Device>, device: &Device, def: Id<FnDef>) -> bool {
-    if device.aspects.terminal.is_some() || device.aspects.strip.is_some() {
-        return false;
-    }
-    if held_or_starter(q, def).is_some_and(|d| JoinClass::of(&d) == JoinClass::Own) {
-        return !is_pure_contact(q, id);
-    }
-    if device.aspects.cable.is_some() {
-        return false;
-    }
-    let hosts_aux = q.idx().functions_of_device(id).any(|f| {
-        q.functions().get(f).is_some_and(|f| {
-            f.role == FnRole::Main
-                && q.fndefs()
-                    .get(f.def)
-                    .is_some_and(|d| fndef_takes_auxiliary(&d.item))
-        })
-    });
-    hosts_aux
-        || device.parts.iter().any(|u| {
-            q.parts().get(u.part.copy).is_some_and(|p| {
-                p.item
-                    .function_template
-                    .iter()
-                    .any(|t| fndef_copy(&t.fndef) == def)
-            })
-        })
-}
-
 /// The one representation of `device` when D3 lets it join another device: exactly one function of the device is
 /// drawn, a normal one, by that one representation, which draws only it; the device's other functions (of its part)
 /// are neither drawn nor wired, so the join empties the device, which goes with them; terminals and strips
@@ -266,9 +209,10 @@ impl Session {
     /// The join that typing `text` into the Tag field of `device` proposes: `text` names another
     /// existing device (the reference grammar: a bare tag such as `-K1`, `tag:`, `id:`), `device` has one drawn
     /// function in one representation and nothing else drawn or wired ([`joinable_rep`]), and the named device takes
-    /// the function's FnDef by D2's rule (an unplaced function of it, else a contact joining a device whose family
-    /// takes auxiliary functions; a function of another kind joins by J or `rep.join_device`, never by typing). `None`
-    /// otherwise: the Tag field then keeps its other behaviour.
+    /// the function's FnDef (an unplaced function of it, else a contact joining any device but a terminal, a strip or a
+    /// cable; a function of another kind joins by J or `rep.join_device`, never by typing). A device that would join
+    /// whole, its part with it ([`JoinWay::Whole`]), joins by J, whose note says that beforehand (doc 06 §3.3), never by
+    /// typing a tag. `None` otherwise: the Tag field then keeps its other behaviour.
     pub fn join_proposal(&self, device: Uuid, text: &str) -> Option<JoinProposal> {
         let target = self.resolve_reference(text.trim()).ok()?;
         let q = self.query();
@@ -278,6 +222,9 @@ impl Session {
             return None;
         }
         let (rep, f) = joinable_rep(&q, Id::from_uuid(device))?;
+        if self.join_note(rep.as_uuid())?.way == JoinWay::Whole {
+            return None;
+        }
         let def = q.functions().get(f)?.def;
         let fndef = def.as_uuid();
         // The slot the command fills first (its lowest template entry), in words.
@@ -288,9 +235,8 @@ impl Session {
         });
         // Typing a tag proposes a contact's join only: a symbol of another kind takes a device's tag in this row for
         // what it means there (a valve's solenoid, a taken tag refused), and joins by J or `rep.join_device`.
-        let contact = held_or_starter(&q, def)
-            .is_some_and(|d| matches!(JoinClass::of(&d), JoinClass::Contact | JoinClass::BusPort));
-        let joins = slot.is_some() || (contact && takes_auxiliary(&q, target_id, target_device, def));
+        let contact = held_or_starter(&q, def).is_some_and(|d| JoinClass::of(&d) == JoinClass::Contact);
+        let joins = slot.is_some() || (contact && !takes_no_function(target_device));
         joins.then(|| JoinProposal {
             rep: rep.as_uuid(),
             device: target,
@@ -349,11 +295,9 @@ impl Session {
     /// What a symbol drawing the FnDef copy `fndef` can join: whether the FnDef can be an auxiliary
     /// function, and the rows of the Join chooser. A slot is an unplaced normal function of the FnDef (no
     /// representation draws it) on a device; its row comes first, so that a slot is filled before a new auxiliary
-    /// function is made. The second group is every other device whose main function is a coil, or one of
-    /// whose parts' templates has an entry of the FnDef, and for a function a device takes as its own whatever its family
-    /// every other device; terminals and strips are never listed. An FnDef neither
-    /// embedded nor a starter FnDef (which a placement embeds with its symbol) is not auxiliary and lists
-    /// nothing.
+    /// function is made. The second group is every other device that takes a further function: every device but
+    /// terminals, strips and cables (doc 06 §3.3). An FnDef neither embedded nor a starter FnDef (which a placement
+    /// embeds with its symbol) is not auxiliary and lists nothing.
     pub fn join_candidates(&self, fndef: Uuid) -> JoinCandidates {
         let q = self.query();
         let def: Id<FnDef> = Id::from_uuid(fndef);
@@ -385,7 +329,7 @@ impl Session {
         let mut devices: Vec<JoinCandidate> = Vec::new();
         if auxiliary {
             for (id, d) in q.devices().iter() {
-                if slots.iter().any(|s| s.device == id.as_uuid()) || !takes_auxiliary(&q, id, d, def) {
+                if slots.iter().any(|s| s.device == id.as_uuid()) || takes_no_function(d) {
                     continue;
                 }
                 devices.push(JoinCandidate {
@@ -460,28 +404,49 @@ impl Session {
         out
     }
 
-    /// Whether `device` has a part assigned, and whether its main function can host auxiliary parts/contacts
-    /// (`(has_part, hosts_aux)`).
-    pub fn device_can_attach_aux(&self, device: Uuid) -> (bool, bool) {
+    /// What goes along when the placed symbol `rep` joins another device, said before it runs (the Join chooser's
+    /// note, doc 06 §3.3): how its device goes ([`JoinWay`]), the device's tag, its parts by their numbers and the
+    /// kind of the function the symbol draws. `None` for a symbol that draws no one function of a device.
+    pub fn join_note(&self, rep: Uuid) -> Option<JoinNote> {
         let q = self.query();
-        let id: Id<Device> = Id::from_uuid(device);
-        let Some(d) = q.devices().get(id) else {
-            return (false, false);
+        let r = q.reps().get(Id::from_uuid(rep))?;
+        let [f] = r.functions.as_slice() else {
+            return None;
         };
-        let has_part = !d.parts.is_empty();
-        if d.aspects.terminal.is_some() || d.aspects.strip.is_some() || d.aspects.cable.is_some() {
-            return (has_part, false);
-        }
-        let hosts_aux = q.idx().functions_of_device(id).any(|f| {
-            q.functions().get(f).is_some_and(|f| {
-                f.role == FnRole::Main
-                    && q.fndefs()
-                        .get(f.def)
-                        .is_some_and(|def| fndef_takes_auxiliary(&def.item))
+        let function = q.functions().get(*f)?;
+        let device = q.devices().get(function.device?)?;
+        let all: Vec<&Function> = (q.idx().functions_of_device(device.id))
+            .filter_map(|g| q.functions().get(g).map(AsRef::as_ref))
+            .collect();
+        let way = JoinWay::of(device, function, all, |d| held_or_starter(&q, d));
+        let parts = (device.parts.iter())
+            .filter_map(|u| {
+                q.parts()
+                    .get(u.part.copy)
+                    .map(|c| c.item.part_number.as_str().to_owned())
             })
-        });
-        (has_part, hosts_aux)
+            .collect();
+        Some(JoinNote {
+            way,
+            tag: short_tag(&q, device.id),
+            parts,
+            kind: super::navigators::function_kind_short(&q, function)
+                .unwrap_or_else(|| super::navigators::function_kind_text(&q, function)),
+        })
     }
+}
+
+/// What goes along when a placed symbol joins another device ([`Session::join_note`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct JoinNote {
+    /// How the symbol's device goes along.
+    pub way: JoinWay,
+    /// The device's tag as a report prints it (`-S2`).
+    pub tag: String,
+    /// Its parts by their numbers, in their order (`AUX-N`).
+    pub parts: Vec<String>,
+    /// The kind of the function the symbol draws (`NO contact`).
+    pub kind: crate::Text,
 }
 
 #[cfg(test)]

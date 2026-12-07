@@ -12,7 +12,7 @@ use ew_ids::Id;
 use ew_schema::{
     AnyId, Connection, ConnectionKind, Device, Discipline, Endpoint, FnDef, FnRole, Function, FunctionKind,
     Junction, Kind, Open, PageItem, PageItemKind, Representation, Revision, RevisionState, Section, Slot,
-    StructureNode, template_entry_of,
+    StructureNode, template_entry_of_function,
 };
 
 use crate::entity::{AnyKey, AnyRow, get_row, table_keys, typed};
@@ -1364,14 +1364,14 @@ pub enum FluidPortClass {
 /// The class of CP `idx` of `function`, by the discipline `ew-derive`'s `function_cps` gives it: the CP of the same
 /// index of its FnDef copy `def` (a template-origin CP keeps its FnDef CP's index,
 /// `ew_schema::TemplateFn::function_cps`), except for a black box drawn from its device's part pattern (`parts`, the
-/// copies of its device's part uses in order), whose CPs are electrical. A missing FnDef copy is
+/// added-part number and copy of each of its device's part uses in order), whose CPs are electrical. A missing FnDef copy is
 /// [`FluidPortClass::Exempt`]: the port cannot be judged without it (EW-INV-001 judges the reference; a copy dropped
 /// as damaged at an open must not make every other copy's update a misfit). One rule for EW-INV-024 and the
 /// commands' refusals.
 pub fn fluid_port_class(
     function: &Function,
     def: Option<&FnDef>,
-    parts: &[&ew_schema::Part],
+    parts: &[(Option<u16>, &ew_schema::Part)],
     idx: u16,
 ) -> FluidPortClass {
     let Some(def) = def else {
@@ -1393,13 +1393,13 @@ fn port_class_in(m: &Model, f: Id<Function>, idx: u16) -> FluidPortClass {
     let Some(function) = m.functions.get(&f) else {
         return FluidPortClass::Other;
     };
-    let parts: Vec<&ew_schema::Part> = function
+    let parts: Vec<(Option<u16>, &ew_schema::Part)> = function
         .device
         .and_then(|d| m.devices.get(&d))
         .map(|d| {
             d.parts
                 .iter()
-                .filter_map(|u| m.lib.parts.get(&u.part.copy).map(|p| &p.item))
+                .filter_map(|u| m.lib.parts.get(&u.part.copy).map(|p| (u.added, &p.item)))
                 .collect()
         })
         .unwrap_or_default();
@@ -1409,14 +1409,14 @@ fn port_class_in(m: &Model, f: Id<Function>, idx: u16) -> FluidPortClass {
 
 /// Whether a black box takes its CPs from its device's part pattern: no template entry of its device's parts names
 /// its FnDef copy and a part use has a CP pattern (the rule of `function_cps`).
-fn black_box_from_pattern(function: &Function, parts: &[&ew_schema::Part]) -> bool {
+fn black_box_from_pattern(function: &Function, parts: &[(Option<u16>, &ew_schema::Part)]) -> bool {
     let names_def = |t: &ew_schema::TemplateFn| {
         let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == function.def
     };
-    let uses = parts.iter().map(|p| ((), *p));
-    template_entry_of(uses, function.template_entry, names_def).is_none()
-        && parts.iter().any(|p| !p.cp_pattern.is_empty())
+    let uses = parts.iter().map(|(added, p)| ((), *added, *p));
+    template_entry_of_function(uses, function.added, function.template_entry, names_def).is_none()
+        && parts.iter().any(|(_, p)| !p.cp_pattern.is_empty())
 }
 
 /// EW-INV-024: the touched connections, the connections at the CPs of touched functions and of the

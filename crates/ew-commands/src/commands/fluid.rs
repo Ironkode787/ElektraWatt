@@ -206,6 +206,7 @@ fn part_use(part: Id<Part>) -> PartUse {
             extra: Extra::new(),
         },
         qty: Dec3::ONE,
+        added: None,
         extra: Extra::new(),
     }
 }
@@ -274,7 +275,7 @@ fn plate_functions(tx: &mut TxBuilder<'_>, plate: Id<Device>, part: Id<Part>) ->
             source_ref: None,
             template_entry: u16::try_from(i).ok(),
             bus_port: None,
-            part_use: None,
+            added: None,
             extra: Extra::new(),
         })?;
     }

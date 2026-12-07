@@ -29,7 +29,8 @@ reason-join-terminal = A terminal or a strip takes no further function: place th
 reason-port-drawn = This port is drawn on this page already, or its device's part has no such interface
 reason-port-bus-page = A port is drawn on a bus-topology page, as a box with its sockets: open one, or make one with New page… and the type Bus topology
 reason-join-select = Select one placed symbol to join it to another device, or press J while placing a contact
-reason-join-no-device = No other device can take this symbol's function: a contact joins a relay or a contactor, any function a device whose part lists it unplaced
+reason-join-no-device = No other device can take this symbol's function: a terminal, a strip or a cable takes none
+reason-part-add-no-device = The project has no device to add the part to
 error-join-device = Cannot join { $p0 }: { $p1 }
 error-join-not-device = { $p0 } is not a device
 error-join-no-slot = { $p0 } has no unplaced { $p1 } function; device={ $p0 } adds one as an auxiliary function
@@ -513,7 +514,6 @@ error-macro-save = The macro was not saved: { $p0 }
 
 # The part selection dialog and the part editor.
 reason-part-choose-target = Select a device, a terminal or a part cell first
-reason-part-attach-aux-target = Select a device that can host auxiliary parts first
 reason-part-choose-none = Choose a part from the list first
 reason-part-not-installed = The library of this part is not installed
 reason-part-other-version = The project holds another version of this part; update it from the Libraries navigator first

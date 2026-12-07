@@ -159,7 +159,8 @@ pub enum PlaceTarget {
     },
     /// A new device made from a part copy (part-first placement; FR-UI-017, FR-DEV-017): the device
     /// `{tag: {letter, counter: none}, parts: [the part, quantity 1]}` and one function per entry of the part's
-    /// `function_template`; the representation draws entry `template`, the others stay unplaced.
+    /// `function_template`; the representation draws entry `template`, the others stay unplaced. With `device`, the
+    /// part is added to that existing device instead (its added part, as `part.assign` mode `append` adds it).
     FromPart {
         /// The part copy.
         #[schemars(with = "UuidS")]
@@ -173,6 +174,11 @@ pub enum PlaceTarget {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Option<IdentS>")]
         part_variant: Option<Ident>,
+        /// An existing device the part is added to (J onto a device without a free function of the entry, doc 06
+        /// §3.3); absent: a new device.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<UuidS>")]
+        device: Option<Id<Device>>,
     },
     /// One new terminal of an existing strip, created as `terminal.add` creates it and placed (`device.place`
     /// only).
@@ -396,10 +402,24 @@ impl Command for PlaceSymbol {
                 template,
                 letter,
                 part_variant,
+                device: None,
             } => {
                 let symbol_def = place_fndef(tx, &symbol, None)?;
                 let f = insert_from_part(tx, *part, *template, letter, PartEntry::Normal(symbol_def))?;
                 give_part_variant(tx, f, *part, part_variant.as_ref())?;
+                f
+            }
+            PlaceTarget::FromPart {
+                part,
+                template,
+                part_variant,
+                device: Some(device),
+                ..
+            } => {
+                let symbol_def = place_fndef(tx, &symbol, None)?;
+                let (f, named) =
+                    add_part_for_entry(tx, *device, *part, *template, part_variant.clone(), symbol_def)?;
+                notices.extend(named);
                 f
             }
             PlaceTarget::NewTerminal {
@@ -2082,10 +2102,18 @@ impl Command for PlaceBlackBox {
                 template,
                 letter,
                 part_variant,
+                device: None,
             } => {
                 let f = insert_from_part(tx, *part, *template, letter, PartEntry::BlackBox)?;
                 give_part_variant(tx, f, *part, part_variant.as_ref())?;
                 f
+            }
+            PlaceTarget::FromPart { device: Some(_), .. } => {
+                return Err(CmdError::invalid_params(
+                    Self::NAME,
+                    "/target/from_part/device",
+                    text!("refusal-box-black-from-part-device"),
+                ));
             }
             PlaceTarget::NewTerminal { .. } => {
                 return Err(CmdError::invalid_params(
@@ -2239,9 +2267,70 @@ pub(crate) fn insert_function_of_kind(
         source_ref: None,
         template_entry,
         bus_port: None,
-        part_use: None,
+        added: None,
         extra: Extra::new(),
     })
+}
+
+/// A `from_part` target with `device`: the part added to the existing `device` (`part.assign` mode `append`'s added
+/// part, its functions made), the function of entry `template` the one the representation draws; with the notices
+/// that say the part is the device's now and how its pins are named. Refused as a new device's `from_part`: a part
+/// without a function template, a template index the part lacks, an entry whose FnDef is not the symbol's.
+fn add_part_for_entry(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    part: Id<Part>,
+    template: u16,
+    variant: Option<Ident>,
+    symbol_def: Id<FnDef>,
+) -> Result<(Id<Function>, Vec<Text>), CmdError> {
+    tx.require::<Device>(device)?;
+    let copy = tx.require::<LibCopy<Part>>(part)?;
+    let number = copy.item.part_number.as_str().to_owned();
+    let entries = &copy.item.function_template;
+    if entries.is_empty() {
+        return tx.reject(text!("refusal-from-part-no-template", number));
+    }
+    let Some(entry) = entries.get(usize::from(template)) else {
+        return tx.reject(text!(
+            "refusal-from-part-no-entry",
+            number,
+            template.to_string(),
+            entries.len().to_string(),
+            (entries.len() - 1).to_string()
+        ));
+    };
+    if ew_ids::v5::lib_copy_id::<FnDef>(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid())
+        != symbol_def
+    {
+        return tx.reject(text!(
+            "refusal-from-part-other-fndef",
+            template.to_string(),
+            number
+        ));
+    }
+    if let Some(v) = &variant
+        && copy.item.variant(v.as_str()).is_none()
+    {
+        return tx.reject(text!("refusal-assign-variant", number, v.as_str()));
+    }
+    let part_ref = PartRef {
+        copy: part,
+        variant,
+        extra: Extra::new(),
+    };
+    let n = super::added_part::add_use(tx, device, part_ref, Dec3::ONE)?;
+    let made = super::added_part::make_functions(tx, device, part, n)?;
+    let placed = made[usize::from(template)];
+    // A symbol drawn for an entry's black-box FnDef draws it as any symbol: the function is then a normal one.
+    tx.update::<Function>(placed, |f| f.kind = FunctionKind::Normal)?;
+    let mut notices = vec![text!(
+        "notice-part-added",
+        crate::words::part(tx, part),
+        crate::words::device(tx, device)
+    )];
+    notices.extend(super::added_part::name_pins(tx, device, &made)?);
+    Ok((placed, notices))
 }
 
 /// What the placed entry of a `from_part` target must be.
@@ -2396,6 +2485,7 @@ pub(crate) fn insert_part_device(
                 extra: Extra::new(),
             },
             qty: Dec3::ONE,
+            added: None,
             extra: Extra::new(),
         }],
         accessory_choices: Vec::new(),
@@ -2442,6 +2532,7 @@ fn insert_new_terminal(
                 extra: Extra::new(),
             },
             qty: Dec3::ONE,
+            added: None,
             extra: Extra::new(),
         });
     }

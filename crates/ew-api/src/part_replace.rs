@@ -79,7 +79,97 @@ pub struct ReplacePlan {
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
 }
 
+/// What adding a part to devices does ([`Session::add_plan`]), read from the preview `part.assign` mode `append`
+/// makes: the right side of Add part… (doc 07 §5.11).
+#[derive(Clone, Debug)]
+pub struct AddPlan {
+    /// The part number of the first device's own part, which it keeps; `None` for a device without one.
+    pub own: Option<String>,
+    /// The added part's number.
+    pub number: String,
+    /// The kinds of the added part's functions that wait to be placed on the first device (`NO contact`).
+    pub waiting: Vec<crate::Text>,
+    /// The command's other notices: how the new pins are named where their names are taken.
+    pub notices: Vec<crate::Text>,
+}
+
 impl Session {
+    /// What adding `pick` to `devices` would do ([`AddPlan`]); `None` where the command refuses it or the devices are
+    /// none.
+    pub fn add_plan(&self, devices: &[ew_ids::Uuid], pick: &PartPick) -> Option<AddPlan> {
+        let first: Id<Device> = Id::from_uuid(*devices.first()?);
+        let target = PartTarget::Devices {
+            devices: devices.to_vec(),
+            mode: crate::AssignMode::Append,
+        };
+        let command = self.part_pick_command(&target, pick).ok()?;
+        let mut engine = ew_commands::Engine::new(
+            self.world().model.clone(),
+            ew_commands::EngineOptions {
+                prevent: Some(Box::new(crate::ShippedPrevent)),
+                ..ew_commands::EngineOptions::default()
+            },
+        );
+        let preview = engine.preview(&command).ok()?;
+        let q = self.query();
+        let after = self.query_over(preview.candidate());
+        let device = q.devices().get(first)?;
+        let own = (device.own_part())
+            .and_then(|u| q.parts().get(u.part.copy))
+            .map(|c| c.item.part_number.as_str().to_owned());
+        let before: BTreeSet<u16> = device.parts.iter().filter_map(|u| u.added).collect();
+        let new_use = (after.devices().get(first)?.parts.iter())
+            .find(|u| u.added.is_some_and(|n| !before.contains(&n)))?;
+        let number = after
+            .parts()
+            .get(new_use.part.copy)?
+            .item
+            .part_number
+            .as_str()
+            .to_owned();
+        let mut made: Vec<Id<ew_schema::Function>> = (after.idx().functions_of_device(first))
+            .filter(|f| {
+                after
+                    .functions()
+                    .get(*f)
+                    .is_some_and(|x| x.added == new_use.added)
+            })
+            .collect();
+        made.sort();
+        let waiting = (made.iter())
+            .filter_map(|f| after.functions().get(*f))
+            .map(|f| {
+                crate::output::navigators::function_kind_short(&after, f)
+                    .unwrap_or_else(|| crate::output::navigators::function_kind_text(&after, f))
+            })
+            .collect();
+        let notices = (preview.outcome().notices.iter())
+            .filter(|n| n.key() != "notice-part-added")
+            .cloned()
+            .collect();
+        Some(AddPlan {
+            own,
+            number,
+            waiting,
+            notices,
+        })
+    }
+
+    /// The added-part numbers of `device`'s part uses (`PartUse.added`), in their order; empty for a missing device.
+    pub fn added_numbers(&self, device: ew_ids::Uuid) -> Vec<u16> {
+        let q = self.query();
+        q.devices()
+            .get(Id::from_uuid(device))
+            .map(|d| d.parts.iter().filter_map(|u| u.added).collect())
+            .unwrap_or_default()
+    }
+
+    /// The added part a function belongs to (`Function.added`); `None` for a function of its device's own parts or a
+    /// missing function.
+    pub fn function_added(&self, function: ew_ids::Uuid) -> Option<u16> {
+        self.query().functions().get(Id::from_uuid(function))?.added
+    }
+
     /// The device a placement places and the part copy it realises (its `part`, else the device's primary part,
     /// [`ew_derive::layout::primary_part`]): what Replace part… acts on where a placement is selected on a layout page
     /// (doc 07 §5.11). `None` for an ID that is no placement.

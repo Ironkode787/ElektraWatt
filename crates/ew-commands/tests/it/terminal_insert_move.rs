@@ -254,6 +254,7 @@ fn insert_at_the_end_numbers_in_list_order_with_parts() {
     cmd.parts = vec![PartUse {
         part: PartRef::new(PART_MCB),
         qty: dec3("1"),
+        added: None,
         extra: ew_schema::Extra::new(),
     }];
     let r = e.execute(&cmd).unwrap();
@@ -339,6 +340,7 @@ fn insert_rejections_name_their_pointer() {
     dangling.parts = vec![PartUse {
         part: PartRef::new(id(0x9f3)),
         qty: dec3("1"),
+        added: None,
         extra: ew_schema::Extra::new(),
     }];
     not_found(e.execute(&dangling));

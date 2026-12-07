@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::command::{Command, Outcome};
+use crate::commands::added_part;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
@@ -51,15 +52,13 @@ fn has_free_bus_port(tx: &TxBuilder<'_>, device: &Device) -> bool {
 /// stored member.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum JoinClass {
-    /// A contact (NO, NC, change-over): a device whose family takes auxiliary functions (its main function is a coil,
-    /// or one of its parts' templates names the FnDef), never a terminal or a strip.
+    /// A contact (NO, NC, change-over): any device but a terminal, a strip or a cable.
     Contact,
     /// A bus port: a device whose bus part has a port that no function of the device carries yet (normaliser N5 then
     /// gives the joined function that port).
     BusPort,
-    /// A function a device takes as its own whatever its family: the device drawn with a second symbol, such as a
-    /// supply drawn once for its input and once for its outputs, or an element brought in from another program drawn
-    /// for a device that has a part. Any device but a terminal or a strip.
+    /// Another function a device takes as a second symbol of its own (a supply drawn once for its input and once for
+    /// its outputs, an element brought in from another program): any device but a terminal, a strip or a cable.
     Own,
     /// A terminal (it goes into a strip), an interruption point, a graphic or an external reference: no device.
     None,
@@ -81,117 +80,108 @@ impl JoinClass {
             _ => Self::Own,
         }
     }
+}
 
-    /// Whether `target` takes a function of this class as a new auxiliary function (the one rule of the join).
-    fn takes(self, tx: &TxBuilder<'_>, def: Id<FnDef>, target: &Device) -> bool {
-        match self {
-            Self::Contact => {
-                !terminal_or_strip(target)
-                    && target.aspects.cable.is_none()
-                    && (main_takes_auxiliary(tx, target.id) || templated(tx, target, def))
-            }
-            Self::BusPort => has_free_bus_port(tx, target),
-            Self::Own => !terminal_or_strip(target) && !is_pure_contact(tx, target.id),
-            Self::None => false,
-        }
-    }
+/// Whether `target` takes no further function, whatever its kind: a terminal, a strip or a cable (doc 06 §3.3, the one
+/// rule of the join; a terminal still joins another terminal as its next level).
+pub fn takes_no_function(target: &Device) -> bool {
+    target.aspects.terminal.is_some() || target.aspects.strip.is_some() || target.aspects.cable.is_some()
+}
 
-    /// Why a target that does not take a function of this class refuses it.
-    fn refusal(self) -> Text {
-        match self {
-            Self::Contact => text!("refusal-join-no-auxiliary"),
-            Self::BusPort => text!("refusal-join-no-free-port"),
-            Self::Own => text!("refusal-join-target-terminal"),
-            Self::None => text!("refusal-join-no-device-function"),
-        }
+/// The refusal of a target that takes no further function ([`takes_no_function`]), in words: "-X1 is a terminal: it
+/// takes no further function. Place the symbol as a device of its own."
+fn takes_no_function_text(tx: &TxBuilder<'_>, target: &Device) -> Option<Text> {
+    let tag = crate::words::device(tx, target.id);
+    if target.aspects.terminal.is_some() {
+        Some(text!("refusal-join-target-terminal", tag))
+    } else if target.aspects.strip.is_some() {
+        Some(text!("refusal-join-target-strip", tag))
+    } else if target.aspects.cable.is_some() {
+        Some(text!("refusal-join-target-cable", tag))
+    } else {
+        None
     }
 }
 
-/// Whether a device whose main function has `def` accepts auxiliary contacts (coils, main switches, disconnectors,
-/// MCBs, RCDs, switchgear, PLCs, PSUs; never terminals, graphics, indicator lamps, or pure contacts).
-pub fn fndef_takes_auxiliary(def: &FnDef) -> bool {
-    if matches!(
-        def.category.0.as_str(),
-        "Terminal" | "TerminalEarth" | "InterruptionPoint" | "Graphic" | "ExternalReference" | "Lighting"
-    ) {
-        return false;
-    }
+/// Whether a function's FnDef `def` is a contact (NO, NC, change-over).
+fn is_contact(def: &FnDef) -> bool {
     matches!(
         def.contact_kind,
-        ContactKind::Coil | ContactKind::Pole | ContactKind::BlackBox | ContactKind::PlcIo
+        ContactKind::No | ContactKind::Nc | ContactKind::Co
     )
 }
 
-/// Whether the main function of `device` accepts auxiliary contacts.
-fn main_takes_auxiliary(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
-    tx.functions_of_device(device).into_iter().any(|m| {
-        tx.get::<Function>(m).is_some_and(|m| {
-            m.role == FnRole::Main
-                && tx
-                    .get::<LibCopy<FnDef>>(m.def)
-                    .is_some_and(|d| fndef_takes_auxiliary(&d.item))
-        })
-    })
+/// How the source device of a join goes along (doc 06 §3.3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum JoinWay {
+    /// The device has no part: its function fills a slot of the target, else moves as a new auxiliary function.
+    Function,
+    /// The device has a part and joins whole (the symbol draws its main function, or it has no function that is not
+    /// a contact): each part use becomes an added part of the target, all its functions move with it.
+    Whole,
+    /// The device has a part and the symbol draws a spare function (a contactor's contact): only that function moves,
+    /// as in the first way; the device and its part go.
+    Spare,
 }
 
-/// Whether `device` is a pure contact device (its main function is NO/NC/CO contact and it does not host aux).
-fn is_pure_contact(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
-    let fns = tx.functions_of_device(device);
-    if fns.is_empty() || main_takes_auxiliary(tx, device) {
-        return false;
+impl JoinWay {
+    /// How `device` goes along when its function `drawn` joins another device; `fndefs` gives a function's FnDef copy.
+    pub fn of<'a>(
+        device: &Device,
+        drawn: &Function,
+        functions: impl IntoIterator<Item = &'a Function>,
+        fndef: impl Fn(Id<FnDef>) -> Option<FnDef>,
+    ) -> Self {
+        if device.parts.is_empty() {
+            return Self::Function;
+        }
+        let only_contacts = functions
+            .into_iter()
+            .all(|f| fndef(f.def).is_some_and(|d| is_contact(&d)));
+        if drawn.role == FnRole::Main || only_contacts {
+            Self::Whole
+        } else {
+            Self::Spare
+        }
     }
-    fns.into_iter().any(|m| {
-        tx.get::<Function>(m).is_some_and(|m| {
-            m.role == FnRole::Main
-                && tx.get::<LibCopy<FnDef>>(m.def).is_some_and(|d| {
-                    matches!(
-                        d.item.contact_kind,
-                        ContactKind::No | ContactKind::Nc | ContactKind::Co
-                    )
-                })
-        })
-    })
-}
-
-/// Whether one of the parts' templates of `device` names FnDef `def`.
-fn templated(tx: &TxBuilder<'_>, device: &Device, def: Id<FnDef>) -> bool {
-    device.parts.iter().any(|u| {
-        tx.get::<LibCopy<Part>>(u.part.copy)
-            .is_some_and(|p| p.item.function_template.iter().any(|t| entry_def(t) == def))
-    })
 }
 
 /// `rep.join_device` (`JoinDevice`): the placed representation `rep` joins `device` in one
-/// transaction, at the same page, position and orientation, its wires kept.
+/// transaction, at the same page, position and orientation, its wires kept (doc 06 §3.3).
 ///
 /// A representation of a **terminal** joins another terminal of its strip as that terminal's next level, the whole
-/// terminal with it (doc 08 §6.3; `join_level`). Otherwise:
+/// terminal with it (doc 08 §6.3; `join_level`). Otherwise the representation's device (the source) goes along by
+/// [`JoinWay`]:
 ///
-/// It takes one of the two ways:
+/// - **Without a part.** When `device` has an unplaced normal function of the representation's FnDef (a slot; the one
+///   of the lowest template entry, then the lowest ID), the representation draws that function, which keeps its role,
+///   template entry and added part; every connection, potential definition, bond and channel binding or target at the
+///   old function moves to it, CP for CP, and the representation's pin map follows. Else the function moves to
+///   `device` as an auxiliary function (no template entry, no added part); its record, its CP overrides and everything
+///   attached to it stay.
+/// - **Whole** (a part, and the symbol draws the main function or the device has only contacts: an add-on block by
+///   any contact, an add-on pole or a second contactor by its main symbol). Each part use of the source becomes an
+///   added part of `device` with a new number (`PartUse.added`); every function of the source moves with it as an
+///   auxiliary function carrying that number, drawn and wired ones too, records and wires kept; the source's layout
+///   placements and accessory choices move with the use. No slot is filled. `device`'s main function, own part and
+///   tag do not change.
+/// - **A spare function** (a part, and the symbol draws a contactor's contact): as without a part; the source's part
+///   goes with it. Refused where anything else of the source is drawn or wired.
 ///
-/// - **A slot first.** When `device` has an unplaced normal function of the representation's FnDef (a part's template
-///   slot, FR-UI-017; the one of the lowest template entry, then the lowest ID), the representation draws that
-///   function, which keeps its role and template entry; every connection, potential definition, bond and channel
-///   binding or target at the old function moves to it, CP for CP (the FnDef is the same, so the CP indices line up),
-///   and the representation's pin map follows.
-/// - **Else a new auxiliary function.** The representation's function moves to `device` as an auxiliary function
-///   (role aux, no template entry); its record, its CP overrides and everything attached to it stay. Which device
-///   takes it is the one rule of the FnDef's [`JoinClass`].
+/// Where a new auxiliary function or an added part's functions print a pin name `device` prints already, they are
+/// named in the same step (13-14 becomes 23-24, 1 and 2 become 1.1 and 1.2); a slot fill renames nothing, a name the
+/// person gave is kept. The source device is removed in every way; what it carries besides (its function text, process
+/// tag, structure, frozen tag and its other non-default members; in the slot case the old function's CP overrides and
+/// its other own members; a part that does not move) goes with it, and the outcome's notices name each dropped member
+/// and the part that is now `device`'s. A main function never lands on a device that has one (EW-INV-002).
 ///
-/// The source device has no other representation and its other functions (of its part) are neither drawn nor wired
-/// (so that a coil placed from a valve part joins another valve); it is removed in the same
-/// transaction with its part use and those functions, and with the old function in the slot case. What the removed records carry
-/// besides that (the device's function text, process tag, structure, frozen tag and its other non-default members;
-/// in the slot case the old function's CP overrides and its other own members) goes with them: the join goes ahead
-/// and the outcome's notices name each dropped member. A main function never lands on a
-/// device that has one (EW-INV-002): the moved function is auxiliary or fills a slot. Refused, with the pointer: a
-/// representation that draws not exactly one normal function of a device, or whose device is a strip,
-/// has another function that is drawn or wired, or another representation, or takes part in a device link, which the join would lose
-/// (`/rep`; remove the link first); the representation's own device (`/device`); a
-/// device that has no unplaced function of the FnDef and does not take it by the FnDef's [`JoinClass`] (`/device`,
-/// the reason the class's); a connected CP the function
-/// would no longer have on `device` (`/device`; its part's template draws other CPs). Interactive. Outcome: the
-/// representation.
+/// Which devices take a function: any device but a terminal, a strip or a cable; a bus port only a device with a free
+/// port; a terminal, an interruption point, a graphic or an external reference no device ([`JoinClass`]). Refused,
+/// with the pointer: a representation that draws not exactly one normal function of a device, or whose device is a
+/// strip, or whose function has another representation (without a part), or whose device takes part in a device link,
+/// which the join would lose (`/rep`); the representation's own device (`/device`); a device that takes no further
+/// function (`/device`, "-X1 is a terminal: …"); a connected CP the function would no longer have on `device`
+/// (`/device`). Interactive. Outcome: the representation.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct JoinDevice {
@@ -390,8 +380,26 @@ impl Command for JoinDevice {
         if terminal_or_strip(&source_device) {
             return not_eligible(text!("refusal-join-terminal"));
         }
-        let others = self.check_source_may_go(tx, function, &source_device)?;
+        let others: Vec<Id<Function>> = tx
+            .functions_of_device(source)
+            .into_iter()
+            .filter(|g| *g != function)
+            .collect();
+        let way = {
+            let all: Vec<std::sync::Arc<Function>> = tx
+                .functions_of_device(source)
+                .into_iter()
+                .filter_map(|g| tx.get::<Function>(g))
+                .collect();
+            JoinWay::of(&source_device, &f, all.iter().map(AsRef::as_ref), |d| {
+                tx.get::<LibCopy<FnDef>>(d).map(|c| c.item.clone())
+            })
+        };
+        self.check_source_may_go(tx, function, &source_device, &others, way)?;
         let target = tx.require::<Device>(self.device)?;
+        if way == JoinWay::Whole {
+            return self.join_whole(tx, &source_device, &target, &f, &others);
+        }
         // A slot of the FnDef first, the lowest template entry, then the lowest ID.
         let mut slots: Vec<(u16, Id<Function>)> = tx
             .functions_of_device(self.device)
@@ -408,31 +416,19 @@ impl Command for JoinDevice {
             self.check_takes_fndef(tx, &f, &target)?;
         }
         // The function the representation draws afterwards, as it will be.
-        let transfer_parts = slot.is_none() && !source_device.parts.is_empty();
-        let part_base = u16::try_from(target.parts.len()).unwrap_or(u16::MAX);
         let after = match slot {
             Some(s) => (*tx.require::<Function>(s)?).clone(),
             None => {
                 let mut moved = (*f).clone();
                 moved.device = Some(self.device);
                 moved.role = FnRole::Aux;
-                if transfer_parts {
-                    moved.part_use = Some(part_base.saturating_add(f.part_use.unwrap_or(0)));
-                } else {
-                    moved.template_entry = None;
-                    moved.part_use = None;
-                }
+                moved.template_entry = None;
+                moved.added = None;
                 moved
             }
         };
-        let target_after = if transfer_parts {
-            let mut t = (*target).clone();
-            t.parts.extend(source_device.parts.iter().cloned());
-            t
-        } else {
-            (*target).clone()
-        };
-        let fn_cps = self.check_attached_cps_stay(tx, &f, &source_device, &after, &target_after)?;
+        let fn_cps = self.check_attached_cps_stay(tx, &f, &source_device, &after, &target)?;
+        let mut notices = Vec::new();
         match slot {
             Some(slot) => {
                 // The pin map keeps its keys (the symbol CPs): only the function it names changes.
@@ -457,20 +453,7 @@ impl Command for JoinDevice {
             }
             None => {
                 tx.put(after);
-                if transfer_parts {
-                    tx.update::<Device>(self.device, |d| {
-                        d.parts.extend(source_device.parts.iter().cloned());
-                    })?;
-                    for g in &others {
-                        let other = tx.require::<Function>(*g)?;
-                        let shifted = part_base.saturating_add(other.part_use.unwrap_or(0));
-                        tx.update::<Function>(*g, |func| {
-                            func.device = Some(self.device);
-                            func.role = FnRole::Aux;
-                            func.part_use = Some(shifted);
-                        })?;
-                    }
-                }
+                notices.extend(added_part::name_pins(tx, self.device, &[function])?);
             }
         }
         // The emptied source device goes (in the slot case with the old function, which nothing names now); the
@@ -480,49 +463,56 @@ impl Command for JoinDevice {
             &source_device,
             &target,
             &f,
-            !others.is_empty() && !transfer_parts,
+            !others.is_empty(),
             slot.is_some(),
-            transfer_parts,
+            false,
         );
+        outcome.notices.extend(notices);
         tx.delete((Kind::Device, source.cast()))?;
         Ok(outcome)
     }
 }
 
 impl JoinDevice {
-    /// The source device may go with the join: its other functions (of its part) are neither drawn nor wired, the
-    /// representation is the function's only one, the device takes part in no device link, and it is not the target.
-    /// The device's other functions, which go with it and its part use.
+    /// The source device may go with the join: it takes part in no device link and is not the target. Unless it joins
+    /// whole, the representation is its function's only one and the device's other functions are neither drawn nor
+    /// wired (they go with it); a device that joins whole takes them along.
     fn check_source_may_go(
         &self,
         tx: &TxBuilder<'_>,
         function: Id<Function>,
         source_device: &Device,
-    ) -> Result<Vec<Id<Function>>, CmdError> {
+        others: &[Id<Function>],
+        way: JoinWay,
+    ) -> Result<(), CmdError> {
         let source = source_device.id;
-        let others: Vec<Id<Function>> = tx
-            .functions_of_device(source)
-            .into_iter()
-            .filter(|g| *g != function)
-            .collect();
-        for g in &others {
-            let other = tx.require::<Function>(*g)?;
-            let attached = !tx.reps_of_function(*g).is_empty()
-                || !tx.connections_of_function(*g).is_empty()
-                || crate::commands::common::function_cp_indices(tx, &other, source_device)
-                    .iter()
-                    .any(|i| {
-                        let at = EndpointKey::Cp(*g, *i);
-                        !tx.potential_defs_at(at).is_empty()
-                            || !tx.bonds_at(at).is_empty()
-                            || !tx.channels_at_cp(*g, *i).is_empty()
-                    });
-            if attached {
-                return not_eligible(text!("refusal-join-other-function"));
+        if way != JoinWay::Whole {
+            for g in others {
+                let other = tx.require::<Function>(*g)?;
+                let attached = !tx.reps_of_function(*g).is_empty()
+                    || !tx.connections_of_function(*g).is_empty()
+                    || crate::commands::common::function_cp_indices(tx, &other, source_device)
+                        .iter()
+                        .any(|i| {
+                            let at = EndpointKey::Cp(*g, *i);
+                            !tx.potential_defs_at(at).is_empty()
+                                || !tx.bonds_at(at).is_empty()
+                                || !tx.channels_at_cp(*g, *i).is_empty()
+                        });
+                if attached && way == JoinWay::Spare {
+                    return Err(CmdError::invalid_params(
+                        Self::NAME,
+                        "/rep",
+                        text!("refusal-join-spare-other", crate::words::device(tx, source)),
+                    ));
+                }
+                if attached {
+                    return not_eligible(text!("refusal-join-other-function"));
+                }
             }
-        }
-        if tx.reps_of_function(function) != [self.rep] {
-            return not_eligible(text!("refusal-join-other-rep"));
+            if tx.reps_of_function(function) != [self.rep] {
+                return not_eligible(text!("refusal-join-other-rep"));
+            }
         }
         // The join removes the source device, and its device links with it (they cascade): refused, not lost.
         if let Some(link) = tx
@@ -545,40 +535,134 @@ impl JoinDevice {
                 text!("refusal-join-same-device", crate::words::device(tx, source)),
             ));
         }
-        Ok(others)
+        Ok(())
     }
 
-    /// Where the target has no slot of the FnDef, it takes the function by the FnDef's [`JoinClass`] (a FnDef the
-    /// project does not hold is of no class that joins).
+    /// `target` takes a further function of `f`'s FnDef ([`takes_no_function`], [`JoinClass`]): any device but a
+    /// terminal, a strip or a cable; a bus port a device with a free port; a terminal, an interruption point, a graphic
+    /// or an external reference none (a FnDef the project does not hold is of that class).
     fn check_takes_fndef(&self, tx: &TxBuilder<'_>, f: &Function, target: &Device) -> Result<(), CmdError> {
+        if let Some(why) = takes_no_function_text(tx, target) {
+            return Err(CmdError::invalid_params(Self::NAME, "/device", why));
+        }
         let class = tx
             .get::<LibCopy<FnDef>>(f.def)
             .map_or(JoinClass::None, |d| JoinClass::of(&d.item));
-        if !class.takes(tx, f.def, target) {
-            let refusal = if class == JoinClass::Own && is_pure_contact(tx, target.id) {
-                text!("refusal-join-target-pure-contact")
-            } else {
-                class.refusal()
-            };
-            let fndef_words = tx.get::<LibCopy<FnDef>>(f.def).map_or_else(
-                || ew_derive::text::record(ew_schema::Kind::Fndef),
-                |d| {
-                    let key = d.item.meta.key.as_ref().map(ToString::to_string);
-                    crate::words::copy(tx, ew_schema::Kind::Fndef, key, &d.version)
-                },
-            );
-            return Err(CmdError::invalid_params(
-                Self::NAME,
-                "/device",
-                text!(
-                    "refusal-join-no-function",
-                    crate::words::device(tx, self.device),
-                    fndef_words,
-                    refusal
-                ),
+        let refusal = match class {
+            JoinClass::Contact | JoinClass::Own => return Ok(()),
+            JoinClass::BusPort if has_free_bus_port(tx, target) => return Ok(()),
+            JoinClass::BusPort => text!("refusal-join-no-free-port"),
+            JoinClass::None => text!("refusal-join-no-device-function"),
+        };
+        let fndef_words = tx.get::<LibCopy<FnDef>>(f.def).map_or_else(
+            || ew_derive::text::record(ew_schema::Kind::Fndef),
+            |d| {
+                let key = d.item.meta.key.as_ref().map(ToString::to_string);
+                crate::words::copy(tx, ew_schema::Kind::Fndef, key, &d.version)
+            },
+        );
+        Err(CmdError::invalid_params(
+            Self::NAME,
+            "/device",
+            text!(
+                "refusal-join-no-function",
+                crate::words::device(tx, self.device),
+                fndef_words,
+                refusal
+            ),
+        ))
+    }
+
+    /// The join of a source device that joins whole ([`JoinWay::Whole`]): each of its part uses becomes an added part
+    /// of the target with a new number, its functions move with the use they follow (a function that follows none,
+    /// with the device's own part), its placements and accessory choices with it; the source goes.
+    fn join_whole(
+        &self,
+        tx: &mut TxBuilder<'_>,
+        source_device: &Device,
+        target: &Device,
+        f: &Function,
+        others: &[Id<Function>],
+    ) -> Result<Outcome, CmdError> {
+        self.check_takes_fndef(tx, f, target)?;
+        // The numbers the source's uses take on the target, in their order.
+        let mut target_after = target.clone();
+        let mut numbers: Vec<u16> = Vec::new();
+        for u in &source_device.parts {
+            let n = added_part::free_number(&target_after);
+            target_after.parts.push(ew_schema::PartUse {
+                added: Some(n),
+                ..u.clone()
+            });
+            numbers.push(n);
+        }
+        let own = source_device
+            .parts
+            .iter()
+            .position(|u| u.added.is_none())
+            .unwrap_or(0);
+        let copies: Vec<(usize, Option<u16>, std::sync::Arc<LibCopy<Part>>)> = (source_device.parts.iter())
+            .enumerate()
+            .filter_map(|(i, u)| tx.get::<LibCopy<Part>>(u.part.copy).map(|c| (i, u.added, c)))
+            .collect();
+        let mut groups: std::collections::BTreeMap<u16, Vec<Id<Function>>> =
+            std::collections::BTreeMap::new();
+        for g in std::iter::once(f.id).chain(others.iter().copied()) {
+            let func = tx.require::<Function>(g)?;
+            let follows = ew_schema::template_entry_of_function(
+                copies.iter().map(|(i, a, c)| (*i, *a, &c.item)),
+                func.added,
+                func.template_entry,
+                |t| entry_def(t) == func.def,
+            )
+            .map_or(own, |(i, _, _)| i);
+            groups.entry(numbers[follows]).or_default().push(g);
+        }
+        let mut after = f.clone();
+        after.device = Some(self.device);
+        after.role = FnRole::Aux;
+        after.added = groups.iter().find(|(_, v)| v.contains(&f.id)).map(|(n, _)| *n);
+        self.check_attached_cps_stay(tx, f, source_device, &after, &target_after)?;
+        let parts = target_after.parts.clone();
+        let mut choices = target.accessory_choices.clone();
+        for c in &source_device.accessory_choices {
+            if !choices.iter().any(|x| x.of == c.of) {
+                choices.push(c.clone());
+            }
+        }
+        tx.update::<Device>(self.device, |d| {
+            d.parts = parts;
+            d.accessory_choices = choices;
+        })?;
+        for (n, functions) in &groups {
+            added_part::adopt(tx, self.device, functions, Some(*n))?;
+        }
+        // The source's placements realise its parts on the target now; one of its own part says so.
+        let own_part = source_device.own_part().map(|u| u.part.clone());
+        for p in tx.placements_of_device(source_device.id) {
+            tx.update::<ew_schema::Placement>(p, |pl| {
+                pl.device = self.device;
+                if pl.part.is_none() {
+                    pl.part = own_part.clone();
+                }
+            })?;
+        }
+        let mut outcome = Outcome::primary((Kind::Representation, self.rep.cast()));
+        outcome.notices = dropped_notices(source_device, target, f, false, false, true);
+        for u in &source_device.parts {
+            outcome.notices.push(text!(
+                "notice-part-added",
+                crate::words::part(tx, u.part.copy),
+                crate::words::device(tx, self.device)
             ));
         }
-        Ok(())
+        for functions in groups.values() {
+            outcome
+                .notices
+                .extend(added_part::name_pins(tx, self.device, functions)?);
+        }
+        tx.delete((Kind::Device, source_device.id.cast()))?;
+        Ok(outcome)
     }
 
     /// Every attached CP of the function must exist on the function as it will be (the same FnDef, so the indices
@@ -700,28 +784,5 @@ mod tests {
         ] {
             assert_eq!(class("terminal", category), JoinClass::None, "{category}");
         }
-    }
-
-    #[test]
-    fn fndef_takes_auxiliary_matches_parent_families_and_excludes_lamps_and_terminals() {
-        let takes = |kind: &str, category: &str| {
-            let def: ew_schema::FnDef = serde_json::from_value(serde_json::json!({
-                "category": [category, "x", "y"],
-                "contact_kind": kind,
-            }))
-            .expect("a FnDef");
-            super::fndef_takes_auxiliary(&def)
-        };
-        assert!(takes("coil", "Contactor"));
-        assert!(takes("pole", "CircuitBreaker"));
-        assert!(takes("pole", "Switch"));
-        assert!(takes("black_box", "PowerSupply"));
-        assert!(takes("plc_io", "Plc"));
-        assert!(!takes("pole", "Lighting"));
-        assert!(!takes("no", "Contactor"));
-        assert!(!takes("nc", "Contactor"));
-        assert!(!takes("co", "Contactor"));
-        assert!(!takes("terminal", "Terminal"));
-        assert!(!takes("coil", "Graphic"));
     }
 }
