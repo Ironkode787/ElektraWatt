@@ -1365,8 +1365,11 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
         {
             *text = strings::format_count(crate::count_key!("props-items"), items.len());
         }
+        // Only where no pass before worded the row (the Frames row's "Default: …"): its text is still `ew-api`'s.
         (FieldType::Json, RowValue::One { json, text })
-            if project && (json.is_object() || json.is_array()) =>
+            if project
+                && (json.is_object() || json.is_array())
+                && *text == ew_api::output::format_field_value(&FieldType::Json, json) =>
         {
             *text = json_words(json);
         }
