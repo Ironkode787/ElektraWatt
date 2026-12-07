@@ -10,8 +10,9 @@
 //!
 //! **Before placing.** J (`place.join`) opens the chooser list of doc 16a §6.22 while the armed symbol's FnDef
 //! can be an auxiliary function: "New device" first, then [`ew_api::Session::join_candidates`]' rows (the slots,
-//! "slot 13-14", then the devices that take auxiliary functions). Enter (`chooser.choose`) arms the row's target, the
-//! ghost label reads `join -K1`; "New device" restores the target before the join.
+//! "slot 13-14", then every other device but a terminal, a strip or a cable). Enter (`chooser.choose`) arms the row's
+//! target, the ghost label reads `join -K1`; "New device" restores the target before the join. A part's entry armed
+//! onto a device without a free function of it adds the part to that device (`from_part` with `device`).
 //!
 //! **After placing (D3).** J (and Join device… in the page's right-click menu) with the Select tool and one placed
 //! symbol selected opens the chooser of the devices it can join, its own left out; Enter is `rep.join_device`.
@@ -151,7 +152,7 @@ impl ShellModel {
 
     /// `place.pick device=<tag>`: the join target on the device for symbol row `i`. A device with no unplaced
     /// function of the symbol's FnDef takes it as a new auxiliary function: a contact, or a symbol of another kind that
-    /// draws the device once more, which a terminal or a strip never takes.
+    /// draws the device once more, which a terminal, a strip or a cable never takes.
     pub(super) fn pick_join_device(
         &mut self,
         cat: &PlaceCatalogue,
@@ -179,7 +180,9 @@ impl ShellModel {
             .parse()
             .ok()
             .and_then(|d| q.devices().get(d))
-            .is_some_and(|d| d.aspects.terminal.is_some() || d.aspects.strip.is_some());
+            .is_some_and(|d| {
+                d.aspects.terminal.is_some() || d.aspects.strip.is_some() || d.aspects.cable.is_some()
+            });
         if slots.is_empty() && terminal {
             return Err(Outcome::refused(key!("reason-join-terminal")));
         }

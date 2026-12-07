@@ -281,6 +281,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | File | Size | What it holds |
 |---|---|---|
 | `src/command.rs` |  | The `Command` layer of ADR-0008 (ARCH §5.1): typed commands and their object-safe companion. |
+| `src/commands/added_part.rs` |  | Added parts of a device (doc 07 §5.11): the one primitive that `part.assign` mode `append` (Add part…), `rep.join_device` of a device that joins whole and `device.place` `from_part` with a `device` share, so that every entry reaches the same device and functions. |
 | `src/commands/assembly.rs` | large | The device tree of assemblies and valve terminals (doc 03 §7, doc 10 §3.7, doc 11 §3.2, §4.3): `assembly.attach` (`AttachChildren`), `valve.add` (`AddValve`) and `device.link` (`LinkDevices`). |
 | `src/commands/assets.rs` |  | `project.assets.purge` (`PurgeAssets`): the explicit, previewed clean-up of asset files that nothing names (doc 05 §13.3). |
 | `src/commands/assign.rs` |  | `part.assign` (`AssignPart`, FR-PRT-023): the one part assignment command. |

@@ -25,7 +25,7 @@ reason-no-picker = The picker is not open
 
 reason-no-chooser = No chooser is open
 reason-join-not-auxiliary = This symbol joins no existing device: a terminal goes into a strip, an interruption point and a graphic belong to no device
-reason-join-terminal = A terminal or a strip takes no further function: place the symbol as a device of its own
+reason-join-terminal = A terminal, a strip or a cable takes no further function: place the symbol as a device of its own
 reason-port-drawn = This port is drawn on this page already, or its device's part has no such interface
 reason-port-bus-page = A port is drawn on a bus-topology page, as a box with its sockets: open one, or make one with New page… and the type Bus topology
 reason-join-select = Select one placed symbol to join it to another device, or press J while placing a contact

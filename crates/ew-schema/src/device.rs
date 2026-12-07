@@ -675,7 +675,8 @@ pub struct Function {
     pub source_ref: Option<SourceRef>,
     /// The 0-based index of the part `function_template` entry this function was created from, stored at
     /// creation because the function's ID is minted and cannot name it. The CP derivation reads the entry at this
-    /// index of the first part use of the device whose template has one naming the function's FnDef copy; absent (a
+    /// index of the part use the function follows (its added part, else the first of the device's own part uses whose
+    /// template has one naming the function's FnDef copy); absent (a
     /// function not made from a template, or a file written before the member), or an index that names no such entry,
     /// it takes the first entry naming the FnDef copy. Appended, since 0.1: an optional member without cascade
     /// semantics, additive within format 0.1 (ADR-0011 amendment 1, doc 05 §10.3 rule 1).
@@ -686,10 +687,9 @@ pub struct Function {
     /// unreleased format under ADR-0011 amendment 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus_port: Option<crate::BusPort>,
-    /// The added part of the device this function belongs to: the `PartUse.added` number of that part use (doc 07
-    /// §5.11). Absent for a function of the device's own parts, which follows them by the template search of
-    /// [`template_entry_of_function`](crate::template_entry_of_function). Appended, since 0.1: an optional member
-    /// without cascade semantics (ADR-0011).
+    /// The added part of the device this function belongs to: the `PartUse.added` number of that part use, whose
+    /// template entries the function follows alone (doc 07 §5.11). Absent for a function of the device's own parts.
+    /// Appended, since 0.1: an optional member without cascade semantics (ADR-0011).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub added: Option<u16>,
     /// Unknown members and plugin keys.

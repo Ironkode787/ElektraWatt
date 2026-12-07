@@ -6,18 +6,27 @@
 //! `parts`, a Save that forks the part), or the copy it uses changed to draw otherwise (`library.update`, Save of a
 //! part in Parts, `part.edit_copy`).
 //!
-//! - **Trigger.** (a) A device of the transaction whose `parts` differ from the base snapshot where one part copy left
-//!   and one joined (a replacement, as `part_placements` reads it); (b) a part copy of the transaction whose function
-//!   template differs from the base snapshot, for each device that uses it. In both the new part has a function
-//!   template, and the device has no valve part (N-FL-1 `valve_functions` makes a valve's functions follow its part).
+//! - **Trigger.** (a) A device of the transaction whose `parts` differ from the base snapshot where, within one group of
+//!   part uses (the device's own, or one added part by its number, `PartUse.added`), one part copy left and one joined
+//!   (a replacement, as `part_placements` reads it); (b) a part copy of the transaction whose function template differs
+//!   from the base snapshot, for each device that uses it. In both the new part has a function template, and the device
+//!   has no valve part (N-FL-1 `valve_functions` makes a valve's functions follow its part).
 //! - **Which functions.** Each normal function of the device that followed an entry of the old part in the base
-//!   snapshot (`template_entry_of`) and that no part use of the device follows now: the main function follows the new
-//!   part's main entry, another one the entry at its own index where that entry is no main entry. A function the new
-//!   part has no such entry for, or whose entry is a black box, stays as it is.
-//! - **Effect.** The function takes the entry's FnDef and index (`def`, `template_entry`). Its CPs are matched by their
-//!   designation (ASCII case-insensitive) with the CPs the entry gives it (`TemplateFn::function_cps`), and what is
+//!   snapshot (`ew_schema::template_entry_of_function`) and that no part use of the device follows now; a replacement
+//!   takes only the functions of its own group (a replaced own part never touches an added part's functions, a replaced
+//!   added part never the main function). The main function follows the new part's main entry, another own one the
+//!   entry at its own index where that entry is no main entry, a function of an added part the entry at its own index
+//!   whatever its main flag ([`entry_for`]). A function the new part has no such entry for, or whose entry is a black
+//!   box, stays as it is.
+//! - **Effect.** The function takes the entry's FnDef and index (`def`, `template_entry`). Its CPs are matched by the
+//!   name its part gives each (ASCII case-insensitive; a rename on the device belongs to the pin,
+//!   `ew_derive::base_cp_designation`) with the CPs the entry gives it (`TemplateFn::function_cps`), and what is
 //!   attached at a CP (connections, potential definitions, bonds, channel bindings) follows it to its new index
-//!   (`apply_remap`); its CP overrides follow too, those of a CP the new part lacks go. Each representation of the
+//!   (`apply_remap`); its CP overrides follow too, those of a CP the new part lacks go, a rename among them with a
+//!   notice.
+//! - **An added part that leaves** the device (its number gone from `parts`, by `fields.set`, `part.assign`
+//!   `replace_all` or Remove part) takes its functions along where none is drawn or wired; one that is, refuses the step
+//!   in words. Each representation of the
 //!   function takes the entry's own symbol where it names one the project holds, else the held symbol that draws the
 //!   FnDef with the representation's type on its page's grid (the first by key, then by ID), variant 0, no pin map,
 //!   and the text overrides of the slots the new symbol still has; the wires at a CP the new drawing moves follow it
