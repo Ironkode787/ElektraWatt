@@ -131,6 +131,7 @@ fn delete_cable_with_own_part_and_undo_passes_integrity_check() {
     let own_use = PartUse {
         part: PartRef::new(own_part_id),
         qty: Dec3::ONE,
+        added: None,
         extra: Default::default(),
     };
     let created_res = e
@@ -192,6 +193,7 @@ fn delete_cable_on_layout_page_with_gland_and_duct_route_and_undo_passes_integri
     cab_dev.parts = vec![PartUse {
         part: PartRef::new(cable_part_id),
         qty: Dec3::ONE,
+        added: None,
         extra: Default::default(),
     }];
     cab_dev.aspects = DeviceAspects {
