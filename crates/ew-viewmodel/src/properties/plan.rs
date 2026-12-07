@@ -955,8 +955,10 @@ fn generic_tier(c: Category) -> Tier {
     }
 }
 
-/// Where every row of `sheet` stands in `face`, in sheet order.
+/// Where every row of `sheet` stands in `face`, in sheet order; a row whose topic the face does not have in `sheet`
+/// stands under More.
 fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
+    let defs = topics(sheet, face);
     let mut out = Vec::new();
     for section in &sheet.sections {
         let skey = section.key();
@@ -985,21 +987,27 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                 None if face.id == GENERIC.id => generic_tier(row.category),
                 None => Tier::More,
             };
+            let generic = face.id == GENERIC.id;
+            let more = if generic {
+                format!("{}/{skey}.{MORE}", face.id)
+            } else {
+                format!("{}/{MORE}", face.id)
+            };
             let place = match (tier, &section.port) {
-                (Tier::Key, _) if face.id == GENERIC.id => Place::Key,
+                // The generic face: per section, a bus symbol's port sections too.
+                (Tier::Key, _) if generic => Place::Key,
+                (Tier::Topic(id), _) if generic => Place::Topic(format!("{}/{skey}.{id}", face.id)),
                 // A bus symbol's port sections: each its own topic, its Key and topic rows in it.
                 (Tier::Key | Tier::Topic(_), Some(port)) => {
                     Place::Topic(format!("{}/network_port@{port}", face.id))
                 }
                 (Tier::Key, None) => Place::Key,
-                (Tier::Topic(id), _) if face.id == GENERIC.id => {
-                    Place::Topic(format!("{}/{skey}.{id}", face.id))
-                }
                 (Tier::Topic(id), None) => Place::Topic(format!("{}/{id}", face.id)),
-                (Tier::More, _) if face.id == GENERIC.id => {
-                    Place::Topic(format!("{}/{skey}.{MORE}", face.id))
-                }
-                (Tier::More, _) => Place::Topic(format!("{}/{MORE}", face.id)),
+                (Tier::More, _) => Place::Topic(more.clone()),
+            };
+            let place = match place {
+                Place::Topic(k) if !defs.iter().any(|d| d.key == k) => Place::Topic(more),
+                p => p,
             };
             out.push(Placed {
                 row: vis,

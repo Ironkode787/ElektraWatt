@@ -354,6 +354,34 @@ fn a_row_no_line_names_stands_under_more() {
     s.shutdown();
 }
 
+/// A line whose topic its face does not have puts its rows under More, never out of the sheet.
+#[test]
+fn a_row_of_a_topic_its_face_lacks_stands_under_more() {
+    use ew_viewmodel::properties::plan::{Face, Line, PAGE, Tier};
+    static LINES: [Line; 1] = [Line {
+        at: At::Row("page/title"),
+        tier: Tier::Topic("nowhere"),
+        summary: false,
+        first_phrase: false,
+        empty: None,
+        unless: None,
+    }];
+    let face = Face {
+        lines: &LINES,
+        ..PAGE
+    };
+    let tmp = Tmp::new("plan-no-topic");
+    let mut s = tmp.sample_shell("101");
+    let sheet = s.properties().sheet().expect("page 101's sheet");
+    let more: BTreeSet<String> = ["page/more".to_owned()].into();
+    let in_more = lay_out(sheet, &face, &more, false, "").into_iter().any(|b| {
+        matches!(b, Block::Rows { rows, topic: Some(t), .. }
+            if t == "page/more" && rows.iter().any(|v| v.row.key == "page/title"))
+    });
+    assert!(in_more, "the title under More");
+    s.shutdown();
+}
+
 /// A part of one's own with a technical value of a key no starter part has: the device's row of it, named by its key's
 /// words, stands under Technical data, and the closed topic's line shows its value.
 #[test]
