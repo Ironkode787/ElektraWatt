@@ -938,6 +938,20 @@ impl StructureAssignment {
         }
     }
 
+    /// Returns a mutable reference to the slot option for `aspect`, or `None` for `Aspect::Product`.
+    pub fn slot_mut(&mut self, aspect: Aspect) -> Option<&mut Option<Slot>> {
+        match aspect {
+            Aspect::FunctionalAssignment => Some(&mut self.functional_assignment),
+            Aspect::Function => Some(&mut self.function),
+            Aspect::InstallationSite => Some(&mut self.installation_site),
+            Aspect::Location => Some(&mut self.location),
+            Aspect::DocumentKind => Some(&mut self.document_kind),
+            Aspect::UserDefined => Some(&mut self.user_defined),
+            Aspect::Type => Some(&mut self.type_),
+            Aspect::Product => None,
+        }
+    }
+
     /// The seven slots with their aspects and JSON field names, in canonical aspect order.
     pub fn slots(&self) -> [(Aspect, &'static str, Option<&Slot>); 7] {
         [
