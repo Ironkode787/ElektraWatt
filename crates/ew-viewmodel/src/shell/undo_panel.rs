@@ -51,9 +51,6 @@ fn entry_param(p: &Map<String, Value>) -> Result<Option<usize>, Outcome> {
     }
 }
 
-/// How many pages the toast of an Undo or a Redo names before "and <n> more".
-const STEP_PAGES_LISTED: usize = 5;
-
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
@@ -331,8 +328,8 @@ impl ShellModel {
         }
     }
 
-    /// After an Undo or a Redo of history entry `index`: what it took back or did again and where (the first
-    /// [`STEP_PAGES_LISTED`] pages, then how many more), in a toast
+    /// After an Undo or a Redo of history entry `index`: what it took back or did again and where
+    /// ([`HistoryPane::pages_words`]), in a toast
     /// ("Undone: Draw wire on 101"), with Go to page when no page it changed is the one on show (an Undo with a
     /// box on the pointer took back a step on another page, and nothing said so). `drew` are the pages it touched
     /// before it was stepped (an Undo takes away what it drew there); the pages it touches after it join them. The
@@ -346,17 +343,13 @@ impl ShellModel {
         let Some(row) = view.rows.get(index) else { return };
         let title = HistoryPane::label_words(row);
         let pages = self.step_pages(index, drew);
-        let listed = match pages.get(STEP_PAGES_LISTED..) {
-            Some(rest) if !rest.is_empty() => crate::strings::format(
-                key!("history-pages-more"),
-                &[&pages[..STEP_PAGES_LISTED].join(", "), &rest.len().to_string()],
-            ),
-            _ => pages.join(", "),
-        };
         let what = if pages.is_empty() {
             title
         } else {
-            crate::strings::format(key!("history-changed-on"), &[&title, &listed])
+            crate::strings::format(
+                key!("history-changed-on"),
+                &[&title, &HistoryPane::pages_words(&pages)],
+            )
         };
         let words = if redo {
             key!("history-redone")

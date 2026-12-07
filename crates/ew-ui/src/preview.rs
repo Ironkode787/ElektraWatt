@@ -6,9 +6,11 @@
 //! **The tab** shows the open card: a header row with "Preview: `<command>`", "as of rev `<r>`" and the Stale or Failed
 //! status badge at the left and Apply (Primary) and Cancel at the right, so the actions stay visible above long lists;
 //! the summary line under it (records, tags, cross-reference texts, pages; an import's created and skipped counts);
-//! then the lists **Entities, Tags, Xrefs, Pages** as collapsible sections with a chevron and a count badge, each
-//! virtualised and at most `size.preview_list` rows high before it scrolls: the one that carries the change first and
-//! open (Tags for a renumber, Entities otherwise), then the others closed, Xrefs and Pages last. List rows are
+//! then the lists **Changes (the records), Tags, Xrefs, Pages** as collapsible sections with a chevron and a count
+//! badge, each virtualised and at most `size.preview_list` rows high before it scrolls: the one that carries the change
+//! first and open (Tags for a renumber, Changes otherwise), then the others closed, Xrefs and Pages last. A command's
+//! notices come first as Details, without a badge; a notice that names a list shows the items its row has room for,
+//! whole, and how many more, and the whole list when it is clicked. List rows are
 //! `size.row` in `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column, the
 //! kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
 //! cross-reference row "old → new" with the arrow in tertiary, a cross-reference with its folio first. Without a card
@@ -22,6 +24,7 @@
 use egui::text::LayoutJob;
 use egui::{Align, Layout, RichText, Ui};
 use ew_viewmodel::key;
+use ew_viewmodel::preview::PreviewNotice;
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
@@ -44,12 +47,6 @@ fn row_text(row: &Row) -> String {
 /// `size.preview_list` rows on show, then it scrolls. Returns the height its rows would take while it is closed (0
 /// while open).
 fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
-    list_under(ui, title, rows, &[], open)
-}
-
-/// [`list`] with the rows `under` marks indented under the row before them, which heads them (an updated part's
-/// changes under its name).
-fn list_under(ui: &mut Ui, title: &str, rows: &[Row], under: &[bool], open: bool) -> f32 {
     if rows.is_empty() {
         return 0.0;
     }
@@ -65,7 +62,7 @@ fn list_under(ui: &mut Ui, title: &str, rows: &[Row], under: &[bool], open: bool
         .auto_shrink([false, true])
         .show_rows(ui, row, rows.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (i, r) in rows.iter().enumerate().take(range.end).skip(range.start) {
+            for r in rows.iter().take(range.end).skip(range.start) {
                 let width = ui.available_width();
                 // Left-aligned in the row (`add_sized` centred them).
                 ui.allocate_ui_with_layout(
@@ -73,25 +70,111 @@ fn list_under(ui: &mut Ui, title: &str, rows: &[Row], under: &[bool], open: bool
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.add_space(t.space_4);
-                        if under.get(i).copied().unwrap_or(false) {
-                            ui.add_space(t.space_5);
-                        }
-                        let mut job = LayoutJob::default();
-                        for (s, c) in r {
-                            job.append(
-                                s,
-                                0.0,
-                                egui::TextFormat::simple(theme::font(&t.type_small), c.color32()),
-                            );
-                        }
                         let text = row_text(r);
-                        let response = ui.add(egui::Label::new(job).truncate());
+                        let response = ui.add(egui::Label::new(job_of(&t, r)).truncate());
                         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
                     },
                 );
             }
         });
     0.0
+}
+
+/// A row's segments in `type.small`, each in its colour.
+fn job_of(t: &Tokens, r: &Row) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for (s, c) in r {
+        job.append(s, 0.0, egui::TextFormat::simple(theme::font(&t.type_small), c.color32()));
+    }
+    job
+}
+
+/// The command's notices in a section titled `title`, open at first and without a count badge (its rows say different
+/// things), one row each: a change with its arrow, a notice under the one before it indented. A notice that names a
+/// list shows as many of its items as its row has room for, each whole, and how many more ("Devices moved: -101F1,
+/// -101F2 and 52 more"); a click on it shows the whole list, wrapped, and a second click shortens it again. Returns the
+/// height its rows would take while it is closed (0 while open).
+fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
+    if notices.is_empty() {
+        return 0.0;
+    }
+    let t = components::tokens(ui);
+    let id = ui.scope_id().with(("preview-list", title));
+    if !components::section_header(ui, id, title, None, true) {
+        return t.size_row * notices.len() as f32;
+    }
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for (i, n) in notices.iter().enumerate() {
+        let width = ui.available_width();
+        ui.allocate_ui_with_layout(egui::vec2(width, t.size_row), Layout::left_to_right(Align::Center), |ui| {
+            ui.set_min_height(t.size_row);
+            ui.add_space(t.space_4 + if n.under { t.space_5 } else { 0.0 });
+            let row: Row = match &n.change {
+                Some((a, b)) => vec![
+                    (a.clone(), t.text_secondary),
+                    (" → ".to_owned(), t.text_tertiary),
+                    (b.clone(), t.text_primary),
+                ],
+                None if n.items.is_empty() => vec![(n.words.clone(), t.text_primary)],
+                None => {
+                    list_notice(ui, &t, id.with(("open", i)), n);
+                    return;
+                }
+            };
+            let text = row_text(&row);
+            let response = ui.add(egui::Label::new(job_of(&t, &row)).truncate());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+        });
+    }
+    0.0
+}
+
+/// A notice that names a list (see [`notices`]): a button named by the words it shows, with its expanded state, whose
+/// open state `id` keeps.
+fn list_notice(ui: &mut Ui, t: &Tokens, id: egui::Id, n: &PreviewNotice) {
+    let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let font = theme::font(&t.type_small);
+    let words = |shown: usize| {
+        strings::format(
+            key!("preview-notice-list"),
+            &[&n.words, &ew_viewmodel::preview::shortened(&n.items, shown)],
+        )
+    };
+    let text = if open {
+        n.text()
+    } else {
+        // The most items that fit, at least one: the width grows with the items named (the count of the rest loses a
+        // digit at most), so the search halves.
+        let room = ui.available_width();
+        let fits = |shown: usize| {
+            ui.fonts_mut(|f| f.layout_no_wrap(words(shown), font.clone(), theme::NONE).size().x) <= room
+        };
+        let all = n.items.len();
+        if fits(all) {
+            words(all)
+        } else {
+            let (mut lo, mut hi) = (1, all - 1);
+            while lo < hi {
+                let mid = (lo + hi).div_ceil(2);
+                if fits(mid) {
+                    lo = mid;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            words(lo)
+        }
+    };
+    let response = ui.add(
+        egui::Label::new(RichText::new(&text).font(font).color(t.text_primary.color32()))
+            .wrap()
+            .sense(egui::Sense::click()),
+    );
+    if response.clicked() {
+        ui.data_mut(|d| d.insert_temp(id, !open));
+    }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
+    ui.ctx().accesskit_node_builder(response.id, |b| b.set_expanded(open));
 }
 
 /// The rows of the five lists: entities, tags, cross-reference texts, wire numbers, pages.
@@ -920,20 +1003,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             entities
         };
         // The command's notices (a re-address's old and new addresses), first and open where it gives any.
-        let notices: Vec<Vec<(String, Rgba)>> = shell
-            .preview_pane()
-            .notices()
-            .iter()
-            .map(|n| match &n.change {
-                Some((a, b)) => vec![
-                    (a.clone(), t.text_secondary),
-                    (" → ".to_owned(), t.text_tertiary),
-                    (b.clone(), t.text_primary),
-                ],
-                None => vec![(n.words.clone(), t.text_primary)],
-            })
-            .collect();
-        let under: Vec<bool> = shell.preview_pane().notices().iter().map(|n| n.under).collect();
+        let said = shell.preview_pane().notices();
         let shown = egui::ScrollArea::vertical()
             .id_salt("preview-lists")
             .auto_shrink([false, false])
@@ -972,8 +1042,8 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 if wires_first {
                     closed += list(ui, strings::text(key!("preview-wires")), &wires, true);
                 }
-                if !notices.is_empty() {
-                    closed += list_under(ui, strings::text(key!("preview-notices")), &notices, &under, true);
+                if !said.is_empty() {
+                    closed += notices(ui, strings::text(key!("preview-notices")), said);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
                 } else if renumber {

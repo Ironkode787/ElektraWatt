@@ -376,10 +376,12 @@ preview-move-layout-lead = { $p0 ->
         [one] Verplaatst layout { $p1 } en 1 apparaat naar { $p2 }
        *[other] Verplaatst layout { $p1 } en { $p0 } apparaten naar { $p2 }
     }
-preview-move-layout-sections = Secties: { $p0 }
-preview-move-layout-pages = Pagina's: { $p0 }
-preview-move-layout-boxes = Structuurkaders: { $p0 }
-preview-move-layout-devices = Apparaten: { $p0 }
+preview-move-layout-sections = Verplaatste secties
+preview-move-layout-pages = Verplaatste pagina's
+preview-move-layout-boxes = Verplaatste structuurkaders
+preview-move-layout-devices = Verplaatste apparaten
+# A notice of the Preview tab that names a list: {0} what the list holds, {1} the list.
+preview-notice-list = { $p0 }: { $p1 }
 preview-tags-count = { $p0 ->
         [one] 1 kenmerk
        *[other] { $p0 } kenmerken
@@ -397,8 +399,8 @@ preview-pages-count = { $p0 ->
         [one] 1 pagina
        *[other] { $p0 } pagina's
     }
-preview-entities = Entiteiten
-preview-notices = Wijzigingen
+preview-entities = Wijzigingen
+preview-notices = Details
 preview-tags = Kenmerken
 preview-xrefs = Kruisverwijzingen
 preview-wires = Draadnummers

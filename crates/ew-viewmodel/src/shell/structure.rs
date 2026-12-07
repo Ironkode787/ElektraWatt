@@ -760,11 +760,7 @@ fn move_layout_preview_details(
     let relocated = session.preview_relocated_devices(preview);
     let q = session.query();
 
-    let notice = |words: String| crate::preview::PreviewNotice {
-        words,
-        change: None,
-        under: false,
-    };
+    let notice = |label: &str, items: Vec<String>| crate::preview::PreviewNotice::list(label.to_owned(), items);
     let mut rows = Vec::new();
 
     let section_entities: std::collections::BTreeMap<Uuid, &str> = entities
@@ -789,10 +785,7 @@ fn move_layout_preview_details(
         sections.sort_by_key(|(n, _)| *n);
         let list: Vec<String> = sections.into_iter().map(|(_, t)| t).collect();
         if !list.is_empty() {
-            rows.push(notice(strings::format(
-                key!("preview-move-layout-sections"),
-                &[&list.join(", ")],
-            )));
+            rows.push(notice(strings::text(key!("preview-move-layout-sections")), list));
         }
     }
 
@@ -808,10 +801,7 @@ fn move_layout_preview_details(
             .map(|r| r.folio.clone())
             .collect();
         if !folios.is_empty() {
-            rows.push(notice(strings::format(
-                key!("preview-move-layout-pages"),
-                &[&folios.join(", ")],
-            )));
+            rows.push(notice(strings::text(key!("preview-move-layout-pages")), folios));
         }
     }
 
@@ -840,19 +830,14 @@ fn move_layout_preview_details(
             boxes.push(desc);
         }
         if !boxes.is_empty() {
-            rows.push(notice(strings::format(
-                key!("preview-move-layout-boxes"),
-                &[&boxes.join(", ")],
-            )));
+            rows.push(notice(strings::text(key!("preview-move-layout-boxes")), boxes));
         }
     }
 
+    let count = relocated.len();
     if !relocated.is_empty() {
-        rows.push(notice(strings::format(
-            key!("preview-move-layout-devices"),
-            &[&relocated.join(", ")],
-        )));
+        rows.push(notice(strings::text(key!("preview-move-layout-devices")), relocated));
     }
 
-    (relocated.len(), rows)
+    (count, rows)
 }

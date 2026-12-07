@@ -7,9 +7,9 @@
 //!
 //! **Pages.** The pages a commit's change feed names for the step's ops (`HistoryEntry::touched_pages`,
 //! `ew_commands::affected_pages`: a panel layout page for its plate, rails, ducts and placements too), drawn pages
-//! only, in page order, at most 8. **Origin.** `GUI`, `script <base name>` for a replayed command log, `external change`,
-//! `import`, else `Origin::label`. The shell's own annotations (`quick fix <rule>`) are view state and stay in the
-//! shell.
+//! only, in page order, every one (a view shortens the list where it has no room). **Origin.** `GUI`,
+//! `script <base name>` for a replayed command log, `external change`, `import`, else `Origin::label`. The shell's own
+//! annotations (`quick fix <rule>`) are view state and stay in the shell.
 
 use ew_commands::{History, Origin};
 use ew_derive::{PageOrder, PageRef, Q};
@@ -18,9 +18,6 @@ use ew_model::Model;
 use ew_schema::Page;
 
 use crate::Session;
-
-/// The most folios a history row lists.
-const MAX_HISTORY_PAGES: usize = 8;
 
 /// The label of a `layout.apply` step that moves symbols: Arrange and route's (docs/design/06a-drafting.md §7.3). One
 /// that moves none keeps its command's, Route's.
@@ -52,7 +49,7 @@ pub struct HistoryRow {
     pub barrier: bool,
     /// The revision that committed it.
     pub rev: u64,
-    /// The folios of the pages its changes touch, in page order, at most 8.
+    /// The folios of the pages its changes touch, in page order, every one.
     pub pages: Vec<String>,
 }
 
@@ -99,13 +96,12 @@ fn settings_step(params: &serde_json::Value) -> String {
     }
 }
 
-/// The folios of `pages` in page order, at most `MAX_HISTORY_PAGES`.
+/// The folios of `pages` in page order, every one: a view that has no room for all of them shortens the list itself.
 fn folios(q: &Q, pages: &[Id<Page>]) -> Vec<String> {
     q.get::<PageOrder>(())
         .entries
         .iter()
         .filter(|e| matches!(e.page, PageRef::Drawn(p) if pages.contains(&p)))
-        .take(MAX_HISTORY_PAGES)
         .map(|e| e.folio.clone())
         .collect()
 }

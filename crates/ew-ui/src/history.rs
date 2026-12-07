@@ -98,7 +98,7 @@ fn entry_text(row: &HistoryRow, origin: &str) -> String {
         HistoryPane::origin_words(origin)
     );
     if !row.pages.is_empty() {
-        text.push_str(&format!("  {}", row.pages.join(", ")));
+        text.push_str(&format!("  {}", HistoryPane::pages_words(&row.pages)));
     }
     if !row.step {
         text.push_str(&format!("  {}", strings::text(key!("history-not-undoable"))));
@@ -396,7 +396,7 @@ fn entry_row(ui: &mut Ui, t: &Tokens, e: &Entry<'_>) -> EntryOut {
             );
             let mut meta = HistoryPane::origin_words(e.origin);
             if !e.row.pages.is_empty() {
-                meta.push_str(&format!(" · {}", e.row.pages.join(", ")));
+                meta.push_str(&format!(" · {}", HistoryPane::pages_words(&e.row.pages)));
             }
             ui.add(
                 egui::Label::new(crate::components::small_tertiary(t, meta))

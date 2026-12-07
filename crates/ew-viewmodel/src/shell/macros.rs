@@ -840,9 +840,8 @@ impl ShellModel {
         }
         // One list per copy: its name, then each thing that changes in it under the name.
         let notice = |words: String, under: bool| crate::preview::PreviewNotice {
-            words,
-            change: None,
             under,
+            ..crate::preview::PreviewNotice::line(words)
         };
         let mut rows = Vec::new();
         for copy in plan.copies.iter().filter(|c| !c.summary.is_empty()) {

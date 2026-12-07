@@ -24,8 +24,8 @@
 
 use ew_api::output::PreviewEntity;
 
-use crate::key;
 use crate::properties::Card;
+use crate::{key, strings};
 
 /// The most lines each list of the `preview` section prints before its `more` line.
 pub const MAX_LIST: usize = 20;
@@ -175,13 +175,57 @@ pub struct WireChange {
 /// new address, a page's new folio), its words before the change's arrow and after it, which the pane draws apart.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PreviewNotice {
-    /// The words.
+    /// The words; for a notice of a list, what the list holds ("Devices").
     pub words: String,
     /// The words before the arrow and after it.
     pub change: Option<(String, String)>,
     /// Whether it stands under the notice before it, which heads it (an updated part's changes under its name): the pane
     /// indents it.
     pub under: bool,
+    /// The list it names, every item whole ("-101F1", "-101G1", …): the pane shows the items its row has room for and
+    /// how many more, and the whole list when the row is opened.
+    pub items: Vec<String>,
+}
+
+impl PreviewNotice {
+    /// A notice of words alone.
+    pub(crate) fn line(words: String) -> PreviewNotice {
+        PreviewNotice {
+            words,
+            change: None,
+            under: false,
+            items: Vec::new(),
+        }
+    }
+
+    /// A notice that names a list: what the list holds, and its items.
+    pub(crate) fn list(words: String, items: Vec<String>) -> PreviewNotice {
+        PreviewNotice {
+            items,
+            ..PreviewNotice::line(words)
+        }
+    }
+
+    /// The notice in full: its words, and the whole list after them.
+    pub fn text(&self) -> String {
+        if self.items.is_empty() {
+            self.words.clone()
+        } else {
+            strings::format(key!("preview-notice-list"), &[&self.words, &self.items.join(", ")])
+        }
+    }
+}
+
+/// `items` shortened to the first `shown` of them and how many more there are ("101, 102 and 7 more"), the one
+/// way a list too long for its place is cut: whole items, never half of one.
+pub fn shortened(items: &[String], shown: usize) -> String {
+    match items.get(shown..) {
+        Some(rest) if !rest.is_empty() => strings::format(
+            key!("list-and-more"),
+            &[&items[..shown].join(", "), &rest.len().to_string()],
+        ),
+        _ => items.join(", "),
+    }
 }
 
 /// The Preview tab's state: the lists of the card it was made for.
@@ -235,9 +279,9 @@ impl PreviewPane {
         &self.notices
     }
 
-    /// The words of the command's notices, in its order.
+    /// The words of the command's notices in full, in its order.
     pub fn notice_words(&self) -> Vec<String> {
-        self.notices.iter().map(|n| n.words.clone()).collect()
+        self.notices.iter().map(PreviewNotice::text).collect()
     }
 
     /// Forgets the card's lists.

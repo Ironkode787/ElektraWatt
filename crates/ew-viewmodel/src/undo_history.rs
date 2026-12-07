@@ -145,6 +145,12 @@ impl HistoryPane {
         }
     }
 
+    /// The folios of the pages a step changed, for a history row and a step's toast: the first five, then how many
+    /// more ("101, 102, 103, 104, 105 and 4 more"), counted over every page the step changed.
+    pub fn pages_words(pages: &[String]) -> String {
+        crate::preview::shortened(pages, 5)
+    }
+
     /// An origin text ([`HistoryPane::origin_of`]) in words in the UI language: "by hand" for the window's,
     /// "from `<name>`" for a script, a log or a client, "changed on disk", "import", "merge", "quick fix `<rule>`"; any
     /// other text as it is.

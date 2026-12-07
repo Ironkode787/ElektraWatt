@@ -1470,6 +1470,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     );
     let summary = s.preview_summary().expect("preview summary");
     let notices = s.preview_pane().notice_words();
+    let planned_pages = s.preview_pane().pages().len();
     let entities = s.preview_pane().entities();
     assert!(
         entities.iter().any(|e| e.kind == "layout_space")
@@ -1520,9 +1521,9 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     );
     let devices_line = notices
         .iter()
-        .find(|n| n.starts_with("Devices: "))
+        .find(|n| n.starts_with("Devices moved: "))
         .expect("a Devices line");
-    let named: Vec<&str> = devices_line["Devices: ".len()..].split(", ").collect();
+    let named: Vec<&str> = devices_line["Devices moved: ".len()..].split(", ").collect();
     assert_eq!(
         named.len(),
         moved.len(),
@@ -1554,7 +1555,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     }
 
     // One undo step restores the layout space, pages, and devices to the old location, and its toast names the move
-    // and at most a few of its pages, counting the rest.
+    // and at most a few of its pages, counting the rest: as many pages as the preview planned.
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(s.revision(), rev_before.map(|r| r + 2));
     let undo_toast = s.toast().expect("undo toast").text.clone();
@@ -1564,10 +1565,16 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     );
     let folios = undo_toast.split(" on ").nth(1).expect("the pages of the step");
     let (listed, more) = folios.split_once(" and ").unwrap_or((folios, ""));
-    assert!(listed.split(", ").count() <= 5, "a short list: {undo_toast}");
-    if !more.is_empty() {
-        assert!(more.ends_with(" more"), "the rest counted: {undo_toast}");
-    }
+    let listed = listed.split(", ").count();
+    assert!(listed <= 5, "a short list: {undo_toast}");
+    let more: usize = match more.strip_suffix(" more.").or(more.strip_suffix(" more")) {
+        Some(n) => n.parse().expect("the rest counted"),
+        None => {
+            assert!(more.is_empty(), "the rest counted: {undo_toast}");
+            0
+        }
+    };
+    assert_eq!(listed + more, planned_pages, "the pages the preview planned: {undo_toast}");
     done(&mut s, "file.save", json!({}));
     let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after undo");
     let undo_findings = open_findings(&session);

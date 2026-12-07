@@ -410,10 +410,12 @@ preview-move-layout-lead = { $p0 ->
         [one] Moves layout { $p1 } and 1 device to { $p2 }
        *[other] Moves layout { $p1 } and { $p0 } devices to { $p2 }
     }
-preview-move-layout-sections = Sections: { $p0 }
-preview-move-layout-pages = Pages: { $p0 }
-preview-move-layout-boxes = Structure boxes: { $p0 }
-preview-move-layout-devices = Devices: { $p0 }
+preview-move-layout-sections = Sections moved
+preview-move-layout-pages = Pages moved
+preview-move-layout-boxes = Structure boxes moved
+preview-move-layout-devices = Devices moved
+# A notice of the Preview tab that names a list: {0} what the list holds, {1} the list.
+preview-notice-list = { $p0 }: { $p1 }
 preview-tags-count = { $p0 ->
         [one] 1 tag
        *[other] { $p0 } tags
@@ -431,8 +433,8 @@ preview-pages-count = { $p0 ->
         [one] 1 page
        *[other] { $p0 } pages
     }
-preview-entities = Entities
-preview-notices = Changes
+preview-entities = Changes
+preview-notices = Details
 preview-tags = Tags
 preview-xrefs = Cross-references
 preview-wires = Wire numbers

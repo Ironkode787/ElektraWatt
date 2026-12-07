@@ -215,21 +215,13 @@ impl ShellModel {
         self.preview.notices = match &card.origin {
             CardOrigin::PageCopy { rows, .. } => rows
                 .iter()
-                .map(|words| crate::preview::PreviewNotice {
-                    words: words.clone(),
-                    change: None,
-                    under: false,
-                })
+                .map(|words| crate::preview::PreviewNotice::line(words.clone()))
                 .collect(),
             CardOrigin::Bulk { rows, .. } => rows.clone(),
             CardOrigin::Wires(w) => w
                 .lines
                 .iter()
-                .map(|words| crate::preview::PreviewNotice {
-                    words: words.clone(),
-                    change: None,
-                    under: false,
-                })
+                .map(|words| crate::preview::PreviewNotice::line(words.clone()))
                 .collect(),
             _ => Vec::new(),
         };

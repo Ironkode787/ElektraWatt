@@ -11,6 +11,7 @@ use crate::support;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_ui::app::App;
+use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::Dialog;
 use serde_json::json;
 use support::{Scripted, Tmp, dispatch, harness, settle};
@@ -446,5 +447,92 @@ fn the_scrolled_preview_lists_have_an_edge_under_the_summary_line() {
     settle(&mut h);
     settle(&mut h);
     assert_eq!(edges(&h), 1, "scrolled: the edge under the summary line");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Move layout's Details say what moves: the line of the devices names whole tags, as many as its row has room for,
+/// and how many more, never half a tag; a click shows every one of them and a second shortens it again. The Details
+/// have no count of their own, and the Changes count the status bar's waiting changes.
+#[test]
+fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    dispatch(&mut h, "structure.show", json!({}));
+    settle(&mut h);
+    let space = h
+        .state()
+        .shell()
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::LayoutSpace)
+                .and_then(|n| n.records.first().copied())
+        })
+        .map(|u| u.to_string())
+        .expect("a layout space in the sample");
+    dispatch(
+        &mut h,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB2"}),
+    );
+    dispatch(
+        &mut h,
+        "structure.move_layout",
+        json!({"space": space, "location": "+CAB2"}),
+    );
+    settle(&mut h);
+    settle(&mut h);
+    let devices = h
+        .state()
+        .shell()
+        .preview_pane()
+        .notices()
+        .iter()
+        .find(|n| n.words == "Devices moved")
+        .expect("the devices the move takes along")
+        .clone();
+    let row = |h: &Harness<'_, App>| {
+        h.root()
+            .children_recursive()
+            .filter_map(|n| n.accesskit_node().label())
+            .find(|l| l.starts_with("Devices moved: "))
+            .expect("the devices' row")
+    };
+    let shown = row(&h);
+    let (named, more) = shown["Devices moved: ".len()..]
+        .rsplit_once(" and ")
+        .unwrap_or_else(|| panic!("more than the row has room for: {shown}"));
+    let named: Vec<&str> = named.split(", ").collect();
+    let more: usize = more
+        .strip_suffix(" more")
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("how many more: {shown}"));
+    assert_eq!(named, devices.items[..named.len()], "whole tags, in order: {shown}");
+    assert_eq!(named.len() + more, devices.items.len(), "{shown}");
+    h.get_by_label(&shown).click();
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(row(&h), devices.text(), "every tag once opened");
+    h.get_by_label(&devices.text()).click();
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(row(&h), shown, "shortened again");
+    assert!(h.query_by_label_contains("Details (").is_none(), "no count of their own");
+    let changes = h
+        .state()
+        .shell()
+        .properties()
+        .card()
+        .expect("the card")
+        .changes;
+    assert!(
+        h.query_by_label(&format!("Changes ({changes})")).is_some(),
+        "the Changes count the waiting changes"
+    );
     h.state_mut().shell_mut().shutdown();
 }

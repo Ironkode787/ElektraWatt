@@ -2105,6 +2105,7 @@ pub(crate) fn preview_notices(notices: &[ew_api::Text]) -> Vec<crate::preview::P
                 .split_once(MARK)
                 .map(|(a, b)| (a.to_owned(), b.to_owned())),
             under: false,
+            items: Vec::new(),
         })
         .collect()
 }
