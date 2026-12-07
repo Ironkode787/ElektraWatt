@@ -226,7 +226,6 @@ nav-title-messages = Meldingen
 nav-tree-name = Navigator { $p0 }
 nav-mode-flat = Platte lijst
 nav-mode-section = Per sectie
-nav-mode-structure = Per structuur
 nav-sort-folio = Sorteren op folio
 nav-sort-type = Sorteren op type
 nav-badge-consumers = { $p0 ->
@@ -266,7 +265,6 @@ badge-clamps-unsized = klemmaten niet opgegeven
 nav-badge-inherited = overgenomen
 nav-badge-override = overschreven
 pages-mode-section = Secties
-pages-mode-structure = Structuur
 pages-mode-flat = Platte lijst
 structure-tb-new-function = + Functie (=)
 structure-tb-new-location = + Locatie (+)

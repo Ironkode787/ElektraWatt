@@ -90,7 +90,8 @@ pub(super) fn structure_toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Ve
     ui.add_space(t.space_2);
 }
 
-/// Renders the `Pages` pane mode segmented toggle (`Sections | Structure | Flat`).
+/// Renders the `Pages` pane mode segmented toggle (`Sections | Flat`); the pages by function and location are the
+/// Project structure panel's.
 pub(super) fn pages_mode_toggle(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     if !shell.has_project() {
         return;
@@ -101,10 +102,9 @@ pub(super) fn pages_mode_toggle(ui: &mut Ui, shell: &ShellModel, events: &mut Ve
         .shrink2(egui::vec2(t.space_4, 0.0));
     let labels = [
         strings::text(key!("pages-mode-section")),
-        strings::text(key!("pages-mode-structure")),
         strings::text(key!("pages-mode-flat")),
     ];
-    let modes = [NavMode::Section, NavMode::Structure, NavMode::Flat];
+    let modes = [NavMode::Section, NavMode::Flat];
     let current = shell.navigator().mode;
     let chosen = modes.iter().position(|m| *m == current).unwrap_or(0);
     let list_id = ui.scope_id().with("pages-mode-segmented");
@@ -188,37 +188,9 @@ fn structure_drop_slot(key: &str, drag: Option<&DragSource>) -> Option<DropSlot>
     None
 }
 
-fn row_drop_slot(kind: NavKind, pages: bool, shell: &ShellModel, row: &ShownRow) -> Option<DropSlot> {
+fn row_drop_slot(kind: NavKind, row: &ShownRow) -> Option<DropSlot> {
     if kind == NavKind::Structure {
         return structure_drop_slot(&row.key, row.drag.as_ref());
-    }
-    if pages && shell.navigator().mode == NavMode::Structure {
-        if row.role == "function" {
-            let token = row.key.rsplit('/').next()?.strip_prefix("f:")?;
-            return if token == "-" {
-                Some(DropSlot::Unassigned {
-                    aspect: "function".to_owned(),
-                })
-            } else {
-                Some(DropSlot::Node {
-                    aspect: "function".to_owned(),
-                    node: token.to_owned(),
-                })
-            };
-        }
-        if row.role == "location" {
-            let token = row.key.rsplit('/').next()?.strip_prefix("l:")?;
-            return if token == "-" {
-                Some(DropSlot::Unassigned {
-                    aspect: "location".to_owned(),
-                })
-            } else {
-                Some(DropSlot::Node {
-                    aspect: "location".to_owned(),
-                    node: token.to_owned(),
-                })
-            };
-        }
     }
     None
 }
@@ -244,18 +216,11 @@ fn accepts_active_drag(ctx: &egui::Context, slot: &DropSlot) -> bool {
 }
 
 /// Paints an accent drop-target highlight behind a structure row when a compatible drag hovers it.
-pub(super) fn paint_drop_highlight(
-    ui: &Ui,
-    kind: NavKind,
-    pages: bool,
-    shell: &ShellModel,
-    row: &ShownRow,
-    rect: Rect,
-) {
+pub(super) fn paint_drop_highlight(ui: &Ui, kind: NavKind, shell: &ShellModel, row: &ShownRow, rect: Rect) {
     if !shell.is_writable() {
         return;
     }
-    let Some(slot) = row_drop_slot(kind, pages, shell, row) else {
+    let Some(slot) = row_drop_slot(kind, row) else {
         return;
     };
     if ui.rect_contains_pointer(rect) && accepts_active_drag(ui.ctx(), &slot) {
@@ -271,17 +236,10 @@ pub(super) fn paint_drop_highlight(
     }
 }
 
-/// Handles a drag-and-drop release onto a structure node, aspect root, or unassigned bucket. Returns `true` when
-/// handled so generic `Pages` reorder does not hijack `NavMode::Structure` drops.
-pub(super) fn handle_drop(
-    kind: NavKind,
-    pages: bool,
-    shell: &ShellModel,
-    row: &ShownRow,
-    response: &Response,
-    events: &mut Vec<Event>,
-) -> bool {
-    let Some(slot) = row_drop_slot(kind, pages, shell, row) else {
+/// Handles a drag-and-drop release onto a structure node, aspect root, or unassigned bucket of the Project structure
+/// panel. Returns `true` when handled.
+pub(super) fn handle_drop(kind: NavKind, row: &ShownRow, response: &Response, events: &mut Vec<Event>) -> bool {
+    let Some(slot) = row_drop_slot(kind, row) else {
         return false;
     };
     if let Some(payload) = response.dnd_release_payload::<PagesDrag>() {

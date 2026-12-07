@@ -285,13 +285,9 @@ fn pages_mode_toggle_and_structure_toolbar_work() {
     let tmp = Tmp::new();
     let mut h = support::on_sample_first_page(&tmp);
 
-    // Pages mode segmented toggle switches Sections -> Structure -> Flat -> Sections.
-    h.get_by_role_and_label(egui::Role::Tab, "Structure").click();
-    settle(&mut h);
-    assert_eq!(
-        h.state().shell().navigator().mode,
-        ew_viewmodel::navigator::NavMode::Structure
-    );
+    // Pages mode segmented toggle switches Sections -> Flat -> Sections; the pages by structure are the Project
+    // structure panel's.
+    assert!(h.query_by_role_and_label(egui::Role::Tab, "Structure").is_none());
     h.get_by_role_and_label(egui::Role::Tab, "Flat").click();
     settle(&mut h);
     assert_eq!(

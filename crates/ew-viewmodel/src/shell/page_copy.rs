@@ -63,29 +63,23 @@ fn copy_refused(out: Outcome) -> Outcome {
 }
 
 impl ShellModel {
-    /// The structure nodes of the project as the form offers them: the node's ID and its designation (`+CAB`), in
-    /// the order of the designations, after "no node of its own".
-    fn copy_node_options(&self) -> Vec<(String, String)> {
+    /// The structure nodes the form offers to replace: those the copied `pages` and their devices stand in (their own or
+    /// their section's, `Session::copied_page_nodes`), each by its ID and full designation (`=PLANT.P01`), in the one
+    /// order of the structure, after "none: the copies keep their function and location".
+    fn copy_node_options(&self, pages: &[ew_api::output::Uuid]) -> Vec<(String, String)> {
         let mut out = vec![(
             String::new(),
             strings::text(key!("form-page-copy-node-none")).to_owned(),
         )];
-        let Some(project) = &self.project else { return out };
-        let q = project.session.query();
-        let mut nodes: Vec<(String, String)> = q
-            .structure_nodes()
-            .iter()
-            .filter_map(|(id, n)| {
-                let aspect = serde_json::to_value(&n.aspect).ok()?;
-                let sign = super::creation::SIGNS
-                    .iter()
-                    .find(|(_, a)| Some(*a) == aspect.as_str())?
-                    .0;
-                Some((id.as_uuid().to_string(), format!("{sign}{}", n.code.as_str())))
-            })
-            .collect();
-        nodes.sort_by(|a, b| super::natural_cmp(&a.1, &b.1).then_with(|| a.cmp(b)));
-        out.extend(nodes);
+        if let Some(project) = &self.project {
+            out.extend(
+                project
+                    .session
+                    .copied_page_nodes(pages)
+                    .into_iter()
+                    .map(|(id, designation)| (id.to_string(), designation)),
+            );
+        }
         out
     }
 
@@ -167,7 +161,7 @@ impl ShellModel {
                     field("offset", key!("form-page-copy-offset"), String::new()),
                     field("after", key!("form-page-copy-after"), last),
                     FormField {
-                        options: self.copy_node_options(),
+                        options: self.copy_node_options(&pages),
                         ..field("node", key!("form-page-copy-node"), String::new())
                     },
                     field("code", key!("form-page-copy-code"), String::new()),
@@ -230,6 +224,13 @@ impl ShellModel {
             Err(e) => return copy_refused(super::tools::command_failed(&e, &Value::Null)),
         };
         let mut rows = Vec::new();
+        // Where the copies keep a function or location their new section does not give.
+        for (node, section, given) in &plan.kept {
+            rows.push(match given {
+                Some(given) => strings::format(key!("page-copy-kept"), &[node, section, given]),
+                None => strings::format(key!("page-copy-kept-no-node"), &[node, section]),
+            });
+        }
         if !plan.drawn_elsewhere.is_empty() {
             rows.push(strings::format(
                 key!("page-copy-drawn-elsewhere"),

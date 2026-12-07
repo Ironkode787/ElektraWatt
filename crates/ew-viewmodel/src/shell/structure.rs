@@ -47,30 +47,6 @@ pub(super) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Op
         .map(str::to_owned)
 }
 
-/// The raw slot text of a `StructureAssignment` for `aspect`: a node UUID, `"none"`, or `None` when unset.
-fn slot_text(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
-    serde_json::to_value(assign)
-        .ok()?
-        .get(aspect)?
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-}
-
-/// Extracts a human-readable single string preview from a serialized `MlText`.
-fn ml_text_preview(text: &impl serde::Serialize) -> String {
-    let Ok(val) = serde_json::to_value(text) else {
-        return String::new();
-    };
-    if let Some(s) = val.as_str() {
-        return s.trim().to_owned();
-    }
-    val.as_object()
-        .and_then(|m| m.values().find_map(Value::as_str))
-        .map(|s| s.trim().to_owned())
-        .unwrap_or_default()
-}
-
 /// Returns whether a serialized `StructureAssignment` contains `target_id` in any slot.
 fn assignment_has_node(assign: &impl serde::Serialize, target_id: &str) -> bool {
     let Ok(Value::Object(map)) = serde_json::to_value(assign) else {
@@ -80,73 +56,47 @@ fn assignment_has_node(assign: &impl serde::Serialize, target_id: &str) -> bool 
         .any(|v| v.as_str().is_some_and(|s| s.eq_ignore_ascii_case(target_id)))
 }
 
-/// Ordered option pairs `(value, label)` for structure nodes of `aspect` in `session`, sorted by `order` then
-/// full designation path so duplicate leaf codes under different parents remain distinguishable.
+/// Option pairs `(value, label)` for the structure nodes of `aspect` (its word: `function`, `location` …) in `session`,
+/// in the one order of the structure (`Session::structure_nodes`, the Project structure panel's), each labelled with its
+/// full designation and description, so duplicate leaf codes under different parents stay distinguishable. With
+/// `use_designation_as_value` a node whose code no other node of the aspect has takes its sign and code (`=P01`) as the
+/// value, else its ID.
 pub(super) fn structure_node_options(
     session: &ew_api::Session,
     aspect: &str,
     exclude: &BTreeSet<Uuid>,
     use_designation_as_value: bool,
 ) -> Vec<(String, String)> {
-    let q = session.query();
-    let sign = aspect_sign(aspect);
-    let nodes = q.structure_nodes();
-    let mut all: Vec<(Uuid, String, Option<Uuid>, u32, String)> = Vec::new();
-    for (id, node) in nodes.iter() {
-        if aspect_word(&node.aspect) != aspect {
-            continue;
-        }
-        all.push((
-            id.as_uuid(),
-            node.code.as_str().to_owned(),
-            node.parent.map(|p| p.as_uuid()),
-            node.order,
-            ml_text_preview(&node.description),
-        ));
-    }
-    let path_of = |mut cur: Option<Uuid>| -> String {
-        let mut parts = Vec::new();
-        let mut steps = 0usize;
-        while let Some(id) = cur {
-            if steps > all.len() {
-                break;
-            }
-            steps += 1;
-            if let Some((_, code, parent, _, _)) = all.iter().find(|n| n.0 == id) {
-                parts.push(code.as_str());
-                cur = *parent;
-            } else {
-                break;
-            }
-        }
-        parts.reverse();
-        format!("{sign}{}", parts.join("."))
+    let Ok(of) = serde_json::from_value::<ew_api::Aspect>(Value::from(aspect)) else {
+        return Vec::new();
     };
-    let mut rows: Vec<(u32, String, String, String)> = all
+    let sign = aspect_sign(aspect);
+    let codes: std::collections::BTreeMap<Uuid, String> = session
+        .query()
+        .structure_nodes()
         .iter()
-        .filter(|n| !exclude.contains(&n.0))
-        .map(|n| {
-            let path = path_of(Some(n.0));
-            let label = if n.4.is_empty() {
-                path.clone()
-            } else {
-                format!("{path} — {}", n.4)
-            };
-            let value = if use_designation_as_value {
-                let code_matches = all.iter().filter(|other| other.1 == n.1).count();
-                if code_matches == 1 {
-                    format!("{sign}{}", n.1)
-                } else {
-                    n.0.to_string()
-                }
-            } else {
-                n.0.to_string()
-            };
-            (n.3, path, value, label)
-        })
+        .map(|(id, n)| (id.as_uuid(), n.code.as_str().to_owned()))
         .collect();
-    rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| super::natural_cmp(&a.1, &b.1)));
-    rows.into_iter().map(|(_, _, v, l)| (v, l)).collect()
+    let code = |id: Uuid| codes.get(&id).cloned().unwrap_or_default();
+    let nodes = session.structure_nodes(of);
+    nodes
+        .iter()
+        .filter(|n| !exclude.contains(&n.id))
+        .map(|n| {
+            let label = if n.description.is_empty() {
+                n.designation.clone()
+            } else {
+                format!("{} — {}", n.designation, n.description)
+            };
+            let own = code(n.id);
+            let value = if use_designation_as_value && nodes.iter().filter(|m| code(m.id) == own).count() == 1 {
+                format!("{sign}{own}")
+            } else {
+                n.id.to_string()
+            };
+            (value, label)
+        })
+        .collect()
 }
 
 /// Descendant set (including `root` itself) of a structure node in the project query.
@@ -332,57 +282,16 @@ impl ShellModel {
             }
         };
 
-        let path = format!("structure.{aspect}");
-        // A page's override is only stored where it differs from what its section gives: the section's own node goes
-        // back to inheriting it, and an explicit none where the section gives nothing is no override
-        // (`docs/design/03-project-pages.md`).
-        let mut groups: Vec<(Value, Vec<String>)> = Vec::new();
-        for target in resolved_targets {
-            let mut v = value.clone();
-            if target_kind == "page" {
-                let section_slot = target
-                    .parse()
-                    .ok()
-                    .and_then(|pid| q.pages().get(pid))
-                    .and_then(|pg| pg.folio.section)
-                    .and_then(|sid| q.sections().get(sid))
-                    .and_then(|sec| slot_text(&sec.structure, aspect));
-                let redundant = match (&v, section_slot.as_deref()) {
-                    (Value::String(s), Some(sec)) if s != "none" => s.eq_ignore_ascii_case(sec),
-                    (Value::String(s), None | Some("none")) => s == "none",
-                    _ => false,
-                };
-                if redundant {
-                    v = Value::Null;
-                }
-            }
-            match groups.iter_mut().find(|(gv, _)| *gv == v) {
-                Some((_, ts)) => ts.push(target),
-                None => groups.push((v, vec![target])),
-            }
-        }
-        let edits: Vec<Value> = groups
-            .into_iter()
-            .map(|(v, ts)| {
-                json!({
-                    "kind": target_kind,
-                    "targets": ts,
-                    "path": path,
-                    "value": v,
-                })
-            })
-            .collect();
-        let cmd = match <[Value; 1]>::try_from(edits) {
-            Ok([one]) => AnyCommand {
-                name: "fields.set".into(),
-                params: one,
-            },
-            Err(edits) => AnyCommand {
-                name: "fields.set_many".into(),
-                params: json!({ "edits": edits }),
-            },
-        };
-        self.commit_from_host(&cmd)
+        // A page stores only what differs from its section: normaliser `page_slots` drops the rest (doc 03 §5).
+        self.commit_from_host(&AnyCommand {
+            name: "fields.set".into(),
+            params: json!({
+                "kind": target_kind,
+                "targets": resolved_targets,
+                "path": format!("structure.{aspect}"),
+                "value": value,
+            }),
+        })
     }
 
     /// `structure.move_node {node, parent?, order?}`: re-parents and/or reorders a structure node.

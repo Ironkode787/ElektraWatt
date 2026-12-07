@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The page navigator (FR-PAG-024, the viewing part): the pages of the derived
-//! page order as a flat list, by section, or by structure (function, location, section), sorted by folio (page
-//! order) or by page type, with a filter and a row cursor. It is the page list of the `pages` pane.
+//! page order as a flat list or by section, sorted by folio (page order) or by page type, with a filter and a row
+//! cursor. It is the page list of the `pages` pane. The pages by function and location are the Project structure
+//! panel's (`NavKind::Structure`), the one tree of the structure.
 //!
 //! The model reads the rows of `Session::page_rows`, which the shell fetches once per revision; the trees are
-//! derived from them on demand. **Node keys** are path strings, unique in every mode because a location or section
-//! node repeats under different parents: `f:<text>`, `f:<text>/l:<text>`, `f:<text>/l:<text>/s:<n>` in structure
-//! mode (the `(none)` nodes `f:-` and `l:-`, front matter `s:front`), `s:<n>` and `s:front` in section mode; a page
-//! row is `<parent key>/p:<page uuid>`, or `p:<page uuid>` in flat mode. Nodes are ordered by their first page in
+//! derived from them on demand. **Node keys** are path strings: `s:<n>` and `s:front` (front matter) in section mode;
+//! a page row is `<parent key>/p:<page uuid>`, or `p:<page uuid>` in flat mode. Nodes are ordered by their first page in
 //! the chosen sort. With a filter, a row matches when the filter, lower-cased, is a substring of its folio or title
 //! lower-cased; parents of a match stay shown and are expanded.
 
@@ -21,7 +20,7 @@ use crate::canvas::PageId;
 use crate::key;
 use crate::strings;
 
-/// The three views of the navigator.
+/// The two views of the navigator.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum NavMode {
     /// One level: the pages.
@@ -29,20 +28,17 @@ pub enum NavMode {
     /// A node per section (front matter first), then the pages.
     #[default]
     Section,
-    /// Function nodes, location nodes inside them, section nodes inside those, then the pages.
-    Structure,
 }
 
 impl NavMode {
-    /// The three modes in menu order.
-    pub const ALL: [NavMode; 3] = [NavMode::Flat, NavMode::Section, NavMode::Structure];
+    /// The two modes in menu order.
+    pub const ALL: [NavMode; 2] = [NavMode::Flat, NavMode::Section];
 
-    /// The mode's word (`flat`, `section`, `structure`): the `pages.mode` parameter and the describe text.
+    /// The mode's word (`flat`, `section`): the `pages.mode` parameter and the describe text.
     pub fn word(self) -> &'static str {
         match self {
             NavMode::Flat => "flat",
             NavMode::Section => "section",
-            NavMode::Structure => "structure",
         }
     }
 
@@ -56,7 +52,6 @@ impl NavMode {
         match self {
             NavMode::Flat => crate::key!("nav-mode-flat"),
             NavMode::Section => crate::key!("nav-mode-section"),
-            NavMode::Structure => crate::key!("nav-mode-structure"),
         }
     }
 }
@@ -102,10 +97,6 @@ impl NavSort {
 pub enum NodeAspect {
     /// A section (or front matter).
     Section,
-    /// A function (`=`).
-    Function,
-    /// A location (`+`).
-    Location,
 }
 
 impl NodeAspect {
@@ -113,8 +104,6 @@ impl NodeAspect {
     pub fn word(self) -> &'static str {
         match self {
             NodeAspect::Section => "section",
-            NodeAspect::Function => "function",
-            NodeAspect::Location => "location",
         }
     }
 }
@@ -124,7 +113,7 @@ impl NodeAspect {
 pub enum RowKind {
     /// A group node.
     Node {
-        /// Its label (`Front matter`, `Section 1 - Wiring Definition`, `=P01`, `(none)`).
+        /// Its label (`Front matter`, `Section 1 - Wiring Definition`).
         label: String,
         /// What it groups.
         aspect: NodeAspect,
@@ -276,8 +265,8 @@ impl PageNavigator {
             nodes: Vec::new(),
             pages: Vec::new(),
         };
-        let section = |parent: &str, row: &PageRow| -> (String, String) {
-            let (key, label) = match &row.section {
+        let section = |row: &PageRow| -> (String, String) {
+            match &row.section {
                 None => (
                     "s:front".to_owned(),
                     strings::text(key!("nav-front-matter")).to_owned(),
@@ -286,15 +275,8 @@ impl PageNavigator {
                     format!("s:{n}"),
                     strings::format(key!("nav-section"), &[&n.to_string(), title]),
                 ),
-            };
-            let key = if parent.is_empty() {
-                key
-            } else {
-                format!("{parent}/{key}")
-            };
-            (key, label)
+            }
         };
-        let none = || strings::text(key!("nav-none")).to_owned();
         let query = crate::navigators::Query::parse(&self.filter);
         for i in self.sorted(rows) {
             let row = &rows[i];
@@ -304,24 +286,8 @@ impl PageNavigator {
             match self.mode {
                 NavMode::Flat => root.pages.push(i),
                 NavMode::Section => {
-                    let (key, label) = section("", row);
+                    let (key, label) = section(row);
                     root.child(key, label, NodeAspect::Section).pages.push(i);
-                }
-                NavMode::Structure => {
-                    let (fk, fl) = match &row.function {
-                        Some(f) => (format!("f:{f}"), f.clone()),
-                        None => ("f:-".to_owned(), none()),
-                    };
-                    let (lk, ll) = match &row.location {
-                        Some(l) => (format!("{fk}/l:{l}"), l.clone()),
-                        None => (format!("{fk}/l:-"), none()),
-                    };
-                    let (sk, sl) = section(&lk, row);
-                    root.child(fk, fl, NodeAspect::Function)
-                        .child(lk, ll, NodeAspect::Location)
-                        .child(sk, sl, NodeAspect::Section)
-                        .pages
-                        .push(i);
                 }
             }
         }
@@ -411,7 +377,7 @@ impl PageNavigator {
     }
 
     /// The accessible name of a row: a page `"<folio> <title>, page, <badges>"` (the badges
-    /// `generated`, `QET grid` and `current`, comma-separated), a node `"<label>, <section|function|location>"`. The
+    /// `generated`, `QET grid` and `current`, comma-separated), a node `"<label>, section"`. The
     /// level, the position in its set, the set size and the expanded state are AccessKit properties, not words.
     pub fn accessible_name(row: &NavRow, rows: &[PageRow], current: Option<PageId>) -> String {
         match &row.kind {
@@ -452,17 +418,6 @@ impl PageNavigator {
         match self.mode {
             NavMode::Flat => page_key("", row),
             NavMode::Section => page_key(&section, row),
-            NavMode::Structure => {
-                let f = row
-                    .function
-                    .as_deref()
-                    .map_or_else(|| "f:-".to_owned(), |f| format!("f:{f}"));
-                let l = row
-                    .location
-                    .as_deref()
-                    .map_or_else(|| format!("{f}/l:-"), |l| format!("{f}/l:{l}"));
-                page_key(&format!("{l}/{section}"), row)
-            }
         }
     }
 
@@ -525,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn the_three_views_and_their_keys() {
+    fn the_two_views_and_their_keys() {
         let rows = rows();
         let mut n = PageNavigator::new();
         let v = n.visible(&rows);
@@ -538,18 +493,8 @@ mod tests {
         let v = n.visible(&rows);
         assert_eq!(v.len(), 5);
         assert!(v.iter().all(|r| r.level == 1 && r.key.starts_with("p:")));
-        n.mode = NavMode::Structure;
-        let v = n.visible(&rows);
-        // =P01 holds 101 and 201 (sections 1 and 2); (none) holds 1 and 901.
-        assert_eq!(
-            v[0].key, "f:-",
-            "ordered by the first page: page 1 has no function"
-        );
-        assert!(keys(&v).contains(&"f:=P01/l:-/s:2"));
-        assert!(keys(&v).contains(&"f:-/l:-/s:front"));
-        assert!(keys(&v).contains(&"f:=P02/l:-/s:1/p:00000000-0000-0000-0000-000000000003"));
-        let unique: BTreeSet<&str> = keys(&v).into_iter().collect();
-        assert_eq!(unique.len(), v.len(), "keys are unique");
+        // The pages by function and location are the Project structure panel's: no third view.
+        assert_eq!(NavMode::from_word("structure"), None);
     }
 
     #[test]

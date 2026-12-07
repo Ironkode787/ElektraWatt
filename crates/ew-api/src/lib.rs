@@ -249,6 +249,8 @@ pub use ew_schema::HoleKind;
 /// The project's revision label format (doc 15 §5.2, FR-REV-002): the new-project wizard checks the first label
 /// against it, as `revision.create` does (EW-REL-004).
 pub use ew_schema::LabelFormat;
+/// A structure aspect (`function`, `location` …): the window lists the nodes of one by `Session::structure_nodes`.
+pub use ew_rds::Aspect;
 /// A page's type, as the page rows carry it (`output::PageRow::kind`): the shell asks what a page is by it.
 pub use ew_schema::PageType;
 /// The party roles of a revision's author and checker (doc 03 `Party`): `ew revision approve --as <role>` names one.

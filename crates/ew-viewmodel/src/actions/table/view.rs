@@ -136,7 +136,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     )),
     keeps_banner(with_params(
-        "mode:enum(flat|section|structure)",
+        "mode:enum(flat|section)",
         act(
             "pages.mode",
             View,

@@ -830,6 +830,31 @@ impl ShellModel {
         out
     }
 
+    /// The place of node `id` among its siblings under `parent` (`None`: the roots) of the aspect `aspect` (its word), in
+    /// the one order of the structure (`Session::structure_nodes`, the panel's), and their number, itself included.
+    fn sibling_place(&self, aspect: &str, id: Uuid, parent: Option<Uuid>) -> (usize, usize) {
+        let Some(session) = self.project_session() else {
+            return (0, 0);
+        };
+        let Ok(of) = serde_json::from_value::<ew_api::Aspect>(Value::from(aspect)) else {
+            return (0, 0);
+        };
+        let q = session.query();
+        let parent_of = |n: Uuid| {
+            q.structure_nodes()
+                .iter()
+                .find(|(i, _)| i.as_uuid() == n)
+                .and_then(|(_, node)| node.parent.map(|p| p.as_uuid()))
+        };
+        let siblings: Vec<Uuid> = session
+            .structure_nodes(of)
+            .into_iter()
+            .map(|n| n.id)
+            .filter(|n| parent_of(*n) == parent)
+            .collect();
+        (siblings.iter().position(|n| *n == id).unwrap_or(0), siblings.len())
+    }
+
     /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
     /// `LayoutSpace`, `Section`, `Page`).
     fn structure_row_fits(&self, node: &NavNode, out: &mut Vec<ActionItem>) {
@@ -864,14 +889,40 @@ impl ShellModel {
                     json!({ "kind": "structure", "key": node.key }),
                     ren_label,
                 ));
-                let has_parent = self.project_session().is_some_and(|s| {
+                let parent = self.project_session().and_then(|s| {
                     let q = s.query();
                     id.to_string()
                         .parse()
                         .ok()
                         .and_then(|tid| q.structure_nodes().get(tid))
-                        .is_some_and(|n| n.parent.is_some())
+                        .map(|n| n.parent.map(|p| p.as_uuid()))
                 });
+                let has_parent = parent.flatten().is_some();
+                // Move up and Move down among its siblings, in the one order of the structure; the parent is sent, as
+                // `structure.move_node` without one moves the node to the root.
+                if let (Some(a), Some(parent)) = (aspect, parent) {
+                    let (index, count) = self.sibling_place(a, id, parent);
+                    let parent = parent.map(|p| p.to_string()).unwrap_or_default();
+                    for (label, to) in [
+                        (key!("action-structure-move-up"), index.checked_sub(1)),
+                        (key!("action-structure-move-down"), Some(index + 1).filter(|i| *i < count)),
+                    ] {
+                        if let Some(to) = to {
+                            out.extend(self.aimed(
+                                "structure.move_node",
+                                json!({ "node": id.to_string(), "parent": parent, "order": to }),
+                                strings::text(label).to_owned(),
+                            ));
+                        }
+                    }
+                }
+                // A section that gives this function or location, its form opened with the node filled in.
+                if let Some(a @ ("function" | "location")) = aspect {
+                    let label = strings::text(key!("action-structure-new-section-here")).to_owned();
+                    let mut params = serde_json::Map::new();
+                    params.insert(a.to_owned(), Value::String(id.to_string()));
+                    out.extend(self.aimed("section.new", Value::Object(params), label));
+                }
                 if has_parent {
                     let root_label = strings::text(key!("action-structure-move-root")).to_owned();
                     out.extend(self.aimed(

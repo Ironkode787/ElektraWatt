@@ -449,8 +449,8 @@ error-second-sign = "{ $p0 }" bevat een tweede aspectteken { $p1 }; geef één a
 error-wrong-sign = "{ $p0 }" begint met { $p1 }, het teken van het aspect { $p2 }, maar dit knooppunt hoort bij het aspect { $p3 }.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = De foliosprong is een geheel getal van 0 of meer, niet { $p0 }.
-error-page-copy-node = Kies het te vervangen structuurknooppunt, of laat de code van het knooppunt van de kopie leeg.
-error-page-copy-code = Geef de code van het knooppunt van de kopie, of kies Geen als te vervangen structuurknooppunt.
+error-page-copy-node = Kies de te vervangen functie of locatie, of laat de code van het knooppunt van de kopie leeg.
+error-page-copy-code = Geef de code van het knooppunt van de kopie, of kies Geen als te vervangen functie of locatie.
 error-page-copy-node-unknown = Geen structuurknooppunt is { $p0 }: kies er een uit de lijst, of geef de aanduiding met het teken (+CAB).
 error-no-section = Het project heeft geen pagina's in sectie { $p0 }.
 error-no-front-matter = Het project heeft geen pagina's buiten een sectie.

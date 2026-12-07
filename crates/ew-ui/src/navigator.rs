@@ -1095,7 +1095,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         let under = ew_viewmodel::help::row_help(shell, kind, &row.key, &row.label);
         (under.topic, under.subject)
     });
-    structure::paint_drop_highlight(ui, kind, pages, shell, row, gap_rect);
+    structure::paint_drop_highlight(ui, kind, shell, row, gap_rect);
     let (glyph_clicked, response) = ui
         .horizontal(|ui| {
             // The row's `space.4` padding (doc 16a §6.6), then 20 px of indent per level.
@@ -1405,7 +1405,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         Some(DragSource::Station(id)) => response.dnd_set_drag_payload(StationDrag(id.clone())),
         _ => structure::set_drag_payload(row, visible, &response),
     }
-    if structure::handle_drop(kind, pages, shell, row, &response, events) {
+    if structure::handle_drop(kind, row, &response, events) {
         return;
     }
     // A card dropped on a station's row of the PLC navigator is attached to it; one that cannot be is refused in words.

@@ -236,7 +236,6 @@ nav-title-messages = Messages
 nav-tree-name = { $p0 } navigator
 nav-mode-flat = Flat list
 nav-mode-section = By section
-nav-mode-structure = By structure
 nav-sort-folio = Sort by folio
 nav-sort-type = Sort by type
 nav-badge-consumers = { $p0 ->
@@ -279,7 +278,6 @@ badge-clamps-unsized = clamp sizes not given
 nav-badge-inherited = inherited
 nav-badge-override = override
 pages-mode-section = Sections
-pages-mode-structure = Structure
 pages-mode-flat = Flat
 structure-tb-new-function = + Function (=)
 structure-tb-new-location = + Location (+)

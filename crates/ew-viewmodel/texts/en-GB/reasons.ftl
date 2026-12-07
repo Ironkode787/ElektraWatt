@@ -478,8 +478,8 @@ error-second-sign = "{ $p0 }" contains a second aspect sign { $p1 }; give one de
 error-wrong-sign = "{ $p0 }" starts with { $p1 }, the sign of the { $p2 } aspect, but this node is in the { $p3 } aspect.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = The folio offset is a whole number of 0 or more, not { $p0 }.
-error-page-copy-node = Choose the structure node to replace, or leave the code of the copy's node empty.
-error-page-copy-code = Give the code of the copy's node, or choose None as the structure node to replace.
+error-page-copy-node = Choose the function or location to replace, or leave the code of the copy's node empty.
+error-page-copy-code = Give the code of the copy's node, or choose None as the function or location to replace.
 error-page-copy-node-unknown = No structure node is { $p0 }: choose one in the list, or give its designation with its sign (+CAB).
 error-no-section = The project has no pages in section { $p0 }.
 error-no-front-matter = The project has no pages outside a section.

@@ -1610,14 +1610,14 @@ impl ShellModel {
             .unwrap_or_default();
         let sort = if by == "label" {
             SortBy::Label
-        } else if by == "order" && kind == NavKind::Strips {
-            // The mounting order.
+        } else if by == "order" && SortBy::has_order(kind) {
+            // The mounting order, the one order of the structure.
             SortBy::Order
         } else if columns.contains(&by) {
             SortBy::Column(by)
         } else {
             let mut valid = vec!["label".to_owned()];
-            if kind == NavKind::Strips {
+            if SortBy::has_order(kind) {
                 valid.push("order".to_owned());
             }
             valid.extend(columns);

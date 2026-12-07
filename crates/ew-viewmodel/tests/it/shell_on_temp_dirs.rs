@@ -1965,7 +1965,7 @@ fn no_uuid_reaches_the_describe_text_and_a_selection_prints_an_alias() {
     // The page navigator's views, sorts and a collapsed node; side by side and the focus.
     done(&mut sample, "pages.mode", json!({"mode": "flat"}));
     texts.push(sample.describe());
-    done(&mut sample, "pages.mode", json!({"mode": "structure"}));
+    done(&mut sample, "pages.mode", json!({"mode": "section"}));
     done(&mut sample, "pages.sort", json!({"by": "type"}));
     let first = sample.navigator_rows()[0].key.clone();
     done(&mut sample, "pages.toggle", json!({"key": first}));

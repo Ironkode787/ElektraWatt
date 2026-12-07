@@ -322,16 +322,14 @@ fn the_navigator_on_the_sample() {
         v.iter().filter(|r| matches!(r.kind, RowKind::Page(_))).count(),
         rows.len()
     );
-    // Structure: function, location, section nodes; keys unique; every page once.
-    done(&mut shell, "pages.mode", json!({"mode": "structure"}));
-    let v = shell.navigator_rows();
-    let keys: BTreeSet<&str> = v.iter().map(|r| r.key.as_str()).collect();
-    assert_eq!(keys.len(), v.len());
-    assert_eq!(
-        v.iter().filter(|r| matches!(r.kind, RowKind::Page(_))).count(),
-        rows.len()
-    );
-    assert!(v.iter().all(|r| r.level <= 4));
+    // The pages by function and location are the Project structure panel's: Pages has no such view, and a script
+    // naming it is refused as any unknown view is; the two views work.
+    assert!(matches!(
+        shell.dispatch("pages.mode", &json!({"mode": "structure"})),
+        Outcome::Failed { .. }
+    ));
+    done(&mut shell, "pages.mode", json!({"mode": "flat"}));
+    assert_eq!(shell.navigator().mode, NavMode::Flat);
     // The filter keeps ancestors of a match and expands them.
     done(&mut shell, "pages.mode", json!({"mode": "section"}));
     done(&mut shell, "pages.toggle", json!({"key": "s:1"}));
@@ -410,7 +408,7 @@ fn the_navigator_on_the_sample() {
 fn navigator_keys_are_stable_across_a_revision() {
     let tmp = Tmp::new("viewer");
     let mut shell = tmp.open_sample(true);
-    done(&mut shell, "pages.mode", json!({"mode": "structure"}));
+    done(&mut shell, "pages.mode", json!({"mode": "section"}));
     let before: Vec<String> = shell.navigator_rows().iter().map(|r| r.key.clone()).collect();
     let rev = shell.revision();
     change_xref_format(&mut shell);

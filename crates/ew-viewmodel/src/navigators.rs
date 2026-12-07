@@ -109,14 +109,21 @@ pub enum SortBy {
     Label,
     /// A column, by its key.
     Column(String),
-    /// The provider's node order (the Terminal strips navigator's mounting order, its default).
+    /// The provider's node order (the Terminal strips navigator's mounting order, the Project structure panel's one
+    /// order of the structure; their default).
     Order,
 }
 
 impl SortBy {
-    /// The default sort of a navigator kind: `Order` for Terminal strips, else the label.
+    /// Whether a navigator kind has an order of its own: the Terminal strips' mounting order and the one order of the
+    /// structure (`ew_derive::structure_order`).
+    pub fn has_order(kind: NavKind) -> bool {
+        matches!(kind, NavKind::Strips | NavKind::Structure)
+    }
+
+    /// The default sort of a navigator kind: `Order` where it has one ([`SortBy::has_order`]), else the label.
     pub fn default_for(kind: NavKind) -> SortBy {
-        if kind == NavKind::Strips {
+        if SortBy::has_order(kind) {
             SortBy::Order
         } else {
             SortBy::Label
