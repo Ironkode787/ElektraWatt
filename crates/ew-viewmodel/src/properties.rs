@@ -1626,6 +1626,12 @@ pub enum RowMenuItem {
     TakeOutOfBridge,
     /// Renumber wires… on a wire's Wire number row (doc 08 §5.4): `wires.renumber`, its card on the selected wires.
     RenumberWires,
+    /// The link beside the row's value (the workshop stock's Open in Parts, a duct's Select them), named by its first
+    /// action: what F and a click on the link run (`props.follow`).
+    Link {
+        /// The link's first action.
+        action: &'static str,
+    },
 }
 
 /// What an entry of the row's actions menu does, its tooltip, where its label does not say it (Make variable read as the
@@ -1661,6 +1667,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
         RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
+        RowMenuItem::Link { action } => crate::actions::find(action).map_or(action, |a| a.label()),
     }
 }
 

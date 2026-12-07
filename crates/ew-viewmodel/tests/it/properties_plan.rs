@@ -361,25 +361,46 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     s.shutdown();
 }
 
-/// The text styles are edited in their dialog: the row is read-only, its refusal names Text styles…, and its link
-/// stays.
+/// The workshop stock and the text styles are edited in places of their own: each row is read-only, its refusal names
+/// that place, and its link is in its menu and followed by F (`props.follow`) as by a click.
 #[test]
 fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
-    use ew_viewmodel::properties::{RowAction, find_row, refusal_text};
+    use ew_viewmodel::properties::{RowAction, RowMenuItem, find_row, menu_label, refusal_text};
     let tmp = Tmp::new("plan-elsewhere");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
-    let (key, place) = ("project/settings.text_styles", "Text styles…");
-    done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("a sheet");
-    let (section, row) = find_row(sheet, key).expect("the row");
-    assert!(
-        !row.actions.iter().any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
-        "{key}: {:?}",
-        row.actions
-    );
-    let refusal = refusal_text(sheet, section, row).expect("read-only");
-    assert!(refusal.contains(place), "{key}: {refusal}");
-    assert!(row.link.is_some(), "{key}");
+    for (key, place, menu) in [
+        ("project/settings.text_styles", "Text styles…", "Text styles…"),
+        ("project/settings.workshop.stock", "in Parts", "Edit stock…"),
+    ] {
+        done(&mut s, "props.project", json!({}));
+        let sheet = s.properties().sheet().expect("a sheet");
+        let (section, row) = find_row(sheet, key).expect("the row");
+        assert!(
+            !row.actions.iter().any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
+            "{key}: {:?}",
+            row.actions
+        );
+        let refusal = refusal_text(sheet, section, row).expect("read-only");
+        assert!(refusal.contains(place), "{key}: {refusal}");
+        let link = s
+            .row_menu(key)
+            .into_iter()
+            .find(|m| matches!(m, RowMenuItem::Link { .. }))
+            .expect("the link in the row's menu");
+        assert_eq!(menu_label(link), menu, "{key}");
+        done(&mut s, "props.follow", json!({"row": key}));
+        if key.ends_with("text_styles") {
+            assert!(
+                matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::TextStyles(_))),
+                "{key}: {:?}",
+                s.dialog().is_some()
+            );
+            done(&mut s, "ui.dismiss", json!({}));
+        } else {
+            let place = s.parts_place().expect("Parts");
+            assert_eq!(place.scope, ew_viewmodel::ew_api::parts::PartScope::Stock);
+        }
+    }
     s.shutdown();
 }
 

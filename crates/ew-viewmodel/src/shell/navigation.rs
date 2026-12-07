@@ -1066,6 +1066,10 @@ impl ShellModel {
     /// `page` names, else as its action decides (the page in front, or the window asks).
     pub(crate) fn act_props_follow(&mut self, p: &Map<String, Value>) -> Outcome {
         let key = or_return!(self.props_row_param(p));
+        // The link beside the row's value (Open in Parts, Select them).
+        if self.props_find(&key).is_some_and(|(_, row)| row.link.is_some()) {
+            return self.follow_row_link(&key);
+        }
         // A wire's value its cable core gives: the cable, where it is changed.
         if self.cable_row(&key).is_some() {
             return self.props_go_to_source(&key);
@@ -1238,6 +1242,26 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-page"));
         }
         self.land(g, page, &open.select, open.pin);
+        Outcome::Done
+    }
+
+    /// Runs the actions of the link beside the value of the row `key`, in order, as a click on it does; the first that
+    /// is not done ends it.
+    pub(crate) fn follow_row_link(&mut self, key: &str) -> Outcome {
+        let actions = self
+            .props_find(key)
+            .and_then(|(_, row)| row.link)
+            .map(|l| l.actions)
+            .unwrap_or_default();
+        if actions.is_empty() {
+            return Outcome::refused(key!("reason-row-no-link"));
+        }
+        for (action, params) in actions {
+            let outcome = self.dispatch(action, &params);
+            if !matches!(outcome, Outcome::Done) {
+                return outcome;
+            }
+        }
         Outcome::Done
     }
 

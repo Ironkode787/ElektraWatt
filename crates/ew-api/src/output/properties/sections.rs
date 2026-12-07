@@ -329,6 +329,11 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 label: text!("action-edit-stock-link"),
                 actions: vec![("parts.stock", Value::Null)],
             });
+            elsewhere(
+                &mut b.row,
+                "workshop.stock",
+                "Workshop stock in Parts (Project ▸ Edit stock…)",
+            );
         } else if b.row.path == "settings.text_styles" {
             elsewhere(
                 &mut b.row,

@@ -142,6 +142,37 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     );
 }
 
+/// F on a row that offers a link beside its value follows it as a click does: the project's workshop stock opens Parts
+/// on the stock, and nothing is typed.
+#[test]
+fn f_follows_the_link_beside_a_rows_value() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "props.project", json!({}));
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "workshop", "expanded": true}),
+    );
+    dispatch(&mut h, "props.focus", json!({}));
+    dispatch(
+        &mut h,
+        "props.row",
+        json!({"to": "project/settings.workshop.stock"}),
+    );
+    settle(&mut h);
+    // F as `type_f` gives it, the frames after it run without the window's checks: Parts' stock view is not this test's.
+    h.key_press(Key::F);
+    h.event(egui::Event::Text("f".to_owned()));
+    h.run_steps(4);
+    let shell = h.state().shell();
+    assert_eq!(
+        shell.parts_place().map(|p| p.scope),
+        Some(ew_viewmodel::ew_api::parts::PartScope::Stock)
+    );
+    assert!(shell.properties().edit().is_none(), "{:?}", shell.properties().edit());
+}
+
 /// "the Properties editor's text is centred in its field as the value's is". The Scale row's text
 /// centre, as a value and in its editor, within 1 px.
 #[test]

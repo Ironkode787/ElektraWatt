@@ -20,7 +20,7 @@ use serde_json::{Map, Value, json};
 const NEXT_FREE_ADDRESS_ROW: &str = "bus_port.address";
 
 impl ShellModel {
-    /// The entries of the actions menu of the row `key`: the row's actions, then Make variable
+    /// The entries of the actions menu of the row `key`: the row's actions and the link beside its value, then Make variable
     /// when the row can be a macro variable (a row of one record with an action, not a derived value), then on a
     /// Parts row Choose part…, Type not known yet…, Add part… and Edit part…; then Go to source on a row whose value has a source to go to,
     /// Define potential… on the Potential row of a potential no definition names, and Mark not used or Mark used on a
@@ -48,6 +48,10 @@ impl ShellModel {
                 _ => RowMenuItem::Action(*a),
             })
             .collect();
+        // The link beside the value, for a person at the keyboard too.
+        if let Some(&(action, _)) = row.link.as_ref().and_then(|l| l.actions.first()) {
+            out.push(RowMenuItem::Link { action });
+        }
         if !out.is_empty() && section.targets.len() == 1 && !row.path.starts_with("derived.") {
             out.push(RowMenuItem::MakeVariable);
         }

@@ -1155,6 +1155,7 @@ impl ShellModel {
                 RowMenuItem::BridgeTerminals => self.dispatch("strip.bridge", &Value::Null),
                 RowMenuItem::TakeOutOfBridge => self.dispatch("strip.unbridge", &Value::Null),
                 RowMenuItem::RenumberWires => self.dispatch("wires.renumber", &Value::Null),
+                RowMenuItem::Link { .. } => self.follow_row_link(&row),
                 RowMenuItem::NextFreeAddress => {
                     let port = self
                         .props_find(&row)

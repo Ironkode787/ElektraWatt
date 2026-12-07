@@ -1790,13 +1790,13 @@ fn is_link(row: &PropRow) -> bool {
         && matches!(&row.value, RowValue::One { json, .. } if json.is_string())
 }
 
-/// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]).
+/// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]) or offers one beside its value.
 fn link_row(shell: &ShellModel, key: &str) -> bool {
     shell
         .properties()
         .sheet()
         .and_then(|sheet| ew_viewmodel::properties::find_row(sheet, key))
-        .is_some_and(|(_, row)| is_link(row))
+        .is_some_and(|(_, row)| is_link(row) || row.link.is_some())
 }
 
 /// The focused row's key and value when it is an editable boolean (Space toggles it).
