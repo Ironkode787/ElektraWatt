@@ -16,7 +16,7 @@ use ew_viewmodel::key;
 use crate::theme::{self, Tokens};
 
 /// The narrowest a tile becomes by a drag (egui_tiles' `Behavior::min_size` default).
-const MIN_SIZE: f32 = 32.0;
+pub(crate) const MIN_SIZE: f32 = 32.0;
 
 /// One handle: the container, the two neighbours, the direction and the handle's line.
 struct Handle {

@@ -11,7 +11,7 @@ use ew_viewmodel::key;
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_ui::app::Pick;
-use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind};
+use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind, SplitDir};
 use ew_viewmodel::shell::{AccessMode, Dialog, Mode, Prompt, ShellModel};
 use serde_json::json;
 use support::{Scripted, Tmp, done, harness_with, settle, wait_for_page, wait_for_preview};
@@ -442,6 +442,153 @@ fn the_project_view_is_a_dock_and_a_changed_layout_becomes_the_workspace_file() 
     settle(&mut h);
     settle(&mut h);
     assert!(matches!(h.state().shell().layout().root, LayoutNode::Tabs { .. }));
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// The drag a person makes: the pointer down at `from`, moved in steps, released at `to`.
+fn drag(h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, from: egui::Pos2, to: egui::Pos2) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.event(button(from, true));
+    h.step();
+    for k in 1..=12 {
+        h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 12.0)));
+        h.step();
+    }
+    h.event(button(to, false));
+    h.step();
+    settle(h);
+}
+
+/// The rectangle of the pane named `name` and the centre of its heading (a button of its name across the pane's top).
+fn pane_and_heading(h: &egui_kittest::Harness<'_, ew_ui::app::App>, name: &str) -> (egui::Rect, egui::Pos2) {
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some(name))
+        .expect(name)
+        .rect();
+    let heading = h
+        .get_all_by_role(egui::Role::Button)
+        .filter(|n| n.accesskit_node().label().as_deref() == Some(name))
+        .map(|n| n.rect())
+        .find(|r| pane.expand(40.0).contains(r.center()) && r.width() > 0.8 * pane.width())
+        .expect("its heading");
+    (pane, heading.center())
+}
+
+/// The share of the root split's last child and that child, in the shell's layout.
+fn last_column(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Option<(u32, LayoutNode)> {
+    match &h.state().shell().layout().root {
+        LayoutNode::Split {
+            dir: SplitDir::Horizontal,
+            children,
+        } => children.last().cloned(),
+        _ => None,
+    }
+}
+
+/// Properties dragged by its heading to the page view's right edge stands in a column of its own at the window's
+/// right, as wide as a column a person can use (a drop gave it egui_tiles' share of 1 among thousandths, two points);
+/// the workspace file holds that share and the next start shows the same column.
+#[test]
+fn a_pane_dragged_by_its_heading_stands_in_a_column_of_its_own() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), Some(dir.clone()));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    let (_, heading) = pane_and_heading(&h, "Properties");
+    drag(&mut h, heading, egui::pos2(1850.0, 540.0));
+    assert_eq!(
+        last_column(&h).map(|(_, n)| n),
+        Some(LayoutNode::Pane(PaneKind::Properties)),
+        "{:?}",
+        h.state().shell().layout()
+    );
+    let (pane, _) = pane_and_heading(&h, "Properties");
+    assert!(pane.width() > 300.0, "a column a person can use: {pane:?}");
+    h.state_mut().shell_mut().persist_layout_if_due(1.0e9);
+    let text = std::fs::read_to_string(tmp.0.join("config/workspaces/Schematic.json")).unwrap();
+    let saved = Layout::parse(&text).unwrap().1;
+    assert_eq!(&saved, h.state().shell().layout());
+    let share = last_column(&h).map_or(0, |(s, _)| s);
+    assert!(share >= 150, "the file holds the column's share: {share}");
+    h.state_mut().shell_mut().shutdown();
+    drop(h);
+    // The next start reads the workspace file.
+    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), Some(dir));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    let (again, _) = pane_and_heading(&h, "Properties");
+    assert!(
+        (again.width() - pane.width()).abs() <= 1.0 && (again.right() - pane.right()).abs() <= 1.0,
+        "the same column: {again:?}, before {pane:?}"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// A pane in a tab bar still drags by its tab (Jobs, out of the bottom dock to the right edge: a column), and a bottom
+/// pane alone drags by its heading (History, left behind, to the foot of the left column: a row of the bottom dock's
+/// height there, taken from Properties).
+#[test]
+fn a_tab_drags_by_its_tab_and_a_bottom_pane_by_its_heading() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), Some(dir));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    done(h.state_mut().shell_mut(), "history.show", json!({"on": true}));
+    done(h.state_mut().shell_mut(), "jobs.show", json!({"on": true}));
+    settle(&mut h);
+    // The dock tab: a button of the pane's name, as wide as its title.
+    let tab = h
+        .get_all_by_role(egui::Role::Button)
+        .filter(|n| n.accesskit_node().label().as_deref() == Some("Jobs"))
+        .map(|n| n.rect())
+        .find(|r| r.width() < 200.0)
+        .expect("the Jobs tab")
+        .center();
+    drag(&mut h, tab, egui::pos2(1850.0, 300.0));
+    assert_eq!(
+        last_column(&h).map(|(_, n)| n),
+        Some(LayoutNode::Pane(PaneKind::Jobs)),
+        "{:?}",
+        h.state().shell().layout()
+    );
+    let (column, _) = pane_and_heading(&h, "Jobs");
+    assert!(column.width() > 300.0, "{column:?}");
+    let (_, heading) = pane_and_heading(&h, "History");
+    let (properties, _) = pane_and_heading(&h, "Properties");
+    drag(
+        &mut h,
+        heading,
+        egui::pos2(properties.center().x, properties.bottom() - 4.0),
+    );
+    let layout = h.state().shell().layout().clone();
+    let column = match &layout.root {
+        LayoutNode::Split { children, .. } => match children.first() {
+            Some((_, LayoutNode::Split { dir: SplitDir::Vertical, children })) => Some(children.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+    .unwrap_or_else(|| panic!("a left column: {layout:?}"));
+    let share = |pane| {
+        column
+            .iter()
+            .find(|(_, n)| n.holds(pane))
+            .map_or(0, |(s, _)| *s)
+    };
+    assert!(
+        share(PaneKind::History) >= 150 && share(PaneKind::Pages) > share(PaneKind::History),
+        "{column:?}"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
