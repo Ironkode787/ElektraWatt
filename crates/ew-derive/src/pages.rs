@@ -79,8 +79,9 @@ pub fn print_language(q: &Q) -> Option<LangTag> {
 /// - A drawn page: `Page.title`.
 /// - A section divider (FR-PAG-009): `"<structure> - Section <n> - Page <first> - <last> - <title>"` in every
 ///   language the program has words for ("Sectie … Pagina …" in Dutch), the section's title in each as it has it,
-///   where `<structure>` is the full structure (`=P01+J-E-2416`) shared by every drawn page of the section; when
-///   the section's pages disagree or none has a structure, the prefix and its separator are left out.
+///   where `<structure>` is the section's structure (`=P01+J-E-2416`, [`SectionStructure`]: per aspect the node the
+///   section gives, else the one every drawn page of it stands in); without any, the prefix and its separator are
+///   left out.
 /// - A generated page: the title its block's pagination supplies ("Partlist 2", FR-PAG-011), as the page
 ///   order holds it.
 #[derive(Debug)]
@@ -122,9 +123,8 @@ fn section_structure(q: &Q, section: Id<Section>) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// `section_structure(section)`: per aspect, the section's explicit structure slot if set, else the node
-/// every drawn page of the section shares (ignoring `SlotSource`). Dividers and generated pages of the section
-/// print it (FR-PAG-009).
+/// `section_structure(section)`: per aspect, the node the section gives, else the node every drawn page of the section
+/// stands in ([`shared_structure`]). Dividers and generated pages of the section print it (FR-PAG-009).
 #[derive(Debug)]
 pub struct SectionStructure;
 
@@ -135,24 +135,11 @@ impl Query for SectionStructure {
     const POLICY: Policy = Policy::Cold;
 
     fn run(q: &Q, key: &Id<Section>) -> Arc<ResolvedStructure> {
-        let mut out = ResolvedStructure::default();
+        let mut out = shared_structure(q, q.idx().pages_of_section(*key));
         let section = q.sections().get(*key);
-        let pages: Vec<Arc<ResolvedStructure>> = q
-            .idx()
-            .pages_of_section(*key)
-            .map(|p| q.get::<PageStructure>(p))
-            .collect();
         for aspect in PAGE_ASPECTS {
-            if let Some(ew_schema::Slot::Node(n)) = section.and_then(|s| s.structure.slot(aspect)) {
-                if let Some(rs) = resolved_slot(q, *n, SlotSource::Explicit) {
-                    out.slots.insert(aspect, rs);
-                }
-            } else if !pages.is_empty()
-                && let Some(first_node) = pages[0].slots.get(&aspect).map(|s| s.node)
-                && pages[1..]
-                    .iter()
-                    .all(|p| p.slots.get(&aspect).map(|s| s.node) == Some(first_node))
-                && let Some(rs) = resolved_slot(q, first_node, SlotSource::Explicit)
+            if let Some(ew_schema::Slot::Node(n)) = section.and_then(|s| s.structure.slot(aspect))
+                && let Some(rs) = resolved_slot(q, *n, SlotSource::Explicit)
             {
                 out.slots.insert(aspect, rs);
             }
@@ -161,10 +148,32 @@ impl Query for SectionStructure {
     }
 }
 
+/// Per aspect, the node every page of `pages` stands in ([`PageStructure`]); an aspect where two pages differ, or one
+/// stands in no node, is left out, and so is every aspect of no pages. What a generated page prints at section and at
+/// project level.
+fn shared_structure(q: &Q, pages: impl IntoIterator<Item = Id<Page>>) -> ResolvedStructure {
+    let mut pages = pages.into_iter().map(|p| q.get::<PageStructure>(p));
+    let Some(first) = pages.next() else {
+        return ResolvedStructure::default();
+    };
+    let mut out = first.as_ref().clone();
+    for page in pages {
+        out.slots
+            .retain(|aspect, slot| page.node(*aspect) == Some(slot.node));
+        if out.slots.is_empty() {
+            break;
+        }
+    }
+    for slot in out.slots.values_mut() {
+        slot.source = SlotSource::Explicit;
+    }
+    out
+}
+
 /// `page_ref_structure(page)`: the structure of any page of the page order: a drawn page's own, the
-/// section's shared structure for a divider and for a generated page of a block in a section, and for a
-/// generated page of a block outside every section (the table of contents) the structure all
-/// drawn pages of the project share; empty where they disagree. A legend list's page takes the structure the layout page
+/// section's structure ([`SectionStructure`]) for a divider and for a generated page of a block in a section, and for a
+/// generated page of a block outside every section (the table of contents) per aspect the node every drawn page of the
+/// project stands in ([`shared_structure`]). A legend list's page takes the structure the layout page
 /// it follows shows (`legend_layout_page`) (`page_display_structure`: the cabinet of its view where it names no location of its own, doc 09 §2.2), so
 /// its rows print their tags as the layout's labels do.
 #[derive(Debug)]
@@ -186,35 +195,12 @@ impl Query for PageRefStructure {
                     Some(layout) => q.get::<crate::structure::PageDisplayStructure>(layout),
                     None => match b.and_then(|b| b.section) {
                         Some(s) => q.get::<SectionStructure>(s),
-                        None => project_structure(q),
+                        None => Arc::new(shared_structure(q, q.pages().ids())),
                     },
                 }
             }
         }
     }
-}
-
-/// Compares two resolved structures by their resolved node IDs per aspect, ignoring `SlotSource`.
-fn same_structure_nodes(a: &ResolvedStructure, b: &ResolvedStructure) -> bool {
-    a.slots.len() == b.slots.len()
-        && a.slots
-            .iter()
-            .all(|(aspect, slot)| b.slots.get(aspect).is_some_and(|other| other.node == slot.node))
-}
-
-/// The structure every drawn page of the project shares; empty when the pages disagree in any aspect or
-/// the project has no drawn page (the project-wide counterpart of [`SectionStructure`]).
-fn project_structure(q: &Q) -> Arc<ResolvedStructure> {
-    let mut common: Option<Arc<ResolvedStructure>> = None;
-    for page in q.pages().ids() {
-        let s = q.get::<PageStructure>(page);
-        match &common {
-            None => common = Some(s),
-            Some(c) if same_structure_nodes(c, &s) => {}
-            Some(_) => return Arc::new(ResolvedStructure::default()),
-        }
-    }
-    common.unwrap_or_default()
 }
 
 /// One page of the page order.

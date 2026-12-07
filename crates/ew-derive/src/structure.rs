@@ -53,6 +53,22 @@ pub struct NodePath {
     pub codes: Vec<String>,
 }
 
+impl NodePath {
+    /// The node's full designation with its aspect's sign (`=PLANT.P01`, `+J-E-2416`); the codes joined by `/` for a
+    /// node of an aspect this reader does not know. Every list that names a node prints this.
+    pub fn designation(&self) -> String {
+        let Some(aspect) = self.aspect else {
+            return self.codes.join("/");
+        };
+        let mut d = Designation::new();
+        for code in &self.codes {
+            // A stored code is a non-empty `Ident`, so `push` cannot fail.
+            let _ = d.push(aspect, code);
+        }
+        d.format(&RdsSyntax::default())
+    }
+}
+
 /// `structure_path(node)`: the node's path from the root of its tree.
 ///
 /// The path is the parent's path plus the node, so a chain of `n` nodes costs `n` evaluations whichever
@@ -208,6 +224,86 @@ impl Query for PageStructure {
         }
         Arc::new(out)
     }
+}
+
+/// `page_assignment(page)`: the structure a page carries when it leaves its section (a copy of pages, a page macro):
+/// its own slots as stored, and for each slot it leaves absent, the node its section gives. Read through
+/// [`PageStructure`] it gives the same nodes outside the section as the page has inside it. The default for a missing
+/// page.
+pub fn page_assignment(q: &Q, page: Id<Page>) -> StructureAssignment {
+    let Some(p) = q.pages().get(page) else {
+        return StructureAssignment::default();
+    };
+    let mut out = p.structure.clone();
+    let Some(section) = p.folio.section.and_then(|s| q.sections().get(s)) else {
+        return out;
+    };
+    for aspect in PAGE_ASPECTS {
+        if let (Some(own), Some(Slot::Node(n))) = (out.slot_mut(aspect), section.structure.slot(aspect))
+            && own.is_none()
+        {
+            *own = Some(Slot::Node(*n));
+        }
+    }
+    out
+}
+
+/// `structure_order()`: every structure node of the project in the one order every list of nodes shows (the Project
+/// structure panel, the structure overview, the pickers of the window), each with its depth (0 for a root). The trees
+/// in [`PAGE_ASPECTS`] order (`==`, `=`, `++`, `+`, `&`, `#`, `%`), a node of an aspect this reader does not know last;
+/// each tree depth first, siblings by their `order`, then their code in natural order, then their ID. A node whose
+/// parent is missing or of another aspect is a root. A node on a parent cycle (a corrupt snapshot) comes after the
+/// trees, as a root.
+pub fn structure_order(q: &Q) -> Vec<(Id<StructureNode>, usize)> {
+    let nodes = q.structure_nodes();
+    let rank = |aspect: &Open<Aspect>| match aspect {
+        Open::Known(a) => PAGE_ASPECTS.iter().position(|p| p == a).unwrap_or(PAGE_ASPECTS.len()),
+        Open::Unknown(_) => PAGE_ASPECTS.len(),
+    };
+    let key = |id: Id<StructureNode>| {
+        let n = nodes.get(id);
+        (
+            n.map_or(PAGE_ASPECTS.len(), |n| rank(&n.aspect)),
+            n.map_or(0, |n| n.order),
+            ew_mltext::natural_key(n.map_or("", |n| n.code.as_str())),
+            id,
+        )
+    };
+    let mut children: BTreeMap<Option<Id<StructureNode>>, Vec<Id<StructureNode>>> = BTreeMap::new();
+    for (id, node) in nodes.iter() {
+        let parent = node
+            .parent
+            .filter(|p| nodes.get(*p).is_some_and(|pn| pn.aspect == node.aspect));
+        children.entry(parent).or_default().push(id);
+    }
+    for list in children.values_mut() {
+        list.sort_by_cached_key(|id| key(*id));
+    }
+    let mut out = Vec::with_capacity(nodes.len());
+    let mut seen = std::collections::BTreeSet::new();
+    let mut walk = |root: Id<StructureNode>, out: &mut Vec<(Id<StructureNode>, usize)>| {
+        let mut stack = vec![(root, 0)];
+        while let Some((id, depth)) = stack.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            out.push((id, depth));
+            if let Some(kids) = children.get(&Some(id)) {
+                stack.extend(kids.iter().rev().map(|k| (*k, depth + 1)));
+            }
+        }
+    };
+    for root in children.get(&None).cloned().unwrap_or_default() {
+        walk(root, &mut out);
+    }
+    if out.len() < nodes.len() {
+        let mut rest: Vec<Id<StructureNode>> = nodes.ids().collect();
+        rest.sort_by_cached_key(|id| key(*id));
+        for root in rest {
+            walk(root, &mut out);
+        }
+    }
+    out
 }
 
 /// `page_display_structure(page)`: the structure a page's tags and its title block show against (FR-NUM-002): the

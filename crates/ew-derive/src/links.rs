@@ -31,7 +31,7 @@ use crate::ip::IpPairingQ;
 use crate::nets::{CpRef, ends};
 use crate::note::{DeriveNote, NoteFact};
 use crate::query::{Changes, Policy, Query};
-use crate::{FunctionCps, Q, StructureOf};
+use crate::{FunctionCps, PageStructure, Q, StructureOf};
 
 // ---------------------------------------------------------------------------------------------------------
 // function_links
@@ -190,8 +190,9 @@ pub enum RailLocation {
 }
 
 /// The project's own locations, in ID order: the location-aspect structure nodes that no external reference names
-/// (an external reference's location is another installation's, such as `+J-E-206`), or that an own device or page
-/// assigns as its location (a location both named by an external reference and holding
+/// (an external reference's location is another installation's, such as `+J-E-206`), or that an own device assigns
+/// as its location or a page stands in, by its own slot or its section's (a location both named by an external
+/// reference and holding
 /// own devices or pages is own, so that a terminal without a location does not see two own rails where there is
 /// one). Reads the structure nodes, the external references, the devices and the pages whole.
 pub fn own_locations(q: &Q) -> Vec<Id<StructureNode>> {
@@ -208,10 +209,11 @@ pub fn own_locations(q: &Q) -> Vec<Id<StructureNode>> {
                 .iter()
                 .filter_map(|(_, d)| assigned(&d.structure.location)),
         );
+        // A page's location is its own or its section's (`page_structure`).
         used.extend(
             q.pages()
-                .iter()
-                .filter_map(|(_, p)| assigned(&p.structure.location)),
+                .ids()
+                .filter_map(|p| q.get::<PageStructure>(p).node(Aspect::Location)),
         );
     }
     q.structure_nodes()
