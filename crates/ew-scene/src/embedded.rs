@@ -49,9 +49,11 @@
 //! A title is drawn in style `cover.table` (11.84 pt printed), every other text in `text.normal`, left aligned
 //! and centred on the row's midline, inset by [`CELL_PADDING`](crate::forms::CELL_PADDING). The grid (the outline and the row and column
 //! separators of the header and data rows, each line once) is [`GRID_WIDTH`] wide (0.418 mm printed
-//! §17.4: "cover boxes and tables"); titles and captions have no grid. A text that does not fit its cell
-//! shrinks to the printed cap height [`MIN_CAP_HEIGHT`](crate::table::MIN_CAP_HEIGHT) and is then reported, never clipped (FR-REP-039).
-//! Only the rows given are drawn, so the table ends below its last row.
+//! §17.4: "cover boxes and tables"); titles and captions have no grid. A column whose widest text needs more than its
+//! share takes it from the room the other columns spare. A text that still does not fit its cell shrinks to the
+//! printed cap height [`MIN_CAP_HEIGHT`](crate::table::MIN_CAP_HEIGHT), then wraps onto a second line; it is never
+//! cut, and one that does not fit even so is reported (FR-REP-039). Only the rows given are drawn, so the table ends
+//! below its last row.
 
 use ew_dl::{Brush, Color, Item, Link, Path, Stroke};
 use ew_text::{DEFAULT_STYLE_KEY, FALLBACK_STYLE, FontSet, TextStyle, TextStyleTable};
@@ -60,7 +62,7 @@ use ew_units::{MAX_SAFE_INTEGER, Nm, Pt2, Rect};
 use crate::forms::{BoxSpec, CELL_PADDING, SheetMap, lay_out, min_size};
 use crate::table::{
     HEADER_FILL, LINE_WIDTH, LoweredTable, ROW_HEIGHT, TableColumn, TableFinding, TableLink, TableRow,
-    TableRowKind, column_edges_in, push_cell,
+    TableRowKind, column_edges_in, push_cell, redistribute_widths,
 };
 
 /// The grid line width, printed.
@@ -858,7 +860,9 @@ struct Painter<'a> {
 }
 
 impl Painter<'_> {
+    /// The table `t` from `top` in the columns between `edges`, as wide as their texts need ([`Painter::fitted`]).
     fn table(&mut self, t: &RegionTable, edges: &[Nm], top: Nm) {
+        let edges = &self.fitted(t, edges);
         let (left, right) = (edges[0], edges[edges.len() - 1]);
         let row = self.row;
         let title_bottom = Nm(top.0 + row.0 * 3 / 2);
@@ -934,7 +938,32 @@ impl Painter<'_> {
         }
     }
 
-    /// One left-aligned text in the box from `(x0, y0)` to `(x1, y1)`; `at` is `(row, column)` for findings.
+    /// `edges` with each column as wide as its widest text (its header's or a row's) needs at the full size, taken
+    /// from the room the other columns spare at that size; the table's outer edges stay. A column whose text the
+    /// others' room cannot hold either keeps what it got, and its text wraps ([`Painter::text`]).
+    fn fitted(&self, t: &RegionTable, edges: &[Nm]) -> Vec<Nm> {
+        let style = self.styles.resolve(DEFAULT_STYLE_KEY).unwrap_or(FALLBACK_STYLE);
+        let n = edges.len() - 1;
+        let need: Vec<i64> = (0..n)
+            .map(|c| {
+                std::iter::once(&t.header)
+                    .chain(&t.rows)
+                    .filter_map(|cells| cells.get(c).filter(|s| !s.is_empty()))
+                    .map(|s| self.fonts.shape(s, &style, None).advance().0 + 2 * CELL_PADDING.0)
+                    .max()
+                    .unwrap_or(0)
+            })
+            .collect();
+        let width = |c: usize| edges[c + 1].0 - edges[c].0;
+        let lacking: Vec<i64> = (0..n).map(|c| (need[c] - width(c)).max(0)).collect();
+        let spare: Vec<i64> = (0..n).map(|c| (width(c) - need[c]).max(0)).collect();
+        redistribute_widths(edges.to_vec(), &lacking, &spare)
+    }
+
+    /// One left-aligned text in the box from `(x0, y0)` to `(x1, y1)`; `at` is `(row, column)` for findings. A printed
+    /// table's text is never cut: one that fits on one line at the smallest size is a cell by the house rule
+    /// ([`push_cell`]); a longer one wraps onto a second line, shrunk until both fit the row, and where even that does
+    /// not fit, it prints whole at the smallest size and is reported.
     fn text(
         &mut self,
         s: &str,
@@ -948,7 +977,45 @@ impl Painter<'_> {
         }
         let style = self.styles.resolve(style_key).unwrap_or(FALLBACK_STYLE);
         let rect = Rect::from_points(Pt2::new(x0, y0), Pt2::new(x1, y1));
-        push_cell(&mut self.out, self.fonts, &style, self.sheet, rect, s, at, &[]);
+        let small = smallest(self.fonts, &style, self.sheet);
+        if self.fonts.shape(s, &small, None).advance().0 <= rect.width().0 - 2 * CELL_PADDING.0 {
+            push_cell(&mut self.out, self.fonts, &style, self.sheet, rect, s, at, &[]);
+            return;
+        }
+        let shrink = ew_schema::Overflow::ShrinkToFit(ew_schema::ShrinkSpec {
+            min_cap_height: crate::table::MIN_CAP_HEIGHT,
+            extra: Default::default(),
+        });
+        let laid = lay_out(
+            self.fonts,
+            s,
+            &style,
+            &BoxSpec {
+                rect,
+                halign: -1,
+                valign: 0,
+                padding: CELL_PADDING,
+                overflow: Some(&shrink),
+                max_lines: 2,
+                sheet: self.sheet,
+                pixel: None,
+            },
+        );
+        if !laid.shaped.missing.is_empty() {
+            self.out.findings.push(TableFinding::MissingGlyphs {
+                text: s.to_owned(),
+                chars: laid.shaped.missing.clone(),
+            });
+        }
+        if let Some(kind) = laid.overflow {
+            self.out.findings.push(TableFinding::Overflow {
+                row: at.0,
+                column: at.1,
+                text: s.to_owned(),
+                kind,
+            });
+        }
+        self.out.items.extend(laid.items);
     }
 }
 
@@ -999,6 +1066,38 @@ mod tests {
         assert_eq!(a, b);
         assert!(!a.items.is_empty());
         assert!(a.findings.is_empty(), "{:?}", a.findings);
+    }
+
+    /// A colour longer than the Colour column's share prints whole: the column takes the room the others spare, and a
+    /// free text longer than even that wraps; no text is cut.
+    #[test]
+    fn a_long_colour_takes_room_from_the_other_columns_and_is_never_cut() {
+        let long = "green / yellow, blue marking";
+        let free = "a free text of a person's own colour convention, longer than any column of the table could hold";
+        let mut c = cover();
+        c.colours.rows = vec![
+            ["400 VAC", "PEN", "PEN", long].map(str::to_owned).to_vec(),
+            ["24 VDC", "Positive", "L+", free].map(str::to_owned).to_vec(),
+        ];
+        let v = EmbeddedView {
+            content: EmbeddedContent::Cover(Box::new(c)),
+            ..view()
+        };
+        let out = lower_embedded(&v, SheetMap::IDENTITY, ew_text::bundled(), ew_text::builtin());
+        let runs: Vec<&str> = out
+            .items
+            .iter()
+            .filter_map(|i| match &i.kind {
+                ew_dl::ItemKind::Glyphs(run) => Some(run.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(runs.contains(&long), "the colour on one line: {runs:?}");
+        assert!(!runs.iter().any(|r| r.contains(crate::forms::ELLIPSIS)), "{runs:?}");
+        let printed = runs.join(" ");
+        for word in free.split(' ') {
+            assert!(printed.contains(word), "{word} of the free text in {runs:?}");
+        }
     }
 
     #[test]

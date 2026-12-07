@@ -331,7 +331,7 @@ fn avail_page_width(left: Nm, right: Nm, sheet: SheetMap) -> i64 {
 }
 
 /// Moves column boundaries from `lacking` and `spare` widths without changing `edges[0]` or `edges[n]`.
-fn redistribute_widths(mut edges: Vec<Nm>, lacking: &[i64], spare: &[i64]) -> Vec<Nm> {
+pub(crate) fn redistribute_widths(mut edges: Vec<Nm>, lacking: &[i64], spare: &[i64]) -> Vec<Nm> {
     let n = lacking.len();
     let lack: i64 = lacking.iter().sum();
     let room: i64 = spare.iter().sum();
