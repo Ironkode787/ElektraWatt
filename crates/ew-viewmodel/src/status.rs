@@ -127,15 +127,7 @@ fn words_text(words: &SelectionWords) -> String {
             }
         }
         SelectionWords::PageItem { kind, text } => {
-            let label = strings::text(match kind.as_str() {
-                "graphic" => key!("announce-item-graphic"),
-                "free_text" => key!("announce-item-free_text"),
-                "wire_marker" => key!("announce-item-wire_marker"),
-                "cable_mark" => key!("announce-item-cable_mark"),
-                "image" => key!("announce-item-image"),
-                "surface_view" => key!("announce-item-surface_view"),
-                _ => key!("announce-item-unknown"),
-            });
+            let label = strings::page_item_name(kind);
             match text.as_deref().filter(|t| !t.trim().is_empty()) {
                 Some(text) => strings::format(key!("announce-item"), &[label, text]),
                 None => label.to_owned(),

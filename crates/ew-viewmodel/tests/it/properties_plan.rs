@@ -264,6 +264,11 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic").is_none(),
         "a free text is no graphic"
     );
+    // Titled as the other kinds are, by its kind's one name, as the status bar announces it.
+    assert_eq!(
+        sheet.header.title,
+        ew_viewmodel::strings::page_item_name("free_text")
+    );
     let page = s.canvas().expect("page 102").page().tables.page.to_string();
     done(
         &mut s,

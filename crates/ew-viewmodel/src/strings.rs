@@ -820,6 +820,20 @@ pub fn choice_words(value: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The one name of a page item's kind (`free_text`, `graphic`) in the UI language, as the status bar announces it and
+/// the Properties header titles it (`Text`, `Graphic`).
+pub fn page_item_name(variant: &str) -> &'static str {
+    text(match variant {
+        "graphic" => key!("announce-item-graphic"),
+        "free_text" => key!("announce-item-free_text"),
+        "wire_marker" => key!("announce-item-wire_marker"),
+        "cable_mark" => key!("announce-item-cable_mark"),
+        "image" => key!("announce-item-image"),
+        "surface_view" => key!("announce-item-surface_view"),
+        _ => key!("announce-item-unknown"),
+    })
+}
+
 /// A record kind as a heading in the UI language (`Potential definition`, `Potentiaaldefinitie`): its name of the
 /// derivation's table (`ew_derive::text::record_name`) with a capital.
 pub fn kind_heading(kind: &str) -> String {

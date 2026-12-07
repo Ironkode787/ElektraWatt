@@ -1444,8 +1444,31 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
     let [(kind, 1)] = sheet.header.kinds.as_slice() else {
         return;
     };
+    // A page item titled by its kind's words (`free text`) by that kind's one name (`Text`).
+    let item_kind = (kind == "page_item")
+        .then(|| {
+            sheet
+                .sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .find(|r| r.path == "kind")
+        })
+        .flatten()
+        .and_then(|r| match &r.value {
+            RowValue::One {
+                json: Value::Object(m),
+                ..
+            } if m.len() == 1 => m.keys().next().cloned(),
+            RowValue::One {
+                json: Value::String(s),
+                ..
+            } => Some(s.clone()),
+            _ => None,
+        });
     if sheet.header.title == *kind {
         sheet.header.title = strings::kind_heading(kind);
+    } else if let Some(variant) = item_kind.filter(|v| sheet.header.title == v.replace('_', " ")) {
+        sheet.header.title = strings::page_item_name(&variant).to_owned();
     } else if kind == "connection" && sheet.header.title == ew_api::output::UNNUMBERED_WIRE {
         // A wire without a number in words, its ID row likewise.
         let words = strings::text(key!("props-wire-unnumbered")).to_owned();
