@@ -1065,10 +1065,12 @@ fn base_of(rows: &[VisibleRow<'_>]) -> u8 {
 }
 
 /// The summary of a closed topic: the values of its summary rows in order (a value's first phrase alone where its line
-/// says so), empty ones left out, joined by " · "; a value that differs over the targets once, last ("‹varies› (2)");
-/// "not set" where every one is empty; with no summary row, its number of rows.
-fn summary_of(rows: &[&Placed<'_>], ordered: &[VisibleRow<'_>]) -> String {
-    if !rows.iter().any(|p| p.summary) {
+/// says so), then of `above`, the rows its summary lines name that stand in Key (a device's location above its
+/// Structure topic, which the topic sums up all the same); empty ones left out, joined by " · "; a value that differs
+/// over the targets once, last ("‹varies› (2)"); "not set" where every one is empty; with no summary row, its number of
+/// rows.
+fn summary_of(rows: &[&Placed<'_>], ordered: &[VisibleRow<'_>], above: &[&Placed<'_>]) -> String {
+    if !rows.iter().any(|p| p.summary) && above.is_empty() {
         return strings::format_count(crate::count_key!("props-topic-rows"), rows.len());
     }
     let shown: Vec<&Placed<'_>> = ordered
@@ -1078,6 +1080,7 @@ fn summary_of(rows: &[&Placed<'_>], ordered: &[VisibleRow<'_>]) -> String {
                 .copied()
                 .find(|p| p.summary && std::ptr::eq(p.row.row, v.row))
         })
+        .chain(above.iter().copied())
         .collect();
     let varies = |p: &&Placed<'_>| matches!(p.row.row.value, super::RowValue::Varies { .. });
     let mut parts: Vec<String> = shown
@@ -1178,13 +1181,26 @@ pub fn lay_out<'s>(
                 continue;
             }
             let open = def.open_default != toggled.contains(&def.key);
+            // The rows its summary lines name that a Key line put above it.
+            let above: Vec<&Placed<'s>> = placed
+                .iter()
+                .filter(|p| {
+                    let key = generic_key(&p.row.row.key);
+                    p.place == Place::Key
+                        && face.lines.iter().any(|l| {
+                            l.summary
+                                && matches!(l.tier, Tier::Topic(id) if id == def.id)
+                                && names(l, sheet, p.row.row, &key)
+                        })
+                })
+                .collect();
             out.push(Block::Topic(TopicLine {
                 key: def.key.clone(),
                 id: def.id.clone(),
                 section: def.section.clone(),
                 title: def.title.clone(),
                 open,
-                summary: summary_of(&mine, &ordered),
+                summary: summary_of(&mine, &ordered, &above),
             }));
             if open {
                 let base = base_of(&ordered);

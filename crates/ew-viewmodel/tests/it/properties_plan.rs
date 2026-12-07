@@ -927,6 +927,18 @@ fn a_device_with_no_function_node_keeps_its_structure_topic() {
     s.shutdown();
 }
 
+/// A device's closed Structure topic sums up where it stands, the location its page gives it included, though that row
+/// stands in the Key rows above: -102Q1's reads "+CAB", not "not set".
+#[test]
+fn a_devices_structure_topic_sums_up_its_inherited_location() {
+    let tmp = Tmp::new("plan-structure-summary");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut s, "select.set", json!({ "refs": ["tag:-102Q1"] }));
+    let structure = topic_line(&s, "structure").expect("Structure").summary;
+    assert_eq!(structure, "+CAB");
+    s.shutdown();
+}
+
 /// A cable's mark picked says where it stands, as a symbol does: On page and the fact line name its folio and cell.
 /// Its Cable topic holds the cable's rows directly, with no "Cable" heading over them.
 #[test]
