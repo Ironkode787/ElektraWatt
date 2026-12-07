@@ -214,8 +214,9 @@ copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default, Add p
 number, every entry of its template made an unplaced auxiliary function carrying it, none for a part without a template;
 a device without a main function, made without a symbol, takes it as its own), `replace_all` (the part becomes the
 devices' only use, their own; the added parts that leave take their functions along where neither is drawn nor wired,
-else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept), and
-`on_rail`, what
+else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept;
+without `from` the device's own part, Choose part…: its own use swapped in its place, or one given to a device that
+has only added parts or none, its added parts kept), and `on_rail`, what
 a placement on a rail does where the new part is wider: `push` (the default: the items after it make room) or
 `unplace` (the device leaves the rail and waits in Unplaced devices); it is Interactive below
 50 devices and `Bulk` from 50. It carries the library documents it needs in `copies` and never reads a library, so it

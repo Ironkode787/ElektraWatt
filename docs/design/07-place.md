@@ -398,8 +398,8 @@ what. Done returns to the sheet; nothing is saved until the part is.
   his is not changed: Make my own from it. Save answers with the first thing To do lists, above the drawing. A pin
   name typed on such a symbol of a starter function (an auxiliary contact named 1 and 2 instead of 13 and 14) gives it
   pin numbers of its own, on a copy of the function that keeps its internal links, and says so in a line under What
-  it is: "NO contact, with pin numbers of its own (1, 2). A part's NO contact is not drawn with this symbol.", with the
-  link **Use 13, 14 again** (`symbol.reset_pins`).
+  it is: "Normally open contact, with pin numbers of its own (1, 2). A part's normally open contact is not drawn with
+  this symbol.", with the link **Use 13, 14 again** (`symbol.reset_pins`).
 - **A new symbol, in the middle of a page.** Drawing a symbol of one's own is a thing a person does often, so it is
   one click from a page and its way back finishes the errand. New symbol (the Draw tab, Ctrl+I, the picker's foot)
   opens Parts on a new drawing at once, with no question first; the strip says "A new symbol for page 102 Control
@@ -593,7 +593,9 @@ rows of their own.
 **Adding a part to a device** (an auxiliary block on a main switch, a second block on a contactor) is the same dialog
 headed "Add a part to -Q1", and the one entry for it: **Add part…** in a device's context menu on a page and in the
 Devices navigator, and on the Parts row of Properties; **Add to a device…** in a part's menu in Parts, which opens the
-chooser list ([16a](16a-components-more.md) §6.22) of the project's devices, Enter adds it. Each sends `part.assign`
+chooser list ([16a](16a-components-more.md) §6.22) of the project's devices, each with what it is, Enter adds it. A
+terminal, a strip and a cable take no part this way, as they take no further function by a join: neither entry offers
+them. Each sends `part.assign`
 mode `append`: the part becomes the device's **added part** with a number ([07-behaviour-libraries](07-behaviour-libraries.md)
 rule 6), its functions are made unplaced, and the device keeps its main function, its own part and its tag. The right
 side says it for the row under the cursor ("-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed.
@@ -603,7 +605,13 @@ join of a placed block ([06](06-commands-connecting.md) §3.3) and a part's entr
 same device and functions. **Remove part** on an added part's Part row in Properties takes the part use away
 (`fields.set` of `parts`); its functions that are neither drawn nor wired go with it, and one that is drawn or wired
 refuses the step in words ("AUX-N's pins 1.1-1.2 are drawn at 101-C4. Delete that symbol first, then remove the part"),
-as every other way of taking an added part off does (`replace_all`, a typed Parts row).
+as every other way of taking an added part off does (`replace_all`, a typed Parts row). An added part's number is shown
+in Properties, never typed. On a symbol of an added part's function (a block's contact), **Replace part…** and the way
+to Parts act on that part. **Choose part…** is always the device's own part: on a device that has only added parts
+(a switch drawn from its symbol, then given a block) it gives the device its own part beside them (`part.assign` mode
+`replace` without `from`), and its functions without a number follow it. Two identical blocks on one device are two
+added parts, but a placement names the part it realises by its copy, so the cabinet places only one of them by itself
+(backlog FT-2513).
 
 **The dialog** has the search at its head, the list on its left and **what follows** on its right, always in view;
 1,320 px wide at 1920 × 1080, the right side 430 px.

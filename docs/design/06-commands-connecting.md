@@ -63,8 +63,9 @@ findings.
 The refusal of a colliding letter edit offers the
 proposal: the window shows "<refusal>. Use <tag> to accept it." with a "Use <tag>" button under the error, and the hidden
 parameterless action `props.accept_tag_proposal` accepts it in one step (the counter cleared and the letter set in one
-`fields.set_many`, so online numbering assigns the counter and the tag stays unfrozen). A script or blind-run failure
-message reads "<refusal>. Use <tag> to accept it: props.accept_tag_proposal takes it." The proposal is computed from the
+`fields.set_many`, so online numbering assigns the counter and the tag stays unfrozen). A script or blind run reads the
+same sentence, which says what the person can do (the button under the row), never a command's name. The proposal is
+computed from the
 preview's tag diff, never parsed from the refusal's text: the tag is the device's printed tag after the proposal and the
 toast's counter is the device's `tag.counter` in the preview's after-state. It is cleared when the selection changes,
 and accepted only while its refusal is still under the field on the same revision; otherwise the action is refused with
@@ -185,7 +186,7 @@ a taken tag). What goes along is said in the chooser's note before it runs, and 
 
 | The symbol's device | What goes along |
 |---|---|
-| has no part | A free slot of the target first; else its function moves as a new auxiliary function. Its other functions, neither drawn nor wired, go with the device. Note: "-S2 becomes part of the device you choose." |
+| has no part | A free slot of the target first; else its function moves as a new auxiliary function. Its other functions, neither drawn nor wired, go with the device. Note: "-S2 joins the device you choose." |
 | has a part and joins whole: the symbol draws its main function, or the device has only contacts (an add-on block by any contact, an add-on pole or a second contactor by its main symbol) | Each part use becomes an added part of the target with a new number; all its functions move with it as auxiliary functions, drawn and wired ones too, records and wires kept; its layout placements and accessory choices move with the use. No slot is filled. Note: "-S2 and its part AUX-N become part of the device you choose." |
 | has a part, the symbol draws a spare function (a contactor's contact) | As the first row; the device and its part go. Refused if anything else of it is drawn or wired: "-K2 has other symbols or wires. Join it by its main symbol to move it whole, or remove those first." Note: "Only this NO contact moves. -K2 goes with its part LC1D09." |
 
