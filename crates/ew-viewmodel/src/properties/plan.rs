@@ -223,6 +223,8 @@ pub static FACES: &[&Face] = &[
     &LAYOUT,
     &POTENTIAL,
     &FRAME,
+    &PAGE_ITEM,
+    &CHANNEL,
 ];
 
 /// A device symbol, a device in a navigator, and every nature of one: a terminal, a strip, a cable or its mark, a
@@ -623,11 +625,66 @@ pub static FRAME: Face = Face {
     ],
 };
 
-/// Anything else (a page item, a structure box, a structure node, a channel, a net, a medium, a revision, a
-/// junction…), and several kinds picked together: per section, its Identity, Texts and Other rows are Key (the members
-/// of such a kind that no category of its own names are its main ones: a net's bus, a configuration's profile), every
-/// other category is a topic under its title, open, and Extra stands under More. Several kinds keep their sections'
-/// dividers.
+/// A page item that stands for itself (a cable's mark is laid out as its cable, [`face_of`]): what a person edits first
+/// stands first, a free text's Text, a graphic's shape, an image's or a view's own rows; where it stands on its page
+/// below; the variant's heading and the rest under More.
+pub static PAGE_ITEM: Face = Face {
+    id: "page_item",
+    picks: &["page_item"],
+    icon: "category",
+    facts: &[Fact::Thing],
+    actions: &[],
+    topics: &[Topic::closed("on_page", key!("props-topic-on-page"))],
+    lines: &[
+        Line::key(At::Only("page_item/kind.free_text.text")),
+        Line::key(At::Only("page_item/kind.free_text.style")),
+        Line::key(At::Only("page_item/kind.free_text.height")),
+        Line::key(At::Only("page_item/kind.free_text.bind")),
+        Line::key(At::Only("page_item/kind.free_text.align")),
+        Line::key(At::Only("page_item/kind.free_text.angle")),
+        Line::key(At::Row("page_item/kind.graphic.shape")),
+        Line::key(At::Only("page_item/kind.graphic.stroke")),
+        Line::key(At::Only("page_item/kind.graphic.dash")),
+        Line::key(At::Only("page_item/kind.graphic.fill")),
+        // The other variants' rows, each under its heading, which waits in More.
+        Line::more(At::Only("page_item/kind.wire_marker")),
+        Line::key(At::Row("page_item/kind.wire_marker")),
+        Line::more(At::Only("page_item/kind.image")),
+        Line::key(At::Row("page_item/kind.image")),
+        Line::more(At::Only("page_item/kind.surface_view")),
+        Line::key(At::Row("page_item/kind.surface_view")),
+        Line::more(At::Only("page_item/kind.underlay")),
+        Line::key(At::Row("page_item/kind.underlay")),
+        Line::summary("on_page", At::Only("page_item/page")),
+        Line::topic("on_page", At::Only("page_item/kind.free_text.at")),
+        Line::topic("on_page", At::Only("page_item/kind.free_text.anchor")),
+        Line::topic("on_page", At::Only("page_item/kind.free_text.of")),
+        Line::topic("on_page", At::Only("page_item/layer")),
+    ],
+};
+
+/// A channel of a PLC card: its address and its symbol first, as a PLC list names it, then its comment, its data type
+/// and the pin it is bound to; its signal below, the rest under More.
+pub static CHANNEL: Face = Face {
+    id: "channel",
+    picks: &["channel"],
+    icon: "cpu",
+    facts: &[Fact::Row(&["channel/kind"]), Fact::Row(&["channel/module"])],
+    actions: &[],
+    topics: &[Topic::closed("signal", key!("category-signal"))],
+    lines: &[
+        Line::key(At::Only("channel/address")),
+        Line::key(At::Only("channel/symbol")),
+        Line::key(At::Only("channel/comment")),
+        Line::key(At::Only("channel/data_type")),
+        Line::key(At::Only("channel/binding")),
+        Line::summary("signal", At::Category(Category::Signal)),
+    ],
+};
+
+/// Anything else (a structure box, a structure node, a net, a medium, a revision, a junction…), and several kinds
+/// picked together: per section, its Identity and Texts rows are Key, every other category is a topic under its title,
+/// open, and Extra stands under More. Several kinds keep their sections' dividers.
 pub static GENERIC: Face = Face {
     id: "generic",
     picks: &[],
@@ -867,11 +924,11 @@ fn topics(sheet: &PropertySheet, face: &Face) -> Vec<TopicDef> {
     out
 }
 
-/// The tier of a category in the generic face: Identity, Texts and Other are Key, Extra More, every other one a topic
-/// of its own.
+/// The tier of a category in the generic face: Identity and Texts are Key, Extra More, every other one a topic of its
+/// own.
 fn generic_tier(c: Category) -> Tier {
     match c {
-        Category::Identity | Category::Texts | Category::Other => Tier::Key,
+        Category::Identity | Category::Texts => Tier::Key,
         Category::Extra => Tier::More,
         c => Tier::Topic(c.word()),
     }

@@ -79,8 +79,8 @@ fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::Topi
 /// Every row of every kind of sheet stands in its face exactly once (every topic open, Advanced on): a symbol with a
 /// starter part, a device with a part of one's own, a terminal, a cable, a bus symbol of two ports, an interruption
 /// point, a wire, a tube, every page item (a cable's mark, which is laid out as its cable, a free text, a panel page's
-/// view), a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement, two devices,
-/// and a device with a wire. And no line of a face names a field the program does not have: a stored path is one of
+/// view), a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement, a channel, a
+/// junction, two devices, and a device with a wire. And no line of a face names a field the program does not have: a stored path is one of
 /// its kind's field catalogue, or a row the sheets above show.
 #[test]
 fn every_row_has_one_place_and_every_line_names_a_real_field() {
@@ -186,6 +186,9 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         "019b76da-a995-7000-8000-000000000195",
         "019b76da-a998-7000-8000-000000000198",
         "019b76da-a990-7000-8000-000000000190",
+        // A channel, and a junction of the generic face.
+        "7ee10969-dc73-5e5d-8590-fb7b74e91479",
+        "019b76da-a84c-7000-8000-00000000004c",
     ] {
         done(&mut s, "select.set", json!({ "ids": [id] }));
         check(&s, id);
@@ -228,6 +231,85 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
             assert!(catalogue || shown, "{}: {key} names no field", face.id);
         }
     }
+    s.shutdown();
+}
+
+/// A thing that stands for itself shows what a person edits first, first: a free text its Text and how it is set, a
+/// graphic its shape (its other shapes and a text's other variants are no rows), a channel its address and its symbol;
+/// a kind of no face of its own (a junction) has its Identity and Texts rows as Key rows, nothing else.
+#[test]
+fn a_thing_of_its_own_shows_what_is_edited_first() {
+    use ew_viewmodel::properties::Category;
+    let tmp = Tmp::new("plan-things");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let key_rows = |s: &ShellModel| -> Vec<(String, Category)> {
+        let sheet = s.properties().sheet().expect("a sheet");
+        lay_out(sheet, face_of(sheet), &BTreeSet::new(), false, "")
+            .into_iter()
+            .find_map(|b| match b {
+                Block::Rows {
+                    rows, topic: None, ..
+                } => Some(rows.iter().map(|v| (v.row.key.clone(), v.row.category)).collect()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    };
+    let keys = |s: &ShellModel| -> Vec<String> { key_rows(s).into_iter().map(|(k, _)| k).collect() };
+    done(&mut s, "select.set", json!({"ids": ["019b76da-a9fb-7000-8000-0000000001fb"]}));
+    let text = keys(&s);
+    assert_eq!(text.first().map(String::as_str), Some("page_item/kind.free_text.text"));
+    assert!(text.iter().all(|k| k.starts_with("page_item/kind.free_text.")), "{text:?}");
+    let sheet = s.properties().sheet().expect("a sheet");
+    assert!(
+        ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic").is_none(),
+        "a free text is no graphic"
+    );
+    let page = s.canvas().expect("page 102").page().tables.page.to_string();
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "item.place", "params": {"page": page, "kind": {"graphic": {"shape": {"rect": {
+            "min": [10_000_000, 10_000_000], "max": [50_000_000, 30_000_000]
+        }}}}}}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let graphic = s
+        .canvas()
+        .expect("page 102")
+        .page()
+        .tables
+        .items
+        .iter()
+        .find(|i| i.text.is_none())
+        .map(|i| i.id.to_string())
+        .expect("the graphic");
+    done(&mut s, "select.set", json!({ "ids": [graphic] }));
+    let shape = keys(&s);
+    assert_eq!(shape.first().map(String::as_str), Some("page_item/kind.graphic.shape"));
+    let sheet = s.properties().sheet().expect("a sheet");
+    assert!(
+        ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic.shape.line").is_none(),
+        "a rectangle is no line"
+    );
+    done(&mut s, "select.set", json!({"ids": ["7ee10969-dc73-5e5d-8590-fb7b74e91479"]}));
+    assert_eq!(keys(&s)[..2], ["channel/address", "channel/symbol"]);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "select.set", json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}));
+    let junction = key_rows(&s);
+    let sheet = s.properties().sheet().expect("a sheet");
+    assert!(
+        matches!(
+            ew_viewmodel::properties::place_of(sheet, "junction/fitting"),
+            Some(ew_viewmodel::properties::Place::Topic(_))
+        ),
+        "an Other row stands in its topic"
+    );
+    assert!(
+        junction
+            .iter()
+            .all(|(_, c)| matches!(c, Category::Identity | Category::Texts)),
+        "{junction:?}"
+    );
     s.shutdown();
 }
 

@@ -191,11 +191,14 @@ holds its potential's definition too): a symbol, a device in a navigator and eve
 cable or its mark, PLC, valve, interruption point, bus symbol) take the device face, whose device, function and
 representation rows form one list; a wire, a bus line and a tube the connection face; a page; a generated page and a
 report block; a section; the project; a rail or a duct; a placement, a surface, an enclosure, a layout space, a hole
-or a gland; a potential definition; the Edit frame tool's sheet. Several records of one face take that face, and an
-edit of a Key row sets them all in one step. Any other kind, and several kinds together, take the **generic face**: per
-section, Identity, Texts and Other rows are Key, every other category an open topic under its title, Extra More; only
-there do sections keep their dividers. A bus symbol's port sections are each an open topic "Network port X1". Absent
-rows drop out, so one face serves every nature of its kind.
+or a gland; a potential definition; the Edit frame tool's sheet; a page item that stands for itself (a free text its
+Text first, a graphic its shape, an image's or a view's own rows; where it stands on its page under On page); a PLC
+channel (address, symbol, comment, data type and the pin it is bound to; Signal). Several records of one face take that
+face, and an edit of a Key row sets them all in one step. Any other kind, and several kinds together, take the
+**generic face**: per section, Identity and Texts rows are Key, every other category an open topic under its title,
+Extra More; only there do sections keep their dividers. A bus symbol's port sections are each an open topic "Network
+port X1". Absent rows drop out (a page item's other variants and a graphic's other shapes are no rows), so one face
+serves every nature of its kind.
 
 A set edited in a place of its own is one row with a link there: the workshop stock ("34 parts · Open in Parts",
 `parts.stock`), the text styles (Text styles…, whose dialog holds the typeface). The project's sections are not listed

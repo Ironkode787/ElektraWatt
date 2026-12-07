@@ -127,13 +127,17 @@ impl SectionCx<'_, '_> {
             return;
         }
         // What the thing is not has no row. An empty aspect of a device (a strip, a terminal, a cable, an
-        // assembly), its place in a parent it does not have, and a function's empty bus port and interruption point
-        // belong to another kind of thing.
+        // assembly), its place in a parent it does not have, a function's empty bus port and interruption point, and a
+        // page item's other variants (a free text is no graphic) and a graphic's other shapes belong to another kind of
+        // thing.
         let not_this = value == RowValue::Absent
             && match (self.kind, rpath) {
                 ("device", "position") => values_at(self.jsons, "parent").iter().all(Option::is_none),
                 ("device", _) => depth == 0 && ew_commands::commands::ASPECTS.contains(&rpath),
                 ("function", "bus_port" | "kind.ip") => true,
+                ("page_item", _) => ["kind.", "kind.graphic.shape."]
+                    .iter()
+                    .any(|v| rpath.strip_prefix(v).is_some_and(|rest| !rest.contains('.'))),
                 _ => false,
             };
         if not_this {
