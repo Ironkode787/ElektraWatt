@@ -1544,6 +1544,18 @@ fn tech_cell<'a>(
         let field = format!("tech:{k}");
         // The key in words ("rated_current" reads "Rated current"); the field keeps the raw key.
         let label = ew_viewmodel::shell::part_dialog::field_label(&field);
+        // The unit the field writes after it stands there once: a value in that unit (16 A) shows its number before
+        // it, a bare number or an empty value the unit after it, and one in another unit (500 mA) its own words with
+        // none after them.
+        let own_unit = |t: &str| t.chars().any(|c| !(c.is_ascii_digit() || " .,+-".contains(c)));
+        let (v, unit) = match ew_viewmodel::ew_api::unit_of(&field) {
+            Some(u) => match v.strip_suffix(u).and_then(|n| n.strip_suffix(' ')) {
+                Some(number) => (number, Some(u)),
+                None if own_unit(v) => (v, None),
+                None => (v, Some(u)),
+            },
+            None => (v, None),
+        };
         Box::new(move |ui, ev| {
             text_value(
                 ui,
@@ -1551,7 +1563,7 @@ fn tech_cell<'a>(
                     field: &field,
                     label: &label,
                     text: v,
-                    unit: ew_viewmodel::ew_api::unit_of(&field),
+                    unit,
                     help: None,
                     says,
                     hint,

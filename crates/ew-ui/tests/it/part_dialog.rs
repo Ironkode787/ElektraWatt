@@ -194,3 +194,43 @@ fn the_part_editor_by_keyboard() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// A technical value held in the unit its field writes after it shows that unit once: the starter part's rated
+/// current reads as the part holds it, and the field of the person's own copy holds the number with the unit after it.
+#[test]
+fn a_technical_value_shows_its_unit_once() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    settle(&mut h);
+    let held = h
+        .state()
+        .shell()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .and_then(|o| o.sheet.tech_rows().into_iter().find(|(k, _)| k == "rated_current"))
+        .map(|(_, v)| v)
+        .expect("the device's starter part has a rated current");
+    let unit = ew_viewmodel::ew_api::unit_of("tech:rated_current").expect("a current has a unit");
+    let number = held
+        .strip_suffix(&format!(" {unit}"))
+        .unwrap_or_else(|| panic!("{held} is held in {unit}"))
+        .to_owned();
+    assert_eq!(h.query_all_by_label(&held).count(), 1, "the value with its unit");
+    assert_eq!(
+        h.query_all_by_label(&format!("{held} {unit}")).count(),
+        0,
+        "the unit twice"
+    );
+    dispatch(&mut h, "parts.own", json!({}));
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(
+        field(&h, "Rated current").accesskit_node().value().as_deref(),
+        Some(number.as_str()),
+        "the number in the field, its unit after it"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
