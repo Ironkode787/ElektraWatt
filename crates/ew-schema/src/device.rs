@@ -691,6 +691,7 @@ pub struct Function {
     /// template entries the function follows alone (doc 07 §5.11). Absent for a function of the device's own parts.
     /// Appended, since 0.1: an optional member without cascade semantics (ADR-0011).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
     pub added: Option<u16>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
