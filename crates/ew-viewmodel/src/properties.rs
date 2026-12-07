@@ -705,7 +705,7 @@ pub fn refusal_text(sheet: &PropertySheet, section: &SheetSection, row: &PropRow
             FieldReadOnly::Identity => strings::text(key!("props-refused-identity")).to_owned(),
             FieldReadOnly::Command {
                 action: Some(action), ..
-            } => strings::format(key!("props-refused-action"), &[action]),
+            } => strings::format(key!("props-refused-action"), &[&strings::render(action)]),
             FieldReadOnly::Command { command, .. } => {
                 strings::format(key!("props-refused-command"), &[strings::command_title(command)])
             }
@@ -720,15 +720,17 @@ pub fn refusal_text(sheet: &PropertySheet, section: &SheetSection, row: &PropRow
 pub fn reason_text(reason: &FieldReadOnly) -> String {
     match reason {
         FieldReadOnly::Identity => strings::text(key!("props-ro-identity")).to_owned(),
-        FieldReadOnly::Narrowed { why } => why.clone(),
+        FieldReadOnly::Narrowed { why } => strings::render(why),
         FieldReadOnly::Command {
             action: Some(action), ..
-        } => strings::format(key!("props-ro-action"), &[action]),
+        } => strings::format(key!("props-ro-action"), &[&strings::render(action)]),
         // The command by its title ("Renumber pages"), never its ID.
         FieldReadOnly::Command { command, .. } => {
             strings::format(key!("props-ro-command"), &[strings::command_title(command)])
         }
-        FieldReadOnly::HumanOnly { step, .. } => strings::format(key!("props-ro-human-only"), &[step]),
+        FieldReadOnly::HumanOnly { step, .. } => {
+            strings::format(key!("props-ro-human-only"), &[&strings::render(step)])
+        }
         FieldReadOnly::NoCommand => strings::text(key!("props-ro-no-command")).to_owned(),
         FieldReadOnly::OnSave => strings::text(key!("props-ro-on-save")).to_owned(),
     }
@@ -1305,16 +1307,16 @@ pub fn not_one_of_text(kind: &str, path: &str, typed: &str, options: &[String]) 
     strings::format(key!("error-not-one-of"), &[typed, &words.join(", ")])
 }
 
-/// Writes a report block's row source in words on a generated page's sheet: a built-in
-/// kind as its name (`ew-reports`' "Table of contents"), a user SQL report with its file, never the JSON. The
-/// JSON value is unchanged; the generated page's rows are read-only.
+/// Writes a report block's row source in words, the block picked or its page: a built-in kind as its name
+/// (`ew-reports`' "Table of contents"), a user SQL report with its file, never the JSON. The JSON value is unchanged;
+/// the row is read-only.
 pub fn report_source_in_words(sheet: &mut PropertySheet) {
     for row in sheet
         .sections
         .iter_mut()
         .filter(|s| s.kind == "report_block")
         .flat_map(|s| s.rows.iter_mut())
-        .filter(|r| r.path == "source" && matches!(r.provenance, Provenance::Generated { .. }))
+        .filter(|r| r.path == "source")
     {
         if let RowValue::One { json, text } = &mut row.value {
             if let Some(kind) = json.get("kind").and_then(Value::as_str) {
@@ -1365,7 +1367,12 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
         {
             *text = strings::format_count(crate::count_key!("props-items"), items.len());
         }
-        (FieldType::Json, RowValue::One { json, text }) if project && text.starts_with(['{', '[']) => {
+        // Only where no pass before worded the row (the Frames row's "Default: …"): its text is still `ew-api`'s.
+        (FieldType::Json, RowValue::One { json, text })
+            if project
+                && (json.is_object() || json.is_array())
+                && *text == ew_api::output::format_field_value(&FieldType::Json, json) =>
+        {
             *text = json_words(json);
         }
         (
@@ -1442,8 +1449,31 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
     let [(kind, 1)] = sheet.header.kinds.as_slice() else {
         return;
     };
+    // A page item titled by its kind's words (`free text`) by that kind's one name (`Text`).
+    let item_kind = (kind == "page_item")
+        .then(|| {
+            sheet
+                .sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .find(|r| r.path == "kind")
+        })
+        .flatten()
+        .and_then(|r| match &r.value {
+            RowValue::One {
+                json: Value::Object(m),
+                ..
+            } if m.len() == 1 => m.keys().next().cloned(),
+            RowValue::One {
+                json: Value::String(s),
+                ..
+            } => Some(s.clone()),
+            _ => None,
+        });
     if sheet.header.title == *kind {
         sheet.header.title = strings::kind_heading(kind);
+    } else if let Some(variant) = item_kind.filter(|v| sheet.header.title == v.replace('_', " ")) {
+        sheet.header.title = strings::page_item_name(&variant).to_owned();
     } else if kind == "connection" && sheet.header.title == ew_api::output::UNNUMBERED_WIRE {
         // A wire without a number in words, its ID row likewise.
         let words = strings::text(key!("props-wire-unnumbered")).to_owned();

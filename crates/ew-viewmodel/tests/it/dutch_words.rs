@@ -1556,3 +1556,72 @@ fn a_technical_value_reads_by_its_name_in_both_languages() {
     }
     strings::set_locale("en");
 }
+
+/// A row another command changes names where a person changes it in the window's language: in Dutch the workshop stock
+/// in Artikelen, the text styles in Tekststijlen…, a junction on the drawing area, never the English place.
+#[test]
+fn the_place_a_row_is_changed_in_reads_in_dutch() {
+    use ew_viewmodel::properties::{find_row, refusal_text};
+    let tmp = Tmp::new("where-edited-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "view.language", json!({ "value": "nl" }));
+    let refusal = |s: &ShellModel, key: &str| {
+        let sheet = s.properties().sheet().expect("a sheet");
+        let (section, row) = find_row(sheet, key).expect("the row");
+        refusal_text(sheet, section, row).expect("read-only")
+    };
+    done(&mut shell, "props.project", json!({}));
+    let stock = refusal(&shell, "project/settings.workshop.stock");
+    assert!(
+        stock.contains("in Artikelen") && !stock.contains("Parts"),
+        "{stock}"
+    );
+    let styles = refusal(&shell, "project/settings.text_styles");
+    assert!(styles.contains("Tekststijlen…"), "{styles}");
+    done(
+        &mut shell,
+        "select.set",
+        json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}),
+    );
+    let junction = refusal(&shell, "junction/at");
+    assert!(junction.contains("het tekenvlak"), "{junction}");
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}
+
+/// A row Properties holds read-only on purpose (a page item's page) says why in the window's language.
+#[test]
+fn why_a_narrowed_row_is_read_only_reads_in_dutch() {
+    use ew_viewmodel::properties::{find_row, refusal_text};
+    let tmp = Tmp::new("narrowed-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let page = shell.canvas().unwrap().page().tables.page.to_string();
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "item.place", "params": {
+            "page": page, "kind": {"free_text": {"text": "40x60", "at": [100_000_000, 100_000_000]}}
+        }}),
+    );
+    let id = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .items
+        .iter()
+        .find(|i| i.text.as_deref() == Some("40x60"))
+        .unwrap()
+        .id;
+    done(&mut shell, "select.set", json!({"ids": [id.to_string()]}));
+    done(&mut shell, "view.language", json!({ "value": "nl" }));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (section, row) = find_row(sheet, "page_item/page").expect("the row");
+    let why = refusal_text(sheet, section, row).expect("read-only");
+    assert!(
+        why.contains("blijft op zijn pagina") && !why.contains("stays"),
+        "{why}"
+    );
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}

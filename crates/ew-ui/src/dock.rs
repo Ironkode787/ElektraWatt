@@ -238,6 +238,10 @@ impl Dock {
     ) -> Vec<Event> {
         let tokens = crate::theme::current(ui.ctx());
         let height = ui.available_height();
+        // egui_tiles simplifies the tree as `Tree::ui` starts (the dock keeps its default options); done first, the
+        // display clamps below see the tree this frame draws. Else a split a drop left with one child is replaced
+        // after its clamp, `restore` no longer finds it, and the width the left column was shown at becomes its share.
+        self.tree.simplify(&egui_tiles::SimplificationOptions::default());
         self.collapse_left(collapsed);
         // The page view (the canvas and its tab bar) keeps at least half the window's client height (the
         // default 1536 × 994 included); the 300-point least height gives way to it in a short window.
@@ -281,15 +285,23 @@ impl Dock {
             events: Vec::new(),
             counts,
             marks,
+            dropped: false,
+            heading_drag: None,
         };
+        // The pane a drag holds: in the frame of its release egui_tiles drops it.
+        let dragged = self.tree.dragged_id(ui.ctx());
         self.tree.ui(&mut behavior, ui);
         let events = std::mem::take(&mut behavior.events);
         let chosen = behavior.chosen.take();
+        let dropped = behavior.dropped;
         drop(behavior);
         crate::splitter::show(ui, &mut self.tree, &tokens, "dock", &|tiles, id| {
             title_of(tiles, id)
         });
         self.restore(&clamps);
+        if let Some(tile) = dragged.filter(|_| dropped) {
+            self.size_dropped(tile, want);
+        }
         if let Some((group, child)) = chosen {
             self.activate(group, child);
             ui.ctx().request_repaint();
@@ -565,6 +577,76 @@ impl Dock {
         }
     }
 
+    /// Gives `tile`, a pane just dropped at an edge or beside another pane, the size its kind has by default in its
+    /// new split (doc 16a §2), in place of egui_tiles' share of 1.0 among the dock's thousandths: a column `want` wide
+    /// (the left column's default width), a row the bottom dock's default height. The room comes from the split's
+    /// child that holds the page view, which keeps at least half of the split, then from the neighbour the pane was
+    /// dropped beside, which keeps at least half of what it had; never less than a drag leaves a pane. The other
+    /// children keep their shares, so a left column with its default share keeps its width rule. In a tab group the
+    /// pane takes no share of its own.
+    fn size_dropped(&mut self, tile: TileId, want: f32) {
+        let tiles = &self.tree.tiles;
+        let Some(parent) = tiles.parent_of(tile) else {
+            return;
+        };
+        let Some(Tile::Container(Container::Linear(linear))) = tiles.get(parent) else {
+            return;
+        };
+        let extent = |id: TileId| {
+            tiles.rect(id).map_or(0.0, |r| match linear.dir {
+                LinearDir::Horizontal => r.width(),
+                LinearDir::Vertical => r.height(),
+            })
+        };
+        let at = linear.children.iter().position(|c| *c == tile).unwrap_or(0);
+        let others: Vec<TileId> = linear.children.iter().copied().filter(|c| *c != tile).collect();
+        // The split's room is its other children's, as shown this frame (a split the drop made has no rect yet).
+        let room: f32 = others.iter().map(|c| extent(*c)).sum();
+        if room <= 0.0 {
+            return;
+        }
+        let page = others
+            .iter()
+            .copied()
+            .find(|c| holds(tiles, *c, &|p| *p == PaneKind::PageView));
+        let beside = [at.checked_sub(1), Some(at + 1)]
+            .into_iter()
+            .flatten()
+            .filter_map(|i| linear.children.get(i).copied())
+            .find(|c| Some(*c) != page);
+        let want = match linear.dir {
+            LinearDir::Horizontal => want,
+            LinearDir::Vertical => default_bottom_share() * room,
+        };
+        let from_page = page.map_or(0.0, |p| want.min((extent(p) - room / 2.0).max(0.0)));
+        let from_beside = beside.map_or(0.0, |b| (want - from_page).min(extent(b) / 2.0));
+        // A pane too tight for either gets what a drag leaves a pane, from the page view if it is there.
+        let least = (crate::splitter::MIN_SIZE - from_page - from_beside).max(0.0);
+        let taken = [
+            (
+                page.or(beside),
+                from_page + if page.is_some() { least } else { 0.0 },
+            ),
+            (beside, from_beside + if page.is_some() { 0.0 } else { least }),
+        ];
+        let total: f32 = others.iter().map(|c| linear.shares[*c].max(0.0)).sum();
+        let Some(Tile::Container(Container::Linear(linear))) = self.tree.tiles.get_mut(parent) else {
+            return;
+        };
+        let mut share = 0.0;
+        for (donor, size) in taken {
+            if let Some(donor) = donor.filter(|_| size > 0.0) {
+                let from = linear.shares[donor];
+                let part = (total * size / room).min(from);
+                linear.shares.set_share(donor, from - part);
+                share += part;
+            }
+        }
+        if share > 0.0 {
+            linear.shares.set_share(tile, share);
+        }
+    }
+
     /// Makes `child` the active tab of the tab group `group`.
     fn activate(&mut self, group: TileId, child: TileId) {
         if let Some(Tile::Container(Container::Tabs(tabs))) = self.tree.tiles.get_mut(group)
@@ -773,6 +855,10 @@ struct DockBehavior<'a> {
     counts: &'a [(PaneKind, usize)],
     /// The tabs with an accent dot and its words.
     marks: &'a [(PaneKind, String)],
+    /// Whether a pane was dropped in a new place this frame.
+    dropped: bool,
+    /// The pane whose heading started a drag this frame.
+    heading_drag: Option<TileId>,
 }
 
 impl DockBehavior<'_> {
@@ -787,6 +873,8 @@ impl DockBehavior<'_> {
         let name = header.title.clone();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         crate::help::offer_for(&response, || (header.topic.to_owned(), header.title.clone()));
+        // Nothing else says that the heading moves the pane.
+        let response = response.on_hover_text(strings::text(key!("dock-heading-drag")));
         let text = if t.type_label.upper {
             header.title.to_uppercase()
         } else {
@@ -880,6 +968,7 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
         };
         (self.pane_ui)(ui, *pane);
         if dragged {
+            self.heading_drag = Some(tile_id);
             UiResponse::DragStarted
         } else {
             UiResponse::None
@@ -1042,10 +1131,21 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
         false
     }
 
-    /// Panes are dragged (by their tab or title), containers are not: a tab group (the Pages pane with the navigators
-    /// beside it) gets no unnamed drag area of its own, as in the canvas area.
+    /// Panes are dragged (by their tab or heading), containers are not: a tab group (the Pages pane with the navigators
+    /// beside it) gets no unnamed drag area of its own, as in the canvas area. egui_tiles asks while it holds the tile
+    /// out of the tree to draw it, a pane after its heading started a drag as a tab group about its tab bar: a tile it
+    /// does not find is draggable only as that pane.
     fn is_tile_draggable(&self, tiles: &Tiles<PaneKind>, tile_id: TileId) -> bool {
-        matches!(tiles.get(tile_id), Some(egui_tiles::Tile::Pane(_)))
+        match tiles.get(tile_id) {
+            Some(tile) => matches!(tile, Tile::Pane(_)),
+            None => self.heading_drag == Some(tile_id),
+        }
+    }
+
+    fn on_edit(&mut self, edit_action: egui_tiles::EditAction) {
+        if edit_action == egui_tiles::EditAction::TileDropped {
+            self.dropped = true;
+        }
     }
 
     /// A tab group of two or more tabs gets an "All tabs" menu at the right of its tab strip, listing every tab by its

@@ -2154,8 +2154,9 @@ fn value_need(
     menu: bool,
 ) -> (f32, f32) {
     // A list's words (its item count, "4 elementen") summarise it; the label column never gives way to them.
-    // A list field's only; a position's pair reads as words ("102-C7 · x 124.4 y 52.9 mm").
-    if matches!(row.ty.inner(), FieldType::List(_)) {
+    // A list field's only; a position's pair reads as words ("102-C7 · x 124.4 y 52.9 mm"). The Part row's list reads
+    // as its part number first ("EW-GEN-MCB-4 × 1"), an identifier.
+    if matches!(row.ty.inner(), FieldType::List(_)) && row.key != PART_ROW {
         return (f32::INFINITY, f32::INFINITY);
     }
     let header = is_header(section, row);

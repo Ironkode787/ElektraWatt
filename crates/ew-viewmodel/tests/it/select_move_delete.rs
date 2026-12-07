@@ -587,7 +587,10 @@ fn page_describe_lists_items_and_boxes() {
     done(&mut s, "canvas.release", p);
     let sheet = s.properties().sheet().expect("a sheet");
     assert_eq!(sheet.sections[0].kind, "page_item", "{marker}");
-    assert_eq!(sheet.header.title, "wire marker");
+    assert_eq!(
+        sheet.header.title,
+        ew_viewmodel::strings::page_item_name("wire_marker")
+    );
     // G-PP triage row 21: a terminal CP names its side beside its clamp (the strip's field side is side 2, /b).
     assert!(
         text.lines()

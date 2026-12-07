@@ -1299,6 +1299,43 @@ fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
     );
 }
 
+/// In a narrow window (1280 × 800) the header's fact line leaves out whole facts from the end where they do not fit:
+/// the facts it shows are painted whole, and the device's main location, a link, is either whole or not there.
+#[test]
+fn the_fact_line_leaves_out_whole_facts() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1280.0, 800.0));
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    settle(&mut h);
+    settle(&mut h);
+    let sheet = h.state().shell().properties().sheet().expect("a sheet");
+    let face = ew_viewmodel::properties::face_of(sheet);
+    let facts: Vec<String> = ew_viewmodel::properties::fact_line(sheet, face)
+        .into_iter()
+        .map(|f| f.text)
+        .collect();
+    let location = sheet.header.location.clone().expect("a main location");
+    assert!(facts.contains(&location), "{facts:?}");
+    // The facts painted on the first one's line (On page's summary prints the location again, lower down).
+    let texts = support::texts(&h);
+    let line = texts
+        .iter()
+        .find(|t| t.galley.text() == facts[0])
+        .expect("the first fact")
+        .pos
+        .y;
+    let painted: Vec<(String, bool)> = texts
+        .iter()
+        .filter(|t| (t.pos.y - line).abs() < 1.0 && facts.iter().any(|f| *f == t.galley.text()))
+        .map(|t| (t.galley.text().to_owned(), t.galley.elided))
+        .collect();
+    assert!(
+        painted.len() < facts.len() && painted.iter().all(|(_, cut)| !cut),
+        "some facts left out, none cut: {painted:?} of {facts:?}"
+    );
+}
+
 /// What the pane says in place of rows (records that share no field) stands at the rows' side inset, not against the
 /// pane's edge.
 #[test]

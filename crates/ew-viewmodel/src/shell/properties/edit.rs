@@ -115,11 +115,16 @@ impl ShellModel {
                 (RowValue::One { text, .. }, None) if row.key == GRID_ROW || row.key == STYLE_ROW => {
                     text.clone()
                 }
-                // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`) is edited in
-                // those words, which its parser reads back.
+                // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`, a scheme's `child`) is edited
+                // in those words where its parser reads them back; else (a tagged value's words) as its JSON.
                 (RowValue::One { json, text }, None)
                     if matches!(row.ty.inner(), crate::properties::FieldType::Json)
-                        && serde_json::from_str::<Value>(text).ok().as_ref() != Some(json) =>
+                        && serde_json::from_str::<Value>(text).ok().as_ref() != Some(json)
+                        && self.project.as_ref().is_some_and(|p| {
+                            p.session
+                                .parse_field_input(&section.kind, &row.path, text)
+                                .is_ok_and(|parsed| parsed.value == *json)
+                        }) =>
                 {
                     text.clone()
                 }

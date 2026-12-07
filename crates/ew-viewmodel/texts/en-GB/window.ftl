@@ -127,6 +127,9 @@ dock-all-tabs = All tabs
 
 # Doc 16a §5.7: the bottom dock's close button.
 dock-close = Close the bottom dock
+
+# Doc 16a §5.4: the tooltip of a pane's heading, its drag handle.
+dock-heading-drag = Drag to move this pane
 chips-label = Not on this page:
 tab-title = { $p0 } { $p1 }
 tab-close-name = Close { $p0 }

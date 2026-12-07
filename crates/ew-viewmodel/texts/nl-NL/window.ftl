@@ -113,6 +113,7 @@ bar-draw-plug = Stekker tekenen
 bar-plug-ports = Poorten afdoppen
 dock-all-tabs = Alle tabbladen
 dock-close = Het onderste dok sluiten
+dock-heading-drag = Sleep om dit paneel te verplaatsen
 chips-label = Niet op deze pagina:
 tab-title = { $p0 } { $p1 }
 tab-close-name = { $p0 } sluiten

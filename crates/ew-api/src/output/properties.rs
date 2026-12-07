@@ -1142,7 +1142,31 @@ impl Session {
                 }
             }
         }
+        // A cable's mark picked alone says where it stands, as a symbol does: its folio and cell, in the On page topic
+        // and the fact line, in place of its cable's main location (a cable has no symbol).
+        let mark_at = match (picked.as_slice(), ids.first()) {
+            ([p], Some(id)) if p.kind == Kind::PageItem && p.reach.contains_key(&Kind::Device) => {
+                mark_location(&q, Id::from_uuid(*id))
+            }
+            _ => None,
+        };
+        if let Some(at) = &mark_at {
+            for row in sections
+                .iter_mut()
+                .filter(|s| s.kind == "device")
+                .flat_map(|s| &mut s.rows)
+                .filter(|r| r.path == "derived.main_location")
+            {
+                row.value = RowValue::One {
+                    json: Value::String(at.clone()),
+                    text: at.clone(),
+                };
+            }
+        }
         let mut header = self.header(&q, &cx, &picked, &sections);
+        if mark_at.is_some() {
+            header.location = mark_at;
+        }
         header.thing = things
             .and_then(|(surface, records)| crate::output::layout_edit::things_header(&q, surface, &records));
         PropertySheet {
@@ -1167,6 +1191,17 @@ pub(crate) fn rep_location(q: &Q, rep: Id<Representation>) -> Option<String> {
     let folio = folio_of(q, page)?;
     let cell = q.get::<RepAnchorCell>(rep);
     Some(match cell.as_ref() {
+        Some(c) => format!("{folio}-{c}"),
+        None => folio,
+    })
+}
+
+/// Where a cable's mark stands: its page's folio and the cell of its anchor (`101-E8`), the folio alone without a cell.
+fn mark_location(q: &Q, item: Id<ew_schema::PageItem>) -> Option<String> {
+    let item = q.page_items().get(item)?;
+    let at = item.kind.wire_marker()?.at;
+    let folio = folio_of(q, item.page)?;
+    Some(match q.get::<ew_derive::CellOf>((item.page, at)).as_ref() {
         Some(c) => format!("{folio}-{c}"),
         None => folio,
     })

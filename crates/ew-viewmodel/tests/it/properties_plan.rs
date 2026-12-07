@@ -12,7 +12,7 @@ use crate::common;
 
 use common::{Tmp, done, every_topic_open, topic_keys};
 use ew_viewmodel::properties::plan::{At, FACES, generic_key, under};
-use ew_viewmodel::properties::{Block, face_of, lay_out, rows_on_show, value_text};
+use ew_viewmodel::properties::{Block, face_of, is_header, lay_out, row_label, rows_on_show, value_text};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -37,8 +37,9 @@ fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::Topi
 /// starter part, a device with a part of one's own, a terminal, a cable, a bus symbol of two ports, an interruption
 /// point, a wire, a tube, every page item (a cable's mark, which is laid out as its cable, a free text, a panel page's
 /// view), a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement, a channel, a
-/// junction, two devices, and a device with a wire. And no line of a face names a field the program does not have: a stored path is one of
-/// its kind's field catalogue, or a row the sheets above show.
+/// junction, two devices, a device with a wire and a report block picked; no row of them prints a stored value as its
+/// JSON. And no line of a face names a field the program does not have: a stored path is one of its kind's field
+/// catalogue, or a row the sheets above show.
 #[test]
 fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let tmp = Tmp::new("plan-places");
@@ -48,23 +49,46 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     common::give_part(&mut s, "MY-MCB-1");
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut raw: BTreeSet<String> = BTreeSet::new();
     let mut check = |s: &ShellModel, what: &str| {
         let sheet = s
             .properties()
             .sheet()
             .unwrap_or_else(|| panic!("{what}: a sheet"));
+        // A stored value reads in words, never as its JSON.
+        raw.extend(
+            sheet
+                .sections
+                .iter()
+                .flat_map(|x| &x.rows)
+                .map(|r| (r, value_text(r)))
+                .filter(|(_, t)| t.starts_with(['{', '[', '"']))
+                .map(|(r, t)| format!("{what}: {} = {t}", r.key)),
+        );
         let blocks = every_topic_open(sheet, true);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
-        let mut all: Vec<&str> = sheet
-            .sections
+        // A group whose heading repeats its topic's title is not drawn; its members are.
+        let titles: Vec<String> = blocks
             .iter()
-            .flat_map(|x| &x.rows)
-            .map(|r| r.key.as_str())
+            .filter_map(|b| match b {
+                Block::Topic(t) => Some(t.title.to_lowercase()),
+                _ => None,
+            })
+            .collect();
+        let rows = || {
+            sheet
+                .sections
+                .iter()
+                .flat_map(|x| x.rows.iter().map(move |r| (x, r)))
+        };
+        let mut all: Vec<&str> = rows()
+            .filter(|(x, r)| !(is_header(x, r) && titles.contains(&row_label(x, r).to_lowercase())))
+            .map(|(_, r)| r.key.as_str())
             .collect();
         laid.sort_unstable();
         all.sort_unstable();
         assert_eq!(laid, all, "{what}: each row laid out once");
-        seen.extend(all.iter().map(|k| generic_key(k)));
+        seen.extend(rows().map(|(_, r)| generic_key(&r.key)));
     };
     let select = |s: &mut ShellModel, refs: &[&str]| done(s, "select.set", json!({ "refs": refs }));
     let rep = |s: &ShellModel, key: &str| {
@@ -158,6 +182,13 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         done(&mut s, "select.set", json!({"ids": []}));
         check(&s, folio);
     }
+    // The report block itself, picked as its list picks it.
+    let block = (s.properties().sheet().expect("907").sections.iter())
+        .find(|x| x.kind == "report_block")
+        .map(|x| x.targets[0].to_string())
+        .expect("907's block");
+    done(&mut s, "select.set", json!({ "ids": [block] }));
+    check(&s, "a report block");
     done(&mut s, "props.project", json!({}));
     check(&s, "the project");
     done(&mut s, "page.goto", json!({"folio": "101"}));
@@ -168,6 +199,11 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let first = s.frame_facts().expect("the frame").cells[0].index;
     done(&mut s, "frame.choose", json!({ "cells": [first] }));
     check(&s, "a cell of the frame");
+    assert!(
+        raw.is_empty(),
+        "rows that print their JSON:\n{}",
+        Vec::from_iter(raw).join("\n")
+    );
     // A row the program makes (`derived.`) is in no catalogue: it is a row a sheet above shows, or one the program
     // explains by its own text (a fluid source's Medium, a bus line's Cable), as it explains every row it shows
     // (`props_explain`); a list's items by their item's text.
@@ -243,6 +279,11 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
     assert!(
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic").is_none(),
         "a free text is no graphic"
+    );
+    // Titled as the other kinds are, by its kind's one name, as the status bar announces it.
+    assert_eq!(
+        sheet.header.title,
+        ew_viewmodel::strings::page_item_name("free_text")
     );
     let page = s.canvas().expect("page 102").page().tables.page.to_string();
     done(
@@ -864,5 +905,68 @@ fn an_empty_report_says_it_is_not_printed() {
         "report_block"
     );
     assert_eq!(facts(&s), Vec::<String>::new(), "a list that prints");
+    s.shutdown();
+}
+
+/// A device shows where it stands in the structure whether a node is set on it or not: a device with no function node
+/// (the sample's) still has its Structure topic, its function row in it.
+#[test]
+fn a_device_with_no_function_node_keeps_its_structure_topic() {
+    let tmp = Tmp::new("plan-device-structure");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    for device in ["tag:-101F1", "tag:-101W1"] {
+        done(&mut s, "select.set", json!({ "refs": [device] }));
+        let structure = topic_line(&s, "structure").unwrap_or_else(|| panic!("{device}: Structure"));
+        assert!(!structure.summary.is_empty(), "{device}");
+        let sheet = s.properties().sheet().expect("a sheet");
+        assert!(
+            ew_viewmodel::properties::find_row(sheet, "device/derived.structure.function").is_some(),
+            "{device}: its function row"
+        );
+    }
+    s.shutdown();
+}
+
+/// A device's closed Structure topic sums up where it stands, the location its page gives it included, though that row
+/// stands in the Key rows above: -102Q1's reads "+CAB", not "not set".
+#[test]
+fn a_devices_structure_topic_sums_up_its_inherited_location() {
+    let tmp = Tmp::new("plan-structure-summary");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut s, "select.set", json!({ "refs": ["tag:-102Q1"] }));
+    let structure = topic_line(&s, "structure").expect("Structure").summary;
+    assert_eq!(structure, "+CAB");
+    s.shutdown();
+}
+
+/// A cable's mark picked says where it stands, as a symbol does: On page and the fact line name its folio and cell.
+/// Its Cable topic holds the cable's rows directly, with no "Cable" heading over them.
+#[test]
+fn a_cable_mark_says_where_it_stands_and_its_cable_topic_has_no_second_heading() {
+    use ew_viewmodel::properties::fact_line;
+    let tmp = Tmp::new("plan-mark");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "select.set", json!({ "ids": [MARK_101W1] }));
+    let on_page = topic_line(&s, "on_page").expect("On page").summary;
+    assert!(on_page.starts_with("101-"), "{on_page}");
+    let sheet = s.properties().sheet().expect("a sheet");
+    let facts: Vec<String> = fact_line(sheet, face_of(sheet))
+        .into_iter()
+        .map(|f| f.text)
+        .collect();
+    assert!(facts.contains(&on_page), "{facts:?}");
+    let cable: Vec<&str> = every_topic_open(sheet, false)
+        .iter()
+        .find_map(|b| match b {
+            Block::Rows {
+                rows, topic: Some(t), ..
+            } if t == "device/cable" => Some(rows.iter().map(|v| v.row.key.as_str()).collect()),
+            _ => None,
+        })
+        .expect("the Cable topic's rows");
+    assert!(
+        !cable.contains(&"device/cable") && cable.contains(&"device/cable.length"),
+        "{cable:?}"
+    );
     s.shutdown();
 }

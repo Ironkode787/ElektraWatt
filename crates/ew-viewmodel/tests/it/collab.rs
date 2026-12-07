@@ -643,6 +643,34 @@ fn the_messages_pane_lists_ew_core_013_after_a_merge() {
     assert_eq!(messages_of(&mut s, "EW-CORE-013"), expected, "after the pull");
 }
 
+/// The quick fix "Renumber the newer" opens a card that leads with the tag it changes, as a renumber dialog's does.
+#[test]
+fn the_renumber_quick_fix_card_leads_with_its_tags() {
+    use ew_viewmodel::navigators::{NavKind, NavRole};
+    let tmp = Tmp::new("xw8-fix");
+    let merged = tmp.0.join("merged.ew");
+    copy_dir(Path::new(SAMPLE), &merged);
+    merged_duplicate(&merged);
+    let mut s = shell(&tmp);
+    open(&mut s, &merged, false);
+    done(&mut s, "messages.show", json!({"on": true}));
+    let key = s
+        .nav(NavKind::Messages)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::Finding && n.cells[1] == "EW-CORE-013")
+                .map(|n| n.key.clone())
+        })
+        .expect("the finding");
+    done(&mut s, "messages.fix", json!({ "key": key }));
+    let card = s.properties().card().expect("the quick-fix card");
+    assert_eq!(card.preview.name, "numbering.renumber");
+    assert!(card.tags_first());
+    s.shutdown();
+}
+
 /// A held change whose disk goes back to the baseline (a pull undone) closes its dialog and banner.
 #[test]
 fn the_collision_dialog_closes_when_the_disk_returns() {

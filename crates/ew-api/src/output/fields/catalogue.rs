@@ -55,7 +55,7 @@ fn ref_name(node: &Value) -> Option<&str> {
 /// The enums whose unit variants the grid leaves out so that the payload variants open as a group: a
 /// function's `kind` (`normal` and `black_box` have no member, an interruption point's `ip` has its name, direction,
 /// sort and star). Data, as the narrowing table: the other enums of that shape (a PLC slot, a channel address, a
-/// junction style) keep their JSON editor.
+/// junction style) keep their JSON editor, their value shown in words.
 const UNIT_VARIANT_GROUPS: &[&str] = &["FunctionKind"];
 
 /// The variants of an externally tagged enum whose every variant carries an object payload (`{"graphic":
@@ -108,6 +108,7 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             "Csa" => FieldType::Csa,
             "ColourSpec" => FieldType::Colour,
             "Nm" => FieldType::Nm,
+            "Pt2" | "SurfacePt2" | "Vec2Nm" => FieldType::Point,
             "Date" => FieldType::Date,
             "PartRef" => FieldType::Link { kind: "part".into() },
             "Slot" => FieldType::Slot,
@@ -221,34 +222,30 @@ const IDENTIFIERS: &[(&str, &str)] = &[
     ("structure_node", "code"),
 ];
 
+/// Why a row is narrowed, by its text: one function per reason, so that the table names it.
+type Why = fn() -> crate::Text;
+
+/// Why a revision's author and checker are narrowed.
+const SIGN_OFF: Why = || text!("narrowed-sign-off");
+
 /// Why a page item's kind is narrowed.
-const KIND: &str = "a page item's kind is not changed in place; delete the item and place another";
+const KIND: Why = || text!("narrowed-item-kind");
 
 /// Why a wire marker's wires are narrowed.
-const GROUP: &str = "a marker's wires are changed by deleting the marker and placing another";
+const GROUP: Why = || text!("narrowed-marker-wires");
 
 /// Why a surface view is narrowed: a panel page has one view, set by its own command.
-const VIEW: &str = "a panel page's view is changed with Set panel view";
+const VIEW: Why = || text!("narrowed-panel-view");
 
 /// Why a page item or a structure box does not move across pages.
-const PAGE: &str = "stays on its page; delete it and place it on the other page";
+const PAGE: Why = || text!("narrowed-own-page");
 
 /// The narrowing table: settable paths the grid shows read-only. `below` matches the path and its
 /// members and list items; without it only the path itself matches (its settable members keep their `fields.set`
 /// route).
-const NARROWED: &[(&str, &str, bool, &str)] = &[
-    (
-        "revision",
-        "author",
-        true,
-        "decides the four-eyes sign-off (FR-REV-007, D-34)",
-    ),
-    (
-        "revision",
-        "checker",
-        true,
-        "decides the four-eyes sign-off (FR-REV-007, D-34)",
-    ),
+const NARROWED: &[(&str, &str, bool, Why)] = &[
+    ("revision", "author", true, SIGN_OFF),
+    ("revision", "checker", true, SIGN_OFF),
     ("page_item", "kind", false, KIND),
     ("page_item", "kind.graphic", false, KIND),
     ("page_item", "kind.free_text", false, KIND),
@@ -263,62 +260,51 @@ const NARROWED: &[(&str, &str, bool, &str)] = &[
     ("structure_box", "page", false, PAGE),
 ];
 
+/// Where a person does what another command owns, by its text: one function per place, so that the table names it.
+type Place = Option<fn() -> crate::Text>;
+
+/// The canvas.
+const CANVAS: Place = Some(|| text!("where-edited-canvas"));
+
+/// The company standard's wizard.
+const WIZARD: Place = Some(|| text!("where-edited-company-standard"));
+
 /// The members other commands own: kind, path (`*`: every member), command, where a person does it.
-const OTHER_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     (
         "project",
         "settings.checks",
         "project.checks.set",
-        Some("Check level… (Project ▸ Setup)"),
+        Some(|| text!("where-edited-check-level")),
     ),
-    (
-        "project",
-        "[ew.company]",
-        "project.company.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
-    (
-        "project",
-        "settings.frames",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
+    ("project", "[ew.company]", "project.company.set", WIZARD),
+    ("project", "settings.frames", "project.settings.set", WIZARD),
     // The font file comes in with its command, which checks it (doc 09 §4.8).
     (
         "project",
         "settings.typeface",
         "project.typeface.set",
-        Some("Text styles… (Project ▸ Setup)"),
+        Some(|| text!("where-edited-text-styles")),
     ),
-    (
-        "project",
-        "languages",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
-    (
-        "project",
-        "settings.formatting",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
+    ("project", "languages", "project.settings.set", WIZARD),
+    ("project", "settings.formatting", "project.settings.set", WIZARD),
     // No menu edits the crossings setting yet (doc 16 §3.2: the Project menu's "Drawing" item needs that menu first), so
     // the reason names the command (note).
     ("project", "settings.drawing", "project.settings.set", None),
-    ("representation", "pos", "rep.move", Some("the canvas")),
-    ("representation", "orient", "rep.transform", Some("the canvas")),
-    ("representation", "page", "rep.move", Some("the canvas")),
-    ("connection", "a", "connection.draw", Some("the canvas")),
-    ("connection", "b", "connection.draw", Some("the canvas")),
-    ("connection", "route", "connection.route", Some("the canvas")),
+    ("representation", "pos", "rep.move", CANVAS),
+    ("representation", "orient", "rep.transform", CANVAS),
+    ("representation", "page", "rep.move", CANVAS),
+    ("connection", "a", "connection.draw", CANVAS),
+    ("connection", "b", "connection.draw", CANVAS),
+    ("connection", "route", "connection.route", CANVAS),
     // The program's mark on a route: Route sets it, the route editor clears it (docs/design/06a-drafting.md §2.4).
     (
         "connection",
         "computed",
         "layout.apply",
-        Some("Route (Draw ▸ Connect)"),
+        Some(|| text!("where-edited-route")),
     ),
-    ("junction", "*", "junction.edit", Some("the canvas")),
+    ("junction", "*", "junction.edit", CANVAS),
     ("page", "folio", "page.renumber", None),
     ("device", "parent", "assembly.attach", None),
     // A channel is bound by dragging its row onto a pin (the PLC panel), which runs `plc.bind_channel`.
@@ -331,12 +317,9 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "function",
         "kind.ip.external",
         "ip.supply_in",
-        Some("Supply comes in here… on the point"),
+        Some(|| text!("where-edited-supply-in")),
     ),
 ];
-
-/// The confirmed step of a `HumanOnly` command that the table does not name.
-const HUMAN_STEP: &str = "its own confirmed step";
 
 /// Whether `path` is `prefix` or lies below it.
 fn under(path: &str, prefix: &str) -> bool {
@@ -354,17 +337,15 @@ fn settable_form(path: &str) -> String {
 /// The edit route of the node at `path` of `kind`; `exposure` reads a command's exposure (`None`:
 /// unregistered).
 pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option<Exposure>) -> EditRoute {
-    let human = |command: &str, step: &str| {
-        EditRoute::ReadOnly(FieldReadOnly::HumanOnly {
-            command: command.to_owned(),
-            step: step.to_owned(),
-        })
-    };
-    // A route through `command`: no command when unregistered, read-only when `HumanOnly`.
-    let through = |command: &str, step: Option<&str>, route: EditRoute| match exposure(command) {
+    // A route through `command`: no command when unregistered, read-only when `HumanOnly`, its confirmed step
+    // `step` or, where the table names none, its own.
+    let through = |command: &str, step: Place, route: EditRoute| match exposure(command) {
         None => EditRoute::ReadOnly(FieldReadOnly::NoCommand),
         Some(Exposure::Edit) => route,
-        Some(Exposure::HumanOnly) => human(command, step.unwrap_or(HUMAN_STEP)),
+        Some(Exposure::HumanOnly) => EditRoute::ReadOnly(FieldReadOnly::HumanOnly {
+            command: command.to_owned(),
+            step: step.map_or_else(|| text!("human-only-step"), |p| p()),
+        }),
         Some(_) => EditRoute::ReadOnly(FieldReadOnly::NoCommand),
     };
     // 1. Identity.
@@ -380,9 +361,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
                 settable_form(path) == *p
             }
     }) {
-        return EditRoute::ReadOnly(FieldReadOnly::Narrowed {
-            why: (*why).to_owned(),
-        });
+        return EditRoute::ReadOnly(FieldReadOnly::Narrowed { why: why() });
     }
     // The project's edited date is the save's.
     if (kind, path) == ("project", "master.edited") {
@@ -458,16 +437,16 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             },
         );
     }
-    if let Some((_, _, command, action)) = OTHER_COMMANDS
+    if let Some((_, _, command, place)) = OTHER_COMMANDS
         .iter()
         .find(|(k, p, _, _)| *k == kind && (*p == "*" || under(path, p)))
     {
         return through(
             command,
-            *action,
+            *place,
             EditRoute::ReadOnly(FieldReadOnly::Command {
                 command: (*command).to_owned(),
-                action: action.map(str::to_owned),
+                action: place.map(|p| p()),
             }),
         );
     }

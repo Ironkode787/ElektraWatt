@@ -566,6 +566,12 @@ pub struct Card {
 }
 
 impl Card {
+    /// Whether the card leads with its Tags list: a renumber's, whose change is the tags, wherever it opened (a
+    /// renumber dialog, the quick fix "Renumber the newer").
+    pub fn tags_first(&self) -> bool {
+        matches!(self.preview.name.as_str(), "numbering.renumber" | "page.renumber")
+    }
+
     /// What the card's title names (`Preview: <it>`): the command's title, but for a route card the button that opened
     /// it, Route (the window check's C3).
     pub fn command(&self) -> &str {
@@ -578,11 +584,6 @@ impl Card {
             CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
             _ => strings::command_title(&self.preview.name),
         }
-    }
-
-    /// Whether the card leads with its Tags list: a renumber's, whose change is the tags.
-    pub fn tags_first(&self) -> bool {
-        self.preview.name.ends_with("renumber")
     }
 
     /// The lead line of a failed card (doc 16a P3, words not IDs) and the rule code that may follow it

@@ -207,7 +207,9 @@ The workspace is a tree of panes in splits and tab groups: the toolkit-neutral d
 `PaneKind` there, each with what it shows; a navigator pane names its kind (§5.2).
 
 - **Placement.** Canvas tabs live in the centre container. Panels start in the left, right and bottom docks but can
-  be rearranged anywhere inside the window (FR-UI-001).
+  be rearranged anywhere inside the window (FR-UI-001): a pane is dragged by its heading, or by its tab in a tab group,
+  and where it lands at an edge or beside another pane it takes the width of the left column or the height of the
+  bottom dock by default ([16a](16a-pillars-tokens.md) §2, the left column's row).
 - **Instances.** The property grid, history and jobs panels are singletons per window. Navigators and tables may
   have several instances with their own filters, for example strip editors for -X1031 and -X1032 side by side.
 - **Second monitor** (FR-UI-004, 1.0). "Move to new window" moves a subtree into an egui deferred viewport that

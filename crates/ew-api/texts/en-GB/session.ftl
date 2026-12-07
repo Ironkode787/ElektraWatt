@@ -57,6 +57,7 @@ refusal-input-decimal = `{ $p0 }` is not a decimal number
 refusal-input-awg = `{ $p0 }` is not an AWG size
 refusal-input-mm = `{ $p0 }` is not a length: type millimetres (at most 6 decimals), or the length with its unit, such as 2 m or 35 cm
 refusal-input-rect = `{ $p0 }` is not a rectangle: type its place and its size in millimetres, such as 20, 15 mm · 60 × 40 mm
+refusal-input-point = `{ $p0 }` is not a point: type its two coordinates in millimetres, such as 20, 15 mm
 refusal-input-colour-alias = `{ $p0 }` is not a colour code; did you mean { $p1 } { $p2 }? Accepted: { $p3 }
 refusal-input-colour = `{ $p0 }` is not a colour code; accepted: { $p1 }
 refusal-input-colour-none = give one or two colour codes
@@ -1189,3 +1190,21 @@ props-stock-parts = { $count ->
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
 refusal-cp-missing = That connection point no longer exists.
+# Where a person changes a row another command owns, as Properties names it ("This row is changed with …").
+where-edited-canvas = the canvas
+where-edited-company-standard = New company standard… (Project)
+where-edited-check-level = Check level… (Project ▸ Setup)
+where-edited-text-styles = Text styles… (Project ▸ Setup)
+where-edited-route = Route (Draw ▸ Connect)
+where-edited-supply-in = Supply comes in here… on the point
+where-edited-stock = Workshop stock in Parts (Project ▸ Edit stock…)
+where-edited-label-file = Label file… (Output)
+# Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
+# command's confirmed step is when nothing names it.
+narrowed-sign-off = decides the four-eyes sign-off (FR-REV-007, D-34)
+narrowed-item-kind = a page item's kind is not changed in place; delete the item and place another
+narrowed-marker-wires = a marker's wires are changed by deleting the marker and placing another
+narrowed-panel-view = a panel page's view is changed with Set panel view
+narrowed-own-page = stays on its page; delete it and place it on the other page
+narrowed-released = released in { $p0 }; edits go to the open revision
+human-only-step = its own confirmed step
