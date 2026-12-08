@@ -660,7 +660,10 @@ fn last_member(generic: &str) -> &str {
 fn field_help_keys(kind: &str, path: &str) -> [String; 2] {
     // What an importer keeps of its source (`[qet.label]`, `terminal.[eplan.part]`), on any record: one explanation per
     // source; its label names the member.
-    let member = path.strip_suffix(']').and_then(|p| p.rsplit_once('[')).map(|(_, m)| m);
+    let member = path
+        .strip_suffix(']')
+        .and_then(|p| p.rsplit_once('['))
+        .map(|(_, m)| m);
     if let Some(source) = member.and_then(|m| {
         ["qet", "eplan"]
             .into_iter()

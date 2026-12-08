@@ -192,11 +192,7 @@ fn the_macros_navigators_words_read_in_the_readers_language() {
         seen,
         [
             ("User".to_owned(), "Window".to_owned(), "Window".to_owned()),
-            (
-                "Gebruiker".to_owned(),
-                "Venster".to_owned(),
-                "Venster".to_owned()
-            ),
+            ("Gebruiker".to_owned(), "Venster".to_owned(), "Venster".to_owned()),
         ]
     );
 }

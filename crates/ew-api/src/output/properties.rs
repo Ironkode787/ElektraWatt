@@ -703,7 +703,10 @@ fn scheme_words(q: &Q, key: &str) -> crate::Text {
             .get("name")
             .and_then(|n| serde_json::from_value::<ew_mltext::MlText>(n.clone()).ok())
             .filter(|n| !n.is_empty())
-            .map_or_else(|| crate::Text::bare(key), |n| crate::Text::bare(crate::TextArg::Ml(n))),
+            .map_or_else(
+                || crate::Text::bare(key),
+                |n| crate::Text::bare(crate::TextArg::Ml(n)),
+            ),
         None if key == "page-based" => text!("choice-page-based"),
         None => crate::Text::bare(key),
     }

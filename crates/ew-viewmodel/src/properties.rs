@@ -474,10 +474,9 @@ impl LabelPath for PropRow {
 pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
     let field = || strings::field_name(&section.kind, &row.path_for_label());
     match row.label.text() {
-        Some(name) if row.label.is_shared() => strings::format(
-            key!("props-shared-name"),
-            &[&strings::render(name), &field()],
-        ),
+        Some(name) if row.label.is_shared() => {
+            strings::format(key!("props-shared-name"), &[&strings::render(name), &field()])
+        }
         Some(words) => strings::render(words),
         None => field(),
     }

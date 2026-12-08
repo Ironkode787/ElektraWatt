@@ -343,10 +343,9 @@ impl SectionCx<'_, '_> {
                         // (Party 5)"), so that no two items of one list read alike.
                         if let (Some(name), Some(heading)) = (name, out.get_mut(first)) {
                             let words = name.to_string();
-                            let shared = names
-                                .iter()
-                                .enumerate()
-                                .any(|(j, other)| j != i && other.as_ref().is_some_and(|o| o.to_string() == words));
+                            let shared = names.iter().enumerate().any(|(j, other)| {
+                                j != i && other.as_ref().is_some_and(|o| o.to_string() == words)
+                            });
                             heading.row.label = if shared {
                                 RowLabel(super::Form::Shared(crate::Text::bare(name.clone())))
                             } else {
@@ -1343,7 +1342,10 @@ impl Session {
                                 kind: "function",
                                 name: &format!("cp[{}]", cp.idx),
                                 // As its field is named: "Connection point 1", the number its index's.
-                                label: RowLabel::numbered(text!("field-word-cp-item"), usize::from(cp.idx) + 1),
+                                label: RowLabel::numbered(
+                                    text!("field-word-cp-item"),
+                                    usize::from(cp.idx) + 1,
+                                ),
                                 partner: Some((
                                     &format!("derived.cp[{}]", cp.idx),
                                     EditRoute::Command {

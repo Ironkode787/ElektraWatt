@@ -77,7 +77,11 @@ fn what_the_qet_importer_keeps_reads_in_words() {
         std::collections::BTreeSet::new(),
         "every label is a text"
     );
-    assert_eq!(unexplained(&rows), Vec::<String>::new(), "every row has an explanation");
+    assert_eq!(
+        unexplained(&rows),
+        Vec::<String>::new(),
+        "every row has an explanation"
+    );
     shell.shutdown();
 }
 
@@ -117,7 +121,11 @@ fn what_the_eplan_importer_keeps_reads_in_words() {
         std::collections::BTreeSet::new(),
         "every label is a text"
     );
-    assert_eq!(unexplained(&rows), Vec::<String>::new(), "every row has an explanation");
+    assert_eq!(
+        unexplained(&rows),
+        Vec::<String>::new(),
+        "every row has an explanation"
+    );
 }
 
 /// The company's notice and logo are rows of the project's sheet, each by its words; the member that holds them is no

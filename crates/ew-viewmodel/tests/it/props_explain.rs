@@ -341,7 +341,12 @@ fn a_program_member_is_one_at_any_depth() {
     ] {
         assert!(program_member(path), "{path}");
     }
-    for path in ["parties[3]", "own.[my.field]", "settings.wire_default", "[plugin.note]"] {
+    for path in [
+        "parties[3]",
+        "own.[my.field]",
+        "settings.wire_default",
+        "[plugin.note]",
+    ] {
         assert!(!program_member(path), "{path}");
     }
 }
@@ -442,19 +447,32 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         .find(|(_, n)| holders(n) == 1)
         .expect("a party of its own name");
     assert!(unique.label.is_stored() && !unique.label.is_shared());
-    assert_eq!(row_label(section, unique), *unique_name, "a unique name stands alone");
+    assert_eq!(
+        row_label(section, unique),
+        *unique_name,
+        "a unique name stands alone"
+    );
     let shared: Vec<&PropRow> = parties
         .iter()
         .filter(|(_, n)| holders(n) == 2)
         .map(|(r, _)| *r)
         .collect();
-    let name = &parties.iter().find(|(_, n)| holders(n) == 2).expect("two parties of one name").1;
-    assert!(shared.iter().all(|r| r.label.is_shared()), "a shared name is marked so");
+    let name = &parties
+        .iter()
+        .find(|(_, n)| holders(n) == 2)
+        .expect("two parties of one name")
+        .1;
+    assert!(
+        shared.iter().all(|r| r.label.is_shared()),
+        "a shared name is marked so"
+    );
     for (language, singular) in [("en", "Party"), ("nl", "Partij")] {
         assert!(strings::set_locale(language));
         let labels: Vec<String> = shared.iter().map(|r| row_label(section, r)).collect();
         assert!(
-            labels.iter().all(|l| l.starts_with(&format!("{name} ({singular} ")) && l.ends_with(')')),
+            labels
+                .iter()
+                .all(|l| l.starts_with(&format!("{name} ({singular} ")) && l.ends_with(')')),
             "{language}: {labels:?}"
         );
         assert_ne!(labels[0], labels[1], "{language}: the two read apart");
@@ -488,7 +506,10 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         }
     }
     let (sec, row) = point.expect("a wire with a route");
-    assert!(row.label.is_field(), "an item without a name is headed by its field");
+    assert!(
+        row.label.is_field(),
+        "an item without a name is headed by its field"
+    );
     let english = row_label(&sec, &row);
     assert!(strings::set_locale("nl"));
     let dutch = row_label(&sec, &row);
@@ -536,7 +557,10 @@ fn a_functions_connection_points_read_as_their_field_in_both_languages() {
     for (language, word) in [("en", "Connection point "), ("nl", "Aansluitpunt ")] {
         assert!(strings::set_locale(language));
         let labels: Vec<String> = found.iter().map(|(sec, r)| row_label(sec, r)).collect();
-        assert!(labels.iter().all(|l| l.starts_with(word)), "{language}: {labels:?}");
+        assert!(
+            labels.iter().all(|l| l.starts_with(word)),
+            "{language}: {labels:?}"
+        );
     }
     assert!(strings::set_locale("en"));
 }
@@ -572,8 +596,14 @@ fn a_tags_chip_names_its_numbering_scheme_by_its_words() {
     );
     let own = chip(&mut s);
     for (language, words) in [
-        ("en", ["numbering scheme 'Page-based'", "numbering scheme 'By sheet'"]),
-        ("nl", ["nummeringsschema 'Per pagina'", "nummeringsschema 'Per blad'"]),
+        (
+            "en",
+            ["numbering scheme 'Page-based'", "numbering scheme 'By sheet'"],
+        ),
+        (
+            "nl",
+            ["nummeringsschema 'Per pagina'", "nummeringsschema 'Per blad'"],
+        ),
     ] {
         assert!(strings::set_locale(language));
         let got = [strings::render(&profile), strings::render(&own)];
