@@ -169,24 +169,66 @@ fn the_company_member_is_rows_of_its_parts_and_no_row_of_its_own() {
     assert_eq!(rows.unworded, std::collections::BTreeSet::new());
 }
 
-/// The project's default for wires, which the derivation reads and nothing sets, is a field of the catalogue, read-only,
-/// with its words in both languages (a file that holds it shows it by them).
+/// The project's default for wires, which the derivation reads and no setting of the window changes: a project file that
+/// holds it shows it by its words, read-only, with the reason that says so and its explanation, in both languages.
 #[test]
-fn the_wire_default_a_file_holds_is_a_read_only_field_with_its_words() {
-    let catalogue =
-        ew_viewmodel::ew_api::output::field_catalogue("project").expect("the project's catalogue");
-    let field = catalogue
+fn the_wire_default_a_file_holds_reads_in_words_and_says_why_it_is_read_only() {
+    let tmp = Tmp::new("program-members-wire-default");
+    tmp.open_sample(true).shutdown();
+    let file = tmp.sample_copy().join("project.jsonl");
+    let lines: Vec<String> = std::fs::read_to_string(&file)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let mut record: serde_json::Value = serde_json::from_str(line).unwrap();
+            if record["$k"] == "project" {
+                record["settings"]["wire_default"] = json!({"csa": "1.5"});
+            }
+            serde_json::to_string(&record).unwrap()
+        })
+        .collect();
+    std::fs::write(&file, lines.join("\n") + "\n").unwrap();
+    let mut s = tmp.open_sample(true);
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "props.show_advanced", json!({"on": true}));
+    done(&mut s, "props.project", json!({}));
+    let sheet = s.properties().sheet().expect("the project's sheet").clone();
+    let section = sheet
+        .sections
         .iter()
-        .find(|f| f.path == "settings.wire_default")
-        .expect("the member is a field");
-    assert!(!field.route.is_editable(), "nothing sets it");
-    for (language, word) in [("en", "Wire default"), ("nl", "Standaarddraad")] {
+        .find(|sec| sec.kind == "project")
+        .expect("a project section");
+    let row = section
+        .rows
+        .iter()
+        .find(|r| r.path == "settings.wire_default")
+        .expect("the row of the member the file holds");
+    assert!(!row.route.is_editable(), "no setting changes it");
+    for (language, label, reason) in [
+        (
+            "en",
+            "Wire default",
+            "the project file holds it; no setting of the window changes it yet",
+        ),
+        (
+            "nl",
+            "Standaard draadeigenschappen",
+            "het projectbestand bevat het; het venster heeft er nog geen instelling voor",
+        ),
+    ] {
         assert!(strings::set_locale(language));
+        assert_eq!(row_label(section, row), label, "{language}");
         assert_eq!(
-            strings::field_name("project", "settings.wire_default"),
-            word,
+            ew_viewmodel::properties::read_only_reason(&sheet, section, row).as_deref(),
+            Some(reason),
             "{language}"
         );
     }
     assert!(strings::set_locale("en"));
+    assert_eq!(
+        strings::field_helps("project", "settings.wire_default").len(),
+        2,
+        "its explanation in both languages"
+    );
+    s.shutdown();
 }

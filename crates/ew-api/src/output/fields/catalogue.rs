@@ -335,10 +335,15 @@ const VIEW: Why = || text!("narrowed-panel-view");
 /// Why a page item or a structure box does not move across pages.
 const PAGE: Why = || text!("narrowed-own-page");
 
-/// The narrowing table: settable paths the grid shows read-only. `below` matches the path and its
-/// members and list items; without it only the path itself matches (its settable members keep their `fields.set`
-/// route).
+/// Why the project's default for wires is read-only: the project file holds it, and no setting of the window changes it
+/// yet.
+const FILE_ONLY: Why = || text!("narrowed-file-only");
+
+/// The narrowing table: paths the grid shows read-only for a reason of their own, settable paths and a member that only
+/// the project file holds. `below` matches the path and its members and list items; without it only the path itself
+/// matches (its settable members keep their `fields.set` route).
 const NARROWED: &[(&str, &str, bool, Why)] = &[
+    ("project", "settings.wire_default", true, FILE_ONLY),
     ("revision", "author", true, SIGN_OFF),
     ("revision", "checker", true, SIGN_OFF),
     ("page_item", "kind", false, KIND),
