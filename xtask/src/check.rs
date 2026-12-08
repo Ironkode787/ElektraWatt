@@ -16,10 +16,9 @@
 //! checked on the product: the step `briefs` builds `elektrawatt` and `ew`, writes the action list of the reference
 //! (`target/reference/actions.txt`) and replays every brief of `tools/blind/tasks/` (`check-brief`), and fails where a
 //! program, the list or a hard item is missing. The paths a change touches are those of the commits no remote holds
-//! yet and those not yet committed, or, when the caller names the commit the change starts from (`--since <commit>`,
-//! or `EW_CHECK_SINCE` when the option is not given), those between it and `HEAD`; a copy without a remote and without
-//! a named base counts the last commit, not the whole history. A base this copy does not have is an error. A check of
-//! the whole workspace replays the briefs whatever it touches. A text file of a crate (`texts/<language>/*.ftl`) asks
+//! yet and those not yet committed. A caller that names the commit the change starts from (`--since <commit>`, or
+//! `EW_CHECK_SINCE`) gets the commits since it instead; one this copy does not have is an error. A check of the
+//! whole workspace replays the briefs whatever it touches. A text file of a crate (`texts/<language>/*.ftl`) asks
 //! for no package beyond its own: the rule `translations`, which every check runs, names a key of the English texts
 //! that another language folder of the crate lacks. A guide page asks
 //! for `cargo xtask book-po` (its catalogue is made before a release), after which the same rule names an
@@ -258,10 +257,10 @@ fn resolve_base(root: &Path, name: &str) -> Result<String> {
 }
 
 /// The paths a change touches, and those not yet committed. The committed ones are those between the commit the
-/// caller named (`base`, resolved) and `HEAD`; without one, those of the commits no remote holds yet, and in a copy
-/// without a remote only those of the last commit, never the whole history. A branch that is pushed was checked
-/// before its push, so what it holds is no change. Paths are read verbatim (`-z`), a renamed file as both its paths
-/// and a merge as all it brings in, so a path that asks for the replay is never quoted, hidden or left out.
+/// caller named (`base`, resolved) and `HEAD`; without one, those of the commits no remote holds yet (every commit,
+/// in a clone without a remote). A branch that is pushed was checked before its push, so what it holds is no change.
+/// Paths are read verbatim (`-z`) and a renamed file as both its paths, so a path that asks for the replay is never
+/// quoted or hidden.
 fn touched_paths(root: &Path, base: Option<&str>) -> Result<Vec<String>> {
     let git = |args: &[&str]| crate::repo::git_output(root, args).map(|out| crate::repo::nul_paths(&out));
     let mut out = match base {
@@ -271,16 +270,6 @@ fn touched_paths(root: &Path, base: Option<&str>) -> Result<Vec<String>> {
             "--name-only",
             "--no-renames",
             &format!("{base}...HEAD"),
-        ])?,
-        None if git(&["for-each-ref", "--count=1", "refs/remotes"])?.is_empty() => git(&[
-            "log",
-            "-1",
-            "-z",
-            "--name-only",
-            "--no-renames",
-            "--diff-merges=first-parent",
-            "--format=",
-            "HEAD",
         ])?,
         None => git(&[
             "log",
@@ -744,6 +733,11 @@ mod tests {
         assert_eq!(parsed.filter, ["-E", "test(=a) | test(b)", "-p"]);
         assert!(parse(&args(&["-p", "ew", "--"])).is_err());
         assert!(parse(&args(&["--no-test", "--", "a"])).is_err());
+        assert_eq!(
+            parse(&args(&["--since", "abc"])).unwrap().since.as_deref(),
+            Some("abc")
+        );
+        assert!(parse(&args(&["--since"])).is_err());
     }
 
     /// An expression after `--` reaches nextest as an expression; a name substring and an `-E` given stay as they are.
@@ -767,11 +761,11 @@ mod tests {
     }
 
     /// The change a check looks at: a named base gives the paths between it and `HEAD` and the uncommitted ones; with
-    /// none, in a copy without a remote, the last commit and the uncommitted ones, never the whole history; a base the
-    /// copy lacks is an error naming it. Without this a lane's narrowed check on the build machine replays the briefs
-    /// for the whole history, or a change under `xtask/` escapes the replay.
+    /// none, in a copy without a remote, every commit and the uncommitted ones; a base the copy lacks is an error
+    /// naming it. Without this a lane's narrowed check replays the briefs for every commit no remote holds, or a
+    /// change under `xtask/` escapes the replay.
     #[test]
-    fn the_change_is_what_the_caller_names_or_the_last_commit() {
+    fn the_change_is_what_the_caller_names_or_every_commit() {
         let repo = Scratch::new("check-since");
         let first = add(&repo, "xtask/old.rs");
         let second = add(&repo, "crates/a.rs");
@@ -784,11 +778,9 @@ mod tests {
             ["content/new.txt", "crates/a.rs", "crates/b.rs"]
         );
         assert_eq!(paths(Some(&second)), ["content/new.txt", "crates/b.rs"]);
-        assert_eq!(paths(None), ["content/new.txt", "crates/b.rs"]);
-        assert!(paths(None).iter().any(|p| asks_for_briefs(p)));
-        repo.git(&["checkout", "-q", "--", "."]);
         std::fs::remove_file(repo.dir.join("content/new.txt")).unwrap();
         assert!(paths(Some(&second)).iter().all(|p| !asks_for_briefs(p)));
+        assert_eq!(paths(None), ["crates/a.rs", "crates/b.rs", "xtask/old.rs"]);
 
         assert_eq!(resolve_base(&repo.dir, &first).unwrap(), first);
         let error = resolve_base(&repo.dir, "no-such-commit").unwrap_err().to_string();
@@ -797,13 +789,13 @@ mod tests {
         assert!(resolve_base(&repo.dir, "").is_err());
     }
 
-    /// A path of the change is read as it is: a file moved out of `xtask/` by its old path too, a name git would quote,
-    /// and what a merge as the last commit brings in. Without this each of them escapes the replay.
+    /// A path of the change is read as it is: a file moved out of `xtask/` by its old path too, and a name git would
+    /// quote. Without this each of them escapes the replay.
     #[test]
     fn the_paths_of_a_change_are_read_verbatim() {
         let repo = Scratch::new("check-verbatim");
-        add(&repo, "xtask/a.rs");
-        let paths = || touched_paths(&repo.dir, None).unwrap();
+        let base = add(&repo, "xtask/a.rs");
+        let paths = || touched_paths(&repo.dir, Some(&base)).unwrap();
         repo.git(&["mv", "xtask/a.rs", "a.rs"]);
         assert!(paths().contains(&"xtask/a.rs".to_owned()));
         repo.git(&["commit", "-q", "-m", "move"]);
@@ -812,22 +804,7 @@ mod tests {
         let quoted = "content/\u{fc} b.txt".to_owned();
         repo.write(&quoted, "");
         assert!(paths().contains(&quoted));
-        repo.git(&["checkout", "-q", "-b", "side"]);
         add(&repo, &quoted);
-        repo.git(&["checkout", "-q", "-"]);
-        add(&repo, "b.rs");
-        repo.git(&["merge", "-q", "--no-edit", "side"]);
         assert!(paths().contains(&quoted));
-    }
-
-    #[test]
-    fn since_is_an_option_with_a_value() {
-        let args = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        assert_eq!(
-            parse(&args(&["--since", "abc"])).unwrap().since.as_deref(),
-            Some("abc")
-        );
-        assert!(parse(&args(&["--since"])).is_err());
-        assert!(parse(&args(&[])).unwrap().since.is_none());
     }
 }

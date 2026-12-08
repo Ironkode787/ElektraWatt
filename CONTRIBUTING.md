@@ -38,15 +38,15 @@ cargo xtask rules                               # the repository rules alone, in
   an expression such as `'test(wizard) and not test(/snapshots::/)'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
   the tests were narrowed. The last check of a change runs without a filter.
 
-  What a change needs beyond its crates' tests follows from the paths it touches (those of the commits since the
-  one `--since <commit>` or `EW_CHECK_SINCE` names, else of those no remote holds, in a copy without a remote of
-  the last commit; and those not committed): a change of the persona harness (`tools/blind/`), the content
-  (`content/`) or `xtask` builds `elektrawatt` and `ew`, writes the action list and replays every brief of `tools/blind/tasks/` (the
-  step `briefs`), and fails where something is missing; the whole workspace replays them whatever the change
-  touches, and compares the user guide's contents and rule notes with the reference (`docs-gen --check`). A check
-  that passes writes down the tree it passed on, in the git folder that every worktree shares; `check` on the same
-  tree with a scope it covers says so and runs nothing, so a gate does not run again what a lane ran. A deep run
-  without the private corpus counts as a run without `--deep`.
+  What a change needs beyond its crates' tests follows from the paths it touches (those of the commits no remote
+  holds yet and those not committed; `--since <commit>` or `EW_CHECK_SINCE` names the commit to count from instead):
+  a change of the persona harness (`tools/blind/`), the content (`content/`) or `xtask` builds `elektrawatt` and
+  `ew`, writes the action list and replays every brief of `tools/blind/tasks/` (the step `briefs`), and fails
+  where something is missing; the whole workspace replays them whatever the change touches, and compares the user
+  guide's contents and rule notes with the reference (`docs-gen --check`). A check that passes writes down the tree
+  it passed on, in the git folder that every worktree shares; `check` on the same tree with a scope it covers says
+  so and runs nothing, so a gate does not run again what a lane ran. A deep run without the private corpus counts
+  as a run without `--deep`.
 - **`gen`** rewrites every file that is generated from code or data. Run it after you change a command, a check
   rule, a text key, a keymap, an icon or a library symbol, and commit what it changed with your change.
   The steps that cost a build (the workspace-hack crate, the tests that write the reference, and those that write

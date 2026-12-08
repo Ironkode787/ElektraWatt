@@ -359,11 +359,9 @@ full is [18](18-quality-security-release.md) §3.
 What a change needs beyond those tests is chosen by the paths it touches, not remembered: a change of the persona
 harness, the content or `xtask` builds the programs, writes the actions and replays every brief, and fails where
 something is missing, as does every check of the whole workspace; the paths a change touches are those of the commits
-since the one `--since` or `EW_CHECK_SINCE` names (else of those no remote holds yet, in a copy without a remote of
-the last commit) and those not committed. A change of a text file needs nothing more, as the translation status
-is a rule. `--deep` runs
-the tests marked for the deep run. The check writes down the tree it passed on, and a gate runs it again only for a
-tree that differs.
+no remote holds yet (or since the one `--since` or `EW_CHECK_SINCE` names) and those not committed. A change of a
+text file needs nothing more, as the translation status is a rule. `--deep` runs the tests marked for the deep run.
+The check writes down the tree it passed on, and a gate runs it again only for a tree that differs.
 
 `cargo xtask help` lists the rules of `cargo xtask rules`, each with what it catches. Two of them hold the
 structure of this document: **a source file over the size ceiling** (`xtask/src/ceiling.rs`; a file a generator
