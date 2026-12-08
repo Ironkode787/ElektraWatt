@@ -18,6 +18,7 @@ domain panels in their area documents; this document owns the shell they live in
 |---|---|
 | [§1. Position in the architecture](16-shell.md#1-position-in-the-architecture) | [the shell and the main window](16-shell.md) |
 | [§2. Concepts and data](16-shell.md#2-concepts-and-data) | [the shell and the main window](16-shell.md) |
+| [§2.7. Cards](16-shell.md#27-cards), in full | [cards and what they say](16-cards.md) |
 | [§3. Main window](16-shell.md#3-main-window) | [the shell and the main window](16-shell.md) |
 | [§4. Interaction model](16-interaction.md#4-interaction-model) | [the interaction model](16-interaction.md) |
 | [§5. Navigators](16-panels.md#5-navigators) | [navigators, properties, tables and history](16-panels.md) |
