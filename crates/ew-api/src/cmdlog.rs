@@ -477,6 +477,69 @@ impl Session {
         }
     }
 
+    /// The connection point that `text` names, as an endpoint's JSON (`{"cp": [function, idx]}`): its device's tag
+    /// (the resolver of [`Session::resolve_reference`]) and the point's designation, as the pages print it
+    /// (`-104A1:A`, a terminal's `-X1011:L1/a`). The grid's endpoint rows are typed so.
+    ///
+    /// # Errors
+    ///
+    /// The reason, by key: no device prints the tag, the device has no such point or several, or the text is no pin.
+    pub(crate) fn endpoint_by_text(&self, text: &str) -> Result<Value, crate::Text> {
+        let t = text.trim();
+        let q = self.query();
+        let mut refusal = None;
+        // The designation is what follows the last `/` or `:`; a terminal's tag holds a `:` itself (`-X1011:L1/a`).
+        for (at, _) in t.rmatch_indices(['/', ':']) {
+            let (tag, designation) = (&t[..at], &t[at + 1..]);
+            if tag.is_empty() || designation.is_empty() {
+                continue;
+            }
+            let device: Id<Device> = match self.tag_target(tag, t) {
+                Ok(id) => id.cast(),
+                Err(why) => {
+                    refusal = refusal.or(Some(why));
+                    continue;
+                }
+            };
+            let found: Vec<(Id<Function>, u16)> = q
+                .idx()
+                .functions_of_device(device)
+                .flat_map(|f| {
+                    q.get::<FunctionCps>(f)
+                        .iter()
+                        .filter(|c| c.designation == designation)
+                        .map(|c| (f, c.idx))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            return match found.as_slice() {
+                [(function, idx)] => Ok(serde_json::json!({ "cp": [function.as_uuid().to_string(), idx] })),
+                [] => {
+                    let mut points: Vec<String> = q
+                        .idx()
+                        .functions_of_device(device)
+                        .flat_map(|f| {
+                            q.get::<FunctionCps>(f)
+                                .iter()
+                                .map(|c| c.designation.clone())
+                                .collect::<Vec<_>>()
+                        })
+                        .collect();
+                    points.sort();
+                    points.dedup();
+                    Err(text!(
+                        "refusal-input-pin-none",
+                        tag,
+                        designation,
+                        points.join(", ")
+                    ))
+                }
+                _ => Err(text!("refusal-input-pin-many", tag, designation)),
+            };
+        }
+        Err(refusal.unwrap_or_else(|| text!("refusal-input-pin-form", t)))
+    }
+
     /// `params` with every `{"ref": …}` replaced by what it names in the current model; `Err` with the
     /// reason a reference cannot be resolved.
     fn resolve_refs(&self, params: &Value) -> Result<Value, crate::Text> {

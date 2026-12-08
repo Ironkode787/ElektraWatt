@@ -411,6 +411,21 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
 ];
 
+/// The reasons a settable field is read-only in the grid, each naming what edits it instead or where: the narrowing
+/// table's and the table of members other commands own, which are the only places a route takes a reason from.
+#[cfg(test)]
+pub(crate) fn place_reasons() -> Vec<crate::Text> {
+    NARROWED
+        .iter()
+        .map(|(_, _, _, why)| why())
+        .chain(
+            OTHER_COMMANDS
+                .iter()
+                .filter_map(|(_, _, _, place)| place.map(|p| p())),
+        )
+        .collect()
+}
+
 /// Whether `path` is `prefix` or lies below it.
 fn under(path: &str, prefix: &str) -> bool {
     path == prefix
@@ -687,27 +702,11 @@ fn spec(
     exposure: &dyn Fn(&str) -> Option<Exposure>,
 ) -> FieldSpec {
     let flat = settable_form(path);
-    // A value that has no words to be typed in (an end of a connection, a map, a value of one of two types) is set where
-    // it is made, never typed into the grid as JSON, whatever the registry holds.
-    let typed_as_json = matches!(
-        ty.inner(),
-        FieldType::Endpoint | FieldType::Map(_) | FieldType::Either(_)
-    ) && matches!(
-        route_of(kind, path, &|_| Some(Exposure::Edit)),
-        EditRoute::FieldsSet { .. }
-    );
-    let route = if typed_as_json {
-        EditRoute::ReadOnly(FieldReadOnly::Narrowed {
-            why: text!("narrowed-set-where-made"),
-        })
-    } else {
-        route_of(kind, path, exposure)
-    };
     FieldSpec {
         kind: kind.to_owned(),
         path: path.to_owned(),
         category,
-        route,
+        route: route_of(kind, path, exposure),
         identifier: IDENTIFIERS.iter().any(|(k, p)| *k == kind && *p == flat),
         ty,
     }

@@ -195,6 +195,62 @@ impl FieldType {
         }
     }
 
+    /// The value of the form `name` of a tagged value, new: the bare word, or the form with its members at their
+    /// defaults (an enumeration's first word, `false`, an empty list, an optional member left out); `None` for a form
+    /// the grid cannot make because a member has no neutral value (a number, a reference): that form is changed to by the
+    /// command that makes the thing, and its members are edited once it is there.
+    pub fn form_value(&self, name: &str) -> Option<Value> {
+        let FieldType::Variant(forms) = self.inner() else {
+            return None;
+        };
+        let form = forms.iter().find(|f| f.name == name)?;
+        match &form.payload {
+            None => Some(Value::String(form.name.clone())),
+            Some(payload) => payload
+                .default_value()
+                .filter(|v| !v.is_null())
+                .map(|v| serde_json::json!({ name: v })),
+        }
+    }
+
+    /// The names of the forms of a tagged value that [`FieldType::form_value`] makes, in schema order.
+    pub fn formable_forms(&self) -> Vec<&str> {
+        match self.inner() {
+            FieldType::Variant(forms) => forms
+                .iter()
+                .filter(|f| self.form_value(&f.name).is_some())
+                .map(|f| f.name.as_str())
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// A new value of the type with nothing chosen yet; `None` where a value needs a choice (a number, a reference, a
+    /// text). An optional value is `null`: absent.
+    fn default_value(&self) -> Option<Value> {
+        match self {
+            FieldType::Optional(_) => Some(Value::Null),
+            FieldType::Enum { options } => options.first().map(|o| Value::String(o.clone())),
+            FieldType::Bool => Some(Value::Bool(false)),
+            FieldType::List(_) => Some(Value::Array(Vec::new())),
+            FieldType::Group(nodes) => {
+                let mut members = serde_json::Map::new();
+                for node in nodes {
+                    let value = node.ty.default_value()?;
+                    if !value.is_null() {
+                        members.insert(node.name.clone(), value);
+                    }
+                }
+                Some(Value::Object(members))
+            }
+            FieldType::Variant(forms) => forms
+                .iter()
+                .find(|f| f.payload.is_none())
+                .map(|f| Value::String(f.name.clone())),
+            _ => None,
+        }
+    }
+
     /// Whether the value is shown and edited as JSON in words (a tagged value's words, a range, a scale): the types
     /// that hold a shape no other editor takes.
     pub fn is_json_valued(&self) -> bool {
@@ -1134,29 +1190,94 @@ mod tests {
         assert!(fields > 0);
     }
 
-    /// A value that has no words to be typed in (an end of a connection, a map, a value of one of two types) is never
-    /// typed into the grid as JSON: where a field of the catalogue holds one, its row is not editable (a project setting,
-    /// which its own dialog sets, apart).
+    /// A form with members is changed to with its members at their defaults, where each has one; a form with a member that
+    /// needs a choice (a number, a text) is no form the grid makes.
     #[test]
-    fn a_value_with_no_words_is_not_typed_into_the_grid() {
-        let mut fields = 0;
-        for kind in catalogue_kinds() {
-            for f in field_catalogue(kind.name()).iter().flat_map(|c| c.iter()) {
-                if matches!(
-                    f.ty.inner(),
-                    FieldType::Endpoint | FieldType::Map(_) | FieldType::Either(_)
-                ) {
-                    fields += 1;
-                    assert!(
-                        !f.route.is_editable() || matches!(f.route, EditRoute::SettingsMember { .. }),
-                        "{} {}: {:?}",
-                        kind.name(),
-                        f.path,
-                        f.route
-                    );
-                }
+    fn a_form_with_members_is_made_with_its_members_at_their_defaults() {
+        let form = |name: &str, payload| Form {
+            name: name.into(),
+            payload,
+        };
+        let enum_of = |words: &[&str]| FieldType::Enum {
+            options: words.iter().map(|w| (*w).to_owned()).collect(),
+        };
+        let member = |name: &str, ty| FieldNode {
+            name: name.into(),
+            ty,
+        };
+        let ty = FieldType::Variant(vec![
+            form("dot", None),
+            form(
+                "bevel",
+                Some(FieldType::Group(vec![member(
+                    "orient",
+                    FieldType::Optional(Box::new(enum_of(&["r0", "r90"]))),
+                )])),
+            ),
+            form("hole", Some(FieldType::Group(vec![member("d", FieldType::Nm)]))),
+            form("fixing", Some(enum_of(&["m3", "m4"]))),
+        ]);
+        assert_eq!(ty.formable_forms(), ["dot", "bevel", "fixing"]);
+        assert_eq!(ty.form_value("bevel"), Some(json!({"bevel": {}})));
+        assert_eq!(ty.form_value("fixing"), Some(json!({"fixing": "m3"})));
+        assert_eq!(ty.form_value("hole"), None);
+        assert_eq!(parse(ty.clone(), "Bevel"), Ok(json!({"bevel": {}})));
+        assert_eq!(parse(ty.clone(), "dot"), Ok(json!("dot")));
+        assert!(matches!(parse(ty, "hole"), Err(InputError::NotOneOf { .. })));
+    }
+
+    /// A value of one of two types is typed as the first of them that reads it: a technical value is a quantity, else an
+    /// identifier; a text neither reads is refused.
+    #[test]
+    fn a_value_of_two_types_is_typed_as_the_first_reading_that_takes_it() {
+        let ty = FieldType::Either(vec![FieldType::Quantity, FieldType::Ident]);
+        assert_eq!(parse(ty.clone(), "25 A"), Ok(json!({"value": "25", "unit": "A"})));
+        assert_eq!(parse(ty.clone(), "C"), Ok(json!("C")));
+        assert!(matches!(parse(ty, "  "), Err(InputError::Invalid(_))));
+    }
+
+    /// Every field that `fields.set` takes, of every kind (`SETTABLE`), is in the grid either typed in words (no JSON
+    /// editor: a tagged value by its form and its members, an end of a connection by its tag, a map by its cells, a value
+    /// of one of two types by its first reading) or read-only with a reason that names the place that sets it. A type
+    /// that has no words to be typed in cannot make a settable field read-only on its own: a field that a type rule
+    /// closed would fail here.
+    #[test]
+    fn every_settable_field_is_edited_in_words_or_names_where_it_is_set() {
+        fn json(ty: &FieldType) -> bool {
+            match ty {
+                FieldType::Json | FieldType::Any => true,
+                FieldType::Optional(i) | FieldType::List(i) | FieldType::Map(i) => json(i),
+                FieldType::Tuple(types) | FieldType::Either(types) => types.iter().any(json),
+                FieldType::Variant(forms) => forms.iter().filter_map(|f| f.payload.as_ref()).any(json),
+                FieldType::Group(nodes) => nodes.iter().any(|n| json(&n.ty)),
+                _ => false,
             }
         }
-        assert!(fields > 0);
+        // The places a reason may name are the closed set the route's tables hold.
+        let places = place_reasons();
+        let names_a_place = |t: &crate::Text| places.iter().any(|p| p.key() == t.key());
+        let mut settable = 0;
+        for (kind, paths) in SETTABLE {
+            let name = kind.kind().name();
+            let catalogue = field_catalogue(name).expect("a catalogue");
+            for path in *paths {
+                settable += 1;
+                let node = catalogue
+                    .iter()
+                    .find(|f| f.path == *path)
+                    .unwrap_or_else(|| panic!("{name} {path}: no catalogue node"));
+                let ok = match &node.route {
+                    EditRoute::FieldsSet { .. } => !json(&node.ty),
+                    EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => names_a_place(why),
+                    EditRoute::ReadOnly(FieldReadOnly::Command {
+                        action: Some(place), ..
+                    }) => names_a_place(place),
+                    EditRoute::ReadOnly(FieldReadOnly::OnSave) => true,
+                    _ => false,
+                };
+                assert!(ok, "{name} {path}: {:?} {:?}", node.ty, node.route);
+            }
+        }
+        assert!(settable > 0);
     }
 }

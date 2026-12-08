@@ -53,6 +53,14 @@ impl<'q> SheetCx<'q> {
         }
     }
 
+    /// Whether the editor of the row `path` of `kind` reads `text` back as `json`: the row is edited in the words it
+    /// shows (a scale's `1:5`, a cable length's `5 m`).
+    pub(super) fn reads_back(&self, kind: &str, path: &str, text: &str, json: &serde_json::Value) -> bool {
+        self.session
+            .parse_field_input(kind, path, text)
+            .is_ok_and(|parsed| parsed.value == *json)
+    }
+
     /// The rule of offered parts, worked out on first use.
     fn not_offered(&self) -> &crate::parts::NotOffered {
         self.not_offered.get_or_init(|| self.session.not_offered())

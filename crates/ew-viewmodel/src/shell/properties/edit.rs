@@ -125,10 +125,27 @@ impl ShellModel {
                             .parse_field_input(&section.kind, &row.path, text)
                             .is_ok_and(|parsed| parsed.value == *json)
                     });
+                    // A form with one member of a plain type opens as it is typed (`Named page-based`); any other that
+                    // holds more opens on its word, its members being rows of their own.
+                    let plain_member = |tag: &String| match row.ty.inner() {
+                        crate::properties::FieldType::Variant(forms) => forms.iter().any(|f| {
+                            f.name == *tag
+                                && f.payload
+                                    .as_ref()
+                                    .is_some_and(|p| !matches!(p, crate::properties::FieldType::Group(_)))
+                        }),
+                        _ => false,
+                    };
                     match json {
                         Value::Object(m) if !reads_back && m.len() == 1 => m.keys().next().map_or_else(
                             || text.clone(),
-                            |tag| strings::field_choice_text(&section.kind, &row.path, tag),
+                            |tag| {
+                                if plain_member(tag) {
+                                    text.replace(" \u{b7} ", " ")
+                                } else {
+                                    strings::field_choice_text(&section.kind, &row.path, tag)
+                                }
+                            },
                         ),
                         _ => text.clone(),
                     }
@@ -311,7 +328,8 @@ impl ShellModel {
                     .map(|o| {
                         (
                             strings::field_choice_text(&section.kind, &row.path, o),
-                            Value::String(o.clone()),
+                            // A form with members is chosen with its members at their defaults.
+                            ty.form_value(o).unwrap_or_else(|| Value::String(o.to_owned())),
                         )
                     })
                     .filter(|(text, _)| text.to_lowercase().contains(&f))

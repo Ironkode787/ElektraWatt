@@ -1721,3 +1721,7 @@ field-word-port = Ports
 field-word-solenoid = Solenoids
 field-word-tech = Technical data
 field-word-holes = Holes
+field-help-connection-kind-bus-plug-a = The plug at the first end of the bus line: its part and whether it terminates the line.
+field-help-connection-kind-bus-plug-b = The plug at the second end of the bus line: its part and whether it terminates the line.
+field-help-connection-kind-bus-plug-a-part = The part of the plug at the first end.
+field-help-connection-kind-bus-plug-b-part = The part of the plug at the second end.

@@ -129,15 +129,12 @@ pub fn has_options(ty: &FieldType) -> bool {
 }
 
 /// The stored words a value of type `ty` is one of, where it is one of a set of words: an enumeration's, and the forms
-/// of a tagged value that hold nothing (`default`, `child`).
-pub fn bare_words(ty: &FieldType) -> Vec<&String> {
+/// of a tagged value that the grid can make (`default`, `child`; a form with members at their defaults,
+/// [`ew_api::output::FieldType::form_value`]).
+pub fn bare_words(ty: &FieldType) -> Vec<&str> {
     match ty.inner() {
-        FieldType::Enum { options } => options.iter().collect(),
-        FieldType::Variant(forms) => forms
-            .iter()
-            .filter(|f| f.payload.is_none())
-            .map(|f| &f.name)
-            .collect(),
+        FieldType::Enum { options } => options.iter().map(String::as_str).collect(),
+        FieldType::Variant(_) => ty.formable_forms(),
         _ => Vec::new(),
     }
 }
@@ -1237,6 +1234,30 @@ pub fn enum_word_of<'t>(kind: &str, path: &str, ty: &FieldType, text: &'t str) -
             text.into()
         };
     }
+    // A form with one member of a plain type typed in the window's words (`Met naam page-based`) is its stored word and the
+    // member (`named page-based`).
+    if let FieldType::Variant(forms) = ty.inner() {
+        let lower = typed.to_lowercase();
+        for form in forms.iter().filter(|f| {
+            f.payload
+                .as_ref()
+                .is_some_and(|p| !matches!(p, FieldType::Group(_)))
+        }) {
+            let mut words: Vec<String> = strings::field_choice_texts(kind, path, &form.name)
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+            words.push(strings::field_choice_text(kind, path, &form.name));
+            for word in words {
+                let word = word.to_lowercase();
+                if let Some(rest) = lower.strip_prefix(&word).and_then(|r| r.strip_prefix(' '))
+                    && let Some(rest) = typed.get(typed.len() - rest.len()..)
+                {
+                    return format!("{} {rest}", form.name.replace('_', " ")).into();
+                }
+            }
+        }
+    }
     let words = bare_words(ty);
     // The word as the window's language words it, or as any shipped language does: the stored word either way.
     words
@@ -1246,7 +1267,7 @@ pub fn enum_word_of<'t>(kind: &str, path: &str, ty: &FieldType, text: &'t str) -
             same(&strings::field_choice_text(kind, path, o))
                 || strings::field_choice_texts(kind, path, o).iter().any(|w| same(w))
         })
-        .map_or(text.into(), |o| (*o).clone().into())
+        .map_or(text.into(), |o| (*o).to_owned().into())
 }
 
 /// A Properties card's summary line (`card-line`): its targets, then its changes, tags and cross-reference texts each

@@ -27,7 +27,7 @@ fn the_words_of_every_such_field_read_back_in_either_language() {
                         // The word of the other language, too.
                         assert_eq!(
                             enum_word_of(kind, &f.path, &f.ty, &typed),
-                            stored.as_str(),
+                            stored,
                             "{kind} {}: {typed} in {language}",
                             f.path
                         );
@@ -131,7 +131,7 @@ fn a_tagged_value_of_words_offers_its_words_as_choices() {
             payload: Some(FieldType::Text),
         },
     ]);
-    assert_eq!(bare_words(&words), [&"default".to_owned()]);
+    assert_eq!(bare_words(&words), ["default"]);
 }
 
 /// A device numbered by the default scheme stores no scheme: its Scheme row opens with the words too, so a person who
@@ -208,4 +208,111 @@ fn the_fact_line_says_the_form_of_a_tagged_value_only() {
         checked = true;
     }
     assert!(checked, "a bus line on folio 105");
+}
+
+/// A value shown in words is read back in them: the sheet's row `key` as (shown text, stored JSON), `None` while it
+/// has no value.
+fn shown(s: &ShellModel, key: &str) -> Option<(String, Value)> {
+    let (_, row) = find_row(s.properties().sheet().expect("a sheet"), key)?;
+    match &row.value {
+        RowValue::One { json, text } => Some((text.clone(), json.clone())),
+        _ => None,
+    }
+}
+
+/// The bus net of the sample (PROFIBUS DP), whose master is a pin.
+const NET: &str = "019b76da-a97f-7000-8000-00000000017f";
+
+/// The bus line -105W1 of the sample.
+const BUS_LINE: &str = "019b76da-a97d-7000-8000-00000000017d";
+
+/// A net's master is typed as the pages print its pin, resolved by the tag resolver of the command log's references;
+/// a tag that names nothing and a pin the device does not have are refused in words, in either language; an empty
+/// text clears it.
+#[test]
+fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
+    let tmp = Tmp::new("tagged-master");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "105");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"ids": [NET]}));
+    let (text, was) = shown(&shell, "logical_net/master").expect("a master");
+    done(&mut shell, "props.edit", json!({"row": "logical_net/master"}));
+    assert_eq!(shell.properties().edit().map(|e| e.buffer.clone()), Some(text.clone()));
+    done(&mut shell, "props.cancel", json!({}));
+    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": "-201K1:A"}));
+    let (now, stored) = shown(&shell, "logical_net/master").expect("a master");
+    assert_eq!(now, "-201K1:A");
+    assert_ne!(stored, was);
+    for (language, none, nothing, form) in [
+        ("en", "no device prints", "has no connection point", "is no connection point"),
+        ("nl", "geen apparaat", "heeft geen aansluitpunt", "is geen aansluitpunt"),
+    ] {
+        done(&mut shell, "view.language", json!({ "value": language }));
+        for (typed, said) in [("zzz:A", none), ("-104A1:ZZ", nothing), ("zzz", form)] {
+            match shell.dispatch("props.set", &json!({"row": "logical_net/master", "value": typed})) {
+                Outcome::Failed { message } => assert!(message.contains(said), "{language}: {typed}: {message}"),
+                other => panic!("{other:?}"),
+            }
+            assert_eq!(shown(&shell, "logical_net/master").map(|(t, _)| t).as_deref(), Some("-201K1:A"));
+        }
+    }
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": ""}));
+    assert_eq!(shown(&shell, "logical_net/master"), None);
+    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": text.clone()}));
+    assert_eq!(shown(&shell, "logical_net/master").map(|(t, _)| t), Some(text));
+    shell.shutdown();
+}
+
+/// A tagged value that holds more than a word is edited by its parts: a bus line's plug has its termination as a row of
+/// its own, and setting it writes the whole kind with that part changed.
+#[test]
+fn a_part_of_a_tagged_value_is_a_row_that_writes_the_whole_value() {
+    let tmp = Tmp::new("tagged-parts");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "105");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"ids": [BUS_LINE]}));
+    let part = "connection/kind.bus.plug_a.termination";
+    let (_, before) = shown(&shell, part).expect("the plug's termination as a row");
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (_, row) = find_row(sheet, part).expect("the row");
+    assert!(row.actions.contains(&ew_viewmodel::properties::RowAction::Edit));
+    let other = if before == "on" { "off" } else { "on" };
+    done(&mut shell, "props.set", json!({"row": part, "value": other}));
+    assert_eq!(shown(&shell, part).map(|(_, j)| j), Some(json!(other)));
+    // The whole kind is written: the cable and the other plug stay.
+    let kind = shown(&shell, "connection/kind").expect("the kind").1;
+    assert_eq!(kind["bus"]["plug_a"]["termination"], json!(other));
+    assert!(kind["bus"]["cable"].is_string() && kind["bus"]["plug_b"].is_object(), "{kind}");
+    shell.shutdown();
+}
+
+/// A map under free keys is edited by its cells: an added row's cell is a row of its own, the map a heading.
+#[test]
+fn the_cells_of_a_map_are_rows_of_their_own() {
+    let tmp = Tmp::new("tagged-cells");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "907");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"ids": []}));
+    let block = (shell.properties().sheet().expect("907").sections.iter())
+        .find(|x| x.kind == "report_block")
+        .map(|x| x.targets[0].to_string())
+        .expect("907's block");
+    done(&mut shell, "select.set", json!({"ids": [block]}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "report_block/added_rows", "value": "[{\"cells\": {\"label\": \"X9\"}}]"}),
+    );
+    let cell = "report_block/added_rows[0].cells.label";
+    assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X9")));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (_, map) = find_row(sheet, "report_block/added_rows[0].cells").expect("the map");
+    assert!(!map.actions.contains(&ew_viewmodel::properties::RowAction::Edit), "a heading");
+    done(&mut shell, "props.set", json!({"row": cell, "value": "X8"}));
+    assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X8")));
+
+    shell.shutdown();
 }

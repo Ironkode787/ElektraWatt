@@ -59,6 +59,22 @@ impl Session {
         let q = self.query();
         let ty = row_type(kind, row_path)
             .ok_or_else(|| InputError::Invalid(text!("refusal-input-not-a-field", row_path, kind)))?;
+        // An end of a connection is typed as the pages print it: its device's tag and the point's designation, resolved by
+        // the resolver of the command log's references; an empty text clears an optional one.
+        if matches!(ty.inner(), FieldType::Endpoint) {
+            let typed = text.trim();
+            let value = if typed.is_empty() && ty.is_optional() {
+                Ok(Value::Null)
+            } else {
+                self.endpoint_by_text(typed)
+            };
+            return value
+                .map(|value| ParsedInput {
+                    value,
+                    notes: Vec::new(),
+                })
+                .map_err(InputError::Invalid);
+        }
         let member = last_member(row_path);
         let cx = match offers_library_parts(kind, &member, &ty) {
             true => SheetCx::new(&q, self).with_library_parts(),
@@ -308,6 +324,12 @@ fn row_type(kind: &str, row_path: &str) -> Option<FieldType> {
     let catalogue = field_catalogue(kind)?;
     if let Some(spec) = spec_of(&catalogue, row_path) {
         return Some(spec.ty.clone());
+    }
+    // A member of a map under a free key (an added row's cell) is of the map's value type.
+    if let Some((parent, _)) = row_path.rsplit_once('.')
+        && let Some(FieldType::Map(value)) = spec_of(&catalogue, parent).map(|s| s.ty.inner().clone())
+    {
+        return Some(*value);
     }
     // An unlisted member (a derived row's partner such as `overrides.flags.shielded` is a catalogue node).
     Some(FieldType::Any)

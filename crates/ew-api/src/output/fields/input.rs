@@ -339,6 +339,15 @@ pub(crate) fn parse_input(
     {
         return rect.and_then(plain);
     }
+    // A form with one member of a plain type is typed as its word and the member (`named page-based`, `one page Draft`).
+    if let FieldType::Variant(forms) = ty
+        && let Some((form, rest, payload)) = scalar_form_prefix(forms, text)
+    {
+        return parse_input(cx, payload, member, rest).map(|parsed| ParsedInput {
+            value: serde_json::json!({ form: parsed.value }),
+            notes: parsed.notes,
+        });
+    }
     match ty {
         FieldType::Optional(inner) => {
             if text.trim().is_empty() {
@@ -408,31 +417,34 @@ pub(crate) fn parse_input(
         }
         // One of the bare words of a tagged value (`child`), typed in any case with spaces for its underscores; any
         // other word is refused, never stored.
-        FieldType::Variant(forms) if is_word(text) && forms.iter().any(|f| f.payload.is_none()) => {
+        FieldType::Variant(_) if is_word(text) && !ty.formable_forms().is_empty() => {
             let typed = text.trim().to_lowercase().replace([' ', '-'], "_");
-            forms
-                .iter()
-                .filter(|f| f.payload.is_none())
-                .find(|f| f.name == typed)
-                .map(|f| ParsedInput {
-                    value: Value::String(f.name.clone()),
+            ty.form_value(&typed)
+                .map(|value| ParsedInput {
+                    value,
                     notes: Vec::new(),
                 })
                 .ok_or_else(|| InputError::NotOneOf {
                     typed: text.trim().to_owned(),
-                    options: forms
-                        .iter()
-                        .filter(|f| f.payload.is_none())
-                        .map(|f| f.name.clone())
-                        .collect(),
+                    options: ty.formable_forms().into_iter().map(str::to_owned).collect(),
                 })
+        }
+        // A value of one of several types is typed as the first of them that reads it (a quantity, else an identifier).
+        FieldType::Either(types) => {
+            let mut refusal = None;
+            for each in types {
+                match parse_input(cx, each, member, text) {
+                    Ok(parsed) => return Ok(parsed),
+                    Err(e) => refusal = refusal.or(Some(e)),
+                }
+            }
+            Err(refusal.unwrap_or_else(|| invalid(text!("refusal-input-shown"))))
         }
         FieldType::List(_)
         | FieldType::Group(_)
         | FieldType::Tuple(_)
         | FieldType::Variant(_)
         | FieldType::Map(_)
-        | FieldType::Either(_)
         | FieldType::Endpoint
         | FieldType::Any
         | FieldType::Json => match ew_schema::parse_value(text) {
@@ -509,6 +521,24 @@ fn parse_date(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputError> {
             format.example()
         ))),
     }
+}
+
+/// The form of a tagged value that `text` starts with, with the rest of the text and the type of its one member: the
+/// form's word in any case, its underscores as spaces, and a space before the rest. `None` for a form that holds a group.
+pub(crate) fn scalar_form_prefix<'f, 't>(
+    forms: &'f [Form],
+    text: &'t str,
+) -> Option<(&'f str, &'t str, &'f FieldType)> {
+    let typed = text.trim();
+    let lower = typed.to_lowercase();
+    forms.iter().find_map(|f| {
+        let payload = f.payload.as_ref().filter(|p| !matches!(p, FieldType::Group(_)))?;
+        let word = f.name.replace('_', " ");
+        let rest = lower.strip_prefix(&word)?.strip_prefix(' ')?;
+        // The rest as typed, from the same place.
+        let rest = typed.get(typed.len() - rest.len()..)?.trim();
+        (!rest.is_empty()).then_some((f.name.as_str(), rest, payload))
+    })
 }
 
 /// Whether `text` is a word or words (`child`, `p013`), not JSON (`{…}`, `[…]`, `"…"`) and not a ratio or a range.

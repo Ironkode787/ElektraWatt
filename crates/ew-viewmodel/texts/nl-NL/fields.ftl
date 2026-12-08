@@ -1710,3 +1710,7 @@ field-word-port = Poorten
 field-word-solenoid = Spoelen
 field-word-tech = Technische gegevens
 field-word-holes = Gaten
+field-help-connection-kind-bus-plug-a = De stekker aan het eerste uiteinde van de busleiding: zijn artikel en of hij de leiding afsluit.
+field-help-connection-kind-bus-plug-b = De stekker aan het tweede uiteinde van de busleiding: zijn artikel en of hij de leiding afsluit.
+field-help-connection-kind-bus-plug-a-part = Het artikel van de stekker aan het eerste uiteinde.
+field-help-connection-kind-bus-plug-b-part = Het artikel van de stekker aan het tweede uiteinde.

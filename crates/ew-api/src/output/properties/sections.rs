@@ -37,6 +37,27 @@ pub(super) struct Built {
     pub(super) derived: bool,
 }
 
+/// Whether the row just pushed is the one at `rpath` and a person can edit it.
+fn editable_parent(out: &[Built], rpath: &str) -> bool {
+    out.last()
+        .is_some_and(|b| b.row.path == rpath && matches!(b.row.route, EditRoute::FieldsSet { .. }))
+}
+
+/// A tagged value whose row is typed in the words it shows (a scale's `1:5`, a cable's length, a wire number, a bus address)
+/// has no member rows: they are a second way to the one value.
+fn drop_members_of_typed_rows(cx: &SheetCx<'_>, kind: &str, built: &mut Vec<Built>) {
+    let typed: Vec<String> = built
+        .iter()
+        .filter(|b| !b.derived && matches!(b.row.ty.inner(), FieldType::Variant(_)))
+        .filter(|b| match &b.row.value {
+            RowValue::One { json, text } => cx.reads_back(kind, &b.row.path, text, json),
+            _ => false,
+        })
+        .map(|b| format!("{}.", b.row.path))
+        .collect();
+    built.retain(|b| b.derived || !typed.iter().any(|p| b.row.path.starts_with(p)));
+}
+
 /// The values of a row over the targets: `None` where absent or `null`.
 fn values_at<'v>(jsons: &'v [Value], path: &str) -> Vec<Option<&'v Value>> {
     jsons
@@ -233,6 +254,64 @@ impl SectionCx<'_, '_> {
                     for i in 0..items.len() {
                         self.emit(cs, &format!("{rpath}[{i}]"), depth.saturating_add(1), out);
                     }
+                }
+            }
+            // The members of the form a tagged value holds are rows of their own, each with its type's editor; the form
+            // is the row's own choice. A member that is a reference or has no words (a cable, a JSON value) is no row of its
+            // own. A set of one member writes the one stored value whole.
+            FieldType::Variant(_) if self.generated.is_none() && editable_parent(out, rpath) => {
+                let RowValue::One {
+                    json: Value::Object(held),
+                    ..
+                } = &value
+                else {
+                    return;
+                };
+                let Some(tag) = held.keys().next().filter(|_| held.len() == 1) else {
+                    return;
+                };
+                let member = segment(tag);
+                let node = format!("{}.{member}", spec.path);
+                if let Some(cs) = self.catalogue.iter().find(|s| s.path == node) {
+                    let from = out.len();
+                    self.emit(cs, &format!("{rpath}.{member}"), depth.saturating_add(1), out);
+                    let rows = out.split_off(from).into_iter();
+                    out.extend(rows.filter(|b| {
+                        !matches!(
+                            b.row.ty.inner(),
+                            FieldType::Uuid | FieldType::Json | FieldType::Any | FieldType::Endpoint
+                        )
+                    }));
+                }
+            }
+            // The cells of a map under free keys are rows of their own; the map itself is a heading.
+            FieldType::Map(inner) if self.generated.is_none() && editable_parent(out, rpath) => {
+                let RowValue::One {
+                    json: Value::Object(cells),
+                    ..
+                } = &value
+                else {
+                    return;
+                };
+                if let Some(parent) = out.last_mut().filter(|b| b.row.path == rpath) {
+                    parent.row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
+                    parent.row.actions.clear();
+                }
+                for key in cells.keys() {
+                    let member = FieldSpec {
+                        kind: self.kind.to_owned(),
+                        path: format!("{}.{}", spec.path, segment(key)),
+                        ty: (**inner).clone(),
+                        category: spec.category,
+                        route: spec.route.clone(),
+                        identifier: false,
+                    };
+                    self.emit(
+                        &member,
+                        &format!("{rpath}.{}", segment(key)),
+                        depth.saturating_add(1),
+                        out,
+                    );
                 }
             }
             _ => {}
@@ -827,6 +906,7 @@ impl Session {
             added_numbers_read_only(&mut built);
         }
         plc_addresses_in_words(q, cx, kind, &targets, &mut built);
+        drop_members_of_typed_rows(cx, kind.name(), &mut built);
         if kind == Kind::PlcConfigProject && targets.len() == 1 {
             profile_chooser(q, &mut built);
         }
