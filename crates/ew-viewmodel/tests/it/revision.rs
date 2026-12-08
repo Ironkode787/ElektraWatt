@@ -1287,9 +1287,11 @@ fn a_text_that_names_the_author_s_path_names_the_window_s() {
         .map(ew_viewmodel::strings::text)
         .join(" \u{25b8} ")
     };
+    // The grid's reason on the revision's read-only Author and Checker rows says it too.
     let en = [
         include_str!("../../../ew-checks/texts/en-GB/rules.ftl"),
         include_str!("../../../ew-commands/texts/en-GB/refusals.ftl"),
+        include_str!("../../../ew-api/texts/en-GB/session.ftl"),
     ];
     for file in en {
         assert!(file.contains(&format!(" {}", path())), "{}", path());
@@ -1299,6 +1301,7 @@ fn a_text_that_names_the_author_s_path_names_the_window_s() {
     let nl = [
         include_str!("../../../ew-checks/texts/nl-NL/rules.ftl"),
         include_str!("../../../ew-commands/texts/nl-NL/refusals.ftl"),
+        include_str!("../../../ew-api/texts/nl-NL/session.ftl"),
     ];
     for file in nl {
         assert!(file.contains(&format!(" {}", path())), "{}", path());

@@ -1201,7 +1201,7 @@ where-edited-stock = Workshop stock in Parts (Project ▸ Edit stock…)
 where-edited-label-file = Label file… (Output)
 # Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
 # command's confirmed step is when nothing names it.
-narrowed-sign-off = decides the four-eyes sign-off (FR-REV-007, D-34)
+narrowed-sign-off = set in the four-eyes sign-off, with Check ▸ Revision ▸ Set author and Approve
 narrowed-item-kind = a page item's kind is not changed in place; delete the item and place another
 narrowed-marker-wires = a marker's wires are changed by deleting the marker and placing another
 narrowed-panel-view = a panel page's view is changed with Set panel view

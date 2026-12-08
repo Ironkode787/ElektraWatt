@@ -1183,7 +1183,7 @@ where-edited-stock = Werkplaatsvoorraad in Artikelen (Project ▸ Voorraad bewer
 where-edited-label-file = Labelbestand… (Uitvoer)
 # Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
 # command's confirmed step is when nothing names it.
-narrowed-sign-off = bepaalt de aftekening volgens de vier-ogenregel (FR-REV-007, D-34)
+narrowed-sign-off = ingesteld bij de aftekening volgens de vier-ogenregel, met Controle ▸ Revisie ▸ Auteur instellen en Goedkeuren
 narrowed-item-kind = de soort van een pagina-element wijzigt niet ter plekke; verwijder het element en plaats een ander
 narrowed-marker-wires = de draden van een markering wijzigen door de markering te verwijderen en een andere te plaatsen
 narrowed-panel-view = het aanzicht van een paneelpagina wijzigt met Paneelaanzicht instellen
