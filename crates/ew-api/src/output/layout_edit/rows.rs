@@ -167,7 +167,7 @@ fn corner_name(c: &ew_schema::Corner) -> &'static str {
 }
 
 /// The corner of its stored name (`bottom_left`); `None` for another word.
-fn corner_named(name: &str) -> Option<ew_schema::Corner> {
+pub(super) fn corner_named(name: &str) -> Option<ew_schema::Corner> {
     use ew_schema::Corner as C;
     [C::BottomLeft, C::BottomRight, C::TopLeft, C::TopRight]
         .into_iter()
@@ -1394,12 +1394,12 @@ fn labels_word(show: LabelShow) -> &'static str {
 }
 
 /// The command's value of `show` (`labels` of `page.surface_view.set`).
-pub(super) fn labels_param(show: LabelShow) -> &'static str {
+pub(super) fn labels_param(show: LabelShow) -> LabelsParam {
     match show {
-        LabelShow::Tags => "tags",
-        LabelShow::ItemNumbers => "item_numbers",
-        LabelShow::Both => "both",
-        LabelShow::TagsOrNumbers => "tags_or_numbers",
+        LabelShow::Tags => LabelsParam::Tags,
+        LabelShow::ItemNumbers => LabelsParam::ItemNumbers,
+        LabelShow::Both => LabelsParam::Both,
+        LabelShow::TagsOrNumbers => LabelsParam::TagsOrNumbers,
     }
 }
 

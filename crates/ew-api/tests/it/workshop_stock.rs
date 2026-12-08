@@ -256,6 +256,7 @@ fn add_the_generic_stock_adds_what_the_stock_lacks_after_its_own() {
     let cmd = s
         .add_generic_stock_command()
         .expect("the generic stock is missing");
+    let cmd = AnyCommand::of(&cmd).unwrap();
     run(&mut s, &cmd.name, cmd.params).expect("add the generic stock");
     let q = s.query();
     let stock = &q.project().settings.workshop.stock;

@@ -862,7 +862,7 @@ fn typed_mltext(
 /// The edit of a company row (doc 16 §9.2): the notice (`[ew.company].notice`, [`company_notice_row`]) or the company
 /// name (`party.panel_builder.name`, [`company_name_row`]) as `text`, both through `project.company.set`, the one
 /// command of the company (an empty name keeps the party, an empty notice goes); `None` for another row.
-pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<crate::AnyCommand> {
+pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<crate::commands::SetCompany> {
     let project = q.project();
     let source = project.languages.as_ref().map(|l| &l.source);
     let (member, existing) = match row {
@@ -884,11 +884,13 @@ pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<cr
         ),
         _ => return None,
     };
-    let text = typed_mltext(existing.as_ref(), source, text);
-    let value = serde_json::to_value(&text).unwrap_or_else(|_| Value::String(String::new()));
-    Some(crate::AnyCommand {
-        name: "project.company.set".into(),
-        params: serde_json::json!({ member: value }),
+    let text = Some(typed_mltext(existing.as_ref(), source, text));
+    let (name, notice) = if member == "name" { (text, None) } else { (None, text) };
+    Some(crate::commands::SetCompany {
+        name,
+        notice,
+        personal_data: None,
+        logo: None,
     })
 }
 

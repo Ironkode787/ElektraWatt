@@ -134,7 +134,7 @@ impl ShellModel {
             let message = strings::format(key!("error-no-cable-part"), &[&part]);
             return self.form_failed(NEW, message);
         };
-        let cores = offer_cores(&cmd);
+        let cores = cmd.conductors.len();
         match self.host_create(&cmd) {
             Outcome::Done => {
                 let tag = self
@@ -752,15 +752,6 @@ impl ShellModel {
         self.dialog = Some(Dialog::Form(form));
         self.set_form_field("part", &value);
     }
-}
-
-/// The number of conductors the command of New cable… creates.
-fn offer_cores(command: &ew_api::AnyCommand) -> usize {
-    command
-        .params
-        .get("conductors")
-        .and_then(Value::as_array)
-        .map_or(0, Vec::len)
 }
 
 /// The action of a bus line's Cable form.

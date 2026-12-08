@@ -217,7 +217,7 @@ impl ShellModel {
     /// whose gland is another part now, the holes that no longer fit theirs, the parts the consumables take now or no
     /// longer take, or that nothing changed), with Undo: a change of the stock re-derives what it decides for cables
     /// that were never touched.
-    pub(in crate::shell) fn commit_stock(&mut self, cmd: &ew_api::AnyCommand) -> Outcome {
+    pub(in crate::shell) fn commit_stock(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
         let before = self.project_session().map(ew_api::Session::stock_reading);
         let out = self.run_commit(cmd);
         if out == Outcome::Done

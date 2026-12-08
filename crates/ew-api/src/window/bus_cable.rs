@@ -19,6 +19,7 @@ use ew_ids::Id;
 use ew_schema::{BusSystem, Connection, ConnectionKind, Endpoint, LengthSource};
 use serde_json::{Value, json};
 
+use crate::commands::SetBusCable;
 use crate::output::Uuid;
 use crate::{AnyCommand, Session};
 
@@ -270,7 +271,8 @@ impl Session {
             }
             (Some(c), _) => params["cable"] = json!(c.to_string()),
             (None, Some(p)) => {
-                let mut create = self.create_cable(p)?.params;
+                let mut create =
+                    serde_json::to_value(self.create_cable(p)?).expect("a command has a JSON form");
                 if let Some(tag) = frozen_tag {
                     create["frozen_tag"] = tag;
                 }
@@ -307,9 +309,7 @@ impl Session {
             copies.dedup();
             params["copies"] = Value::Array(copies);
         }
-        Some(AnyCommand {
-            name: "bus.cable.set".into(),
-            params,
-        })
+        // The tag is the text typed (parsed as a field): the engine reads and refuses the members (a form's text).
+        Some(AnyCommand::named::<SetBusCable>(params))
     }
 }

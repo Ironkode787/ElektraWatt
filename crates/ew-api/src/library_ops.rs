@@ -604,7 +604,7 @@ impl Session {
     /// has that name (`id@version` or the ID, without regard to ASCII case) and a library profile of the session's
     /// tiers that renders has, the command that embeds the first such in tier order, so that the command then pins
     /// it; `None` otherwise. A library profile that does not render is left out (T2).
-    pub fn profile_embed(&self, profile: &str) -> Option<crate::AnyCommand> {
+    pub fn profile_embed(&self, profile: &str) -> Option<EmbedLibraryCopies> {
         let q = self.query();
         let copies = q.plc_profiles();
         let at_hand = ew_derive::profiles_at_hand(copies.iter().map(|(_, c)| &**c));
@@ -626,9 +626,8 @@ impl Session {
                 }
                 _ => false,
             })?;
-        Some(crate::AnyCommand {
-            name: "library.embed".into(),
-            params: serde_json::json!({ "copies": [doc] }),
+        Some(EmbedLibraryCopies {
+            copies: vec![to_value(&doc)],
         })
     }
 

@@ -1288,9 +1288,6 @@ pub fn lenient_findings(session: &Session) -> Vec<migration::LiveGroup> {
 
 pub use ew_import_tables::SiblingTables;
 
-/// The command a parts table import dispatches.
-pub const PARTS_IMPORT: &str = "parts.import";
-
 /// Part copies read from a parts table, ready for `parts.import`.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PartsImport {

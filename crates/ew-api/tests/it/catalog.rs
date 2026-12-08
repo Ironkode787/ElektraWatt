@@ -196,7 +196,6 @@ fn a_list_imports_into_a_project_through_its_saved_map() {
     let c = import.counts();
     assert_eq!((c.new, c.rejected), (3, 1), "{:?}", import.rows);
     let cmd = cmd.expect("a parts.import command");
-    assert_eq!(cmd.name, "parts.import");
     let preview = s.preview(&cmd).unwrap();
     s.commit(preview).unwrap();
     let q = s.query();
@@ -206,7 +205,7 @@ fn a_list_imports_into_a_project_through_its_saved_map() {
     assert!(parts.iter().all(|(_, p)| p.library_id.as_uuid() == project));
     // The manufacturers the parts name are embedded as project copies, the master's two and the new
     // one, and the parts print their names; no reference keeps a `key`.
-    assert_eq!(cmd.params["copies"].as_array().unwrap().len(), 6);
+    assert_eq!(cmd.copies.len(), 6);
     let makers = q.manufacturers();
     assert_eq!(makers.len(), 3);
     assert!(makers.iter().all(|(_, m)| m.library_id.as_uuid() == project));

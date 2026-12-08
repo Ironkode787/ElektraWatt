@@ -25,7 +25,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::commands::SetFields;
+use crate::commands::{SetFields, SetManyFields};
 use ew_commands::Command as _;
 use ew_derive::DeviceTag;
 use ew_ids::Id;
@@ -1152,14 +1152,10 @@ impl Merge<'_> {
         }
         let compiled = compile(&gesture, &mut |k, t, m| self.session.member_base(k, t, m));
         import.command = compiled.map(|c| {
-            let params = if c.name == SetFields::NAME {
-                json!({ "edits": [c.params] })
+            if c.command.name == SetFields::NAME {
+                AnyCommand::named::<SetManyFields>(json!({ "edits": [c.command.params] }))
             } else {
-                c.params
-            };
-            AnyCommand {
-                name: "fields.set_many".to_owned(),
-                params,
+                c.command
             }
         });
         Ok(())

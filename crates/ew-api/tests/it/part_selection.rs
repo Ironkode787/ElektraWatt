@@ -555,13 +555,7 @@ fn wizard_with_parts() -> Session {
         Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options(None)).unwrap();
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tables/parts.csv");
     let parts = ew_api::import::read_parts_tables(&path, &s).unwrap();
-    commit(
-        &mut s,
-        &AnyCommand {
-            name: ew_api::import::PARTS_IMPORT.into(),
-            params: serde_json::json!(parts.params()),
-        },
-    );
+    commit(&mut s, &AnyCommand::of(&parts.params()).unwrap());
     s
 }
 

@@ -449,12 +449,8 @@ pub fn ids_numbered(text: &str) -> String {
 pub fn import_test_parts(s: &mut Session) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tables/parts.csv");
     let parts = ew_api::import::read_parts_tables(&path, s).expect("the test tables' parts read");
-    let cmd = ew_api::AnyCommand {
-        name: ew_api::import::PARTS_IMPORT.into(),
-        params: serde_json::json!(parts.params()),
-    };
     let preview = s
-        .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))
+        .preview_with(&parts.params(), ew_api::Submit::from(ew_api::Origin::Gui))
         .expect("parts.import previews");
     s.commit(preview).expect("parts.import commits");
 }

@@ -37,6 +37,7 @@ use ew_schema::{Device, ExchangeStamp, PlcConfigProject, Sha256};
 use serde_json::{Value, json};
 use sha2::Digest as _;
 
+use crate::commands::{ApplyExchange, ApplyInstrumentList, RecordExchange};
 use crate::{AnyCommand, Session};
 
 pub use ew_caex::ApcVersion;
@@ -209,7 +210,7 @@ pub struct PlcExport {
     pub file_name: String,
     /// `plc.record_exchange` for this file: run it once the file is written. `None` for PLCopen XML, which never
     /// comes back and so is no base of a merge.
-    pub record: Option<AnyCommand>,
+    pub record: Option<RecordExchange>,
     /// What the reader of the file should know (addresses no import has confirmed), by key: a window says it in its
     /// language, the command line in English.
     pub warnings: Vec<crate::Text>,
@@ -427,18 +428,20 @@ impl Session {
             }
         };
         let (stamp_format, version) = format.stamp();
-        let record = (format != PlcFormat::Plcopen).then(|| AnyCommand {
-            name: "plc.record_exchange".to_owned(),
-            params: json!({
-                "config_project": cfg.to_string(),
-                "stations": stations.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                "format": stamp_format,
-                "version": version,
-                "file_sha256": sha256(&bytes),
-                "date": date,
-                "comment_lang": if format == PlcFormat::TiaXlsx { options.lang.clone() } else { None },
-            }),
-        });
+        let record = (format != PlcFormat::Plcopen)
+            .then(|| RecordExchange {
+                config_project: cfg,
+                stations: stations.clone(),
+                format: stamp_format,
+                version,
+                file_sha256: sha256(&bytes),
+                date,
+                comment_lang: if format == PlcFormat::TiaXlsx {
+                    options.lang.clone()
+                } else {
+                    None
+                },
+            });
         Ok(PlcExport {
             bytes,
             file_name,
@@ -528,20 +531,18 @@ impl PlcImportRead {
                 vocabulary,
             },
         );
-        let apply = AnyCommand {
-            name: "plc.apply_exchange".to_owned(),
-            params: json!({
-                "config_project": self.cfg.to_string(),
-                "image": image,
-                "format": format,
-                "version": version,
-                "file_sha256": sha256(bytes),
-                "date": self.date,
-                "complete": options.complete,
-                "comment_lang": options.lang,
-                "resolutions": options.resolutions,
-            }),
-        };
+        // The resolutions are words a person gave (`--resolve`, the preview's choices): the engine reads and refuses them.
+        let apply = AnyCommand::named::<ApplyExchange>(json!({
+            "config_project": self.cfg.to_string(),
+            "image": image,
+            "format": format,
+            "version": version,
+            "file_sha256": sha256(bytes),
+            "date": self.date,
+            "complete": options.complete,
+            "comment_lang": options.lang,
+            "resolutions": options.resolutions,
+        }));
         Ok(PlcImport { plan, apply })
     }
 }
@@ -614,7 +615,7 @@ impl Session {
         config: Option<&str>,
         file: &str,
         bytes: &[u8],
-    ) -> Result<AnyCommand, PlcExchangeError> {
+    ) -> Result<ApplyInstrumentList, PlcExchangeError> {
         let q = self.query();
         let cfg = config_project(&q, config)?;
         let rows = guard(file, || {
@@ -632,9 +633,9 @@ impl Session {
             let table = read_rows(bytes, format, &sheet, &limits).map_err(|e| unreadable(&e))?;
             ew_plc::instrument::read_rows(&table).map_err(PlcExchangeError::InstrumentList)
         })?;
-        Ok(AnyCommand {
-            name: "plc.apply_instrument_list".to_owned(),
-            params: json!({"config_project": cfg.to_string(), "rows": rows}),
+        Ok(ApplyInstrumentList {
+            config_project: cfg,
+            rows,
         })
     }
 }

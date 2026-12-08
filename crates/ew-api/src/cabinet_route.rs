@@ -13,8 +13,8 @@ use ew_ids::{Id, Uuid};
 use ew_l10n::Text;
 use ew_schema::{CarrierParams, Enclosure, LayoutSpace, MountingSurface, Page};
 use ew_units::{Nm, Pt2};
-use serde_json::json;
 
+use crate::commands::LayoutRoute;
 use crate::{AnyCommand, CmdError, Preview, Session};
 
 /// One duct of Route's card: its label, size and fill where fullest.
@@ -366,16 +366,17 @@ impl Session {
         all: bool,
     ) -> Option<Result<(CabinetRoute, Preview), CmdError>> {
         let space = Id::<LayoutSpace>::from_uuid(self.cabinet_of_folio(folio)?);
-        let command = AnyCommand {
-            name: "layout.route".to_owned(),
-            params: if all {
-                json!({"space": space.as_uuid(), "all": true})
-            } else {
-                json!({"space": space.as_uuid()})
-            },
+        let command = LayoutRoute {
+            space,
+            wires: Vec::new(),
+            all,
         };
         let preview = match self.preview(&command) {
             Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        let command = match AnyCommand::of(&command) {
+            Ok(c) => c,
             Err(e) => return Some(Err(e)),
         };
         let now = self.query();

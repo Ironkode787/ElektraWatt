@@ -12,8 +12,9 @@ use std::collections::BTreeSet;
 use ew_ids::{Id, Uuid, v5};
 use ew_library::Tier;
 use ew_schema::{Kind, LibCopy, LibDocument, Part, Sha256};
-use serde_json::{Value, json};
+use serde_json::Value;
 
+use crate::commands::{KeepPart, KeptCopy};
 use crate::part_editor::{PartDraftError, PartSheet, message};
 use crate::part_offers::lib_ref;
 use crate::{AnyCommand, OfferView, PartOffer, PartOfferQuery, PartPick, Session};
@@ -423,8 +424,11 @@ impl Session {
             .iter()
             .position(|(from, _)| *from == held[0].id.as_uuid())
             .map_or_else(|| (held[0].id.as_uuid(), tos[0]), |i| moves.remove(i));
+        let command = AnyCommand::of(&keep_command(first, &moves, copies)).map_err(|e| {
+            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
+        })?;
         Ok(KeptParts {
-            command: keep_command(first, &moves, copies),
+            command,
             with: kept.with.into_iter().map(|(_, w)| w).collect(),
         })
     }
@@ -775,18 +779,18 @@ pub(crate) struct Kept {
 }
 
 /// The `part.keep` of the kept copies: `first` the step's own, `also` the others.
-pub(crate) fn keep_command(first: (Uuid, Uuid), also: &[(Uuid, Uuid)], copies: Vec<Value>) -> AnyCommand {
-    let also: Vec<Value> = also
-        .iter()
-        .map(|(from, to)| json!({"from": from, "to": to}))
-        .collect();
-    let mut params = json!({ "from": first.0, "to": first.1, "copies": copies });
-    if !also.is_empty() {
-        params["also"] = Value::Array(also);
-    }
-    AnyCommand {
-        name: "part.keep".into(),
-        params,
+pub(crate) fn keep_command(first: (Uuid, Uuid), also: &[(Uuid, Uuid)], copies: Vec<Value>) -> KeepPart {
+    KeepPart {
+        from: Id::from_uuid(first.0),
+        to: Id::from_uuid(first.1),
+        copies,
+        also: also
+            .iter()
+            .map(|&(from, to)| KeptCopy {
+                from: Id::from_uuid(from),
+                to: Id::from_uuid(to),
+            })
+            .collect(),
     }
 }
 

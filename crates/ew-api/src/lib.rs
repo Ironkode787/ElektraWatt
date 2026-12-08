@@ -46,7 +46,8 @@
 //! # Example
 //!
 //! ```
-//! use ew_api::{AnyCommand, Session, SessionOptions};
+//! use ew_api::commands::CreatePage;
+//! use ew_api::{Session, SessionOptions};
 //!
 //! let project = serde_json::from_str(
 //!     r#"{"id":"7f0c2a91-5d3e-7b48-9a61-0e2f4c8d1b37","derivation_profile":"2027.1"}"#,
@@ -54,10 +55,7 @@
 //! .unwrap();
 //! let mut session = Session::from_records(project, [], [], SessionOptions::default()).unwrap();
 //!
-//! let cmd = AnyCommand {
-//!     name: "page.create".into(),
-//!     params: serde_json::json!({"number": 1, "title": "Cover"}),
-//! };
+//! let cmd = CreatePage { number: Some(1), ..CreatePage::default() };
 //! let receipt = session.execute(&cmd).unwrap();
 //! assert_eq!(receipt.rev, session.world().rev);
 //! assert!(session.is_dirty());
@@ -2133,11 +2131,8 @@ impl Session {
             }
         };
         // The marker line, with the files that went as the command's parameters.
-        let cmd = AnyCommand {
-            name: PurgeAssets::NAME.to_owned(),
-            params: serde_json::json!({
-                "assets": listed.iter().map(ToString::to_string).collect::<Vec<_>>()
-            }),
+        let cmd = PurgeAssets {
+            assets: Some(listed.iter().map(ToString::to_string).collect()),
         };
         let receipt = self
             .engine

@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
 use super::navigators::Uuid;
 use super::properties::SheetCx;
-use crate::commands::{KindName, SetFields, SetManyFields};
+use crate::commands::{InsertTerminals, KindName, MoveTerminals, SetFields, SetManyFields};
 use crate::{AnyCommand, CmdError, DynCommand, Session};
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
@@ -305,15 +305,11 @@ impl Session {
                 },
             ] => return insert(&q, *strip, *before, *count, designation.as_deref()),
             [StripEdit::Move { terminals, before }] => {
-                let mut params =
-                    json!({ "terminals": terminals.iter().map(Uuid::to_string).collect::<Vec<_>>() });
-                if let Some(b) = before {
-                    params["before"] = Value::String(b.to_string());
-                }
-                return Ok(AnyCommand {
-                    name: "terminal.move".into(),
-                    params,
-                });
+                return AnyCommand::of(&MoveTerminals {
+                    terminals: terminals.iter().copied().map(Id::from_uuid).collect(),
+                    before: before.map(Id::from_uuid),
+                })
+                .map_err(StripEditError::Command);
             }
             [] => return Err(StripEditError::Invalid(text!("refusal-strip-nothing"))),
             _ => {}
@@ -924,10 +920,8 @@ fn insert(
     if !parts.is_empty() {
         params["parts"] = Value::Array(parts);
     }
-    Ok(AnyCommand {
-        name: "terminal.insert".into(),
-        params,
-    })
+    // The designation is the text typed: the engine reads and refuses it (a form's text).
+    Ok(AnyCommand::named::<InsertTerminals>(params))
 }
 
 /// The project's held copy of the starter `ew.fn.terminal`, if it embeds it.

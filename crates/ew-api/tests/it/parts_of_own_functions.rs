@@ -5,8 +5,8 @@
 //! FnDef with a key the starter has not) is read and imported, so a part can carry a function drawn by a symbol of the
 //! project's own; before, the parts import refused it as an unknown FnDef. A key no FnDef has stays refused.
 
-use ew_api::import::{PARTS_IMPORT, Said, read_parts_tables};
-use ew_api::{AnyCommand, Session, SessionOptions};
+use ew_api::import::{Said, read_parts_tables};
+use ew_api::{Session, SessionOptions};
 use ew_ids::{Id, Uuid};
 use ew_schema::{FnDef, LibDocument};
 use serde_json::json;
@@ -74,13 +74,7 @@ fn a_template_names_a_function_definition_of_the_projects_own_library() {
     assert_eq!(template["fndef"]["key"], OWN, "{template}");
     assert_eq!(template["fndef"]["library"], Uuid::from_u128(0x0e11).to_string());
     let preview = s
-        .preview_with(
-            &AnyCommand {
-                name: PARTS_IMPORT.into(),
-                params: serde_json::json!(read.params()),
-            },
-            ew_api::Submit::from(ew_api::Origin::Gui),
-        )
+        .preview_with(&read.params(), ew_api::Submit::from(ew_api::Origin::Gui))
         .expect("parts.import previews");
     s.commit(preview).expect("parts.import commits");
     assert_eq!(s.query().parts().iter().count(), 1, "the one part of the table");

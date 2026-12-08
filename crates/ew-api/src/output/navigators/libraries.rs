@@ -617,13 +617,11 @@ impl Session {
         };
         let mut engine =
             ew_commands::Engine::new(self.world().model.clone(), ew_commands::EngineOptions::default());
-        let create = engine
-            .resolve(&crate::AnyCommand {
-                name: "page.create".into(),
-                params: serde_json::json!({ "after": last.to_string() }),
-            })
-            .ok()?;
-        engine.execute(create.as_ref()).ok()?;
+        let create = crate::commands::CreatePage {
+            after: Some(ew_ids::Id::from_uuid(last)),
+            ..Default::default()
+        };
+        engine.execute(&create).ok()?;
         // A project that holds another version of the macro first takes the library's (an insertion refuses a held
         // copy of another version); nothing to do when the held copy is current or there is none.
         if let Ok(plan) = self.update_from_library(&[detail.copy], &[]) {

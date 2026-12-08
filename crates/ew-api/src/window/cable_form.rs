@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{ConductorSpec, CreateCable};
+use ew_commands::commands::{AddConductors, ConductorSpec, CreateCable, SetManyFields};
 use ew_derive::PotentialPartition;
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -202,28 +202,26 @@ impl Session {
             .into_iter()
             .find(|o| o.number.eq_ignore_ascii_case(text.trim()))?;
         let part = offer.part;
-        let command = super::cable_edit::cable_command(offer);
-        let cores = command
-            .params
-            .get("conductors")
-            .and_then(Value::as_array)
+        let cores = super::cable_edit::cable_command(offer)
+            .conductors
             .into_iter()
-            .flatten()
             .map(|c| TypeCore {
-                core: c["core"].as_str().unwrap_or_default().to_owned(),
-                colour: c["colour"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .map(str::to_owned)
+                core: c.core.as_str().to_owned(),
+                colour: c
+                    .colour
+                    .iter()
+                    .flat_map(ColourSpec::codes)
+                    .filter_map(|code| match serde_json::to_value(code) {
+                        Ok(Value::String(word)) => Some(word),
+                        _ => None,
+                    })
                     .collect(),
-                csa: c["csa"].as_str().map(str::to_owned),
-                shield: c.get("shield") == Some(&Value::Bool(true)),
-                pair: c
-                    .get("pair")
-                    .and_then(Value::as_u64)
-                    .and_then(|n| u8::try_from(n).ok()),
+                csa: match c.csa {
+                    Some(Csa::Mm2(d)) => Some(d.to_string()),
+                    _ => None,
+                },
+                shield: c.shield,
+                pair: c.pair,
             })
             .collect();
         Some((cores, Some(part)))
@@ -282,10 +280,7 @@ impl Session {
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
             let number = offer.number.clone();
-            let Ok(Some(create)) = super::cable_edit::cable_command(offer).parse::<CreateCable>() else {
-                continue;
-            };
-            let all = create.conductors;
+            let all = super::cable_edit::cable_command(offer).conductors;
             let shielded = all.iter().any(|c| c.shield);
             let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
             let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
@@ -492,18 +487,16 @@ impl Session {
         };
         let Some(cable) = cable else {
             let mut params = match part.and_then(|p| self.create_cable(p)) {
-                Some(command) => command.params,
+                Some(create) => serde_json::to_value(&create).expect("a command has a JSON form"),
                 None => json!({}),
             };
             // The type's cores are the part's command's conductors, its shields among them ([`Session::cable_type`]).
+            // The cores and the tag are what a person typed: the engine reads and refuses them, naming the field.
             params["conductors"] = Value::Array(cores.iter().map(spec).collect());
             if let Some(tag) = frozen_tag {
                 params["frozen_tag"] = tag;
             }
-            return Ok(vec![AnyCommand {
-                name: "cable.create".into(),
-                params,
-            }]);
+            return Ok(vec![AnyCommand::named::<CreateCable>(params)]);
         };
         let q = self.query();
         let mut edits: Vec<Value> = Vec::new();
@@ -558,16 +551,12 @@ impl Session {
         }
         let mut out = Vec::new();
         if !added.is_empty() {
-            out.push(AnyCommand {
-                name: "conductor.add".into(),
-                params: json!({ "cable": cable.to_string(), "conductors": added }),
-            });
+            out.push(AnyCommand::named::<AddConductors>(
+                json!({ "cable": cable.to_string(), "conductors": added }),
+            ));
         }
         if !edits.is_empty() {
-            out.push(AnyCommand {
-                name: "fields.set_many".into(),
-                params: json!({ "edits": edits }),
-            });
+            out.push(AnyCommand::named::<SetManyFields>(json!({ "edits": edits })));
         }
         Ok(out)
     }

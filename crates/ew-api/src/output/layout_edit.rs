@@ -29,23 +29,29 @@ use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;
 use ew_scene::panel::{LabelShow, Projection};
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, Device, Enclosure, Kind, LayoutSpace, LibCopy,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, Device, Enclosure, Hinge, Kind, LayoutSpace, LibCopy,
     LibDocument, MountingSurface, Page, PageType, Part, PartKind, Placement, Scale,
 };
+use ew_units::{Nm, Pose3, Pt2, Quat9};
 use serde_json::{Value, json};
 
 use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawing_area, page_fitting_scale};
-use crate::commands::{KindName, SetFields, SetManyFields};
+use crate::commands::{
+    AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
+    EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
+    LockPlacement, MarkSupplyIn, MovePlacement, PlaceMode, SetFields, SetManyFields, SetProfile,
+    SetSurfaceView,
+};
 use crate::{AnyCommand, CmdError, DynCommand, Session};
 
 mod rows;
 mod things;
 use rows::{
-    CORNERS, LABELS, RAIL_TURNS, labels_param, phrase_row, place_note, placement_surface, project_parts_of,
-    quarter, scale_to_send, surfaces_in_order, text_row,
+    CORNERS, LABELS, RAIL_TURNS, corner_named, labels_param, phrase_row, place_note, placement_surface,
+    project_parts_of, quarter, scale_to_send, surfaces_in_order, text_row,
 };
 pub(crate) use rows::{
     centred_datum, duct_fill_notes, duct_inner_words, layout_rows, showing_page, surface_of,
@@ -511,11 +517,14 @@ impl Session {
                 text!("refusal-layout-lengths-two")
             }
         };
-        let command = |name: &str, params: Value| {
-            Ok(AnyCommand {
-                name: name.into(),
-                params,
-            })
+        let surface_edit = |surface| EditSurface {
+            surface,
+            pe_bond: None,
+            width: None,
+            height: None,
+            hinge: None,
+            datum: None,
+            edge_margin: None,
         };
         let typed = |cmd: &dyn DynCommand| AnyCommand::of(cmd).map_err(LayoutEditError::Command);
         match (edit.kind.as_str(), name) {
@@ -540,12 +549,13 @@ impl Session {
                 let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()) else {
                     return invalid(length_text());
                 };
-                let things: Vec<String> = std::iter::once(edit.target)
+                let things = std::iter::once(edit.target)
                     .chain(edit.others.iter().copied())
-                    .map(|t| t.to_string())
+                    .map(Id::from_uuid)
                     .collect();
-                let axis = if name == "centre_x" { "x" } else { "y" };
-                command("layout.centre", json!({ "things": things, axis: v }))
+                let along = Some(Nm(v));
+                let (x, y) = if name == "centre_x" { (along, None) } else { (None, along) };
+                typed(&CentreThings { things, x, y })
             }
             // A wire's length typed in Properties (doc 13 §3.3), from any connection of the wire: where the Connections
             // table writes it, the wire's first own connection (`WireRecord::own`); an empty text clears it there.
@@ -769,17 +779,17 @@ impl Session {
                     }
                 }
                 let points: Vec<String> = points.iter().map(Uuid::to_string).collect();
-                command(
-                    "ip.supply_in",
+                // The place and the device are the text typed: the engine reads and refuses them (a form's text).
+                Ok(AnyCommand::named::<MarkSupplyIn>(
                     json!({"points": points, "location": location, "device": device}),
-                )
+                ))
             }
             // A configuration project's address profile, chosen among the profiles at hand; the
             // command refuses a text that names none.
-            ("plc_config_project", "profile") => command(
-                "plc.set_profile",
-                json!({"config_project": edit.target.to_string(), "profile": text}),
-            ),
+            ("plc_config_project", "profile") => typed(&SetProfile {
+                config_project: Id::from_uuid(edit.target),
+                profile: text.to_owned(),
+            }),
             // A fluid line's medium, chosen among the project's media: defined at the line's end, which replaces the
             // definition of its net (doc 11 §7); the selection's other tubes take it in the same step (`also`: the
             // re-test set it on two tubes and only the first kept it).
@@ -787,20 +797,24 @@ impl Session {
                 let Some((function, idx)) = self.line_end_cp(edit.target) else {
                     return invalid(text!("refusal-layout-tube-no-port"));
                 };
-                if text.parse::<Uuid>().is_err() {
+                let Ok(medium) = text.parse::<Uuid>() else {
                     return invalid(text!("refusal-layout-medium-choose"));
-                }
-                let also: Vec<Value> = edit
+                };
+                let also = edit
                     .others
                     .iter()
                     .filter_map(|l| self.line_end_cp(*l))
-                    .map(|(f, i)| json!({"function": f.to_string(), "idx": i}))
+                    .map(|(function, idx)| HintCp {
+                        function: Id::from_uuid(function),
+                        idx,
+                    })
                     .collect();
-                let mut params = json!({"function": function.to_string(), "idx": idx, "medium": text});
-                if !also.is_empty() {
-                    params["also"] = Value::Array(also);
-                }
-                command("fluid.medium.define", params)
+                typed(&DefineMedium {
+                    function: Id::from_uuid(function),
+                    idx,
+                    medium: Some(Id::from_uuid(medium)),
+                    also,
+                })
             }
             // A fluid source's medium: defined at its port, as a tube's at its end.
             ("device", "medium") => {
@@ -808,13 +822,15 @@ impl Session {
                 else {
                     return invalid(text!("refusal-layout-device-no-fluid-port"));
                 };
-                if text.parse::<Uuid>().is_err() {
+                let Ok(medium) = text.parse::<Uuid>() else {
                     return invalid(text!("refusal-layout-medium-choose"));
-                }
-                command(
-                    "fluid.medium.define",
-                    json!({"function": function.as_uuid().to_string(), "idx": idx, "medium": text}),
-                )
+                };
+                typed(&DefineMedium {
+                    function,
+                    idx,
+                    medium: Some(Id::from_uuid(medium)),
+                    also: Vec::new(),
+                })
             }
             // A valve's position on its module or valve terminal: `assembly.attach` there at the typed position, which
             // refuses a position another child holds in words.
@@ -825,11 +841,14 @@ impl Session {
                 let Some(parent) = q.devices().get(Id::from_uuid(edit.target)).and_then(|d| d.parent) else {
                     return Err(LayoutEditError::Refused(text!("props-position-no-terminal")));
                 };
-                command(
-                    "assembly.attach",
-                    json!({"parent": parent.as_uuid().to_string(),
-                        "children": [{"device": edit.target.to_string(), "position": position}]}),
-                )
+                typed(&AttachChildren {
+                    parent,
+                    children: vec![ChildSpec {
+                        device: Id::from_uuid(edit.target),
+                        position: Some(position),
+                    }],
+                    swap: false,
+                })
             }
             // A hole by hand: its kind and size together, what it is for (its centre is `layout.centre`'s, above).
             ("surface_feature", n) => {
@@ -837,17 +856,24 @@ impl Session {
                 let Some(f) = q.table::<ew_schema::SurfaceFeature>().get(fid).cloned() else {
                     return invalid(text!("refusal-layout-hole-row"));
                 };
-                let mut params = json!({ "feature": edit.target.to_string() });
+                let mut hole = EditFeature {
+                    feature: fid,
+                    at: None,
+                    kind: None,
+                    size: None,
+                    purpose: None,
+                    for_cable: None,
+                };
                 match n {
                     "kind" => {
-                        params["kind"] = json!(text);
-                        params["size"] = json!(f.hole.to_string());
+                        hole.kind = Some(text.to_owned());
+                        hole.size = Some(f.hole.to_string());
                     }
-                    "size" => params["size"] = json!(text),
-                    "purpose" => params["purpose"] = json!(text),
+                    "size" => hole.size = Some(text.to_owned()),
+                    "purpose" => hole.purpose = Some(text.to_owned()),
                     _ => return invalid(text!("refusal-layout-hole-row")),
                 }
-                command("layout.feature.edit", params)
+                typed(&hole)
             }
             // A hole's row of a placement or a carrier (doc 12 §10.6): X and Y from the surface's datum move it,
             // an empty text puts it back; Leave out leaves it out.
@@ -859,16 +885,22 @@ impl Session {
                 let Some(index) = index else {
                     return invalid(text!("refusal-layout-hole-row"));
                 };
-                let owner = if edit.kind == "placement" {
-                    "placement"
-                } else {
-                    "carrier"
+                let mut choice = HoleChoiceEdit {
+                    placement: None,
+                    carrier: None,
+                    index,
+                    offset: None,
+                    omit: false,
+                    lost: false,
                 };
-                let mut params = json!({ owner: edit.target.to_string(), "index": index });
+                if edit.kind == "placement" {
+                    choice.placement = Some(Id::from_uuid(edit.target));
+                } else {
+                    choice.carrier = Some(Id::from_uuid(edit.target));
+                }
                 if omit_row {
                     match parse_bool(text) {
-                        Some(true) => params["omit"] = json!(true),
-                        Some(false) => {}
+                        Some(on) => choice.omit = on,
                         None => return invalid(text!("refusal-layout-choose-yes-no")),
                     }
                 } else if !text.is_empty() {
@@ -899,23 +931,22 @@ impl Session {
                     // The typed point from the datum, in the surface frame; the offset from the hole's own place.
                     let (u, v) = ew_derive::layout::from_datum(&q, &s, (v[0], v[1]));
                     let offset = (u - i128::from(at.x.0), v - i128::from(at.y.0));
-                    params["offset"] = json!([
-                        i64::try_from(offset.0).unwrap_or_default(),
-                        i64::try_from(offset.1).unwrap_or_default()
-                    ]);
+                    choice.offset = Some(Pt2::new(
+                        Nm(i64::try_from(offset.0).unwrap_or_default()),
+                        Nm(i64::try_from(offset.1).unwrap_or_default()),
+                    ));
                 }
-                command("layout.hole_choice", params)
+                typed(&choice)
             }
             ("placement", _) => {
                 let Some(p) = q.table::<Placement>().get(Id::from_uuid(edit.target)) else {
                     return invalid(text!("refusal-layout-placement-gone"));
                 };
-                let pid = p.id.as_uuid().to_string();
+                let pid = p.id;
                 let on_rail = matches!(p.carrier, CarrierRef::Carrier(_));
-                let [tx, ty, tz] = p.pose.t;
-                let q9 = |k: u8| {
-                    let [w, x, y, z] = Quarter::new(k).quat().components();
-                    json!([w, x, y, z])
+                let pose_at = |t: [Nm; 3], k: u8| Pose3 {
+                    t,
+                    q: Quarter::new(k).quat(),
                 };
                 let turn = quarter(&p.pose);
                 match name {
@@ -925,10 +956,14 @@ impl Session {
                             return invalid(length_text());
                         };
                         let s = ew_derive::layout::rail_position(&q, *rail, s);
-                        command(
-                            "layout.move",
-                            json!({"placement": pid, "pose": {"t": [s, 0, 0], "q": q9(turn)}, "mode": "free"}),
-                        )
+                        typed(&MovePlacement {
+                            placement: pid,
+                            carrier: None,
+                            pose: pose_at([Nm(i64::try_from(s).unwrap_or(i64::MAX)), Nm(0), Nm(0)], turn),
+                            mode: Some(PlaceMode::Free),
+                            part: None,
+                            added: None,
+                        })
                     }
                     "rotation" => {
                         let k = if on_rail {
@@ -943,12 +978,14 @@ impl Session {
                                 None => return invalid(text!("refusal-layout-choose-angle")),
                             }
                         };
-                        let mut params =
-                            json!({"placement": pid, "pose": {"t": [tx.0, ty.0, tz.0], "q": q9(k)}});
-                        if on_rail {
-                            params["mode"] = json!("free");
-                        }
-                        command("layout.move", params)
+                        typed(&MovePlacement {
+                            placement: pid,
+                            carrier: None,
+                            pose: pose_at(p.pose.t, k),
+                            mode: on_rail.then_some(PlaceMode::Free),
+                            part: None,
+                            added: None,
+                        })
                     }
                     "realised_part" => {
                         // The part use the choice names (`realised_use_word`), with its added-part number.
@@ -965,14 +1002,20 @@ impl Session {
                                 text
                             ));
                         };
-                        let mut params = json!({"placement": pid, "pose": {"t": [tx.0, ty.0, tz.0], "q": q9(turn)}, "part": used.part.copy.as_uuid().to_string()});
-                        if let Some(n) = used.added {
-                            params["added"] = json!(n);
-                        }
-                        command("layout.move", params)
+                        typed(&MovePlacement {
+                            placement: pid,
+                            carrier: None,
+                            pose: pose_at(p.pose.t, turn),
+                            mode: None,
+                            part: Some(used.part.copy),
+                            added: used.added,
+                        })
                     }
                     "locked" => match parse_bool(text) {
-                        Some(on) => command("layout.lock", json!({"placement": pid, "locked": on})),
+                        Some(on) => typed(&LockPlacement {
+                            placement: pid,
+                            locked: on,
+                        }),
                         None => invalid(text!("refusal-layout-choose-yes-no")),
                     },
                     _ => invalid(text!("refusal-layout-row-not-here")),
@@ -982,12 +1025,28 @@ impl Session {
                 let Some(c) = q.table::<Carrier>().get(Id::from_uuid(edit.target)) else {
                     return invalid(text!("refusal-layout-carrier-gone"));
                 };
-                let cid = c.id.as_uuid().to_string();
+                let cid = c.id;
                 let axis = RailAxis::of(&c.path);
-                let point = |p: (i128, i128)| json!([p.0, p.1]);
+                let point = |p: (i128, i128)| {
+                    Pt2::new(
+                        Nm(i64::try_from(p.0).unwrap_or(i64::MAX)),
+                        Nm(i64::try_from(p.1).unwrap_or(i64::MAX)),
+                    )
+                };
+                let edit_carrier = EditCarrier {
+                    carrier: cid,
+                    surface: None,
+                    part: None,
+                    path: None,
+                    params: None,
+                    pe_bond: None,
+                };
                 match name {
                     "pe_bond" => match parse_bool(text) {
-                        Some(on) => command("layout.carrier.edit", json!({"carrier": cid, "pe_bond": on})),
+                        Some(on) => typed(&EditCarrier {
+                            pe_bond: Some(on),
+                            ..edit_carrier
+                        }),
                         None => invalid(text!("refusal-layout-choose-yes-no")),
                     },
                     "part" => {
@@ -1000,10 +1059,10 @@ impl Session {
                             .into_iter()
                             .find(|(_, n)| n.eq_ignore_ascii_case(text))
                         {
-                            Some((id, _)) => command(
-                                "layout.carrier.edit",
-                                json!({"carrier": cid, "part": id.as_uuid().to_string()}),
-                            ),
+                            Some((id, _)) => typed(&EditCarrier {
+                                part: Some(Some(id)),
+                                ..edit_carrier
+                            }),
                             None => invalid(if kind == PartKind::Rail {
                                 text!("refusal-layout-no-rail-part", text)
                             } else {
@@ -1029,12 +1088,15 @@ impl Session {
                             .as_ref()
                             .map_or(next_datum, |s| ew_derive::layout::from_datum(&q, s, next_datum));
                         let (dx, dy) = (next_p0.0 - cur_p0.0, next_p0.1 - cur_p0.1);
-                        let path: Vec<Value> = c
+                        let path = c
                             .path
                             .iter()
                             .map(|pt| point((i128::from(pt.x.0) + dx, i128::from(pt.y.0) + dy)))
                             .collect();
-                        command("layout.carrier.edit", json!({"carrier": cid, "path": path}))
+                        typed(&EditCarrier {
+                            path: Some(path),
+                            ..edit_carrier
+                        })
                     }
                     "length" => {
                         let Some(a) = axis else {
@@ -1045,10 +1107,10 @@ impl Session {
                         };
                         let start = (i128::from(a.start.x.0), i128::from(a.start.y.0));
                         let (du, dv) = a.dir.rotate((l, 0));
-                        command(
-                            "layout.carrier.edit",
-                            json!({"carrier": cid, "path": [point(start), point((start.0 + du, start.1 + dv))]}),
-                        )
+                        typed(&EditCarrier {
+                            path: Some(vec![point(start), point((start.0 + du, start.1 + dv))]),
+                            ..edit_carrier
+                        })
                     }
                     "width" | "height" => {
                         let CarrierParams::Duct(d) = &c.params else {
@@ -1062,58 +1124,60 @@ impl Session {
                         } else {
                             (i128::from(d.width.0), l)
                         };
-                        let mut duct = json!({"width": w, "height": h});
-                        if let Some(p) = d.slot_pitch {
-                            duct["slot_pitch"] = json!(p.0);
-                        }
-                        if let Some(cover) = d.cover {
-                            duct["cover"] = json!(cover);
-                        }
-                        command(
-                            "layout.carrier.edit",
-                            json!({"carrier": cid, "params": {"duct": duct}}),
-                        )
+                        typed(&EditCarrier {
+                            params: Some(CarrierParamsParam::Duct {
+                                width: Nm(i64::try_from(w).unwrap_or(i64::MAX)),
+                                height: Nm(i64::try_from(h).unwrap_or(i64::MAX)),
+                                slot_pitch: d.slot_pitch,
+                                cover: d.cover,
+                            }),
+                            ..edit_carrier
+                        })
                     }
                     _ => invalid(text!("refusal-layout-row-not-here")),
                 }
             }
             ("mounting_surface", "width" | "height" | "edge_margin") => {
                 let value = match parse_mm(text) {
-                    None if name == "edge_margin" && text.is_empty() => Value::Null,
+                    None if name == "edge_margin" && text.is_empty() => None,
                     Some(l) if l > 0 || (name == "edge_margin" && l == 0) => {
-                        Value::from(i64::try_from(l).unwrap_or(i64::MAX))
+                        Some(Nm(i64::try_from(l).unwrap_or(i64::MAX)))
                     }
                     _ => return invalid(text!("refusal-layout-length-above-zero")),
                 };
-                let mut params = json!({"surface": edit.target.to_string()});
-                params[name] = value;
-                command("layout.surface.edit", params)
+                let mut surface = surface_edit(Id::from_uuid(edit.target));
+                match name {
+                    "width" => surface.width = value,
+                    "height" => surface.height = value,
+                    _ => surface.edge_margin = Some(value),
+                }
+                typed(&surface)
             }
             ("mounting_surface", "hinge") => match text.to_ascii_lowercase().as_str() {
-                h @ ("left" | "right") => command(
-                    "layout.surface.edit",
-                    json!({"surface": edit.target.to_string(), "hinge": h}),
-                ),
+                h @ ("left" | "right") => typed(&EditSurface {
+                    hinge: Some(Some(if h == "left" { Hinge::Left } else { Hinge::Right })),
+                    ..surface_edit(Id::from_uuid(edit.target))
+                }),
                 _ => invalid(text!("refusal-layout-choose-hinge")),
             },
             ("mounting_surface", "measured_from") => {
                 let datum = if text.starts_with("project") {
-                    Value::Null
+                    None
                 } else if let Some(c) = CORNERS.iter().find(|c| c.eq_ignore_ascii_case(text)) {
-                    Value::String((*c).to_owned())
+                    corner_named(c)
                 } else {
                     return invalid(text!("refusal-layout-choose-corner"));
                 };
-                command(
-                    "layout.surface.edit",
-                    json!({"surface": edit.target.to_string(), "datum": datum}),
-                )
+                typed(&EditSurface {
+                    datum: Some(datum),
+                    ..surface_edit(Id::from_uuid(edit.target))
+                })
             }
             ("mounting_surface", "pe_bond") => match parse_bool(text) {
-                Some(on) => command(
-                    "layout.surface.edit",
-                    json!({"surface": edit.target.to_string(), "pe_bond": on}),
-                ),
+                Some(on) => typed(&EditSurface {
+                    pe_bond: Some(on),
+                    ..surface_edit(Id::from_uuid(edit.target))
+                }),
                 None => invalid(text!("refusal-layout-choose-yes-no")),
             },
             ("enclosure", "position") => {
@@ -1131,11 +1195,14 @@ impl Session {
                         text!("refusal-layout-lengths-three")
                     });
                 };
-                command(
-                    "layout.enclosure.edit",
-                    json!({"enclosure": edit.target.to_string(),
-                        "pose": {"t": [v[0], v[1], v[2]], "q": [1_000_000_000, 0, 0, 0]}}),
-                )
+                let nm = |l: i128| Nm(i64::try_from(l).unwrap_or(i64::MAX));
+                typed(&EditEnclosure {
+                    enclosure: Id::from_uuid(edit.target),
+                    pose: Pose3 {
+                        t: [nm(v[0]), nm(v[1]), nm(v[2])],
+                        q: Quat9::IDENTITY,
+                    },
+                })
             }
             ("layout_space", "name") => {
                 let name = if text.is_empty() {
@@ -1143,10 +1210,10 @@ impl Session {
                 } else {
                     Value::String(text.to_owned())
                 };
-                command(
-                    "layout.space.edit",
+                // The name is the text typed: the engine reads and refuses it (a form's text).
+                Ok(AnyCommand::named::<EditLayoutSpace>(
                     json!({"space": edit.target.to_string(), "name": name}),
-                )
+                ))
             }
             ("page", "surface" | "label_mode" | "labels" | "datum") => {
                 let page: Id<Page> = Id::from_uuid(edit.target);
@@ -1161,11 +1228,11 @@ impl Session {
                         Some(v.surface),
                         Some((v.projection.datum.x.0, v.projection.datum.y.0)),
                         match v.mode {
-                            LabelMode::Abbreviated => "abbreviated",
-                            LabelMode::Full => "full",
+                            LabelMode::Abbreviated => LabelModeParam::Abbreviated,
+                            LabelMode::Full => LabelModeParam::Full,
                         },
                     ),
-                    None => (None, None, "abbreviated"),
+                    None => (None, None, LabelModeParam::Abbreviated),
                 };
                 match name {
                     "surface" => {
@@ -1229,8 +1296,8 @@ impl Session {
                     }
                     "label_mode" => {
                         mode = match text.to_ascii_lowercase().as_str() {
-                            "abbreviated" => "abbreviated",
-                            "full" => "full",
+                            "abbreviated" => LabelModeParam::Abbreviated,
+                            "full" => LabelModeParam::Full,
                             _ => return invalid(text!("refusal-layout-choose-label-mode")),
                         }
                     }
@@ -1248,19 +1315,18 @@ impl Session {
                     return invalid(text!("refusal-layout-surface-first"));
                 };
                 let (x, y) = datum.unwrap_or((0, 0));
-                let mut params = json!({"page": edit.target.to_string(), "surface": surface.as_uuid().to_string(),
-                    "datum_at": [x, y], "label_mode": mode});
-                if let Some(Scale::OneTo(n)) = scale {
-                    params["scale"] = json!({"one_to": n});
-                }
-                if let Some(show) = labels {
-                    params["labels"] = json!(labels_param(show));
-                }
-                command("page.surface_view.set", params)
+                typed(&SetSurfaceView {
+                    page,
+                    surface,
+                    datum_at: Pt2::new(Nm(x), Nm(y)),
+                    label_mode: mode,
+                    labels: labels.map(labels_param),
+                    scale: scale.filter(|s| matches!(s, Scale::OneTo(_))),
+                })
             }
             ("project", row @ ("[ew.company].notice" | "party.panel_builder.name")) => {
                 match super::properties::company_edit(&q, row, text) {
-                    Some(command) => Ok(command),
+                    Some(command) => typed(&command),
                     None => invalid(text!("refusal-layout-row-not-here")),
                 }
             }
@@ -1763,7 +1829,7 @@ impl Session {
     /// `page.surface_view.set` of its view at the fitting scale, its enclosure centred in the frame's drawing area, its
     /// labels kept; it changes the datum and the scale, never a stored pose. `None` for a page without a view or a frame
     /// grid, and for a page that draws so already.
-    pub fn sheet_fit(&self, page: Uuid) -> Option<AnyCommand> {
+    pub fn sheet_fit(&self, page: Uuid) -> Option<SetSurfaceView> {
         let q = self.query();
         let id: Id<Page> = Id::from_uuid(page);
         let drawn = q.pages().get(id)?.scale.clone();
@@ -1774,13 +1840,16 @@ impl Session {
             return None;
         }
         let mode = match view.mode {
-            LabelMode::Abbreviated => "abbreviated",
-            LabelMode::Full => "full",
+            LabelMode::Abbreviated => LabelModeParam::Abbreviated,
+            LabelMode::Full => LabelModeParam::Full,
         };
-        Some(AnyCommand {
-            name: "page.surface_view.set".into(),
-            params: json!({"page": page.to_string(), "surface": view.surface.as_uuid().to_string(),
-                "datum_at": [x, y], "label_mode": mode, "scale": {"one_to": n}}),
+        Some(SetSurfaceView {
+            page: id,
+            surface: view.surface,
+            datum_at: Pt2::new(Nm(x), Nm(y)),
+            label_mode: mode,
+            labels: None,
+            scale: Some(Scale::OneTo(n)),
         })
     }
 }

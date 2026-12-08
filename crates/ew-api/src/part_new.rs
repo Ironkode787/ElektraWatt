@@ -374,11 +374,10 @@ impl Session {
         kept.items.push(item);
         let copies = self.write_kept(lib, &kept)?;
         let command = match kept.moves.split_first() {
-            None => AnyCommand::of(&EmbedLibraryCopies { copies }).map_err(|e| {
-                PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-            })?,
-            Some((first, also)) => crate::parts::keep_command(*first, also, copies),
-        };
+            None => AnyCommand::of(&EmbedLibraryCopies { copies }),
+            Some((first, also)) => AnyCommand::of(&crate::parts::keep_command(*first, also, copies)),
+        }
+        .map_err(|e| PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()])))?;
         Ok(NewPart {
             command,
             library: Some(name),

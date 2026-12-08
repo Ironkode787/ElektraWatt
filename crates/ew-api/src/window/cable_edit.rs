@@ -8,11 +8,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_schema::{Conductor, ConnectionKind};
-use serde_json::json;
+use ew_schema::{Conductor, ConnectionKind, Extra, PartRef, PartUse};
+use ew_units::Dec3;
 
+use crate::commands::{ConductorSpec, CreateCable, KindName, SetFields, SetManyFields};
 use crate::output::Uuid;
-use crate::{AnyCommand, Session};
+use crate::Session;
 
 impl Session {
     /// The one command that swaps the cores `a` and `b` (`cable.swap_cores`): one `fields.set_many` setting the
@@ -23,7 +24,7 @@ impl Session {
     ///
     /// A reason key: `reason-swap-two-cores` when `a` and `b` are not two different conductors of one cable,
     /// `reason-swap-cores-unwired` when neither has a connection.
-    pub fn swap_cores(&self, a: Uuid, b: Uuid) -> Result<AnyCommand, &'static str> {
+    pub fn swap_cores(&self, a: Uuid, b: Uuid) -> Result<SetManyFields, &'static str> {
         let q = self.query();
         let (ia, ib): (Id<Conductor>, Id<Conductor>) = (Id::from_uuid(a), Id::from_uuid(b));
         let (Some(ca), Some(cb)) = (q.conductors().get(ia), q.conductors().get(ib)) else {
@@ -40,24 +41,25 @@ impl Session {
                 .map(|(_, c)| c.id)
                 .collect();
             ids.sort();
-            ids.into_iter()
-                .map(|c| c.as_uuid().to_string())
-                .collect::<Vec<_>>()
+            ids.into_iter().map(Id::cast).collect::<Vec<_>>()
         };
         let edits: Vec<_> = [(of(ia), ib), (of(ib), ia)]
             .into_iter()
             .filter(|(targets, _)| !targets.is_empty())
-            .map(|(targets, to)| {
-                let value = serde_json::to_value(ConnectionKind::Core(to)).unwrap_or_default();
-                json!({"kind": "connection", "targets": targets, "path": "kind", "value": value})
+            .map(|(targets, to)| SetFields {
+                kind: KindName::Connection,
+                targets,
+                path: "kind".to_owned(),
+                value: serde_json::to_value(ConnectionKind::Core(to)).unwrap_or_default(),
+                copies: Vec::new(),
             })
             .collect();
         if edits.is_empty() {
             return Err(key!("reason-swap-cores-unwired"));
         }
-        Ok(AnyCommand {
-            name: "fields.set_many".into(),
-            params: json!({ "edits": edits }),
+        Ok(SetManyFields {
+            edits,
+            copies: Vec::new(),
         })
     }
 }
@@ -78,7 +80,7 @@ impl Session {
     /// (quantity 1), one conductor per core of the part's cable cores, in the part's order (FR-CBL-004), and the part
     /// and its closure as `copies` when the project does not hold it, so that the embed and the cable are one
     /// transaction and one undo step. `None` when no cable part has that ID.
-    pub fn create_cable(&self, part: Uuid) -> Option<AnyCommand> {
+    pub fn create_cable(&self, part: Uuid) -> Option<CreateCable> {
         let offer = self
             .layout_part_offers("cable")
             .into_iter()
@@ -89,36 +91,27 @@ impl Session {
 
 /// The `cable.create` of a cable part offer ([`Session::create_cable`]): read from the offer itself, so that a list
 /// of offers makes its commands without reading the libraries again per offer.
-pub(crate) fn cable_command(offer: crate::output::LayoutPartOffer) -> AnyCommand {
-    let part = offer.part;
-    let conductors: Vec<_> = offer
-        .sections
-        .cable_cores
-        .iter()
-        .map(|c| {
-            let mut spec = json!({ "core": c.core.as_str(), "shield": c.shield });
-            if let Some(colour) = &c.colour {
-                spec["colour"] = serde_json::to_value(colour).unwrap_or_default();
-            }
-            if let Some(csa) = &c.csa {
-                spec["csa"] = serde_json::to_value(csa).unwrap_or_default();
-            }
-            if let Some(pair) = c.pair {
-                spec["pair"] = json!(pair);
-            }
-            spec
+pub(crate) fn cable_command(offer: crate::output::LayoutPartOffer) -> CreateCable {
+    let conductors = (offer.sections.cable_cores.iter())
+        .map(|c| ConductorSpec {
+            core: c.core.clone(),
+            colour: c.colour.clone(),
+            csa: c.csa.clone(),
+            shield: c.shield,
+            pair: c.pair,
+            wires: Vec::new(),
         })
         .collect();
-    let mut params = json!({
-        "parts": [{ "part": { "copy": part.to_string() }, "qty": "1" }],
-        "conductors": conductors,
-    });
-    if !offer.copies.is_empty() {
-        params["copies"] = serde_json::Value::Array(offer.copies);
-    }
-    AnyCommand {
-        name: "cable.create".into(),
-        params,
+    CreateCable {
+        parts: vec![PartUse {
+            part: PartRef::new(Id::from_uuid(offer.part)),
+            qty: Dec3::ONE,
+            added: None,
+            extra: Extra::new(),
+        }],
+        conductors,
+        copies: offer.copies,
+        ..CreateCable::default()
     }
 }
 
@@ -177,7 +170,7 @@ impl Session {
     ///
     /// [`CoresRefused`]: `cable` is no cable; `wires` is empty or holds a connection that is neither a wire nor a core;
     /// the cable has fewer free cores than `wires` (nothing is assigned, doc 08 §7.2).
-    pub fn connect_cores(&self, cable: Uuid, wires: &[Uuid]) -> Result<AnyCommand, CoresRefused> {
+    pub fn connect_cores(&self, cable: Uuid, wires: &[Uuid]) -> Result<SetManyFields, CoresRefused> {
         let q = self.query();
         let refused = |key: &'static str, args: Vec<String>| CoresRefused { key, args };
         let cable_id: Id<ew_schema::Device> = Id::from_uuid(cable);
@@ -240,14 +233,17 @@ impl Session {
         let edits: Vec<_> = wires
             .iter()
             .zip(free)
-            .map(|(w, core)| {
-                let value = serde_json::to_value(ConnectionKind::Core(core)).unwrap_or_default();
-                json!({"kind": "connection", "targets": [w.to_string()], "path": "kind", "value": value})
+            .map(|(w, core)| SetFields {
+                kind: KindName::Connection,
+                targets: vec![Id::from_uuid(*w)],
+                path: "kind".to_owned(),
+                value: serde_json::to_value(ConnectionKind::Core(core)).unwrap_or_default(),
+                copies: Vec::new(),
             })
             .collect();
-        Ok(AnyCommand {
-            name: "fields.set_many".into(),
-            params: json!({ "edits": edits }),
+        Ok(SetManyFields {
+            edits,
+            copies: Vec::new(),
         })
     }
 }

@@ -22,8 +22,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::commands::SetFields;
-use ew_commands::Command as _;
+use crate::AnyCommand;
+use crate::commands::{DefinePotential, SetFields, SetManyFields};
 use serde_json::{Value, json};
 
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
@@ -542,10 +542,9 @@ impl Gesture {
 /// The command a gesture compiles to.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Compiled {
-    /// `fields.set` or `fields.set_many`.
-    pub name: &'static str,
-    /// Its parameters.
-    pub params: Value,
+    /// `fields.set`, `fields.set_many` or `potential.define`, its members the cells' values as JSON (a cell's text
+    /// read by its route's type; `fields.set` carries a path and a value of any record kind by design).
+    pub command: AnyCommand,
     /// The number of targets over every entry.
     pub targets: usize,
     /// Whether an identifier route sets more than one target (FR-UI-044 rule 2).
@@ -742,8 +741,9 @@ pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> Memb
     if same {
         let ids: Vec<String> = values.iter().map(|((_, _, t), _)| t.to_string()).collect();
         return Some(Compiled {
-            name: SetFields::NAME,
-            params: json!({"kind": first.0.0, "targets": ids, "path": first.0.1, "value": first.1}),
+            command: AnyCommand::named::<SetFields>(
+                json!({"kind": first.0.0, "targets": ids, "path": first.0.1, "value": first.1}),
+            ),
             targets,
             identifier,
         });
@@ -767,8 +767,7 @@ pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> Memb
         .map(|(k, m, v, ts)| json!({"kind": k, "targets": ts, "path": m, "value": v}))
         .collect();
     Some(Compiled {
-        name: "fields.set_many",
-        params: json!({ "edits": edits }),
+        command: AnyCommand::named::<SetManyFields>(json!({ "edits": edits })),
         targets,
         identifier,
     })
@@ -803,8 +802,7 @@ fn compile_define(cells: &[&GestureCell]) -> Option<Compiled> {
         }
     }
     named.then_some(Compiled {
-        name: "potential.define",
-        params,
+        command: AnyCommand::named::<DefinePotential>(params),
         targets: 1,
         identifier: false,
     })

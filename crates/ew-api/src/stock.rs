@@ -5,12 +5,12 @@
 //! stands in it, and the one `workshop.stock` of each change (a part added, taken out or moved to another place), one
 //! undo step; and the stock a new project starts with (Use this stock for new projects).
 
-use ew_commands::AnyCommand;
 use ew_ids::{Id, Uuid, v5};
 use ew_schema::{LibDocument, Part, PartKind, PartRef};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::Session;
+use crate::commands::SetWorkshopStock;
 use crate::part_offers::lib_ref;
 
 /// The kinds a stock holds, in the order the Workshop stock view lists them (declared once in `ew-schema`).
@@ -97,7 +97,7 @@ impl Session {
     ///
     /// The refusal in words: a part added that is no wire, ferrule, marker or gland (`error-stock-kind`), or one the
     /// project does not hold whose library has it no more (`error-stock-gone`).
-    pub fn stock_command(&self, change: StockChange) -> Result<AnyCommand, crate::Text> {
+    pub fn stock_command(&self, change: StockChange) -> Result<SetWorkshopStock, crate::Text> {
         let mut stock = self.stock();
         let mut copies: Vec<Value> = Vec::new();
         match change {
@@ -174,7 +174,7 @@ impl Session {
     /// The `workshop.stock` of a new project whose stock is the library items `items` (Use this stock for new
     /// projects), with the documents that embed them; an item that no longer resolves, or is no part the stock holds,
     /// is left out. `None` where none is left.
-    pub(crate) fn items_stock_command(&self, items: &[(Uuid, Uuid)]) -> Option<AnyCommand> {
+    pub(crate) fn items_stock_command(&self, items: &[(Uuid, Uuid)]) -> Option<SetWorkshopStock> {
         let refs: Vec<_> = items
             .iter()
             .map(|(l, i)| lib_ref(*l, *i))
@@ -199,14 +199,15 @@ impl Session {
 }
 
 /// `workshop.stock` of `stock` with the documents `copies`; the cut increment is kept.
-fn stock_cmd(stock: &[Uuid], copies: Vec<Value>) -> AnyCommand {
+fn stock_cmd(stock: &[Uuid], copies: Vec<Value>) -> SetWorkshopStock {
     let stock: Vec<PartRef> = stock
         .iter()
         .map(|c| PartRef::new(Id::<Part>::from_uuid(*c)))
         .collect();
-    AnyCommand {
-        name: "workshop.stock".into(),
-        params: json!({ "stock": stock, "copies": copies }),
+    SetWorkshopStock {
+        stock,
+        copies,
+        cut_increment: None,
     }
 }
 

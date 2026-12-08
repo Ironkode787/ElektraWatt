@@ -35,7 +35,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ew_commands::{AnyCommand, CmdError, DynCommand};
+use ew_commands::{CmdError, DynCommand};
 use ew_format::{self, EntryKind, Limits, Manifest};
 use ew_ids::{Id, IdSource, Uuid, V7Generator, v5};
 use ew_mltext::MlText;
@@ -49,7 +49,10 @@ use ew_store::{OpenError, Store, StoreOptions};
 use ew_units::Grid;
 use serde_json::Value;
 
-use crate::commands::{EmbedLibraryCopies, SetProjectSettings};
+use crate::commands::{
+    CreatePage, DeleteEnclosure, DeleteSelection, EmbedLibraryCopies, KindName, RemovePlacement,
+    SetProjectSettings, SetWorkshopStock, TargetRef,
+};
 use crate::output::{COVER_FRAME, GRID_FRAME, NOGRID_FRAME, SHIPPED_FORMS};
 use crate::{Session, SessionOptions};
 
@@ -270,9 +273,10 @@ fn with_generic_stock(model: Model) -> Result<Model, OpenError> {
     let refused = |e: CmdError| OpenError::Format(format!("the generic stock cannot be set: {e}"));
     let (stock, copies) = generic_stock();
     let mut scratch = Session::new(model, SessionOptions::default());
-    let cmd = AnyCommand {
-        name: "workshop.stock".into(),
-        params: serde_json::json!({ "stock": stock, "copies": copies }),
+    let cmd = SetWorkshopStock {
+        stock,
+        copies,
+        cut_increment: None,
     };
     let preview = scratch.preview(&cmd).map_err(refused)?;
     scratch.commit(preview).map_err(refused)?;
@@ -301,7 +305,7 @@ fn with_stock(model: Model, options: &SessionOptions) -> Result<Model, OpenError
 impl Session {
     /// Add the generic stock: the `workshop.stock` command that keeps the project's stock in its order and adds the
     /// starter's generic stock parts it lacks after it ([`generic_stock`]); `None` when it holds them all.
-    pub fn add_generic_stock_command(&self) -> Option<AnyCommand> {
+    pub fn add_generic_stock_command(&self) -> Option<SetWorkshopStock> {
         let q = self.query();
         let held: Vec<ew_schema::PartRef> = q.project().settings.workshop.stock.clone();
         let (generic, copies) = generic_stock();
@@ -313,9 +317,10 @@ impl Session {
             return None;
         }
         let stock: Vec<ew_schema::PartRef> = held.into_iter().chain(added).collect();
-        Some(AnyCommand {
-            name: "workshop.stock".into(),
-            params: serde_json::json!({ "stock": stock, "copies": copies }),
+        Some(SetWorkshopStock {
+            stock,
+            copies,
+            cut_increment: None,
         })
     }
 }
@@ -409,9 +414,9 @@ impl Session {
             };
             let mut scratch = Session::new(model, lent);
             omit(&mut scratch, true, true).map_err(refused)?;
-            let page = AnyCommand {
-                name: "page.create".into(),
-                params: serde_json::json!({ "number": 1 }),
+            let page = CreatePage {
+                number: Some(1),
+                ..CreatePage::default()
             };
             scratch.execute(&page).map_err(refused)?;
             model = scratch.engine.model().clone();
@@ -500,22 +505,19 @@ fn omit(scratch: &mut Session, omit_pages: bool, omit_devices: bool) -> Result<(
                 q.table::<ew_schema::Enclosure>().ids().collect::<Vec<_>>(),
             )
         };
-        let layout = placements
+        let layout: Vec<Box<dyn DynCommand>> = placements
             .into_iter()
-            .map(|p| ("layout.remove", serde_json::json!({ "placement": p })))
+            .map(|placement| Box::new(RemovePlacement { placement }) as Box<dyn DynCommand>)
             .chain(
                 enclosures
                     .into_iter()
-                    .map(|e| ("layout.enclosure.delete", serde_json::json!({ "enclosure": e }))),
-            );
-        for (name, params) in layout {
-            let cmd = AnyCommand {
-                name: name.into(),
-                params,
-            };
-            match scratch.execute(&cmd) {
+                    .map(|enclosure| Box::new(DeleteEnclosure { enclosure }) as Box<dyn DynCommand>),
+            )
+            .collect();
+        for cmd in &layout {
+            match scratch.execute(&**cmd) {
                 Err(CmdError::NeedsPreview { .. }) => {
-                    let preview = scratch.preview(&cmd)?;
+                    let preview = scratch.preview(&**cmd)?;
                     scratch.commit(preview)?;
                 }
                 other => {
@@ -524,34 +526,31 @@ fn omit(scratch: &mut Session, omit_pages: bool, omit_devices: bool) -> Result<(
             }
         }
     }
-    let targets: Vec<Value> = {
+    let targets: Vec<TargetRef> = {
         let q = scratch.query();
         let mut targets = Vec::new();
-        let mut add = |kind: &str, ids: Vec<Uuid>| {
-            targets.extend(
-                ids.into_iter()
-                    .map(|id| serde_json::json!({"kind": kind, "id": id.hyphenated().to_string()})),
-            );
+        let mut add = |kind: KindName, ids: Vec<Uuid>| {
+            targets.extend(ids.into_iter().map(|id| TargetRef {
+                kind,
+                id: Id::from_uuid(id),
+            }));
         };
         if omit_devices {
-            add("device", q.devices().ids().map(|i| i.as_uuid()).collect());
-            add("function", q.functions().ids().map(|i| i.as_uuid()).collect());
-            add("representation", q.reps().ids().map(|i| i.as_uuid()).collect());
-            add("connection", q.connections().ids().map(|i| i.as_uuid()).collect());
-            add("junction", q.junctions().ids().map(|i| i.as_uuid()).collect());
-            add("conductor", q.conductors().ids().map(|i| i.as_uuid()).collect());
-            add("bond", q.bonds().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Device, q.devices().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Function, q.functions().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Representation, q.reps().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Connection, q.connections().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Junction, q.junctions().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Conductor, q.conductors().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Bond, q.bonds().ids().map(|i| i.as_uuid()).collect());
         }
         if omit_pages {
-            add("page", q.pages().ids().map(|i| i.as_uuid()).collect());
+            add(KindName::Page, q.pages().ids().map(|i| i.as_uuid()).collect());
         }
         targets
     };
     if !targets.is_empty() {
-        let delete = AnyCommand {
-            name: "edit.delete".into(),
-            params: serde_json::json!({ "targets": targets }),
-        };
+        let delete = DeleteSelection { targets };
         let preview = scratch.preview(&delete)?;
         scratch.commit(preview)?;
     }

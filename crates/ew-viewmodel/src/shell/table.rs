@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::{Command as _, DefinePotential, SetFields, SetManyFields};
+use ew_api::commands::{Command as _, DefinePotential, SetManyFields};
 use ew_api::output::table_edit::{channel_text_cell, wire_end_cell};
 use ew_api::output::{InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
 use ew_api::{AnyCommand, Exposure, Submit};
@@ -165,15 +165,16 @@ fn strip_edits_of(gesture: &Gesture) -> Vec<StripEdit> {
 }
 
 /// The number of targets over the entries of a `fields.set` or `fields.set_many`.
-fn command_targets(name: &str, params: &Value) -> usize {
+fn command_targets(command: &AnyCommand) -> usize {
     let count = |e: &Value| e.get("targets").and_then(Value::as_array).map_or(0, Vec::len);
-    if name == "fields.set_many" {
-        params
+    if command.name == SetManyFields::NAME {
+        command
+            .params
             .get("edits")
             .and_then(Value::as_array)
             .map_or(0, |edits| edits.iter().map(count).sum())
     } else {
-        count(params)
+        count(&command.params)
     }
 }
 
@@ -183,39 +184,33 @@ fn merge_compiled(plain: Option<Compiled>, strip: Option<AnyCommand>) -> Option<
     let Some(strip) = strip else {
         return plain;
     };
-    let entries = |name: &str, params: &Value| -> Vec<Value> {
-        if name == "fields.set_many" {
-            params
+    let entries = |command: &AnyCommand| -> Vec<Value> {
+        if command.name == SetManyFields::NAME {
+            command
+                .params
                 .get("edits")
                 .and_then(Value::as_array)
                 .cloned()
                 .unwrap_or_default()
         } else {
-            vec![params.clone()]
+            vec![command.params.clone()]
         }
-    };
-    let strip_name: &'static str = if strip.name == "fields.set" {
-        "fields.set"
-    } else {
-        "fields.set_many"
     };
     match plain {
         None => Some(Compiled {
-            name: strip_name,
-            targets: command_targets(&strip.name, &strip.params),
-            params: strip.params,
+            targets: command_targets(&strip),
+            command: strip,
             identifier: false,
         }),
         // A defining cell compiles alone (it is never mixed: `define_clash`).
-        Some(p) if p.name == "potential.define" => Some(p),
+        Some(p) if p.command.name == DefinePotential::NAME => Some(p),
         Some(p) => {
-            let mut edits = entries(p.name, &p.params);
-            edits.extend(entries(&strip.name, &strip.params));
-            let params = serde_json::json!({ "edits": edits });
+            let mut edits = entries(&p.command);
+            edits.extend(entries(&strip));
+            let command = AnyCommand::named::<SetManyFields>(serde_json::json!({ "edits": edits }));
             Some(Compiled {
-                name: "fields.set_many",
-                targets: command_targets("fields.set_many", &params),
-                params,
+                targets: command_targets(&command),
+                command,
                 identifier: p.identifier,
             })
         }
@@ -588,16 +583,13 @@ impl ShellModel {
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
-        let Some(meta) = project.session.command_meta(c.name) else {
-            return failed(key!("error-unknown-action"), &[c.name]);
+        let Some(meta) = project.session.command_meta(&c.command.name) else {
+            return failed(key!("error-unknown-action"), &[&c.command.name]);
         };
         if meta.exposure != Exposure::Edit {
             return Outcome::refused(key!("reason-human-only"));
         }
-        let cmd = AnyCommand {
-            name: c.name.to_owned(),
-            params: c.params.clone(),
-        };
+        let cmd = c.command.clone();
         let submit = Submit::from(super::ShellModel::origin_of(
             self.mode,
             self.person,
@@ -642,8 +634,8 @@ impl ShellModel {
                 self.props.card = None;
                 let state = PreviewState {
                     base_rev: rev,
-                    command: c.params.clone(),
-                    name: c.name.to_owned(),
+                    command: c.command.params.clone(),
+                    name: c.command.name.clone(),
                     result: Ok(preview),
                     derived,
                 };
@@ -673,9 +665,10 @@ impl ShellModel {
         changes: usize,
         reason: Key<'static>,
     ) {
-        let (name, params, targets) = compiled.map_or_else(
-            || (String::new(), Value::Null, 0),
-            |c| (c.name.to_owned(), c.params.clone(), c.targets),
+        // A card without a command (nothing applies) keeps the empty one.
+        let (command, targets) = compiled.map_or_else(
+            || (AnyCommand::default(), 0),
+            |c| (c.command.clone(), c.targets),
         );
         let kind = gesture
             .cells
@@ -685,17 +678,14 @@ impl ShellModel {
         let edit = PendingEdit {
             kind,
             label: gesture.column_labels(),
-            ..PendingEdit::for_command(AnyCommand {
-                name: name.clone(),
-                params: params.clone(),
-            })
+            ..PendingEdit::for_command(command.clone())
         };
         self.close_edit(gesture.nav);
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                command: params,
-                name,
+                command: command.params,
+                name: command.name,
                 result,
                 derived,
             },
@@ -711,11 +701,7 @@ impl ShellModel {
 
     /// Commits a kept, fresh preview of a gesture's command and shows the toast.
     fn commit_gesture(&mut self, state: PreviewState, c: &Compiled, gesture: &Gesture) -> Outcome {
-        let command = AnyCommand {
-            name: c.name.to_owned(),
-            params: c.params.clone(),
-        };
-        let out = self.commit(&command, Kept::Card(state, None));
+        let out = self.commit(&c.command, Kept::Card(state, None));
         match &out {
             Outcome::Done => {
                 self.close_edit(gesture.nav);
@@ -788,12 +774,7 @@ impl ShellModel {
                 return Outcome::Done;
             };
             let c = Compiled {
-                name: match edit.command.name.as_str() {
-                    SetFields::NAME => SetFields::NAME,
-                    DefinePotential::NAME => DefinePotential::NAME,
-                    _ => SetManyFields::NAME,
-                },
-                params: edit.command.params,
+                command: edit.command,
                 targets,
                 identifier: false,
             };

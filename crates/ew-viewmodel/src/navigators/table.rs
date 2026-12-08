@@ -39,6 +39,10 @@ pub use ew_api::output::table_edit::{
 
 // The tests below read these through `use super::*`, as before the move.
 #[cfg(test)]
+use ew_api::AnyCommand;
+#[cfg(test)]
+use ew_api::commands::{SetFields, SetManyFields};
+#[cfg(test)]
 use ew_api::output::FieldType;
 #[cfg(test)]
 use serde_json::{Value, json};
@@ -505,10 +509,10 @@ mod tests {
             cell(2, "state", "state", &[2], json!("spare")),
         ]);
         let c = compile(&g, &mut no_base).unwrap();
-        assert_eq!(c.name, "fields.set");
+        assert_eq!(c.command.name, "fields.set");
         assert_eq!(c.targets, 2);
-        assert_eq!(c.params["path"], "state");
-        assert_eq!(c.params["targets"].as_array().unwrap().len(), 2);
+        assert_eq!(c.command.params["path"], "state");
+        assert_eq!(c.command.params["targets"].as_array().unwrap().len(), 2);
     }
 
     #[test]
@@ -519,8 +523,8 @@ mod tests {
             cell(3, "state", "state", &[3], json!("spare")),
         ]);
         let c = compile(&g, &mut no_base).unwrap();
-        assert_eq!(c.name, "fields.set_many");
-        let edits = c.params["edits"].as_array().unwrap();
+        assert_eq!(c.command.name, "fields.set_many");
+        let edits = c.command.params["edits"].as_array().unwrap();
         assert_eq!(edits.len(), 2);
         assert_eq!(edits[0]["value"], "spare");
         assert_eq!(edits[0]["targets"].as_array().unwrap().len(), 2);
@@ -540,7 +544,7 @@ mod tests {
         assert_eq!(g.cells[2].conflict, None, "the same value is merged");
         assert_eq!(g.blocking(), 1);
         let c = compile(&g, &mut no_base).unwrap();
-        assert_eq!((c.name, c.targets), ("fields.set", 1));
+        assert_eq!((c.command.name.as_str(), c.targets), ("fields.set", 1));
         // Dropping the conflicting cell clears it.
         g.cells[1].dropped = true;
         mark_conflicts(&mut g);
@@ -561,10 +565,10 @@ mod tests {
             language: "en".to_owned(),
         };
         let c = compile(&g, &mut base).unwrap();
-        assert_eq!(c.name, "fields.set");
-        assert_eq!(c.params["path"], "props");
+        assert_eq!(c.command.name, "fields.set");
+        assert_eq!(c.command.params["path"], "props");
         assert_eq!(
-            c.params["value"],
+            c.command.params["value"],
             json!({"colour": "BU", "csa": "1.5", "keep": 1})
         );
     }
@@ -648,9 +652,9 @@ mod tests {
         mark_conflicts(&mut g);
         assert_eq!(g.blocking(), 0);
         let c = compile(&g, &mut no_base).unwrap();
-        assert_eq!(c.name, "potential.define");
+        assert_eq!(c.command.name, "potential.define");
         assert_eq!(
-            c.params,
+            c.command.params,
             json!({"at": {"cp": {"function": uuid(9).to_string(), "idx": 2}}, "name": "P1", "ptype": "l",
                    "voltage": "230", "env": {"ac_dc": "ac"}})
         );
@@ -660,7 +664,7 @@ mod tests {
         mark_conflicts(&mut name);
         assert_eq!(name.blocking(), 0);
         assert_eq!(
-            compile(&name, &mut no_base).unwrap().params,
+            compile(&name, &mut no_base).unwrap().command.params,
             json!({"at": {"cp": {"function": uuid(9).to_string(), "idx": 2}}, "name": "24V-AUX"})
         );
 
@@ -720,9 +724,9 @@ mod tests {
             language: "en".to_owned(),
         };
         let out = compile(&g, &mut base).unwrap();
-        assert_eq!(out.name, "fields.set_many");
+        assert_eq!(out.command.name, "fields.set_many");
         assert_eq!(
-            out.params["edits"],
+            out.command.params["edits"],
             json!([
                 {"kind": "potential_def", "targets": [uuid(1).to_string()], "path": "voltage", "value": "24"},
                 {"kind": "potential_def", "targets": [uuid(1).to_string()], "path": "env",
@@ -861,8 +865,9 @@ mod tests {
         if same {
             let ids: Vec<String> = values.iter().map(|((_, _, t), _)| t.to_string()).collect();
             return Some(Compiled {
-                name: "fields.set",
-                params: json!({"kind": first.0.0, "targets": ids, "path": first.0.1, "value": first.1}),
+                command: AnyCommand::named::<SetFields>(
+                    json!({"kind": first.0.0, "targets": ids, "path": first.0.1, "value": first.1}),
+                ),
                 targets,
                 identifier,
             });
@@ -882,8 +887,7 @@ mod tests {
             .map(|(k, m, v, ts)| json!({"kind": k, "targets": ts, "path": m, "value": v}))
             .collect();
         Some(Compiled {
-            name: "fields.set_many",
-            params: json!({ "edits": edits }),
+            command: AnyCommand::named::<SetManyFields>(json!({ "edits": edits })),
             targets,
             identifier,
         })
@@ -947,7 +951,7 @@ mod tests {
             let a = compile(&fast, &mut |k, t, m| base(&mut calls_fast, k, t, m));
             let b = reference_compile(&slow, &mut |k, t, m| base(&mut calls_slow, k, t, m));
             assert_eq!(a, b, "compiled, seed {seed}");
-            assert_eq!(a.unwrap().name, "fields.set_many");
+            assert_eq!(a.unwrap().command.name, "fields.set_many");
             assert_eq!(calls_fast, calls_slow, "base reads, seed {seed}");
         }
     }

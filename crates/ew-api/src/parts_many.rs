@@ -294,10 +294,18 @@ impl Session {
             .collect();
         let target = writes.keys().next().copied().unwrap_or(lib);
         let (plan, command) = if held_new.is_empty() {
-            let command = kept.moves.split_first().map(|(first, also)| {
-                let copies = docs.iter().filter_map(|d| serde_json::to_value(d).ok()).collect();
-                crate::parts::keep_command(*first, also, copies)
-            });
+            let command = kept
+                .moves
+                .split_first()
+                .map(|(first, also)| {
+                    let copies = docs.iter().filter_map(|d| serde_json::to_value(d).ok()).collect();
+                    AnyCommand::of(&crate::parts::keep_command(*first, also, copies))
+                })
+                .transpose()
+                .map_err(|e| {
+                    let words = message("part", key!("error-part-value"), &[&e.to_string()]);
+                    (0, PartDraftError::Field(words))
+                })?;
             (None, command)
         } else {
             let plan = self

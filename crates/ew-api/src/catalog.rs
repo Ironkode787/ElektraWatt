@@ -24,8 +24,8 @@ pub use ew_import_catalog::{
     RowStatus, SourceFormat, TableColumn, check_source_key, parse_parts, table_columns, table_limits,
 };
 
-use crate::import::PARTS_IMPORT;
-use crate::{AnyCommand, Session, library};
+use crate::commands::ImportParts;
+use crate::{Session, library};
 
 /// The directory of the saved column maps below the configuration directory.
 pub const MAPS_DIR: &str = "imports";
@@ -522,7 +522,7 @@ impl Session {
         map: &ColumnMap,
         master: &[LibCopy<Manufacturer>],
         as_of: Option<Date>,
-    ) -> Result<(PartsImport, Option<AnyCommand>), crate::import::Refusal> {
+    ) -> Result<(PartsImport, Option<ImportParts>), crate::import::Refusal> {
         let query = self.query();
         let project = query.project().id.as_uuid();
         let held: std::collections::BTreeMap<_, _> = query
@@ -576,10 +576,7 @@ impl Session {
                 .map(|d| serde_json::to_value(d).unwrap_or_default())
                 .collect()
         };
-        let cmd = (!copies.is_empty()).then(|| AnyCommand {
-            name: PARTS_IMPORT.into(),
-            params: serde_json::json!({ "copies": copies }),
-        });
+        let cmd = (!copies.is_empty()).then_some(ImportParts { copies });
         Ok((import, cmd))
     }
 }

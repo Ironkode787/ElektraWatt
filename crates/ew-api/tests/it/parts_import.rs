@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use ew_api::import::{ImportError, PARTS_IMPORT, PartsReadError, read_parts_tables};
+use ew_api::import::{ImportError, PartsReadError, read_parts_tables};
 use ew_api::{AnyCommand, Session, SessionOptions};
 
 fn session() -> Session {
@@ -32,12 +32,8 @@ fn import(s: &mut Session) -> ew_api::Receipt {
     let parts = read_parts_tables(&table_parts(), s).expect("the parts table reads");
     assert_eq!(parts.source, "parts.csv");
     assert_eq!(parts.siblings.len(), 4, "every sibling table lies beside it");
-    let cmd = AnyCommand {
-        name: PARTS_IMPORT.into(),
-        params: serde_json::json!(parts.params()),
-    };
     let preview = s
-        .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))
+        .preview_with(&parts.params(), ew_api::Submit::from(ew_api::Origin::Gui))
         .unwrap();
     s.commit(preview).unwrap()
 }
@@ -135,12 +131,8 @@ fn a_bom_prefixed_parts_table_imports_the_same_copies() {
     assert!(strict.is_err(), "ew_import_tables stays strict");
     // And `parts.import` commits them like the plain ones.
     let mut s = session();
-    let cmd = AnyCommand {
-        name: PARTS_IMPORT.into(),
-        params: serde_json::json!(marked.params()),
-    };
     let preview = s
-        .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))
+        .preview_with(&marked.params(), ew_api::Submit::from(ew_api::Origin::Gui))
         .unwrap();
     let r = s.commit(preview).unwrap();
     let rows = ew_testdir::table_rows("parts.csv");

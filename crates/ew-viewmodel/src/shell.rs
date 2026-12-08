@@ -2277,7 +2277,13 @@ impl ShellModel {
         let embed = (cmd == SetProfile::NAME)
             .then(|| params.get("profile").and_then(Value::as_str))
             .flatten()
-            .and_then(|p| project.session.profile_embed(p));
+            .and_then(|p| project.session.profile_embed(p))
+            .map(|embed| tools::kept_of(&embed))
+            .transpose();
+        let embed = match embed {
+            Ok(embed) => embed,
+            Err(e) => return tools::command_failed(&e, &Value::Null),
+        };
         let before = project.session.history().cursor();
         let result = project.session.run_script(&log, &file);
         let committed = project.session.history().cursor() > before;
