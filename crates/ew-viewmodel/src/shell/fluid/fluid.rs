@@ -14,7 +14,7 @@ use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -81,7 +81,7 @@ impl ShellModel {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        let out = self.run_logged(&command_of::<SetValveOccupancy>(params));
+        let out = self.run_logged(&AnyCommand::named::<SetValveOccupancy>(params));
         if out != Outcome::Done {
             return out;
         }
@@ -257,7 +257,7 @@ impl ShellModel {
             Ok(None) => {}
             Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
         }
-        self.run_logged(&command_of::<PlaceSymbol>(params))
+        self.run_logged(&AnyCommand::named::<PlaceSymbol>(params))
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an

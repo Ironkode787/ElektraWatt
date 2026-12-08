@@ -5,7 +5,7 @@
 //! cabinet's other part, Auto-fill rail and Give location, each a dialog whose refusal reads as a sentence.
 
 use super::*;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
 use ew_api::output::Id;
 
@@ -453,7 +453,7 @@ impl ShellModel {
         let (location_id, location_code) = match target {
             Ok(found) => found,
             Err(code) => {
-                let command = command_of::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
+                let command = AnyCommand::named::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
                 let out = self.host_create(&command);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);

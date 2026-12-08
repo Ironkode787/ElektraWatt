@@ -17,7 +17,6 @@ use crate::navigators::NavKind;
 use crate::shell::bulk::{bool_text_param, uint_param};
 use crate::shell::creation::SIGNS;
 use crate::shell::forms::{FormDialog, FormField};
-use crate::shell::tools::command_of;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
 
@@ -711,7 +710,7 @@ impl ShellModel {
             "space": space_id,
             "location": loc_id,
         });
-        let command = command_of::<ew_api::commands::MoveLayoutSpace>(params);
+        let command = AnyCommand::named::<ew_api::commands::MoveLayoutSpace>(params);
         let out = self.preview_host_card_as(
             &command,
             key!("reason-move-preview"),

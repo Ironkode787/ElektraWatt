@@ -240,6 +240,18 @@ impl AnyCommand {
         })
     }
 
+    /// The command `C` with `members` as its parameters, handed on unread: the one way to make a command of the text a
+    /// person typed (a form's field, a wizard's answer, a cable's type) without a struct. The command is named by its
+    /// type (a reference search for `C` finds the site, and a misspelt name does not compile); the members are read
+    /// and refused only by the engine, on the route of the form that sent them, in its words and at the field. A
+    /// site whose values the program holds in their types writes the struct and [`AnyCommand::of`] instead.
+    pub fn named<C: Command>(members: Value) -> AnyCommand {
+        AnyCommand {
+            name: C::NAME.to_owned(),
+            params: members,
+        }
+    }
+
     /// The typed command `C` read back from a command held as an `AnyCommand` (a preview's, a pending edit's, a history
     /// step's), read as the registry reads it: `Ok(None)` when this is another command; under `C`'s name or an alias
     /// (the parameters as [`Command::alias_params`] gives them) `Ok(Some(_))`, or the refusal

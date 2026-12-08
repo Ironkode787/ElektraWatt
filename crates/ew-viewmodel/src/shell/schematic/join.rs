@@ -35,7 +35,7 @@ use serde_json::{Map, Value};
 use ew_api::JoinWay;
 
 use crate::key;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
@@ -493,7 +493,7 @@ impl ShellModel {
         self.tools.chooser = None;
         let out = match row.value {
             ChooserValue::JoinRep { rep, device } => {
-                let join = command_of::<JoinDevice>(serde_json::json!({ "rep": rep, "device": device }));
+                let join = AnyCommand::named::<JoinDevice>(serde_json::json!({ "rep": rep, "device": device }));
                 let (outcome, notices) = self.run_logged_or_commit(&join, None);
                 if outcome == Outcome::Done
                     && let Some(toast) = rep.parse().ok().and_then(|r| self.joined_toast(r, &notices))

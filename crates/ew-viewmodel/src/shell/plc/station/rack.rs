@@ -29,7 +29,7 @@ use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
 use crate::key;
 use crate::shell::move_page::PageMove;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -750,7 +750,7 @@ impl ShellModel {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        let add = command_of::<AddModule>(params);
+        let add = AnyCommand::named::<AddModule>(params);
         let out = self.rack_commit(Some(place), &add);
         if out == Outcome::Done {
             self.rack_cursor(Some(place));
@@ -1089,7 +1089,7 @@ impl ShellModel {
         {
             params["tag"] = parsed.value;
         }
-        let add = command_of::<AddStation>(params);
+        let add = AnyCommand::named::<AddStation>(params);
         let out = self.rack_commit(Some(StationCursor::Head), &add);
         if out != Outcome::Done {
             return out;

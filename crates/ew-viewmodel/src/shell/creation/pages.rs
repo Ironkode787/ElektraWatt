@@ -9,7 +9,7 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField, text_param};
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
@@ -209,7 +209,7 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let command = command_of::<CreatePage>(params);
+        let command = AnyCommand::named::<CreatePage>(params);
         let (out, notices) = self.host_create_noticed(&command);
         let out = self.form_done(PAGE_NEW.action, out);
         if out == Outcome::Done
@@ -338,7 +338,7 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let command = command_of::<CreateSection>(params);
+        let command = AnyCommand::named::<CreateSection>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             self.notify(
@@ -586,7 +586,7 @@ impl ShellModel {
         if !description.trim().is_empty() {
             params["description"] = Value::String(description.trim().to_owned());
         }
-        let command = command_of::<CreateStructureNode>(params);
+        let command = AnyCommand::named::<CreateStructureNode>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             // The node as a person reads it: its aspect's word and its designation with the aspect's sign.

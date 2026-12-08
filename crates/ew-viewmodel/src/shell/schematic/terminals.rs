@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 
 use super::editing::Pick;
 use crate::key;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
@@ -211,7 +211,7 @@ impl ShellModel {
                 }
             }
         }
-        let command = command_of::<CreateDevice>(params);
+        let command = AnyCommand::named::<CreateDevice>(params);
         let out = self.host_commit(&command);
         let out = self.strip_form_done(out);
         if out != Outcome::Done {

@@ -12,7 +12,7 @@ use ew_api::output::SurfaceOffer;
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 
@@ -197,7 +197,7 @@ impl ShellModel {
                     .collect()
             })
             .unwrap_or_default();
-        let command = command_of::<AddSurface>(params);
+        let command = AnyCommand::named::<AddSurface>(params);
         let out = self.host_create(&command);
         if out != Outcome::Done {
             return Err(out);

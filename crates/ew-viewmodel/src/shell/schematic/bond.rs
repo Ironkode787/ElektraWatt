@@ -26,7 +26,6 @@ use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uu
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use crate::shell::tools::command_of;
 use crate::shell::{Outcome, PaletteState, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -144,7 +143,7 @@ impl ShellModel {
         if let Some(via) = via {
             params["via"] = Value::String(via.to_string());
         }
-        let command = command_of::<CreateBond>(params);
+        let command = AnyCommand::named::<CreateBond>(params);
         self.preview_host_card(&command, key!("reason-bond"))
     }
 

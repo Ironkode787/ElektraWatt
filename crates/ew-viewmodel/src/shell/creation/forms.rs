@@ -11,7 +11,7 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
-use crate::shell::tools::command_of;
+use ew_api::AnyCommand;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -150,7 +150,7 @@ impl ShellModel {
             .project_session()
             .map(|s| s.media().into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default();
-        let out = self.host_create(&command_of::<EditMedium>(json!({ "set": set })));
+        let out = self.host_create(&AnyCommand::named::<EditMedium>(json!({ "set": set })));
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-medium-new"), &[name.trim()]), true);
         }
@@ -978,7 +978,7 @@ impl ShellModel {
         if !project.is_empty() {
             params["project"] = Value::String(project);
         }
-        let command = command_of::<CreateExternalRef>(params);
+        let command = AnyCommand::named::<CreateExternalRef>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             // The label `ip.external` takes (item 8).
@@ -1119,7 +1119,7 @@ impl ShellModel {
             params["section"] = Value::String(id);
         }
         let had = self.list_pages_of(&kind);
-        let command = command_of::<CreateReportBlock>(params);
+        let command = AnyCommand::named::<CreateReportBlock>(params);
         let out = self.host_create(&command);
         // A list of that kind already a page of the set:
         // the toast says where, with Go to page beside Undo.
@@ -1257,7 +1257,7 @@ impl ShellModel {
                         Outcome::refused(key!("reason-cover-no-room"))
                     };
                 };
-                let command = command_of::<CreateReportBlock>(params);
+                let command = AnyCommand::named::<CreateReportBlock>(params);
                 let out = self.host_create(&command);
                 if out == Outcome::Done {
                     self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
@@ -1289,7 +1289,7 @@ impl ShellModel {
                 if let Some(id) = section_of(self, number) {
                     params["section"] = Value::String(id);
                 }
-                let command = command_of::<CreateReportBlock>(params);
+                let command = AnyCommand::named::<CreateReportBlock>(params);
                 let out = self.host_create(&command);
                 if out == Outcome::Done {
                     let words = report_kind_words("profile_tables");

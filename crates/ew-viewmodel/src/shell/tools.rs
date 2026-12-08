@@ -2123,17 +2123,6 @@ pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {
     }
 }
 
-/// The command `C` for the text of a form: the bridge from members a form assembles as JSON to a helper. Its name is the
-/// type's own `NAME` (a reference search for `C` finds the site) and its members are handed on unread, so that the engine
-/// reads and refuses them on the helper's own route, in its own words. The next package decides what becomes of these
-/// sites.
-pub(super) fn command_of<C: ew_api::commands::Command>(params: Value) -> AnyCommand {
-    AnyCommand {
-        name: C::NAME.to_owned(),
-        params,
-    }
-}
-
 /// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview
 /// of a command shows ([`PreviewRefusal::words`]).
 pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {

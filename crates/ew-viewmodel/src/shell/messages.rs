@@ -17,7 +17,7 @@ use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
-use super::tools::{Kept, command_of};
+use super::tools::Kept;
 use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::canvas::PageId;
 use crate::key;
@@ -1073,7 +1073,7 @@ impl ShellModel {
                 false,
             );
         }
-        let all = command_of::<FixAll>(serde_json::json!({ "fixes": fixes }));
+        let all = AnyCommand::named::<FixAll>(serde_json::json!({ "fixes": fixes }));
         self.preview_fix(&all, rule, n)
     }
 
