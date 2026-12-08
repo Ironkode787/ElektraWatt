@@ -76,16 +76,34 @@ pub struct DraftIdentity {
     pub fndef: Option<Id<FnDef>>,
 }
 
-/// A source-reader finding. The message retains the reader's original language.
+/// A source-reader finding: its code, and what was changed or omitted as a message kind with its arguments, which the
+/// program words in the reader's language ([`ImportDetail::words`]).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportDetail {
     /// Stable source-reader diagnostic code.
     pub code: String,
-    /// What was changed or omitted, in the reader's original wording.
-    pub message: String,
+    /// What was changed or omitted as a sentence in English: only a draft an older build saved holds one, and it is
+    /// shown as it was saved; an import writes the `kind` and the `args` instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// What was changed or omitted: the name of the message kind (`qet-element-unsupported`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// The arguments of the message kind by name: a value of the source file or a number.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub args: std::collections::BTreeMap<String, ew_schema::RunArg>,
     /// Source line when available.
     pub line: Option<u32>,
+}
+
+impl ImportDetail {
+    /// The finding in the words of `lang` (`en-GB` or `nl-NL`): the program's text for its kind and arguments, else the
+    /// sentence an older build saved, as it was saved.
+    pub fn words(&self, lang: &str) -> String {
+        ew_checks::rules::imp::stored_text(self.kind.as_deref(), self.message.as_deref(), &self.args)
+            .map_or_else(String::new, |text| ew_checks::messages::text(&text, lang))
+    }
 }
 
 /// A validation message with a stable code, field path and localisable arguments.
@@ -1268,10 +1286,15 @@ fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
     draft.import_details = imported
         .entries
         .into_iter()
-        .map(|entry| ImportDetail {
-            code: entry.code.to_string(),
-            message: entry.message,
-            line: entry.location.and_then(|location| location.line),
+        .map(|entry| {
+            let (kind, args) = entry.say.stored();
+            ImportDetail {
+                code: entry.code.to_string(),
+                message: None,
+                kind: Some(kind),
+                args,
+                line: entry.location.and_then(|location| location.line),
+            }
         })
         .collect();
     draft.symbol.meta.key = Some(key.parse().map_err(input)?);
@@ -1470,7 +1493,10 @@ pub fn import_dxf(
                 d["import_details"] = json!(b
                     .entries
                     .iter()
-                    .map(|e| json!({"code": e.code.to_string(), "message": e.message, "line": null}))
+                    .map(|e| {
+                        let (kind, args) = e.say.stored();
+                        json!({"code": e.code.to_string(), "kind": kind, "args": args, "line": null})
+                    })
                     .collect::<Vec<_>>());
                 SymbolDraft::parse(&serde_json::to_vec(&d).map_err(input)?)
             })

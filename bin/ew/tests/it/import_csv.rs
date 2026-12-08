@@ -37,7 +37,7 @@ fn import_lines(tables: &std::path::Path, mode: ew_api::import::ImportMode, last
             },
             None => String::new(),
         };
-        out.push_str(&format!("{} {severity}: {at}{}\n", e.code, e.message));
+        out.push_str(&format!("{} {severity}: {at}{}\n", e.code, ew_api::import::said_by_default(&e.say)));
     }
     if let Some(last) = last {
         out.push_str(last);

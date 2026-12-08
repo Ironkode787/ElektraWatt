@@ -1260,7 +1260,7 @@ mod tests {
             (e.code, e.severity),
             (Code::UNRESOLVED_REFERENCE, Severity::Error)
         );
-        assert_eq!(e.say.to_string(), "qet-conductor-dropped: which=2, reason=element-not-found");
+        assert_eq!(e.say.to_string(), "qet-conductor-dropped: which=2, end_reason=element-not-found");
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.folio.as_deref(), Some("F1"));
         assert_eq!(loc.item.as_deref(), Some("conductor 0"));
@@ -1280,11 +1280,11 @@ mod tests {
         assert_eq!(out.lost, 2);
         assert_eq!(
             f.entries()[0].say.to_string(),
-            "qet-conductor-dropped: which=1, reason=no-cp"
+            "qet-conductor-dropped: which=1, end_reason=no-cp"
         );
         assert_eq!(
             f.entries()[1].say.to_string(),
-            "qet-conductor-dropped: which=2, reason=not-imported"
+            "qet-conductor-dropped: which=2, end_reason=not-imported"
         );
     }
 
@@ -1518,20 +1518,20 @@ mod tests {
         assert_eq!(route, l_shape);
         assert_eq!(
             note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
-            Some("qet-wire-stored-path-not-kept: reason=overlap")
+            Some("qet-wire-stored-path-not-kept: route_reason=overlap")
         );
         // Neither: unrouted, with the reason.
         let (route, note) = wire_route(Some((a, None)), Some((b, left.clone())), &over);
         assert!(route.is_empty());
         assert_eq!(
             note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
-            Some("qet-wire-unrouted: reason=overlap")
+            Some("qet-wire-unrouted: route_reason=overlap")
         );
         let (route, note) = wire_route(Some((a, None)), Some((b, left.clone())), &[]);
         assert!(route.is_empty());
         assert_eq!(
             note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
-            Some("qet-wire-unrouted: reason=direction-unknown")
+            Some("qet-wire-unrouted: route_reason=direction-unknown")
         );
         // Terminals that touch: nothing to draw at one point, the 1 nm between them otherwise; nothing to report.
         assert_eq!(
@@ -1546,7 +1546,7 @@ mod tests {
         let (_, note) = wire_route(None, Some((b, down)), &[]);
         assert_eq!(
             note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
-            Some("qet-wire-unrouted: reason=no-position")
+            Some("qet-wire-unrouted: route_reason=no-position")
         );
     }
 
@@ -1893,7 +1893,7 @@ mod tests {
         assert_eq!(out.lost, 1);
         assert_eq!(
             f.entries()[0].say.to_string(),
-            "qet-conductor-dropped: which=1, reason=terminal-not-specified"
+            "qet-conductor-dropped: which=1, end_reason=terminal-not-specified"
         );
     }
 }

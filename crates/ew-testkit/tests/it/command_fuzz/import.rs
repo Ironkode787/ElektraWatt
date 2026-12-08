@@ -371,7 +371,7 @@ pub fn check(damage: &Damage, deep: bool, stats: &mut ImportStats) -> Result<(),
             .entries
             .iter()
             .filter(|e| e.severity != Severity::Info)
-            .map(|e| format!("{} {}", e.code, e.message))
+            .map(|e| format!("{} {}", e.code, ew_api::import::said_by_default(&e.say)))
             .collect();
         if !bad.is_empty() {
             return Err(at(format!(

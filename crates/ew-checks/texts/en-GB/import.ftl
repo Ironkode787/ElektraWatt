@@ -8,7 +8,7 @@
 
 ## The words an importer stores by name: `import-word-<argument>-<value>`, which the argument of that name is replaced by
 
--dropped = Row dropped:
+-dropped = row dropped:
 
 import-word-unit-um = micrometres
 import-word-unit-mm = millimetres
@@ -43,6 +43,9 @@ import-word-what-physical-net = physical net
 import-word-what-configuration-project = configuration project
 import-word-what-external-reference = external reference
 import-word-what-party = party
+
+import-word-rows-devices = devices
+import-word-rows-structure = structure
 
 import-word-why-syntax = not a decimal number
 import-word-why-too-long = too many significant digits
@@ -377,6 +380,11 @@ import-qet-conductor-field-kept = conductor { $name } kept as text on { $count }
 import-qet-junction-star = junction wiring assumed (star) at a QET junction element
 import-qet-wire-unrouted = wire left unrouted: { $route_reason }
 import-qet-wire-stored-path-not-kept = stored path not kept ({ $route_reason }); QET's automatic path used
+import-qet-collection-too-deep = { $path }: not converted: more than { $depth } folders deep: not read
+import-qet-collection-too-large = { $path }: not converted: larger than { $limit } bytes
+import-qet-collection-not-utf8 = { $path }: not converted: not UTF-8 text
+import-qet-collection-not-converted = { $path }: not converted: { $reason }
+import-qet-collection-element-twice = { $path }: the same element as an earlier file: kept once
 
 ## EPLAN
 

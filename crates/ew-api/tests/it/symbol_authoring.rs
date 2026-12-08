@@ -80,13 +80,33 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
         .iter()
         .find(|d| d.code == "EW-IMP-004")
         .unwrap();
-    assert_eq!(
-        finding.message,
-        "line end square not supported, drawn without marker"
-    );
+    // The draft keeps what the finding says, not a sentence: the reader's language words it.
+    assert!(finding.message.is_none());
+    assert_eq!(finding.words("en-GB"), "line end square not supported, drawn without marker");
+    assert_eq!(finding.words("nl-NL"), "lijneinde square wordt niet ondersteund, getekend zonder markering");
     assert!(finding.line.is_some());
     let reopened = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()).unwrap();
     assert_eq!(reopened.import_details, draft.import_details);
+}
+
+/// A draft an older build saved holds the finding as a sentence: it opens, shows as it was saved in either language,
+/// and is saved as it was.
+#[test]
+fn an_older_drafts_sentence_is_shown_as_saved() {
+    let xml = include_str!("../../../ew-import-qet/tests/fixtures/contact_no.elmt");
+    let draft = symbols::import_qet(xml.as_bytes(), "contact.elmt", "example.contact").unwrap();
+    let mut json = serde_json::to_value(&draft).unwrap();
+    json["import_details"] = json!([
+        {"code": "EW-IMP-004", "message": "line end square not supported, drawn without marker", "line": 3}
+    ]);
+    let older = SymbolDraft::parse(&serde_json::to_vec(&json).unwrap()).unwrap();
+    let detail = &older.import_details[0];
+    assert!(detail.kind.is_none() && detail.args.is_empty());
+    for lang in ["en-GB", "nl-NL"] {
+        assert_eq!(detail.words(lang), "line end square not supported, drawn without marker");
+    }
+    let saved = serde_json::to_value(&older).unwrap();
+    assert_eq!(saved["import_details"], json["import_details"]);
 }
 
 /// A fresh library `symbols.ewlib` in its own directory, with its registry.

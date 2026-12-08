@@ -229,7 +229,7 @@ says! {
         Unknown { what, value } = "tables-unknown",
         /// As [`TablesSay::Unknown`], in a column.
         UnknownIn { what, value, column } = "tables-unknown-in",
-        /// A row's parent chain is a cycle (`what` names the table's rows by their stored word).
+        /// A row's parent chain is a cycle (`rows` names the table's rows).
         ParentCycle { rows } = "tables-parent-cycle",
         /// A row's parent was dropped.
         ParentDropped { parent } = "tables-parent-dropped",
@@ -506,9 +506,9 @@ says! {
         // An item that is skipped, with the reason.
         /// An attribute is missing.
         ItemAttributeMissing { name } = "qet-item-attribute-missing",
-        /// An attribute's value does not read (`reason`: `syntax`, `too-long` or `out-of-range`).
+        /// An attribute's value does not read (`why`: `syntax`, `too-long` or `out-of-range`).
         ItemAttributeBad { name, value, why } = "qet-item-attribute-bad",
-        /// A value is out of its range or does not read (`what` is the QET attribute, `reason` as above).
+        /// A value is out of its range or does not read (`attribute` is the QET attribute, `why` as above).
         ItemValueBad { attribute, why } = "qet-item-value-bad",
         /// A marker's coordinate is out of range.
         ItemMarkerCoordinate = "qet-item-marker-coordinate",
@@ -570,7 +570,7 @@ says! {
         ShapeFewPoints = "qet-shape-few-points",
         /// A shape is skipped: its type is not understood.
         ShapeTypeUnknown { value } = "qet-shape-type-unknown",
-        /// A shape is skipped: a coordinate is out of range (`reason`: `syntax`, `too-long` or `out-of-range`).
+        /// A shape is skipped: a coordinate is out of range (`why`: `syntax`, `too-long` or `out-of-range`).
         ShapeOutOfRange { why } = "qet-shape-out-of-range",
         /// A dash-dot-dot pen is drawn dash-dot.
         ShapeDashDotDot = "qet-shape-dash-dot-dot",
@@ -671,10 +671,10 @@ says! {
         TitleBlockGridBad { template } = "qet-title-block-grid-bad",
         /// A cell outside the grid of a title-block template is not drawn.
         TitleBlockCellOutside { template } = "qet-title-block-cell-outside",
-        /// A title-block logo is not imported (`reason`: `no-logo`, `storage`, `too-large`, `refused`, `no-size` or
+        /// A title-block logo is not imported (`logo_reason`: `no-logo`, `storage`, `too-large`, `refused`, `no-size` or
         /// `geometry`).
         LogoNotImported { logo, logo_reason } = "qet-logo-not-imported",
-        /// An element is dropped, with the reason (`builtin-fndef`, `cable-or-fndef`, `master-or-fndef`, `ip-fndef` or
+        /// An element is dropped, with the reason (`drop_reason`: `builtin-fndef`, `cable-or-fndef`, `master-or-fndef`, `ip-fndef` or
         /// `terminal-builtin-fndef`).
         ElementDropped { drop_reason } = "qet-element-dropped",
         /// The names of the two ends of a folio-report pair differ.
@@ -687,7 +687,7 @@ says! {
         FolioReportTerminals { count } = "qet-folio-report-terminals",
         /// Folio-report names were synthesised.
         FolioReportNamesSynthesised { count, folio } = "qet-folio-report-names-synthesised",
-        /// A conductor is dropped: an end does not resolve (`which` is 1 or 2; `reason`: `no-cp`, `not-imported`,
+        /// A conductor is dropped: an end does not resolve (`which` is 1 or 2; `end_reason`: `no-cp`, `not-imported`,
         /// `terminal-not-found`, `terminal-not-specified`, `element-not-found`, `terminal-id-not-found` or
         /// `nothing-named`).
         ConductorDropped { which, end_reason } = "qet-conductor-dropped",
@@ -701,13 +701,22 @@ says! {
         ConductorFieldKept { name, count, distinct } = "qet-conductor-field-kept",
         /// A junction's wiring is assumed to be a star.
         JunctionStar = "qet-junction-star",
-        /// A wire is left unrouted (`reason`: `no-position`, `direction-unknown`, `out-of-range`, `slanted`,
+        /// A wire is left unrouted (`route_reason`: `no-position`, `direction-unknown`, `out-of-range`, `slanted`,
         /// `off-grid` or `overlap`).
         WireUnrouted { route_reason } = "qet-wire-unrouted",
-        /// A conductor's stored path is not kept: QET's automatic path is used (`reason` as for
+        /// A conductor's stored path is not kept: QET's automatic path is used (`route_reason` as for
         /// [`QetSay::WireUnrouted`]).
         WireStoredPathNotKept { route_reason } = "qet-wire-stored-path-not-kept",
-        // Findings still to be said as kinds follow.
+        /// A folder of an element collection is below the deepest folder read (`path` inside the collection).
+        CollectionTooDeep { path, depth } = "qet-collection-too-deep",
+        /// A file of an element collection is larger than an element definition may be.
+        CollectionTooLarge { path, limit } = "qet-collection-too-large",
+        /// A file of an element collection is no UTF-8 text.
+        CollectionNotUtf8 { path } = "qet-collection-not-utf8",
+        /// A file of an element collection is not converted (`reason` is the reader's own text).
+        CollectionNotConverted { path, reason } = "qet-collection-not-converted",
+        /// A file of an element collection holds the same element as an earlier file: kept once.
+        CollectionElementTwice { path } = "qet-collection-element-twice",
     }
 
     /// The findings of the EPLAN imports (EW-IMP-201 to 207): the Data Portal parts files (EDZ, part XML) and the
@@ -727,11 +736,11 @@ says! {
         LengthUnitConverted { file_unit } = "eplan-length-unit-converted",
         /// A part has more pins than one part or one file may have.
         PartPinsLimit { part, skipped } = "eplan-part-pins-limit",
-        /// A part's identifier (`what`: `type-number` or `order-number`) is not valid and is left out.
+        /// A part's identifier (`ident`: `type-number` or `order-number`) is not valid and is left out.
         PartIdentNotValid { ident, value, part } = "eplan-part-ident-not-valid",
         /// A language of a part's description is not a language and a text.
         PartDescriptionLanguage { value, part } = "eplan-part-description-language",
-        /// A part's length (`member`: `width`, `height` ...) is not a length and is left out.
+        /// A part's length (`dimension`: `width`, `height` ...) is not a length and is left out.
         PartLengthBad { dimension, value, part } = "eplan-part-length-bad",
         /// A free property of a part has no usable name.
         PartFreePropertyName { name, part } = "eplan-part-free-property-name",

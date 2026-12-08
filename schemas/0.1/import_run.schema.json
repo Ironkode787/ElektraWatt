@@ -32,10 +32,32 @@
       ],
       "type": "object"
     },
+    "RunArg": {
+      "anyOf": [
+        {
+          "description": "A number.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "A text as the source has it.",
+          "type": "string"
+        }
+      ],
+      "description": "An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), or a text of the source file (a name, a\nvalue, a path inside the source) which no language changes."
+    },
     "RunEntry": {
       "additionalProperties": true,
-      "description": "One finding of an [`ImportRun`] (doc 14 §2.4), its text the importer's English.",
+      "description": "One finding of an [`ImportRun`] (doc 14 §2.4): its code and what happened as a message kind with its named\narguments, which the program words in the reader's language.",
       "properties": {
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RunArg"
+          },
+          "description": "The arguments of the message kind by name: a value of the source file or a number.",
+          "type": "object"
+        },
         "code": {
           "description": "The code, `EW-IMP-nnn`.",
           "type": "string"
@@ -58,6 +80,13 @@
           ],
           "description": "The quick fix the finding offers."
         },
+        "kind": {
+          "description": "What happened: the name of the message kind (`qet-style-unsupported`), which the program words in the reader's\nlanguage from `args`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "location": {
           "anyOf": [
             {
@@ -70,8 +99,11 @@
           "description": "Where in the source."
         },
         "message": {
-          "description": "What happened, in English.",
-          "type": "string"
+          "description": "What happened as a sentence in English: only a run an older build stored holds one, and the program shows it as\nstored; an import writes the `kind` and the `args` instead.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "severity": {
           "$ref": "#/$defs/RunSeverity",
@@ -87,8 +119,7 @@
       },
       "required": [
         "code",
-        "severity",
-        "message"
+        "severity"
       ],
       "type": "object"
     },

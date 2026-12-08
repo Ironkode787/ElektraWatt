@@ -20,8 +20,33 @@ use crate::{Session, SessionOptions};
 
 pub use ew_import_qet::migration;
 pub use ew_interop_api::{
-    Code, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceLocation,
+    Code, ImportBatch, ImportError, ImportReport, ReportEntry, Say, Severity, SourceLocation,
 };
+
+/// What a finding of an import says, in the words of `lang` (`en-GB` or `nl-NL`): the program's text for its kind with
+/// its arguments, a value of the source file as it is. The window words a finding in its language, the command line in
+/// the default one.
+pub fn said(say: &Say, lang: &str) -> String {
+    ew_checks::messages::text(&ew_checks::rules::imp::import_text(say), lang)
+}
+
+/// A finding of an import in the command line's words (the default language): what a report line prints.
+pub fn said_by_default(say: &Say) -> String {
+    said(say, ew_checks::messages::DEFAULT_LANGUAGE)
+}
+
+/// A refusal of a whole file in words: the first finding a strict import made with its pointer (the file, the row's key,
+/// the line), worded in the default language, or the importer's own sentence.
+fn refusal_words(e: &ImportError) -> String {
+    match e {
+        ImportError::Said { file, row, line, say } => {
+            let row = row.as_ref().map_or_else(String::new, |key| format!(", row `{key}`"));
+            let line = line.map_or_else(String::new, |n| format!(", line {n}"));
+            format!("{file}{row}{line}: {}", said_by_default(say))
+        }
+        other => other.to_string(),
+    }
+}
 
 // -------------------------------------------------------------------------------------------------------------------
 // The front door
@@ -81,7 +106,7 @@ impl From<ImportError> for Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Refusal::Import(e) => write!(f, "{e}"),
+            Refusal::Import(e) => f.write_str(&refusal_words(e)),
             Refusal::Panicked { file } => write!(
                 f,
                 "The importer stopped on an internal error while reading {file}; nothing was imported."
@@ -532,40 +557,47 @@ pub fn run_of(
     let entries = report
         .entries
         .iter()
-        .map(|e| RunEntry {
-            code: e.code.to_string(),
-            severity: match e.severity {
-                Severity::Info => RunSeverity::Info,
-                Severity::Warning => RunSeverity::Warning,
-                Severity::Error => RunSeverity::Error,
-            },
-            defect: e.defect.map(|d| d.to_string()),
-            message: e.message.clone(),
-            location: e.location.as_ref().map(|l| RunLocation {
-                file: l.file.clone(),
-                member: l.member.clone(),
-                folio: l.folio.clone(),
-                cell: l.cell.clone(),
-                item: l.item.clone(),
-                line: l.line,
-                extra: Default::default(),
-            }),
-            targets: e
-                .targets
-                .iter()
-                .map(|t| RunTarget {
-                    kind: t.kind.name().to_owned(),
-                    id: ew_ids::Id::from_uuid(t.id),
+        .map(|e| {
+            // The run stores what the finding says (its kind and arguments), never a sentence: the window words it
+            // in its language when it shows the run.
+            let (kind, args) = e.say.stored();
+            RunEntry {
+                code: e.code.to_string(),
+                severity: match e.severity {
+                    Severity::Info => RunSeverity::Info,
+                    Severity::Warning => RunSeverity::Warning,
+                    Severity::Error => RunSeverity::Error,
+                },
+                defect: e.defect.map(|d| d.to_string()),
+                message: None,
+                kind: Some(kind),
+                args,
+                location: e.location.as_ref().map(|l| RunLocation {
+                    file: l.file.clone(),
+                    member: l.member.clone(),
+                    folio: l.folio.clone(),
+                    cell: l.cell.clone(),
+                    item: l.item.clone(),
+                    line: l.line,
                     extra: Default::default(),
-                })
-                .collect(),
-            fix: e.fix.as_ref().map(|f| RunFix {
-                label: f.label.clone(),
-                command: f.command.clone(),
-                params: f.params.clone(),
+                }),
+                targets: e
+                    .targets
+                    .iter()
+                    .map(|t| RunTarget {
+                        kind: t.kind.name().to_owned(),
+                        id: ew_ids::Id::from_uuid(t.id),
+                        extra: Default::default(),
+                    })
+                    .collect(),
+                fix: e.fix.as_ref().map(|f| RunFix {
+                    label: f.label.clone(),
+                    command: f.command.clone(),
+                    params: f.params.clone(),
+                    extra: Default::default(),
+                }),
                 extra: Default::default(),
-            }),
-            extra: Default::default(),
+            }
         })
         .collect();
     let s = &report.stats;
@@ -1232,7 +1264,7 @@ impl std::fmt::Display for PartsReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PartsReadError::Io(name, e) => write!(f, "{name}: {e}"),
-            PartsReadError::Import(e) => write!(f, "{e}"),
+            PartsReadError::Import(e) => f.write_str(&refusal_words(e)),
             PartsReadError::Refused(r) => write!(f, "{r}"),
         }
     }
@@ -1455,7 +1487,7 @@ impl std::fmt::Display for TablesError {
             ),
             TablesError::Unreadable { file, error } => write!(f, "{file}: {error}; nothing was imported"),
             TablesError::Library(e) => write!(f, "starter content: {e}"),
-            TablesError::Import(e) => write!(f, "{e}"),
+            TablesError::Import(e) => f.write_str(&refusal_words(e)),
             TablesError::Refused(r) => write!(f, "{r}"),
         }
     }

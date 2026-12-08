@@ -143,7 +143,7 @@ fn statuses(i: &LibraryImport) -> Vec<(String, String)> {
                 RowStatus::Updated { from, version } => format!("updated {from} -> {version}"),
                 RowStatus::Unchanged => "unchanged".to_owned(),
                 RowStatus::Duplicate { of_line } => format!("duplicate of {of_line}"),
-                RowStatus::Rejected(why) => format!("rejected: {why}"),
+                RowStatus::Rejected(why) => ew_api::import::said_by_default(&why.say().into()),
             };
             (r.part_number.clone(), s)
         })
@@ -246,7 +246,7 @@ fn a_second_import_into_a_library_updates_in_place_and_needs_a_bump() {
             ("A9P52610".to_owned(), "new".to_owned()),
             ("3209510".to_owned(), "new".to_owned()),
             ("GP-100".to_owned(), "new".to_owned()),
-            (String::new(), "rejected: no part number".to_owned()),
+            (String::new(), "row rejected: no part number".to_owned()),
         ],
     );
     assert_eq!(one.import.manufacturers.len(), 1, "Generic Panels is new");
@@ -411,7 +411,7 @@ fn a_library_import_names_another_librarys_manufacturer_only_through_depends() {
     assert!(
         statuses(&again)
             .iter()
-            .all(|(_, s)| s == "unchanged" || s.starts_with("rejected")),
+            .all(|(_, s)| s == "unchanged" || s.starts_with("row rejected")),
         "{:?}",
         statuses(&again)
     );

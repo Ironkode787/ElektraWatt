@@ -742,7 +742,7 @@ fn a_device_parent_cycle_is_dropped_with_its_children() {
     expect_error(&b, 3, "devices.csv", "-1F3", "tables-parent-dropped");
     // The case in words, no invariant code.
     let cycle: Vec<_> = errors(&b, 2).iter().map(|e| e.say.to_string()).collect();
-    assert_eq!(cycle, ["tables-parent-cycle: what=devices"; 2]);
+    assert_eq!(cycle, ["tables-parent-cycle: rows=devices"; 2]);
     assert_eq!(devices(&b), 1);
 }
 

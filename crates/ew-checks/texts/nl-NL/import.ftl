@@ -9,7 +9,7 @@
 
 ## De woorden die een importer bij naam bewaart: `import-word-<argument>-<waarde>`, waardoor het argument van die naam wordt vervangen
 
--dropped = Rij overgeslagen:
+-dropped = rij overgeslagen:
 
 import-word-unit-um = micrometer
 import-word-unit-mm = millimeter
@@ -44,6 +44,9 @@ import-word-what-physical-net = fysiek net
 import-word-what-configuration-project = configuratieproject
 import-word-what-external-reference = externe verwijzing
 import-word-what-party = partij
+
+import-word-rows-devices = apparaten
+import-word-rows-structure = structuur
 
 import-word-why-syntax = geen decimaal getal
 import-word-why-too-long = te veel significante cijfers
@@ -378,6 +381,11 @@ import-qet-conductor-field-kept = geleider-{ $name } bewaard als tekst bij { $co
 import-qet-junction-star = aftakkingsbedrading als ster aangenomen bij een QET-aftakkingselement
 import-qet-wire-unrouted = draad zonder route gelaten: { $route_reason }
 import-qet-wire-stored-path-not-kept = bewaard pad niet overgenomen ({ $route_reason }); het automatische pad van QET gebruikt
+import-qet-collection-too-deep = { $path }: niet omgezet: meer dan { $depth } mappen diep: niet gelezen
+import-qet-collection-too-large = { $path }: niet omgezet: groter dan { $limit } bytes
+import-qet-collection-not-utf8 = { $path }: niet omgezet: geen UTF-8-tekst
+import-qet-collection-not-converted = { $path }: niet omgezet: { $reason }
+import-qet-collection-element-twice = { $path }: hetzelfde element als in een eerder bestand: één keer bewaard
 
 ## EPLAN
 

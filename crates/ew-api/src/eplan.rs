@@ -135,7 +135,7 @@ pub fn terms_entry(file: &str) -> ReportEntry {
     ReportEntry::new(
         crate::import::Code::imp(201),
         Severity::Info,
-        "the EPLAN Data Portal terms notice was shown before this EDZ import",
+        ew_interop_api::EplanSay::TermsNoticeShown,
     )
     .at(crate::import::SourceLocation {
         file: file.to_owned(),

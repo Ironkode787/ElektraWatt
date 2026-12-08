@@ -171,7 +171,8 @@ ew symbol import custom.slk --key example.import > imported-drafts.json
 Template and schema print JSON. Validation prints stable issue codes, JSON pointers and details, exiting 0
 when valid, 1 for validation findings, or 2 for unreadable/malformed input. Import prints an **array** of drafts;
 choose one object and save it as a `.symbol.json` file. QET conversion findings are retained in
-`import_details` with their original message, code and source line, so tools can identify each loss. Publication
+`import_details` with their code, source line and message kind with its arguments (`kind`, `args`; a draft of an
+earlier version holds the English sentence as `message`), so tools can identify each loss. Publication
 validates again and uses the ordinary library writer's lock, version and transaction protections. It does not save the
 current project. Without `--key`, import uses the file's name as the key. Publication prints `result` (`added`,
 `updated` or `unchanged`) and the draft's `identity`; copy that `identity` into the draft file to publish later

@@ -70,3 +70,34 @@ fn the_entries_of_a_lineage_s_last_run_are_findings_of_their_codes() {
         (Severity::Warning, "plant.qet")
     );
 }
+
+/// An entry stores what it says as a message kind with its arguments, and its finding reads in the language asked
+/// for, a value of the source as it is; an entry an older build stored as a sentence shows that sentence as it was
+/// stored, in either language.
+#[test]
+fn an_entry_is_worded_by_its_kind_and_an_older_one_shows_its_sentence() {
+    let mut fx = Fx::base();
+    fx.push(json!({
+        "$k": "import_lineage", "id": us(LINEAGE), "importer": "qet", "source_name": "plant",
+        "anchor": {"fixed": "plant"}, "namespace": us(0xF000), "last_run": us(LAST),
+    }));
+    fx.push(run(
+        LAST,
+        json!([
+            {"code": "EW-IMP-004", "severity": "info", "kind": "qet-element-unsupported",
+             "args": {"name": "wibble"}, "location": {"file": "plant.qet"}},
+            {"code": "EW-IMP-006", "severity": "warning", "message": "font substituted",
+             "location": {"file": "plant.qet"}},
+        ]),
+    ));
+    let m = fx.build();
+    let said = |code: &str, lang: &str| {
+        let found = release_findings_of(&m, code);
+        ew_checks::messages::render(&found[0], lang)
+    };
+    assert_eq!(said("EW-IMP-004", "en-GB"), "unsupported element <wibble> dropped");
+    assert_eq!(said("EW-IMP-004", "nl-NL"), "niet-ondersteund element <wibble> weggelaten");
+    for lang in ["en-GB", "nl-NL"] {
+        assert_eq!(said("EW-IMP-006", lang), "font substituted", "{lang}");
+    }
+}

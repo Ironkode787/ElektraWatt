@@ -426,17 +426,24 @@ pub struct ReportRow {
     pub severity: ReportSeverity,
     /// The table line, where the finding has one.
     pub line: Option<u64>,
-    /// The message.
+    /// What the finding says: the name of its message kind (`catalog-reject-no-part-number`).
+    pub kind: String,
+    /// The arguments of the message kind by name: a value of the source file or a number.
+    pub args: BTreeMap<String, ew_schema::RunArg>,
+    /// The message in English, the kind worded with its arguments.
     pub message: String,
 }
 
 impl From<&crate::import::ReportEntry> for ReportRow {
     fn from(e: &crate::import::ReportEntry) -> ReportRow {
+        let (kind, args) = e.say.stored();
         ReportRow {
             code: e.code.to_string(),
             severity: e.severity.into(),
             line: e.location.as_ref().and_then(|l| l.line).map(u64::from),
-            message: e.message.clone(),
+            kind,
+            args,
+            message: crate::import::said_by_default(&e.say),
         }
     }
 }
@@ -1550,18 +1557,25 @@ pub struct TableReportRow {
     pub file: Option<String>,
     /// The table line, where the finding has one.
     pub line: Option<u64>,
-    /// The message.
+    /// What the finding says: the name of its message kind (`tables-unknown`).
+    pub kind: String,
+    /// The arguments of the message kind by name: a value of the source file or a number.
+    pub args: BTreeMap<String, ew_schema::RunArg>,
+    /// The message in English, the kind worded with its arguments.
     pub message: String,
 }
 
 impl From<&crate::import::ReportEntry> for TableReportRow {
     fn from(e: &crate::import::ReportEntry) -> TableReportRow {
+        let (kind, args) = e.say.stored();
         TableReportRow {
             code: e.code.to_string(),
             severity: e.severity.into(),
             file: e.location.as_ref().map(|l| l.file.clone()),
             line: e.location.as_ref().and_then(|l| l.line).map(u64::from),
-            message: e.message.clone(),
+            kind,
+            args,
+            message: crate::import::said_by_default(&e.say),
         }
     }
 }

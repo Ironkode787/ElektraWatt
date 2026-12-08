@@ -312,14 +312,14 @@ fn import(text: &str) -> Imported {
     imported
 }
 
-fn entries<'a>(imported: &'a Imported, code: &str) -> Vec<&'a str> {
+fn entries(imported: &Imported, code: &str) -> Vec<String> {
     imported
         .batch
         .report
         .entries
         .iter()
         .filter(|e| e.code.to_string() == code)
-        .map(|e| e.message.as_str())
+        .map(|e| ew_api::import::said_by_default(&e.say))
         .collect()
 }
 
@@ -329,7 +329,7 @@ fn all_entries(imported: &Imported) -> String {
         .report
         .entries
         .iter()
-        .map(|e| format!("{} {:?}: {}", e.code, e.severity, e.message))
+        .map(|e| format!("{} {:?}: {}", e.code, e.severity, ew_api::import::said_by_default(&e.say)))
         .collect::<Vec<_>>()
         .join("\n")
 }

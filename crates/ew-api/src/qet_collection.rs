@@ -14,6 +14,7 @@ use std::path::Path;
 use ew_ids::v5::{self, LineageAnchor};
 use ew_ids::{Id, Uuid};
 use ew_import_qet::{ElementSource, read_element};
+use ew_interop_api::{QetSay, Say};
 use ew_schema::{ImportLineage, LibDocument, Project};
 use sha2::Digest as _;
 
@@ -41,7 +42,7 @@ pub struct Collection {
     pub licence: Option<[u8; 32]>,
     /// What is not read (path, why): the files too large to be an element definition, the folders below the deepest
     /// folder read.
-    pub skipped: Vec<(String, String)>,
+    pub skipped: Vec<(String, Say)>,
 }
 
 /// Reads the `.elmt` files below `dir` (links are not followed; at most 16 folders deep, 100,000 files, each at most
@@ -60,7 +61,7 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
         })
     };
     let mut found: Vec<(String, std::path::PathBuf)> = Vec::new();
-    let mut too_deep: Vec<(String, String)> = Vec::new();
+    let mut too_deep: Vec<(String, Say)> = Vec::new();
     let mut todo = vec![(dir.to_path_buf(), String::new(), 0usize)];
     while let Some((folder, prefix, depth)) = todo.pop() {
         for entry in std::fs::read_dir(&folder).map_err(|e| io(&folder, e))? {
@@ -75,7 +76,11 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
             if meta.is_dir() && depth < MAX_DEPTH {
                 todo.push((entry.path(), path, depth + 1));
             } else if meta.is_dir() {
-                too_deep.push((path, format!("more than {MAX_DEPTH} folders deep: not read")));
+                let say = QetSay::CollectionTooDeep {
+                    path: path.as_str().into(),
+                    depth: MAX_DEPTH.into(),
+                };
+                too_deep.push((path, say.into()));
             } else if meta.is_file() && name.to_ascii_lowercase().ends_with(".elmt") {
                 if found.len() as u64 >= u64::from(limits.max_archive_entries) {
                     return Err(too_many(
@@ -94,7 +99,11 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
     for (path, file) in found {
         let len = std::fs::metadata(&file).map_err(|e| io(&file, e))?.len();
         if len > max {
-            skipped.push((path, format!("larger than {max} bytes")));
+            let say = QetSay::CollectionTooLarge {
+                path: path.as_str().into(),
+                limit: max.into(),
+            };
+            skipped.push((path, say.into()));
             continue;
         }
         total += len;
@@ -122,7 +131,7 @@ pub struct Converted {
     /// The symbols read.
     pub symbols: usize,
     /// The files that could not be read, with the reason (path, why).
-    pub refused: Vec<(String, String)>,
+    pub refused: Vec<(String, Say)>,
     /// The findings of the readings and a summary of what repeats.
     pub report: ImportReport,
 }
@@ -154,31 +163,36 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
         let hex: String = sha.iter().map(|b| format!("{b:02x}")).collect();
         format!("qet.licence:{LICENCE_FILE}@sha256:{hex}")
     });
-    for (path, why) in &collection.skipped {
+    for (path, say) in &collection.skipped {
         report.push(ReportEntry::new(
             crate::import::Code::LIMIT,
             Severity::Error,
-            format!("{path}: not converted: {why}"),
+            say.clone(),
         ));
-        refused.push((path.clone(), why.clone()));
+        refused.push((path.clone(), say.clone()));
     }
     for (path, bytes) in &collection.elements {
         let file = path.rsplit('/').next().unwrap_or(path);
+        let not_converted = |reason: String| QetSay::CollectionNotConverted {
+            path: path.into(),
+            reason: reason.into(),
+        };
         let result = std::str::from_utf8(bytes)
-            .map_err(|_| "not UTF-8 text".to_owned())
+            .map_err(|_| QetSay::CollectionNotUtf8 { path: path.into() })
             .and_then(|xml| {
-                let src = ElementSource::new(file, Some(path)).map_err(|e| e.to_string())?;
-                read_element(xml, &src, &lineage, project, &limits).map_err(|e| e.to_string())
+                let src = ElementSource::new(file, Some(path)).map_err(|e| not_converted(e.to_string()))?;
+                read_element(xml, &src, &lineage, project, &limits).map_err(|e| not_converted(e.to_string()))
             });
         let mut imported = match result {
             Ok(i) => i,
-            Err(why) => {
+            Err(say) => {
+                let say = Say::from(say);
                 report.push(ReportEntry::new(
                     crate::import::Code::MALFORMED_ITEM,
                     Severity::Error,
-                    format!("{path}: not converted: {why}"),
+                    say.clone(),
                 ));
-                refused.push((path.clone(), why));
+                refused.push((path.clone(), say));
                 continue;
             }
         };
@@ -201,7 +215,7 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
             report.push(ReportEntry::new(
                 crate::import::Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!("{path}: the same element as an earlier file: kept once"),
+                QetSay::CollectionElementTwice { path: path.into() },
             ));
             continue;
         }

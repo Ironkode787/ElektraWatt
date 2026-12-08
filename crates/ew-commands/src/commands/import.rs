@@ -185,16 +185,17 @@ fn at_path<'v>(value: &'v Value, path: &str) -> Option<&'v Value> {
 }
 
 /// A run entry of a re-import about the record `row`: its item the record in words, so that the finding's subject is
-/// the record.
+/// the record. It stores neither a sentence nor a message kind: the rule's pattern words it, in the reader's language,
+/// from the record and the file.
 fn reimport_entry(code: &str, row: &ReimportRow, file: &str) -> ew_schema::RunEntry {
     let key = row.key;
-    let record = row.record.to_string();
     ew_schema::RunEntry {
         code: code.to_owned(),
         severity: ew_schema::RunSeverity::Warning,
         defect: None,
-        // The rule's pattern in English, as a third party reads the run; the Messages pane words it in its language.
-        message: ew_checks::rules::imp::reimport_message(code, &record, file).unwrap_or_default(),
+        message: None,
+        kind: None,
+        args: Default::default(),
         location: Some(ew_schema::RunLocation {
             file: file.to_owned(),
             item: Some(row.record.to_string()),

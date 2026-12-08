@@ -159,15 +159,15 @@ fn keyed(key: &'static str) -> Text {
     Text::checked_by_macro(key, crate::text_english(key).unwrap_or(key), Some(crate::catalogue), Vec::new())
 }
 
-/// The finding of a stored entry in words: the kind and arguments it stores, else the sentence an older build stored
-/// as written, else nothing (the entries of a re-import, which the rule words from their record and file).
-fn stored_text(e: &ew_schema::RunEntry) -> Option<Text> {
-    match (&e.kind, &e.message) {
-        (Some(kind), _) => Some(match Say::from_stored(kind, &e.args) {
+/// The finding a run or a draft stored in words: the `kind` and `args` it stores, else the `message` an older build
+/// stored, as written, else nothing (the entries of a re-import, which the rule words from their record and file).
+pub fn stored_text(kind: Option<&str>, message: Option<&str>, args: &std::collections::BTreeMap<String, Arg>) -> Option<Text> {
+    match (kind, message) {
+        (Some(kind), _) => Some(match Say::from_stored(kind, args) {
             Some(say) => import_text(&say),
             None => text!("import-unknown"),
         }),
-        (None, Some(message)) => Some(text!("words-as-written", message.clone())),
+        (None, Some(message)) => Some(text!("words-as-written", message.to_owned())),
         (None, None) => None,
     }
 }
@@ -226,7 +226,7 @@ impl Rule for ImportEntries {
                 let reimport = matches!(e.code.as_str(), "EW-IMP-010" | "EW-IMP-011");
                 let mut f = match e.location.as_ref().map(|l| (l.item.as_deref(), l.file.as_str())) {
                     Some((Some(record), file)) if reimport => reimport_args(f, record, file),
-                    _ => match stored_text(e) {
+                    _ => match stored_text(e.kind.as_deref(), e.message.as_deref(), &e.args) {
                         Some(text) => f.worded(text),
                         None => f.written(String::new()),
                     },
@@ -385,7 +385,8 @@ mod tests {
             fix: None,
             extra: Default::default(),
         };
-        let nl = |e| crate::messages::text(&stored_text(&e).expect("worded"), "nl-NL");
+        let stored = |e: &ew_schema::RunEntry| stored_text(e.kind.as_deref(), e.message.as_deref(), &e.args);
+        let nl = |e: ew_schema::RunEntry| crate::messages::text(&stored(&e).expect("worded"), "nl-NL");
         assert_eq!(
             nl(entry(Some("qet-element-unsupported"), None)),
             "niet-ondersteund element <wibble> weggelaten"
@@ -399,7 +400,7 @@ mod tests {
             nl(entry(Some("a-kind-of-a-newer-version"), None)),
             "Een bevinding van een nieuwere versie van ElektraWatt die deze versie niet kan verwoorden."
         );
-        assert!(stored_text(&entry(None, None)).is_none());
+        assert!(stored(&entry(None, None)).is_none());
     }
 
     /// A word of the program an importer stored by name is worded in the reader's language, a value of the source is

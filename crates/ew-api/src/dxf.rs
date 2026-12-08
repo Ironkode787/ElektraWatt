@@ -627,6 +627,6 @@ pub fn dwg_converted(name: &str) -> crate::import::ReportEntry {
     crate::import::ReportEntry::new(
         crate::import::Code::imp(257),
         crate::import::Severity::Info,
-        format!("{name} was converted to DXF by the ODA File Converter before the import."),
+        ew_interop_api::DxfSay::DwgConverted { name: name.into() },
     )
 }

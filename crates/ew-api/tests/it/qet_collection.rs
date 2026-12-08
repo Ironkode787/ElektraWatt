@@ -93,7 +93,7 @@ fn a_folder_too_deep_is_listed_as_not_read() {
         collection
             .skipped
             .iter()
-            .any(|(_, why)| why.contains("folders deep")),
+            .any(|(_, say)| say.kind == "qet-collection-too-deep"),
         "{:?}",
         collection.skipped
     );

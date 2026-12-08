@@ -299,9 +299,17 @@ namespace; otherwise the import into this project is refused in words.
 
 The report is the struct `ImportReport` of `crates/ew-interop-api/src/report.rs`, with its `SourceInfo`, its
 entries (`ReportEntry`, each with its `SourceLocation`, never a filesystem path, and at most one quick fix,
-`QuickFixProposal`) and its `ImportStats`, each member with what it holds. An entry's message is English text; Fluent
-keys and arguments arrive with the migration report's window. The proposals beyond a quick fix are specified; not
-built:
+`QuickFixProposal`) and its `ImportStats`, each member with what it holds. **An entry says what happened as a message
+kind with named arguments, never as a sentence** (`ew_interop_api::Say`, `crates/ew-interop-api/src/say.rs`): an
+importer names the kind by a variant of its own enum (`QetSay`, `EplanSay`, `DxfSay`, `TablesSay`, `CatalogSay`) whose
+fields are the arguments. An argument is a number, a value of the source file as it is (a name, a path inside the source,
+a value as typed) or the stored name of a word of the program (a unit, the kind of a record, a reason): the program
+words the kind in the reader's language from the texts `import-<kind>` of `ew-checks`, a word of the program by its
+text `import-word-<argument>-<word>`, a value of the source as it is. The importer crates are permissive and hold no
+text. The window words an entry in its language (the Messages pane, the symbol editor's import notes), the command line
+in English; its JSON carries `kind`, `args` and the English `message` worded from them. Every kind is declared once, in
+`say.rs`; a test walks the kinds and proves each has both texts and fills every argument. The proposals beyond a quick
+fix are specified; not built:
 
 ```rust
 pub enum Proposal { MergeStructure{from, into}, SetFields{target, fields}, BindText{text, target, field, value, confidence},
@@ -325,9 +333,12 @@ pub enum Proposal { MergeStructure{from, into}, SetFields{target, fields}, BindT
 `ImportRun` is typed within
 format 0.1 (ADR-0011 amendment 4) with the members `id` (UUIDv7), `lineage` (a link; EW-CORE-008 when it
 dangles, no cascade), `importer`, `importer_version`, `source` `{name, sha256, size, format, format_version?}`,
-`as_of?`, `mode` (`strict` or `lenient`), `entries` (each `{code, severity, defect?, message, location?, targets,
-fix?}`, a fix being `{label, command, params}`), `stats`, `record_hashes` and `extra`; no options digest and no
-`acknowledged` member. `ImportLineage.last_run` links the lineage's last run. A run is never changed after
+`as_of?`, `mode` (`strict` or `lenient`), `entries` (each `{code, severity, defect?, kind?, args?, message?, location?,
+targets, fix?}`, a fix being `{label, command, params}`; `kind` names the message kind and `args` holds its arguments
+by name, each a number or a text, §2.4; `message` is the English sentence of a run an older build stored, which the
+program shows as stored and never words again; a new import writes `kind` and `args` and no `message`, and a
+re-import's entry (EW-IMP-010, -011) writes none of the three: its rule words it from the record and the file),
+`stats`, `record_hashes` and `extra`; no options digest and no `acknowledged` member. `ImportLineage.last_run` links the lineage's last run. A run is never changed after
 its transaction and no command deletes one. The QET project import writes a run; the CSV bootstrap, the parts
 table import and the table round trip write none. Proposals and the review queue are not built: an entry
 carries at most a quick fix.

@@ -364,7 +364,7 @@ impl Session {
                 SetRefusal::Field { column, message } => format!("column `{column}`: {}", message.key),
                 SetRefusal::Like(n) => format!("the part `{n}` the Like column names is not known"),
                 SetRefusal::NotHis { number, .. } => format!("`{number}` is not his to change"),
-                SetRefusal::Read(r) => r.to_string(),
+                SetRefusal::Read(r) => crate::import::said_by_default(&r.say().into()),
             };
             host.borrow_mut().push(HostRow::Refused(why));
             english
@@ -595,7 +595,7 @@ impl Session {
         }
         match json {
             Value::Object(o) => Ok(o),
-            _ => Err(SetRefusal::Read(RowRefusal::Value(String::new()))),
+            _ => Err(SetRefusal::Read(RowRefusal::Host(String::new()))),
         }
     }
 

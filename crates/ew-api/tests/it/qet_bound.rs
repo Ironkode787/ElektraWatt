@@ -321,7 +321,7 @@ fn the_symbol_map_binds_coils_contacts_and_terminals_and_keeps_their_drawing() {
         "a copy of its own, which a re-import adds"
     );
     // The report says what each row bound.
-    let report = bound.migration_report().to_csv();
+    let report = bound.migration_report().to_csv(&ew_api::import::said_by_default);
     assert!(
         report.contains("symbol-map.csv, line 2: 2 elements bound to `ew.fn.coil`"),
         "{report}"

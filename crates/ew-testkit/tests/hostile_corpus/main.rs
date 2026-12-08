@@ -97,7 +97,7 @@ fn library() -> &'static StarterLibrary {
 fn report(entries: &[ew_api::import::ReportEntry]) -> String {
     let lines: Vec<String> = entries
         .iter()
-        .map(|e| format!("{} {:?} {}", e.code, e.severity, e.message))
+        .map(|e| format!("{} {:?} {}", e.code, e.severity, ew_api::import::said_by_default(&e.say)))
         .collect();
     format!("imported; report: {}", lines.join(" | "))
 }
