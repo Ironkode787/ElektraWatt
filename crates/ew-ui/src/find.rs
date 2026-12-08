@@ -364,15 +364,7 @@ impl FindPane {
         if !matches!(card.origin, CardOrigin::Find { .. }) {
             return;
         }
-        let summary = strings::format(
-            key!("find-card-line"),
-            &[
-                &card.changes.to_string(),
-                &card.targets.to_string(),
-                &card.preview.derived.tags.len().to_string(),
-                &card.preview.derived.xrefs.len().to_string(),
-            ],
-        );
+        let summary = ew_viewmodel::properties::find_line(card);
         let tags: Vec<String> = card
             .preview
             .derived

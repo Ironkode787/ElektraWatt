@@ -921,8 +921,6 @@ pub fn renderer_word(shell: &ShellModel) -> &'static str {
 pub fn card_summary(shell: &ShellModel) -> Option<String> {
     use crate::properties::CardOrigin;
     let card = shell.properties().card()?;
-    let tags = card.preview.derived.tags.len().to_string();
-    let xrefs = card.preview.derived.xrefs.len().to_string();
     // A macro card's line ends with its conflicts, also when a prevent rule refused it.
     if let CardOrigin::Macro(m) = &card.origin {
         let head = match card.failed_lead() {
@@ -978,15 +976,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
     }
     Some(match &card.origin {
         CardOrigin::Properties => crate::properties::card_line(card),
-        CardOrigin::Find { .. } => strings::format(
-            key!("find-card-line"),
-            &[
-                &card.changes.to_string(),
-                &card.targets.to_string(),
-                &tags,
-                &xrefs,
-            ],
-        ),
+        CardOrigin::Find { .. } => crate::properties::find_line(card),
         CardOrigin::Reorder { notices } => crate::properties::reorder_line(card, notices),
         CardOrigin::QuickFix { .. } => crate::properties::fix_line(card),
         // The Preview tab's title (a table card's gesture title) and its summary line, as the window shows them.

@@ -113,7 +113,19 @@ find-hit = { $p0 } · { $p1 } · { $p2 }
 find-hit-at = { $p0 } · { $p1 }
 find-hit-replaced = { $p0 } -> { $p1 }
 find-hit-not-replaced = { $p0 } ({ $p1 })
-find-card-line = { $p0 } resultaten op { $p1 } records · { $p2 } kenmerken, { $p3 } kruisverwijzingsteksten
+find-card-line = { $p0 } { $p0 ->
+        [one] resultaat
+       *[other] resultaten
+    } op { $p1 } { $p1 ->
+        [one] record
+       *[other] records
+    } · { $p2 } { $p2 ->
+        [one] kenmerk
+       *[other] kenmerken
+    }, { $p3 } { $p3 ->
+        [one] kruisverwijzingstekst
+       *[other] kruisverwijzingsteksten
+    }
 chip-authored = ingevoerd
 chip-inherited = overgenomen · { $p0 }
 chip-derived = afgeleid · { $p0 }

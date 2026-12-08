@@ -1246,6 +1246,21 @@ pub fn card_line(card: &Card) -> String {
     )
 }
 
+/// A Find card's summary line (`find-card-line`): its results, the records they change, its tags and cross-reference
+/// texts, each counted with its own singular; the window and the describe text show it.
+pub fn find_line(card: &Card) -> String {
+    strings::format_counts(
+        crate::count_key!("find-card-line"),
+        &[
+            card.changes,
+            card.targets,
+            card.preview.derived.tags.len(),
+            card.preview.derived.xrefs.len(),
+        ],
+        &[],
+    )
+}
+
 /// A reorder card's summary line (`card-reorder`): its moves (`notices`), then its tags and cross-reference texts each
 /// counted with its own singular, a count of none left out.
 pub fn reorder_line(card: &Card, notices: &[String]) -> String {

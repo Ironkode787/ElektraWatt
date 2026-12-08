@@ -117,7 +117,19 @@ find-hit = { $p0 } · { $p1 } · { $p2 }
 find-hit-at = { $p0 } · { $p1 }
 find-hit-replaced = { $p0 } -> { $p1 }
 find-hit-not-replaced = { $p0 } ({ $p1 })
-find-card-line = { $p0 } results on { $p1 } records · { $p2 } tags, { $p3 } cross-reference texts
+find-card-line = { $p0 } { $p0 ->
+        [one] result
+       *[other] results
+    } on { $p1 } { $p1 ->
+        [one] record
+       *[other] records
+    } · { $p2 } { $p2 ->
+        [one] tag
+       *[other] tags
+    }, { $p3 } { $p3 ->
+        [one] cross-reference text
+       *[other] cross-reference texts
+    }
 chip-authored = authored
 chip-inherited = inherited · { $p0 }
 chip-derived = derived · { $p0 }
