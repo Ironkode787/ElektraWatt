@@ -141,6 +141,7 @@ import-tables-colour-foreign = kolom `{ $column }`: `{ $alias }` bewaard als vre
 import-tables-colour-foreign-many = kolom `{ $column }`: { $pairs } bewaard als vreemde kleurcodes (IEC 60757)
 import-tables-colour-foreign-refused = { -dropped } kolom `{ $column }`: `{ $alias }` is een vreemde kleurcode (IEC 60757: { $code }); een strenge import bewaart geen vreemde code (EW-CORE-031)
 import-tables-colour-foreign-many-refused = { -dropped } kolom `{ $column }`: { $pairs } zijn vreemde kleurcodes (IEC 60757); een strenge import bewaart geen vreemde code (EW-CORE-031)
+import-tables-fix-use-colours = gebruik { $codes }
 import-tables-unknown = { -dropped } onbekend { $what } `{ $value }`
 import-tables-unknown-in = { -dropped } onbekend { $what } `{ $value }` in kolom `{ $column }`
 import-tables-parent-cycle = { -dropped } de keten van bovenliggende items loopt rond ({ $rows })

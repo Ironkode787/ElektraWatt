@@ -334,10 +334,11 @@ pub enum Proposal { MergeStructure{from, into}, SetFields{target, fields}, BindT
 format 0.1 (ADR-0011 amendment 4) with the members `id` (UUIDv7), `lineage` (a link; EW-CORE-008 when it
 dangles, no cascade), `importer`, `importer_version`, `source` `{name, sha256, size, format, format_version?}`,
 `as_of?`, `mode` (`strict` or `lenient`), `entries` (each `{code, severity, defect?, kind?, args?, message?, location?,
-targets, fix?}`, a fix being `{label, command, params}`; `kind` names the message kind and `args` holds its arguments
-by name, each a number or a text, §2.4; `message` is the English sentence of a run an older build stored, which the
-program shows as stored and never words again; a new import writes `kind` and `args` and no `message`, and a
-re-import's entry (EW-IMP-010, -011) writes none of the three: its rule words it from the record and the file),
+targets, fix?}`, a fix being `{kind?, args?, label?, command, params}`; `kind` names the message kind and `args` holds
+its arguments by name, each a number or a text, §2.4; `message` (and a fix's `label`) is the English sentence of a run
+an older build stored, which the program shows as stored and never words again; a new import writes `kind` and `args`
+and leaves the sentence out, and a re-import's entry (EW-IMP-010, -011) writes none of the three: its rule words it
+from the record and the file),
 `stats`, `record_hashes` and `extra`; no options digest and no `acknowledged` member. `ImportLineage.last_run` links the lineage's last run. A run is never changed after
 its transaction and no command deletes one. The QET project import writes a run; the CSV bootstrap, the parts
 table import and the table round trip write none. Proposals and the review queue are not built: an entry

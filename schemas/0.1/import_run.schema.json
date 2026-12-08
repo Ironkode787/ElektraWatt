@@ -124,12 +124,26 @@
       "additionalProperties": true,
       "description": "The quick fix of a [`RunEntry`]: a command of the catalogue with its parameters.",
       "properties": {
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RunArg"
+          },
+          "description": "The arguments of the label's message kind by name: a value of the source file or a number.",
+          "type": "object"
+        },
         "command": {
           "description": "The command name.",
           "type": "string"
         },
+        "kind": {
+          "description": "The label as a message kind (`tables-fix-use-colours`), which the program words in the reader's language from\n`args`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "label": {
-          "description": "The label, in English.",
+          "description": "The label as a sentence in English: only a run an older build stored holds one (a run of a new import leaves it\nempty), and the program shows it as stored; an import writes the `kind` and the `args` instead.",
           "type": "string"
         },
         "params": {
@@ -138,7 +152,6 @@
         }
       },
       "required": [
-        "label",
         "command"
       ],
       "type": "object"

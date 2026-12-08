@@ -141,7 +141,7 @@ fn lenient_keeps_a_foreign_colour_code_with_a_quick_fix() {
     assert_eq!(
         e.fix,
         Some(QuickFixProposal {
-            label: "use BN".into(),
+            label: TablesSay::FixUseColours { codes: "BN".into() }.into(),
             command: "fields.set".into(),
             params: json!({"kind": "conductor", "targets": [id], "path": "colour", "value": ["BN"]}),
         })
@@ -197,7 +197,7 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     assert_eq!(
         found[0].fix,
         Some(QuickFixProposal {
-            label: "use BN".into(),
+            label: TablesSay::FixUseColours { codes: "BN".into() }.into(),
             command: "fields.set".into(),
             params: json!({"kind": "conductor", "targets": [id], "path": "colour", "value": ["BN", "WH"]}),
         })
@@ -211,7 +211,7 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
         })
     );
     let fix = found[1].fix.as_ref().expect("a fix");
-    assert_eq!(fix.label, "use WH, BN");
+    assert_eq!(fix.label, Say::from(TablesSay::FixUseColours { codes: "WH, BN".into() }));
     assert_eq!(fix.params["value"], json!(["WH", "BN"]));
     assert!(errors(&b).is_empty());
     // Strict drops both rows.
@@ -278,7 +278,7 @@ fn a_connection_override_gets_a_quick_fix_on_overrides_colour() {
     assert_eq!(
         e.fix,
         Some(QuickFixProposal {
-            label: "use YE".into(),
+            label: TablesSay::FixUseColours { codes: "YE".into() }.into(),
             command: "fields.set".into(),
             params: json!({
                 "kind": "connection",

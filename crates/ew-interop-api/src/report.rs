@@ -145,8 +145,8 @@ pub struct SourceLocation {
 /// transaction (ADR-0008).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct QuickFixProposal {
-    /// The label, in English ("use BN").
-    pub label: String,
+    /// The label as a message kind with its arguments, which the program words in the reader's language ("use BN").
+    pub label: Say,
     /// The command name, for example `fields.set`.
     pub command: String,
     /// The command's parameters.

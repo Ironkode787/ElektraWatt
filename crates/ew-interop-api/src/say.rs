@@ -224,6 +224,8 @@ says! {
         ColourForeignRefused { column, alias, code } = "tables-colour-foreign-refused",
         /// Several foreign colour codes refuse the row of a strict import.
         ColourForeignManyRefused { column, pairs } = "tables-colour-foreign-many-refused",
+        /// The quick fix of a foreign colour: use the IEC codes (`codes`, listed).
+        FixUseColours { codes } = "tables-fix-use-colours",
         /// A reference to a record that does not exist (`what` is the record's kind by its stored name: `part`,
         /// `device`, `interruption-point`, `fndef` ...).
         Unknown { what, value } = "tables-unknown",

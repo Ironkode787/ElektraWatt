@@ -140,6 +140,7 @@ import-tables-colour-foreign = column `{ $column }`: `{ $alias }` kept as a fore
 import-tables-colour-foreign-many = column `{ $column }`: { $pairs } kept as foreign colour codes (IEC 60757)
 import-tables-colour-foreign-refused = { -dropped } column `{ $column }`: `{ $alias }` is a foreign colour code (IEC 60757: { $code }); a strict import stores no foreign code (EW-CORE-031)
 import-tables-colour-foreign-many-refused = { -dropped } column `{ $column }`: { $pairs } are foreign colour codes (IEC 60757); a strict import stores no foreign code (EW-CORE-031)
+import-tables-fix-use-colours = use { $codes }
 import-tables-unknown = { -dropped } unknown { $what } `{ $value }`
 import-tables-unknown-in = { -dropped } unknown { $what } `{ $value }` in column `{ $column }`
 import-tables-parent-cycle = { -dropped } parent chain is a cycle ({ $rows })

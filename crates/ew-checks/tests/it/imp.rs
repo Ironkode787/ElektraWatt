@@ -88,6 +88,13 @@ fn an_entry_is_worded_by_its_kind_and_an_older_one_shows_its_sentence() {
              "args": {"name": "wibble"}, "location": {"file": "plant.qet"}},
             {"code": "EW-IMP-006", "severity": "warning", "message": "font substituted",
              "location": {"file": "plant.qet"}},
+            {"code": "EW-IMP-008", "severity": "warning", "kind": "tables-colour-foreign",
+             "args": {"column": "colour", "alias": "BR", "code": "BN"}, "location": {"file": "conductors.csv"},
+             "fix": {"kind": "tables-fix-use-colours", "args": {"codes": "BN"}, "command": "fields.set",
+                     "params": {}}},
+            {"code": "EW-IMP-007", "severity": "info", "message": "kept as foreign text",
+             "location": {"file": "plant.qet"},
+             "fix": {"label": "use BN", "command": "fields.set", "params": {}}},
         ]),
     ));
     let m = fx.build();
@@ -99,5 +106,15 @@ fn an_entry_is_worded_by_its_kind_and_an_older_one_shows_its_sentence() {
     assert_eq!(said("EW-IMP-004", "nl-NL"), "niet-ondersteund element <wibble> weggelaten");
     for lang in ["en-GB", "nl-NL"] {
         assert_eq!(said("EW-IMP-006", lang), "font substituted", "{lang}");
+    }
+    // The label of a quick fix is a kind too; an older run's label shows as it was stored.
+    let label = |code: &str, lang: &str| {
+        let found = release_findings_of(&m, code);
+        ew_checks::messages::fix_label(found[0].fix.as_ref().expect("a quick fix"), lang)
+    };
+    assert_eq!(label("EW-IMP-008", "en-GB"), "use BN");
+    assert_eq!(label("EW-IMP-008", "nl-NL"), "gebruik BN");
+    for lang in ["en-GB", "nl-NL"] {
+        assert_eq!(label("EW-IMP-007", lang), "use BN", "{lang}");
     }
 }

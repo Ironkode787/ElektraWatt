@@ -238,7 +238,8 @@ impl Rule for ImportEntries {
                 .with_severity(severity);
                 if let Some(fix) = &e.fix {
                     f = f.with_fix(QuickFix {
-                        label: text!("words-as-written", fix.label.clone()),
+                        label: stored_text(fix.kind.as_deref(), &fix.label, &fix.args)
+                            .unwrap_or_else(|| text!("words-as-written", String::new())),
                         command: fix.command.clone(),
                         params: fix.params.clone(),
                     });

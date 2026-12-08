@@ -775,7 +775,7 @@ impl Findings {
             if let (Some(fix), Ok(value)) = (&fix, serde_json::to_value(&colour.mapped)) {
                 let codes: Vec<&str> = colour.aliases.iter().map(|(_, c)| c.as_str()).collect();
                 entry = entry.with_fix(QuickFixProposal {
-                    label: format!("use {}", codes.join(", ")),
+                    label: TablesSay::FixUseColours { codes: codes.join(", ").into() }.into(),
                     command: "fields.set".to_owned(),
                     params: serde_json::json!({
                         "kind": fix.kind,

@@ -590,11 +590,16 @@ pub fn run_of(
                         extra: Default::default(),
                     })
                     .collect(),
-                fix: e.fix.as_ref().map(|f| RunFix {
-                    label: f.label.clone(),
-                    command: f.command.clone(),
-                    params: f.params.clone(),
-                    extra: Default::default(),
+                fix: e.fix.as_ref().map(|f| {
+                    let (kind, args) = f.label.stored();
+                    RunFix {
+                        label: String::new(),
+                        kind: Some(kind),
+                        args,
+                        command: f.command.clone(),
+                        params: f.params.clone(),
+                        extra: Default::default(),
+                    }
                 }),
                 extra: Default::default(),
             }

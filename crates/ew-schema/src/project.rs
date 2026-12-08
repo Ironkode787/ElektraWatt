@@ -1202,8 +1202,17 @@ pub struct RunTarget {
 /// The quick fix of a [`RunEntry`]: a command of the catalogue with its parameters.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RunFix {
-    /// The label, in English.
+    /// The label as a sentence in English: only a run an older build stored holds one (a run of a new import leaves it
+    /// empty), and the program shows it as stored; an import writes the `kind` and the `args` instead.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
+    /// The label as a message kind (`tables-fix-use-colours`), which the program words in the reader's language from
+    /// `args`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// The arguments of the label's message kind by name: a value of the source file or a number.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub args: BTreeMap<String, RunArg>,
     /// The command name.
     pub command: String,
     /// The command's parameters.
