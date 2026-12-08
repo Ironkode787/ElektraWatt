@@ -73,10 +73,16 @@ There is no continuous integration until 1.0. `check` is the check.
   source, or assert a relation (equal sets, a subset, "one per command", "not empty"). Counts of the test's own
   fixture are fine. The sample project (`fixtures/sample/`) is shared by many tests and grows with the program, so it
   is not a test's own fixture: do not write its page, device or row totals.
-- A new integration test goes into its crate's test binary, `tests/it/<name>.rs`. A new test of the shell in
-  `ew-viewmodel` goes into its area's program, `tests/<area>/<name>.rs` (the folder of the area it tests); a test that no
-  area claims stays in `tests/it/`. Touch that program's `main.rs` once after you add the file, since cargo does not see a new file
-  in that folder until `main.rs` changes. One program runs with `cargo xtask check -p ew-viewmodel -- 'binary(<area>)'`.
+- A new integration test goes into its crate's test program, `tests/it/<name>.rs`, except a test of the shell:
+  `ew-viewmodel` has a test program per area of the shell, `tests/<area>/`, named as the area's folder under
+  `src/shell/`, and a new test of the shell goes into the program of the area it tests, `tests/<area>/<name>.rs`, or
+  into `tests/it/` when no area claims it. Touch that program's `main.rs` once after you add the file, since cargo
+  does not see a new file in that folder until `main.rs` changes. One program runs alone with
+  `cargo nextest run -p ew-viewmodel --test <area>`, and in a check with
+  `cargo xtask check -p ew-viewmodel -- 'binary(<area>)'`. Measured once on the build machine on 2026-12-08, with
+  one program and then with the programs by area: the cold build of all test programs of `ew-viewmodel` 67 s and
+  46 s, its whole suite 68 s and 77 s, one library edit and then the plc tests 22 s and 15 s, one test edit and then
+  the plc tests 24 s and 15 s.
 - No performance tests and no timing assertions during development.
 - The window's picture tests (`ew-ui`: `snapshots::*`, `overlays::*`) judge on both platforms: they compare with
   the one set of blessed pictures under `tests/expected/`, on Windows (WARP) and on Linux (Mesa's lavapipe), within

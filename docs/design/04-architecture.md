@@ -252,15 +252,25 @@ to come when it has code: `ew-panel`, `ew-render3d` (GPL); `ew-devdesc`, `ew-ste
 
 ### 3.7 Adding a domain
 
-A domain (a kind of thing the project keeps, such as the fluid media) lands in one place per layer, from the
-bottom up:
+A domain (a kind of thing the project keeps, such as fluid) has its places layer by layer, from the bottom up.
+Fluid's, as they are:
 
-- the format: a module of `ew-schema` (its record) and of `ew-derive` (what it derives from it);
-- the rules, the commands and the reports: a module of `ew-checks`, of `ew-commands` and of `ew-reports`;
-- the views the window reads: a module of `ew-api`;
-- the shell: one folder `ew-viewmodel/src/shell/<area>/` for its state, its acts and its rows (of the action table,
-  the context menu and the describe text), with its test program `ew-viewmodel/tests/<area>/` (§9.1);
-- the window: its panel in `ew-ui`.
+- its records: `ew-schema` (`medium.rs`; its other members are fields of shared records: the fluid line in
+  `connect.rs`, a port's closure in `device.rs`, the fluid page in `page.rs`);
+- what is derived from them: `ew-derive` (`fluid.rs`, `fluid_media.rs`, `fluid_rows.rs`);
+- its rules, commands and lists: `ew-checks` (`rules/fluid.rs`, `rules/fluid_media.rs`), `ew-commands`
+  (`commands/fluid.rs`), `ew-reports` (`kinds/fluid.rs`);
+- the views the window reads: `ew-api` (`output/navigators/fluid.rs`, `output/properties/fluid_rows.rs`);
+- its acts in the shell: its area's folder, `ew-viewmodel/src/shell/<area>/` (`shell/fluid/fluid.rs`), and its
+  forms in `shell/creation.rs` and `shell/creation/forms.rs`, which several areas share;
+- its state in the shell: fields of `ShellModel` in `shell.rs` (fluid keeps none of its own);
+- its rows: the action table (`actions/table/disciplines.rs`, `draw.rs`, `automation.rs`), the menus
+  (`actions/menu.rs`), the command bar's tab (`command_bar.rs`, `shell/command_tabs.rs`) and the context menu
+  (`shell/context_menu.rs`);
+- its describe text: `describe.rs` and `describe/` (fluid has no line of its own; the navigator's and the property
+  sheet's lines say it);
+- its tests of the shell: its area's program, `ew-viewmodel/tests/<area>/`;
+- the window: its panel is a navigator (`NavKind::Fluid`), drawn by `ew-ui`'s `navigator.rs`; no module of its own.
 
 ---
 
