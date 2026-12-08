@@ -505,7 +505,7 @@ rule-ew-fl-014 = slang { $tube } gaat van { $from } naar { $to } zonder schotdoo
     .hint = Plaats een schotdoorvoer waar de slang de locatie verlaat, of aanvaard de overgang.
 
 rule-ew-lay-001 = { $form ->
-        [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het op zijn vlak
+        [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat
     }
     .title = Niet geplaatst apparaat

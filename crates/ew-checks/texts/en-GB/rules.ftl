@@ -505,7 +505,7 @@ rule-ew-fl-014 = tube { $tube } crosses from { $from } to { $to } without a bulk
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 
 rule-ew-lay-001 = { $form ->
-        [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it on its surface
+        [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it in the cabinet layout
        *[device] { $device } is not placed in the layout of { $location }; place it on a rail or on the mounting plate
     }
     .title = Unplaced device

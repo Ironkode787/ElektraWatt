@@ -464,7 +464,7 @@ fn the_open_items_block_paginates_inside_the_page_order() {
             &row([
                 "Unplaced device",
                 "+CAB-101G1",
-                "+CAB-101G1 with its part TBD is not placed in the layout of +CAB; place it on its surface",
+                "+CAB-101G1 with its part TBD is not placed in the layout of +CAB; place it in the cabinet layout",
                 "EW-LAY-001",
                 "warning",
                 "",
