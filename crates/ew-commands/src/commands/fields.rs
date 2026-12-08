@@ -379,6 +379,26 @@ pub struct SetFields {
     pub copies: Vec<Value>,
 }
 
+impl SetFields {
+    /// `fields.set` of `path` on `targets` of `kind` with `value`, a typed value this writes in the field's JSON
+    /// encoding. An internal error when the value has no JSON form.
+    pub fn of<T: Serialize>(
+        kind: KindName,
+        targets: Vec<AnyId>,
+        path: impl Into<String>,
+        value: &T,
+    ) -> Result<SetFields, CmdError> {
+        let value = serde_json::to_value(value).map_err(|e| CmdError::internal(e.to_string()))?;
+        Ok(SetFields {
+            kind,
+            targets,
+            path: path.into(),
+            value,
+            copies: Vec::new(),
+        })
+    }
+}
+
 impl Command for SetFields {
     const NAME: &'static str = "fields.set";
 

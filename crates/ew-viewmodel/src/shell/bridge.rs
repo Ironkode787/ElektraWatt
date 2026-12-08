@@ -34,9 +34,10 @@
 //! headless): one bridge is one `connection.draw`, a chain of two or more one `connection.draw_many`; either is one
 //! undo step.
 
-use ew_api::AnyCommand;
-use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam};
+use ew_api::DynCommand;
+use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam, KindName, SetFields, TargetRef};
 use ew_api::output::{Id, Uuid};
+use ew_api::symbols::schema::{BridgeKind, BridgeSpec, ConnectionKind, Endpoint, Extra, PartRef};
 use serde_json::{Value, json};
 
 use super::schematic::interruption::natural_cmp;
@@ -44,16 +45,15 @@ use super::{Outcome, ShellModel};
 use crate::key;
 use crate::strings;
 use crate::strings::Key;
-use ew_api::commands::SetFields;
 use ew_api::commands::SwapTerminalSides;
 
-/// A connection point: the function's ID text and the CP index.
-type CpKey = (String, u16);
+/// A connection point: the function and the CP index.
+type CpKey = (Uuid, u16);
 
 /// One selected terminal as the bridge rule needs it: its function, its strip, its sequence and designation, and
 /// (after the end rule) its bridge end's CP index.
 struct Terminal {
-    function: String,
+    function: Uuid,
     seq: u32,
     designation: String,
     strip: String,
@@ -63,33 +63,52 @@ struct Terminal {
 /// A bridge connection as the group rule reads it: its ID, its group, its two CP ends (a junction end is none) and the
 /// strip the `a` end belongs to, when that end is a terminal CP.
 struct Bridge {
-    id: String,
+    id: Uuid,
     group: u16,
-    /// Its kind as the record holds it (`{"bridge": {…}}`), which a join of the group copies.
-    kind: Value,
+    /// Its kind as the record holds it, which a join of the group copies.
+    kind: ConnectionKind,
     a: Option<CpKey>,
     b: Option<CpKey>,
     strip: Option<String>,
     /// The bridge's part as the record holds it (`overrides.wire_part`): the group's, on its carrier.
-    part: Option<Value>,
+    part: Option<PartRef>,
 }
 
 impl Bridge {
     /// The function of each end (a bridge joins terminals).
-    fn ends(&self) -> (Option<&str>, Option<&str>) {
-        (
-            self.a.as_ref().map(|(f, _)| f.as_str()),
-            self.b.as_ref().map(|(f, _)| f.as_str()),
-        )
+    fn ends(&self) -> (Option<Uuid>, Option<Uuid>) {
+        (self.a.map(|(f, _)| f), self.b.map(|(f, _)| f))
+    }
+}
+
+/// The commands of `strip.unbridge`: the removal of the bridges at the selected terminals, then the joins that
+/// bridge the terminals the groups keep.
+pub(crate) struct Unbridge {
+    delete: DeleteSelection,
+    joins: Vec<Connect>,
+}
+
+impl Unbridge {
+    /// The commands in order: the removal, then the joins (one `connection.draw` or one `connection.draw_many`).
+    fn commands(&self) -> Vec<Box<dyn DynCommand>> {
+        let mut commands: Vec<Box<dyn DynCommand>> = vec![Box::new(self.delete.clone())];
+        match self.joins.as_slice() {
+            [] => {}
+            [one] => commands.push(Box::new(one.clone())),
+            many => commands.push(Box::new(ConnectMany {
+                connections: many.to_vec(),
+            })),
+        }
+        commands
     }
 }
 
 impl ShellModel {
-    /// Whether `strip.bridge` can act on the selection: `Ok(the command)` or `Err(reason key)`.
+    /// Whether `strip.bridge` can act on the selection: `Ok(the connections it draws)` or `Err(reason key)`.
     ///
     /// `pub(crate)` because the action's enabled predicate in `actions.rs` calls it: the Draw menu evaluates it. Its
     /// cost is linear in the project's connections plus the selected terminals' keyed lookups.
-    pub(crate) fn bridge_command(&self) -> Result<AnyCommand, ew_api::Text> {
+    pub(crate) fn bridge_connections(&self) -> Result<Vec<Connect>, ew_api::Text> {
         let selection = key!("reason-bridge-selection");
         // 1. The selection's terminals: each item a representation with one function, a function or a device,
         // resolving to a terminal device's function; one terminal counts once.
@@ -99,10 +118,7 @@ impl ShellModel {
         let mut terminals: Vec<Terminal> = Vec::with_capacity(found.len());
         let mut devices = Vec::with_capacity(found.len());
         for (function, device) in found {
-            let (Ok(function_id), Ok(device_id)) = (function.to_string().parse(), device.to_string().parse())
-            else {
-                return Err(selection.into());
-            };
+            let (function_id, device_id) = (Id::from_uuid(function), Id::from_uuid(device));
             let Some(device) = q.devices().get(device_id) else {
                 return Err(selection.into());
             };
@@ -111,7 +127,7 @@ impl ShellModel {
             };
             let def = q.functions().get(function_id).map(|f| f.def).ok_or(selection)?;
             terminals.push(Terminal {
-                function: function.to_string(),
+                function,
                 seq: terminal.seq,
                 designation: terminal.designation.as_str().to_owned(),
                 strip: terminal.strip.as_uuid().to_string(),
@@ -167,9 +183,8 @@ impl ShellModel {
             });
             terminal.end = end.ok_or(key!("reason-bridge-no-shaft"))?;
             // A block's level from 2, chosen by selecting its symbol, bridges at that level's CP of the same side.
-            if let Ok(f) = terminal.function.parse::<Uuid>() {
-                terminal.end = self.end_on_level(f, terminal.end, self.selected_level(f));
-            }
+            let f = terminal.function;
+            terminal.end = self.end_on_level(f, terminal.end, self.selected_level(f));
         }
 
         let bridges = self.project_bridges();
@@ -182,19 +197,14 @@ impl ShellModel {
                 .then_with(|| natural_cmp(&x.designation, &y.designation))
                 .then_with(|| x.function.cmp(&y.function))
         });
-        let ends: Vec<CpKey> = terminals.iter().map(|t| (t.function.clone(), t.end)).collect();
+        let ends: Vec<CpKey> = terminals.iter().map(|t| (t.function, t.end)).collect();
 
         // 4. A pair of terminals the bridges at the chain's level join already (any CP of one to any CP of the other),
         // directly or through other terminals (BR1 over :1 to :4 joins :2 and :4), is kept; when every pair is, the
         // command is refused, naming the group that joins the first pair.
-        let level = self.cp_level(&ends[0].0, ends[0].1);
-        let at_level = |bridge: &Bridge| {
-            bridge
-                .a
-                .as_ref()
-                .is_some_and(|(f, i)| self.cp_level(f, *i) == level)
-        };
-        let links: Vec<(&str, &str)> = bridges
+        let level = self.cp_level(ends[0].0, ends[0].1);
+        let at_level = |bridge: &Bridge| bridge.a.is_some_and(|(f, i)| self.cp_level(f, i) == level);
+        let links: Vec<(Uuid, Uuid)> = bridges
             .iter()
             .filter(|bridge| at_level(bridge))
             .filter_map(|bridge| match bridge.ends() {
@@ -205,12 +215,12 @@ impl ShellModel {
         let pairs: Vec<(&CpKey, &CpKey)> = ends
             .windows(2)
             .map(|w| (&w[0], &w[1]))
-            .filter(|(a, b)| !joined(&links, &a.0, &b.0))
+            .filter(|(a, b)| !joined(&links, a.0, b.0))
             .collect();
         if pairs.is_empty() {
             // The group as the strip editor and the terminal diagrams name it (BR1), and the two terminals by theirs.
-            let device = |f: &str| q.functions().get(f.parse().ok()?)?.device.map(|d| d.as_uuid());
-            let (a, b) = (device(&ends[0].0), device(&ends[1].0));
+            let device = |f: Uuid| q.functions().get(Id::from_uuid(f))?.device.map(|d| d.as_uuid());
+            let (a, b) = (device(ends[0].0), device(ends[1].0));
             let named = project.session.bridges().into_iter().find_map(|row| {
                 let name = |d: Option<Uuid>| {
                     row.terminals
@@ -241,54 +251,50 @@ impl ShellModel {
             .filter(|bridge| bridge.strip.as_deref() == Some(strip))
             .collect();
         // A bridge touches the chain when it ends on one of the chain's terminals (any CP of it) at its level.
-        let functions: Vec<&str> = ends.iter().map(|(f, _)| f.as_str()).collect();
+        let functions: Vec<Uuid> = ends.iter().map(|(f, _)| *f).collect();
         let touches = |bridge: &Bridge| {
             let (a, b) = bridge.ends();
             at_level(bridge)
                 && (a.is_some_and(|f| functions.contains(&f)) || b.is_some_and(|f| functions.contains(&f)))
         };
-        let group: u64 = if let Some(group) = strip_bridges
+        let group: u16 = if let Some(group) = strip_bridges
             .iter()
             .filter(|bridge| touches(bridge))
             .map(|bridge| bridge.group)
             .min()
         {
-            u64::from(group)
+            group
         } else if let Some(group) = strip_bridges.iter().map(|bridge| bridge.group).max() {
-            u64::from(group) + 1
+            group.saturating_add(1)
         } else {
             1
         };
 
-        // 6. The command: no page and no route (page-less bridges).
-        let connection = |(a, b): &(&CpKey, &CpKey)| {
-            json!({
-                "a": {"cp": {"function": a.0, "idx": a.1}},
-                "b": {"cp": {"function": b.0, "idx": b.1}},
-                // Each level of a block has its own bridge shaft, numbered as the level.
-                "kind": {"bridge": {"kind": "plug_in", "group": group, "shaft": level}},
-            })
+        // 6. The connections: no page and no route (page-less bridges).
+        let connection = |(a, b): &(&CpKey, &CpKey)| Connect {
+            a: cp_end(**a),
+            b: cp_end(**b),
+            page: None,
+            route: Vec::new(),
+            // Each level of a block has its own bridge shaft, numbered as the level.
+            kind: ConnectionKind::Bridge(BridgeSpec {
+                kind: BridgeKind::PlugIn,
+                group,
+                shaft: level,
+                extra: Extra::default(),
+            }),
+            computed: false,
+            dot: false,
         };
-        Ok(match pairs.as_slice() {
-            [one] => AnyCommand::named::<Connect>(connection(one)),
-            many => AnyCommand::named::<ConnectMany>(
-                json!({"connections": many.iter().map(connection).collect::<Vec<_>>()}),
-            ),
-        })
+        Ok(pairs.iter().map(connection).collect())
     }
 
     /// `strip.bridge` (Edit ▸ Bridge terminals): the page-less bridges between the selected
     /// terminals, consecutive in the strip's order, one undo step.
     pub(crate) fn act_strip_bridge(&mut self) -> Outcome {
-        match self.bridge_command() {
-            Ok(cmd) => {
-                // The bridges and the terminals they join, counted from the command.
-                // Parameters the reader refuses leave none: the commit below refuses them in words.
-                let connections: Vec<Connect> = match (cmd.parse::<ConnectMany>(), cmd.parse::<Connect>()) {
-                    (Ok(Some(many)), _) => many.connections,
-                    (_, Ok(Some(one))) => vec![one],
-                    _ => Vec::new(),
-                };
+        match self.bridge_connections() {
+            Ok(connections) => {
+                // The bridges and the terminals they join, counted from the connections.
                 let function_of = |end: &EndpointParam| match end {
                     EndpointParam::Cp { function, .. } => Some(function.as_uuid()),
                     _ => None,
@@ -299,7 +305,12 @@ impl ShellModel {
                     .filter_map(function_of)
                     .collect();
                 let first = connections.first().and_then(|c| function_of(&c.a));
-                let outcome = self.commit_from_host(&cmd);
+                let outcome = match connections.as_slice() {
+                    [one] => self.commit_from_host(one),
+                    _ => self.commit_from_host(&ConnectMany {
+                        connections: connections.clone(),
+                    }),
+                };
                 if matches!(outcome, Outcome::Done) {
                     let bridges = connections.len();
                     // A bridge that passes a terminal says what it joins and what it passes (doc 08 §6.5).
@@ -336,9 +347,17 @@ impl ShellModel {
     }
 }
 
+/// The connection endpoint of the CP `idx` of `function`.
+fn cp_end((function, idx): CpKey) -> EndpointParam {
+    EndpointParam::Cp {
+        function: Id::from_uuid(function),
+        idx,
+    }
+}
+
 /// Whether the bridges `links` (each its two terminals' functions) join the terminals of functions `a` and `b`,
 /// directly or through other terminals.
-fn joined(links: &[(&str, &str)], a: &str, b: &str) -> bool {
+fn joined(links: &[(Uuid, Uuid)], a: Uuid, b: Uuid) -> bool {
     let mut reached = vec![a];
     let mut i = 0;
     while let Some(&at) = reached.get(i) {
@@ -371,10 +390,7 @@ impl ShellModel {
         let session = self.project_session()?;
         let device = {
             let q = session.query();
-            q.functions()
-                .get(function.to_string().parse().ok()?)?
-                .device?
-                .as_uuid()
+            q.functions().get(Id::from_uuid(function))?.device?.as_uuid()
         };
         session
             .bridges()
@@ -390,7 +406,7 @@ impl ShellModel {
         let q = project.session.query();
         let found = self.selected_terminals()?;
         let terminal = |d: Uuid| {
-            let d = q.devices().get(d.to_string().parse().ok()?)?;
+            let d = q.devices().get(Id::from_uuid(d))?;
             let t = d.aspects.terminal.as_ref()?;
             Some((t.seq, t.designation.as_str().to_owned(), t.strip))
         };
@@ -433,10 +449,7 @@ impl ShellModel {
         let session = self.project_session()?;
         let device = {
             let q = session.query();
-            q.functions()
-                .get(function.to_string().parse().ok()?)?
-                .device?
-                .as_uuid()
+            q.functions().get(Id::from_uuid(function))?.device?.as_uuid()
         };
         let group = session
             .bridges()
@@ -454,14 +467,14 @@ impl ShellModel {
 
     /// The level (doc 08 §6.3) of the terminal CP `idx` of function `function` as the page shown draws it; 1 for a CP
     /// without a level or one the page does not draw.
-    fn cp_level(&self, function: &str, idx: u16) -> u8 {
+    fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
         self.canvas()
             .and_then(|c| {
                 c.page()
                     .tables
                     .cps
                     .iter()
-                    .find(|c| c.idx == idx && c.function.to_string() == function)
+                    .find(|c| c.idx == idx && c.function == function)
                     .and_then(|c| c.level)
             })
             .unwrap_or(1)
@@ -511,27 +524,26 @@ impl ShellModel {
     /// terminals taken out; a group left with one terminal goes. The commands in order: one `edit.delete` of every
     /// bridge at a selected terminal, then the joins (`connection.draw` or `connection.draw_many`), which the action
     /// folds into one undo step. Refused when no bridge reaches a selected terminal (`reason-unbridge-none`).
-    pub(crate) fn unbridge_commands(&self) -> Result<Vec<AnyCommand>, Key<'static>> {
+    pub(crate) fn unbridge_commands(&self) -> Result<Unbridge, Key<'static>> {
         let terminals = self.selected_terminals().ok_or(key!("reason-bridge-selection"))?;
-        let out: Vec<String> = terminals.iter().map(|(f, _)| f.to_string()).collect();
+        let out: Vec<Uuid> = terminals.iter().map(|(f, _)| *f).collect();
         let bridges = self.project_bridges();
         let at = |b: &Bridge| {
             let (a, z) = b.ends();
-            a.is_some_and(|a| out.iter().any(|f| f == a)) || z.is_some_and(|z| out.iter().any(|f| f == z))
+            a.is_some_and(|a| out.contains(&a)) || z.is_some_and(|z| out.contains(&z))
         };
         let removed: Vec<&Bridge> = bridges.iter().filter(|b| at(b)).collect();
         if removed.is_empty() {
             return Err(key!("reason-unbridge-none"));
         }
-        let seq = |function: &str| -> u32 {
+        let seq = |function: Uuid| -> u32 {
             let Some(project) = self.project.as_ref() else {
                 return u32::MAX;
             };
             let q = project.session.query();
-            function
-                .parse()
-                .ok()
-                .and_then(|f| q.functions().get(f).and_then(|f| f.device))
+            q.functions()
+                .get(Id::from_uuid(function))
+                .and_then(|f| f.device)
                 .and_then(|d| {
                     q.devices()
                         .get(d)
@@ -539,7 +551,7 @@ impl ShellModel {
                 })
                 .unwrap_or(u32::MAX)
         };
-        let mut joins: Vec<Value> = Vec::new();
+        let mut joins: Vec<Connect> = Vec::new();
         let groups: std::collections::BTreeSet<(Option<&str>, u16)> =
             removed.iter().map(|b| (b.strip.as_deref(), b.group)).collect();
         for (strip, group) in groups {
@@ -547,7 +559,7 @@ impl ShellModel {
                 .iter()
                 .filter(|b| b.strip.as_deref() == strip && b.group == group)
                 .collect();
-            let kept: Vec<(&str, &str)> = members
+            let kept: Vec<(Uuid, Uuid)> = members
                 .iter()
                 .filter(|b| !at(b))
                 .filter_map(|b| match b.ends() {
@@ -558,42 +570,44 @@ impl ShellModel {
             // The group's terminals that stay, each with the CP its bridges end at, in the strip's order.
             let mut stay: Vec<CpKey> = Vec::new();
             for b in &members {
-                for end in [&b.a, &b.b].into_iter().flatten() {
+                for end in [b.a, b.b].into_iter().flatten() {
                     if !out.contains(&end.0) && !stay.iter().any(|s| s.0 == end.0) {
-                        stay.push(end.clone());
+                        stay.push(end);
                     }
                 }
             }
-            stay.sort_by_key(|(f, _)| (seq(f), f.clone()));
+            stay.sort_by_key(|(f, _)| (seq(*f), *f));
             let Some(kind) = members.first().map(|b| b.kind.clone()) else {
                 continue;
             };
             let mut links = kept.clone();
             for w in stay.windows(2) {
-                if joined(&links, &w[0].0, &w[1].0) {
+                if joined(&links, w[0].0, w[1].0) {
                     continue;
                 }
-                links.push((&w[0].0, &w[1].0));
-                joins.push(json!({
-                    "a": {"cp": {"function": w[0].0, "idx": w[0].1}},
-                    "b": {"cp": {"function": w[1].0, "idx": w[1].1}},
-                    "kind": kind,
-                }));
+                links.push((w[0].0, w[1].0));
+                joins.push(Connect {
+                    a: cp_end(w[0]),
+                    b: cp_end(w[1]),
+                    page: None,
+                    route: Vec::new(),
+                    kind: kind.clone(),
+                    computed: false,
+                    dot: false,
+                });
             }
         }
-        let targets: Vec<Value> = removed
+        let targets: Vec<TargetRef> = removed
             .iter()
-            .map(|b| json!({"kind": "connection", "id": b.id}))
+            .map(|b| TargetRef {
+                kind: KindName::Connection,
+                id: Id::from_uuid(b.id),
+            })
             .collect();
-        let mut commands = vec![AnyCommand::named::<DeleteSelection>(
-            json!({ "targets": targets }),
-        )];
-        match joins.as_slice() {
-            [] => {}
-            [one] => commands.push(AnyCommand::named::<Connect>(one.clone())),
-            many => commands.push(AnyCommand::named::<ConnectMany>(json!({ "connections": many }))),
-        }
-        Ok(commands)
+        Ok(Unbridge {
+            delete: DeleteSelection { targets },
+            joins,
+        })
     }
 
     /// `terminal.swap_sides` (Swap sides, doc 08 §6.3): the selected terminals' sides change places, their wires
@@ -615,7 +629,7 @@ impl ShellModel {
     /// `strip.unbridge` (Take out of the bridge): the removal, the joins and the group's part kept in one undo step, and
     /// the toast.
     pub(crate) fn act_strip_unbridge(&mut self) -> Outcome {
-        let commands = match self.unbridge_commands() {
+        let unbridge = match self.unbridge_commands() {
             Ok(c) => c,
             Err(reason_key) => {
                 return Outcome::Refused {
@@ -625,12 +639,8 @@ impl ShellModel {
         };
         let n = self.selected_terminals().map_or(0, |t| t.len());
         // The parts of the bridges the removal takes (the group's part is on its carrier, doc 08 §6.5).
-        let gone: Vec<String> = match commands[0].parse::<DeleteSelection>() {
-            Ok(Some(delete)) => delete.targets.iter().map(|t| t.id.to_string()).collect(),
-            // Parameters the reader refuses take no part: the commit below refuses them in words.
-            _ => Vec::new(),
-        };
-        let parts: Vec<((Option<String>, u16), Value)> = self
+        let gone: Vec<Uuid> = unbridge.delete.targets.iter().map(|t| t.id.as_uuid()).collect();
+        let parts: Vec<((Option<String>, u16), PartRef)> = self
             .project_bridges()
             .into_iter()
             .filter(|b| gone.contains(&b.id))
@@ -639,8 +649,8 @@ impl ShellModel {
         let rev = self.revision();
         let mut outcome = Outcome::Done;
         let mut steps = 0;
-        for cmd in &commands {
-            outcome = self.commit_from_host(cmd);
+        for cmd in &unbridge.commands() {
+            outcome = self.commit_from_host(cmd.as_ref());
             if outcome != Outcome::Done {
                 break;
             }
@@ -663,10 +673,17 @@ impl ShellModel {
             else {
                 continue;
             };
-            let cmd = AnyCommand::named::<SetFields>(
-                json!({"kind": "connection", "targets": [first.id], "path": "overrides.wire_part", "value": part}),
-            );
-            outcome = self.commit_from_host(&cmd);
+            outcome = match SetFields::of(
+                KindName::Connection,
+                vec![Id::from_uuid(first.id)],
+                "overrides.wire_part",
+                &part,
+            ) {
+                Ok(set) => self.commit_from_host(&set),
+                Err(e) => Outcome::Failed {
+                    message: e.to_string(),
+                },
+            };
             steps += 1;
         }
         // The joins and the part belong to the removal: one undo takes them all back.
@@ -696,44 +713,27 @@ impl ShellModel {
         let q = project.session.query();
         let mut bridges: Vec<Bridge> = Vec::new();
         for (id, connection) in q.connections().iter() {
-            let Ok(kind) = serde_json::to_value(&connection.kind) else {
+            let ConnectionKind::Bridge(spec) = &connection.kind else {
                 continue;
             };
-            let Some(spec) = kind.get("bridge") else {
-                continue;
+            let end = |endpoint: &Endpoint| match endpoint {
+                Endpoint::Cp(function, idx) => Some((function.as_uuid(), *idx)),
+                _ => None,
             };
-            let Some(group) = spec
-                .get("group")
-                .and_then(Value::as_u64)
-                .and_then(|g| u16::try_from(g).ok())
-            else {
-                continue;
-            };
-            let end = |endpoint: &Value| -> Option<CpKey> {
-                let cp = endpoint.get("cp")?;
-                let function = cp.get(0)?.as_str()?.to_owned();
-                let idx = u16::try_from(cp.get(1)?.as_u64()?).ok()?;
-                Some((function, idx))
-            };
-            let a = serde_json::to_value(&connection.a).ok().and_then(|e| end(&e));
-            let b = serde_json::to_value(&connection.b).ok().and_then(|e| end(&e));
+            let (a, b) = (end(&connection.a), end(&connection.b));
             let strip = connection.a.function().and_then(|function| {
                 let function = q.functions().get(function)?;
                 let device = q.devices().get(function.device?)?;
                 Some(device.aspects.terminal.as_ref()?.strip.as_uuid().to_string())
             });
             bridges.push(Bridge {
-                id: id.as_uuid().to_string(),
-                group,
-                kind: kind.clone(),
+                id: id.as_uuid(),
+                group: spec.group,
+                kind: connection.kind.clone(),
                 a,
                 b,
                 strip,
-                part: connection
-                    .overrides
-                    .wire_part
-                    .as_ref()
-                    .and_then(|p| serde_json::to_value(p).ok()),
+                part: connection.overrides.wire_part.clone(),
             });
         }
         bridges
