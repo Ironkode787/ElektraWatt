@@ -615,47 +615,24 @@ fn an_alias_resolves_to_the_canonical_command() {
 fn parse_reads_back_what_of_took() {
     let set = set_fields(KindName::Device, DEV_102F2.cast(), "function_text", json!("Feed"));
     let kept = AnyCommand::of(&set).expect("a JSON form");
-    assert_eq!(kept.parse::<SetFields>().expect("read"), Some(set));
-    assert_eq!(kept.parse::<CreatePage>().expect("another command"), None);
+    assert_eq!(kept.parse::<SetFields>(), Some(set));
+    assert_eq!(kept.parse::<CreatePage>(), None);
     let (_, params) = examples()
         .into_iter()
         .find(|(n, _)| *n == "device.place")
         .expect("example");
-    let placed = any("device.place", params.clone())
-        .parse::<PlaceSymbol>()
-        .expect("read");
+    let placed = any("device.place", params.clone()).parse::<PlaceSymbol>();
     assert!(placed.is_some());
-    assert_eq!(
-        any("symbol.place", params).parse::<PlaceSymbol>().expect("read"),
-        placed
-    );
+    assert_eq!(any("symbol.place", params).parse::<PlaceSymbol>(), placed);
 }
 
-/// `parse` refuses what the door refuses, at the same place: a command of the right name that does not read is an
-/// error, never "another command".
+/// A kept command of the right name whose parameters do not read is a fault of the program: a debug build stops there
+/// instead of taking it for "another command".
+#[cfg(debug_assertions)]
 #[test]
-fn parse_refuses_what_resolve_refuses() {
-    for (name, params) in [
-        ("page.create", json!({ "kind": "hologram" })),
-        ("fields.set", json!([1, 2])),
-        ("fields.set", json!({})),
-    ] {
-        let cmd = any(name, params);
-        let resolved = CommandRegistry::builtin()
-            .resolve(&cmd)
-            .map(|_| ())
-            .expect_err("refused");
-        let parsed = if name == "page.create" {
-            cmd.parse::<CreatePage>().map(|_| ())
-        } else {
-            cmd.parse::<SetFields>().map(|_| ())
-        };
-        assert_eq!(
-            parsed.expect_err("refused").to_string(),
-            resolved.to_string(),
-            "{name}"
-        );
-    }
+#[should_panic(expected = "does not read as its struct")]
+fn parse_of_a_misread_kept_command_is_a_fault() {
+    let _ = any("page.create", json!({ "kind": "hologram" })).parse::<CreatePage>();
 }
 
 #[test]

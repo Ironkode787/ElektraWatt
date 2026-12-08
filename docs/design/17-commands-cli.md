@@ -127,8 +127,11 @@ companion of ARCH §5.1, which `Session::preview` and `Session::execute` take. T
 whichever way it enters: a typed command the program builds is held to them on its JSON form (`AnyCommand::of`, the
 form the journal keeps), with the same refusal. The program builds a command as its struct (`ew_api::commands`: the
 commands of the one list but the `Internal` ones, their parameter types and the `Command` trait) and reads a kept one
-back with `AnyCommand::parse::<C>()`, which reads as the registry reads: another command is `None`, and parameters of
-`C` that do not read are the registry's refusal. A command's canonical form is what its struct writes: a member
+back with `AnyCommand::parse::<C>() -> Option<C>`, which reads as the registry reads: another command is `None`. A
+kept command is one the registry read or a typed command wrote, and nothing stored enters (the history is in memory
+only; a command log, a script or a macro is resolved by the engine before a preview keeps it), so parameters of `C`
+that do not read are a fault of the program: `parse` `debug_assert!`s that and reads "another command" in a release
+build. The registry's `resolve` is what checks an untyped command and gives the refusal in words. A command's canonical form is what its struct writes: a member
 the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
 its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
 records them as written until it builds the struct. Aliases resolve to one command: the
