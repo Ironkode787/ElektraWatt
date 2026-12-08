@@ -66,7 +66,13 @@ impl ShellModel {
             .iter()
             .find(|r| r.section.key() == section.key() && below(&r.row.path))
             .map(|r| r.row.key.clone());
-        shown.or_else(|| section.rows.iter().find(|r| below(&r.path)).map(|r| r.key.clone()))
+        shown.or_else(|| {
+            section
+                .rows
+                .iter()
+                .find(|r| below(&r.path))
+                .map(|r| r.key.clone())
+        })
     }
 
     /// Opens the editor of `key` for `action` (Edit or Override) with `buffer`, else the value's text.
