@@ -181,7 +181,8 @@ in `type.caption` and `color.text.tertiary` with a 1-px `color.border.default` n
 text as tooltip and accessible description; the chip of an overridden or frozen value is a button that resets it.
 Where every value row of the sheet shares one such source (a report page's rows, all generated), the header shows that
 chip once after the title and the rows show none. An authored value shows nothing, so the eye finds the exceptions.
-An empty authored value shows an em dash in `color.text.tertiary`. A value chosen from a list (an enumeration, a
+An empty authored value shows an em dash in `color.text.tertiary`; a group that is set (a bus line's Plug from, a
+wire's Flags) is a heading over its members' values and shows none. A value chosen from a list (an enumeration, a
 colour, a structure node, the connection grid) shows a 16-px `chevron-down` in `color.text.secondary` at the cell's
 right end, always, and its node is a combo box; a value chosen in the part picker shows a 16-px `dots` icon there
 while the row's "…" actions button is not on show. A navigator table's cell is typed, never a list, so it shows

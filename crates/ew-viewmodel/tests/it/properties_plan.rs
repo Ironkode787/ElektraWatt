@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use crate::common;
 
 use common::{Tmp, done, every_topic_open, topic_keys};
-use ew_viewmodel::properties::plan::{At, FACES, generic_key, under};
+use ew_viewmodel::properties::plan::{At, FACES, Tier, generic_key, under};
 use ew_viewmodel::properties::{Block, face_of, is_header, lay_out, row_label, rows_on_show, value_text};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
@@ -243,6 +243,19 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
                     .any(|spec| under(&spec.path, path) || under(path, &spec.path))
             });
             assert!(catalogue || shown, "{}: {key} names no field", face.id);
+            // A heading over one member has no value of its own among the first rows: the face names the member (a
+            // line's Width, not its Stroke), its heading waiting in More.
+            let one_member = ew_api::output::field_catalogue(kind).is_some_and(|c| {
+                c.iter().any(|spec| {
+                    spec.path == path
+                        && matches!(spec.ty.inner(), ew_api::output::FieldType::Group(m) if m.len() == 1)
+                })
+            });
+            assert!(
+                !(line.tier != Tier::More && one_member),
+                "{}: {key} is a heading over one member; the face names the member",
+                face.id
+            );
         }
     }
     assert_eq!(
@@ -354,6 +367,70 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
             .iter()
             .all(|(_, c)| matches!(c, Category::Identity | Category::Texts)),
         "{junction:?}"
+    );
+    s.shutdown();
+}
+
+/// A drawn line's width stands among its first rows with its value (the face named its Stroke heading there, which read
+/// "—" beside a width that was set, the Width itself under More).
+#[test]
+fn a_drawn_lines_width_stands_among_its_first_rows() {
+    let tmp = Tmp::new("plan-stroke");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let before: BTreeSet<String> = s
+        .canvas()
+        .expect("page 102")
+        .page()
+        .tables
+        .items
+        .iter()
+        .map(|i| i.id.to_string())
+        .collect();
+    let page = s.canvas().expect("page 102").page().tables.page.to_string();
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "item.place", "params": {"page": page, "kind": {"graphic": {
+            "shape": {"line": {"a": [10_000_000, 10_000_000], "b": [50_000_000, 10_000_000]}},
+            "stroke": {"width": 500_000}
+        }}}}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let line = s
+        .canvas()
+        .expect("page 102")
+        .page()
+        .tables
+        .items
+        .iter()
+        .map(|i| i.id.to_string())
+        .find(|id| !before.contains(id))
+        .expect("the line");
+    done(&mut s, "select.set", json!({ "ids": [line] }));
+    let sheet = s.properties().sheet().expect("a sheet");
+    let first: Vec<(String, String)> = lay_out(sheet, face_of(sheet), &BTreeSet::new(), false, "")
+        .into_iter()
+        .find_map(|b| match b {
+            Block::Rows {
+                rows, topic: None, ..
+            } => Some(
+                rows.iter()
+                    .map(|v| (v.row.key.clone(), value_text(v.row)))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default();
+    assert!(
+        first.contains(&(
+            "page_item/kind.graphic.stroke.width".to_owned(),
+            "0.5 mm".to_owned()
+        )),
+        "{first:?}"
+    );
+    assert!(
+        !first.iter().any(|(k, _)| k == "page_item/kind.graphic.stroke"),
+        "{first:?}"
     );
     s.shutdown();
 }

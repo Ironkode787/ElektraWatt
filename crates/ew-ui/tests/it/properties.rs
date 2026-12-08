@@ -1908,3 +1908,43 @@ fn every_value_on_a_sheet_starts_at_one_x() {
         }
     }
 }
+
+/// A group that is set is a heading over its members' values and shows no dash beside them: a wire's Flags reads "—"
+/// while nothing is set and nothing once its Shielded is (doc 16a §6.8).
+#[test]
+fn a_set_group_shows_no_dash_beside_its_members() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "102");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"ids": ["019b76da-a83f-7000-8000-00000000003f"]}),
+    );
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "more", "expanded": true}),
+    );
+    let flags = "connection/overrides.flags";
+    let dash = |h: &mut Harness<'_, App>| -> bool {
+        dispatch(h, "props.row", json!({ "to": flags }));
+        settle(h);
+        settle(h);
+        let row = h
+            .get_all_by_role(egui::Role::Group)
+            .find(|g| g.accesskit_node().label().as_deref() == Some("Flags"))
+            .expect("the Flags row")
+            .rect();
+        painted_texts(h)
+            .iter()
+            .any(|(t, at)| t == "—" && row.contains(*at))
+    };
+    assert!(dash(&mut h), "Flags not set reads a dash");
+    dispatch(
+        &mut h,
+        "props.set",
+        json!({"row": "connection/overrides.flags.shielded", "value": "yes"}),
+    );
+    assert!(!dash(&mut h), "Flags set reads none");
+}

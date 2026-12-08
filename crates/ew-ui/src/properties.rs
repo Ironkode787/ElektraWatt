@@ -1106,7 +1106,9 @@ impl PropertiesPane {
         } else {
             cell.center().y
         };
-        let shown = if value.is_empty() && !header {
+        // A group that is set is a heading over its members' values: no dash says it is not set.
+        let set_group = matches!(row.ty.inner(), FieldType::Group(_)) && row.value != RowValue::Absent;
+        let shown = if value.is_empty() && !header && !set_group {
             p.empty_act
                 .unwrap_or_else(|| strings::text(key!("props-empty-value")))
                 .to_owned()

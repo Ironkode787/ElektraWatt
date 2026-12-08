@@ -661,7 +661,8 @@ pub static PAGE_ITEM: Face = Face {
         Line::key(At::Only("page_item/kind.free_text.align")),
         Line::key(At::Only("page_item/kind.free_text.angle")),
         Line::key(At::Row("page_item/kind.graphic.shape")),
-        Line::key(At::Only("page_item/kind.graphic.stroke")),
+        // The stroke's one member, which a person sets; its heading waits in More.
+        Line::key(At::Only("page_item/kind.graphic.stroke.width")),
         Line::key(At::Only("page_item/kind.graphic.dash")),
         Line::key(At::Only("page_item/kind.graphic.fill")),
         // The other variants' rows, each under its heading, which waits in More.
