@@ -1478,21 +1478,22 @@ impl ShellModel {
             }
             return failed(key!("error-missing-param"), &["template"]);
         };
-        let params = match ew_api::Session::adopt_frames_params(std::path::Path::new(&template)) {
-            Ok(p) => p,
-            Err(e) => {
-                let message = strings::format(key!("error-frame-template"), &[&template, &e.to_string()]);
-                return if in_form {
-                    self.form_failed(FRAME_ADOPT, message)
-                } else {
-                    Outcome::Failed { message }
-                };
+        let message = match ew_api::Session::adopt_frames_params(std::path::Path::new(&template)) {
+            Ok(Ok(command)) => {
+                if in_form {
+                    self.dialog = None;
+                }
+                return self.preview_host_card(&command, key!("reason-frame-adopt"));
             }
+            // A member of the template the command does not read (its company notice): the command's refusal.
+            Ok(Err(e)) => crate::shell::tools::command_error_message(&e, &Value::Null),
+            Err(e) => strings::format(key!("error-frame-template"), &[&template, &e.to_string()]),
         };
         if in_form {
-            self.dialog = None;
+            self.form_failed(FRAME_ADOPT, message)
+        } else {
+            Outcome::Failed { message }
         }
-        self.preview_host_card(&params, key!("reason-frame-adopt"))
     }
 }
 

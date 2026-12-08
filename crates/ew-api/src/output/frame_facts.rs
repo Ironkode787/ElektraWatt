@@ -317,8 +317,11 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// The template cannot be opened.
-    pub fn adopt_frames_params(dir: &std::path::Path) -> Result<AdoptFrames, crate::OpenError> {
+    /// The template cannot be opened (the outer error). Its company notice does not read as `frames.adopt` reads it
+    /// (the inner error: the command's refusal at `/notice`, in the command's words).
+    pub fn adopt_frames_params(
+        dir: &std::path::Path,
+    ) -> Result<Result<AdoptFrames, crate::CmdError>, crate::OpenError> {
         let (template, _) = Session::open_read_only(dir, "frames")?;
         let q = template.query();
         let project = q.project();
@@ -354,18 +357,14 @@ impl Session {
             .filter_map(|sha| template.asset(sha))
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes))
             .collect();
-        let company = project.extra.get(ew_schema::COMPANY_MEMBER);
-        // A notice that does not read is refused, as the command refused it: the frames are not adopted without it.
-        let notice = match company.and_then(|c| c.get("notice")) {
-            Some(n) => Some(serde_json::from_value(n.clone()).map_err(|e| {
-                crate::OpenError::Format(format!("the template's company notice does not read: {e}"))
-            })?),
-            None => None,
-        };
         let logo = ew_schema::company_logo(&project.extra, |sha| q.logo_asset(sha))
             .and_then(|r| template.asset(&r.sha256))
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes));
-        Ok(AdoptFrames {
+        let notice = project
+            .extra
+            .get(ew_schema::COMPANY_MEMBER)
+            .and_then(|c| c.get("notice"));
+        let command = AdoptFrames {
             forms,
             frames: project
                 .settings
@@ -376,9 +375,22 @@ impl Session {
             lists_form,
             fields: project.user_prop_defs.clone(),
             values: project.user_props.clone(),
-            notice,
+            notice: None,
             logo,
             pictures,
+        };
+        Ok(match notice {
+            Some(notice) => with_notice(&command, notice),
+            None => Ok(command),
         })
     }
+}
+
+/// `command` with the company notice `notice` as the template holds it, read as the engine reads `frames.adopt`: a
+/// notice that does not read is the command's refusal at `/notice`, never left out.
+fn with_notice(command: &AdoptFrames, notice: &Value) -> Result<AdoptFrames, crate::CmdError> {
+    let mut any = crate::AnyCommand::of(command)?;
+    any.params["notice"] = notice.clone();
+    any.parse::<AdoptFrames>()?
+        .ok_or_else(|| crate::CmdError::internal(format!("`{}` read as another command", any.name)))
 }

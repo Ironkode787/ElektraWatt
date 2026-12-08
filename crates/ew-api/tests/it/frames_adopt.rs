@@ -35,7 +35,9 @@ fn the_templates_title_block_brings_the_picture_put_into_it() {
     );
     template.save().expect("the template is saved");
 
-    let params = Session::adopt_frames_params(&dir).expect("the template's frames");
+    let params = Session::adopt_frames_params(&dir)
+        .expect("the template opens")
+        .expect("the template's frames");
     let mut older = crate::common::sample();
     let preview = older.preview(&params).expect("the frames preview");
     older.commit(preview).expect("the frames are taken");

@@ -4,12 +4,14 @@
 //! Edit frame on a copy of the sample (doc 09 §3.9, the journey's steps 2 to 4): a cell's text and what it shows, a
 //! cell split one above the other, a field of the project's own and one of each page made from the cells; the first
 //! change makes the starter title block the project's own; Title block fields… then lists the page's field first and
-//! writes it in one step.
+//! writes it in one step. Use the frames of a template… refuses a template's notice that does not read as the command
+//! refuses it.
 
 use crate::common;
 
 use common::{Tmp, done};
-use ew_viewmodel::shell::{Dialog, Mode, ShellModel};
+use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
+use ew_viewmodel::strings;
 use serde_json::json;
 
 /// The index of the title block's cell whose printed text starts with `start`.
@@ -298,5 +300,46 @@ fn the_frames_lengths_read_as_every_length_of_properties() {
     done(&mut s, "frame.choose", json!({"rulers": true}));
     let height = frame_row(&s, "both.block_height");
     assert!(!height.contains('.'), "{height}");
+    s.shutdown();
+}
+
+/// Use the frames of a template… from a template whose company notice does not read (a number): the refusal of
+/// `frames.adopt` at its Notice, in the window's language, as the engine words it; nothing is adopted without it.
+#[test]
+fn a_templates_notice_that_does_not_read_is_refused_as_the_command_refuses_it() {
+    let tmp = Tmp::new("frame-adopt-notice");
+    let template = tmp.join("template.ew");
+    common::copy_dir(std::path::Path::new(common::SAMPLE), &template);
+    let file = template.join("project.jsonl");
+    let jsonl = std::fs::read_to_string(&file).unwrap();
+    let head = "{\"$k\":\"project\",";
+    assert!(jsonl.starts_with(head), "the project record first");
+    std::fs::write(
+        &file,
+        jsonl.replacen(head, "{\"$k\":\"project\",\"ew.company\":{\"notice\":42},", 1),
+    )
+    .unwrap();
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let rev = s.revision();
+    let adopt = json!({"template": template.to_string_lossy()});
+    let refused = |s: &mut ShellModel| match s.dispatch("frame.adopt", &adopt) {
+        Outcome::Failed { message } => message,
+        other => panic!("refused: {other:?}"),
+    };
+    let en = refused(&mut s);
+    assert!(strings::set_locale("nl"));
+    let nl = refused(&mut s);
+    assert!(strings::set_locale("en"));
+    assert!(
+        en.starts_with("Use the frames of a company standard: Notice: invalid type: integer `42`"),
+        "{en}"
+    );
+    assert!(
+        nl.starts_with(
+            "De kaders van een bedrijfsstandaard gebruiken: Mededeling: ongeldige invoer: ongeldig type: het gehele getal `42`"
+        ),
+        "{nl}"
+    );
+    assert_eq!(s.revision(), rev, "nothing is adopted");
     s.shutdown();
 }
