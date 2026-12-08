@@ -424,6 +424,10 @@ import-catalog-reject-unit-unknown = rij geweigerd: kolom `{ $column }`: onbeken
 import-catalog-reject-gtin = rij geweigerd: kolom `{ $column }`: `{ $value }` is geen GTIN (8, 12, 13 of 14 cijfers)
 import-catalog-reject-tech-unit = rij geweigerd: kolom `{ $column }`: `{ $value }`: `{ $symbol }` is geen eenheid van het formaat
 import-catalog-reject-tech-value = rij geweigerd: kolom `{ $column }`: `{ $value }` is geen technische waarde: { $reason }
+import-catalog-reject-tech-number = rij geweigerd: kolom `{ $column }`: het getal van `{ $value }` is niet te lezen: { $number_why }
+import-catalog-reject-not-ident = rij geweigerd: kolom `{ $column }`: `{ $value }` is geen identificatie: { $ident_why }
+import-catalog-reject-number-not-ident = rij geweigerd: het artikelnummer `{ $number }` is geen identificatie: { $ident_why }
+import-catalog-reject-maker-not-ident = rij geweigerd: de fabrikant `{ $maker }` kan niet worden vastgelegd: { $ident_why }
 import-catalog-reject-maker-unrecordable = rij geweigerd: de fabrikant `{ $maker }` kan niet worden vastgelegd: { $reason }
 import-catalog-reject-value-unparsed = rij geweigerd: een waarde wordt niet gelezen: { $reason }
 
@@ -598,6 +602,7 @@ import-word-limit_what-collection-files = bestanden van de verzameling
 
 import-refused-dwg-no-converter = DWG-bestanden worden gelezen met de ODA File Converter, die ElektraWatt niet meelevert. Installeer hem van de Open Design Alliance en geef dan zijn programma op: met --converter, of in het venster wanneer erom wordt gevraagd.
 import-refused-dwg-failed = De ODA File Converter is mislukt: { $why }.
+import-refused-dwg-exited = De ODA File Converter eindigde met afsluitcode { $code }, niet met succes.
 import-refused-dwg-timed-out = De ODA File Converter was niet klaar binnen { $seconds } seconden en is gestopt.
 import-refused-dwg-no-output = De ODA File Converter schreef geen DXF voor de tekening.
 import-refused-dwg-no-work-folder = Er kon geen werkmap voor de DWG-omzetting worden gemaakt.

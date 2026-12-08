@@ -567,7 +567,11 @@ fn wizard_with_parts() -> Session {
 
 fn field_error(e: PartDraftError) -> (String, &'static str, Vec<String>) {
     match e {
-        PartDraftError::Field(m) => (m.field, m.key, m.args),
+        PartDraftError::Field(m) => (
+            m.field,
+            m.text.key(),
+            m.text.args().iter().map(ToString::to_string).collect(),
+        ),
         other => panic!("expected a field message, got {other:?}"),
     }
 }

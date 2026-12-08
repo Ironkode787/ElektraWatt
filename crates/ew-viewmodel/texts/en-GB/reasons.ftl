@@ -140,8 +140,6 @@ reason-no-potential-offer = No potential is offered for the selection
 reason-potential-row = This row has no connection point to define its potential at
 error-potential-type = "{ $p0 }" is not a potential type; type L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.
 error-potential-voltage = "{ $p0 }" is not a voltage; type it as 24 V DC, 230 V AC or 24.
-# A word that is not one of an enumerated field's, the field's words listed.
-error-not-one-of = "{ $p0 }" is not one of the choices: { $p1 }.
 error-image-file = Cannot read the image file { $p0 }: { $p1 }.
 error-image-too-large = The image { $p0 } is larger than { $p1 } KiB (the limit of an image the project stores).
 error-image-refused = The image { $p0 } is not accepted: { $p1 }.
@@ -297,7 +295,6 @@ reason-move-preview = Nothing moves before Apply
 reason-bulk-command = The command is previewed first
 reason-rebuilt = Rebuilt on the current values
 error-no-row = There is no property row { $p0 }
-error-no-part = The project has no part with the part number { $p0 }: choose one of the project's parts from the list
 reason-dialog-open = A dialog is open: answer it first
 reason-file-exists = The file exists; pass replace to overwrite it
 reason-export-running = An export is running

@@ -423,6 +423,10 @@ import-catalog-reject-unit-unknown = row rejected: column `{ $column }`: unknown
 import-catalog-reject-gtin = row rejected: column `{ $column }`: `{ $value }` is not a GTIN (8, 12, 13 or 14 digits)
 import-catalog-reject-tech-unit = row rejected: column `{ $column }`: `{ $value }`: `{ $symbol }` is not a unit of the format
 import-catalog-reject-tech-value = row rejected: column `{ $column }`: `{ $value }` is not a technical value: { $reason }
+import-catalog-reject-tech-number = row rejected: column `{ $column }`: the number of `{ $value }` does not read: { $number_why }
+import-catalog-reject-not-ident = row rejected: column `{ $column }`: `{ $value }` is not an identifier: { $ident_why }
+import-catalog-reject-number-not-ident = row rejected: the part number `{ $number }` is not an identifier: { $ident_why }
+import-catalog-reject-maker-not-ident = row rejected: the manufacturer `{ $maker }` cannot be recorded: { $ident_why }
 import-catalog-reject-maker-unrecordable = row rejected: the manufacturer `{ $maker }` cannot be recorded: { $reason }
 import-catalog-reject-value-unparsed = row rejected: a value does not parse: { $reason }
 
@@ -585,6 +589,7 @@ import-word-limit_what-collection-files = collection files
 
 import-refused-dwg-no-converter = DWG files are read through the ODA File Converter, which ElektraWatt does not include. Install it from the Open Design Alliance, then give its program: with --converter, or in the window when it asks for it.
 import-refused-dwg-failed = The ODA File Converter failed: { $why }.
+import-refused-dwg-exited = The ODA File Converter ended with the exit code { $code }, not with success.
 import-refused-dwg-timed-out = The ODA File Converter did not finish within { $seconds } seconds and was stopped.
 import-refused-dwg-no-output = The ODA File Converter wrote no DXF for the drawing.
 import-refused-dwg-no-work-folder = No working folder could be made for the DWG conversion.

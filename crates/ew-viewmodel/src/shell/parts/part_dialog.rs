@@ -319,10 +319,13 @@ pub fn part_kind_word(kind: &str) -> String {
     strings::choice_text(kind)
 }
 
-/// The words of a draft message.
-pub fn message_text(key: Key<'_>, args: &[String]) -> String {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    strings::format(key, &args)
+/// A draft's refusal in the window's words.
+pub(in crate::shell) fn draft_words(e: &PartDraftError) -> String {
+    match e {
+        PartDraftError::Refused(key) => strings::text(Key::run_time(key)).to_owned(),
+        PartDraftError::Field(m) => strings::render(&m.text),
+        PartDraftError::Command(e) => crate::shell::tools::command_error_words(e),
+    }
 }
 
 /// `<library ID>/<item ID>`, the settings' form of a library item.
@@ -434,14 +437,11 @@ pub(in crate::shell) fn draft_refusal(e: PartDraftError) -> Outcome {
         PartDraftError::Refused(reason_key) => Outcome::Refused {
             reason: Key::run_time(reason_key).into(),
         },
-        PartDraftError::Field(m) if m.args.is_empty() && m.key.starts_with("reason-") => Outcome::Refused {
-            reason: Key::run_time(m.key).into(),
-        },
-        PartDraftError::Field(m) => Outcome::Failed {
-            message: message_text(Key::run_time(m.key), &m.args),
-        },
-        PartDraftError::Command(e) => Outcome::Failed {
-            message: crate::shell::tools::command_error_words(&e),
+        PartDraftError::Field(m) if m.text.args().is_empty() && m.text.key().starts_with("reason-") => {
+            Outcome::Refused { reason: m.text }
+        }
+        e => Outcome::Failed {
+            message: draft_words(&e),
         },
     }
 }

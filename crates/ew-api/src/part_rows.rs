@@ -19,8 +19,8 @@ use serde_json::{Map, Value};
 
 use crate::Session;
 use crate::library::PartQuery;
-use crate::output::{FieldType, InputError, format_field_value};
-use crate::part_editor::{DraftMessage, PartDraftError, PartSheet, message};
+use crate::output::{FieldType, format_field_value};
+use crate::part_editor::{DraftMessage, PartDraftError, PartSheet, message, said};
 use crate::part_offers::lib_ref;
 
 /// The cell of a table's hole that holds its kind ([`DraftTable::hole`]).
@@ -612,12 +612,9 @@ fn hole_of(field: &str, kind: &str, size: &str) -> Result<Option<Hole>, DraftMes
     let (Some(kind), false) = (HoleKind::of_word(kind.trim()), size.trim().is_empty()) else {
         return Ok(None);
     };
-    Hole::parse(kind, size).map(Some).map_err(|e| {
-        let why = ew_derive::text::hole_error(&e);
-        let args: Vec<String> = why.args().iter().map(ToString::to_string).collect();
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        message(field, why.key(), &args)
-    })
+    Hole::parse(kind, size)
+        .map(Some)
+        .map_err(|e| said(field, ew_derive::text::hole_error(&e)))
 }
 
 /// A gland's section, once begun, needs its thread and its clamping range, the smaller first (doc 12 §3.9).
@@ -947,24 +944,10 @@ impl Session {
                 .ok_or_else(|| message(field, key!("error-part-length"), &[t]));
         }
         let member = field.rsplit('.').next().unwrap_or(field);
-        let value = self.parse_typed_text(ty, member, t).map_err(|e| {
-            let why = match e {
-                // The grid's own words, in the window's language.
-                InputError::Invalid(m) => {
-                    let args: Vec<String> = m.args().iter().map(ToString::to_string).collect();
-                    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-                    return message(field, m.key(), &args);
-                }
-                InputError::UnknownPart(m) => m,
-                e @ InputError::NotOneOf { .. } => e.text().unwrap_or_default(),
-                InputError::Ambiguous { choices } => choices
-                    .iter()
-                    .map(|(t, _)| t.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" or "),
-            };
-            message(field, key!("error-part-value"), &[&why])
-        })?;
+        // The grid's own words, in the window's language.
+        let value = self
+            .parse_typed_text(ty, member, t)
+            .map_err(|e| said(field, e.why(t)))?;
         Ok(value)
     }
 
@@ -1162,9 +1145,8 @@ impl Session {
         if draft.section_editable(Group::Gland) {
             check_gland(&json)?;
         }
-        *p = serde_json::from_value(json).map_err(|e| {
-            PartDraftError::Field(message("rows", key!("error-part-value"), &[&e.to_string()]))
-        })?;
+        *p = serde_json::from_value(json)
+            .map_err(|e| PartDraftError::Field(said("rows", crate::serde_error_text(&e))))?;
         Ok(docs)
     }
 }

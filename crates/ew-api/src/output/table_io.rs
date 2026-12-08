@@ -39,13 +39,13 @@ use ew_reports::{CellType, RowId, RowKey};
 use ew_schema::Device;
 use serde_json::{Value, json};
 
+use super::RowValue;
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
 use super::rows::{RowsError, sha256_hex};
 use super::table_edit::{
-    CellValue, Gesture, GestureCell, GestureKind, MemberBase, cell_reason_key, compile, define_point,
-    mark_conflicts, potential_input, row_targets, strip_route,
+    CellText, CellValue, Gesture, GestureCell, GestureKind, MemberBase, cell_reason_key, compile,
+    define_point, mark_conflicts, potential_input, row_targets, strip_route,
 };
-use super::{InputError, RowValue};
 use crate::{AnyCommand, CmdError, Receipt, Session, Submit};
 
 /// The navigators whose tables a round trip exports, in [`NavKind::ALL`]'s order: not the
@@ -291,9 +291,9 @@ pub struct ImportCell {
     pub file: String,
     /// What became of it.
     pub outcome: CellOutcome,
-    /// Why a read-only or refused cell is not applied: the read-only reason's words, the parser's text, or the row of
-    /// the file that sets the same record differently.
-    pub reason: Option<String>,
+    /// Why a read-only or refused cell is not applied: the read-only reason, the parser's reason, or the row of the
+    /// file that sets the same record differently.
+    pub reason: Option<crate::Text>,
 }
 
 /// One finding of a round trip (doc 15, EW-IMP-301 to -305).
@@ -1037,7 +1037,7 @@ impl Merge<'_> {
             Ok(route) => route,
             Err(reason) => {
                 line.outcome = CellOutcome::ReadOnly;
-                line.reason = Some(reason_words(reason).to_owned());
+                line.reason = Some(crate::keyed(reason, Vec::new()));
                 import.findings.push(finding(
                     "EW-IMP-301",
                     Some(reason),
@@ -1083,23 +1083,13 @@ impl Merge<'_> {
         let (input, extra) = potential_input(&kind, &path, &file);
         let value = match self.session.parse_field_input(&kind, &path, &input) {
             Ok(parsed) => CellValue::Valid(parsed.value),
-            Err(e @ (InputError::Invalid(_) | InputError::NotOneOf { .. })) => {
-                CellValue::Invalid(e.text().unwrap_or_default())
-            }
-            Err(InputError::UnknownPart(typed)) => CellValue::Invalid(format!(
-                "no part copy of the project has the part number `{typed}`"
-            )),
-            Err(InputError::Ambiguous { choices }) => {
-                let texts: Vec<String> = choices.iter().map(|(t, _)| format!("\"{t}\"")).collect();
-                CellValue::Invalid(format!("it reads as {}; write one", texts.join(" or ")))
+            Err(e) => {
+                line.outcome = CellOutcome::Refused;
+                line.reason = Some(e.why(&input));
+                import.cells.push(line);
+                return;
             }
         };
-        if let CellValue::Invalid(why) = &value {
-            line.outcome = CellOutcome::Refused;
-            line.reason = Some(why.clone());
-            import.cells.push(line);
-            return;
-        }
         let at = import.cells.len();
         import.cells.push(line.clone());
         pending.push(Pending {
@@ -1139,12 +1129,13 @@ impl Merge<'_> {
         };
         mark_conflicts(&mut gesture);
         for (cell, at) in gesture.cells.iter().zip(&ats) {
-            if let Some(n) = cell.conflict {
+            // In table mode's words of a cell that clashes with an earlier row.
+            if cell.conflict.is_some()
+                && let Some(CellText::Key(key, args)) = cell.reason_text()
+            {
                 let line = &mut import.cells[*at];
                 line.outcome = CellOutcome::Refused;
-                line.reason = Some(format!(
-                    "row {n} of the file sets the same record to another value"
-                ));
+                line.reason = Some(crate::keyed(key, args.iter().map(crate::TextArg::from).collect()));
             }
         }
         let compiled = compile(&gesture, &mut |k, t, m| self.session.member_base(k, t, m));

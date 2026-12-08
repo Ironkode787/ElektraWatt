@@ -234,10 +234,7 @@ impl ShellModel {
                 Err(PartDraftError::Field(m)) => {
                     let words = strings::format(
                         key!("part-form-message"),
-                        &[
-                            &many.words(field),
-                            &super::part_dialog::message_text(strings::Key::run_time(m.key), &m.args),
-                        ],
+                        &[&many.words(field), &strings::render(&m.text)],
                     );
                     many.error = Some(words.clone());
                     return Outcome::Failed { message: words };

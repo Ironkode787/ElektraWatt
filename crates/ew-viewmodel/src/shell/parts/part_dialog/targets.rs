@@ -3,7 +3,7 @@
 
 //! What the part dialog gives a part to: the terminals of a strip and the cells of a grid, and the dialog's refresh.
 
-use super::{Target, message_text, parse_items, purposes};
+use super::{Target, parse_items, purposes};
 use crate::key;
 use crate::navigators::table::{accessory_index, strip_route};
 use crate::shell::{Dialog, Outcome, ShellModel, failed};
@@ -293,7 +293,10 @@ impl ShellModel {
                 .map(|mut o| {
                     let cable_why = cable
                         .and_then(|cable| project.session.cable_part_misfit(cable, &o.pick))
-                        .map(|r| message_text(Key::run_time(r.key), &r.args));
+                        .map(|r| {
+                            let args: Vec<&str> = r.args.iter().map(String::as_str).collect();
+                            strings::format(Key::run_time(r.key), &args)
+                        });
                     o.stands &= cable_why.is_none();
                     let why = cable_why.or_else(|| {
                         Some(crate::shell::text_words(

@@ -438,8 +438,11 @@ pub enum DwgError {
     NoConverter,
     /// No working folder could be made for the conversion.
     NoWorkFolder,
-    /// The converter could not be started or ended with an error: the system's own text (a file error, the exit status).
+    /// The converter could not be started or ended with an error: the system's own text (a file error, how a converter
+    /// without an exit code ended).
     Failed(String),
+    /// The converter ended with this exit code, not with success.
+    Exited(u32),
     /// The DXF the converter wrote is larger than an import reads (the limit in bytes).
     OutputTooLarge(u64),
     /// The converter ran longer than [`DWG_TIMEOUT`] and was stopped.
@@ -463,6 +466,7 @@ impl DwgError {
             DwgError::Failed(why) => R::DwgFailed {
                 why: ew_interop_api::ReaderSaid::of(why.as_str()),
             },
+            DwgError::Exited(code) => R::DwgExited { code: (*code).into() },
             DwgError::TimedOut => R::DwgTimedOut {
                 seconds: DWG_TIMEOUT.as_secs().into(),
             },
@@ -629,7 +633,12 @@ fn convert_in(
         }
     };
     if !status.success() {
-        return Err(DwgError::Failed(format!("it ended with {status}")));
+        // The exit code as the system gives it (a Windows code is unsigned); a converter stopped by a signal has none,
+        // and the system's own text says how it ended.
+        return Err(match status.code() {
+            Some(code) => DwgError::Exited(code.cast_unsigned()),
+            None => DwgError::Failed(status.to_string()),
+        });
     }
     let dxf = std::fs::read_dir(&output)
         .map_err(failed)?

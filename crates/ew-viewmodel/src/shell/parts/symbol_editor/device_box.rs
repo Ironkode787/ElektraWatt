@@ -10,8 +10,8 @@
 use super::{Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, words};
 use crate::shell::{Outcome, ShellModel};
 use crate::{key, strings};
+use ew_api::PartSheet;
 use ew_api::part_box::{BoxSteps, Dir4, EDIT_STEP, PinsFrom};
-use ew_api::{PartDraftError, PartSheet};
 use serde_json::{Map, Value, json};
 
 /// The edges of a box in the order the pin table lists them, each with the word an action names it by.
@@ -223,10 +223,9 @@ impl DeviceBox {
         let d = &self.draft;
         d.messages
             .iter()
-            .map(|m| {
-                let args: Vec<&str> = m.args.iter().map(String::as_str).collect();
-                let text = strings::format(strings::Key::run_time(m.key), &args);
-                Todo { text, item: None }
+            .map(|m| Todo {
+                text: strings::render(&m.text),
+                item: None,
             })
             .collect()
     }
@@ -379,18 +378,6 @@ fn from_words(from: PinsFrom) -> String {
         PinsFrom::Channels => key!("box-pins-from-channels"),
         PinsFrom::Symbol => key!("box-pins-from-symbol"),
     })
-}
-
-/// A draft's refusal in the window's words.
-fn draft_words(e: PartDraftError) -> String {
-    match e {
-        PartDraftError::Refused(key) => strings::text(strings::Key::run_time(key)).to_owned(),
-        PartDraftError::Field(m) => {
-            let args: Vec<&str> = m.args.iter().map(String::as_str).collect();
-            strings::format(strings::Key::run_time(m.key), &args)
-        }
-        PartDraftError::Command(e) => crate::shell::tools::command_error_words(&e),
-    }
 }
 
 fn outcome_words(out: Outcome) -> Result<(), String> {
@@ -557,7 +544,8 @@ impl ShellModel {
             let idx = index("pin").ok_or_else(|| words(key!("box-pin-unknown")))?;
             if text("name").is_some() || text("role").is_some() {
                 let role = text("role").map(|r| if r == "none" { "" } else { r });
-                d.set_pin(idx, text("name"), role).map_err(draft_words)?;
+                d.set_pin(idx, text("name"), role)
+                    .map_err(|e| crate::shell::parts::part_dialog::draft_words(&e))?;
             }
             if let Some(word) = text("side") {
                 let side = side_of(word).ok_or_else(|| words(key!("box-side-invalid")))?;

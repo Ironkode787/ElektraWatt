@@ -585,3 +585,179 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
         "1 artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): line 2: A1 (1.0.0)"
     );
 }
+
+/// The types below the importers are worded by one function each: every variant of `InputError`, `TextError` and
+/// `SchemaError` reads by a key with words in en-GB and in nl-NL, never as the type's English. A new variant of the
+/// first or the last stops the build here; `TextError` is non-exhaustive, and its function words a reason it does not
+/// know yet in general words.
+#[test]
+fn every_variant_below_the_importers_has_words_in_both_languages() {
+    use ew_api::output::InputError;
+    use ew_mltext::TextError;
+    use ew_schema::{MalformedVariant, SchemaError};
+    let input = [
+        InputError::Invalid(ew_api::ident_error_text(&TextError::EmptyIdent)),
+        InputError::UnknownPart("533356".into()),
+        InputError::Ambiguous {
+            choices: vec![
+                ("1.5".into(), serde_json::json!("1.5")),
+                ("1500".into(), serde_json::json!("1500")),
+            ],
+        },
+        InputError::NotOneOf {
+            typed: "hole".into(),
+            options: vec!["round".into(), "square".into()],
+        },
+    ];
+    let mut texts: Vec<ew_api::Text> = input
+        .iter()
+        .map(|e| match e {
+            InputError::Invalid(_)
+            | InputError::UnknownPart(_)
+            | InputError::Ambiguous { .. }
+            | InputError::NotOneOf { .. } => e.why("1,500"),
+        })
+        .collect();
+    texts.extend(
+        [
+            TextError::InvalidLangTag,
+            TextError::NonCanonicalLangTag,
+            TextError::NotNfc,
+            TextError::EmptyIdent,
+            TextError::SurroundingWhitespace,
+            TextError::ControlCharacter,
+            TextError::EmptyLanguageText,
+            TextError::NoLanguages,
+            TextError::UnsortedLanguages,
+        ]
+        .iter()
+        .map(ew_api::ident_error_text),
+    );
+    let path = || "/tech_data/0".to_owned();
+    let schema = [
+        SchemaError::Float,
+        SchemaError::IntegerOutOfRange,
+        SchemaError::ReversedRect,
+        SchemaError::InvalidDate,
+        SchemaError::InvalidHash,
+        SchemaError::ColourCount,
+        SchemaError::MissingKind,
+        SchemaError::UnknownKind("gizmo".into()),
+        SchemaError::WrongFamily("part".into()),
+        SchemaError::UnsupportedVersion {
+            kind: "device",
+            found: 9,
+            expected: 1,
+        },
+        SchemaError::Json {
+            message: "expected value at line 1 column 7".into(),
+        },
+        SchemaError::Json {
+            message: "EOF while parsing".into(),
+        },
+        SchemaError::DuplicateMember {
+            path: path(),
+            key: "key".into(),
+        },
+        SchemaError::UnsortedList { path: path() },
+        SchemaError::DuplicateKey {
+            path: path(),
+            key: "in".into(),
+        },
+        SchemaError::MalformedVariant(MalformedVariant {
+            path: path(),
+            variant: "ident".into(),
+            message: "m".into(),
+        }),
+        SchemaError::Invalid {
+            path: path(),
+            message: "m".into(),
+        },
+        SchemaError::CompanyCodeIsIec("RD".into()),
+    ];
+    texts.extend(schema.iter().map(|e| match e {
+        SchemaError::Float
+        | SchemaError::IntegerOutOfRange
+        | SchemaError::ReversedRect
+        | SchemaError::InvalidDate
+        | SchemaError::InvalidHash
+        | SchemaError::ColourCount
+        | SchemaError::MissingKind
+        | SchemaError::UnknownKind(_)
+        | SchemaError::WrongFamily(_)
+        | SchemaError::UnsupportedVersion { .. }
+        | SchemaError::Json { .. }
+        | SchemaError::DuplicateMember { .. }
+        | SchemaError::UnsortedList { .. }
+        | SchemaError::DuplicateKey { .. }
+        | SchemaError::MalformedVariant(_)
+        | SchemaError::Invalid { .. }
+        | SchemaError::CompanyCodeIsIec(_) => ew_api::schema_error_text(e),
+    }));
+    let missing: Vec<String> = texts
+        .iter()
+        .flat_map(|t| {
+            ["en-GB", "nl-NL"].into_iter().filter_map(move |tag| {
+                let has = t
+                    .home()
+                    .and_then(|home| home.language(tag))
+                    .is_some_and(|l| !t.is_bare() && l.has_message(t.key()));
+                (!has).then(|| format!("{tag}: `{}` ({t})", t.key()))
+            })
+        })
+        .collect();
+    assert!(missing.is_empty(), "without words: {missing:#?}");
+}
+
+/// A tab in a cell the format stores as an identifier, and a number beyond the format's, are refused at the
+/// catalogue's parts import with their typed reason in either language, not with the parser's English.
+#[test]
+fn a_tab_in_a_catalogue_cell_is_refused_with_its_reason_in_both_languages() {
+    use ew_api::catalog::{CatalogTarget, ColumnMap, parse_parts};
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("type_designation", "Type"),
+            ("tech_data.curve", "Curve"),
+            ("tech_data.in", "In"),
+        ],
+    )
+    .expect("the map");
+    let table = "Maker;Article;Type;Curve;In\nExample;T-1;;C\tD;\nExample;T-2;A\tB;;\nExample;\"T\t3\";;;\n\
+                 Example;T-4;;;99999999999999999999 A\n";
+    let input = ImportInput::new("parts.csv", table.as_bytes().to_vec()).expect("an input");
+    let target = CatalogTarget::new(Uuid::from_u128(1));
+    let import = parse_parts(&input, &map, &[], &target).expect("the import");
+    let entries: Vec<ReportEntry> = import.report.entries.clone();
+    let en: Vec<String> = stored_words(&entries, "en-GB")
+        .into_iter()
+        .map(|(_, w)| w)
+        .collect();
+    let nl: Vec<String> = stored_words(&entries, "nl-NL")
+        .into_iter()
+        .map(|(_, w)| w)
+        .collect();
+    for (en_words, nl_words) in [
+        (
+            "row rejected: column `Curve`: `C\tD` is not an identifier: the identifier contains a control character",
+            "rij geweigerd: kolom `Curve`: `C\tD` is geen identificatie: de identificatie bevat een stuurteken",
+        ),
+        (
+            "row rejected: column `Type`: `A\tB` is not an identifier: the identifier contains a control character",
+            "rij geweigerd: kolom `Type`: `A\tB` is geen identificatie: de identificatie bevat een stuurteken",
+        ),
+        (
+            "row rejected: the part number `T\t3` is not an identifier: the identifier contains a control character",
+            "rij geweigerd: het artikelnummer `T\t3` is geen identificatie: de identificatie bevat een stuurteken",
+        ),
+        (
+            "row rejected: column `In`: the number of `99999999999999999999 A` does not read: it is out of range",
+            "rij geweigerd: kolom `In`: het getal van `99999999999999999999 A` is niet te lezen: het ligt buiten het bereik",
+        ),
+    ] {
+        assert!(en.iter().any(|w| w == en_words), "{en_words} in {en:#?}");
+        assert!(nl.iter().any(|w| w == nl_words), "{nl_words} in {nl:#?}");
+    }
+}

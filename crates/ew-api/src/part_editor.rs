@@ -20,7 +20,7 @@ use ew_schema::{
 use serde_json::Value;
 
 use crate::library::ItemQuery;
-use crate::output::{FieldType, InputError};
+use crate::output::FieldType;
 use crate::part_offers::{PartPick, kind_word, lib_ref, text_of};
 use crate::{AnyCommand, Session};
 
@@ -52,15 +52,13 @@ pub fn part_kind_plural(kind: &str) -> Option<crate::Text> {
     Some(ew_derive::text::part_kind_plural(&kind))
 }
 
-/// One field's message: the strings key and its arguments (the shell words it).
+/// One field's message: what is wrong with the field, as a text the shell renders in its language.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DraftMessage {
     /// The field (`manufacturer`, `tech:rated_current`).
     pub field: String,
-    /// The strings key (`reason-part-no-manufacturer`, `error-part-tech-value`).
-    pub key: &'static str,
-    /// The key's arguments, in its placeholders' order.
-    pub args: Vec<String>,
+    /// The words (`reason-part-no-manufacturer`, `error-part-tech-unit`); a reason a lower crate words keeps its key.
+    pub text: crate::Text,
 }
 
 /// Why a draft field or the draft cannot be saved.
@@ -839,11 +837,19 @@ pub(crate) fn own_symbol_gaps(before: &Q, after: &Q) -> Vec<OwnSymbolGap> {
         .collect()
 }
 
+/// The message of `field`: the session's text `key` with `args`, values written as they are.
 pub(crate) fn message(field: &str, key: &'static str, args: &[&str]) -> DraftMessage {
+    said(
+        field,
+        crate::keyed(key, args.iter().map(|a| crate::TextArg::from(*a)).collect()),
+    )
+}
+
+/// The message of `field` in words already made: a reason a lower crate words (`ident_error_text`).
+pub(crate) fn said(field: &str, text: crate::Text) -> DraftMessage {
     DraftMessage {
         field: field.to_owned(),
-        key,
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        text,
     }
 }
 
@@ -852,16 +858,16 @@ pub(crate) enum TechRefusal {
     /// The value is given in this unit and the text is no value in it.
     NotIn(&'static str),
     /// Why the text reads as neither a number with its unit nor a word.
-    Unread(String),
+    Unread(crate::Text),
 }
 
 impl TechRefusal {
-    /// The refusal of `t` typed for value `key` at its field in Parts.
+    /// The refusal of `t` typed for value `key` at its field in Parts: the field names the value.
     pub(crate) fn message(self, key: &str, t: &str) -> DraftMessage {
         let field = format!("tech:{key}");
         match self {
             TechRefusal::NotIn(unit) => message(&field, key!("error-part-tech-unit"), &[t, unit]),
-            TechRefusal::Unread(why) => message(&field, key!("error-part-tech-value"), &[key, &why]),
+            TechRefusal::Unread(why) => said(&field, why),
         }
     }
 
@@ -1256,9 +1262,7 @@ impl Session {
     }
 
     fn check_field(&self, draft: &mut PartSheet, field: &str, t: &str) -> Result<(), DraftMessage> {
-        let ident = |t: &str| {
-            Ident::from_input(t).map_err(|e| message(field, key!("error-part-value"), &[&e.to_string()]))
-        };
+        let ident = |t: &str| Ident::from_input(t).map_err(|e| said(field, crate::ident_error_text(&e)));
         match field {
             "manufacturer" => {
                 if t.is_empty() {
@@ -1322,11 +1326,7 @@ impl Session {
         let t = text.trim();
         let field = format!("tech:{key}");
         if Ident::from_input(key).is_err() || key.trim().is_empty() || key != key.trim() {
-            return Err(message(
-                &field,
-                key!("error-part-tech-value"),
-                &[key, "not a key"],
-            ));
+            return Err(message(&field, key!("error-part-tech-key"), &[key]));
         }
         if t.is_empty() {
             draft.tech.retain(|(k, _)| k != key);
@@ -1365,23 +1365,14 @@ impl Session {
     /// A technical value without a declared unit as a person types it: a text that starts with a digit a number with
     /// its unit by the property grid's quantity rule (`16 A`, `0.75 mm²`), any other a word (`C`); `Err` with why it
     /// does not read.
-    fn read_tech_value(&self, t: &str) -> Result<TechVal, String> {
+    fn read_tech_value(&self, t: &str) -> Result<TechVal, crate::Text> {
         if t.starts_with(|c: char| c.is_ascii_digit()) {
-            let parsed = self.parse_quantity_text(t).map_err(|e| match e {
-                InputError::Invalid(m) => m.to_string(),
-                InputError::UnknownPart(m) => m,
-                e @ InputError::NotOneOf { .. } => e.text().unwrap_or_default(),
-                InputError::Ambiguous { choices } => choices
-                    .iter()
-                    .map(|(t, _)| t.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" or "),
-            })?;
-            serde_json::from_value(parsed).map_err(|e| e.to_string())
+            let parsed = self.parse_quantity_text(t).map_err(|e| e.why(t))?;
+            serde_json::from_value(parsed).map_err(|e| crate::serde_error_text(&e))
         } else {
             Ident::from_input(t)
                 .map(TechVal::Ident)
-                .map_err(|e| e.to_string())
+                .map_err(|e| crate::ident_error_text(&e))
         }
     }
 
@@ -1512,9 +1503,8 @@ impl Session {
                 }),
             }
         }
-        p.tech_data = ew_schema::KeyedList::from_vec(tech).map_err(|e| {
-            PartDraftError::Field(message("tech", key!("error-part-value"), &[&e.to_string()]))
-        })?;
+        p.tech_data = ew_schema::KeyedList::from_vec(tech)
+            .map_err(|e| PartDraftError::Field(said("tech", crate::schema_error_text(&e))))?;
         Ok((p, docs))
     }
 

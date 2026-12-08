@@ -121,16 +121,24 @@ fn a_piece_with_some_of_its_pins_named_is_refused_at_save_by_its_number() {
     let Err(PartDraftError::Field(m)) = s.new_part_command(&d) else {
         panic!("refused")
     };
-    assert_eq!(m.key, "error-part-piece-half-named");
+    assert_eq!(m.text.key(), "error-part-piece-half-named");
     assert_eq!(
-        (m.field.as_str(), m.args.as_slice()),
+        (
+            m.field.as_str(),
+            m.text
+                .args()
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .as_slice()
+        ),
         ("pieces[1].pins", &["2", "1", "2"].map(String::from)[..])
     );
     // A name with a space is refused at its cell, the text kept out.
     let Err(PartDraftError::Field(m)) = s.set_draft_field(&mut d, "pieces[1].pins[1]", "2/T1 3/L2") else {
         panic!("refused")
     };
-    assert_eq!(m.key, "error-part-pin-cell");
+    assert_eq!(m.text.key(), "error-part-pin-cell");
     set(&s, &mut d, "pieces[1].pins[1]", "2/T1");
     assert!(s.new_part_command(&d).is_ok(), "both named");
 }

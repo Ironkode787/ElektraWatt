@@ -253,11 +253,7 @@ fn a_devices_row_reads_a_value_as_the_parts_field_does() {
     let Err(ew_api::output::LayoutEditError::Refused(t)) = typed(&s, "power", "7.5 kg") else {
         panic!("refused in the device's row")
     };
-    assert_eq!(t.key(), m.key);
-    assert_eq!(
-        t.args().iter().map(ToString::to_string).collect::<Vec<_>>(),
-        m.args
-    );
+    assert_eq!(t, m.text);
     // Read by that rule, then compared with the part's: 10000 mA where the part says 10 A is the part's value.
     let cmd = typed(&s, "rated_current", "10000 mA").expect("10000 mA reads");
     common::run_cmd(&mut s, &cmd.name, cmd.params);

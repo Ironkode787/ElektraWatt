@@ -621,20 +621,8 @@ pub(crate) fn parse_dec3(col: &str, s: &str) -> Result<Dec3, TablesSay> {
     s.parse::<Dec3>().map_err(|e| TablesSay::CellNotDec {
         column: ew_interop_api::Datum::from_file(col),
         value: ew_interop_api::Datum::from_file(s),
-        number_why: number_why(&e),
+        number_why: (&e).into(),
     })
-}
-
-/// What is wrong with a decimal, by the error that says it; an error a decimal cannot meet is no reason of its own.
-fn number_why(e: &ew_units::UnitsError) -> ew_interop_api::NumberWhy {
-    use ew_interop_api::NumberWhy as W;
-    use ew_units::UnitsError as U;
-    match e {
-        U::InvalidDecimal => W::Malformed,
-        U::NonCanonicalDecimal => W::NotCanonical,
-        U::DecimalOverflow => W::OutOfRange,
-        _ => W::Other,
-    }
 }
 
 /// What is wrong with a colour specification, by the error that says it; any other error is no reason of its own.

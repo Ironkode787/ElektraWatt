@@ -82,6 +82,9 @@ pub use say::{
     ReaderSaid, RefuseSay, ReportMember, Role, RouteReason, RunLeaf, RunSay, Say, TableRows, TablesSay,
     Thing, Word, words,
 };
+/// The identifier (`Ident`) and the decimal (`Dec3`) of a record, which an importer checks before it builds the
+/// record from a cell, re-exported for the same reason.
+pub use {ew_mltext, ew_units};
 
 /// The library ID of EW's system library: the compiled-in starter `ew-starter`, the
 /// `pn_norm` (doc 07 §4.3): upper case, without spaces, `-`, `.`, `/` and `_`. "SK 3110.000" gives "SK3110000";

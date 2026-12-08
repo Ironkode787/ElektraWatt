@@ -64,7 +64,7 @@ fn the_scale_is_typed_as_it_shows() {
     assert!(value(r#"{"one_to": 7}"#).is_err());
     match value("1:0") {
         Err(e @ InputError::Invalid(_)) => assert_eq!(
-            e.text().unwrap(),
+            e.why("1:0").to_string(),
             "`1:0` is not a scale; type 1:n with n a whole number from 1 to 4294967295"
         ),
         other => panic!("{other:?}"),
@@ -74,8 +74,8 @@ fn the_scale_is_typed_as_it_shows() {
         match value(typed) {
             Err(e @ InputError::Invalid(_)) => {
                 assert!(
-                    e.text()
-                        .unwrap()
+                    e.why(typed)
+                        .to_string()
                         .starts_with(&format!("`{typed}` is not a scale")),
                     "{typed}"
                 );

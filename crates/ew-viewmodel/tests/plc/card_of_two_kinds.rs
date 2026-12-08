@@ -56,7 +56,7 @@ fn a_card_of_inputs_and_outputs_is_one_part() {
     let _ = s.dispatch("parts.save", &json!({}));
     match s.parts_place().and_then(|p| p.sheet.as_ref()) {
         Some(e) => assert_eq!(
-            e.sheet.message("plc.kind2").map(|m| m.key),
+            e.sheet.message("plc.kind2").map(|m| m.text.key()),
             Some("error-part-plc-kind2-way")
         ),
         None => panic!("the part stays open in Parts"),

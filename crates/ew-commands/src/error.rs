@@ -434,8 +434,8 @@ pub(crate) fn params_words(e: &ew_schema::SchemaError) -> Text {
 }
 
 /// A violation of the value encodings, by key: every [`ew_schema::SchemaError`], its English the
-/// error's own text, but text that is not JSON, which is named by the line and column it fails at, without the
-/// parser's reason. A JSON Pointer is an argument of its own key, `refusal-words-pointer`, so the window names the
+/// error's own text, but text that is not JSON, which is named by the line and column it fails at where the parser
+/// gives them, never by the parser's reason. A JSON Pointer is an argument of its own key, `refusal-words-pointer`, so the window names the
 /// member in words; its English is the pointer.
 pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
     use ew_schema::SchemaError as E;
@@ -463,7 +463,7 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
         // The parser's reason is serde_json's English: the text is refused at its place alone.
         E::Json { message } => match json_place(message) {
             Some((line, column)) => text!("refusal-schema-json", line, column),
-            None => Text::bare(e.to_string()),
+            None => text!("refusal-schema-json-unplaced"),
         },
         E::DuplicateMember { path, key } => text!("refusal-schema-duplicate-member", key, pointer(path)),
         E::UnsortedList { path } => text!("refusal-schema-unsorted", pointer(path)),
@@ -488,7 +488,7 @@ fn json_place(message: &str) -> Option<(String, String)> {
 }
 
 /// An identifier or a multilingual text that is refused, by key: every [`ew_mltext::TextError`],
-/// its English the error's own text.
+/// its English the error's own text; a reason this function does not know yet in general words.
 pub fn ident_error_text(e: &ew_mltext::TextError) -> Text {
     use ew_mltext::TextError as E;
     match e {
@@ -501,8 +501,8 @@ pub fn ident_error_text(e: &ew_mltext::TextError) -> Text {
         E::EmptyLanguageText => text!("refusal-ident-empty-language"),
         E::NoLanguages => text!("refusal-ident-no-languages"),
         E::UnsortedLanguages => text!("refusal-ident-unsorted-languages"),
-        // A reason of a newer `ew-mltext`, as it prints.
-        _ => Text::bare(e.to_string()),
+        // A reason of a newer `ew-mltext` (the type is non-exhaustive), until it has words of its own.
+        _ => text!("refusal-ident-other"),
     }
 }
 

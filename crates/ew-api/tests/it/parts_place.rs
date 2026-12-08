@@ -847,11 +847,13 @@ fn a_save_that_meets_another_version_names_the_part() {
     let Err(ew_api::PartDraftError::Field(m)) = s.new_part_command(&new) else {
         panic!("refused")
     };
-    assert_eq!(m.key, "error-part-other-version-held", "{m:?}");
-    assert_eq!(m.args[0], "Example EP-1", "{m:?}");
+    assert_eq!(m.text.key(), "error-part-other-version-held", "{m:?}");
+    assert_eq!(m.text.args()[0].to_string(), "Example EP-1", "{m:?}");
     assert!(
-        !m.args
+        !m.text
+            .args()
             .iter()
+            .map(ToString::to_string)
             .any(|a| a.parse::<Uuid>().is_ok() || a.contains('-') && a.len() > 30),
         "{m:?}"
     );
@@ -880,8 +882,8 @@ fn keep_where_my_parts_cannot_be_made_says_where_and_why() {
     let Err(ew_api::PartDraftError::Field(m)) = s.keep_in_my_parts(&[copy_of(&s, "DL-2.5")]) else {
         panic!("refused")
     };
-    assert_eq!(m.key, "error-part-keep-not-made", "{m:?}");
-    assert!(m.args[0].contains("blocked"), "{m:?}");
+    assert_eq!(m.text.key(), "error-part-keep-not-made", "{m:?}");
+    assert!(m.text.args()[0].to_string().contains("blocked"), "{m:?}");
 }
 
 /// FT-2370: a refused Save when the target library is missing from the registry's list names the library instead of
@@ -908,8 +910,8 @@ fn unwritable_unnamed_library_names_itself_on_save() {
     let Err(ew_api::PartDraftError::Field(m)) = s.write_own_save(&save) else {
         panic!("expected write error");
     };
-    assert_eq!(m.key, "error-part-library", "{m:?}");
-    assert_eq!(m.args[0], "My parts", "{m:?}");
+    assert_eq!(m.text.key(), "error-part-library", "{m:?}");
+    assert_eq!(m.text.args()[0].to_string(), "My parts", "{m:?}");
 }
 
 /// The part the project holds numbered `number`.

@@ -204,9 +204,8 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
         .y
         .max(ui.text_style_height(&egui::TextStyle::Body));
     let words = |m: &str| {
-        d.message(&format!("plc.{m}")).map(|msg| {
-            ew_viewmodel::shell::parts::part_dialog::message_text(strings::Key::run_time(msg.key), &msg.args)
-        })
+        d.message(&format!("plc.{m}"))
+            .map(|msg| strings::render(&msg.text))
     };
     let steady = |ui: &mut Ui, of: &[&str], note_text: &str| {
         let shown = of.iter().find_map(|m| words(m));
@@ -695,7 +694,5 @@ pub(super) fn bus_section(
 
 /// The message of the field `field` of `d` in words; `None` while the field has none.
 fn field_message(d: &ew_viewmodel::ew_api::PartSheet, field: &str) -> Option<String> {
-    d.message(field).map(|m| {
-        ew_viewmodel::shell::parts::part_dialog::message_text(strings::Key::run_time(m.key), &m.args)
-    })
+    d.message(field).map(|m| strings::render(&m.text))
 }

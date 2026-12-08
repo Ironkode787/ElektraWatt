@@ -700,7 +700,10 @@ mod supply_tests {
     #[test]
     fn supply_lists_that_do_not_pair_are_refused() {
         let messages = check_plc(&card("L+, L+2", "M, M2, M3"));
-        let keys: Vec<(&str, &str)> = messages.iter().map(|m| (m.field.as_str(), m.key)).collect();
+        let keys: Vec<(&str, &str)> = messages
+            .iter()
+            .map(|m| (m.field.as_str(), m.text.key()))
+            .collect();
         assert_eq!(keys, [("plc.m", "error-part-plc-supply-pairs")]);
     }
 }

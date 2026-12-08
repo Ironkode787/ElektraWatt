@@ -1500,6 +1500,16 @@ says! {
         RejectTechUnit { column, value, symbol } = "catalog-reject-tech-unit",
         /// A technical value cell does not read (`reason` is the reader's own text).
         RejectTechValue { column, value, reason: ReaderSaid } = "catalog-reject-tech-value",
+        /// The number of a technical value cell is no decimal of the format.
+        RejectTechNumber { column, value, number_why: NumberWhy } = "catalog-reject-tech-number",
+        /// A cell whose value the format stores as an identifier (a part number, a type designation, an order number,
+        /// a technical value's word) is no identifier.
+        RejectNotIdent { column, value, ident_why: IdentWhy } = "catalog-reject-not-ident",
+        /// A part number is no identifier.
+        RejectNumberNotIdent { number, ident_why: IdentWhy } = "catalog-reject-number-not-ident",
+        /// The key a manufacturer is recorded by (its name in capitals, without spaces and punctuation) is no
+        /// identifier.
+        RejectMakerNotIdent { maker, ident_why: IdentWhy } = "catalog-reject-maker-not-ident",
         /// A manufacturer cannot be recorded (`reason` is the reader's own text).
         RejectMakerUnrecordable { maker, reason: ReaderSaid } = "catalog-reject-maker-unrecordable",
         /// A value of the row does not parse (`reason` is the reader's own text).
@@ -1642,6 +1652,8 @@ says! {
         /// The DWG converter failed (`why` is the system's own text: an error of the folder or the files, the converter's
         /// exit status).
         DwgFailed { why: ReaderSaid } = "refused-dwg-failed",
+        /// The DWG converter ended with an exit code that is not success.
+        DwgExited { code } = "refused-dwg-exited",
         /// The DWG converter ran longer than it may.
         DwgTimedOut { seconds } = "refused-dwg-timed-out",
         /// The DWG converter wrote no DXF.
@@ -1759,6 +1771,19 @@ impl From<crate::InputNameError> for Say {
         match e {
             crate::InputNameError::Empty => RefuseSay::InputNameEmpty.into(),
             crate::InputNameError::NotAFileName => RefuseSay::InputNameNotAFileName.into(),
+        }
+    }
+}
+
+/// What is wrong with a decimal, by the error that says it; an error a decimal cannot meet is no reason of its own.
+impl From<&ew_units::UnitsError> for NumberWhy {
+    fn from(e: &ew_units::UnitsError) -> NumberWhy {
+        use ew_units::UnitsError as U;
+        match e {
+            U::InvalidDecimal => NumberWhy::Malformed,
+            U::NonCanonicalDecimal => NumberWhy::NotCanonical,
+            U::DecimalOverflow => NumberWhy::OutOfRange,
+            _ => NumberWhy::Other,
         }
     }
 }

@@ -300,7 +300,7 @@ impl OpenSheet {
             key!("part-form-message"),
             &[
                 &super::part_dialog::field_label(&m.field),
-                &super::part_dialog::message_text(strings::Key::run_time(m.key), &m.args),
+                &strings::render(&m.text),
             ],
         ))
     }
@@ -320,7 +320,7 @@ impl OpenSheet {
     pub fn table_says(&self, table: &str) -> Option<Says> {
         let prefix = format!("{table}[");
         if let Some(m) = self.sheet.messages.iter().find(|m| m.field.starts_with(&prefix)) {
-            return Some(Says::error(m.key, &m.args));
+            return Some(Says::error(&m.text));
         }
         says_of(&self.lacks, |f| f.path.starts_with(&prefix), true)
     }
@@ -387,12 +387,12 @@ impl Says {
     /// Why the text of the field at `path` of `sheet` cannot be read; `None` where it reads (the sheet of several parts,
     /// which shows no lacks, says this alone).
     pub fn refused(sheet: &PartSheet, path: &str) -> Option<Says> {
-        sheet.message(path).map(|m| Says::error(m.key, &m.args))
+        sheet.message(path).map(|m| Says::error(&m.text))
     }
 
-    /// The refusal of a typed text, by its message's key and arguments.
-    fn error(key: &'static str, args: &[String]) -> Says {
-        let words = super::part_dialog::message_text(strings::Key::run_time(key), args);
+    /// The refusal of a typed text, by its message's words.
+    fn error(text: &ew_api::Text) -> Says {
+        let words = strings::render(text);
         Says {
             kind: SaysKind::Error,
             line: words.clone(),
@@ -2063,7 +2063,7 @@ impl ShellModel {
         }
         // A row's cell left empty is named by its column's word ("Name: Row 1 needs a value here…").
         let column = match &e {
-            PartDraftError::Field(m) if m.key == "error-part-cell-needed" => {
+            PartDraftError::Field(m) if m.text.key() == "error-part-cell-needed" => {
                 Some(super::part_dialog::field_label(&m.field))
             }
             _ => None,

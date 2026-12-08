@@ -325,7 +325,7 @@ impl TableImportCard {
             CellOutcome::Refused => key!("table-import-cell-refused"),
         };
         let outcome = match &cell.reason {
-            Some(reason) => format!("{}: {reason}", strings::text(outcome)),
+            Some(reason) => format!("{}: {}", strings::text(outcome), strings::render(reason)),
             None => strings::text(outcome).to_owned(),
         };
         strings::format(

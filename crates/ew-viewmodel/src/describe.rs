@@ -945,7 +945,7 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
             cell.outcome.word()
         );
         if let Some(reason) = &cell.reason {
-            line.push_str(&format!(" \"{}\"", user(reason)));
+            line.push_str(&format!(" \"{}\"", user(&crate::strings::render(reason))));
         }
         lines.push(line);
     }
@@ -2299,10 +2299,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
         lines.push(format!(
             "  invalid \"{}\" \"{}\"",
             user(&label),
-            user(&crate::shell::parts::part_dialog::message_text(
-                Key::run_time(m.key),
-                &m.args
-            ))
+            user(&crate::strings::render(&m.text))
         ));
     }
     if let Some(err) = &open.error {

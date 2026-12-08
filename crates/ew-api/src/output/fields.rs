@@ -837,12 +837,12 @@ mod tests {
         assert_eq!(parse(FieldType::Nm, "1.5M").unwrap(), 1_500_000_000);
         assert!(parse(FieldType::Nm, "m").is_err());
         assert_eq!(
-            parse(FieldType::Nm, "0.0000001").map_err(|e| e.text()),
-            Err(Some(
+            parse(FieldType::Nm, "0.0000001").map_err(|e| e.why("0.0000001").to_string()),
+            Err(
                 "`0.0000001` is not a length: type millimetres (at most 6 decimals), or the length with its unit, such \
                  as 2 m or 35 cm"
                     .to_owned()
-            ))
+            )
         );
         assert_eq!(
             format_field_value(&FieldType::Nm, &Value::from(12_500_000)),

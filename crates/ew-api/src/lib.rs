@@ -379,6 +379,11 @@ pub const fn has_text(key: &str) -> bool {
         || ew_derive::text_english(key).is_some()
 }
 
+/// The text of `key`, a key of the session's texts the code names (`key!`) or hands on, with `args`.
+pub(crate) fn keyed(key: &'static str, args: Vec<TextArg>) -> Text {
+    Text::checked_by_macro(key, text_english(key).unwrap_or("?"), Some(catalogue), args)
+}
+
 use ew_commands::commands::PurgeAssets;
 use ew_commands::{Command as _, Engine, EngineOptions};
 

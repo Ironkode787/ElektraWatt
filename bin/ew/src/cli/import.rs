@@ -178,7 +178,7 @@ pub(super) fn import_table_json(import: &ew_api::output::TableImport, applied: b
                 ew: cell.ew.clone(),
                 file: cell.file.clone(),
                 outcome: cell.outcome.word().to_owned(),
-                reason: cell.reason.clone(),
+                reason: cell.reason.as_ref().map(ToString::to_string),
             })
             .collect(),
         findings: import

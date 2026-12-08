@@ -24,7 +24,7 @@ use crate::catalog::{
     table_limits,
 };
 use crate::eplan::FndefMap;
-use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
+use crate::part_editor::{PartDraftError, PartSheet};
 use crate::{Session, library};
 
 /// The words a column names a size by that several kinds share: each goes to the field of that name the row's kind has
@@ -101,12 +101,13 @@ pub enum SetStatus {
 pub enum SetRefusal {
     /// The reader's reason ([`RowRefusal`]).
     Read(RowRefusal),
-    /// A text of the row does not read as its field: the column's header and the sheet's message.
+    /// A text of the row does not read as its field: the column's header and the sheet's refusal, which says why
+    /// without naming the column.
     Field {
         /// The column's header (the member's name where the column is not known).
         column: String,
-        /// The sheet's message.
-        message: DraftMessage,
+        /// The sheet's refusal (boxed: a command's error is large).
+        why: Box<PartDraftError>,
     },
     /// The row's Like column names no part.
     Like(String),
@@ -421,19 +422,9 @@ impl Session {
     ) -> Result<Map<String, Value>, SetRefusal> {
         let q = self.query();
         let column = |m: &Member| headers.get(m).cloned().unwrap_or_else(|| m.name());
-        let refused = |m: &Member, e: PartDraftError| match e {
-            PartDraftError::Field(message) => SetRefusal::Field {
-                column: column(m),
-                message,
-            },
-            PartDraftError::Refused(key) => SetRefusal::Field {
-                column: column(m),
-                message: crate::part_editor::message(&m.name(), key, &[]),
-            },
-            PartDraftError::Command(e) => SetRefusal::Field {
-                column: column(m),
-                message: crate::part_editor::message(&m.name(), key!("error-part-value"), &[&e.to_string()]),
-            },
+        let refused = |m: &Member, why: PartDraftError| SetRefusal::Field {
+            column: column(m),
+            why: Box::new(why),
         };
         // The kind as a table spells it: any case, spaces or `-` for `_`.
         let kind = texts

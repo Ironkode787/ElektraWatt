@@ -292,12 +292,9 @@ fn set_refusal_words(why: &SetRefusal) -> String {
             R::NoNextVersion(_) => strings::text(key!("parts-set-no-version")).to_owned(),
             R::Value(_) | R::Host(_) => strings::text(key!("parts-set-unread")).to_owned(),
         },
-        SetRefusal::Field { column, message } => strings::format(
+        SetRefusal::Field { column, why } => strings::format(
             key!("parts-set-field"),
-            &[
-                column,
-                &super::part_dialog::message_text(strings::Key::run_time(message.key), &message.args),
-            ],
+            &[column, &super::part_dialog::draft_words(why)],
         ),
         SetRefusal::Like(number) => strings::format(key!("parts-set-like"), &[number]),
         // A part he can read that is not his: the way in, in the words of the sheet of several parts.

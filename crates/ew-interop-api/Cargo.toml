@@ -18,6 +18,8 @@ workspace = true
 ew-schema = { path = "../ew-schema" }
 ew-ids = { path = "../ew-ids" }
 ew-mltext = { path = "../ew-mltext" }
+# The decimal a table cell holds, as the importers check it (`NumberWhy` of its `UnitsError`).
+ew-units = { path = "../ew-units" }
 # SHA-256 of the input bytes (`ImportInput::new`); the same line as xtask, MSRV 1.72.
 sha2.workspace = true
 # The parameters of a quick-fix proposal (`ReportEntry::fix`, doc 15 §2.6). Never with `preserve_order`.

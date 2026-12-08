@@ -331,8 +331,14 @@ breach of the contract are kinds too, so the window holds no wording of its own 
 is, the one place English may stand in an argument: `ReaderSaid` has no conversion from a string and is named where it is
 made. It remains in 8 kinds and 17 calls, each with its frame in words, and each holds the text of a library: the XML
 readers' (quick-xml in `ew-caex`, the workbook and the EPLAN readers; roxmltree in the QET importer), serde_json's (a
-JSON cell; the values of a parts row, which a row built of checked parts cannot make it refuse), toml's (a column map's
-syntax) and the operating system's (the thread of the parser, the files of the DWG converter). Its JSON carries `kind`,
+JSON cell; the part a parts row builds, after each value the format reads by a type of this workspace was checked by
+that type first: a part number, a type designation and an order number as identifiers, a technical value's number as a
+decimal and its word as an identifier, the key a new manufacturer is recorded by, each refused as a kind with its word,
+`IdentWhy` or `NumberWhy`), toml's (a column map's syntax) and the operating system's (the thread of the parser, the
+files of the DWG converter, how a converter that gives no exit code ended; an exit code is a number of its own kind). The
+part sheet a parts table's row is typed into refuses in the same way: its message is a text by key (an identifier's
+reason by `ident_error_text`, a typed value's by `InputError::why`), which the window renders in its language and which
+names no column, so the row's sentence names the column once. Its JSON carries `kind`,
 `args` and the English `message` worded from them. Every kind and word is declared once, in `say.rs`; tests walk them
 and prove each has both texts and fills every argument. The
 proposals beyond a quick fix are specified; not built:

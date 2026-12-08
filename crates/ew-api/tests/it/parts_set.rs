@@ -163,12 +163,81 @@ fn a_row_whose_length_does_not_read_is_refused_at_its_column() {
     .expect("the map");
     let set = s.table_set(&input, &map).expect("the set");
     match &set.rows[0].status {
-        SetStatus::Refused(SetRefusal::Field { column, message }) => {
+        SetStatus::Refused(SetRefusal::Field { column, why }) => {
+            let ew_api::PartDraftError::Field(message) = why.as_ref() else {
+                panic!("{why:?}")
+            };
             assert_eq!(column, "W");
-            assert_eq!(message.key, "error-part-length");
+            assert_eq!(message.text.key(), "error-part-length");
         }
         other => panic!("{other:?}"),
     }
+}
+
+/// A row the sheet refuses carries the sheet's refusal itself, which says why in either language without naming the
+/// column again: a technical value without a unit the format knows, a number beyond the format's, a part number with a
+/// tab, a supplier's `24 VDC` (review pass 3).
+#[test]
+fn a_refused_row_says_why_in_either_language_and_names_no_column() {
+    let tmp = ew_testdir::Tmp::new("parts-set-words");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;In\nExample;Q-2;device;10 Qx\nExample;Q-3;device;99999999999999999999 A\n\
+                 Example;\"Q\t4\";device;10 A\nExample;Q-5;device;24 VDC\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("tech_data.in", "In"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let words: Vec<(String, String, String)> = set
+        .rows
+        .iter()
+        .map(|r| match &r.status {
+            SetStatus::Refused(SetRefusal::Field { column, why }) => {
+                let ew_api::PartDraftError::Field(m) = why.as_ref() else {
+                    panic!("{why:?}")
+                };
+                let said = |lang| ew_api::catalogue().text_or_english(&m.text, lang);
+                (column.clone(), said("en-GB"), said("nl-NL"))
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // The units the format knows follow, as symbols.
+    let (column, en, nl) = &words[0];
+    assert_eq!(column, "In");
+    assert!(en.starts_with("`10 Qx` has no unit; units: "), "{en}");
+    assert!(nl.starts_with("`10 Qx` heeft geen eenheid; eenheden: "), "{nl}");
+    assert_eq!(
+        words[1..],
+        [
+            (
+                "In".to_owned(),
+                "`99999999999999999999` is not a decimal number".to_owned(),
+                "`99999999999999999999` is geen decimaal getal".to_owned(),
+            ),
+            (
+                "Article".to_owned(),
+                "identifier contains a control character".to_owned(),
+                "de identificatie bevat een stuurteken".to_owned(),
+            ),
+            (
+                "In".to_owned(),
+                "`24 VDC`: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its \
+                 definition"
+                    .to_owned(),
+                "`24 VDC`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te \
+                 stellen bij haar definitie"
+                    .to_owned(),
+            ),
+        ]
+    );
 }
 
 /// A new row whose Like column names a part of My parts starts as that part: its pins and its size come with it, its

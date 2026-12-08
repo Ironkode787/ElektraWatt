@@ -21,7 +21,7 @@ use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use crate::Session;
-use crate::part_editor::{DraftMessage, message};
+use crate::part_editor::{DraftMessage, message, said};
 use crate::window::TypeCore;
 
 /// The members of the cable section, in the form's order (`parts.field`'s `cable.<member>`; the own marking's table is
@@ -502,7 +502,7 @@ impl Session {
             cores.push(json!({ "core": "SHIELD", "shield": true }));
         }
         serde_json::from_value(Value::Array(cores))
-            .map_err(|e| message("cable.cores", key!("error-part-value"), &[&e.to_string()]))
+            .map_err(|e| said("cable.cores", crate::serde_error_text(&e)))
     }
 }
 

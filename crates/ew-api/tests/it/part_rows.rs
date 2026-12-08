@@ -32,7 +32,7 @@ fn copy_of(s: &Session, number: &str) -> Uuid {
 
 fn field_key(r: Result<(), PartDraftError>) -> &'static str {
     match r {
-        Err(PartDraftError::Field(m)) => m.key,
+        Err(PartDraftError::Field(m)) => m.text.key(),
         other => panic!("a field's message: {other:?}"),
     }
 }
@@ -262,7 +262,7 @@ fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
     let refused = |s: &mut Session, d: &ew_api::PartSheet| match s.new_part_command(d) {
-        Err(PartDraftError::Field(m)) => (m.key, m.field),
+        Err(PartDraftError::Field(m)) => (m.text.key(), m.field),
         other => panic!("refused in words: {:?}", other.map(|_| ())),
     };
     assert_eq!(
@@ -385,7 +385,7 @@ fn a_gland_of_ones_own_is_made_in_the_editor_and_proposed_for_a_cable() {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
     match s.new_part_command(&d) {
-        Err(PartDraftError::Field(m)) => assert_eq!(m.key, "error-part-gland-range"),
+        Err(PartDraftError::Field(m)) => assert_eq!(m.text.key(), "error-part-gland-range"),
         other => panic!("refused in words: {:?}", other.map(|_| ())),
     }
     s.set_draft_field(&mut d, "sections.gland.clamp_max", "11")
@@ -702,9 +702,9 @@ fn a_variant_row_without_its_name_is_refused_at_that_value() {
         .expect("the variant's key");
     match s.new_part_in_my_parts(&sheet) {
         Err(PartDraftError::Field(m)) => {
-            assert_eq!(m.key, "error-part-cell-needed");
+            assert_eq!(m.text.key(), "error-part-cell-needed");
             assert_eq!(m.field, "variants[0].name");
-            assert_eq!(m.args, ["1"]);
+            assert_eq!(m.text.args(), [ew_api::TextArg::from("1")]);
         }
         other => panic!("{other:?}"),
     }

@@ -376,6 +376,58 @@ fn a_description_s_language_is_named_in_the_window_s_language() {
     assert!(dutch.ends_with(", Engels"), "{dutch}");
 }
 
+/// A row the part sheet refuses reads in the window's language, its column named once (review pass 3): a technical
+/// value without a unit the format knows, a number beyond the format's, a part number with a tab, a supplier's `24 VDC`.
+#[test]
+fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
+    let tmp = Tmp::new("parts-set-dutch");
+    let file = tmp.0.join("probe.csv");
+    std::fs::write(
+        &file,
+        "Maker;Article;Kind;In\nExample;Q-2;device;10 Qx\nExample;Q-3;device;99999999999999999999 A\n\
+         Example;\"Q\t4\";device;10 A\nExample;Q-5;device;24 VDC\n",
+    )
+    .unwrap();
+    let mut shell = with_my_parts(&tmp, Mode::Headless);
+    common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    done(
+        &mut shell,
+        "parts.import",
+        json!({"path": file.to_string_lossy()}),
+    );
+    for (column, member) in [
+        ("Maker", "manufacturer"),
+        ("Article", "part_number"),
+        ("In", "tech_data.in"),
+    ] {
+        done(
+            &mut shell,
+            "parts.map",
+            json!({"column": column, "member": member}),
+        );
+    }
+    let refused = lines_with(&shell, "\"Rij ");
+    let described = shell.describe();
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    let (first, rest) = refused
+        .split_first()
+        .unwrap_or_else(|| panic!("the refused rows in {described}"));
+    assert!(
+        first.starts_with("\"Rij 2 is geweigerd: in kolom In: `10 Qx` heeft geen eenheid; eenheden: "),
+        "{first}"
+    );
+    assert_eq!(
+        rest,
+        [
+            "\"Rij 3 is geweigerd: in kolom In: `99999999999999999999` is geen decimaal getal\"",
+            "\"Rij 4 is geweigerd: in kolom Article: de identificatie bevat een stuurteken\"",
+            "\"Rij 5 is geweigerd: in kolom In: `24 VDC`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is \
+             het type van een potentiaal, in te stellen bij haar definitie\"",
+        ]
+    );
+}
+
 /// A member is named by one text, which the mapping form and an import's sentence both read (the sentence's words are
 /// pinned in `ew-api`'s `import_words`): the form shows what the part-fields declaration says, in the window's language.
 #[test]

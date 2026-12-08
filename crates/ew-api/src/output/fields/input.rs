@@ -98,7 +98,7 @@ pub enum InputError {
         choices: Vec<(String, Value)>,
     },
     /// Not one of an enumerated field's words: the text as typed, trimmed, and the stored words, which the
-    /// shell names in its words ([`InputError::text`] gives the English sentence).
+    /// shell names in its words ([`InputError::why`] names the stored words).
     NotOneOf {
         /// The text as typed, trimmed.
         typed: String,
@@ -108,15 +108,16 @@ pub enum InputError {
 }
 
 impl InputError {
-    /// The English sentence of an [`InputError::Invalid`] or [`InputError::NotOneOf`], for a front-end without the
-    /// shell's strings (the table round trip, Parts); `None` for the others.
-    pub fn text(&self) -> Option<String> {
+    /// Why `typed` does not parse, in words of every variant: where no one picks a reading (the table round trip, a
+    /// part's sheet and the rows of a parts table), two readings are a refusal too.
+    pub fn why(&self, typed: &str) -> crate::Text {
         match self {
-            InputError::Invalid(why) => Some(why.to_string()),
+            InputError::Invalid(why) => why.clone(),
+            InputError::UnknownPart(number) => text!("error-no-part", number.as_str()),
+            InputError::Ambiguous { .. } => text!("refusal-input-ambiguous", typed.trim()),
             InputError::NotOneOf { typed, options } => {
-                Some(format!("`{typed}` is not one of {}", options.join(", ")))
+                text!("error-not-one-of", typed.as_str(), options.join(", "))
             }
-            InputError::UnknownPart(_) | InputError::Ambiguous { .. } => None,
         }
     }
 }
@@ -180,10 +181,9 @@ fn parse_dec3(text: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, Input
     if ambiguous {
         let int: String = t[..t.len() - 4].to_owned();
         let frac: String = t[t.len() - 3..].to_owned();
-        let decimal = Dec3::parse_lenient(&format!("{int}.{frac}"))
-            .map_err(|e| invalid(crate::Text::bare(e.to_string())))?;
-        let thousands = Dec3::parse_lenient(&format!("{int}{frac}"))
-            .map_err(|e| invalid(crate::Text::bare(e.to_string())))?;
+        let refused = |_| invalid(text!("refusal-input-decimal", t));
+        let decimal = Dec3::parse_lenient(&format!("{int}.{frac}")).map_err(refused)?;
+        let thousands = Dec3::parse_lenient(&format!("{int}{frac}")).map_err(refused)?;
         return Err(InputError::Ambiguous {
             choices: vec![
                 (

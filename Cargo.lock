@@ -1691,6 +1691,7 @@ dependencies = [
  "ew-ids",
  "ew-mltext",
  "ew-schema",
+ "ew-units",
  "serde_json",
  "sha2",
 ]

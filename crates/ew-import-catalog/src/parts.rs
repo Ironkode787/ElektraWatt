@@ -8,9 +8,11 @@ use std::collections::BTreeMap;
 
 use ew_interop_api::ew_ids::v5::{self, LineageAnchor};
 use ew_interop_api::ew_ids::{Id, Uuid};
+use ew_interop_api::ew_mltext::Ident;
 use ew_interop_api::ew_schema::{
     Date, LibCopy, LibDocument, LibItem, Library, Manufacturer, Part, Sha256, Unit, normalize_nfc,
 };
+use ew_interop_api::ew_units::Dec3;
 use ew_interop_api::pn_norm;
 use ew_interop_api::{
     CatalogSay, Code, ImportError, ImportInput, ImportReport, Limits, PartDraft, ReportEntry, Severity,
@@ -496,6 +498,12 @@ impl<'m> Makers<'m> {
         if key.is_empty() {
             return Err(RowRefusal::MakerWithoutLetters(text.to_owned()));
         }
+        if let Err(e) = key.parse::<Ident>() {
+            return Err(RowRefusal::Value(CatalogSay::RejectMakerNotIdent {
+                maker: ew_interop_api::Datum::from_file(text),
+                ident_why: (&e).into(),
+            }));
+        }
         let item = manufacturer_item(library, &key);
         let maker = Maker {
             key: key.clone(),
@@ -577,9 +585,19 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
                     symbol: ew_interop_api::Datum::from_file(unit),
                 });
             };
+            if let Err(e) = n.parse::<Dec3>() {
+                return Err(CatalogSay::RejectTechNumber {
+                    column: ew_interop_api::Datum::from_file(column),
+                    value: ew_interop_api::Datum::from_file(cell),
+                    number_why: (&e).into(),
+                });
+            }
             json!({"value": n, "unit": u.spelling()})
         }
-        _ => Value::String(cell.to_owned()),
+        _ => {
+            not_ident(column, cell)?;
+            Value::String(cell.to_owned())
+        }
     };
     let probe = json!({"key": key, "value": value});
     serde_json::from_value::<ew_interop_api::ew_schema::TechValue>(probe.clone()).map_err(|e| {
@@ -590,6 +608,18 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
         }
     })?;
     Ok(probe)
+}
+
+/// A cell of column `column` whose value the format stores as an identifier, checked as the format reads one.
+fn not_ident(column: &str, cell: &str) -> Result<(), CatalogSay> {
+    match cell.parse::<Ident>() {
+        Ok(_) => Ok(()),
+        Err(e) => Err(CatalogSay::RejectNotIdent {
+            column: ew_interop_api::Datum::from_file(column),
+            value: ew_interop_api::Datum::from_file(cell),
+            ident_why: (&e).into(),
+        }),
+    }
 }
 
 /// The part kinds by name.
@@ -804,6 +834,7 @@ fn body(
     }
     for name in ["type_designation", "order_number"] {
         if let Some(t) = get(name) {
+            not_ident(&col(&Member::field(name)), t)?;
             out.insert(name.into(), json!(t));
         }
     }
@@ -1184,6 +1215,14 @@ impl<'a> Placer<'a> {
                     }
                 }
                 None => {
+                    if let Err(e) = name.parse::<Ident>() {
+                        let why = RowRefusal::Value(CatalogSay::RejectNumberNotIdent {
+                            number: ew_interop_api::Datum::from_file(&name),
+                            ident_why: (&e).into(),
+                        });
+                        self.reject(line, &name, split, why);
+                        continue;
+                    }
                     part.insert("meta".into(), Value::Object(meta));
                     part.insert("manufacturer".into(), manufacturer);
                     part.insert("part_number".into(), json!(name));
