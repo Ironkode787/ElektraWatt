@@ -22,8 +22,6 @@ const WHERE_USES: usize = 100;
 /// A doc sentence or a signature longer than this is cut, with `…`.
 const SENTENCE_CHARS: usize = 80;
 const SIGNATURE_CHARS: usize = 140;
-/// The action map, whose row for a name `where` prints.
-const ACTION_MAP: &str = "docs/map/actions.md";
 
 /// A source text line by line: the text, the same text with string, character and comment contents blanked
 /// (as many characters), and whether the line starts in code (not inside a string or a block comment).
@@ -654,7 +652,8 @@ pub(crate) fn find(args: &[String], root: &Path) -> Result<bool> {
             }
         }
     }
-    let map = std::fs::read_to_string(root.join(ACTION_MAP)).unwrap_or_default();
+    // The action map is made from the source here, in memory; where it cannot be made, `where` prints no row.
+    let map = crate::action_map::generate(root).unwrap_or_default();
     print!("{}", where_text(&files, &map, &names)?);
     Ok(true)
 }

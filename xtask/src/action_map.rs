@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `gen-maps`, its first half: the action map `docs/map/actions.md`, one row per action of the view-model's registry
+//! `gen-maps`, its first half: the action map `target/map/actions.md` (not committed; `where` prints a row of it), one row per action of the view-model's registry
 //! with its entry in the table, the method its handler calls with its file, and the text keys that name it.
 //!
 //! The code builds an action's text keys from its ID at run time (`action-file-new` from `file.new`, and likewise
@@ -20,7 +20,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 
 /// The generated map, relative to the workspace root.
-pub(crate) const OUTPUT: &str = "docs/map/actions.md";
+pub(crate) const OUTPUT: &str = "target/map/actions.md";
 /// The action table's sections.
 const TABLE_DIR: &str = "crates/ew-viewmodel/src/actions/table";
 /// The view-model's source, where the handlers' methods are.
@@ -291,7 +291,7 @@ pub(crate) fn rust_files(root: &Path, dir: &str) -> Result<Vec<(String, String)>
 }
 
 /// The map's text.
-fn generate(root: &Path) -> Result<String> {
+pub(crate) fn generate(root: &Path) -> Result<String> {
     let read = |rel: &str| {
         std::fs::read_to_string(root.join(rel))
             .with_context(|| format!("reading {rel}"))
@@ -369,19 +369,6 @@ fn generate(root: &Path) -> Result<String> {
         }
     }
     Ok(out)
-}
-
-/// The problems of `gen-maps --check` for this map: empty when the committed map is the one the tree gives.
-pub(crate) fn violations(root: &Path) -> Result<Vec<String>> {
-    let wanted = generate(root)?;
-    let have = std::fs::read_to_string(root.join(OUTPUT))
-        .ok()
-        .map(|t| t.replace("\r\n", "\n"));
-    Ok(if have.as_deref() == Some(wanted.as_str()) {
-        Vec::new()
-    } else {
-        vec![format!("{OUTPUT} differs; run `cargo xtask gen-maps`")]
-    })
 }
 
 /// Writes the map.

@@ -222,7 +222,7 @@ Each kind is a registered Rust row query with a column schema and default form. 
 owned by the listed document; this document owns forms, pagination and output for all of them.
 
 The built kinds are the files of `ew-reports`' `src/kinds/` (one per kind or family, registered in
-`kinds::builtin`); the [crate map](../map/crates.md) lists them with their heads, which name each kind's rows and
+`kinds::builtin`); the crate map (`cargo xtask gen-maps`) lists them with their heads, which name each kind's rows and
 requirement. The cover is no kind: it is the `Cover` form of the drawn `TitlePage` page (FR-REP-038). Specified and not
 built:
 

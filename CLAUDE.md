@@ -9,8 +9,8 @@ GPL-3.0-or-later for the app, MIT OR Apache-2.0 for the format crates. It is an 
 - `CONTRIBUTING.md`, "The development loop": how a change is checked.
 - `docs/README.md`: the map of the documents. Read a design document only for the area you change.
 - To find code: `cargo xtask where <name>` (an action, a command, a type or a function, by its name) and
-  `cargo xtask outline <file>` answer with the place and its span. `docs/map/crates.md` is where to look up one
-  crate; do not read it or `docs/map/actions.md` whole (generated: `cargo xtask gen-maps`).
+  `cargo xtask outline <file>` answer with the place and its span, read from the source. For an overview of one
+  crate or of the actions, `cargo xtask gen-maps` writes both maps into `target/map/`; do not read either whole.
 - `.claude/orchestration.md`: only when you hand work to subagents.
 
 ## The loop

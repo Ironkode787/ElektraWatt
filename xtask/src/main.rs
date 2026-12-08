@@ -89,8 +89,7 @@ const COMMANDS: &[Command] = &[
         section: Section::Loop,
         args: "[--check]",
         does: "regenerates every generated file: the reference of the commands, rules, keymaps, CLI, queries and views \
-               (target/reference, not committed), the book's contents and reference pages, the maps of the actions \
-               and the crates (docs/map/), the icon table, the lint list and the QET symbol edition; --check writes \
+               (target/reference, not committed), the book's contents and reference pages, the icon table, the lint list and the QET symbol edition; --check writes \
                nothing and fails when a committed file that needs no build to compare is stale",
         run: |args, root| with_check(args, "gen", |check| generate::run(root, check)),
     },
@@ -113,8 +112,8 @@ const COMMANDS: &[Command] = &[
         name: "where",
         section: Section::Reading,
         args: "[--in <crate>] <name>...",
-        does: "a name's definitions with their spans, its row of the action map, then every use as line numbers \
-               grouped by file",
+        does: "a name's definitions with their spans, its row of the action map (made from the source), then every \
+               use as line numbers grouped by file",
         run: code_map::find,
     },
     Command {
@@ -133,9 +132,9 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "gen-maps",
         section: Section::Steps,
-        args: "[--check]",
-        does: "the action map and the crate map (docs/map/), read from the source in seconds",
-        run: |args, root| with_check(args, "gen-maps", |check| generate::maps(root, check)),
+        args: "",
+        does: "the action map and the crate map into target/map/ (not committed), read from the source in seconds",
+        run: |_, root| generate::maps(root),
     },
     Command {
         name: "gen-icons",

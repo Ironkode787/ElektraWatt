@@ -158,7 +158,7 @@ value (settings are small).
 
 **A new optional member** of a command's parameters is `skip_serializing_if`, so a command log written before it
 replays unchanged. The commands with their exposure, cost and parameters are in the generated command reference and
-[the action map](../map/actions.md); a command's rules live with its subject (`report_block.create`'s `form_copies`,
+the action map (`cargo xtask gen-maps`); a command's rules live with its subject (`report_block.create`'s `form_copies`,
 [09](09-reports-forms-output.md) §2.2; `project.company.set`'s logo, [03](03-domain-model.md) §5.1;
 `project.assets.purge`, [05](05-project-format-and-persistence.md) §13.3).
 

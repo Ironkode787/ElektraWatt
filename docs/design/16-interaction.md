@@ -128,7 +128,7 @@ alt = "Alt+N"                  # second binding for keyboards without that key; 
 
 The bindings are generated from the action registry (`ActionMeta.shortcut`, their one source), so the keymap file of
 the EW preset is its written form; the generated keymap reference (`docs/book/src/reference/keymaps.md`, from the
-keymap sheet) lists every binding per preset and context, and [the action map](../map/actions.md) every action.
+keymap sheet) lists every binding per preset and context, and the action map (`cargo xtask gen-maps`) every action.
 
 - **Presets.** "EW" and "KiCad-like" (FR-UI-013; the KiCad-like preset is the EW preset with A for Place instead of
   I and G beside M for Move); "EPLAN-like" ships only once EPLAN users confirm its bindings (FR-UI-014). The user's

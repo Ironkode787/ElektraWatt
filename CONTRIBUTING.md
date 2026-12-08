@@ -48,9 +48,8 @@ cargo xtask rules                               # the repository rules alone, in
   without the private corpus counts as a run without `--deep`.
 - **`gen`** rewrites every file that is generated from code or data. Run it after you change a command, a check
   rule, a text key, a keymap, an icon or a library symbol, and commit what it changed with your change.
-  `cargo xtask gen-maps` alone, in seconds, after you add, move or delete an action, a handler's file, a text key, a
-  source file or a crate, or change a file's head comment: the maps under `docs/map/` follow, and `rules` fails
-  until they do.
+  The maps of the crates and of the actions are not committed: `cargo xtask gen-maps` writes them into `target/map/`
+  in seconds, for a reader who wants the overview.
 - **`rules`** runs the repository rules, which `cargo xtask help` lists with what each catches, and checks that the
   generated files xtask writes are current. It builds nothing.
 - **`outline <path>...`** prints a Rust file's items (or each file's under a directory) with their line spans and

@@ -110,7 +110,7 @@ drifts as a stored tag does: §3, §18 and §20 apply the core idea to the progr
 
 Every workspace crate has one place in an order, written as tiers in `ci/dep-rules.toml`. **A crate depends only
 on crates before it** (normal and build dependencies); `cargo xtask rules` fails on any other edge and on a crate
-without a place. A crate's edges are its manifest's; the [crate map](../map/crates.md), generated from the
+without a place. A crate's edges are its manifest's; the crate map (`cargo xtask gen-maps`), generated from the
 manifests, the rule file and the head comments, shows each crate's tier, edges and files. Nothing else restates
 them.
 
@@ -373,7 +373,8 @@ No test asserts a time. There is no continuous integration until 1.0: `check` is
 
 ### 13.4 Tools
 
-`cargo xtask outline` and `where` answer where a thing is by span; the maps under `docs/map/` are generated.
+`cargo xtask outline` and `where` answer where a thing is by span;
+`cargo xtask gen-maps` writes the crate and action maps into `target/map/`, uncommitted.
 `cargo xtask blind replay <run> --until <frame>` puts a builder at the frame where a persona run was stuck.
 
 ---

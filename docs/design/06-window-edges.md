@@ -52,7 +52,7 @@ and history panels; the bulk preview dialog (FR-UI-022); and the command palette
 
 **Keyboard shortcuts.** The bindings of the canvas and of every other shell context are data of the action registry
 with conflict detection; the generated keymap reference (`docs/book/src/reference/keymaps.md`, written by
-`cargo xtask docs-gen`) lists them per preset, and [the action map](../map/actions.md) per action. The rules they
+`cargo xtask docs-gen`) lists them per preset, and the action map (`cargo xtask gen-maps`) per action. The rules they
 follow:
 
 - The presets are "EW" and "KiCad-like" (FR-UI-013, which fixes M, R, W and E for the KiCad-like one); "EPLAN-like"

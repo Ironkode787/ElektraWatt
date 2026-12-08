@@ -722,7 +722,7 @@ what changes in behaviour, not only in name, by EW term and grouped by area. The
 ## 6. Crates
 
 The crates of the workspace, each with what it holds, its licence and its place in the order, are the
-[crate map](../map/crates.md), generated from the code; the order and its rules are the
+crate map (`cargo xtask gen-maps`), generated from the code; the order and its rules are the
 [architecture](04-architecture.md) §3.
 
 ## 7. Maintenance

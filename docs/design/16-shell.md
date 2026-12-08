@@ -105,7 +105,7 @@ Menus, toolbar, palette, keymaps, context menus, F1 and the generated command ca
 built from one registry, so a menu entry, its shortcut and its palette entry cannot disagree.
 
 The registry is the table of `ActionMeta` in `crates/ew-viewmodel/src/actions.rs`, one entry per action; its
-members, each with what it holds, are the struct's, and [the action map](../map/actions.md) lists every action from
+members, each with what it holds, are the struct's, and the action map (`cargo xtask gen-maps`) lists every action from
 it. A model command's action has the command's name as its ID (`numbering.renumber`), a view action its own
 (`view.fit_page`); its category is the menu the palette groups it under.
 
@@ -182,7 +182,7 @@ The menu bar is the app menu: one button at the left of the command bar that ope
 ([16a](16a-design-language.md) §9.2, [ADR-0031](../adr/0031-design-language-and-task-ordered-command-bar.md)
 decision 4). Its submenus and their order are 16a §9.2's: File, Edit, Project, Page, Draw, PLC, Fluid, Check, Output,
 View, Window and Help. The entries are generated from the action registry (§2.4) and show the active keymap's
-accelerators; [the action map](../map/actions.md) lists each action with its menu.
+accelerators; the action map (`cargo xtask gen-maps`) lists each action with its menu.
 
 - **Window** holds the tab actions and then the list of the focused group's open tabs, one checked item per tab. A
   refused tab or history action names its reason ("32 tabs are open", "The last tab stays open", "The tab group has

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `gen-maps`, its second half: the crate map `docs/map/crates.md`, every workspace crate with the first sentences
+//! `gen-maps`, its second half: the crate map `target/map/crates.md` (not committed), every workspace crate with the first sentences
 //! of its crate comment, its licence, its tier, the workspace crates it depends on and is used by, and under it each
 //! source file with the first sentence of its head comment, a file of more than 1,000 lines marked large. At its head
 //! stands the order of the crates, a table of the tiers.
@@ -20,7 +20,7 @@ use anyhow::{Context, Result};
 use cargo_metadata::DependencyKind;
 
 /// The generated map, relative to the workspace root.
-pub(crate) const OUTPUT: &str = "docs/map/crates.md";
+pub(crate) const OUTPUT: &str = "target/map/crates.md";
 /// The workspace-hack crate, which every crate depends on for its features alone: left out of the edges.
 const HACK: &str = "ew-hack";
 /// A head of fewer words says too little to tell what the file holds.
@@ -231,19 +231,6 @@ fn generate(root: &Path) -> Result<String> {
         writeln!(out, "- `{file}`")?;
     }
     Ok(out)
-}
-
-/// The problems of `gen-maps --check` for this map: empty when the committed map is the one the tree gives.
-pub(crate) fn violations(root: &Path) -> Result<Vec<String>> {
-    let wanted = generate(root)?;
-    let have = std::fs::read_to_string(root.join(OUTPUT))
-        .ok()
-        .map(|t| t.replace("\r\n", "\n"));
-    Ok(if have.as_deref() == Some(wanted.as_str()) {
-        Vec::new()
-    } else {
-        vec![format!("{OUTPUT} differs; run `cargo xtask gen-maps`")]
-    })
 }
 
 /// Writes the map.
