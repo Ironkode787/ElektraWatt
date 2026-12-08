@@ -5,7 +5,7 @@
 //! Duct button arming Draw duct with its options card; the Create enclosure dialog with its two choice lists and its
 //! refusal under the fields, and its Create disabled without a part; the Auto-fill rail dialog's line and its Fill
 //! button; Rail 1's Properties with its free length. The drawing, the commits and the poses are the viewmodel's
-//! `tests/it/layout_setup.rs`.
+//! `tests/cabinet/layout_setup.rs`.
 
 use crate::support;
 

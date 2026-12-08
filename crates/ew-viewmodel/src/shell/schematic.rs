@@ -3,10 +3,15 @@
 
 //! The schematic area: the drawing, the wiring and the drawing tools.
 
+pub(in crate::shell) mod box_pins;
+pub(in crate::shell) mod editing;
+pub(in crate::shell) mod interruption;
+pub(in crate::shell) mod terminals;
 // Supply comes in here… on interruption points.
 pub(in crate::shell) mod supply_in;
-// The supply marks' Potential panel (H9).
+// The Draw tab's Supply: what comes in from the mains, as supply marks.
 pub(in crate::shell) mod supply_place;
+// The supply marks' Potential panel (H9).
 pub(in crate::shell) mod supply_potential;
 // The text and graphic tools' host duties.
 pub(in crate::shell) mod drawing;
@@ -14,11 +19,6 @@ pub(in crate::shell) mod drawing;
 pub(in crate::shell) mod bond;
 // Draw ▸ Connect ▸ New cable… and Connect cores….
 pub(in crate::shell) mod cables;
-// The Preview tab, the renumber dialogs and the purge.
-pub(in crate::shell) mod box_pins;
-pub(in crate::shell) mod editing;
-pub(in crate::shell) mod interruption;
-pub(in crate::shell) mod terminals;
 // Joining an existing device from the window.
 pub(in crate::shell) mod join;
 // The strip editor's row gestures.

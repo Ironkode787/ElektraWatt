@@ -3,6 +3,7 @@
 
 //! The pages area: the structure, the frames, the title blocks and the revisions.
 
+// Copy pages… (doc 06 §3.6).
 pub(in crate::shell) mod page_copy;
 pub(in crate::shell) mod structure;
 pub mod text_styles;

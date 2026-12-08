@@ -32,9 +32,9 @@ use crate::strings::Key;
 use crate::wizard::Wizard;
 
 mod canvas_actions;
-// The getters the window and the headless runner read.
 mod creation;
 mod forms;
+// The getters the window and the headless runner read.
 mod getters;
 
 pub mod plc;
@@ -46,9 +46,8 @@ pub mod choices;
 mod clipboard;
 // The canvas context menu's entries that fit the thing under the pointer.
 mod context_menu;
-mod schematic;
-// The Draw tab's Supply: what comes in from the mains, as supply marks.
 pub mod parts;
+mod schematic;
 pub mod start;
 pub use start::drawing_import::DrawingKind;
 pub use start::eplan_import::{EplanKind, EplanStep};
@@ -57,8 +56,8 @@ mod read_jobs;
 pub(crate) use start::external::collision_count;
 // Edit ▸ Bridge terminals.
 mod bridge;
+// The Preview tab, the renumber dialogs and the purge.
 mod bulk;
-// Copy pages… (doc 06 §3.6).
 mod delete;
 mod find;
 pub mod pages;
@@ -77,17 +76,18 @@ mod navigators;
 pub(crate) use navigators::undrawn_port;
 // The PLC and Fluid tabs' own entries: workspaces, guides, panels, pages and pickers of a discipline.
 mod command_tabs;
+mod palette;
 // Swap cores, and Delete and F2 in navigator trees.
 mod row_ops;
 mod table;
-// A navigator table's export and import.
-mod palette;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod what_picker;
 pub use start::templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
 };
+pub mod outputs;
 pub mod properties;
+// A navigator table's export and import.
 mod table_file;
 pub(crate) mod tools;
 // Where the outcome of an act of the window is said.
@@ -97,7 +97,6 @@ mod selected;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.
-pub mod outputs;
 mod wiring;
 mod workspaces;
 // The user's keymap and the keymap editor.

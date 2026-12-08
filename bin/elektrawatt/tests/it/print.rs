@@ -4,7 +4,7 @@
 //! Headless: `file.print` with Range Sections 1, Paper A5 and Scale to fit builds the print set
 //! of the print set (its PDF is `ew print --sections 1 --paper A5 --fit`'s), the preview's page 1 of 6 shows the stamp, and
 //! Escape (`ui.dismiss`) closes the dialog and prints nothing. The held-build flows are `ew-viewmodel`'s
-//! `tests/it/print.rs`. The sample is only copied, never written.
+//! `tests/outputs/print.rs`. The sample is only copied, never written.
 
 use std::path::Path;
 
