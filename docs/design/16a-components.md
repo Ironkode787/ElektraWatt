@@ -199,8 +199,9 @@ cross-reference of a symbol without an electrical point). An edit field opened o
 whole text selected, so typing replaces it.
 
 **The label column fits its labels,
-then gives way to a value.** It is as wide as the widest label of the rows on show, from `size.property_label` up to
-40 % of the row; then it gives way, down to half of `size.property_label`, to the widest value it can make
+then gives way to a value.** It is as wide as the widest label of the rows on show with its indent, from `size.property_label` up to
+half the row, decided once for the whole sheet: every value starts at one x, and a nested row's indent comes out of
+the label's share of the column, never out of the value's; then it gives way, down to half of `size.property_label`, to the widest value it can make
 whole: a value counts whole, or, when too wide for that, by its first word if that word contains a digit (a tag, a
 part number: "EW-GEN-CPU-1 …"), so the tag or the number is not cut while the labels have room.
 

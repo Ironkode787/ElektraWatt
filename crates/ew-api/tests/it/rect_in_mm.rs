@@ -26,7 +26,7 @@ fn a_rectangle_shows_and_is_typed_as_its_place_and_size_in_mm() {
     };
     assert_eq!(value("20.000, 15.500 mm · 60.000 × 40.000 mm").unwrap(), stored);
     assert_eq!(value("20, 15,5 · 60 x 40 mm").unwrap(), stored);
-    // The stored JSON still reads; a size of nothing is refused in words.
-    assert_eq!(value(&stored.to_string()).unwrap(), stored);
+    // JSON is no reading of a rectangle; a size of nothing is refused in words.
+    assert!(value(&stored.to_string()).is_err());
     assert!(value("20, 15 mm · 0 × 40 mm").is_err());
 }

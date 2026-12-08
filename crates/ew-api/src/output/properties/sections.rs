@@ -182,8 +182,12 @@ impl SectionCx<'_, '_> {
         };
         let mut actions = Vec::new();
         if route.is_editable() && self.generated.is_none() {
-            actions.push(RowAction::Edit);
-            if spec.ty.is_optional() || matches!(spec.ty.inner(), FieldType::List(_)) {
+            if crate::output::fields::edit_offered(self.kind, &spec.path, &spec.ty, &route) {
+                actions.push(RowAction::Edit);
+            }
+            // A group that is not there has nothing to clear.
+            let absent_group = value == RowValue::Absent && matches!(spec.ty.inner(), FieldType::Group(_));
+            if (spec.ty.is_optional() || matches!(spec.ty.inner(), FieldType::List(_))) && !absent_group {
                 actions.push(RowAction::Clear);
             }
         }
@@ -212,20 +216,40 @@ impl SectionCx<'_, '_> {
             depth == 0 && self.kind == "device" && ew_commands::commands::ASPECTS.contains(&rpath);
         match spec.ty.inner() {
             FieldType::Group(children) => {
-                // A schematic project's supply shows its members while it has none: setting one makes it. A
-                // basic or macro project has no supply to set (FR-PRJ-026), so it shows no rows that could only refuse.
-                let supply = self.kind == "project"
+                // An optional group that is not there (a party's address, a project's supply) is a heading over its parts,
+                // each empty and typed in words: setting the first makes the group. A device's absent aspect has no rows,
+                // and a basic or macro project has no supply to set (FR-PRJ-026), so it shows no rows that could only refuse.
+                let no_supply = self.kind == "project"
                     && (rpath == "supply" || rpath.starts_with("supply."))
-                    && self.cx.q.project().kind == ew_schema::ProjectKind::Schematic;
-                // The workshop's Rail fixing and Duct fixing show their members while unset, at their defaults:
-                // setting one sets the fixing (doc 12 §10.3).
-                let fixing = self.kind == "project"
-                    && matches!(
-                        rpath,
-                        "settings.workshop.rail_fixing" | "settings.workshop.duct_fixing"
-                    );
-                if value == RowValue::Absent && (spec.ty.is_optional() || device_aspect) && !supply && !fixing
+                    && self.cx.q.project().kind != ew_schema::ProjectKind::Schematic;
+                if value == RowValue::Absent && (device_aspect || no_supply) {
+                    return;
+                }
+                // A group that cannot be made from one member (it has a required member that needs a choice) has no rows
+                // while it is not there: it is made where the thing is made.
+                // The workshop's Rail fixing and Duct fixing show their members while unset, at their defaults: setting
+                // one sets the fixing (doc 12 §10.3); a schematic project's supply shows its members while it has none.
+                let set_by_a_member = self.kind == "project"
+                    && (rpath == "supply"
+                        || rpath.starts_with("supply.")
+                        || matches!(
+                            rpath,
+                            "settings.workshop.rail_fixing" | "settings.workshop.duct_fixing"
+                        ));
+                // (A group of a device's aspect, of the project's settings or with a typed reader of its own is set where
+                // its aspect, its settings or its reader are: the PLC panel, Project ▸ Setup, the row's own words.)
+                let set_elsewhere = (self.kind == "device"
+                    && ew_commands::commands::ASPECTS
+                        .iter()
+                        .any(|a| rpath.starts_with(&format!("{a}."))))
+                    || (self.kind == "project" && rpath.starts_with("settings."));
+                if value == RowValue::Absent
+                    && spec.ty.is_optional()
+                    && !set_by_a_member
+                    && !crate::output::typed_reader(self.kind, &spec.path)
+                    && (set_elsewhere || spec.ty.inner().default_value().is_none())
                 {
+                    out.retain(|b| b.row.path != rpath);
                     return;
                 }
                 if device_aspect && values.iter().any(Option::is_none) {

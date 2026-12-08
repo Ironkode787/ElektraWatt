@@ -1423,21 +1423,32 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
         json!({"category": "more", "kind": "device", "expanded": true}),
     );
     settle(&mut h);
-    // A nested row's label reads whole whatever the column left: its column is at least its indent and its widest word
-    // (a member row two levels down was cut to "Termina…"); the value beside it is whole too.
+    // The column is the sheet's: the cut label does not widen it, every value starts at one x.
+    let edges = value_edges(&h);
+    assert!(edges.len() > 3, "rows with values: {edges:?}");
+    assert!(
+        edges.iter().all(|(x, _)| (x - edges[0].0).abs() < 0.5),
+        "every value at one x: {edges:?}"
+    );
+    // A label whose word is longer than the column left is cut on one line, its whole text in
+    // its tooltip (the label button's description): doc 16a, the label column gives way to an identifier.
     let line = ew_ui::theme::current(&h.ctx).size_control_inline;
-    let label = h
+    let cut = h
         .get_all_by_role(egui::Role::Button)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Kenmerkletter"))
         .expect("the label Kenmerkletter");
-    assert!(
-        label.rect().height() <= line + 0.5,
-        "one line: {:?}",
-        label.rect()
+    // The whole label first, then the row's explanation.
+    assert_eq!(
+        cut.accesskit_node()
+            .description()
+            .as_deref()
+            .and_then(|d| d.lines().next()),
+        Some("Kenmerkletter")
     );
+    assert!(cut.rect().height() <= line + 0.5, "one line: {:?}", cut.rect());
     assert!(
-        texts_in_row(&h, "Kenmerkletter").contains(&("Kenmerkletter".to_owned(), false)),
-        "whole, no ellipsis"
+        texts_in_row(&h, "Kenmerkletter").contains(&("Kenmerkletter".to_owned(), true)),
+        "cut with an ellipsis"
     );
     dispatch(&mut h, "select.set", json!({"refs": ["-102S1", "-102S2"]}));
     settle(&mut h);
@@ -1776,8 +1787,8 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
 }
 
 /// A member row's label reads whole at 1920 × 1080 in both languages: for every field the catalogues have, at the deepest
-/// indent a form's member gets, the indent and the label's widest word fit in half the Properties column (the label wraps at
-/// its words from there).
+/// indent a row gets (six levels), the indent and the label's widest word fit in the label column the window lays out
+/// (`label_column`, the function the rows use, in the width a row of the pane really has).
 #[test]
 fn every_member_label_reads_whole_in_the_properties_column() {
     let tmp = Tmp::new();
@@ -1785,8 +1796,13 @@ fn every_member_label_reads_whole_in_the_properties_column() {
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     let t = ew_ui::theme::current(&h.ctx);
-    // The Properties column at 1920 × 1080 is 480 wide (measured on its frame); a member is at most four levels down.
-    let (half, indent) = (480.0 * 0.5, t.space_3 * 4.0);
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .filter(|g| g.accesskit_node().description().is_some())
+        .map(|g| g.rect().width())
+        .fold(0.0_f32, f32::max);
+    assert!(row > 300.0, "a row of the pane: {row}");
+    let indent = t.space_3 * 6.0;
     let mut worst = 0.0_f32;
     for language in ["en", "nl"] {
         dispatch(&mut h, "view.language", json!({ "value": language }));
@@ -1807,9 +1823,11 @@ fn every_member_label_reads_whole_in_the_properties_column() {
                         .x
                     });
                     worst = worst.max(width);
+                    // The sheet's widest label is this one at the deepest indent: that is the column's need.
+                    let column = ew_ui::properties::label_column(&t, row, indent + width, &[]);
                     assert!(
-                        indent + width <= half,
-                        "{language}: {kind} {}: `{word}` is {width} wide in {half} (indent {indent})",
+                        indent + width <= column,
+                        "{language}: {kind} {}: `{word}` is {width} wide in a column of {column} (indent {indent})",
                         field.path
                     );
                 }
@@ -1817,4 +1835,62 @@ fn every_member_label_reads_whole_in_the_properties_column() {
         }
     }
     assert!(worst > 0.0);
+}
+
+/// Where each row of the sheet with a value ends its label column (the value starts after it), with the row's label.
+fn value_edges(h: &Harness<'_, App>) -> Vec<(f32, String)> {
+    let buttons: Vec<egui::Rect> = h
+        .get_all_by_role(egui::Role::Button)
+        .map(|b| b.rect())
+        .collect();
+    let mut edges = Vec::new();
+    for group in h.get_all_by_role(egui::Role::Group) {
+        // A row's description is "value; chip"; a row with no value has no value to line up.
+        let Some(description) = group.accesskit_node().description() else {
+            continue;
+        };
+        if description.starts_with(';') || group.rect().width() < 100.0 {
+            continue;
+        }
+        let rect = group.rect();
+        let label = buttons
+            .iter()
+            .filter(|b| rect.contains_rect(**b) && b.width() > 20.0)
+            .min_by(|a, b| a.left().total_cmp(&b.left()));
+        if let Some(label) = label {
+            edges.push((label.right(), group.accesskit_node().label().unwrap_or_default().to_string()));
+        }
+    }
+    edges
+}
+
+/// Every value on a sheet starts at one x, however deep its row is indented: the label column is the sheet's, decided
+/// once, and a member row's indent comes out of it (doc 16a §6.8).
+#[test]
+fn every_value_on_a_sheet_starts_at_one_x() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    for language in ["en", "nl"] {
+        dispatch(&mut h, "view.language", json!({ "value": language }));
+        for refs in [json!(["-101Q1"]), json!(["-102S1", "-102S2"])] {
+            dispatch(&mut h, "select.set", json!({ "refs": refs }));
+            for category in ["more"] {
+                dispatch(
+                    &mut h,
+                    "props.category",
+                    json!({"category": category, "kind": "device", "expanded": true}),
+                );
+            }
+            dispatch(&mut h, "props.show_advanced", json!({"on": true}));
+            settle(&mut h);
+            settle(&mut h);
+            let edges = value_edges(&h);
+            assert!(edges.len() > 3, "{language} {refs}: rows with values: {edges:?}");
+            let first = edges[0].0;
+            for (x, name) in &edges {
+                assert!((x - first).abs() < 0.5, "{language} {refs}: `{name}` has its value at {x}, others at {first}");
+            }
+        }
+    }
 }

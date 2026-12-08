@@ -213,6 +213,43 @@ impl FieldType {
         }
     }
 
+    /// Whether an editor of the type reads words (never JSON): a scalar, an enumeration, a form by its word, an end of a
+    /// connection by its tag, a range or a rectangle, a list of part uses. A group is a heading over its parts, a list is
+    /// edited by its items, a map by its cells; a value that is a reference or has no words is shown, not edited.
+    pub fn has_editor(&self) -> bool {
+        match self {
+            FieldType::Optional(inner) => inner.has_editor(),
+            FieldType::Text
+            | FieldType::Ident
+            | FieldType::MlText
+            | FieldType::Bool
+            | FieldType::Int { .. }
+            | FieldType::Dec3
+            | FieldType::Quantity
+            | FieldType::Csa
+            | FieldType::Nm
+            | FieldType::Point
+            | FieldType::Date
+            | FieldType::Colour
+            | FieldType::Enum { .. }
+            | FieldType::Slot
+            | FieldType::Endpoint => true,
+            FieldType::Link { kind } => kind == "part" || kind == "form",
+            FieldType::List(_) => self.is_part_uses(),
+            FieldType::Tuple(items) => matches!(
+                items.as_slice(),
+                [FieldType::Int { .. }, FieldType::Int { .. }] | [FieldType::Point, FieldType::Point]
+            ),
+            FieldType::Variant(forms) => forms
+                .iter()
+                .any(|f| f.payload.as_ref().is_none_or(FieldType::has_words_reader)),
+            FieldType::Either(types) => types.iter().all(FieldType::has_editor),
+            FieldType::Uuid | FieldType::Group(_) | FieldType::Map(_) | FieldType::Any | FieldType::Json => {
+                false
+            }
+        }
+    }
+
     /// Whether a value of the type is typed in words: a plain member of a form is typed after the form's word.
     pub fn has_words_reader(&self) -> bool {
         match self {
@@ -249,7 +286,7 @@ impl FieldType {
 
     /// A new value of the type with nothing chosen yet; `None` where a value needs a choice (a number, a reference, a
     /// text). An optional value is `null`: absent.
-    fn default_value(&self) -> Option<Value> {
+    pub(crate) fn default_value(&self) -> Option<Value> {
         match self {
             FieldType::Optional(_) => Some(Value::Null),
             FieldType::Enum { options } => options.first().map(|o| Value::String(o.clone())),
@@ -1048,7 +1085,8 @@ mod tests {
         assert_eq!(parse(opt(FieldType::Ident), "").unwrap(), Value::Null);
     }
 
-    /// A JSON value of no typed field shows in words, never as its JSON; a word and a range read back.
+    /// A JSON value of no typed field shows in words, never as its JSON; a range reads back, JSON reads in no typed
+    /// field.
     #[test]
     fn a_json_value_shows_in_words() {
         let shown = |v: Value| format_with(&Cx, &FieldType::Json, &v);
@@ -1058,12 +1096,12 @@ mod tests {
             (json!({"bevel": {}}), "bevel"),
             (json!({"bevel": {"orient": "r90"}}), "bevel orient r90"),
         ] {
-            assert_eq!(shown(value.clone()), words);
-            if !value.is_object() {
-                assert_eq!(parse(FieldType::Json, words).unwrap(), value, "{words}");
-            }
+            assert_eq!(shown(value), words);
         }
-        assert_eq!(parse(FieldType::Json, "100-199").unwrap(), json!([100, 199]));
+        let range = FieldType::Tuple(vec![FieldType::Int { min: None, max: None }; 2]);
+        assert_eq!(parse(range.clone(), "100–199").unwrap(), json!([100, 199]));
+        assert_eq!(parse(range.clone(), "100-199").unwrap(), json!([100, 199]));
+        assert!(parse(range, "[100, 199]").is_err());
         assert_eq!(
             format_with(&Cx, &FieldType::Point, &json!([137_583_333, 0])),
             "137.583333, 0.000 mm"
@@ -1141,7 +1179,7 @@ mod tests {
     }
 
     /// The minimal part chooser (G-PP run, finding 1): a device's parts are typed by part number, quantity 1, or in
-    /// the row's display form; a number no copy has is `UnknownPart`, never serde text; `[` keeps the strict JSON.
+    /// the row's display form; a number no copy has is `UnknownPart`, never serde text; JSON is no part number.
     #[test]
     fn part_uses_are_typed_by_part_number() {
         let ty = part_uses();
@@ -1162,10 +1200,8 @@ mod tests {
             parse(ty.clone(), "A9F78116 \u{d7} 0"),
             Err(InputError::Invalid(_))
         ));
-        assert_eq!(
-            parse(ty.clone(), r#"[{"part":{"copy":"c9"},"qty":"1"}]"#),
-            Ok(json!([one("c9", "1")]))
-        );
+        // JSON is no way to type a part: the text is read as a part number, which no copy has.
+        assert!(parse(ty.clone(), r#"[{"part":{"copy":"c9"},"qty":"1"}]"#).is_err());
         // The options: one part use of quantity 1 per copy, filtered by the typed text.
         let c = choices(&Cx, &ty, "parts", "p52");
         assert_eq!(c.len(), 1);

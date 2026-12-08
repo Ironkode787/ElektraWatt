@@ -84,7 +84,11 @@ fn the_number_row_takes_a_typed_number() {
     assert_eq!(value("6A03"), json!({"frozen": "6A03"}));
     assert_eq!(value(" \"6A03\" "), json!({"frozen": "6A03"}));
     assert_eq!(value(""), Value::Null, "empty unfreezes");
-    assert_eq!(value(r#"{"frozen": "7A03"}"#), json!({"frozen": "7A03"}));
+    // The object form is no way to type it: what is typed is the number, as typed.
+    assert_eq!(
+        value(r#"{"frozen": "7A03"}"#),
+        json!({"frozen": r#"{"frozen": "7A03"}"#})
+    );
     assert!(s.parse_field_input("connection", "number", "6\tA03").is_err());
 }
 

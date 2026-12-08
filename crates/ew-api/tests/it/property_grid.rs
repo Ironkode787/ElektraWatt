@@ -643,10 +643,10 @@ fn the_frozen_tag_takes_the_printed_tag_as_text() {
     assert_eq!(value("-S51"), json!({"text": "S51"}));
     assert_eq!(value(" \"S51\" "), json!({"text": "S51", "sign": "hidden"}));
     assert_eq!(value(""), Value::Null);
-    // The object form is parsed as before.
+    // The object form is no way to type it: the text is the tag, as typed.
     assert_eq!(
-        value(r#"{"text":"S51","sign":"hidden"}"#),
-        json!({"text": "S51", "sign": "hidden"})
+        value(r#"{"text":"S51"}"#),
+        json!({"text": r#"{"text":"S51"}"#, "sign": "hidden"})
     );
     assert!(matches!(
         s.parse_field_input("device", "tag.frozen", "S\t51"),
@@ -666,8 +666,8 @@ fn the_cable_length_is_typed_in_metres_or_words() {
     assert_eq!(value("missing"), json!("missing"));
     assert_eq!(value("Length missing"), json!("missing"));
     assert_eq!(value("from part"), json!("from_part"));
-    // The JSON form is parsed as before.
-    assert_eq!(value(r#"{"manual": 7}"#), json!({"manual": 7}));
+    // JSON is no reading of a length.
+    assert!(s.parse_field_input("device", "cable.length", r#"{"manual": 7}"#).is_err());
     assert_eq!(value(".5 m"), json!({"manual": 500_000_000_i64}));
     assert_eq!(value("1250 mm"), json!({"manual": 1_250_000_000_i64}));
     for bad in ["1.2.3 m", "1.0000000001 m"] {
@@ -984,7 +984,8 @@ fn page_items_and_structure_boxes_have_property_sheets() {
     assert_eq!(one(row(&sheet, "page_item/kind.free_text.text")), "40x60");
     editable(&sheet, "page_item", "kind.free_text.text");
     let sheet = s.property_sheet(&[line]);
-    editable(&sheet, "page_item", "kind.graphic.shape");
+    // A shape is a group of parts: its heading offers no editor.
+    assert!(!row(&sheet, "page_item/kind.graphic.shape").actions.contains(&RowAction::Edit));
     let sheet = s.property_sheet(&[marker]);
     for path in ["connections", "connections[0]", "fields", "fields[0]"] {
         narrowed(&sheet, &format!("page_item/kind.wire_marker.{path}"), GROUP);
@@ -1266,8 +1267,7 @@ fn a_fluid_line_shows_its_line_kind_row_and_a_wire_none() {
             "connection/a",
             "connection/b",
             "connection/computed",
-            "connection/route",
-            "connection/source_ref"
+            "connection/route"
         ]
     );
     assert_eq!(sheet.header.title, "drain line");

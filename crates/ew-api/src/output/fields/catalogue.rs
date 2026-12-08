@@ -356,6 +356,21 @@ type Place = Option<fn() -> crate::Text>;
 /// The canvas.
 const CANVAS: Place = Some(|| text!("where-edited-canvas"));
 
+/// Renumber pages…, in the Page menu.
+const RENUMBER: Place = Some(|| text!("where-edited-renumber-pages"));
+
+/// Show crossings as hops, in the Draw menu.
+const CROSSINGS: Place = Some(|| text!("where-edited-crossings"));
+
+/// The rack of a station, where its cards and valves are moved.
+const RACK: Place = Some(|| text!("where-edited-rack"));
+
+/// A channel's row dragged onto its pin on the canvas.
+const BIND: Place = Some(|| text!("where-edited-bind-channel"));
+
+/// The anchor policy, which only the script command sets.
+const ANCHOR: Place = Some(|| text!("where-edited-anchor-policy"));
+
 /// The company standard's wizard.
 const WIZARD: Place = Some(|| text!("where-edited-company-standard"));
 
@@ -378,9 +393,7 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
     ("project", "languages", "project.settings.set", WIZARD),
     ("project", "settings.formatting", "project.settings.set", WIZARD),
-    // No menu edits the crossings setting yet (doc 16 §3.2: the Project menu's "Drawing" item needs that menu first), so
-    // the reason names the command (note).
-    ("project", "settings.drawing", "project.settings.set", None),
+    ("project", "settings.drawing", "project.settings.set", CROSSINGS),
     ("representation", "pos", "rep.move", CANVAS),
     ("representation", "orient", "rep.transform", CANVAS),
     ("representation", "page", "rep.move", CANVAS),
@@ -395,12 +408,13 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
         Some(|| text!("where-edited-route")),
     ),
     ("junction", "*", "junction.edit", CANVAS),
-    ("page", "folio", "page.renumber", None),
-    ("device", "parent", "assembly.attach", None),
+    ("page", "folio", "page.renumber", RENUMBER),
+    ("device", "parent", "assembly.attach", RACK),
     // A channel is bound by dragging its row onto a pin (the PLC panel), which runs `plc.bind_channel`.
-    ("channel", "binding", "plc.bind_channel", None),
-    ("device", "position", "assembly.attach", None),
-    ("representation", "anchor", "rep.set_anchor_policy", None),
+    ("channel", "binding", "plc.bind_channel", BIND),
+    ("device", "position", "assembly.attach", RACK),
+    // No window sets an anchor policy yet: the reason says so, in words, and names the script command.
+    ("representation", "anchor", "rep.set_anchor_policy", ANCHOR),
     // An external connection point's target is chosen when it is placed (the IP tool's external field); a placed
     // point is marked as where the supply comes in by `ip.supply_in`.
     (
@@ -432,16 +446,44 @@ pub fn form_place(kind: &str, path: &str, form: &str) -> Option<crate::Text> {
 /// Whether the field `path` of `kind` (or the member of one) has a typed reader of its own for the forms of its value (a
 /// scale's `1:5`, a cable's length, a wire number, a PLC address, a bus address): it reads a form's word and what follows.
 pub fn typed_reader(kind: &str, path: &str) -> bool {
-    const FIELDS: &[(&str, &str)] = &[
-        ("page", "scale"),
-        ("device", "cable.length"),
-        ("device", "plc_module.slot"),
-        ("device", "plc_module.start"),
-        ("connection", "number"),
-        ("function", "bus_port.address"),
-        ("channel", "address"),
+    typed_reader_of(kind, path, true)
+}
+
+/// [`typed_reader`] for the field and what lies below it (`below`) or for a field that is typed itself.
+fn typed_reader_of(kind: &str, path: &str, below: bool) -> bool {
+    // Each field with whether its own text is read (a heading over typed members is not).
+    const FIELDS: &[(&str, &str, bool)] = &[
+        ("page", "scale", true),
+        ("device", "cable.length", true),
+        ("device", "plc_module.slot", true),
+        ("device", "plc_module.start", false),
+        ("connection", "number", true),
+        ("function", "bus_port.address", true),
+        ("channel", "address", true),
+        // A frozen tag and a channel's target are groups or references typed by their own readers; a page's grid is typed in
+        // millimetres.
+        ("device", "tag.frozen", true),
+        ("channel", "target", true),
+        ("page", "grid", true),
     ];
-    FIELDS.iter().any(|(k, p)| *k == kind && under(path, p))
+    FIELDS
+        .iter()
+        .any(|(k, p, own)| *k == kind && if below { under(path, p) } else { *own && path == *p })
+}
+
+/// The members of `project.settings.set` that have a dialog of their own in place of an editor (doc 16 §9.2).
+pub const STANDARD_EDITORS: &[&str] = &["size_profile", "colour_profile", "numbering"];
+
+/// Whether the row of the field `path` of `kind`, of type `ty` and `route`, offers Edit: a person can edit it and an
+/// editor of words exists for it, a typed reader of its own or a dialog. The one decision the row's actions, its menu and
+/// the editor's opening all follow.
+pub fn edit_offered(kind: &str, path: &str, ty: &FieldType, route: &EditRoute) -> bool {
+    if !route.is_editable() {
+        return false;
+    }
+    let dialog =
+        matches!(route, EditRoute::SettingsMember { member } if STANDARD_EDITORS.contains(&member.as_str()));
+    dialog || ty.has_editor() || typed_reader_of(kind, &settable_form(path), false)
 }
 
 /// The reasons a settable field is read-only in the grid, or a form is not made by it, each naming what edits it instead

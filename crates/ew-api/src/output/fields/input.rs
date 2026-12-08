@@ -412,9 +412,7 @@ pub(crate) fn parse_input(
         FieldType::Link { kind } if kind == "form" => parse_form(cx, text),
         FieldType::Slot => parse_slot(cx, member, text),
         FieldType::Uuid | FieldType::Link { .. } => Err(invalid(text!("refusal-input-shown"))),
-        FieldType::List(_) if ty.is_part_uses() && !text.trim_start().starts_with('[') => {
-            parse_part_uses(cx, text)
-        }
+        FieldType::List(_) if ty.is_part_uses() => parse_part_uses(cx, text),
         // One of the bare words of a tagged value (`child`), typed in any case with spaces for its underscores; any
         // other word is refused, never stored.
         FieldType::Variant(forms) if is_word(text) && !ty.formable_forms().is_empty() => {
@@ -451,21 +449,30 @@ pub(crate) fn parse_input(
             }
             Err(refusal.unwrap_or_else(|| invalid(text!("refusal-input-shown"))))
         }
-        FieldType::List(_)
-        | FieldType::Group(_)
-        | FieldType::Tuple(_)
-        | FieldType::Variant(_)
-        | FieldType::Map(_)
-        | FieldType::Endpoint
-        | FieldType::Any
-        | FieldType::Json => match ew_schema::parse_value(text) {
-            Ok(value) => plain(value),
-            // A value shown in words is typed in them.
-            Err(e) => match json_words_input(text).filter(|_| ty.is_json_valued()) {
-                Some(value) => plain(value),
-                None => Err(invalid(text!("refusal-input-json", crate::schema_error_text(&e)))),
-            },
-        },
+        // A range of whole numbers is typed as it shows (`100–199`).
+        FieldType::Tuple(items)
+            if matches!(items.as_slice(), [FieldType::Int { .. }, FieldType::Int { .. }]) =>
+        {
+            match json_words_input(text) {
+                Some(value @ Value::Array(_)) => plain(value),
+                _ => Err(invalid(text!("refusal-input-range-words", text.trim()))),
+            }
+        }
+        // A tagged value is typed as the word of a form (and its member): any other text is refused, never read as JSON.
+        FieldType::Variant(_) if !ty.formable_forms().is_empty() => Err(InputError::NotOneOf {
+            typed: text.trim().to_owned(),
+            options: ty.formable_forms().into_iter().map(str::to_owned).collect(),
+        }),
+        // No editor of words exists for these: the grid offers none. They are read as strict JSON only where a caller
+        // outside the Properties pane (a table's cell, the command line) hands one in.
+        FieldType::Tuple(_) | FieldType::Variant(_) | FieldType::Endpoint => {
+            Err(invalid(text!("refusal-input-shown")))
+        }
+        FieldType::List(_) | FieldType::Group(_) | FieldType::Map(_) | FieldType::Any | FieldType::Json => {
+            ew_schema::parse_value(text)
+                .map_err(|e| invalid(text!("refusal-input-json", crate::schema_error_text(&e))))
+                .and_then(plain)
+        }
     }
 }
 
@@ -728,7 +735,7 @@ pub(crate) fn find_part(cx: &dyn ParseCx, text: &str, kinds: Option<&[&str]>) ->
 
 /// A list of part uses typed as text (the minimal part chooser): part numbers separated by commas, each optionally
 /// followed by `× <quantity>` (the row's display form, `533356 × 1`), quantity 1 when left out; an empty text is the
-/// empty list. A text starting with `[` is the list's strict JSON instead (`parse_input`). An ambiguous item
+/// empty list; a JSON list is read as a part number and refused. An ambiguous item
 /// makes the whole list ambiguous: one choice per match of the first ambiguous item, each the whole list.
 fn parse_part_uses(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputError> {
     let mut uses = Vec::new();

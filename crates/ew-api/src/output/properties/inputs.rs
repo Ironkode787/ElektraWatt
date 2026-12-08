@@ -62,6 +62,14 @@ impl Session {
         {
             return parsed;
         }
+        // A page's grid is typed as one of the grids the window lists (the window reads those before this); no other text
+        // is a grid, and the grid's own JSON is not typed.
+        if (kind, row_path) == ("page", "grid") {
+            return Err(InputError::Invalid(text!(
+                "refusal-input-grid-words",
+                text.trim()
+            )));
+        }
         // A bus port's address typed as its row shows it.
         if (kind, row_path) == ("function", "bus_port.address")
             && let Some(parsed) = bus_address_input(text)
@@ -144,13 +152,9 @@ fn offers_library_parts(kind: &str, member: &str, ty: &FieldType) -> bool {
 }
 
 impl Session {
-    /// The PLC typed editors of [`Session::parse_field_input`]; `None` for another field
-    /// or a JSON object, the field's own form, parsed as before.
+    /// The PLC typed editors of [`Session::parse_field_input`]; `None` for another field.
     fn plc_input(&self, kind: &str, row_path: &str, text: &str) -> Option<Result<ParsedInput, InputError>> {
         let t = text.trim();
-        if t.starts_with('{') {
-            return None;
-        }
         // A JSON string (`"excluded"`) is read as its text.
         let decoded = match serde_json::from_str::<Value>(t) {
             Ok(Value::String(s)) => Some(s),
@@ -228,8 +232,7 @@ pub(crate) fn plc_slot_input(t: &str) -> Result<ParsedInput, InputError> {
 
 /// A cable's length source typed as the lists and the field print it: a length with its unit or the number alone in
 /// metres (`12.5 m`, `12,5`, `1250 mm`; read as [`parse_mm`](crate::output::parse_mm) reads a length) is a manual length, `missing` or the lists' words for a missing length in a shipped
-/// language none, `from part` or the lists' words for it the part's. `None` for anything else (a JSON value, the
-/// field's own form, parsed as before).
+/// language none, `from part` or the lists' words for it the part's. `None` for anything else, which the field's own type reads.
 fn cable_length_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
     use ew_schema::LengthSource;
     use ew_units::Nm;
@@ -252,7 +255,7 @@ fn cable_length_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
     if let Some(source) = ew_reports::cable_length_words(t) {
         return plain(source);
     }
-    // A number with or without its unit is a length; any other text is the field's JSON.
+    // A number with or without its unit is a length; any other text is read by the field's own type.
     let lower = t.to_ascii_lowercase();
     let number = ["mm", "cm", "m"]
         .iter()
@@ -275,13 +278,9 @@ fn cable_length_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
 
 /// The frozen tag typed as the page should print it (item 2): `S51` freezes the text `S51` with the sign hidden,
 /// `-S51` the text `S51` with the sign shown (the default sign, left out of the value); a JSON string (`"S51"`) is read
-/// as its text. An empty text unfreezes (`null`). `None` for a JSON object, which is the field's own form and parsed
-/// as before.
+/// as its text. An empty text unfreezes (`null`). A JSON object is no tag: it is refused as one.
 fn frozen_tag_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
     let t = text.trim();
-    if t.starts_with('{') {
-        return None;
-    }
     let t = match serde_json::from_str::<Value>(t) {
         Ok(Value::String(s)) => s,
         _ => t.to_owned(),
@@ -313,13 +312,10 @@ fn frozen_tag_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
 }
 
 /// A wire's number typed as the page should print it (doc 08 §5.3): `6A03` freezes that number; a JSON string
-/// (`"6A03"`) is read as its text; an empty text unfreezes (`null`, the scheme's number again). `None` for a JSON
-/// object, the field's own form (`{"frozen": "6A03"}`), parsed as before.
+/// (`"6A03"`) is read as its text; an empty text unfreezes (`null`, the scheme's number again). A JSON object is
+/// no number: it is refused as one.
 fn wire_number_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
     let t = text.trim();
-    if t.starts_with('{') {
-        return None;
-    }
     let t = match serde_json::from_str::<Value>(t) {
         Ok(Value::String(s)) => s,
         _ => t.to_owned(),

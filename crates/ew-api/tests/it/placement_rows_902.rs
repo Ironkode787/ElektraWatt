@@ -60,7 +60,8 @@ fn the_scale_is_typed_as_it_shows() {
     assert_eq!(value("1:5").unwrap(), json!({"one_to": 5}));
     assert_eq!(value(" 1 : 20 ").unwrap(), json!({"one_to": 20}));
     assert_eq!(value("not to scale").unwrap(), json!("not_to_scale"));
-    assert_eq!(value(r#"{"one_to": 7}"#).unwrap(), json!({"one_to": 7}));
+    // JSON is no reading of a scale.
+    assert!(value(r#"{"one_to": 7}"#).is_err());
     match value("1:0") {
         Err(e @ InputError::Invalid(_)) => assert_eq!(
             e.text().unwrap(),

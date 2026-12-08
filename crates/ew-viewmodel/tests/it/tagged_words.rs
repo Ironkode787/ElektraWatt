@@ -362,8 +362,11 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
     done(&mut shell, "select.set", json!({"ids": [block]}));
     done(
         &mut shell,
-        "props.set",
-        json!({"row": "report_block/added_rows", "value": "[{\"cells\": {\"label\": \"X9\"}}]"}),
+        "command.run",
+        json!({"cmd": "fields.set", "params": {
+            "kind": "report_block", "targets": [block], "path": "added_rows",
+            "value": [{"cells": {"label": "X9"}}]
+        }}),
     );
     let cell = "report_block/added_rows[0].cells.label";
     assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X9")));
@@ -379,19 +382,20 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
     shell.shutdown();
 }
 
-/// No editor opens on JSON text but an unknown member's or an open setting's: every row of every sheet of the sample (the
-/// project's, each page's, each thing a person can select on its drawn and panel pages) that offers Edit opens on words
-/// or is refused, and a row that can only be cleared offers no Edit.
+/// No editor opens on JSON text anywhere, and Edit is offered exactly where the editor opens: every row of every sheet of
+/// the sample (the project's, each page's, each thing a person can select on its drawn and panel pages) that offers Edit
+/// opens on words, and a row that does not offer it (a heading, a value that only the grid's other places set) refuses
+/// to be opened, so the menu's entry and the editor are one decision.
 #[test]
 fn no_editor_opens_on_json_text() {
-    use ew_viewmodel::properties::{Category, RowAction};
+    use ew_viewmodel::properties::RowAction;
     use std::collections::BTreeSet;
     let tmp = Tmp::new("tagged-json-editors");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     let mut tried: BTreeSet<String> = BTreeSet::new();
-    let mut opened = 0;
+    let (mut opened, mut refused) = (0, 0);
     let mut walk = |shell: &mut ShellModel| {
         let rows: Vec<(String, String, bool)> = shell
             .properties()
@@ -401,33 +405,41 @@ fn no_editor_opens_on_json_text() {
                     .sections
                     .iter()
                     .flat_map(|x| x.rows.iter().map(move |r| (x, r)))
-                    .filter(|(_, r)| r.actions.contains(&RowAction::Edit))
                     .map(|(x, r)| {
                         // One try per kind of row: the list items of a path are one.
                         let generic = format!("{}/{}", x.kind, r.path.split('[').next().unwrap_or(&r.path));
-                        let json_ok = r.category == Category::Extra || matches!(r.ty.inner(), FieldType::Any);
-                        (r.key.clone(), generic, json_ok)
+                        (r.key.clone(), generic, r.actions.contains(&RowAction::Edit) || r.actions.contains(&RowAction::Override))
                     })
                     .collect()
             })
             .unwrap_or_default();
-        for (key, generic, json_ok) in rows {
-            if !tried.insert(generic) {
+        for (key, generic, offered) in rows {
+            if !tried.insert(format!("{generic} {offered}")) {
                 continue;
             }
-            if let Outcome::Done = shell.dispatch("props.edit", &json!({ "row": key })) {
-                opened += 1;
-                let buffer = shell
-                    .properties()
-                    .edit()
-                    .map(|e| e.buffer.clone())
-                    .unwrap_or_default();
-                assert!(
-                    json_ok || !buffer.starts_with(['{', '[', '"']),
-                    "{key} opens on JSON: {buffer}"
-                );
-                done(shell, "props.cancel", json!({}));
+            let outcome = shell.dispatch("props.edit", &json!({ "row": key }));
+            if !offered {
+                assert!(!matches!(outcome, Outcome::Done), "{key} offers no Edit but opens");
+                refused += 1;
+                continue;
             }
+            // A row that opens a dialog of its own, or whose record cannot take the edit now, may say so in words; it never
+            // says that the action is not offered where the menu offers it.
+            if !matches!(outcome, Outcome::Done) {
+                assert!(
+                    !format!("{outcome:?}").contains("reason-action-not-offered"),
+                    "{key} offers Edit and refuses it as not offered"
+                );
+                continue;
+            }
+            opened += 1;
+            let buffer = shell
+                .properties()
+                .edit()
+                .map(|e| e.buffer.clone())
+                .unwrap_or_default();
+            assert!(!buffer.starts_with(['{', '[', '"']), "{key} opens on JSON: {buffer}");
+            done(shell, "props.cancel", json!({}));
         }
     };
     done(&mut shell, "props.project", json!({}));
@@ -462,7 +474,7 @@ fn no_editor_opens_on_json_text() {
             walk(&mut shell);
         }
     }
-    assert!(opened > 20, "{opened}");
+    assert!(opened > 20 && refused > 5, "{opened} opened, {refused} refused");
     shell.shutdown();
 }
 
@@ -601,4 +613,24 @@ fn every_path_a_place_names_is_one_the_window_has() {
     }
     assert!(checked > 0);
     assert!(strings::set_locale("en"));
+}
+
+/// No read-only reason names a command by its title alone: a title the palette does not list (the model's commands are
+/// not actions of the window) tells a person nothing. Every command a reason names comes with the place in the window
+/// that runs it (`every_path_a_place_names_is_one_the_window_has` holds that place to the window's names), or says in
+/// words that the window has none.
+#[test]
+fn no_reason_names_a_command_by_its_title_alone() {
+    use ew_viewmodel::ew_api::output::{EditRoute, FieldReadOnly};
+    let mut checked = 0;
+    for kind in catalogue_kinds().map(|k| k.name()) {
+        let catalogue = field_catalogue(kind);
+        for node in catalogue.iter().flat_map(|c| c.iter()) {
+            if let EditRoute::ReadOnly(FieldReadOnly::Command { command, action }) = &node.route {
+                assert!(action.is_some(), "{kind} {}: `{command}` has no place", node.path);
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 5, "{checked}");
 }

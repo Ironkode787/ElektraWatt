@@ -642,23 +642,8 @@ impl PropertiesPane {
             )
             .size()
             .x;
-        // A nested row's label reads whole: its column is at least its indent and its widest word (the rows of a form's
-        // members, two levels down, were cut to "Termina…"); the value of that row starts that much further right.
-        let widest_word = label
-            .split_whitespace()
-            .map(|word| {
-                ui.painter()
-                    .layout_no_wrap(
-                        word.to_owned(),
-                        crate::theme::font(&t.type_small),
-                        crate::theme::NONE,
-                    )
-                    .size()
-                    .x
-            })
-            .fold(0.0_f32, f32::max);
-        // It stops at half the row, where the label wraps at its words as it always did.
-        label_width = label_width.max((depth + widest_word).min(width * 0.5));
+        // The column is the sheet's, decided once (`label_need` holds the indent of the deepest row with the widest
+        // label); a nested row's indent comes out of that column, so every value stands at one x.
         if valueless {
             let room = width - 2.0 * t.space_4 - t.space_3 - t.size_control_inline;
             label_width = label_width.max((depth + natural).min(room));
@@ -2127,7 +2112,7 @@ fn caption(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
 /// wide for that, by its first word if that is an identifier (a part number before its name, "EW-GEN-CPU-1
 /// (Generic)"), so that the tag or the number is never cut while the labels have room; a value or first word too wide
 /// even then, prose and a list's count take nothing from the labels.
-pub(crate) fn label_column(t: &crate::theme::Tokens, row: f32, need: f32, values: &[(f32, f32)]) -> f32 {
+pub fn label_column(t: &crate::theme::Tokens, row: f32, need: f32, values: &[(f32, f32)]) -> f32 {
     let labels = need.min(row * 0.5).max(t.size_property_label);
     // The label, the `space.3` gap and the value cell share the row inside its `space.4` padding.
     let inner = row - 2.0 * t.space_4 - t.space_3;

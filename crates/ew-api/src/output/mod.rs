@@ -145,9 +145,9 @@ pub use ew_mltext::LangTag;
 pub use ew_scene::embedded::COVER_ROWS;
 pub use ew_schema::Page;
 pub use fields::{
-    Category, EditRoute, FieldNode, FieldReadOnly, FieldType, Form, InputError, ParsedInput, catalogue_kinds,
-    field_catalogue, field_catalogue_for, form_place, format_field_value, json_words, place_reasons,
-    typed_reader,
+    Category, EditRoute, FieldNode, FieldReadOnly, FieldType, Form, InputError, ParsedInput,
+    STANDARD_EDITORS, catalogue_kinds, edit_offered, field_catalogue, field_catalogue_for, form_place,
+    format_field_value, json_words, place_reasons, typed_reader,
 };
 pub(crate) use fields::{FieldSpec, library_fields};
 pub use job::{DxfExportJob, ExportJob, PrintSetJob};

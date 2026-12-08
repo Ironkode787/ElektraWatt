@@ -6,8 +6,7 @@
 use super::{SURFACE_ROW, form_choices, grid_choices};
 use crate::key;
 use crate::properties::{
-    ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowMenuItem, RowValue, SheetSection, find_row,
-    is_derived,
+    ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowMenuItem, RowValue, SheetSection, is_derived,
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
@@ -87,12 +86,10 @@ impl ShellModel {
             return self.act_bus_cable(&Map::new());
         }
         // Structured editors for company-standard JSON settings (doc 16 §9.2): no raw JSON text editing.
-        if matches!(
-            key,
-            "project/settings.size_profile"
-                | "project/settings.colour_profile"
-                | "project/settings.numbering"
-        ) {
+        if key
+            .strip_prefix("project/settings.")
+            .is_some_and(|member| ew_api::output::STANDARD_EDITORS.contains(&member))
+        {
             return self.open_standard_editor(key, &row.value);
         }
         let shown = buffer.is_none();
@@ -150,37 +147,9 @@ impl ShellModel {
                         _ => text.clone(),
                     }
                 }
-                // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`) is edited in those words where
-                // its parser reads them back; else as its JSON (a project setting's, an unlisted member's).
-                (RowValue::One { json, text }, None)
-                    if row.ty.inner().is_json_valued()
-                        && serde_json::from_str::<Value>(text).ok().as_ref() != Some(json)
-                        && self.project.as_ref().is_some_and(|p| {
-                            p.session
-                                .parse_field_input(&section.kind, &row.path, text)
-                                .is_ok_and(|parsed| parsed.value == *json)
-                        }) =>
-                {
-                    text.clone()
-                }
-                (RowValue::One { json, text }, None) => {
-                    if row.ty.is_container() || row.ty.inner().is_json_valued() {
-                        // No editor opens on JSON text but an unknown member's or an open setting's.
-                        if !json_editor_allowed(&row) {
-                            return Outcome::refused(key!("reason-action-not-offered"));
-                        }
-                        json.to_string()
-                    } else {
-                        text.clone()
-                    }
-                }
-                // "Set all" (doc 16 §6.2): the first target's value of a list or group.
-                (RowValue::Varies { .. }, None) if row.ty.is_container() => {
-                    if !json_editor_allowed(&row) {
-                        return Outcome::refused(key!("reason-action-not-offered"));
-                    }
-                    self.first_target_json(&section, &row)
-                }
+                // Every other editor opens on the words the row shows, which its typed reader reads back (a scale's `1:10`, a
+                // length's `12.5 m`, an end's tag): no editor reads JSON, so none opens on it.
+                (RowValue::One { text, .. }, None) => text.clone(),
                 _ => String::new(),
             },
         };
@@ -406,22 +375,6 @@ impl ShellModel {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
-    }
-
-    /// The JSON text of `row` on the section's first target: one sheet of that record (`props.edit` of a `‹varies›`
-    /// list or group, "set all").
-    pub(super) fn first_target_json(&self, section: &SheetSection, row: &PropRow) -> String {
-        let (Some(first), Some(p)) = (section.targets.first(), &self.project) else {
-            return String::new();
-        };
-        bump(&self.calls, |c| c.property_sheet += 1);
-        let sheet = p.session.property_sheet(&[*first]);
-        find_row(&sheet, &row.key)
-            .and_then(|(_, r)| match &r.value {
-                RowValue::One { json, .. } => Some(json.to_string()),
-                _ => None,
-            })
-            .unwrap_or_default()
     }
 
     /// `props.input`: the whole buffer; on a focused editable row that is not editing it starts the edit.
@@ -987,11 +940,4 @@ fn patch_numbering(existing: Option<Value>, device_format: &str, strip_format: &
         }
     }
     base
-}
-
-/// Whether an editor may open on the JSON text of `row`: only a member the schema does not list (an extra member of a
-/// record) and an open setting, which no typed editor can name; every other row is typed in words or edited by its parts.
-fn json_editor_allowed(row: &PropRow) -> bool {
-    row.category == crate::properties::Category::Extra
-        || matches!(row.ty.inner(), crate::properties::FieldType::Any)
 }
