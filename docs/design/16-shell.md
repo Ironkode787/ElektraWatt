@@ -110,7 +110,7 @@ it. A model command's action has the command's name as its ID (`numbering.renumb
 (`view.fit_page`); its category is the menu the palette groups it under.
 
 For a model command, name, parameter schema, cost, undoability and the language-neutral aliases (retired names,
-such as `device.place_from_part` and `symbol.place` for `device.place`) come from its `CommandMeta` ([17](17-extensibility.md) §2.1, FR-EXT-015), shared with the
+such as `symbol.place` for `device.place`) come from its `CommandMeta` ([17](17-extensibility.md) §2.1, FR-EXT-015), shared with the
 CLI, rhai, MCP and plugins; `ActionMeta` adds only what the GUI needs. An enable check that fails carries its reason
 as a text ("needs a selected device", "project is read-only"), shown in the palette and in tooltips.
 

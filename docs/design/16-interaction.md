@@ -300,7 +300,7 @@ the item floating at the grid cursor (arrows move it, Enter commits).
 | Source | Target | Result | Keyboard equivalent |
 |---|---|---|---|
 | Symbol browser item ([07](07-symbols-parts-macros.md) §5) | page canvas | Place tool in Floating state; drop commits `device.place` | Enter on the item |
-| Part browser item | page canvas | `device.place` with `target = FromPart` (`device.place_from_part` and `symbol.place` are registered aliases; the journal records `device.place`, [17](17-extensibility.md) §2.1); remaining functions appear as unplaced (FR-UI-017) | Enter on the item |
+| Part browser item | page canvas | `device.place` with `target = FromPart` (`symbol.place` is a registered alias; the journal records `device.place`, [17](17-extensibility.md) §2.1); remaining functions appear as unplaced (FR-UI-017) | Enter on the item |
 | Macro | page canvas | `InsertMacro` ghost with conflict list (FR-MAC-005) | Enter on the macro |
 | Unplaced function (device navigator) | page canvas | new representation of the existing function (FR-UI-007) | "Place on canvas…" |
 | PLC channel (PLC navigator) | coil or channel symbol | binds the channel (FR-PLC-020) | "Bind to…" with target picker |

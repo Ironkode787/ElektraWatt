@@ -132,8 +132,8 @@ back with `AnyCommand::parse::<C>()`, which reads as the registry reads: another
 the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
 its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
 records them as written until it builds the struct. Aliases resolve to one command: the
-placement command `device.place` (`PlaceSymbol` with a `PlaceTarget`) registers `device.place_from_part` and
-`symbol.place` as `CommandMeta.aliases`, and the journal always records `device.place`. Entity references in parameters are UUIDs; front-ends that
+placement command `device.place` (`PlaceSymbol` with a `PlaceTarget`) registers `symbol.place` as
+`CommandMeta.aliases`, and the journal always records `device.place`. Entity references in parameters are UUIDs; front-ends that
 accept tags (`.ewcmd`, CLI, MCP) resolve them first through `find` (§3.5).
 
 **`project.settings.set`** (ADR-0008 amendment 3). Edits one whitelisted member of
@@ -201,7 +201,7 @@ holds); the history panel (FR-UI-023) and the journal show it.
 
 | Exposure | Front-ends allowed | Commands (examples) |
 |---|---|---|
-| `Edit` | GUI, CLI (`apply`), scripts, MCP, plugins, Python | `device.place` (aliases `device.place_from_part`, `symbol.place`), `connection.draw`, `fields.set`, `numbering.renumber`, `page.renumber`, `plc.readdress`, `macro.insert`, `project.settings.set`, `project.company.set`, `plugin.data.set` |
+| `Edit` | GUI, CLI (`apply`), scripts, MCP, plugins, Python | `device.place` (alias `symbol.place`), `connection.draw`, `fields.set`, `numbering.renumber`, `page.renumber`, `plc.readdress`, `macro.insert`, `project.settings.set`, `project.company.set`, `plugin.data.set` |
 | `HumanOnly` | GUI; a dedicated CLI subcommand confirmed on a terminal (below) | `revision.approve`, `revision.release`, `revision.withdraw`, `check.waive` / `check.unwaive`, `scheme.set_severity` and the other `scheme.*` edits including company locks, `pack.enable` / `pack.disable`, `project.checks.set` (registered), `project.set_strictness`, completing and reopening a project (FR-REV-013, 1.0), `trust.*`, `plugin.install` / `plugin.remove`, `library.write` |
 | `Import` | GUI import wizard, `ew import` | `ApplyImport` (plugins reach it only through the importer contract, §10) |
 | `Internal` | normalisers | CP instantiation, online numbering |
