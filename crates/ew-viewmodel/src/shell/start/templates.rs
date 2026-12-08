@@ -25,11 +25,13 @@ use std::path::{Path, PathBuf};
 use ew_api::{AnyCommand, TemplateSummary, template_summary};
 use serde_json::{Map, Value, json};
 
-use super::forms::{FormDialog, FormField};
-use super::{Dialog, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param};
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::TemplateEntry;
+use crate::shell::forms::{FormDialog, FormField};
+use crate::shell::{
+    Dialog, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
+};
 use crate::strings;
 use crate::strings::Key;
 
@@ -181,17 +183,17 @@ impl Eq for Checked {}
 
 /// Whether `name` can be a folder's name on every system the program runs on: not empty, none of `\ / : * ? " < > |`
 /// or a control character, not `.` or `..`, and no point or space at its end.
-pub(super) fn folder_name_ok(name: &str) -> bool {
+pub(in crate::shell) fn folder_name_ok(name: &str) -> bool {
     !name.is_empty() && name.chars().all(folder_char_ok) && !name.ends_with(['.', ' '])
 }
 
 /// Whether a folder's name may hold `c`: none of `\ / : * ? " < > |` and no control character.
-pub(super) fn folder_char_ok(c: char) -> bool {
+pub(in crate::shell) fn folder_char_ok(c: char) -> bool {
     !c.is_control() && !r#"\/:*?"<>|"#.contains(c)
 }
 
 /// Whether `dir` holds anything (a folder of that name is there and not empty, or a file is).
-pub(super) fn taken(dir: &Path) -> bool {
+pub(in crate::shell) fn taken(dir: &Path) -> bool {
     match std::fs::read_dir(dir) {
         Ok(mut entries) => entries.next().is_some(),
         Err(_) => dir.exists(),
@@ -407,7 +409,7 @@ const CHECK_LEVEL: &str = "project.check_level";
 impl ShellModel {
     /// The user's templates folder, `Templates` in the projects folder: where Save as template… and the wizard make
     /// a template's folder unless the person chooses another.
-    pub(super) fn templates_dir(&self) -> Option<PathBuf> {
+    pub(in crate::shell) fn templates_dir(&self) -> Option<PathBuf> {
         self.config.projects_dir.as_ref().map(|d| d.join("Templates"))
     }
 
@@ -456,7 +458,7 @@ impl ShellModel {
     /// Opens the New project dialog: the template for new projects chosen (else the empty project), the person's
     /// projects folder whatever was open last (a tutorial's practice project lies under `Tutorials`, where a new
     /// project was proposed after one), else the folder of the last project, and a name no folder there has.
-    pub(super) fn open_new_project(&mut self, discard: bool) -> Outcome {
+    pub(in crate::shell) fn open_new_project(&mut self, discard: bool) -> Outcome {
         let starts = self.start_lines();
         let chosen = starts.iter().position(|l| l.star && l.ok).unwrap_or(0);
         let folder = self
@@ -813,8 +815,8 @@ impl ShellModel {
                 options: Vec::new(),
                 value,
             };
-            let none = &super::choices::NONE;
-            let yes_no_field = &super::choices::BOOL;
+            let none = &crate::shell::choices::NONE;
+            let yes_no_field = &crate::shell::choices::BOOL;
             return self.open_dialog(Dialog::Form(FormDialog {
                 action: SAVE_AS_TEMPLATE,
                 title_key: key!("save-template-title"),
@@ -873,7 +875,7 @@ impl ShellModel {
             .session
             .save_as_basic(&dir, !pages, !pages, store)
             .map_err(|e| match e {
-                ew_api::SaveAsBasicError::Omit(e) => super::tools::command_error_words(&e),
+                ew_api::SaveAsBasicError::Omit(e) => crate::shell::tools::command_error_words(&e),
                 ew_api::SaveAsBasicError::Write(e) => strings::text(open_error_key(&e)).to_owned(),
             });
         if let Err(why) = written {
@@ -942,7 +944,7 @@ impl ShellModel {
                         label: None,
                         name: "level".into(),
                         label_key: key!("wizard-field-check-scheme"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options: CHECK_LEVELS
                             .iter()
                             .map(|l| ((*l).to_owned(), level_words(l)))

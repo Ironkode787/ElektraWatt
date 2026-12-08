@@ -17,9 +17,9 @@ use std::path::PathBuf;
 use ew_api::eplan::{self, ReportMap, ReportTarget};
 use serde_json::{Map, Value};
 
-use super::read_jobs::Finish;
-use super::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::key;
+use crate::shell::read_jobs::Finish;
+use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
 /// What File ▸ Import… takes for EPLAN data, by the file's extension.
@@ -173,7 +173,7 @@ impl ShellModel {
     /// A report as a new project in `dir` (asked for when absent), the unsaved project asked about first
     /// (`p` carries the action's parameters for those asks): the one end of the preset buttons and of the column
     /// mapper's Import.
-    pub(super) fn run_report_import(
+    pub(in crate::shell) fn run_report_import(
         &mut self,
         p: &Map<String, Value>,
         name: &str,

@@ -86,7 +86,7 @@ fn number_list(numbers: &[u64]) -> String {
 pub(crate) fn file_url_of(path: &Path) -> String {
     let path = path.to_string_lossy().replace('\\', "/");
     let path = path.strip_prefix("//?/").unwrap_or(&path);
-    let encoded = super::onboarding::encode_path(path);
+    let encoded = super::start::onboarding::encode_path(path);
     if encoded.starts_with('/') {
         format!("file://{encoded}")
     } else {

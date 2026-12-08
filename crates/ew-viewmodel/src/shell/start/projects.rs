@@ -26,38 +26,38 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
-use super::{
+use crate::key;
+use crate::notifications::NoteTone;
+use crate::shell::{
     AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
     damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, revision, string_param,
     symbol_editor, tools,
 };
-use crate::key;
-use crate::notifications::NoteTone;
 use crate::strings;
 use crate::strings::Key;
 
 /// The import and re-import cards of the shell and their jobs.
 #[derive(Default)]
-pub(super) struct ImportState {
+pub(in crate::shell) struct ImportState {
     /// The imported project the import card shows.
-    pub(super) pending: Option<PendingImport>,
+    pub(in crate::shell) pending: Option<PendingImport>,
     /// The import job running for the import card.
-    pub(super) job: Option<ImportJob>,
+    pub(in crate::shell) job: Option<ImportJob>,
     /// The previewed re-import the re-import card shows.
-    pub(super) reimport_pending: Option<ew_api::import::Reimport>,
+    pub(in crate::shell) reimport_pending: Option<ew_api::import::Reimport>,
     /// The re-import job running for the re-import card.
-    pub(super) reimport_job: Option<ReimportJob>,
+    pub(in crate::shell) reimport_job: Option<ReimportJob>,
     /// The project (its epoch), file and lineage of the re-import's proposal (T6) shown last: its Re-import imports
     /// into that lineage, in that project only.
-    pub(super) reimport_proposal: Option<(u64, PathBuf, ew_api::import::LineageInfo)>,
+    pub(in crate::shell) reimport_proposal: Option<(u64, PathBuf, ew_api::import::LineageInfo)>,
     /// The re-import's proposal (T6) or card that waits behind a dialog open when its job ended.
-    pub(super) reimport_waiting: Option<Dialog>,
+    pub(in crate::shell) reimport_waiting: Option<Dialog>,
     /// The EPLAN Data Portal terms notice was shown in this session (FR-IMP-026).
-    pub(super) edz_terms: bool,
+    pub(in crate::shell) edz_terms: bool,
     /// The drawing import running as a job.
-    pub(super) drawing: Option<super::drawing_import::DrawingJob>,
+    pub(in crate::shell) drawing: Option<super::drawing_import::DrawingJob>,
     /// The imports whose reading runs as a job.
-    pub(super) reads: Vec<super::read_jobs::ReadJob>,
+    pub(in crate::shell) reads: Vec<crate::shell::read_jobs::ReadJob>,
 }
 
 /// An imported project the import card shows, not written yet.
@@ -77,26 +77,26 @@ pub(crate) struct PendingImport {
 #[derive(Debug)]
 pub(crate) struct ImportJob {
     /// The job: the batch, or why the front door refused the file.
-    pub(super) job: Job<Result<ew_api::import::ImportBatch, Refusal>>,
+    pub(in crate::shell) job: Job<Result<ew_api::import::ImportBatch, Refusal>>,
     /// The source's file name.
-    pub(super) name: String,
+    pub(in crate::shell) name: String,
     /// The folder the user chose.
-    pub(super) dir: PathBuf,
+    pub(in crate::shell) dir: PathBuf,
     /// The banner's and the card's note: no starter content, a symbol map read (doc 14 §4.17).
-    pub(super) library_note: Option<String>,
+    pub(in crate::shell) library_note: Option<String>,
 }
 
 /// A running re-import job of the window: the importer on its own thread, with what its end needs.
 #[derive(Debug)]
 pub(crate) struct ReimportJob {
     /// The job: what it found, or why the re-import was refused.
-    pub(super) job: Job<Result<ReimportFound, ReimportError>>,
+    pub(in crate::shell) job: Job<Result<ReimportFound, ReimportError>>,
     /// The source's file name.
-    pub(super) name: String,
+    pub(in crate::shell) name: String,
     /// The file's path, as the proposal's Re-import names it.
-    pub(super) path: PathBuf,
+    pub(in crate::shell) path: PathBuf,
     /// The epoch of the project the job reads.
-    pub(super) epoch: u64,
+    pub(in crate::shell) epoch: u64,
 }
 
 /// What a re-import job found: a proposed lineage still to be accepted (T6), or the batch imported into the
@@ -200,7 +200,7 @@ impl ShellModel {
 
     /// A new project goes into an empty or absent directory (doc 16: "a new, empty directory"): `Some` with the
     /// failed outcome (and its banner) when `dir` holds anything. Checked before anything is closed or written.
-    pub(super) fn require_free_dir(&mut self, dir: &Path) -> Option<Outcome> {
+    pub(in crate::shell) fn require_free_dir(&mut self, dir: &Path) -> Option<Outcome> {
         let free = match std::fs::read_dir(dir) {
             Ok(mut entries) => entries.next().is_none(),
             Err(e) => e.kind() == std::io::ErrorKind::NotFound,
@@ -257,7 +257,7 @@ impl ShellModel {
 
     /// Writes `session` into `dir` and makes it the open project; the message of a failure carries the reason, never
     /// a path.
-    pub(super) fn create_and_install(
+    pub(in crate::shell) fn create_and_install(
         &mut self,
         mut session: Session,
         dir: &Path,
@@ -528,8 +528,8 @@ impl ShellModel {
                 params.insert("path".to_owned(), Value::String(file));
                 self.act_open_ewz(&params)
             }
-            Some(e) if super::DrawingKind::of(e).is_some() => self.act_import_drawing(&params),
-            Some(e) if super::EplanKind::of(e).is_some() => self.act_import_eplan(&params),
+            Some(e) if crate::shell::DrawingKind::of(e).is_some() => self.act_import_drawing(&params),
+            Some(e) if crate::shell::EplanKind::of(e).is_some() => self.act_import_eplan(&params),
             _ => Outcome::refused(key!("reason-import-kind")),
         }
     }
@@ -539,8 +539,8 @@ impl ShellModel {
     pub fn import_extensions() -> Vec<&'static str> {
         ["qet", "ewz"]
             .into_iter()
-            .chain(super::DrawingKind::EXTENSIONS.iter().map(|(e, _)| *e))
-            .chain(super::EplanKind::EXTENSIONS.iter().map(|(e, _)| *e))
+            .chain(crate::shell::DrawingKind::EXTENSIONS.iter().map(|(e, _)| *e))
+            .chain(crate::shell::EplanKind::EXTENSIONS.iter().map(|(e, _)| *e))
             .collect()
     }
 
@@ -613,7 +613,7 @@ impl ShellModel {
 
     /// Takes the end of a running import job (the window every frame, through `poll_jobs`) and goes on with the import
     /// card.
-    pub(super) fn poll_import(&mut self) {
+    pub(in crate::shell) fn poll_import(&mut self) {
         if self.dialog.is_none()
             && let Some(card) = self.import.pending.as_mut().and_then(|p| p.waiting.take())
         {
@@ -646,7 +646,7 @@ impl ShellModel {
 
     /// The end of an import job: a refusal (T1 for a panic, T2, the importer's words) in the banner, else the batch
     /// committed into a new project by `import.apply` and shown on the import card.
-    pub(super) fn finish_import(
+    pub(in crate::shell) fn finish_import(
         &mut self,
         end: JobEnd<Result<ew_api::import::ImportBatch, Refusal>>,
         name: String,
@@ -748,7 +748,7 @@ impl ShellModel {
                     strings::format(key!("import-card-row"), &[&k.count.to_string(), &title])
                 })
                 .collect();
-            (!rows.is_empty()).then(|| super::ImportGroup {
+            (!rows.is_empty()).then(|| crate::shell::ImportGroup {
                 heading: strings::text(heading).to_owned(),
                 rows,
             })
@@ -948,7 +948,7 @@ impl ShellModel {
     /// The end of a re-import job: a refusal in the banner, T6 for a proposed lineage, else the plan and its preview
     /// on this thread and the re-import card; T6 and the card wait behind a dialog open now. A job of a
     /// project that closed meanwhile shows nothing, whatever its end, and takes only its own "Importing…" banner away.
-    pub(super) fn finish_reimport(
+    pub(in crate::shell) fn finish_reimport(
         &mut self,
         end: JobEnd<Result<ReimportFound, ReimportError>>,
         name: String,
@@ -1041,7 +1041,7 @@ impl ShellModel {
             };
             // The record's words in the window's language.
             let record = match &row.record {
-                ew_api::TextArg::Text(t) => super::tools::rejected_words("", Some(t)),
+                ew_api::TextArg::Text(t) => crate::shell::tools::rejected_words("", Some(t)),
                 other => other.to_string(),
             };
             rows.push(strings::format(key, &[&record]));
@@ -1150,7 +1150,7 @@ impl ShellModel {
                 self.settle_open(&dir, session, report, false)
             });
         match opened {
-            Ok(super::Opened {
+            Ok(crate::shell::Opened {
                 session,
                 access,
                 banner,
@@ -1210,7 +1210,11 @@ fn save_error_key(e: &SaveError) -> Key<'static> {
 
 impl ShellModel {
     /// The unsaved-changes guard of Open, Close and Quit: `Some` when the action must not go on now.
-    pub(super) fn guard_unsaved(&mut self, action: &'static str, p: &Map<String, Value>) -> Option<Outcome> {
+    pub(in crate::shell) fn guard_unsaved(
+        &mut self,
+        action: &'static str,
+        p: &Map<String, Value>,
+    ) -> Option<Outcome> {
         if !self.is_dirty() || flag(p, "discard") {
             return None;
         }
@@ -1264,7 +1268,7 @@ impl ShellModel {
     }
 
     /// Closes the open project (if any) and opens `dir`: a failure leaves the start page with a banner.
-    pub(super) fn open_dir(&mut self, dir: &Path, read_only: bool) -> Outcome {
+    pub(in crate::shell) fn open_dir(&mut self, dir: &Path, read_only: bool) -> Outcome {
         self.close_project();
         let name = dir_name(dir);
         let path_text = dir.to_string_lossy().into_owned();
@@ -1387,7 +1391,7 @@ impl ShellModel {
     }
 
     /// The store options of this shell: the application version and the journal directory.
-    pub(super) fn store_options(&self) -> StoreOptions {
+    pub(in crate::shell) fn store_options(&self) -> StoreOptions {
         let mut store = StoreOptions::new(&self.config.app_version);
         if let Some(state) = &self.config.state_dir {
             store.state_dir = Some(state.clone());
@@ -1404,7 +1408,7 @@ impl ShellModel {
     /// The library tiers of the shell's sessions and of its drawings: the configuration's, else the settings folder's
     /// (My parts is then that folder's, as for a window run on a settings folder of its own), each with the company
     /// libraries of the settings key `libraries.company` after any the configuration names.
-    pub(super) fn configured_libraries(&self) -> Option<ew_api::library::LibraryTiers> {
+    pub(in crate::shell) fn configured_libraries(&self) -> Option<ew_api::library::LibraryTiers> {
         let company = self.settings.company_libraries(self.config.config_dir.as_deref());
         let tiers = self.config.libraries.clone().or_else(|| {
             let dir = self.config.config_dir.as_deref()?;
@@ -1425,7 +1429,7 @@ impl ShellModel {
         })
     }
 
-    pub(super) fn session_options(&self) -> SessionOptions {
+    pub(in crate::shell) fn session_options(&self) -> SessionOptions {
         let libraries = self.configured_libraries();
         SessionOptions {
             origin: Origin::Gui,
@@ -1445,7 +1449,7 @@ impl ShellModel {
         }
     }
 
-    pub(super) fn open_for_editing_with(
+    pub(in crate::shell) fn open_for_editing_with(
         &self,
         dir: &Path,
         recovery: Recovery,
@@ -1513,7 +1517,7 @@ impl ShellModel {
 
     /// The clean close of the open project: its journal goes and the lock is released. Callers reach it only for
     /// a clean project or after the user chose Discard. What a discard loses leaves the record too.
-    pub(super) fn close_project(&mut self) {
+    pub(in crate::shell) fn close_project(&mut self) {
         if let Some(p) = self.project.take() {
             self.record.steps = self.record.saved_steps.clone();
             self.record.undone.clear();
@@ -1554,14 +1558,14 @@ impl ShellModel {
     }
 
     /// A person's save: with changes it takes today's date as the project's edited date (`Session::save`).
-    pub(super) fn save_project(&mut self) -> Outcome {
+    pub(in crate::shell) fn save_project(&mut self) -> Outcome {
         let today = self.today_date();
         self.save_project_on(today)
     }
 
     /// Saves the project, writing `today` as its edited date when it has changes (`None`: a save a step makes
     /// itself, which keeps the date, as an approval's must to keep the content its sign-off covers).
-    pub(super) fn save_project_on(&mut self, today: Option<ew_api::catalog::Date>) -> Outcome {
+    pub(in crate::shell) fn save_project_on(&mut self, today: Option<ew_api::catalog::Date>) -> Outcome {
         let p = or_return!(crate::shell::gated_mut(&mut self.project));
         p.session.set_today(today);
         let result = p.session.save();

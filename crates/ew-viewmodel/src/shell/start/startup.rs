@@ -20,9 +20,9 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value, json};
 
-use super::{Mode, Outcome, ShellModel, failed};
 use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec};
 use crate::key;
+use crate::shell::{Mode, Outcome, ShellModel, failed};
 use crate::strings;
 
 /// The directory of the crash logs under the state directory.
@@ -254,7 +254,7 @@ impl ShellModel {
         let projects: Vec<OfferedProject> = found
             .into_iter()
             .map(|p| OfferedProject {
-                name: super::dir_name(&p.path),
+                name: crate::shell::dir_name(&p.path),
                 path: p.path,
                 transactions: p.transactions,
                 last_change_ms: p.last_change_ms,
@@ -302,7 +302,7 @@ impl ShellModel {
 
     /// A project that opened is no longer offered (`elektrawatt <dir>` recovers it at open); an offer left
     /// with neither a project nor a log closes.
-    pub(super) fn opened_offered_project(&mut self, dir: &Path) {
+    pub(in crate::shell) fn opened_offered_project(&mut self, dir: &Path) {
         let Some(offer) = &mut self.onboarding.startup else {
             return;
         };
@@ -354,7 +354,7 @@ impl ShellModel {
         if self.mode == Mode::Headless {
             return Outcome::refused(key!("reason-no-opener"));
         }
-        self.onboarding.folder_request = Some((super::file_url_of(&folder), folder));
+        self.onboarding.folder_request = Some((crate::shell::file_url_of(&folder), folder));
         Outcome::Done
     }
 

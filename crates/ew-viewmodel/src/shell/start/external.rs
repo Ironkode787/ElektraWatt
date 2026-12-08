@@ -24,10 +24,10 @@ use ew_api::external::{QUIESCENCE, Take};
 use ew_api::{DiskPoll, ExternalApplied, ExternalError};
 use serde_json::{Map, Value, json};
 
-use super::jobs::bool_param;
-use super::{Dialog, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
 use crate::key;
 use crate::notifications::{Note, Offer, Validity};
+use crate::shell::jobs::bool_param;
+use crate::shell::{Dialog, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
 use crate::strings;
 
 /// One colliding field in the collision dialog.
@@ -192,7 +192,7 @@ impl ShellModel {
             if p.session.external_unreadable() {
                 return Some(strings::text(key!("banner-external-unreadable")).to_owned());
             }
-            if let Some(text) = self.damaged_state(p.epoch).map(super::damaged_banner) {
+            if let Some(text) = self.damaged_state(p.epoch).map(crate::shell::damaged_banner) {
                 return Some(text);
             }
             if self.collab.cloud_dismissed {
@@ -244,7 +244,7 @@ impl ShellModel {
     }
 
     /// Dismisses the state banner where that is allowed (the cloud folder's).
-    pub(super) fn dismiss_state_banner(&mut self) {
+    pub(in crate::shell) fn dismiss_state_banner(&mut self) {
         if self.banner_dismissable() {
             self.collab.cloud_dismissed = true;
         }
@@ -357,7 +357,7 @@ impl ShellModel {
     }
 
     /// Opens the collision dialog with every colliding field, mine chosen.
-    pub(super) fn open_collisions(&mut self) {
+    pub(in crate::shell) fn open_collisions(&mut self) {
         let Some(p) = self.project.as_ref() else {
             return;
         };
@@ -461,7 +461,7 @@ impl ShellModel {
                 failed(key!("error-external-changed"), &[])
             }
             Err(ExternalError::Choices(_)) => failed(key!("error-external-choices"), &[]),
-            Err(ExternalError::Command(e)) => super::tools::command_failed(&e, &Value::Null),
+            Err(ExternalError::Command(e)) => crate::shell::tools::command_failed(&e, &Value::Null),
         }
     }
 
@@ -491,7 +491,7 @@ impl ShellModel {
 
     /// What the window learns when a project opened in `dir`: the cloud-synced folder and the merge driver's status
     /// (doc 05 §16); the banner for a project of an older format. Returns the banner's text to add, if any.
-    pub(super) fn opened_extras(&mut self, dir: &Path, migrated: Option<&str>) -> Option<String> {
+    pub(in crate::shell) fn opened_extras(&mut self, dir: &Path, migrated: Option<&str>) -> Option<String> {
         let cloud = self.cloud_of(dir);
         if let Some(p) = self.project.as_mut() {
             p.session.set_cloud_service(cloud);
@@ -500,11 +500,11 @@ impl ShellModel {
         let edits = self
             .project
             .as_ref()
-            .is_some_and(|p| matches!(p.access, super::AccessMode::Edit));
+            .is_some_and(|p| matches!(p.access, crate::shell::AccessMode::Edit));
         self.collab.driver_missing = edits && driver_missing(dir);
         // A damaged library copy's banner is a state banner too, while the project stays open.
         self.collab.damaged = self.project.as_ref().and_then(|p| {
-            let integrity = matches!(p.access, super::AccessMode::ReadOnly { reason_key }
+            let integrity = matches!(p.access, crate::shell::AccessMode::ReadOnly { reason_key }
                 if reason_key == key!("readonly-integrity"));
             integrity
                 .then(|| p.session.damaged_copy())
@@ -531,7 +531,7 @@ impl ShellModel {
     }
 
     /// The cloud-synced folder the project folder `dir` lies in, if any.
-    pub(super) fn cloud_of(&self, dir: &Path) -> Option<ew_api::cloud::CloudService> {
+    pub(in crate::shell) fn cloud_of(&self, dir: &Path) -> Option<ew_api::cloud::CloudService> {
         ew_api::cloud::detect(&ew_api::OsVfs, &|name| self.env_var(name), dir)
     }
 
@@ -583,7 +583,7 @@ impl ShellModel {
             self.palette = None;
             self.dialog_gen += 1;
             self.dialog = Some(Dialog::ConfirmGitSetup {
-                folder: super::dir_name(&dir),
+                folder: crate::shell::dir_name(&dir),
             });
             return Outcome::Done;
         }
@@ -621,7 +621,7 @@ impl ShellModel {
     // The upgrade
 
     /// The first save of a project of an older format: the dialog that asks once (a save refused for the consent).
-    pub(super) fn ask_upgrade(&mut self, from: &str) -> Outcome {
+    pub(in crate::shell) fn ask_upgrade(&mut self, from: &str) -> Outcome {
         self.palette = None;
         self.dialog_gen += 1;
         self.dialog = Some(Dialog::ConfirmUpgrade {
@@ -657,7 +657,7 @@ impl ShellModel {
     pub(crate) fn act_export_ewz(&mut self, p: &Map<String, Value>) -> Outcome {
         let path = match string_param(p, "path") {
             Err(e) => return e,
-            Ok(Some(path)) => super::jobs::absolute_target(PathBuf::from(path)),
+            Ok(Some(path)) => crate::shell::jobs::absolute_target(PathBuf::from(path)),
             Ok(None) => {
                 let mut rest = p.clone();
                 rest.insert("replace".to_owned(), Value::Bool(true));
@@ -666,7 +666,7 @@ impl ShellModel {
         };
         let replace = or_return!(bool_param(p, "replace", false));
         let project = or_return!(crate::shell::gated(&self.project));
-        if super::jobs::inside(&project.dir, &path) {
+        if crate::shell::jobs::inside(&project.dir, &path) {
             return Outcome::refused(key!("reason-export-into-project"));
         }
         if path.exists() && !replace {
@@ -735,7 +735,7 @@ impl ShellModel {
             Ok(Some("extract")) => {
                 self.dialog = None;
                 let target = path.with_extension("ew");
-                let folder = super::dir_name(&target);
+                let folder = crate::shell::dir_name(&target);
                 // A folder of that name refuses the extract before anything is written; the messages name no path.
                 let refused = if target.exists() {
                     Some(strings::format(key!("error-extract-exists"), &[&name, &folder]))

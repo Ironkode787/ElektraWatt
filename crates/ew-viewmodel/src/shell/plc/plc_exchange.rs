@@ -191,7 +191,7 @@ impl PlcImportCard {
 /// The bytes of the exchange file or instrument list at `path` (named `file`), read through the importers' input limit:
 /// a file larger than the limit, or one that cannot be read, is refused in words.
 fn read_exchange_file(path: &std::path::Path, file: &str) -> Result<Vec<u8>, Outcome> {
-    match crate::shell::drawing_import::read_limited(path) {
+    match crate::shell::start::drawing_import::read_limited(path) {
         Ok(Some(bytes)) => Ok(bytes),
         Ok(None) => {
             let mib = (ew_api::plc_exchange::max_file_bytes() >> 20).to_string();

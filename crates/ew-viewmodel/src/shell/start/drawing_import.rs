@@ -17,8 +17,8 @@ use ew_api::dxf::{DxfOptions, Unit};
 use ew_api::output::UnderlaySource;
 use serde_json::{Map, Value};
 
-use super::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::key;
+use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
 /// The kind of drawing File ▸ Import… takes, by the file's extension.
@@ -171,7 +171,7 @@ impl ShellModel {
             kind,
             apply,
         };
-        if self.mode == super::Mode::Headless || !self.is_person() {
+        if self.mode == crate::shell::Mode::Headless || !self.is_person() {
             return self.finish_drawing(job.wait(), after);
         }
         self.import.drawing = Some(DrawingJob { job, after });
@@ -179,7 +179,7 @@ impl ShellModel {
     }
 
     /// Takes the end of a running drawing import (the window every frame, through `poll_jobs`).
-    pub(super) fn poll_drawing(&mut self) {
+    pub(in crate::shell) fn poll_drawing(&mut self) {
         let ended = self.import.drawing.as_mut().and_then(|d| d.job.try_end());
         if let Some(end) = ended
             && let Some(pending) = self.import.drawing.take()
@@ -190,7 +190,7 @@ impl ShellModel {
     }
 
     /// Waits for a running drawing import and takes its end (the end of a headless run).
-    pub(super) fn wait_drawing(&mut self) {
+    pub(in crate::shell) fn wait_drawing(&mut self) {
         if let Some(DrawingJob { job, after }) = self.import.drawing.take() {
             let outcome = self.finish_drawing(job.wait(), after);
             self.say_failed_end(outcome);
@@ -281,7 +281,7 @@ impl ShellModel {
         }
     }
 
-    pub(super) fn import_failed(&mut self, name: &str, why: &str) -> Outcome {
+    pub(in crate::shell) fn import_failed(&mut self, name: &str, why: &str) -> Outcome {
         // `error-import` ends the sentence: a reason that is a sentence of its own loses its full stop.
         let message = strings::format(key!("error-import"), &[name, strings::without_stop(why)]);
         self.banner = Some(message.clone());
@@ -475,7 +475,7 @@ fn refusal_why(r: &ew_api::import::Refusal) -> String {
 
 /// The bytes of a file an importer reads, `None` when it is larger than the importers' input limit (never more than
 /// one byte past the limit is read).
-pub(super) fn read_limited(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+pub(in crate::shell) fn read_limited(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
     use std::io::Read;
     let limit = ew_api::import::Limits::default().max_input_bytes;
     let mut bytes = Vec::new();

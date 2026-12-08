@@ -58,17 +58,14 @@ mod supply_place;
 pub mod symbol_editor;
 // The text and graphic tools' host duties.
 mod drawing;
-// File ▸ Import… of a DXF, a DWG or a PDF.
-mod drawing_import;
-pub use drawing_import::DrawingKind;
-// File ▸ Import… of EPLAN data: an EDZ, a parts XML, a report spreadsheet.
-mod eplan_import;
-pub use eplan_import::{EplanKind, EplanStep};
+mod start;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use start::drawing_import::DrawingKind;
+pub use start::eplan_import::{EplanKind, EplanStep};
+pub use start::startup;
 // The imports whose reading runs as a job.
 mod read_jobs;
-// External change, cloud folders, .ewz, the upgrade, the merge driver
-mod external;
-pub(crate) use external::collision_count;
+pub(crate) use start::external::collision_count;
 // Edit ▸ Bridge terminals.
 mod bridge;
 // G-PP triage row 7: Draw ▸ Bond.
@@ -110,7 +107,6 @@ mod structure;
 pub(crate) use navigators::undrawn_port;
 // The PLC and Fluid tabs' own entries: workspaces, guides, panels, pages and pickers of a discipline.
 mod command_tabs;
-mod onboarding;
 // Swap cores, and Delete and F2 in navigator trees.
 mod row_ops;
 // The strip editor's row gestures.
@@ -119,15 +115,11 @@ mod table;
 // A navigator table's export and import.
 mod palette;
 mod parts;
-mod projects;
-// The start page's model: the recent projects, the folders not found, what new projects start from.
-mod recent;
-pub use recent::{LastOpened, RecentRow, StartPage, StartsFrom};
+pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod stock;
-mod templates;
 pub mod text_styles;
 pub mod what_picker;
-pub use templates::{
+pub use start::templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
 };
 mod properties;
@@ -169,8 +161,6 @@ mod keymaps;
 mod revision;
 // The one-time tips, the glossary pane and the wire-colour view.
 mod glossary;
-/// The start-up offer after a crash.
-pub mod startup;
 mod tips;
 mod wire_colours;
 // The file dialogs' prompts.
@@ -505,7 +495,7 @@ pub enum Dialog {
     /// later (Escape: saves stay held, the banner says why).
     ExternalChange {
         /// The colliding fields.
-        rows: Vec<external::CollisionRow>,
+        rows: Vec<start::external::CollisionRow>,
     },
     /// The first save of a project of an older format converts it: Upgrade and save writes the backup first, or
     /// Cancel.
@@ -811,7 +801,7 @@ pub struct ShellModel {
     frame_field_cell: Option<usize>,
     /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
     /// moved by value (a test holds many) stays small.
-    import: Box<projects::ImportState>,
+    import: Box<start::projects::ImportState>,
     /// Bumped on every opening of a dialog: the window gives a dialog opened again, even as the same kind, its first
     /// focus.
     dialog_gen: u64,
@@ -825,7 +815,7 @@ pub struct ShellModel {
     quit: bool,
     origin_file: String,
     /// The first-run flow, the start-up offer and the company-standard wizard, on the heap.
-    onboarding: Box<onboarding::OnboardingState>,
+    onboarding: Box<start::onboarding::OnboardingState>,
     /// The dock layout of the project view and the workspace it belongs to.
     panes: workspaces::PaneLayoutState,
     /// The documentation page F1 asked for and the window has not opened yet.
@@ -898,7 +888,7 @@ pub struct ShellModel {
     /// The jobs (the PDF export) and the Jobs pane's entries.
     jobs: crate::jobs::JobsState,
     /// The look for the recent projects' folders and what it found (the start page's Not found line).
-    recent_look: recent::RecentLook,
+    recent_look: start::recent::RecentLook,
     /// The print pre-dialog's build, its built set and the print request for the window.
     print: print::PrintState,
     /// The visible toasts and the notifications log.
@@ -916,7 +906,7 @@ pub struct ShellModel {
     /// The history panel and the contexts of the commits.
     history: crate::undo_history::HistoryPane,
     /// The command bar's tab and the collapse state of the command bar and the rail.
-    chrome: onboarding::ChromeState,
+    chrome: start::onboarding::ChromeState,
     /// The Macros navigator's detail and the variables of the next Save as macro….
     macros: macros::MacroState,
     /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence;
@@ -984,7 +974,7 @@ pub struct ShellModel {
     /// The wire-colour view's switch and its fetched Connections table.
     wire_colours: wire_colours::WireColourState,
     /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
-    collab: external::CollabState,
+    collab: start::external::CollabState,
     /// The settings directory of [`ShellModel::for_tests`], removed when the shell goes. The last field: the shell's
     /// files are closed before it.
     #[cfg(test)]
@@ -1414,7 +1404,7 @@ impl ShellModel {
             id_source: None,
             today: None,
             jobs: crate::jobs::JobsState::default(),
-            recent_look: recent::RecentLook::default(),
+            recent_look: start::recent::RecentLook::default(),
             print: print::PrintState::default(),
             notes: crate::notifications::NotificationLog::default(),
             markers: Vec::new(),
@@ -1422,7 +1412,7 @@ impl ShellModel {
             messages: crate::navigators::messages::MessagesState::default(),
             preview: crate::preview::PreviewPane::default(),
             history: crate::undo_history::HistoryPane::default(),
-            chrome: onboarding::ChromeState {
+            chrome: start::onboarding::ChromeState {
                 tab: crate::command_bar::Tab::Draw,
                 bar_collapsed: false,
                 rail_collapsed: false,
@@ -1450,7 +1440,7 @@ impl ShellModel {
             last_station: None,
             declined_offers: std::collections::BTreeSet::new(),
             wire_colours: wire_colours::WireColourState::default(),
-            collab: external::CollabState::default(),
+            collab: start::external::CollabState::default(),
             #[cfg(test)]
             test_dir: None,
         };

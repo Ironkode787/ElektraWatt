@@ -18,8 +18,8 @@ use ew_api::catalog::Date;
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions};
 use serde_json::{Map, Value};
 
-use super::{Mode, Outcome, ShellModel, dir_name, failed};
 use crate::key;
+use crate::shell::{Mode, Outcome, ShellModel, dir_name, failed};
 use crate::strings;
 
 /// What the start page shows ([`ShellModel::start_page`]).
@@ -131,7 +131,7 @@ pub enum StartsFrom {
 /// The look for the folders of the recent projects and the template for new projects: the running job, and what the
 /// last answer found by path (empty until the first answer: every row is listed).
 #[derive(Default)]
-pub(super) struct RecentLook {
+pub(in crate::shell) struct RecentLook {
     job: Option<Job<Vec<(String, bool)>>>,
     found: BTreeMap<String, bool>,
 }
@@ -212,7 +212,7 @@ impl ShellModel {
 
     /// The window's date of today (the person's local date) as the milliseconds since the epoch of its midnight UTC,
     /// so that a day stored and today compare as dates; `None` headless.
-    pub(super) fn today_ms(&self) -> Option<u64> {
+    pub(in crate::shell) fn today_ms(&self) -> Option<u64> {
         let day = self.today.as_deref().and_then(day_number)?;
         u64::try_from(day).ok()?.checked_mul(DAY_MS)
     }
@@ -252,7 +252,7 @@ impl ShellModel {
     }
 
     /// Takes the answer of a look that ended (the window every frame, through `poll_jobs`).
-    pub(super) fn poll_recent_look(&mut self) {
+    pub(in crate::shell) fn poll_recent_look(&mut self) {
         let ended = self.recent_look.job.as_mut().and_then(Job::try_end);
         if let Some(end) = ended {
             self.recent_look.job = None;
@@ -261,7 +261,7 @@ impl ShellModel {
     }
 
     /// Waits for a running look and takes its answer (a script's settle, the end of a headless run).
-    pub(super) fn wait_recent_look(&mut self) {
+    pub(in crate::shell) fn wait_recent_look(&mut self) {
         if let Some(job) = self.recent_look.job.take() {
             self.take_look(job.wait());
         }

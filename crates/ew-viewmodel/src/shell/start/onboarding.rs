@@ -13,12 +13,14 @@ use std::path::{Path, PathBuf};
 use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session};
 use serde_json::{Map, Value, json};
 
-use super::{DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param};
 use crate::first_run::{self, FirstRun, FirstRunStep};
 use crate::help;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
+use crate::shell::{
+    DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
+};
 use crate::strings;
 use crate::wizard::{
     CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
@@ -27,25 +29,25 @@ use crate::wizard::{
 
 /// The first-run flow, the start-up offer and the company-standard wizard of the shell.
 #[derive(Default)]
-pub(super) struct OnboardingState {
+pub(in crate::shell) struct OnboardingState {
     /// The first-run flow, while it is open.
-    pub(super) first_run: Option<FirstRun>,
+    pub(in crate::shell) first_run: Option<FirstRun>,
     /// The start-up offer: leftover journals and the crash log of an earlier session.
-    pub(super) startup: Option<super::startup::StartupOffer>,
+    pub(in crate::shell) startup: Option<super::startup::StartupOffer>,
     /// The log folder `startup.open_log_folder` asks the window to open: its `file://` URL and the folder.
-    pub(super) folder_request: Option<(String, PathBuf)>,
+    pub(in crate::shell) folder_request: Option<(String, PathBuf)>,
     /// The company-standard wizard, while it is open.
-    pub(super) wizard: Option<Wizard>,
+    pub(in crate::shell) wizard: Option<Wizard>,
 }
 
 /// The command bar's tab and the collapse state of the command bar and the rail.
-pub(super) struct ChromeState {
+pub(in crate::shell) struct ChromeState {
     /// The command bar's active tab (`view.command_tab`); a session state, Draw at start.
-    pub(super) tab: crate::command_bar::Tab,
+    pub(in crate::shell) tab: crate::command_bar::Tab,
     /// Whether the command bar shows the tab row only (`view.command_bar`, Ctrl+F1).
-    pub(super) bar_collapsed: bool,
+    pub(in crate::shell) bar_collapsed: bool,
     /// Whether the left column is collapsed to its rail (`rail.show` on the shown entry); a session state.
-    pub(super) rail_collapsed: bool,
+    pub(in crate::shell) rail_collapsed: bool,
 }
 
 fn bool_value(v: &Value) -> Option<bool> {
@@ -149,7 +151,7 @@ impl ShellModel {
     pub(crate) fn bar_without_project(&self) -> bool {
         matches!(
             self.screen(),
-            super::Screen::Start | super::Screen::FirstRun | super::Screen::Wizard
+            crate::shell::Screen::Start | crate::shell::Screen::FirstRun | crate::shell::Screen::Wizard
         )
     }
 
@@ -208,7 +210,7 @@ impl ShellModel {
     }
 
     /// Asks the window to open the documentation page of `topic`.
-    pub(super) fn request_doc(&mut self, topic: &str) {
+    pub(in crate::shell) fn request_doc(&mut self, topic: &str) {
         let Some(anchor) = help::anchor(topic).or_else(|| help::anchor("home")) else {
             return;
         };
@@ -217,7 +219,7 @@ impl ShellModel {
 
     /// Asks the window to open `target`, a page of the built book (`how-to/x.html#fragment`): in a Dutch window the
     /// Dutch book's page (`<docs_dir>/nl/<target>`) when the book has it, else the English one.
-    pub(super) fn request_doc_target(&mut self, target: String) {
+    pub(in crate::shell) fn request_doc_target(&mut self, target: String) {
         let (page, url) = self
             .config
             .resources
@@ -499,7 +501,7 @@ impl ShellModel {
                 let message = why.words();
                 w.error = Some(message.clone());
                 w.refused = Some((field, value));
-                self.said_at(super::said::Said::Wizard);
+                self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
         }
@@ -535,7 +537,7 @@ impl ShellModel {
             Err(why) => {
                 let message = why.words();
                 w.error = Some(message.clone());
-                self.said_at(super::said::Said::Wizard);
+                self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
         }
@@ -564,7 +566,7 @@ impl ShellModel {
             Err(why) => {
                 let message = why.words();
                 w.error = Some(message.clone());
-                self.said_at(super::said::Said::Wizard);
+                self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
         }
@@ -576,7 +578,7 @@ impl ShellModel {
         let w = self.onboarding.wizard.as_ref()?;
         w.refused.as_ref()?;
         let message = w.error.clone().unwrap_or_default();
-        self.said_at(super::said::Said::Wizard);
+        self.said_at(crate::shell::said::Said::Wizard);
         Some(Outcome::Failed { message })
     }
 
@@ -850,7 +852,10 @@ impl ShellModel {
                 strings::format(
                     key!("wizard-error-command"),
                     // In the window's language.
-                    &["project.checks.set", &super::tools::command_error_words(&e)],
+                    &[
+                        "project.checks.set",
+                        &crate::shell::tools::command_error_words(&e),
+                    ],
                 )
             })?;
         }
@@ -866,7 +871,7 @@ impl ShellModel {
 /// Percent-encodes every byte of `path` that is not unreserved (`A-Z a-z 0-9 - . _ ~`) or a path separator, a
 /// Windows drive's colon after one letter excepted, so that nothing in a directory name can end the URL or be read as
 /// part of a command line (`&`, `^`, `%`, quotes, spaces, `#`, `?`, non-ASCII).
-pub(super) fn encode_path(path: &str) -> String {
+pub(in crate::shell) fn encode_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for (i, byte) in path.bytes().enumerate() {
         let drive_colon = byte == b':'
