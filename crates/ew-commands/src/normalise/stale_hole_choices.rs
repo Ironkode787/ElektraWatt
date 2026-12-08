@@ -158,7 +158,7 @@ fn fixing_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
 fn pattern(tx: &TxBuilder<'_>, p: &Placement, base: bool) -> Vec<PartHole> {
     let realised = if base {
         let q = ew_derive::Q::new(tx.base_model());
-        (q.devices().get(p.device)).and_then(|d| ew_derive::layout::realisation(&q, &d, p).part)
+        (q.devices().get(p.device)).and_then(|d| ew_derive::layout::realisation(&q, d, p).part)
     } else {
         (tx.get::<Device>(p.device)).and_then(|d| crate::commands::layout::realised_in_tx(tx, &d, p).part)
     };
