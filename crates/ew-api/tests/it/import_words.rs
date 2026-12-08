@@ -327,7 +327,10 @@ fn a_refusal_inside_a_finding_is_stored_as_kind_and_arguments_and_reads_in_both_
         panic!("the inner refusal is data, not a sentence: {entry:?}")
     };
     assert_eq!(inner.kind, "refused-qet-root-not-definition");
-    assert_eq!(inner.args.get("root"), Some(&ew_interop_api::RunLeaf::Text("definition".to_owned())));
+    assert_eq!(
+        inner.args.get("root"),
+        Some(&ew_interop_api::RunLeaf::Text("definition".to_owned()))
+    );
     reads(
         entries,
         &entry.code.to_string(),

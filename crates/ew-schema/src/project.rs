@@ -1247,9 +1247,9 @@ pub struct RunFix {
     /// `args`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// The arguments of the label's message kind by name: a value of the source file or a number.
+    /// The arguments of the label's message kind by name: numbers and texts ([`RunLeaf`]; a label nests no finding).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub args: BTreeMap<String, RunArg>,
+    pub args: BTreeMap<String, RunLeaf>,
     /// The command name.
     pub command: String,
     /// The command's parameters.
@@ -1258,6 +1258,16 @@ pub struct RunFix {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+impl RunFix {
+    /// The arguments as those of an entry's message kind.
+    pub fn arguments(&self) -> BTreeMap<String, RunArg> {
+        self.args
+            .iter()
+            .map(|(n, a)| (n.clone(), RunArg::from(a.clone())))
+            .collect()
+    }
 }
 
 /// The counts of an [`ImportRun`].

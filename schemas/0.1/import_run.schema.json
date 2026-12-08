@@ -130,9 +130,9 @@
       "properties": {
         "args": {
           "additionalProperties": {
-            "$ref": "#/$defs/RunArg"
+            "$ref": "#/$defs/RunLeaf"
           },
-          "description": "The arguments of the label's message kind by name: a value of the source file or a number.",
+          "description": "The arguments of the label's message kind by name: numbers and texts ([`RunLeaf`]; a label nests no finding).",
           "type": "object"
         },
         "command": {

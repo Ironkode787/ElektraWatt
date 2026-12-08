@@ -618,6 +618,10 @@ pub fn run_of(
                     .collect(),
                 fix: e.fix.as_ref().map(|f| {
                     let (kind, args) = f.label.stored();
+                    let args = args
+                        .iter()
+                        .map(|(n, a)| (n.clone(), ew_schema::RunLeaf::of(a)))
+                        .collect();
                     RunFix {
                         label: String::new(),
                         kind: Some(kind),

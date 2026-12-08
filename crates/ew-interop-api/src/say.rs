@@ -22,7 +22,7 @@ pub use ew_schema::{RunArg as Arg, RunLeaf, RunSay};
 /// What an argument of a message kind is, which decides how the program words it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ArgClass {
-    /// A number, or text taken from the source file ([`FromFile`]): shown as it is.
+    /// A number, or text taken from the source file ([`FromSource`]): shown as it is.
     Data,
     /// The text of a library's error ([`ReaderSaid`]): shown as it is, the one place English may stand.
     Reader,
@@ -62,30 +62,30 @@ pub trait ArgType {
 /// language changes. It is the only way a `String` becomes an argument, and what is in it is never the program's own
 /// words.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct FromFile(String);
+pub struct FromSource(String);
 
-impl FromFile {
+impl FromSource {
     /// The text `text` of the source file.
-    pub fn new(text: impl Into<String>) -> FromFile {
-        FromFile(text.into())
+    pub fn new(text: impl Into<String>) -> FromSource {
+        FromSource(text.into())
     }
 }
 
-impl From<&str> for FromFile {
-    fn from(text: &str) -> FromFile {
-        FromFile(text.to_owned())
+impl From<&str> for FromSource {
+    fn from(text: &str) -> FromSource {
+        FromSource(text.to_owned())
     }
 }
 
-impl From<String> for FromFile {
-    fn from(text: String) -> FromFile {
-        FromFile(text)
+impl From<String> for FromSource {
+    fn from(text: String) -> FromSource {
+        FromSource(text)
     }
 }
 
-impl From<&String> for FromFile {
-    fn from(text: &String) -> FromFile {
-        FromFile(text.clone())
+impl From<&String> for FromSource {
+    fn from(text: &String) -> FromSource {
+        FromSource(text.clone())
     }
 }
 
@@ -95,30 +95,30 @@ pub enum Datum {
     /// A count, a line, a limit.
     Number(u64),
     /// Text taken from the file.
-    Text(FromFile),
+    Text(FromSource),
 }
 
-impl From<FromFile> for Datum {
-    fn from(text: FromFile) -> Datum {
+impl From<FromSource> for Datum {
+    fn from(text: FromSource) -> Datum {
         Datum::Text(text)
     }
 }
 
 impl From<&str> for Datum {
     fn from(text: &str) -> Datum {
-        Datum::Text(FromFile::from(text))
+        Datum::Text(FromSource::from(text))
     }
 }
 
 impl From<String> for Datum {
     fn from(text: String) -> Datum {
-        Datum::Text(FromFile::from(text))
+        Datum::Text(FromSource::from(text))
     }
 }
 
 impl From<&String> for Datum {
     fn from(text: &String) -> Datum {
-        Datum::Text(FromFile::from(text))
+        Datum::Text(FromSource::from(text))
     }
 }
 
@@ -139,7 +139,7 @@ impl ArgType for Datum {
     fn arg(self) -> Arg {
         match self {
             Datum::Number(n) => Arg::Number(n),
-            Datum::Text(FromFile(text)) => Arg::Text(text),
+            Datum::Text(FromSource(text)) => Arg::Text(text),
         }
     }
 }

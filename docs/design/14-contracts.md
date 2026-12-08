@@ -304,7 +304,7 @@ kind with named arguments, never as a sentence** (`ew_interop_api::Say`, `crates
 importer names the kind by a variant of its own enum (`QetSay`, `EplanSay`, `DxfSay`, `TablesSay`, `CatalogSay`) whose
 fields are the arguments. **An argument is one of five things, by its type, and a bare string is none of them** (the
 trait `ArgType`: a `String` does not compile as an argument, so the sentence of a program cannot be handed over as one):
-a number or text taken from the source file, as it is (`Datum`, whose text is a `FromFile`: a name, a path inside the
+a number or text taken from the source file, as it is (`Datum`, whose text is a `FromSource`: a name, a path inside the
 source, a value as typed); a word of the program (a value of an enum of `say.rs` that implements `Word`: a unit, a limit, a
 reason; a record by `ew_schema::Kind`, whose name is the program's own `record-<kind>-name`); a nested refusal (a `Say`:
 an element definition a project holds, refused for a reason of its own); a member of a column map (`PartMember`,
