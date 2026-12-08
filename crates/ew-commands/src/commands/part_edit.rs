@@ -443,15 +443,17 @@ mod tests {
     }
 
     /// A technical value that does not deserialise is refused with serde's sentence by key, so the
-    /// window words it in its language; its English is serde's own text.
+    /// window words it in its language; its English is serde's own text, the struct it names as the object it is.
     #[test]
     fn a_bad_technical_value_is_refused_by_key() {
         let raw = json!({"manufacturer": "x", "part_number": "P1", "tech_data": [5]});
-        let serde = serde_json::from_value::<TechValue>(json!(5)).unwrap_err();
         let Err(CmdError::InvalidParams { text, .. }) = read_part(&raw) else {
             panic!("a bad technical value is refused")
         };
-        assert_eq!(text.to_string(), format!("not a technical value: {serde}"));
+        assert_eq!(
+            text.to_string(),
+            "not a technical value: invalid type: integer `5`, expected a map"
+        );
         match text.args() {
             [ew_l10n::TextArg::Text(t)] => assert_eq!(t.key(), "refusal-serde-invalid-type"),
             other => panic!("{other:?}"),
