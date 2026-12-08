@@ -11,21 +11,22 @@
 //!
 //! **The export** is a job ([`crate::jobs::JobKind::Table`]) under the PDF export's file rule and refusals; the
 //! **import** reads the file (the reader's `Limits`) and opens [`CardOrigin::TableImport`] in the Preview tab, whose
-//! Apply commits the import's one `fields.set_many` (`Session::apply_table_import`).
+//! Apply commits the kept preview of the import's one `fields.set_many` ([`ShellModel::commit`]).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use ew_api::Submit;
 use ew_api::output::{
-    CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableApplyError,
-    TableImportError, TableRow, with_base_digest,
+    CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableImportError,
+    TableRow, with_base_digest,
 };
-use ew_api::{AnyCommand, Submit};
 use serde_json::{Map, Value};
 
 use super::jobs::{absolute_target, bool_param, inside};
 use super::navigation::bump;
-use super::{Mode, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
+use super::tools::Kept;
+use super::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::jobs::TableFile;
 use crate::key;
 use crate::layout::PaneKind;
@@ -390,9 +391,10 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// Apply on a table import card: the import's one `fields.set_many`, one undo step; with nothing to
-    /// apply it is refused and the card stays; a project changed since the read is refused in words and the
-    /// card stays.
+    /// Apply on a table import card: the import's one `fields.set_many`, one undo step, committed from the kept
+    /// preview the card showed, as every card commits; with nothing to apply it is refused and the card stays; a
+    /// project changed since the read is refused in words and the card stays (the cells' values before are those of
+    /// the read, so the file is read again rather than the command previewed again).
     pub(super) fn apply_table_import_card(&mut self, card: Card) -> Outcome {
         let CardOrigin::TableImport(c) = &card.origin else {
             return Outcome::Done;
@@ -402,34 +404,30 @@ impl ShellModel {
             self.props.card = Some(card);
             return Outcome::refused(key!("reason-table-import-nothing"));
         }
-        let submit = Submit::from(self.origin());
-        let Some(project) = &mut self.project else {
+        let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        match project.session.apply_table_import(&c.import, submit) {
-            Ok(None) => Outcome::Done,
-            Ok(Some(_)) => {
-                let changed = c.import.counts().changed;
-                if let Some(AnyCommand { name, params }) = c.import.command.clone() {
-                    self.record.undone.clear();
-                    self.record.steps.push(RecordedCommand { cmd: name, params });
-                }
-                self.refresh_rows();
-                let toast =
-                    strings::format_counted(crate::count_key!("toast-table-imported"), changed, &[&c.source]);
-                self.notify(toast, true);
-                Outcome::Done
-            }
-            Err(TableApplyError::Stale(..)) => {
-                self.props.card = Some(card);
-                Outcome::refused(key!("reason-table-import-stale"))
-            }
-            Err(TableApplyError::Command(e)) => {
-                let message = e.to_string();
-                self.props.card = Some(card);
-                Outcome::Failed { message }
-            }
+        if card.preview.base_rev != rev {
+            self.props.card = Some(card);
+            return Outcome::refused(key!("reason-table-import-stale"));
         }
+        if let Some(message) = card.preview.refusal_words() {
+            self.props.card = Some(card);
+            return Outcome::Failed { message };
+        }
+        let (changed, source) = (c.import.counts().changed, c.source.clone());
+        let Card { preview, edit, .. } = card;
+        let out = self.commit(
+            edit.command.name.clone(),
+            edit.command.params.clone(),
+            Kept::Card(preview, None),
+        );
+        if out == Outcome::Done {
+            let toast =
+                strings::format_counted(crate::count_key!("toast-table-imported"), changed, &[&source]);
+            self.notify(toast, true);
+        }
+        out
     }
 }
 

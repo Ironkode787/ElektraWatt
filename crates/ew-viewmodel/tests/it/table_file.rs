@@ -23,7 +23,12 @@ use serde_json::json;
 /// A writable copy of the sample, headless, with the Terminal strips table on show, filtered to the strip -X1021, in
 /// node order.
 fn strips(tmp: &Tmp) -> ShellModel {
-    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    strips_in(tmp, Mode::Headless)
+}
+
+/// [`strips`] in `mode`.
+fn strips_in(tmp: &Tmp, mode: Mode) -> ShellModel {
+    let mut shell = tmp.sample_in(mode, true, "102");
     done(&mut shell, "navigator.show", json!({"kind": "strips"}));
     done(
         &mut shell,
@@ -686,6 +691,35 @@ fn a_stale_import_is_refused_and_the_card_stays() {
     );
     assert!(shell.properties().card().is_some(), "the card stays");
     assert_eq!(steps(&shell), before + 1, "only the new page");
+    shell.shutdown();
+}
+
+/// In the window Apply commits the preview the card showed, as every card does: one commit of the kept preview and no
+/// second preview of the command.
+#[test]
+fn apply_commits_the_preview_the_card_showed() {
+    let tmp = Tmp::new("tfk");
+    let mut headless = strips(&tmp);
+    let out = tmp.0.join("x.xlsx");
+    done(&mut headless, "navigator.export_table", json!({"path": text(&out)}));
+    let file = tmp.0.join("y.xlsx");
+    let bytes = std::fs::read(&out).unwrap();
+    std::fs::write(&file, edited(&bytes, "Function text", &[(3, "Valve")])).unwrap();
+    headless.shutdown();
+
+    let window = Tmp::new("tfk-window");
+    let mut shell = strips_in(&window, Mode::Gui);
+    done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
+    let before = (shell.session_calls(), steps(&shell));
+    done(&mut shell, "preview.apply", json!({}));
+    let after = shell.session_calls();
+    assert_eq!(after.commit, before.0.commit + 1, "the kept preview is committed");
+    assert_eq!(
+        after.preview_with, before.0.preview_with,
+        "the command is not previewed again"
+    );
+    assert_eq!(steps(&shell), before.1 + 1, "one step");
+    assert_eq!(shell.toast().unwrap().text, "Imported 1 changed cell from y.xlsx.");
     shell.shutdown();
 }
 
