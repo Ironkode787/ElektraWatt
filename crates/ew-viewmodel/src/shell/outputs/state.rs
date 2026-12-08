@@ -15,6 +15,6 @@ pub(in crate::shell) struct State {
     /// The print pre-dialog's build, its built set and the print request for the window.
     pub(in crate::shell::outputs) print: PrintState,
     /// The package dialog a fix of one of its findings left for the fix's card, with the project epoch it was opened
-    /// on, which opens again once that card is gone ([`ShellModel::return_to_package`]).
+    /// on, which opens again once that card is gone ([`crate::shell::ShellModel::return_to_package`]).
     pub(in crate::shell::outputs) package_after_fix: Option<(u64, PackageDialog)>,
 }

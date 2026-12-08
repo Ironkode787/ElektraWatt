@@ -18,7 +18,7 @@ pub(in crate::shell) struct State {
     /// tabs' titles and the view on show read each once a revision.
     #[allow(clippy::type_complexity)]
     pub(in crate::shell::plc) rack_cache: RefCell<(u64, BTreeMap<Uuid, Option<RackView>>)>,
-    /// What the station views on show draw ([`plc::station::StationShown`]), kept for the state each was made for: one
+    /// What the station views on show draw ([`StationShown`]), kept for the state each was made for: one
     /// per group of tabs.
     #[allow(clippy::type_complexity)]
     pub(in crate::shell::plc) station_cache: RefCell<Vec<(StationKey, Arc<StationShown>)>>,
