@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The schematic area's state: the fields of the shell that only the files of this folder name.
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+
+use ew_api::output::{PotentialOffer, TableEnd, Uuid};
+
+use super::supply_potential::SupplyPanel;
+
+/// The fields of the shell that only the schematic area reads and writes (`ShellModel::schematic`).
+#[derive(Default)]
+pub(in crate::shell) struct State {
+    /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
+    pub(in crate::shell::schematic) potential_at: Option<TableEnd>,
+    /// The supply marks' Potential panel while it is open (H9).
+    pub(in crate::shell::schematic) supply_panel: Option<SupplyPanel>,
+    /// The reasoned potential of the one selected wire, kept for the revision and the wire it was read for.
+    #[allow(clippy::type_complexity)]
+    pub(in crate::shell::schematic) offer_cache: RefCell<Option<((u64, Uuid), Option<PotentialOffer>)>>,
+    /// The wires whose reasoned potential was declined in this session: it is not offered again.
+    pub(in crate::shell::schematic) declined_offers: BTreeSet<Uuid>,
+}
+
+impl State {
+    /// Closes the supply marks' Potential panel; whether it was open.
+    pub(in crate::shell) fn close_supply_panel(&mut self) -> bool {
+        self.supply_panel.take().is_some()
+    }
+}

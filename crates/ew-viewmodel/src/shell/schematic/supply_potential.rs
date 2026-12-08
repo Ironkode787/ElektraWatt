@@ -102,7 +102,7 @@ fn voltage_for_kind(kind: &str, voltage: &str, phase: Option<&str>) -> String {
 impl ShellModel {
     /// The Potential panel, while it is open.
     pub fn supply_panel(&self) -> Option<&SupplyPanel> {
-        self.supply_panel.as_ref()
+        self.schematic.supply_panel.as_ref()
     }
 
     /// The kinds of conductor the panel offers: the stored words, an empty one (none) first, and each as the window
@@ -178,7 +178,7 @@ impl ShellModel {
             .filter_map(|rep| self.supply_row(now, rep, true))
             .collect();
         if !rows.is_empty() {
-            self.supply_panel = Some(SupplyPanel { rows, error: None });
+            self.schematic.supply_panel = Some(SupplyPanel { rows, error: None });
         }
     }
 
@@ -202,6 +202,7 @@ impl ShellModel {
                 .project_session()
                 .and_then(ew_api::Session::supply_phase_voltage);
             let Some(r) = self
+                .schematic
                 .supply_panel
                 .as_mut()
                 .and_then(|panel| panel.rows.get_mut(usize::try_from(row).unwrap_or(usize::MAX)))
@@ -228,7 +229,7 @@ impl ShellModel {
             .collect();
         match rows.filter(|r| !r.is_empty()) {
             Some(rows) => {
-                self.supply_panel = Some(SupplyPanel { rows, error: None });
+                self.schematic.supply_panel = Some(SupplyPanel { rows, error: None });
                 Outcome::Done
             }
             None => Outcome::refused(key!("reason-supply-potential-select")),
@@ -240,7 +241,7 @@ impl ShellModel {
     /// cell does not take keeps the panel open with the refusal in words. A mark deleted meanwhile is left out; with
     /// every mark gone the panel closes and says so.
     pub(crate) fn apply_supply_panel(&mut self) -> Outcome {
-        let Some(mut panel) = self.supply_panel.clone() else {
+        let Some(mut panel) = self.schematic.supply_panel.clone() else {
             return Outcome::refused(key!("reason-supply-potential-select"));
         };
         let gone = |id: Uuid| self.project_session().is_none_or(|s| !s.record_exists(id));
@@ -248,7 +249,7 @@ impl ShellModel {
             .rows
             .retain(|r| !gone(r.point) && r.def.is_none_or(|d| !gone(d)));
         if panel.rows.is_empty() {
-            self.supply_panel = None;
+            self.schematic.supply_panel = None;
             return Outcome::refused(key!("reason-supply-potential-gone"));
         }
         let mut commands: Vec<AnyCommand> = Vec::new();
@@ -309,7 +310,7 @@ impl ShellModel {
                 params: json!({ "edits": edits }),
             });
         }
-        self.supply_panel = None;
+        self.schematic.supply_panel = None;
         let mut committed = false;
         for cmd in &commands {
             let rev = self.revision();
@@ -325,7 +326,7 @@ impl ShellModel {
                     _ => String::new(),
                 };
                 panel.error = Some(why);
-                self.supply_panel = Some(panel);
+                self.schematic.supply_panel = Some(panel);
                 return out;
             }
             // One undo step for the whole panel.
@@ -347,7 +348,7 @@ impl ShellModel {
             _ => String::new(),
         };
         let message = strings::format(key!("supply-potential-refused"), &[&row.name, &why]);
-        if let Some(panel) = &mut self.supply_panel {
+        if let Some(panel) = &mut self.schematic.supply_panel {
             panel.error = Some(message.clone());
         }
         failed(key!("supply-potential-refused"), &[&row.name, &why])

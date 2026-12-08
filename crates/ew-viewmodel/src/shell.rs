@@ -852,18 +852,8 @@ pub struct ShellModel {
     revision: pages::revision::RevisionState,
     /// The glossary pane's search text and row cursor.
     glossary: glossary::GlossaryState,
-    /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
-    potential_at: Option<ew_api::output::TableEnd>,
-    /// The supply marks' Potential panel while it is open (H9).
-    supply_panel: Option<schematic::supply_potential::SupplyPanel>,
-    /// The reasoned potential of the one selected wire, kept for the revision and the wire it was read for.
-    #[allow(clippy::type_complexity)]
-    offer_cache: std::cell::RefCell<
-        Option<(
-            (u64, ew_api::output::Uuid),
-            Option<ew_api::output::PotentialOffer>,
-        )>,
-    >,
+    /// What only the schematic area names.
+    pub(in crate::shell) schematic: schematic::State,
     /// The stations' views (their slot checks included), kept for the revision they were made for by station, so the
     /// tabs' titles and the view on show read each once a revision.
     #[allow(clippy::type_complexity)]
@@ -907,8 +897,6 @@ pub struct ShellModel {
     )>,
     /// The station a module was last given to (a rack opened, a module attached): the default of the station chooser.
     last_station: Option<ew_api::output::Uuid>,
-    /// The wires whose reasoned potential was declined in this session: it is not offered again.
-    declined_offers: std::collections::BTreeSet<ew_api::output::Uuid>,
     /// The wire-colour view's switch and its fetched Connections table.
     wire_colours: wire_colours::WireColourState,
     /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
@@ -1361,16 +1349,13 @@ impl ShellModel {
             person: mode == Mode::Gui,
             revision: pages::revision::RevisionState::default(),
             glossary: glossary::GlossaryState::default(),
-            potential_at: None,
-            supply_panel: None,
-            offer_cache: std::cell::RefCell::new(None),
+            schematic: schematic::State::default(),
             rack_cache: std::cell::RefCell::default(),
             settings_cache: std::cell::RefCell::new(None),
             station_cache: std::cell::RefCell::new(Vec::new()),
             marks_cache: std::cell::RefCell::new(None),
             report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
             last_station: None,
-            declined_offers: std::collections::BTreeSet::new(),
             wire_colours: wire_colours::WireColourState::default(),
             collab: start::external::CollabState::default(),
             #[cfg(test)]
@@ -1755,7 +1740,7 @@ impl ShellModel {
         self.palette = None;
         // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
         // potential), so one Escape later closes the dialog and no panel hides behind it.
-        self.supply_panel = None;
+        self.schematic.close_supply_panel();
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
@@ -2021,7 +2006,7 @@ impl ShellModel {
                 // A box armed before the step that names records the step took away ends at the end of the dispatch
                 // (`after_commit`); so does the supply marks' Potential panel, whose marks the step may have
                 // taken.
-                self.supply_panel = None;
+                self.schematic.close_supply_panel();
                 // Undo and Redo show the page the step changed.
                 let pages = first.map(|i| self.step_pages(i, drew.clone()));
                 self.crossed_step(crossed.zip(pages));
@@ -2079,7 +2064,7 @@ impl ShellModel {
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
         // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
         // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
-        if self.dialog.is_none() && self.supply_panel.take().is_some() {
+        if self.dialog.is_none() && self.schematic.close_supply_panel() {
             return Outcome::Done;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
