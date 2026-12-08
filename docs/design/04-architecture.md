@@ -350,6 +350,42 @@ Parts, the one place for parts and symbols ([07](07-place.md) §5), is a screen 
 model for the open part whatever opened it. Its drawing (a symbol, a device box) is the shell's canvas model and
 its tools are tools of §9.2, as every other tool's; the window holds no tool framework of its own.
 
+### 9.6 The frame, the areas and the whole
+
+The shell has three levels inside its crate. An **area** is a folder `shell/<area>/` (schematic, parts, pages,
+start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The **whole** is `ShellModel` with
+`dispatch` and what runs after an action (`shell.rs`), the action table (`actions/`), the describe text
+(`describe/`), the command bar (`command_bar.rs`) and the facade the window reads. The **frame** is what every
+area uses: the other files directly under `shell/` and the crate's other root modules.
+
+- **What runs after an action.** `dispatch` runs the action's handler, then the closing steps: one list, in a
+  fixed order, in `ShellModel::dispatch` and `dispatch_unlogged`. The whole owns that list; an area's step is a
+  line at its place in it.
+- **A nested dispatch** (a handler that runs another action through `dispatch`) runs that action's gate, log entry
+  and closing steps inside the outer handler, at its point. **A direct call of another area's handler** runs the
+  handler alone: no gate, no log entry, no closing steps. Each stays what it is.
+
+**Decided, not built** (the areas are converted one at a time, plc first; [ADR-0035](../adr/0035-homes-order-texts-shell.md)
+amendment 5 holds the decisions and the frame's surface):
+
+- `ShellModel` is `{ frame: Frame, areas: Areas }`. An area's functions are methods of `Area<State>`, a view of
+  the same `ShellModel` as that area's. It derefs to `Whole`, which derefs to `Frame`: an area calls the frame's
+  methods, reads its fields and dispatches as it does today, reaches its own state by `state()` and `state_mut()`,
+  and never reaches `ShellModel`. `Whole` adds `dispatch`, `run_handler` (another area's handler alone, by its
+  action's id) and `lens::<S>()`, through which the whole calls an area.
+- **An area names no other.** What two areas share goes down into the frame; a call that must reach two areas is
+  made by the whole, in a function its package's report names. `Frame` cannot call an area: it has no lens.
+- The action table keeps its rows by menu group, each reaching its area through the lens. A builder of the
+  context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
+  (`shell/<area>/menus.rs`), called by the whole where its rows stand.
+- `Dialog` and `CardOrigin` are the whole's, with one variant per area holding that area's own enum; `Prompt`
+  is the frame's.
+- The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens, and what moves up), the context
+  menu's assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches (`dialogs.rs`, `help.rs`).
+- `cargo xtask rules` holds a finished area: its folder names no `ShellModel` and no other area's module, and no
+  file but its own and the whole's names its module. Once all nine are finished, no file outside the whole has an
+  `impl ShellModel`.
+
 ---
 
 ## 13. Tests and tools
