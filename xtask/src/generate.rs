@@ -269,8 +269,7 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
         println!("gen: nothing changed");
     } else {
         println!(
-            "gen: the working tree now differs from HEAD in:
-{}",
+            "gen: the working tree now differs from HEAD in:\n{}",
             changed.trim_end()
         );
     }
