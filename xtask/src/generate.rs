@@ -6,8 +6,9 @@
 //! **Stages.** The three kinds of step that cost a build (the workspace-hack crate, the tests that write the
 //! reference, the tests that write a committed file) are stages: `gen` skips one whose inputs and outputs are as its
 //! last run left them (`stages.rs`: what its inputs are and how they are found), and says for each stage in one line
-//! whether it ran and why. `--all` runs every stage. A test that reads a repository file at run time, which the
-//! build does not include, names it in its `data`. The other steps (the book, the icons, the lint list, the QET
+//! whether it ran and why. `--all` runs every stage. A test of [`REFERENCE`] reads nothing of the repository at run
+//! time: what it writes comes from the code alone. A test of [`BLESSED`] names what it reads at run time, which the
+//! build does not include, in its `data`. The other steps (the book, the icons, the lint list, the QET
 //! symbols) read the tree directly, build nothing and take seconds: they run every time. What checks generated
 //! files (`--check`, `rules`, the `docs-gen` step of `check`) never skips.
 //!
