@@ -81,7 +81,7 @@ closed_choices! {
     /// The scopes of the list of Parts (`parts.find`'s `scope`).
     PART_SCOPES = &ew_api::parts::PartScope::WORDS;
     /// Renumber devices…' schemes.
-    SCHEMES = super::bulk::SCHEMES;
+    SCHEMES = ew_api::commands::NumberingScheme::NAMES;
     /// Save as macro's kinds.
     MACRO_KINDS = &super::parts::macros::MACRO_KINDS;
     /// The revision forms' roles.

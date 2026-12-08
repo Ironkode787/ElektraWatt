@@ -45,9 +45,6 @@ pub(super) const BOOL_CHOICES: &[&str] = &["false", "true"];
 /// The scopes of Renumber devices.
 pub(super) const DEVICE_SCOPES: &[&str] = &["project", "page", "selection"];
 
-/// The schemes of `numbering.renumber` (its `scheme` schema).
-pub(super) const SCHEMES: &[&str] = &["page_based"];
-
 /// The most file names the purge confirmation lists before "and `<n>` more".
 pub const PURGE_LISTED: usize = 20;
 
@@ -688,7 +685,7 @@ impl ShellModel {
                 } else {
                     strings::format(
                         key!("error-missing-param-choices"),
-                        &["scheme", &SCHEMES.join(", ")],
+                        &["scheme", &NumberingScheme::NAMES.join(", ")],
                     )
                 };
                 let out = Outcome::Failed { message };
@@ -717,7 +714,7 @@ impl ShellModel {
                         "scheme",
                         key!("form-scheme"),
                         &super::choices::SCHEMES,
-                        SCHEMES[0],
+                        super::choices::SCHEMES[0],
                     ),
                     field(
                         "include_frozen",

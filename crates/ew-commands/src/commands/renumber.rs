@@ -45,6 +45,11 @@ pub enum NumberingScheme {
     PageBased,
 }
 
+impl NumberingScheme {
+    /// Every scheme by its name as `scheme` takes it, in order: what Renumber devices… offers.
+    pub const NAMES: &'static [&'static str] = &["page_based"];
+}
+
 /// Options of `numbering.renumber` (FR-NUM-009).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -374,5 +379,30 @@ impl Command for RenumberWires {
             }
         }
         Ok(Outcome::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NumberingScheme;
+
+    /// `NumberingScheme::NAMES` is every scheme by its name: each reads back as the scheme that writes it, and the
+    /// scheme the match knows writes a name of the list (a new scheme fails the match until it is listed here too).
+    #[test]
+    fn the_names_are_the_schemes() {
+        let name = |s: NumberingScheme| match s {
+            NumberingScheme::PageBased => serde_json::to_value(s).expect("JSON"),
+        };
+        for n in NumberingScheme::NAMES {
+            let s: NumberingScheme = serde_json::from_value(serde_json::json!(n)).expect("a scheme");
+            assert_eq!(name(s), serde_json::json!(n));
+        }
+        let known = NumberingScheme::PageBased;
+        assert!(
+            NumberingScheme::NAMES
+                .iter()
+                .any(|n| name(known) == serde_json::json!(n)),
+            "{known:?}"
+        );
     }
 }
