@@ -17,11 +17,10 @@
 //! program, the list or a hard item is missing. The paths a change touches are those of the commits no remote holds
 //! yet and those not yet committed, or, when the caller names the commit the change starts from (`--since <commit>`,
 //! or `EW_CHECK_SINCE` when the option is not given), those between it and `HEAD`; a copy without a remote and without
-//! a named base counts the last commit, not the whole history. A check with a named base writes down no tree and
-//! answers "already passed" to none: the base decides whether the briefs replay, which the scope does not say. A
-//! base this copy does not have is an error. A check of the whole workspace replays the briefs whatever it touches. A text file
-//! of a crate (`texts/<language>/*.ftl`) asks for no package beyond its own: the rule `translations`, which every
-//! check runs, names a key of the English texts that another language folder of the crate lacks. A guide page asks
+//! a named base counts the last commit, not the whole history. A base this copy does not have is an error. A check of
+//! the whole workspace replays the briefs whatever it touches. A text file of a crate (`texts/<language>/*.ftl`) asks
+//! for no package beyond its own: the rule `translations`, which every check runs, names a key of the English texts
+//! that another language folder of the crate lacks. A guide page asks
 //! for `cargo xtask book-po` (its catalogue is made before a release), after which the same rule names an
 //! introduction's or a tutorial's message the Dutch guide leaves untranslated.
 //!
@@ -29,7 +28,9 @@
 //! with what is not committed) and its scope, in `ew-check-passed` of the repository's git folder, which every worktree
 //! shares. A check of a tree and a scope that passed already (the whole workspace covers a package, `--deep` covers
 //! one without) says so and runs nothing: a gate does not run again what a lane ran on the same tree. A deep run
-//! without the private corpus is written down as a run without `--deep`.
+//! without the private corpus is written down as a run without `--deep`. A check of packages writes down whether it
+//! replayed the briefs: a pass that did answers for a check that would, whatever base either named; one that did not
+//! answers only for a check that asks for no replay.
 //!
 //! Clippy is its own pass, not the workspace wrapper of the test build: a build through `clippy-driver` is another
 //! artefact set, which no plain `cargo build` or `cargo nextest run` of the loop reuses, so the compile it saved in
@@ -138,7 +139,16 @@ pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
             .flat_map(|p| ["-p".to_owned(), p.clone()])
             .collect()
     };
-    let mut passed = Passed::of(&args);
+    // The path that asks a narrowed check for the replay of the briefs, read before anything runs, so that the record
+    // of a passed tree says whether they replayed; the whole workspace replays them whatever it touches.
+    let asking = if args.test && !args.packages.is_empty() {
+        touched_paths(root, base.as_deref())?
+            .into_iter()
+            .find(|p| asks_for_briefs(p))
+    } else {
+        None
+    };
+    let mut passed = Passed::of(&args, asking.is_some());
     if let Some(passed) = passed.as_mut()
         && passed.recorded(root)?
     {
@@ -194,10 +204,7 @@ pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
                 "docs-gen",
                 crate::generate::reference(root)? && crate::docs_gen::run(root, true)?,
             ));
-        } else if let Some(path) = touched_paths(root, base.as_deref())?
-            .iter()
-            .find(|p| asks_for_briefs(p))
-        {
+        } else if let Some(path) = &asking {
             println!(
                 "==> briefs: `{path}` and the other paths of the change ask for the replay of every brief"
             );
@@ -349,19 +356,19 @@ const RECORD_LINES: usize = 200;
 
 /// The tree a check passes on and the scope it was run with, as `ew-check-passed` records them.
 struct Passed {
-    /// `-p a -p b`, or `--workspace`; with ` --deep` when it ran the deep tests.
+    /// `-p a -p b`, or `--workspace`; with ` --briefs` when a check of packages replayed the briefs, and ` --deep`
+    /// when it ran the deep tests.
     scope: String,
     /// The object ID of the tree, filled in by [`Passed::recorded`].
     tree: String,
 }
 
 impl Passed {
-    /// The record a check of `args` would write; none for a narrowed check or one without tests, which proves less
-    /// than its scope.
-    fn of(args: &Args) -> Option<Passed> {
-        // A check with a named base is no record either way: the base decides whether the briefs replay, which the
-        // scope does not say, so a pass of one base must not answer for another.
-        if !args.test || !args.filter.is_empty() || args.since.is_some() {
+    /// The record a check of `args` would write, `briefs` saying whether a check of packages replays the briefs (the
+    /// change decides, so a pass with the replay answers whatever base a later check names, one without only for a
+    /// check that asks for none); none for a narrowed check or one without tests, which proves less than its scope.
+    fn of(args: &Args, briefs: bool) -> Option<Passed> {
+        if !args.test || !args.filter.is_empty() {
             return None;
         }
         let mut packages = args.packages.clone();
@@ -376,6 +383,9 @@ impl Passed {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
+        if briefs && !packages.is_empty() {
+            scope.push_str(" --briefs");
+        }
         // A deep run without the private corpus skips the corpus's tests: it is written down as a run without
         // `--deep`, so a gate that has the corpus runs.
         if args.deep && std::env::var_os("EW_PRIVATE_CORPUS").is_some() {
@@ -391,19 +401,9 @@ impl Passed {
     fn recorded(&mut self, root: &Path) -> Result<bool> {
         self.tree = working_tree(root)?;
         let text = std::fs::read_to_string(record_path(root)?).unwrap_or_default();
-        let (wanted, wanted_deep) = scope_of(&self.scope);
         Ok(text.lines().any(|line| {
-            let Some((tree, scope)) = line.split_once(' ') else {
-                return false;
-            };
-            let (have, deep) = scope_of(scope);
-            tree == self.tree
-                && (deep || !wanted_deep)
-                && match (&have, &wanted) {
-                    (None, _) => true,
-                    (Some(_), None) => false,
-                    (Some(have), Some(wanted)) => wanted.is_subset(have),
-                }
+            line.split_once(' ')
+                .is_some_and(|(tree, scope)| tree == self.tree && covers(scope, &self.scope))
         }))
     }
 
@@ -421,19 +421,35 @@ impl Passed {
     }
 }
 
-/// The packages of a recorded scope (`None` for the whole workspace) and whether it ran the deep tests.
-fn scope_of(scope: &str) -> (Option<std::collections::BTreeSet<String>>, bool) {
-    let deep = scope.ends_with(" --deep");
-    let scope = scope.trim_end_matches(" --deep");
-    if scope == "--workspace" {
-        return (None, deep);
+/// Whether a pass recorded with scope `have` answers for a check of scope `wanted`: its packages cover the wanted
+/// ones (the whole workspace covers every package), it ran deep if the check is deep, and it replayed the briefs if
+/// the check replays them.
+fn covers(have: &str, wanted: &str) -> bool {
+    let (have, deep, briefs) = scope_of(have);
+    let (wanted, wanted_deep, wanted_briefs) = scope_of(wanted);
+    (deep || !wanted_deep)
+        && (briefs || !wanted_briefs)
+        && match (&have, &wanted) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some(have), Some(wanted)) => wanted.is_subset(have),
+        }
+}
+
+/// The packages of a recorded scope (`None` for the whole workspace), whether it ran the deep tests and whether it
+/// replayed the briefs (the whole workspace always does).
+fn scope_of(scope: &str) -> (Option<std::collections::BTreeSet<String>>, bool, bool) {
+    let words: Vec<&str> = scope.split_whitespace().collect();
+    let deep = words.contains(&"--deep");
+    if words.contains(&"--workspace") {
+        return (None, deep, true);
     }
-    let packages = scope
-        .split_whitespace()
-        .filter(|w| *w != "-p")
-        .map(str::to_owned)
+    let packages = words
+        .iter()
+        .filter(|w| !w.starts_with('-'))
+        .map(|w| (*w).to_owned())
         .collect();
-    (Some(packages), deep)
+    (Some(packages), deep, words.contains(&"--briefs"))
 }
 
 /// `ew-check-passed` in the git folder that every worktree of the repository shares.
@@ -663,7 +679,31 @@ fn skipped_modules(parent: &str, text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{asks_for_briefs, nextest_filter, parse, resolve_base, skipped_modules, touched_paths};
+    use super::{
+        Passed, asks_for_briefs, covers, nextest_filter, parse, resolve_base, skipped_modules, touched_paths,
+    };
+
+    /// A pass answers for a later check of the same tree that it covers: a check of packages that replayed the
+    /// briefs for one that replays them or not, whatever base either named; one that did not replay them only for a
+    /// check that asks for none. Without this a check with a base is never written down, or a pass without the
+    /// replay answers for a change that asks for it.
+    #[test]
+    fn a_pass_answers_for_the_checks_it_covers() {
+        let of = |list: &[&str], briefs: bool| {
+            let list: Vec<String> = list.iter().map(|s| (*s).to_owned()).collect();
+            Passed::of(&parse(&list).unwrap(), briefs).unwrap().scope
+        };
+        let with = of(&["-p", "a", "-p", "b", "--since", "x"], true);
+        let without = of(&["-p", "a", "--since", "y"], false);
+        assert!(covers(&with, &of(&["-p", "a"], true)));
+        assert!(covers(&with, &without));
+        assert!(!covers(&without, &of(&["-p", "a"], true)));
+        assert!(covers(&without, &of(&["-p", "a"], false)));
+        assert!(covers(&of(&[], true), &with));
+        assert!(!covers(&with, &of(&[], true)));
+        assert!(!covers(&with, "-p a --deep"));
+        assert!(covers("-p a -p b --briefs --deep", &with));
+    }
 
     #[test]
     fn modules_under_rustfmt_skip_are_found() {
