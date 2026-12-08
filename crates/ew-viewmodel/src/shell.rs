@@ -49,21 +49,15 @@ pub mod choices;
 mod clipboard;
 // The canvas context menu's entries that fit the thing under the pointer.
 mod context_menu;
-// Supply comes in here… on interruption points.
-mod supply_in;
-// The supply marks' Potential panel (H9).
-mod supply_potential;
+mod schematic;
 // The Draw tab's Supply: what comes in from the mains, as supply marks.
 mod parts;
-mod supply_place;
 // The public paths of the areas' modules, kept for the crate's users.
 pub use parts::part_dialog;
 pub use parts::parts_many;
 pub use parts::parts_place;
 pub use parts::stock;
 pub use parts::symbol_editor;
-// The text and graphic tools' host duties.
-mod drawing;
 mod start;
 // The public paths of the areas' modules, kept for the crate's users.
 pub use start::drawing_import::DrawingKind;
@@ -74,26 +68,15 @@ mod read_jobs;
 pub(crate) use start::external::collision_count;
 // Edit ▸ Bridge terminals.
 mod bridge;
-// G-PP triage row 7: Draw ▸ Bond.
-mod bond;
-// Draw ▸ Connect ▸ New cable… and Connect cores….
-mod cables;
-// The Preview tab, the renumber dialogs and the purge.
-mod box_pins;
 mod bulk;
 // Copy pages… (doc 06 §3.6).
 mod delete;
-mod editing;
 mod find;
-mod interruption;
 mod pages;
 // The public paths of the areas' modules, kept for the crate's users.
 pub use pages::frame_edit;
 pub use pages::text_styles;
-mod terminals;
-// Joining an existing device from the window.
-mod join;
-pub(crate) use interruption::natural_cmp;
+pub(crate) use schematic::interruption::natural_cmp;
 // The export job, the notifications, the recovery dialog.
 mod jobs;
 pub(crate) use jobs::file_url_of;
@@ -110,8 +93,6 @@ pub(crate) use navigators::undrawn_port;
 mod command_tabs;
 // Swap cores, and Delete and F2 in navigator trees.
 mod row_ops;
-// The strip editor's row gestures.
-mod strip_editor;
 mod table;
 // A navigator table's export and import.
 mod palette;
@@ -154,17 +135,17 @@ pub use prompts::{PickKind, PromptSpec};
 pub use station::{rack_position_text, rack_positions_text, rack_slot_text};
 pub use tips::Tip;
 
-pub use bond::BOND_KINDS;
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
-pub use drawing::TextPopup;
 pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
 pub use pages::revision::RevisionStep;
 pub use parts::parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
 pub use row_ops::NavRename;
-pub use supply_potential::{SupplyPanel, SupplyRow};
+pub use schematic::bond::BOND_KINDS;
+pub use schematic::drawing::TextPopup;
+pub use schematic::supply_potential::{SupplyPanel, SupplyRow};
 pub use tools::SnapIndicator;
 
 /// Who drives the shell: the window or the headless runner. They share `dispatch`; the modes differ only where a
@@ -907,7 +888,7 @@ pub struct ShellModel {
     /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
     potential_at: Option<ew_api::output::TableEnd>,
     /// The supply marks' Potential panel while it is open (H9).
-    supply_panel: Option<supply_potential::SupplyPanel>,
+    supply_panel: Option<schematic::supply_potential::SupplyPanel>,
     /// The reasoned potential of the one selected wire, kept for the revision and the wire it was read for.
     #[allow(clippy::type_complexity)]
     offer_cache: std::cell::RefCell<

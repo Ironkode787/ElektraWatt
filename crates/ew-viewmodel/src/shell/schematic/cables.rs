@@ -27,9 +27,9 @@ use ew_api::output::Uuid;
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
 
-use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed};
 use crate::canvas::PageId;
 use crate::key;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, SelectionChange, selection_kinds};
@@ -44,7 +44,7 @@ const CONNECT: &str = "cable.connect_cores";
 pub const NEW_CABLE_TYPE: &str = "<new cable type>";
 
 /// Whether `form` is a Cable form whose list of cable types ends in New cable type… (Cable… from wires, New cable…).
-pub(super) fn chooses_cable_type(form: &FormDialog) -> bool {
+pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
     [NEW, FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
 }
 
@@ -84,7 +84,7 @@ impl ShellModel {
                 label: None,
                 name: name.into(),
                 label_key,
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options,
                 value,
             }],
@@ -166,7 +166,7 @@ impl ShellModel {
 
     /// The connections selected on the page shown, left to right, then top to bottom (by the leftmost, then the
     /// topmost point of each drawn path): the order a cable's line would cross them (doc 08 §7.2).
-    pub(super) fn selected_wires(&self) -> Vec<Uuid> {
+    pub(in crate::shell) fn selected_wires(&self) -> Vec<Uuid> {
         let Some(c) = self.canvas() else {
             return Vec::new();
         };
@@ -307,7 +307,11 @@ const FROM_WIRES: &str = "cable.from_wires";
 /// the new type has that core, and every other wire takes a core as the form proposes it for the new type
 /// (`Session::assign_cores`, by the potential of the row's wire, `wires` in the rows' order), so a core typed by hand
 /// for a wire not yet in a cable is proposed again; a text that is no type yet changes nothing.
-pub(super) fn retype(session: Option<&ew_api::Session>, wires: &[Uuid], form: &mut super::FormDialog) {
+pub(in crate::shell) fn retype(
+    session: Option<&ew_api::Session>,
+    wires: &[Uuid],
+    form: &mut crate::shell::FormDialog,
+) {
     let Some(session) = session else {
         return;
     };
@@ -377,7 +381,7 @@ fn coreless(cores: &[ew_api::window::TypeCore], rows: &[(String, String)]) -> Op
 
 impl ShellModel {
     /// The wires of Cable…'s rows, in the rows' order: the form's rows of the selected wires.
-    pub(super) fn cable_row_wires(&self) -> Vec<Uuid> {
+    pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
         self.project.as_ref().map_or_else(Vec::new, |p| {
             let form = p.session.cable_form(&self.selected_wires());
             form.rows.into_iter().map(|(w, _)| w).collect()
@@ -396,7 +400,7 @@ impl ShellModel {
             .and_then(|r| project.session.connection_words(&r.folio, wire))
             .map_or_else(
                 || wire.to_string(),
-                |t| super::tools::rejected_words("", Some(&t)),
+                |t| crate::shell::tools::rejected_words("", Some(&t)),
             )
     }
 
@@ -613,14 +617,14 @@ impl ShellModel {
                     label: None,
                     name: name.into(),
                     label_key,
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options: Vec::new(),
                     value,
                 };
                 let rows = form
                     .rows
                     .iter()
-                    .map(|(w, core)| super::FormRow {
+                    .map(|(w, core)| crate::shell::FormRow {
                         key: self.wire_words(*w),
                         cells: vec![core.clone()],
                     })
@@ -646,7 +650,7 @@ impl ShellModel {
                         label: None,
                         name: "part".into(),
                         label_key: key!("form-cable-kind"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options,
                         value,
                     });
@@ -660,7 +664,7 @@ impl ShellModel {
                     ok_key: key!("dialog-apply"),
                     fields,
                     error: None,
-                    table: Some(super::FormTable {
+                    table: Some(crate::shell::FormTable {
                         name: "cores",
                         heading_key: key!("form-cable-cores"),
                         fixed: true,
@@ -710,7 +714,7 @@ fn from_wires_options(session: &ew_api::Session, wires: &[Uuid], proposed: &str)
 impl ShellModel {
     /// Back in the Cable form `form` after New cable type… saved the cable part `number`: the form's list again,
     /// the new type in it and chosen (in Cable… from wires also as the type, its cores proposed again).
-    pub(super) fn cable_type_made(&mut self, mut form: FormDialog, number: &str) {
+    pub(in crate::shell) fn cable_type_made(&mut self, mut form: FormDialog, number: &str) {
         let Some(project) = &self.project else {
             return;
         };
@@ -760,7 +764,7 @@ fn offer_cores(command: &ew_api::AnyCommand) -> usize {
 }
 
 /// The action of a bus line's Cable form.
-pub(super) const BUS_CABLE: &str = "bus.cable";
+pub(in crate::shell) const BUS_CABLE: &str = "bus.cable";
 
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
@@ -771,7 +775,7 @@ const NEW_CABLE: &str = "<new cable>";
 
 impl ShellModel {
     /// The selected connections that are bus lines, in the order of [`Self::selected_wires`].
-    pub(super) fn selected_bus_lines(&self) -> Vec<Uuid> {
+    pub(in crate::shell) fn selected_bus_lines(&self) -> Vec<Uuid> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -889,7 +893,7 @@ impl ShellModel {
             .into_iter()
             .take(form.ends.len())
         {
-            let on = or_return!(super::bulk::bool_text_param(p, termination, false));
+            let on = or_return!(crate::shell::bulk::bool_text_param(p, termination, false));
             let chosen = match given(p, plug) {
                 None => None,
                 Some(text) => match form.plugs.iter().find(|o| o.is_named(&text)) {
@@ -935,7 +939,7 @@ impl ShellModel {
 
     /// Back in the bus line's Cable form `form` after New bus cable… or New plug… saved the part `number`: the
     /// form's lists again with the new part, chosen in its field `field`; every other field keeps what it held.
-    pub(super) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
+    pub(in crate::shell) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
         let lines = self.selected_bus_lines();
         let Some(project) = &self.project else {
             return;
@@ -964,7 +968,7 @@ impl ShellModel {
 
     /// After the bus line's Cable form's choice of cable changed: the tag field shows the chosen cable's tag, or
     /// the next tag a new cable takes.
-    pub(super) fn bus_cable_chosen(&mut self, value: &str) {
+    pub(in crate::shell) fn bus_cable_chosen(&mut self, value: &str) {
         let tag = match value.parse::<Uuid>() {
             Ok(c) => self.project.as_ref().and_then(|p| p.session.device_tag(c)),
             Err(_) => {
@@ -997,7 +1001,7 @@ impl ShellModel {
                 label: None,
                 name: name.into(),
                 label_key,
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options,
                 value,
             };
@@ -1082,7 +1086,7 @@ impl ShellModel {
                 label: None,
                 name: termination.into(),
                 label_key: termination_key,
-                choices: &super::choices::BOOL,
+                choices: &crate::shell::choices::BOOL,
                 options: Vec::new(),
                 value: (end.termination == Some(true)).to_string(),
             });
@@ -1121,7 +1125,7 @@ impl ShellModel {
     /// `cable.delete {cable?}`: removes a cable designation from its wires without deleting the wires.
     pub(crate) fn act_cable_delete(&mut self, p: &Map<String, Value>) -> Outcome {
         let project = or_return!(crate::shell::gated(&self.project));
-        let cable = match super::string_param(p, "cable") {
+        let cable = match crate::shell::string_param(p, "cable") {
             Err(e) => return e,
             Ok(Some(s)) => match s.parse::<Uuid>() {
                 Ok(id) => id,

@@ -12,8 +12,8 @@ use ew_api::AnyCommand;
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
-use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::tools::supply_place::{SupplyPlan, SupplyTool};
 
 /// The action.
@@ -41,7 +41,7 @@ pub fn supply_names(system: &str, own: Option<&str>) -> Option<Vec<String>> {
 
 /// The form's names field comes with Own, right after the system, and goes with another system ("Own names
 /// (for Own)" stood in every form and two runs did not understand it).
-pub(super) fn own_names_field(form: &mut FormDialog) {
+pub(in crate::shell) fn own_names_field(form: &mut FormDialog) {
     if form.action != SUPPLY_PLACE {
         return;
     }
@@ -62,7 +62,7 @@ pub(super) fn own_names_field(form: &mut FormDialog) {
                     label: None,
                     name: "names".into(),
                     label_key: key!("supply-place-names"),
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options: Vec::new(),
                     value: String::new(),
                 },
@@ -107,16 +107,21 @@ impl ShellModel {
                         field(
                             "system",
                             key!("supply-place-system"),
-                            &super::choices::SUPPLY_SYSTEMS,
+                            &crate::shell::choices::SUPPLY_SYSTEMS,
                             "supply_1p".to_owned(),
                         ),
                         field(
                             "location",
                             key!("supply-in-location"),
-                            &super::choices::NONE,
+                            &crate::shell::choices::NONE,
                             place,
                         ),
-                        field("device", key!("supply-in-device"), &super::choices::NONE, feeder),
+                        field(
+                            "device",
+                            key!("supply-in-device"),
+                            &crate::shell::choices::NONE,
+                            feeder,
+                        ),
                     ],
                     error: None,
                     table: None,
@@ -148,7 +153,7 @@ impl ShellModel {
     /// The Supply tool's click at `at` (page nm): one interruption point per mark, a target named as the mark, one
     /// under the other, each on a pin joined to it ([`SupplyTool::joins`]), marked as where the supply comes in from the plan's place and device; one undo step. The
     /// marks' Potential panel opens (`after_supply_marks`), and Select takes over.
-    pub(super) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
+    pub(in crate::shell) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
         let placed = self
             .with_tool(|t, cx| {
                 let tool = t.as_any_mut()?.downcast_mut::<SupplyTool>()?;

@@ -6,7 +6,7 @@
 use super::Pick;
 use crate::key;
 use crate::notifications::Note;
-use crate::shell::terminals::TERMINAL_DESIGNATION;
+use crate::shell::schematic::terminals::TERMINAL_DESIGNATION;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{

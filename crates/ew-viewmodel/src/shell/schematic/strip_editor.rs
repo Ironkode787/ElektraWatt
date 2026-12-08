@@ -21,9 +21,9 @@ use ew_api::commands::InsertTerminals;
 use ew_api::output::{NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, Uuid};
 use serde_json::{Map, Value};
 
-use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::navigators::table::{Chooser, TableMode};
+use crate::shell::{Mode, Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -138,7 +138,7 @@ impl ShellModel {
     }
 
     /// The strip of a device: itself when it is a strip, its strip when it is a terminal.
-    pub(super) fn strip_of_device(&self, d: Uuid) -> Option<Uuid> {
+    pub(in crate::shell) fn strip_of_device(&self, d: Uuid) -> Option<Uuid> {
         let project = self.project.as_ref()?;
         let q = project.session.query();
         let device = q.devices().get(d.to_string().parse().ok()?)?;
@@ -363,7 +363,7 @@ impl ShellModel {
                 reason: Key::run_time(reason_key).into(),
             },
             StripEditError::Invalid(message) => Outcome::Failed {
-                message: super::tools::rejected_words("", Some(&message)),
+                message: crate::shell::tools::rejected_words("", Some(&message)),
             },
             StripEditError::Ambiguous(choices) => failed(
                 key!("error-accessory-part-ambiguous"),
@@ -380,7 +380,7 @@ impl ShellModel {
     /// terminal rows are one `edit.delete` of their terminals with their symbols and the wires drawn to them, as the
     /// page's Delete; accessory rows one `fields.set` per strip, committed with the toast; a mix is refused. `None`
     /// where no terminal or accessory row is acted (a strip's row: its cell is cleared).
-    pub(super) fn delete_strip_rows(&mut self) -> Option<Outcome> {
+    pub(in crate::shell) fn delete_strip_rows(&mut self) -> Option<Outcome> {
         let rows = self.strip_rows().ok()?;
         let terminals: Vec<usize> = rows
             .rows
@@ -461,7 +461,7 @@ impl ShellModel {
             }
             Err(StripEditError::Invalid(message)) => {
                 return Some(Outcome::Failed {
-                    message: super::tools::rejected_words("", Some(&message)),
+                    message: crate::shell::tools::rejected_words("", Some(&message)),
                 });
             }
             Err(StripEditError::Ambiguous(_)) => return Some(failed(key!("error-bad-param"), &["rows"])),
@@ -646,7 +646,7 @@ impl ShellModel {
             }
             Err(StripEditError::Invalid(message)) => {
                 return Outcome::Failed {
-                    message: super::tools::rejected_words("", Some(&message)),
+                    message: crate::shell::tools::rejected_words("", Some(&message)),
                 };
             }
             Err(StripEditError::Ambiguous(choices)) => {

@@ -932,8 +932,8 @@ impl ShellModel {
         let origin = match self.dialog.take() {
             Some(Dialog::PartChoose(c)) => Origin::Chooser(c),
             Some(Dialog::Form(f))
-                if crate::shell::cables::chooses_cable_type(&f)
-                    || f.action == crate::shell::cables::BUS_CABLE =>
+                if crate::shell::schematic::cables::chooses_cable_type(&f)
+                    || f.action == crate::shell::schematic::cables::BUS_CABLE =>
             {
                 Origin::Form(Box::new(f))
             }

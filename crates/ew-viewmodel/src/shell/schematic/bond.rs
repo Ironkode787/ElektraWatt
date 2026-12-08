@@ -24,8 +24,8 @@ use ew_api::output::table_edit::potential_input;
 use ew_api::output::{InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, PaletteState, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Outcome, PaletteState, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
@@ -287,7 +287,7 @@ impl ShellModel {
                 return Err(failed(key!("error-potential-voltage"), &[text]));
             }
             Err(InputError::Invalid(why)) => {
-                let why = super::tools::rejected_words(&why.to_string(), Some(&why));
+                let why = crate::shell::tools::rejected_words(&why.to_string(), Some(&why));
                 let title = strings::text(key!("command-potential-define"));
                 return Err(Outcome::Failed {
                     message: strings::format(key!("error-command-field"), &[title, &field, &why]),

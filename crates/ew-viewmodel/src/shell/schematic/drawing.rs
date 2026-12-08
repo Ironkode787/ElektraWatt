@@ -17,7 +17,7 @@ use std::io::Read as _;
 use ew_api::AnyCommand;
 use serde_json::{Map, Value, json};
 
-use super::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
+use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -154,7 +154,7 @@ impl ShellModel {
     }
 
     /// The end of every dispatch that calls `after_commit`: a finished text edit returns to Select, the selection kept.
-    pub(super) fn after_text_edit(&mut self) {
+    pub(in crate::shell) fn after_text_edit(&mut self) {
         let finished = self
             .with_tool(|t, _| {
                 t.as_any_mut()
@@ -386,7 +386,8 @@ impl ShellModel {
             Ok(r) => r,
             // The gate's refusal in the window's language.
             Err(e) => {
-                let why = super::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
+                let why =
+                    crate::shell::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
                 return failed(key!("error-image-refused"), &[&name, &why]);
             }
         };
@@ -441,7 +442,8 @@ impl ShellModel {
         if let Err(e) = ew_api::pixel_limit(reference.format, reference.size) {
             // In the window's language, as `image.file`'s refusal; the image by where it shows (the company logo,
             // the first folio of a page that shows it), never by its hash: the project keeps no file name.
-            let why = super::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
+            let why =
+                crate::shell::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
             let shown = project
                 .session
                 .undrawn_images()

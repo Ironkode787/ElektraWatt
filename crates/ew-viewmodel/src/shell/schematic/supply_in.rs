@@ -16,9 +16,9 @@ use ew_api::AnyCommand;
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
-use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, flag};
 use crate::actions::ActionItem;
 use crate::key;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, flag};
 use crate::strings;
 use crate::tools::{EntityKind, selection_kinds};
 
@@ -28,7 +28,7 @@ const SUPPLY_IN: &str = "ip.supply_in";
 impl ShellModel {
     /// The selected interruption points of the page shown (their functions) and whether every one has the supply
     /// mark already; `None` when the selection holds anything else or nothing.
-    pub(super) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {
+    pub(in crate::shell) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {
         let c = self.canvas()?;
         let t = &c.page().tables;
         let kinds = selection_kinds(&self.tools.selection, t);
@@ -90,7 +90,7 @@ impl ShellModel {
 
     /// The form's proposals: where the project supply's origin is, when it names one, else a location named after
     /// the supply; and the device there, the origin's, else the feeder's terminal strip.
-    pub(super) fn supply_in_proposal(&self) -> (String, String) {
+    pub(in crate::shell) fn supply_in_proposal(&self) -> (String, String) {
         let proposal = || {
             (
                 strings::text(key!("supply-in-location-proposal")).to_owned(),
@@ -170,7 +170,7 @@ impl ShellModel {
                     label: None,
                     name: name.into(),
                     label_key,
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options: Vec::new(),
                     value,
                 };

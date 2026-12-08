@@ -39,7 +39,7 @@ use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam};
 use ew_api::output::Uuid;
 use serde_json::{Value, json};
 
-use super::interruption::natural_cmp;
+use super::schematic::interruption::natural_cmp;
 use super::{Outcome, ShellModel};
 use crate::key;
 use crate::strings;

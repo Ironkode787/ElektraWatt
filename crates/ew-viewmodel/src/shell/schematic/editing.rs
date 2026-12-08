@@ -22,9 +22,9 @@ use ew_api::{AnyCommand, Session};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel, failed};
 use crate::key;
 use crate::notifications::{Note, Offer};
+use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{BlackBoxTool, BoxTarget, Ghost, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx};
@@ -34,7 +34,7 @@ mod arming;
 mod actions;
 
 /// What a choice of the picker or a `place.pick` arms.
-pub(super) enum Pick {
+pub(in crate::shell) enum Pick {
     /// A symbol row: its index in the catalogue.
     Symbol(usize),
     /// A template function: the part's and the function's indices.
@@ -258,7 +258,7 @@ impl ShellModel {
             let slot = session
                 .rack_view(station)
                 .and_then(|v| v.rows.into_iter().find(|r| r.module == Some(card)))
-                .map(|r| super::station::rack_slot_text(&r))
+                .map(|r| crate::shell::plc::station::rack_slot_text(&r))
                 .unwrap_or_default();
             let text = strings::format(key!("toast-card-joined"), &[&tag, &at, &slot]);
             self.last_station = Some(station);
@@ -284,7 +284,7 @@ impl ShellModel {
                 self.notify(text, false);
             }
             _ => {
-                self.open_dialog(super::Dialog::ChooseStation { card, tag, stations });
+                self.open_dialog(crate::shell::Dialog::ChooseStation { card, tag, stations });
             }
         }
     }
@@ -292,7 +292,7 @@ impl ShellModel {
     /// Arms the black box tool with the box of positions of valve terminal `terminal`, a PLC station whose main
     /// function is no box (made in the New station dialog): one click draws it as its positions, its main function
     /// the box's, or another function beside its bus port when that is put on a bus page first.
-    pub(super) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {
+    pub(in crate::shell) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {
         let Some(cat) = self.catalogue() else {
             return Outcome::refused(key!("reason-no-catalogue"));
         };
@@ -310,7 +310,7 @@ impl ShellModel {
         // Its valves and its supply stand in it with their symbols.
         if let Some(c) = self.canvas() {
             let cells = session.cell_copies(Some(terminal), &[], Some(c.page().tables.page));
-            super::fluid::fluid::extend_copies(&mut copies, cells);
+            crate::shell::fluid::fluid::extend_copies(&mut copies, cells);
         }
         let count = u16::try_from(session.terminal_positions(terminal).len()).ok();
         let target = BoxTarget::Device {
@@ -655,7 +655,7 @@ impl ShellModel {
     }
 
     /// Whether the active place tool waits for the next terminal designation.
-    pub(super) fn place_needs_designation(&mut self) -> bool {
+    pub(in crate::shell) fn place_needs_designation(&mut self) -> bool {
         self.tools
             .tool
             .as_any_mut()
@@ -693,7 +693,7 @@ impl ShellModel {
     }
 
     /// The place catalogue of the focused page, through the cache.
-    pub(super) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
+    pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
         let key = self.canvas_key()?;
         if let Some((k, cat)) = &self.tools.catalogue
             && *k == key
@@ -705,7 +705,7 @@ impl ShellModel {
         // A symbol's name in the window's language.
         for s in &mut cat.symbols {
             if !s.name_text.is_empty() {
-                s.name = super::symbol_editor::name_words(&s.name_text);
+                s.name = crate::shell::parts::symbol_editor::name_words(&s.name_text);
             }
         }
         let cat = Arc::new(cat);
@@ -714,7 +714,7 @@ impl ShellModel {
     }
 
     /// The shape of symbol copy `key` (its ID text), through the per-revision cache; `fetch` reads it.
-    pub(super) fn cached_shape(
+    pub(in crate::shell) fn cached_shape(
         &mut self,
         key: String,
         fetch: impl FnOnce(&Session) -> Option<SymbolShape>,
@@ -738,7 +738,7 @@ impl ShellModel {
 
     /// The picker's picture follows its current row: the shape of the symbol the row places, through the shape
     /// cache (one `Session` read per symbol and revision); none for a strip or a part without a symbol.
-    pub(super) fn refresh_picker_preview(&mut self) {
+    pub(in crate::shell) fn refresh_picker_preview(&mut self) {
         let Some(picker) = &self.tools.picker else {
             return;
         };
@@ -792,13 +792,16 @@ impl ShellModel {
     }
 
     /// The shape of an embedded catalogue symbol.
-    pub(super) fn row_shape(&mut self, row: &CatalogueSymbol) -> Option<Arc<SymbolShape>> {
+    pub(in crate::shell) fn row_shape(&mut self, row: &CatalogueSymbol) -> Option<Arc<SymbolShape>> {
         let copy = row.copy?;
         self.cached_shape(copy.to_string(), |s| s.symbol_shape(copy))
     }
 
     /// The tool context of the focused canvas, for host duties that call a tool directly.
-    pub(super) fn with_tool<R>(&mut self, f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R) -> Option<R> {
+    pub(in crate::shell) fn with_tool<R>(
+        &mut self,
+        f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R,
+    ) -> Option<R> {
         let c = self.canvas()?;
         let (page, ppn, pane) = (Arc::clone(c.page()), c.points_per_nm(), c.pane());
         let host = &mut self.tools;
@@ -818,7 +821,7 @@ impl ShellModel {
     // Host commits
 
     /// A host commit: the tool's commit path; a failure shows its message in the banner.
-    pub(super) fn host_commit(&mut self, name: &str, params: Value) -> Outcome {
+    pub(in crate::shell) fn host_commit(&mut self, name: &str, params: Value) -> Outcome {
         let cmd = AnyCommand {
             name: name.into(),
             params,
@@ -834,7 +837,10 @@ impl ShellModel {
     /// embed yet, the one its embedding gives it; and the library documents (`copies`) that the command using it
     /// carries, so that the embedding is part of that command's transaction (one undo step, and the
     /// recorded command replays without a library). Nothing is committed here.
-    pub(super) fn starter_row(&mut self, key: &str) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
+    pub(in crate::shell) fn starter_row(
+        &mut self,
+        key: &str,
+    ) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
         let no_row = Outcome::refused(key!("reason-unknown-symbol"));
         let cat = self
             .catalogue()

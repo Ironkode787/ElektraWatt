@@ -15,26 +15,26 @@ use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
 use super::editing::Pick;
-use super::{Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
+use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
 
 /// The names of a terminal's designation in `place.pick` and `picker.choose`: `terminal_designation`, and
 /// `designation`, its old name (the old name invited a device tag).
-pub(super) const TERMINAL_DESIGNATION: [&str; 2] = ["terminal_designation", "designation"];
+pub(in crate::shell) const TERMINAL_DESIGNATION: [&str; 2] = ["terminal_designation", "designation"];
 
 /// Terminal…'s Part "No part" (a form sends no empty field).
 const NO_PART: &str = "none";
 
 /// The most terminals one click of Terminal…'s Place lays in a row.
-pub(super) const TERMINAL_ROW_MAX: u32 = 100;
+pub(in crate::shell) const TERMINAL_ROW_MAX: u32 = 100;
 
 /// The widest spacing of a terminal row, in grid steps.
-pub(super) const TERMINAL_SPACING_MAX: u32 = 8;
+pub(in crate::shell) const TERMINAL_SPACING_MAX: u32 = 8;
 
 /// The terminal designation of `p`: `terminal_designation`, else its old name `designation`.
-pub(super) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str>, Outcome> {
+pub(in crate::shell) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str>, Outcome> {
     match string_param(p, TERMINAL_DESIGNATION[0])? {
         Some(d) => Ok(Some(d)),
         None => string_param(p, TERMINAL_DESIGNATION[1]),
@@ -137,7 +137,7 @@ impl ShellModel {
     /// A valve terminal placed as its positions: the result line `text` with how many positions it has and how
     /// many are empty, then, while another valve terminal of the project is drawn on no fluid page (made as a station
     /// first), that one and how to draw it: the sentences, in their order.
-    pub(super) fn terminal_placed_words(
+    pub(in crate::shell) fn terminal_placed_words(
         &self,
         text: String,
         device: Option<Uuid>,
@@ -341,7 +341,7 @@ impl ShellModel {
         // The strip the form adds to: the strip of the terminal placed last on this page, else a new strip (not the strip
         // used last on another page: the field terminals would join the supply page's strip).
         let page_strip: Option<String> = self.page_terminal_strip();
-        if p.is_empty() && self.mode == super::Mode::Gui {
+        if p.is_empty() && self.mode == crate::shell::Mode::Gui {
             self.tools.terminal_part_note = None;
             let example = self.tag_example("strip", "X");
             let new_words = match &example {
@@ -376,16 +376,16 @@ impl ShellModel {
             let proposal = proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string());
             let levels = levels_choices(&cat, &proposal);
             let field = |name: &'static str, label_key, options: Vec<(String, String)>, value: String| {
-                super::FormField {
+                crate::shell::FormField {
                     label: None,
                     name: name.into(),
                     label_key,
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options,
                     value,
                 }
             };
-            let form = super::FormDialog {
+            let form = crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("terminal-form-title"),
                 ok_key: key!("tool-place"),
@@ -425,7 +425,7 @@ impl ShellModel {
                 error: None,
                 table: None,
             };
-            return self.open_dialog(super::Dialog::Form(form));
+            return self.open_dialog(crate::shell::Dialog::Form(form));
         }
         let text = |name: &str| match p.get(name) {
             Some(Value::String(s)) => s.trim().to_owned(),
@@ -556,14 +556,14 @@ impl ShellModel {
     pub(crate) fn terminal_spacing(&self) -> u32 {
         self.settings
             .terminal_spacing
-            .unwrap_or(super::TERMINAL_SPACING_DEFAULT)
+            .unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT)
             .clamp(1, TERMINAL_SPACING_MAX)
     }
 
     /// The pitch of strip `strip` (its device ID text) on the page shown, in grid steps: the least distance between two
     /// of its terminals standing in one row there; `None` for a strip with fewer than two terminals in a row there (a
     /// strip already drawn keeps its pitch when a terminal is added to it).
-    pub(super) fn strip_pitch(&self, strip: &str) -> Option<u32> {
+    pub(in crate::shell) fn strip_pitch(&self, strip: &str) -> Option<u32> {
         let page = self.canvas()?.page();
         let step = page.snapper.page_of_index(1).max(1);
         let q = self.project_session()?.query();
@@ -632,23 +632,23 @@ impl ShellModel {
         if row.len() < 2 {
             return Outcome::refused(key!("reason-terminals-spacing"));
         }
-        if p.is_empty() && self.mode == super::Mode::Gui {
-            let form = super::FormDialog {
+        if p.is_empty() && self.mode == crate::shell::Mode::Gui {
+            let form = crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("terminals-spacing-title"),
                 ok_key: key!("terminals-spacing-ok"),
-                fields: vec![super::FormField {
+                fields: vec![crate::shell::FormField {
                     label: None,
                     name: "steps".into(),
                     label_key: key!("form-terminal-spacing"),
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options: self.spacing_options(),
                     value: self.terminal_spacing().to_string(),
                 }],
                 error: None,
                 table: None,
             };
-            return self.open_dialog(super::Dialog::Form(form));
+            return self.open_dialog(crate::shell::Dialog::Form(form));
         }
         let given = match p.get("steps") {
             Some(Value::String(s)) => s.trim().to_owned(),
@@ -684,7 +684,7 @@ impl ShellModel {
             }
         }
         self.tools.row_steps = start.zip(cursor(self)).filter(|(a, b)| b > a);
-        let spacing = u32::try_from(steps).unwrap_or(super::TERMINAL_SPACING_DEFAULT);
+        let spacing = u32::try_from(steps).unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT);
         if self.settings.terminal_spacing != Some(spacing) {
             self.settings.terminal_spacing = Some(spacing);
             self.save_settings();
@@ -751,15 +751,15 @@ impl ShellModel {
     /// or number of levels keeps the part while it is of that kind and has that many levels, else proposes its part
     /// again, which the line under Part says ([`ShellModel::terminal_part_note`]), so that Kind and Part never
     /// contradict each other. Another strip changes no other field: a part fits every strip.
-    pub(super) fn terminal_form_follow(&mut self, changed: &str) {
+    pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };
-        if !matches!(self.dialog, Some(super::Dialog::Form(_))) {
+        if !matches!(self.dialog, Some(crate::shell::Dialog::Form(_))) {
             return;
         }
         self.tools.terminal_part_note = None;
         // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
         if changed == "part"
-            && let Some(super::Dialog::Form(form)) = &mut self.dialog
+            && let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog
         {
             let part = (form.fields.iter())
                 .find(|f| f.name == "part")
@@ -772,7 +772,7 @@ impl ShellModel {
                 }
             }
         }
-        let Some(super::Dialog::Form(form)) = &self.dialog else {
+        let Some(crate::shell::Dialog::Form(form)) = &self.dialog else {
             return;
         };
         let value = |name: &str| {
@@ -829,7 +829,7 @@ impl ShellModel {
             }
             _ => return,
         };
-        if let Some(super::Dialog::Form(form)) = &mut self.dialog
+        if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog
             && let Some(f) = form.fields.iter_mut().find(|f| f.name == name)
         {
             if name == "part" {
@@ -848,7 +848,7 @@ impl ShellModel {
     /// The strip tag of a terminal placement after a new revision: read from the place catalogue (cached per
     /// revision, so a dispatch that changes nothing reads nothing), because a new strip prints its tag only once its
     /// first terminal numbers it.
-    pub(super) fn refresh_strip_tag(&mut self) {
+    pub(in crate::shell) fn refresh_strip_tag(&mut self) {
         // After an Undo or a Redo the designation is the catalogue's again (the lowest free).
         let reread = std::mem::take(&mut self.tools.reread_designation);
         let strip = self
@@ -895,7 +895,7 @@ impl ShellModel {
     /// the same point (it lands on the next free point the row's spacing right of a terminal of its strip). Undo and
     /// Redo take the row whole (`row_steps`), and Select takes over: one click places the count once (four clicks with
     /// How many 4 gave sixteen terminals).
-    pub(super) fn place_terminal_row(&mut self) {
+    pub(in crate::shell) fn place_terminal_row(&mut self) {
         let rest = |s: &mut Self| {
             s.with_tool(|t, _| {
                 t.as_any_mut()

@@ -31,8 +31,8 @@ use ew_units::Rect;
 use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
-use super::interruption::IpPoint;
 use super::navigation::bump;
+use super::schematic::interruption::IpPoint;
 use super::{Focus, Mode, Outcome, RecordedCommand, ShellModel, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
 use crate::key;

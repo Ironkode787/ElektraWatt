@@ -5,7 +5,7 @@
 
 use super::{Pick, embedding, text_with_key};
 use crate::key;
-use crate::shell::terminals::{
+use crate::shell::schematic::terminals::{
     TERMINAL_DESIGNATION, TERMINAL_ROW_MAX, TERMINAL_SPACING_MAX, terminal_designation,
 };
 use crate::shell::{Outcome, ShellModel, failed, string_param};

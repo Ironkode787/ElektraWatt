@@ -14,9 +14,9 @@ use ew_api::AnyCommand;
 use ew_api::output::{PageTables, Uuid};
 use serde_json::{Map, Value, json};
 
-use super::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::actions::ActionItem;
 use crate::key;
+use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 
 /// The action.
@@ -157,7 +157,7 @@ impl ShellModel {
 
     /// After a commit (`after_commit`): the supply marks the commit placed on the page shown (a representation of an
     /// external point it made or made external) whose potential has no type yet open the panel, in the window only.
-    pub(super) fn after_supply_marks(&mut self, before: &PageTables, now: &PageTables) {
+    pub(in crate::shell) fn after_supply_marks(&mut self, before: &PageTables, now: &PageTables) {
         if self.mode != Mode::Gui || self.dialog.is_some() {
             return;
         }

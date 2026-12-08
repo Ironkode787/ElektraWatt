@@ -33,13 +33,13 @@ use serde_json::{Map, Value};
 
 use ew_api::JoinWay;
 
-use super::{Outcome, ShellModel, failed};
 use crate::key;
+use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
 
 /// What `place.pick` arms for a join.
-pub(super) struct JoinPick {
+pub(in crate::shell) struct JoinPick {
     /// The device's ID text.
     pub device: String,
     /// Its tag as printed.
@@ -116,7 +116,7 @@ impl ShellModel {
 
     /// The device a join names: a device's UUID, or a reference (a bare tag such as `-101K1`,
     /// `tag:`, `id:`) that resolves to a device.
-    pub(super) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
+    pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
         let Some(project) = &self.project else {
             return Err(strings::text(key!("reason-no-project")).to_owned());
         };
@@ -125,7 +125,7 @@ impl ShellModel {
             Err(_) => project
                 .session
                 .resolve_reference(text.trim())
-                .map_err(|why| super::tools::rejected_words("", Some(&why)))?,
+                .map_err(|why| crate::shell::tools::rejected_words("", Some(&why)))?,
         };
         if project.session.device_tag(id).is_none() {
             return Err(strings::format(key!("error-join-not-device"), &[text]));
@@ -153,7 +153,7 @@ impl ShellModel {
     /// `place.pick device=<tag>`: the join target on the device for symbol row `i`. A device with no unplaced
     /// function of the symbol's FnDef takes it as a new auxiliary function: a contact, or a symbol of another kind that
     /// draws the device once more, which a terminal, a strip or a cable never takes.
-    pub(super) fn pick_join_device(
+    pub(in crate::shell) fn pick_join_device(
         &mut self,
         cat: &PlaceCatalogue,
         i: usize,
@@ -201,7 +201,7 @@ impl ShellModel {
     /// `place.pick function=<tag>[:<slot>]`: the unplaced function of the symbol's FnDef that the text names. The
     /// whole text is read as a device first (a terminal's tag holds a `:`), else the part after the last `:` is the
     /// slot (the function's CP designations joined by `-`, `13-14`).
-    pub(super) fn pick_function_tag(
+    pub(in crate::shell) fn pick_function_tag(
         &mut self,
         cat: &PlaceCatalogue,
         i: usize,
@@ -410,7 +410,7 @@ impl ShellModel {
 
     /// What device `device` is, beside its tag in a chooser's row: its main symbol's name in the window's language
     /// ("Switch, 3 poles, manual actuator"); empty for a device not drawn.
-    pub(super) fn device_row_what(&self, device: Uuid) -> String {
+    pub(in crate::shell) fn device_row_what(&self, device: Uuid) -> String {
         (self.project.as_ref())
             .and_then(|p| p.session.device_what(device))
             .map(|n| crate::shell::symbol_editor::name_words(&n))
@@ -460,7 +460,7 @@ impl ShellModel {
 
     /// `chooser.type {text}`: type-ahead on the rows' names (doc 16a §6.22).
     pub(crate) fn act_chooser_type(&mut self, p: &Map<String, Value>) -> Outcome {
-        let text = match super::string_param(p, "text") {
+        let text = match crate::shell::string_param(p, "text") {
             Ok(Some(t)) => t.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["text"]),
             Err(e) => return e,
@@ -600,7 +600,7 @@ impl ShellModel {
     /// that are still unplaced keep their order (a chosen slot stays first until it is filled); new ones follow. A
     /// join a part's placement made goes back to placing a new device of the part once the part's slots are filled:
     /// the part has no more of that function.
-    pub(super) fn refresh_join_target(&mut self) {
+    pub(in crate::shell) fn refresh_join_target(&mut self) {
         let Some((device, fndef, before)) = self.place_tool().and_then(|p| match p.target() {
             PlaceTarget::Join { device, slots, .. } => Some((device.clone(), p.shape().fndef, slots.clone())),
             _ => None,
@@ -642,7 +642,7 @@ impl ShellModel {
     /// Arms the active Place tool, just armed for a part's template entry `template` of part copy `part`, with the
     /// join of the device that has that entry unplaced ([`Self::template_slots`]); the part's placement stays its
     /// "New device" (J). Nothing changes when no device has it.
-    pub(super) fn join_template_slot(&mut self, part: Uuid, template: u16) {
+    pub(in crate::shell) fn join_template_slot(&mut self, part: Uuid, template: u16) {
         let Some((device, tag, function)) = self.template_slots().remove(&(part, template)) else {
             return;
         };

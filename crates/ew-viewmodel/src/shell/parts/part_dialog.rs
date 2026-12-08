@@ -867,7 +867,7 @@ impl ShellModel {
             })
             .filter(|r| !r.name.is_empty())
             .collect();
-        rows.sort_by(|a, b| crate::shell::interruption::natural_cmp(&a.name, &b.name));
+        rows.sort_by(|a, b| crate::shell::schematic::interruption::natural_cmp(&a.name, &b.name));
         if rows.is_empty() {
             return Outcome::refused(key!("reason-part-add-no-device"));
         }

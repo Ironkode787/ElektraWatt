@@ -10,10 +10,10 @@
 use ew_api::output::TableRep;
 use serde_json::{Map, Value, json};
 
-use super::canvas_actions::point_mm;
-use super::{Outcome, ShellModel};
 use crate::actions::ActionItem;
 use crate::key;
+use crate::shell::canvas_actions::point_mm;
+use crate::shell::{Outcome, ShellModel};
 use crate::strings;
 use crate::tools::black_box::{BoxCpAt, pin_target, reshape_command};
 use crate::tools::box_pin::PinNameTool;
@@ -95,7 +95,7 @@ impl ShellModel {
             .and_then(Value::as_u64)
             .and_then(|i| u16::try_from(i).ok())
         else {
-            return super::failed(key!("error-missing-param"), &["idx"]);
+            return crate::shell::failed(key!("error-missing-param"), &["idx"]);
         };
         let (rep, b) = match self.selected_box() {
             Ok(one) => one,
@@ -141,7 +141,7 @@ impl ShellModel {
 
     /// A double click on a pin of a selected box whose pins are its own: its name asked in place (rename); `false`
     /// when the double click is on no such pin.
-    pub(super) fn rename_pin_at_pointer(&mut self) -> bool {
+    pub(in crate::shell) fn rename_pin_at_pointer(&mut self) -> bool {
         let Some((rep, pin, name)) = self.pin_under_pointer() else {
             return false;
         };
@@ -153,7 +153,12 @@ impl ShellModel {
     /// The box entries of the canvas menu for the black box `rep`, opened at the sheet point `at`: on a pin of a box
     /// whose pins are its own Remove pin (greyed while a wire holds it), else Add pin aimed at the point; Add pin on a
     /// box of a part says it opens the device box.
-    pub(super) fn box_pin_entries(&self, rep: &TableRep, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
+    pub(in crate::shell) fn box_pin_entries(
+        &self,
+        rep: &TableRep,
+        at: Option<(i64, i64)>,
+        out: &mut Vec<ActionItem>,
+    ) {
         let Some(b) = &rep.black_box else { return };
         // A valve terminal's box has the pins of its positions.
         if b.valve_terminal {
@@ -201,7 +206,7 @@ impl ShellModel {
     /// The Wire tool's click on the edge of a box whose pins are its own where no pin is: the pin's name is asked
     /// in place; once it is named the wire ends at it, one undo step with the pin. The Wire tool waits meanwhile, its
     /// wire's ghost shown until the pin is named or the naming cancelled.
-    pub(super) fn pin_for_wire(&mut self, rep: ew_api::output::Uuid, pin: BoxCpAt) -> Outcome {
+    pub(in crate::shell) fn pin_for_wire(&mut self, rep: ew_api::output::Uuid, pin: BoxCpAt) -> Outcome {
         let tool = PinNameTool::add(ew_dl::EntityRef(rep), pin);
         let wire = std::mem::replace(&mut self.tools.tool, Box::new(tool));
         let ghost = self.tools.overlay.clone();
@@ -223,7 +228,7 @@ impl ShellModel {
     /// The end of every dispatch: a named pin (or a cancelled naming) returns to Select, or hands the waiting Wire tool
     /// back, which then ends its wire at the new pin; the pin and the wire are one undo step. After Tab, the next pin of
     /// the side is asked for.
-    pub(super) fn after_pin_named(&mut self) {
+    pub(in crate::shell) fn after_pin_named(&mut self) {
         fn pin_tool(s: &mut ShellModel) -> Option<&mut PinNameTool> {
             s.tools
                 .tool

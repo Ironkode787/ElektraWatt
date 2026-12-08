@@ -21,11 +21,11 @@ use ew_api::output::{SymbolShape, TableRep};
 use ew_api::symbols::schema::IpDirection;
 use serde_json::{Map, Value, json};
 
-use super::canvas_actions::point_mm;
-use super::selected::selected_ips;
-use super::{Outcome, ShellModel, failed, flag, string_param};
 use crate::canvas::{CanvasModel, CanvasPage};
 use crate::key;
+use crate::shell::canvas_actions::point_mm;
+use crate::shell::selected::selected_ips;
+use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
@@ -77,7 +77,7 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 type ArrangeKey = (Option<String>, String, String, (i64, i64));
 
 /// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
-pub(super) struct IpPoint<'a> {
+pub(in crate::shell) struct IpPoint<'a> {
     /// The point's name.
     pub name: &'a str,
     /// Its direction.
@@ -141,7 +141,7 @@ impl ShellModel {
     /// EW's interruption-point forms in the page's grid family: the source form, the target form when
     /// the catalogue holds it, and the library documents a command drawing either carries, each once. On a fluid page
     /// they are the fluid line's (`ew.iso.ip`, of `ew.fn.ip-fluid`), elsewhere the wire's (`ew.gen.ip`).
-    pub(super) fn ip_forms(&mut self) -> Result<IpForms, Outcome> {
+    pub(in crate::shell) fn ip_forms(&mut self) -> Result<IpForms, Outcome> {
         let family = if self.wire_kind() == Ok(Some("fluid")) {
             "ew.iso"
         } else {
@@ -212,7 +212,7 @@ impl ShellModel {
     }
 
     /// Gives the armed IP tool the project's source points again when the model changed since it read them.
-    pub(super) fn sync_ip_project(&mut self) {
+    pub(in crate::shell) fn sync_ip_project(&mut self) {
         let rev = self.revision();
         let stale = self.ip_tool().is_some_and(|t| t.project_rev() != rev);
         if stale {
@@ -408,7 +408,7 @@ impl ShellModel {
     /// one reference (at that location, when one is named) has it. `Err` carries the outcome: a
     /// text no reference has fails with a message that lists the labels the project has; a label two
     /// references share is refused with `reason-external-ambiguous`.
-    pub(super) fn resolve_external(&self, s: &str) -> Result<IpExternal, Outcome> {
+    pub(in crate::shell) fn resolve_external(&self, s: &str) -> Result<IpExternal, Outcome> {
         let s = s.strip_prefix("id:").unwrap_or(s).trim();
         let choices = self.external_choices();
         if let Some((id, label)) = choices.iter().find(|(id, _)| id.eq_ignore_ascii_case(s)) {
@@ -518,7 +518,7 @@ impl ShellModel {
     /// said how D would have made the opposite); `None` for an external connection point or an undirected one. With
     /// `cell` false it leaves out the point's cell, which the sentence before it says (a point dropped on a pin).
     #[inline(never)]
-    pub(super) fn ip_placed_text(&self, ip: &IpPoint<'_>, cell: bool) -> Option<String> {
+    pub(in crate::shell) fn ip_placed_text(&self, ip: &IpPoint<'_>, cell: bool) -> Option<String> {
         if ip.external {
             return None;
         }
@@ -574,7 +574,7 @@ impl ShellModel {
 
     /// After a commit of the IP tool: the host remembers its name and direction, and the ghost proposes the next name
     /// on the new revision.
-    pub(super) fn after_ip_commit(&mut self) {
+    pub(in crate::shell) fn after_ip_commit(&mut self) {
         if self.tools.tool.name() != "ip" {
             return;
         }
@@ -600,7 +600,7 @@ impl ShellModel {
     /// (the IP tool's rule, `drop_on_cp`): nothing is
     /// committed, the ghost stays where the click put it, the words stand in the HUD until the next canvas input and
     /// in a warning toast. `None` for every other event, tool or drop.
-    pub(super) fn ip_drop_refused(&mut self, ev: &CanvasEvent) -> Option<Outcome> {
+    pub(in crate::shell) fn ip_drop_refused(&mut self, ev: &CanvasEvent) -> Option<Outcome> {
         let at = match ev {
             CanvasEvent::Press {
                 at,
@@ -637,7 +637,7 @@ impl ShellModel {
     /// member: keep the overlay), the reason stands in words in the HUD until the next canvas input and in a warning
     /// toast, and the window shows no banner (a banner is for a state of the whole project, doc 16a §6.11). Every
     /// other outcome passes unchanged.
-    pub(super) fn ip_commit_refused(&mut self, out: Outcome) -> (Outcome, bool) {
+    pub(in crate::shell) fn ip_commit_refused(&mut self, out: Outcome) -> (Outcome, bool) {
         let Outcome::Failed { message } = &out else {
             return (out, false);
         };
@@ -847,7 +847,7 @@ impl ShellModel {
     /// armed at once (a row that is no black box is refused).
     pub(crate) fn act_tool_black_box(&mut self, p: &Map<String, Value>) -> Outcome {
         if !p.contains_key("symbol") && !p.contains_key("part") {
-            if self.mode == super::Mode::Gui && !self.stations_off_page(None).is_empty() {
+            if self.mode == crate::shell::Mode::Gui && !self.stations_off_page(None).is_empty() {
                 return self.ask_put_station(None);
             }
             return self.act_open_picker(PickerMode::BlackBox);
@@ -910,10 +910,10 @@ impl ShellModel {
                 ..reshape
             }) {
                 Ok(centred) => self.commit_from_host(&centred),
-                Err(e) => super::tools::command_failed(&e, &cmd.params),
+                Err(e) => crate::shell::tools::command_failed(&e, &cmd.params),
             },
             Ok(None) => self.commit_from_host(cmd.as_ref()),
-            Err(e) => super::tools::command_failed(&e, &cmd.params),
+            Err(e) => crate::shell::tools::command_failed(&e, &cmd.params),
         }
     }
 
@@ -922,7 +922,7 @@ impl ShellModel {
     /// handle on every segment and bend of the wire (where a drag edits its route); with terminals selected, the clamp
     /// letter at each of their ends; once that no longer holds, a grips overlay the host set is cleared (the end of
     /// every dispatch).
-    pub(super) fn sync_box_grips(&mut self) {
+    pub(in crate::shell) fn sync_box_grips(&mut self) {
         let idle = self.tools.tool.name() == "select" && self.tools.tool.state() == "idle";
         let pointer = self.canvas().and_then(CanvasModel::pointer);
         // The keyboard's handle belongs to the wire selected with Select at rest.

@@ -333,8 +333,8 @@ impl ShellModel {
         // New cable type…, the last entry of a Cable form's list of types, opens Parts on a new cable; Save comes
         // back with the new type chosen.
         if name == "part"
-            && value == super::cables::NEW_CABLE_TYPE
-            && matches!(&self.dialog, Some(Dialog::Form(f)) if super::cables::chooses_cable_type(f))
+            && value == super::schematic::cables::NEW_CABLE_TYPE
+            && matches!(&self.dialog, Some(Dialog::Form(f)) if super::schematic::cables::chooses_cable_type(f))
         {
             let _ = self.act_parts_new(&Map::from_iter([("start".to_owned(), Value::from("cable"))]));
             return;
@@ -342,9 +342,10 @@ impl ShellModel {
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the
         // line's bus; another cable chosen shows its tag.
         if let Some(Dialog::Form(f)) = &self.dialog
-            && f.action == super::cables::BUS_CABLE
+            && f.action == super::schematic::cables::BUS_CABLE
         {
-            if value == super::cables::NEW_BUS_PART && ["part", "plug_a", "plug_b"].contains(&name) {
+            if value == super::schematic::cables::NEW_BUS_PART && ["part", "plug_a", "plug_b"].contains(&name)
+            {
                 let lines = self.selected_bus_lines();
                 let bus = self
                     .project
@@ -406,7 +407,7 @@ impl ShellModel {
                 {
                     p.value = String::new();
                 }
-                super::cables::retype(self.project.as_ref().map(|p| &p.session), wires, form);
+                super::schematic::cables::retype(self.project.as_ref().map(|p| &p.session), wires, form);
             }
             if form.action == "layout.enclosure_new"
                 && let Some(code) = code
@@ -424,7 +425,7 @@ impl ShellModel {
                 f.options = options;
             }
             if name == "system" {
-                super::supply_place::own_names_field(form);
+                super::schematic::supply_place::own_names_field(form);
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
             if form.action == super::pages::page_copy::ACTION
