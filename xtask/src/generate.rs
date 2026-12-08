@@ -195,12 +195,15 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
     }
     let mut stages = Stages::read(root, all)?;
     let mut built = BTreeSet::new();
+    let mut skipped = 0;
     let mut ok = true;
 
     match hakari_version(root) {
         Some(tool) => {
             let stage = stages.hack_stage(HAKARI_CONFIG, tool)?;
-            ok &= staged(&mut stages, root, &stage, &mut built, || workspace_hack(root))?;
+            ok &= staged(&mut stages, root, &stage, (&mut built, &mut skipped), || {
+                workspace_hack(root)
+            })?;
         }
         None => println!(
             "==> gen: workspace-hack: skipped, cargo-hakari is not installed; ew-hack is left as it is"
@@ -247,7 +250,7 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
         }
     }
     for (stage, package) in &reference_stages {
-        ok &= staged(&mut stages, root, stage, &mut built, || {
+        ok &= staged(&mut stages, root, stage, (&mut built, &mut skipped), || {
             reference_group(root, package)
         })?;
     }
@@ -260,7 +263,7 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
         stages.wrote();
     }
     for (stage, b) in &blessed_stages {
-        ok &= staged(&mut stages, root, stage, &mut built, || {
+        ok &= staged(&mut stages, root, stage, (&mut built, &mut skipped), || {
             test_with(root, (b.var, "1".as_ref()), b.package, b.args)
         })?;
     }
@@ -273,19 +276,24 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
             changed.trim_end()
         );
     }
+    if skipped > 0 {
+        println!("gen: {skipped} stage(s) skipped as their last run left them; `gen --all` runs them all");
+    }
     Ok(ok)
 }
 
 /// Runs `body`, the work of `stage`, unless its inputs and outputs are as its last run left them; says which in one
-/// line, and writes the run down when it succeeded. `built` holds the stages whose tests are built already.
+/// line, and writes the run down when it succeeded. `built` holds the stages whose tests are built already; `skipped`
+/// counts the stages skipped, for the last line of `gen`.
 fn staged(
     stages: &mut Stages,
     root: &Path,
     stage: &Stage,
-    built: &mut BTreeSet<String>,
+    (built, skipped): (&mut BTreeSet<String>, &mut usize),
     body: impl FnOnce() -> Result<bool>,
 ) -> Result<bool> {
     let Some(why) = stages.why(stage) else {
+        *skipped += 1;
         println!(
             "==> gen: {}: skipped, its inputs and outputs are as its last run left them",
             stage.name
