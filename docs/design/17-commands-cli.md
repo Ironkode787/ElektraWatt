@@ -129,16 +129,30 @@ form the journal keeps), with the same refusal. The program builds a command as 
 commands of the one list but the `Internal` ones, their parameter types and the `Command` trait) and reads a kept one
 back with `AnyCommand::parse::<C>() -> Result<Option<C>, CmdError>`, which reads as the registry reads: another
 command is `Ok(None)`, and parameters of `C` that do not read are the registry's own refusal. An `AnyCommand` is the
-untyped command (scripts, command logs, plugins, MCP, and the commands the shell still writes by hand): the engine
+untyped command (scripts, command logs, plugins, MCP, and the commands whose members a person's text makes): the engine
 validates it when it admits it (`resolve`, once, with the size limits), and the type does not say whether that has
-happened. A command the engine kept (a preview's, a history step's) was read and its `parse` cannot refuse; one built
-by hand and not yet committed may hold a person's input the reader refuses, and the site that reads it back goes on to
-the commit, where the engine refuses in words. A site that rewrites a command it has read goes on with the command as it
-was built when `parse` refuses, and refuses with the error of `AnyCommand::of` (worded as every refused command is) only
-when the rewritten command cannot be written. A helper through which the shell or the session sends a command takes the command (the `DynCommand` the session's own door takes, which a struct and an `AnyCommand` both are), never a name and JSON, and a function that gives the parameters of a command gives its struct, or the type of the member it gives a value for. A command's canonical form is what its struct writes: a member
-the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
-its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
-records them as written until it builds the struct. Aliases resolve to one command: the
+happened. A command the engine kept (a preview's, a history step's) was read and its `parse` cannot refuse; one made of
+a person's text and not yet committed may hold input the reader refuses, and the site that reads it back goes on to
+the commit, where the engine refuses in words. So a command that is kept for later stays an `AnyCommand` with its
+`parse` error: a card or a pending edit may hold such a command, and a type of its own would save no error path. A site
+that rewrites a command it has read goes on with the command as it was built when `parse` refuses, and refuses with the
+error of `AnyCommand::of` (worded as every refused command is) only when the rewritten command cannot be written. A
+helper through which the shell or the session sends a command takes the command (the `DynCommand` the session's own door
+takes, which a struct and an `AnyCommand` both are), never a name and JSON, and a function that gives the parameters of a
+command gives its struct, or the type of the member it gives a value for.
+
+**Where a person's text is the members** (a form's field, a table cell, a script's argument, a cable's type) the
+command is made with `AnyCommand::named::<C>(members)`: named by its type, so that a reference search for `C` finds the
+site and a misspelt name does not compile, its members JSON that no site reads, so that the engine alone refuses them,
+on the route of the form that sent them, in its words and at the field. Every other site writes the struct and
+`AnyCommand::of`. The rule `command-names` of `cargo xtask rules` keeps a command's name from being written as text in
+`ew-api`, `bin/ew` and the view model: no `AnyCommand { … }` written by hand, no name as a literal beside JSON, no
+constant that holds one; the exceptions are the functions `ci/dep-rules.toml` lists (the command log's reader, the
+palette's `command.run`, the card of a row's edit, a check's fix, and the window's action table), each with its reason.
+
+A command's canonical form is what its struct writes: a member the struct skips at its default is left out, one it
+always writes is written, and a reader takes a missing member as its default. The journal and the history keep this
+form; a command made with `named` records its members as the form wrote them. Aliases resolve to one command: the
 placement command `device.place` (`PlaceSymbol` with a `PlaceTarget`) registers `symbol.place` as
 `CommandMeta.aliases`, and the journal always records `device.place`. Entity references in parameters are UUIDs; front-ends that
 accept tags (`.ewcmd`, CLI, MCP) resolve them first through `find` (§3.5).

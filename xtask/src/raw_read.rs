@@ -769,7 +769,7 @@ impl Parsed {
 }
 
 /// The tokens that are test code (`true`): see the module documentation.
-fn exempt_mask(p: &Parsed) -> Vec<bool> {
+pub(crate) fn exempt_mask(p: &Parsed) -> Vec<bool> {
     let n = p.toks.len();
     // A leading `#![cfg(test)]` makes the whole file test code.
     let mut i = 0;
@@ -1019,13 +1019,13 @@ fn is_feature_cfg(p: &Parsed, a: &Attr, feature: &str) -> bool {
 
 /// Files that are test code because a `#[cfg(test)] mod name;` declares them.
 #[derive(Debug, Default)]
-struct TestModules {
+pub(crate) struct TestModules {
     files: BTreeSet<String>,
     dirs: Vec<String>,
 }
 
 impl TestModules {
-    fn contains(&self, path: &str) -> bool {
+    pub(crate) fn contains(&self, path: &str) -> bool {
         self.files.contains(path) || self.dirs.iter().any(|d| path.starts_with(d.as_str()))
     }
 }
@@ -1038,7 +1038,7 @@ fn join(dir: &str, name: &str) -> String {
     }
 }
 
-fn test_modules(files: &[(String, String)]) -> TestModules {
+pub(crate) fn test_modules(files: &[(String, String)]) -> TestModules {
     let mut out = TestModules::default();
     for (path, text) in files {
         let p = Parsed::new(text);

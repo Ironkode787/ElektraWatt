@@ -19,6 +19,7 @@ mod book_po;
 mod ceiling;
 mod check;
 mod code_map;
+mod command_names;
 mod crate_map;
 mod deps;
 mod design_docs;
@@ -393,6 +394,16 @@ const RULES: &[(&str, &str, Rule)] = &[
         "raw-read",
         "a raw read of the model outside its readers, and a stale lint list",
         raw_read::violations,
+    ),
+    (
+        "command-names",
+        "a command made by hand or named as text where its struct is wanted (ci/dep-rules.toml)",
+        |_, ws| {
+            Ok(match &ws.policy.command_names {
+                Some(policy) => command_names::check(&ws.files, policy),
+                None => vec!["ci/dep-rules.toml has no [command_names] section".to_owned()],
+            })
+        },
     ),
     (
         "licences",

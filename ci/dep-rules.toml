@@ -264,3 +264,83 @@ reason = "Q::logo_asset, the one named exception: the format and size of a bare-
 path = "crates/ew-derive/src/q.rs"
 function = "typeface_bytes"
 reason = "Q::typeface_bytes, the font file of the project's typeface (doc 09 §4.8): recorded as a read of the project row and of the asset store (DepKey::Assets), as Q::logo_asset is; its file arrives with project.typeface.set, which changes that row"
+
+# The command-names rule of `cargo xtask rules` (architecture C3 step 6; the module doc of xtask/src/command_names.rs):
+# in the non-test source of `scope` a command is made from its struct (`AnyCommand::of(&C { … })`) or, for a person's
+# text as its members, named by its type (`AnyCommand::named::<C>(…)`); an `AnyCommand { … }` written by hand, a
+# command's name as a literal beside other values, and a constant that holds one are findings. The names are read
+# from the `NAME` constants and the aliases of `names_in`; the rule keeps no list. `ew-checks` is outside the scope:
+# it stands below the commands, so a fix of a check names its command as text (data kept and run later).
+[command_names]
+scope = ["crates/ew-api/src", "bin/ew/src", "crates/ew-viewmodel/src"]
+names_in = ["crates/ew-commands/src"]
+
+# The outer edge: the functions that make a command from text on purpose. An entry that finds nothing fails.
+
+[[command_names.edge]]
+path = "crates/ew-api/src/cmdlog.rs"
+reason = "the command log reader and its replay: a line's `cmd` and `params` are the file's text, read and refused by the engine"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell.rs"
+function = "act_command_run"
+reason = "the palette's and the scripts' `command.run`: the one place a command is named by the text of a step"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/properties/properties/commit.rs"
+function = "pending_edit"
+reason = "the card of a row's edit holds any command: the row's route names it as text (`EditRoute::Command`)"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/messages.rs"
+function = "fix_command"
+reason = "a check's fix names its command as text: `ew-checks` stands below the commands, a fix is data kept and run later"
+
+# The window's actions are named by an ID that is often a command's name, and take JSON parameters (the action table,
+# the offers' steps, a dialog's answers, the menu's aimed entries): the outer edge by another name, until the areas are
+# converted (C8).
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/actions/table/controls.rs"
+reason = "the action table: an action is named by its ID, often a command's name"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/actions/table/draw.rs"
+reason = "the action table: an action is named by its ID, often a command's name"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/actions/table/file.rs"
+reason = "the action table: an action is named by its ID, often a command's name"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/actions/table/window.rs"
+reason = "the action table: an action is named by its ID, often a command's name"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/command_bar.rs"
+reason = "the command bar names an action by its ID, often a command's name, with its parameters"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/dialogs.rs"
+reason = "a dialog's answers name an action by its ID, often a command's name, with its parameters"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/context_menu.rs"
+reason = "the menu's aimed entries name an action by its ID, often a command's name, with its parameters"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/cabinet/layout.rs"
+function = "say_stale_ways"
+reason = "an offer's step names an action by its ID, often a command's name, with its parameters"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/jobs.rs"
+function = "notify_unlisted"
+reason = "an offer's step names an action by its ID, often a command's name, with its parameters"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/pages/revision.rs"
+reason = "the revision dialogs' actions: named by an ID equal to their command's name, which the form tests read from the source"
+
+[[command_names.edge]]
+path = "crates/ew-viewmodel/src/shell/schematic/supply_in.rs"
+reason = "the supply form's action: named by an ID equal to its command's name, which the form tests read from the source"
