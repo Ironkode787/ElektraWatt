@@ -38,6 +38,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
 use crate::{count_key, key};
+use ew_api::commands::PurgeAssets;
 
 /// The words a boolean field of a renumber dialog offers.
 pub(super) const BOOL_CHOICES: &[&str] = &["false", "true"];
@@ -902,10 +903,7 @@ impl ShellModel {
         let Some(Dialog::ConfirmPurge { assets, .. }) = &self.dialog else {
             return Outcome::refused(key!("reason-no-purge-dialog"));
         };
-        let cmd = AnyCommand {
-            name: "project.assets.purge".to_owned(),
-            params: json!({ "assets": assets }),
-        };
+        let cmd = AnyCommand::named::<PurgeAssets>(json!({ "assets": assets }));
         let origin = self.origin();
         let calls = &self.calls;
         let Some(project) = &mut self.project else {

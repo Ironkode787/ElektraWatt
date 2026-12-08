@@ -143,10 +143,7 @@ impl ShellModel {
                 .filter_map(|t| t.of)
                 .filter_map(|d| self.project_session()?.device_tag(d.as_uuid()))
                 .collect();
-            let cmd = AnyCommand {
-                name: "edit.delete".into(),
-                params: json!({ "targets": list }),
-            };
+            let cmd = AnyCommand::named::<DeleteSelection>(json!({ "targets": list }));
             let out = self.commit_from_host(&cmd);
             if out == Outcome::Done {
                 self.tools.selection.clear();

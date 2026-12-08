@@ -24,6 +24,7 @@ use crate::key;
 use crate::properties::PartCard;
 use crate::shell::{Dialog, FormDialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
+use ew_api::commands::DeletePartCopy;
 
 /// The sentence that part names a part no one holds, by the fields' words (`missing` as
 /// `ew_api::Session::names_missing` gives them), with the way; `None` for none.
@@ -1940,10 +1941,9 @@ impl ShellModel {
         );
         match lives {
             Lives::OnlyHere => {
-                let cmd = ew_api::AnyCommand {
-                    name: "part.delete".into(),
-                    params: serde_json::json!({ "copy": copy.to_string() }),
-                };
+                let cmd = ew_api::AnyCommand::named::<DeletePartCopy>(
+                    serde_json::json!({ "copy": copy.to_string() }),
+                );
                 let out = self.run_commit(&cmd);
                 if out == Outcome::Done {
                     if let Some(place) = self.parts.as_deref_mut() {

@@ -6,6 +6,11 @@
 
 #[allow(clippy::wildcard_imports)]
 use super::*;
+use crate::commands::{
+    ApplyLayout, AttachChildren, BindChannel, Command as _, Connect, EditJunction, MarkSupplyIn, MoveReps,
+    RenumberPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes, SetCompany, SetFields,
+    SetProjectSettings, SetTypeface, TransformReps,
+};
 
 /// The kinds the catalogue covers: the implemented kinds that are not library documents, in kind-rank order.
 pub fn catalogue_kinds() -> impl Iterator<Item = Kind> {
@@ -389,48 +394,48 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     (
         "project",
         "settings.checks",
-        "project.checks.set",
+        SetCheckSchemes::NAME,
         Some(|| text!("where-edited-check-level")),
     ),
-    ("project", "[ew.company]", "project.company.set", WIZARD),
-    ("project", "settings.frames", "project.settings.set", WIZARD),
+    ("project", "[ew.company]", SetCompany::NAME, WIZARD),
+    ("project", "settings.frames", SetProjectSettings::NAME, WIZARD),
     // The font file comes in with its command, which checks it (doc 09 §4.8).
     (
         "project",
         "settings.typeface",
-        "project.typeface.set",
+        SetTypeface::NAME,
         Some(|| text!("where-edited-text-styles")),
     ),
-    ("project", "languages", "project.settings.set", WIZARD),
-    ("project", "settings.formatting", "project.settings.set", WIZARD),
-    ("project", "settings.drawing", "project.settings.set", CROSSINGS),
-    ("representation", "pos", "rep.move", CANVAS),
-    ("representation", "orient", "rep.transform", CANVAS),
-    ("representation", "page", "rep.move", CANVAS),
-    ("connection", "a", "connection.draw", CANVAS),
-    ("connection", "b", "connection.draw", CANVAS),
-    ("connection", "route", "connection.route", CANVAS),
+    ("project", "languages", SetProjectSettings::NAME, WIZARD),
+    ("project", "settings.formatting", SetProjectSettings::NAME, WIZARD),
+    ("project", "settings.drawing", SetProjectSettings::NAME, CROSSINGS),
+    ("representation", "pos", MoveReps::NAME, CANVAS),
+    ("representation", "orient", TransformReps::NAME, CANVAS),
+    ("representation", "page", MoveReps::NAME, CANVAS),
+    ("connection", "a", Connect::NAME, CANVAS),
+    ("connection", "b", Connect::NAME, CANVAS),
+    ("connection", "route", RouteConnection::NAME, CANVAS),
     // The program's mark on a route: Route sets it, the route editor clears it (docs/design/06a-drafting.md §2.4).
     (
         "connection",
         "computed",
-        "layout.apply",
+        ApplyLayout::NAME,
         Some(|| text!("where-edited-route")),
     ),
-    ("junction", "*", "junction.edit", CANVAS),
-    ("page", "folio", "page.renumber", RENUMBER),
-    ("device", "parent", "assembly.attach", RACK),
+    ("junction", "*", EditJunction::NAME, CANVAS),
+    ("page", "folio", RenumberPages::NAME, RENUMBER),
+    ("device", "parent", AttachChildren::NAME, RACK),
     // A channel is bound by dragging its row onto a pin (the PLC panel), which runs `plc.bind_channel`.
-    ("channel", "binding", "plc.bind_channel", BIND),
-    ("device", "position", "assembly.attach", RACK),
+    ("channel", "binding", BindChannel::NAME, BIND),
+    ("device", "position", AttachChildren::NAME, RACK),
     // No window sets an anchor policy yet: the reason says so, in words, and names the script command.
-    ("representation", "anchor", "rep.set_anchor_policy", ANCHOR),
+    ("representation", "anchor", SetAnchorPolicy::NAME, ANCHOR),
     // An external connection point's target is chosen when it is placed (the IP tool's external field); a placed
     // point is marked as where the supply comes in by `ip.supply_in`.
     (
         "function",
         "kind.ip.external",
-        "ip.supply_in",
+        MarkSupplyIn::NAME,
         Some(|| text!("where-edited-supply-in")),
     ),
 ];
@@ -581,106 +586,116 @@ const ELSEWHERE: &[(&str, &str, &str, Place)] = &[
     (
         "project",
         "parties",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-title-block")),
     ),
-    ("project", "user_props", "fields.set", OWN_FIELDS),
+    ("project", "user_props", SetFields::NAME, OWN_FIELDS),
     (
         "project",
         "settings.fluid",
-        "project.settings.set",
+        SetProjectSettings::NAME,
         SCRIPT_SETTINGS,
     ),
     (
         "project",
         "settings.text_styles",
-        "project.settings.set",
+        SetProjectSettings::NAME,
         Some(|| text!("where-edited-text-styles")),
     ),
-    ("project", "settings.xref_format", "project.settings.set", WIZARD),
+    (
+        "project",
+        "settings.xref_format",
+        SetProjectSettings::NAME,
+        WIZARD,
+    ),
     (
         "project",
         "settings.workshop.label_profile",
-        "project.settings.set",
+        SetProjectSettings::NAME,
         Some(|| text!("where-edited-label-file")),
     ),
     (
         "project",
         "supply.origin.source",
-        "ip.supply_in",
+        MarkSupplyIn::NAME,
         Some(|| text!("where-edited-supply-in")),
     ),
-    ("page", "user_props", "fields.set", OWN_FIELDS),
+    ("page", "user_props", SetFields::NAME, OWN_FIELDS),
     (
         "device",
         "tech_data",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-tech-data")),
     ),
-    ("device", "accessory_choices", "fields.set", SCRIPT_FIELDS),
-    ("device", "assembly.configs", "fields.set", SCRIPT_FIELDS),
-    ("device", "plc_station.config_project", "fields.set", NEW_STATION),
+    ("device", "accessory_choices", SetFields::NAME, SCRIPT_FIELDS),
+    ("device", "assembly.configs", SetFields::NAME, SCRIPT_FIELDS),
+    (
+        "device",
+        "plc_station.config_project",
+        SetFields::NAME,
+        NEW_STATION,
+    ),
     (
         "device",
         "strip.accessories",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-add-accessory")),
     ),
     (
         "device",
         "strip.groups",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-strip-editor")),
     ),
-    ("device", "terminal.levels", "fields.set", SCRIPT_FIELDS),
+    ("device", "terminal.levels", SetFields::NAME, SCRIPT_FIELDS),
     // A port's nets follow the bus lines drawn between the ports (normaliser 14b).
-    ("function", "bus_port.logical_net", "fields.set", CANVAS),
-    ("function", "bus_port.physical_net", "fields.set", CANVAS),
+    ("function", "bus_port.logical_net", SetFields::NAME, CANVAS),
+    ("function", "bus_port.physical_net", SetFields::NAME, CANVAS),
     (
         "function",
         "cp_overrides",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-cp-rows")),
     ),
     (
         "representation",
         "text_slots",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-text-slots")),
     ),
-    ("channel", "safety.pair", "fields.set", SCRIPT_FIELDS),
-    ("structure_box", "external", "fields.set", SCRIPT_FIELDS),
-    ("structure_box", "outline", "fields.set", CANVAS),
+    ("channel", "safety.pair", SetFields::NAME, SCRIPT_FIELDS),
+    ("structure_box", "external", SetFields::NAME, SCRIPT_FIELDS),
+    ("structure_box", "outline", SetFields::NAME, CANVAS),
     (
         "page_item",
         "kind.graphic.shape.polyline.points",
-        "fields.set",
+        SetFields::NAME,
         CANVAS,
     ),
     (
         "page_item",
         "kind.graphic.shape.polygon.points",
-        "fields.set",
+        SetFields::NAME,
         CANVAS,
     ),
     (
         "report_block",
         "columns",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-list-columns")),
     ),
     (
         "report_block",
         "added_rows",
-        "fields.set",
+        SetFields::NAME,
         Some(|| text!("where-edited-own-rows")),
     ),
-    ("report_block", "sort", "fields.set", SCRIPT_FIELDS),
-    ("report_block", "manual.include", "fields.set", SCRIPT_FIELDS),
-    ("report_block", "manual.exclude", "fields.set", SCRIPT_FIELDS),
-    ("revision", "page_notes", "fields.set", SCRIPT_FIELDS),
-    ("physical_net", "order_hint", "fields.set", SCRIPT_FIELDS),
-    ("structure_node", "aliases", "fields.set", SCRIPT_FIELDS),
+    ("report_block", "sort", SetFields::NAME, SCRIPT_FIELDS),
+    ("report_block", "manual.include", SetFields::NAME, SCRIPT_FIELDS),
+    ("report_block", "manual.exclude", SetFields::NAME, SCRIPT_FIELDS),
+    ("revision", "page_notes", SetFields::NAME, SCRIPT_FIELDS),
+    ("physical_net", "order_hint", SetFields::NAME, SCRIPT_FIELDS),
+    ("structure_node", "aliases", SetFields::NAME, SCRIPT_FIELDS),
 ];
 
 /// The fields of the project's own: their rows and New field of your own….
@@ -769,7 +784,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         let prefix = segments[..n].join(".");
         if settable.contains(&prefix.as_str()) {
             return through(
-                "fields.set",
+                SetFields::NAME,
                 None,
                 EditRoute::FieldsSet {
                     kind: kind.to_owned(),
@@ -784,7 +799,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         && SETTABLE_SETTINGS.iter().any(|s| s.name() == member)
     {
         return through(
-            "project.settings.set",
+            SetProjectSettings::NAME,
             None,
             EditRoute::SettingsMember {
                 member: member.to_owned(),
@@ -797,7 +812,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         && ew_commands::commands::SETTABLE_WORKSHOP.contains(&member)
     {
         return through(
-            "project.settings.set",
+            SetProjectSettings::NAME,
             None,
             EditRoute::SettingsMember {
                 member: format!("{}{member}", ew_commands::commands::WORKSHOP_PREFIX),
@@ -810,7 +825,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         && ew_commands::commands::SETTABLE_SUPPLY.contains(&member)
     {
         return through(
-            "project.settings.set",
+            SetProjectSettings::NAME,
             None,
             EditRoute::SupplyMember {
                 path: member.to_owned(),
@@ -821,7 +836,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
     // The company's notice and name, through its one command (the property sheet's company rows).
     if kind == "project" && matches!(path, "[ew.company].notice" | "party.panel_builder.name") {
         return through(
-            "project.company.set",
+            SetCompany::NAME,
             None,
             EditRoute::Command {
                 command: "project.company.set".to_owned(),

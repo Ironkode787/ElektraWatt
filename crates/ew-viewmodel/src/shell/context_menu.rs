@@ -31,6 +31,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 use crate::{count_key, key};
+use ew_api::commands::{Command as _, ConvertManualToAuto, FreezeAddresses, Readdress};
 
 /// How far beyond a symbol's body a cross-reference of its own prints (nm): a contact's reference to its coil and an
 /// interruption point's to its partner stand beside it.
@@ -1101,14 +1102,11 @@ impl ShellModel {
     /// (`plc.convert_manual_to_auto`) and, for a configuration project, Freeze addresses… (`plc.freeze`).
     fn addressing_entries(&self, scope: Value, out: &mut Vec<ActionItem>) {
         let mut commands = vec![
-            ("plc.readdress", key!("menu-plc-readdress")),
-            (
-                "plc.convert_manual_to_auto",
-                key!("menu-plc-convert-manual-to-auto"),
-            ),
+            (Readdress::NAME, key!("menu-plc-readdress")),
+            (ConvertManualToAuto::NAME, key!("menu-plc-convert-manual-to-auto")),
         ];
         if scope.get("config_project").is_some() {
-            commands.push(("plc.freeze", key!("menu-plc-freeze")));
+            commands.push((FreezeAddresses::NAME, key!("menu-plc-freeze")));
         }
         for (name, words) in commands {
             let label = strings::text(words).to_owned();

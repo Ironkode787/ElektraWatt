@@ -254,7 +254,10 @@ impl ShellModel {
         let Some(project) = &self.project else {
             return false;
         };
-        match project.session.stored_field("function", function, "cp_overrides") {
+        match project
+            .session
+            .stored_field("function", function, "cp_overrides")
+        {
             Some(Value::Array(overrides)) => overrides.iter().any(|o| {
                 o.get("idx").and_then(Value::as_u64) == Some(u64::from(idx))
                     && o.get("unused") == Some(&Value::Bool(true))
@@ -329,15 +332,12 @@ impl ShellModel {
         } else {
             Value::Array(overrides)
         };
-        let cmd = AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": "function",
-                "targets": [function],
-                "path": "cp_overrides",
-                "value": value,
-            }),
-        };
+        let cmd = AnyCommand::named::<SetFields>(json!({
+            "kind": "function",
+            "targets": [function],
+            "path": "cp_overrides",
+            "value": value,
+        }));
         self.commit_from_host(&cmd)
     }
 
@@ -595,10 +595,7 @@ impl ShellModel {
             path: "tag.frozen".to_owned(),
             leaf: None,
             base,
-            command: AnyCommand {
-                name: SetManyFields::NAME.to_owned(),
-                params: json!({ "edits": edits }),
-            },
+            command: AnyCommand::named::<SetManyFields>(json!({ "edits": edits })),
             typed: String::new(),
             label: crate::properties::row_label(section, row),
         };

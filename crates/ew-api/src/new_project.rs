@@ -537,11 +537,26 @@ fn omit(scratch: &mut Session, omit_pages: bool, omit_devices: bool) -> Result<(
         };
         if omit_devices {
             add(KindName::Device, q.devices().ids().map(|i| i.as_uuid()).collect());
-            add(KindName::Function, q.functions().ids().map(|i| i.as_uuid()).collect());
-            add(KindName::Representation, q.reps().ids().map(|i| i.as_uuid()).collect());
-            add(KindName::Connection, q.connections().ids().map(|i| i.as_uuid()).collect());
-            add(KindName::Junction, q.junctions().ids().map(|i| i.as_uuid()).collect());
-            add(KindName::Conductor, q.conductors().ids().map(|i| i.as_uuid()).collect());
+            add(
+                KindName::Function,
+                q.functions().ids().map(|i| i.as_uuid()).collect(),
+            );
+            add(
+                KindName::Representation,
+                q.reps().ids().map(|i| i.as_uuid()).collect(),
+            );
+            add(
+                KindName::Connection,
+                q.connections().ids().map(|i| i.as_uuid()).collect(),
+            );
+            add(
+                KindName::Junction,
+                q.junctions().ids().map(|i| i.as_uuid()).collect(),
+            );
+            add(
+                KindName::Conductor,
+                q.conductors().ids().map(|i| i.as_uuid()).collect(),
+            );
             add(KindName::Bond, q.bonds().ids().map(|i| i.as_uuid()).collect());
         }
         if omit_pages {

@@ -9,9 +9,10 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField, text_param};
-use ew_api::AnyCommand;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
+use ew_api::AnyCommand;
+use ew_api::commands::SetManyFields;
 use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
 use serde_json::{Map, Value, json};
 
@@ -464,10 +465,7 @@ impl ShellModel {
                 edits.push(edit(&format!("structure.{aspect}"), value));
             }
         }
-        let cmd = ew_api::AnyCommand {
-            name: "fields.set_many".to_owned(),
-            params: json!({ "edits": edits }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
         let out = self.run_commit(&cmd);
         self.form_done(SECTION_EDIT, out)
     }

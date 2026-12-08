@@ -19,6 +19,10 @@ use crate::shell::creation::SIGNS;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
+use ew_api::commands::DeleteStructureNode;
+use ew_api::commands::MergeStructureNodes;
+use ew_api::commands::MoveStructureNode;
+use ew_api::commands::SetFields;
 
 const MERGE_ACTION: &str = "structure.merge";
 const DELETE_ACTION: &str = "structure.delete";
@@ -288,15 +292,12 @@ impl ShellModel {
         };
 
         // A page stores only what differs from its section: normaliser `page_slots` drops the rest (doc 03 §5).
-        self.commit_from_host(&AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": target_kind,
-                "targets": resolved_targets,
-                "path": format!("structure.{aspect}"),
-                "value": value,
-            }),
-        })
+        self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
+            "kind": target_kind,
+            "targets": resolved_targets,
+            "path": format!("structure.{aspect}"),
+            "value": value,
+        })))
     }
 
     /// `structure.move_node {node, parent?, order?}`: re-parents and/or reorders a structure node.
@@ -323,10 +324,7 @@ impl ShellModel {
         if let Some(order) = order {
             params.insert("order".into(), Value::from(order));
         }
-        self.commit_from_host(&AnyCommand {
-            name: "structure.move_node".into(),
-            params: Value::Object(params),
-        })
+        self.commit_from_host(&AnyCommand::named::<MoveStructureNode>(Value::Object(params)))
     }
 
     /// `structure.merge {from, into?}`: merges one structure node into another of the same aspect, opening a target
@@ -394,13 +392,10 @@ impl ShellModel {
             Ok(id) => id,
             Err(message) => return self.form_failed(MERGE_ACTION, message),
         };
-        let out = self.commit_from_host(&AnyCommand {
-            name: "structure.merge_nodes".into(),
-            params: json!({
-                "from": from_id,
-                "into": into_id,
-            }),
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<MergeStructureNodes>(json!({
+            "from": from_id,
+            "into": into_id,
+        })));
         if out == Outcome::Done
             && let Some(project) = &self.project
         {
@@ -612,13 +607,10 @@ impl ShellModel {
             }
             _ => return failed(key!("error-bad-param"), &["resolution"]),
         };
-        let out = self.commit_from_host(&AnyCommand {
-            name: "structure.delete_node".into(),
-            params: json!({
-                "node": node_id,
-                "mode": mode_json,
-            }),
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<DeleteStructureNode>(json!({
+            "node": node_id,
+            "mode": mode_json,
+        })));
         self.form_done(DELETE_ACTION, out)
     }
 

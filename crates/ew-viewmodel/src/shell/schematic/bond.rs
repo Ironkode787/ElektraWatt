@@ -30,6 +30,7 @@ use crate::shell::{Outcome, PaletteState, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
+use ew_api::commands::DefinePotential;
 
 /// The bond kinds `bond.create` takes, in the order the Bond submenu lists them; the first is the default.
 pub const BOND_KINDS: [&str; 4] = ["pelv_0v_pe", "fe_pe", "equipotential", "shield"];
@@ -258,10 +259,7 @@ impl ShellModel {
                 params["env"] = json!({ "ac_dc": ac_dc });
             }
         }
-        let cmd = AnyCommand {
-            name: "potential.define".into(),
-            params,
-        };
+        let cmd = AnyCommand::named::<DefinePotential>(params);
         self.commit_from_host(&cmd)
     }
 

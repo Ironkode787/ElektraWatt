@@ -934,10 +934,7 @@ impl ShellModel {
                 params["rep_type"] = serde_json::json!(t);
             }
             let rev = self.revision();
-            let cmd = AnyCommand {
-                name: "box.black".into(),
-                params,
-            };
+            let cmd = AnyCommand::named::<PlaceBlackBox>(params);
             let why = match self.run_commit(&cmd) {
                 Outcome::Done if self.revision() != rev => None,
                 Outcome::Done => Some(strings::text(key!("reason-card-box-changed-nothing")).to_owned()),

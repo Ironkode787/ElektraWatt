@@ -554,7 +554,11 @@ impl Session {
                     .map(Id::from_uuid)
                     .collect();
                 let along = Some(Nm(v));
-                let (x, y) = if name == "centre_x" { (along, None) } else { (None, along) };
+                let (x, y) = if name == "centre_x" {
+                    (along, None)
+                } else {
+                    (None, along)
+                };
                 typed(&CentreThings { things, x, y })
             }
             // A wire's length typed in Properties (doc 13 §3.3), from any connection of the wire: where the Connections

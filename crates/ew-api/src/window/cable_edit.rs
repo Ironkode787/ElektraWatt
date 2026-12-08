@@ -11,9 +11,9 @@ use ew_ids::Id;
 use ew_schema::{Conductor, ConnectionKind, Extra, PartRef, PartUse};
 use ew_units::Dec3;
 
+use crate::Session;
 use crate::commands::{ConductorSpec, CreateCable, KindName, SetFields, SetManyFields};
 use crate::output::Uuid;
-use crate::Session;
 
 impl Session {
     /// The one command that swaps the cores `a` and `b` (`cable.swap_cores`): one `fields.set_many` setting the

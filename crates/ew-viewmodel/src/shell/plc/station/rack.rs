@@ -29,9 +29,9 @@ use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
 use crate::key;
 use crate::shell::move_page::PageMove;
-use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
+use ew_api::AnyCommand;
 
 impl ShellModel {
     /// `plc.attach_cards {station, card?}`: the cards that wait for a station (with `card`, that one of
@@ -107,10 +107,9 @@ impl ShellModel {
             .map(|((card, _), position)| json!({"device": card.to_string(), "position": position}))
             .collect();
         let tags: Vec<String> = cards.into_iter().map(|(_, t)| t).collect();
-        let cmd = ew_api::AnyCommand {
-            name: "assembly.attach".into(),
-            params: json!({"parent": station.to_string(), "children": children}),
-        };
+        let cmd = ew_api::AnyCommand::named::<AttachChildren>(
+            json!({"parent": station.to_string(), "children": children}),
+        );
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.last_station = Some(station);
@@ -1329,10 +1328,9 @@ impl ShellModel {
             }
             Err(_) => return refuse(self, strings::format(key!("rack-rename-plc-bad"), &[&name])),
         };
-        let cmd = ew_api::AnyCommand {
-            name: "fields.set".into(),
-            params: json!({"kind": "plc_config_project", "targets": [plc.to_string()], "path": "name", "value": value}),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetFields>(
+            json!({"kind": "plc_config_project", "targets": [plc.to_string()], "path": "name", "value": value}),
+        );
         match self.commit_from_host(&cmd) {
             Outcome::Done => {
                 open(self, None);
@@ -1497,10 +1495,9 @@ impl ShellModel {
         } else {
             leaf
         };
-        let cmd = ew_api::AnyCommand {
-            name: "fields.set".into(),
-            params: json!({"kind": target.0, "targets": [target.1.to_string()], "path": column, "value": value}),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetFields>(
+            json!({"kind": target.0, "targets": [target.1.to_string()], "path": column, "value": value}),
+        );
         match self.commit_from_host(&cmd) {
             Outcome::Done => Ok(()),
             Outcome::Failed { message } => Err(message),
@@ -1527,10 +1524,7 @@ impl ShellModel {
         if let Some(c) = config {
             params["config_project"] = json!(c.to_string());
         }
-        let out = self.run_commit(&ew_api::AnyCommand {
-            name: "plc.add_station".into(),
-            params,
-        });
+        let out = self.run_commit(&ew_api::AnyCommand::named::<AddStation>(params));
         if out != Outcome::Done {
             return out;
         }

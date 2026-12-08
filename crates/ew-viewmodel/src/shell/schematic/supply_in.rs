@@ -13,7 +13,8 @@
 //! menu, which takes the mark off.
 
 use ew_api::AnyCommand;
-use ew_api::output::Uuid;
+use ew_api::commands::MarkSupplyIn;
+use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
 use crate::actions::ActionItem;
@@ -143,12 +144,12 @@ impl ShellModel {
         let remove = flag(p, "remove");
         // Group these supply points, or take them out of their group.
         if let Some(join) = p.get("group").and_then(Value::as_bool) {
-            let cmd = AnyCommand {
-                name: SUPPLY_IN.into(),
-                params: json!({
-                    "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
-                    "group": join,
-                }),
+            let cmd = MarkSupplyIn {
+                points: points.iter().copied().map(Id::from_uuid).collect(),
+                location: None,
+                device: None,
+                remove: false,
+                group: Some(join),
             };
             return self.commit_from_host(&cmd);
         }
@@ -198,10 +199,8 @@ impl ShellModel {
             params["location"] = Value::from(location.flatten());
             params["device"] = Value::from(device.flatten());
         }
-        let cmd = AnyCommand {
-            name: SUPPLY_IN.into(),
-            params,
-        };
+        // The place and the device are what the form's fields hold: the engine reads and refuses them.
+        let cmd = AnyCommand::named::<MarkSupplyIn>(params);
         let out = self.commit_from_host(&cmd);
         self.form_done(SUPPLY_IN, out)
     }

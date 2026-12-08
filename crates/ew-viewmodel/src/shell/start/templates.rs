@@ -34,6 +34,7 @@ use crate::shell::{
 };
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::SetCheckSchemes;
 
 /// The check levels a person chooses (the wizard's step and Check level…), from the least strict: only levels that
 /// check differently. `drafting`, the message panel's scheme, switches nothing off and so checks as `full` does; a
@@ -954,10 +955,7 @@ impl ShellModel {
         if let Some(active) = active {
             params["active_scheme"] = Value::String(active);
         }
-        let cmd = AnyCommand {
-            name: "project.checks.set".to_owned(),
-            params,
-        };
+        let cmd = AnyCommand::named::<SetCheckSchemes>(params);
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.notify_toned(

@@ -16,6 +16,12 @@ use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, string_param};
 use crate::strings::{self, Key};
+use ew_api::commands::Command as _;
+use ew_api::commands::CreateRevision;
+use ew_api::commands::SetCompany;
+use ew_api::commands::SetFields;
+use ew_api::commands::SetManyFields;
+use ew_api::commands::SetRevisionAuthor;
 
 /// The form's action.
 const TITLE_BLOCK: &str = "page.title_block";
@@ -311,10 +317,9 @@ impl ShellModel {
             .unwrap_or_default();
         let id = record.id.as_uuid().to_string();
         name_party(&mut parties, role, text.trim().to_owned());
-        let cmd = AnyCommand {
-            name: "fields.set".to_owned(),
-            params: json!({"kind": "project", "targets": [id], "path": "parties", "value": parties}),
-        };
+        let cmd = AnyCommand::named::<SetFields>(
+            json!({"kind": "project", "targets": [id], "path": "parties", "value": parties}),
+        );
         let out = self.run_commit(&cmd);
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
@@ -338,7 +343,7 @@ impl ShellModel {
         let origin = self.origin();
         self.project
             .as_ref()
-            .is_some_and(|p| p.session.may_run("revision.set_author", &origin))
+            .is_some_and(|p| p.session.may_run(SetRevisionAuthor::NAME, &origin))
     }
 
     /// The form's fields for the focused page: the editable paths its title block prints, in its order, with their text;
@@ -688,10 +693,7 @@ impl ShellModel {
         }
         let mut committed = false;
         if !edits.is_empty() {
-            let cmd = AnyCommand {
-                name: "fields.set_many".to_owned(),
-                params: json!({ "edits": edits }),
-            };
+            let cmd = AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
             match self.run_commit(&cmd) {
                 Outcome::Done => committed = true,
                 Outcome::Failed { message } => return self.form_failed(TITLE_BLOCK, message),
@@ -701,22 +703,15 @@ impl ShellModel {
         let mut steps = Vec::new();
         if let Some(notice) = new_notice {
             let notice_val = self.merge_project_notice_value(&notice);
-            steps.push(AnyCommand {
-                name: "project.company.set".to_owned(),
-                params: json!({ "notice": notice_val }),
-            });
+            steps.push(AnyCommand::named::<SetCompany>(json!({ "notice": notice_val })));
         }
         if let Some(label) = new_revision {
-            steps.push(AnyCommand {
-                name: "revision.create".to_owned(),
-                params: json!({ "label": label }),
-            });
+            steps.push(AnyCommand::named::<CreateRevision>(json!({ "label": label })));
         }
         if let Some(rev) = new_author {
-            steps.push(AnyCommand {
-                name: "revision.set_author".to_owned(),
-                params: json!({ "revision": rev.to_string(), "role": AUTHOR_ROLE }),
-            });
+            steps.push(AnyCommand::named::<SetRevisionAuthor>(
+                json!({ "revision": rev.to_string(), "role": AUTHOR_ROLE }),
+            ));
         }
         for cmd in steps {
             match self.run_commit(&cmd) {

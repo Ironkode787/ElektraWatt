@@ -12,9 +12,9 @@ use ew_api::output::SurfaceOffer;
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
+use ew_api::AnyCommand;
 
 /// The face of the chooser's choice.
 const FACE: &str = "surface";

@@ -34,6 +34,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::PlaceItem;
 use serde_json::{Value, json};
 
 use super::{
@@ -246,13 +247,10 @@ impl GraphicTool {
 
     /// The `item.place` of `shape` (the `ShapeParam` object).
     fn command(&self, cx: &ToolCx<'_>, shape: Value) -> Box<AnyCommand> {
-        Box::new(AnyCommand {
-            name: "item.place".into(),
-            params: json!({
-                "page": cx.page.tables.page.to_string(),
-                "kind": {"graphic": {"shape": shape}},
-            }),
-        })
+        Box::new(AnyCommand::named::<PlaceItem>(json!({
+            "page": cx.page.tables.page.to_string(),
+            "kind": {"graphic": {"shape": shape}},
+        })))
     }
 
     /// The command a click at the current point would commit now.

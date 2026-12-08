@@ -22,6 +22,8 @@ use crate::properties::{
 use crate::shell::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
+use ew_api::commands::EditForm;
+use ew_api::commands::MakeFormOwn;
 
 /// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
 /// `crate::properties::plan::FRAME`, are the sections).
@@ -237,10 +239,7 @@ impl ShellModel {
             params[k] = v;
         }
         let first = !facts.block_forks.is_empty();
-        let out = self.run_commit(&AnyCommand {
-            name: "form.edit".to_owned(),
-            params,
-        });
+        let out = self.run_commit(&AnyCommand::named::<EditForm>(params));
         if matches!(out, Outcome::Done) && first {
             self.notify(strings::text(key!("toast-frame-forked")).to_owned(), true);
         }
@@ -1397,10 +1396,7 @@ impl ShellModel {
             };
             let mut all = vec![item];
             all.extend(facts.frame_forks.iter().copied());
-            AnyCommand {
-                name: "form.make_own".to_owned(),
-                params: json!({"frame": facts.frame.to_string(), "forks": forks(&all)}),
-            }
+            AnyCommand::named::<MakeFormOwn>(json!({"frame": facts.frame.to_string(), "forks": forks(&all)}))
         } else {
             let Some(shared) = facts.shared_block.filter(|b| Some(*b) != facts.block) else {
                 return Outcome::Done;
@@ -1411,10 +1407,7 @@ impl ShellModel {
             if !facts.frame_forks.is_empty() {
                 params["forks"] = json!(forks(&facts.frame_forks));
             }
-            AnyCommand {
-                name: "form.edit".to_owned(),
-                params,
-            }
+            AnyCommand::named::<EditForm>(params)
         };
         let out = self.run_commit(&cmd);
         self.props.key = None;
@@ -1430,10 +1423,9 @@ impl ShellModel {
         let Some(page) = facts.page else {
             return Outcome::refused(key!("reason-no-page"));
         };
-        let out = self.run_commit(&AnyCommand {
-            name: "form.make_own".to_owned(),
-            params: json!({"page": page.to_string(), "forks": [facts.own_frame_item.to_string()]}),
-        });
+        let out = self.run_commit(&AnyCommand::named::<MakeFormOwn>(
+            json!({"page": page.to_string(), "forks": [facts.own_frame_item.to_string()]}),
+        ));
         self.props.key = None;
         out
     }

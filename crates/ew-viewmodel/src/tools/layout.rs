@@ -1037,13 +1037,9 @@ fn resolve_at(
             params["carrier"] = json!({ "carrier": c.id.to_string() });
             params["pose"] = json!({ "t": [clamp64(tx), 0, 0], "q": quarter_quat(turn) });
             params["mode"] = json!(mode_word(mode));
-            let name = match g.source {
-                Source::Device(..) => "layout.place",
-                Source::Placement(_) => "layout.move",
-            };
-            let command = Some(AnyCommand {
-                name: name.into(),
-                params,
+            let command = Some(match g.source {
+                Source::Device(..) => AnyCommand::named::<PlaceDevice>(params),
+                Source::Placement(_) => AnyCommand::named::<MovePlacement>(params),
             });
             let (s_left, moved, neighbours, brackets_box) = match &result {
                 Ok(res) => {
@@ -1228,9 +1224,9 @@ fn resolve_at(
                 "q": quarter_quat(turn),
             });
             params["mode"] = json!("free");
-            let name = match g.source {
-                Source::Device(..) => "layout.place",
-                Source::Placement(_) => "layout.move",
+            let command = match g.source {
+                Source::Device(..) => AnyCommand::named::<PlaceDevice>(params),
+                Source::Placement(_) => AnyCommand::named::<MovePlacement>(params),
             };
             Some(Resolved {
                 drop: Drop::Plate { at: anchor, turn },
@@ -1239,10 +1235,7 @@ fn resolve_at(
                 neighbours: Vec::new(),
                 brackets: Vec::new(),
                 refused: local_text.is_some(),
-                command: local_text.is_none().then(|| AnyCommand {
-                    name: name.into(),
-                    params,
-                }),
+                command: local_text.is_none().then_some(command),
                 local_text,
                 sheet: SheetGeom::default(),
                 drawn_shift: (u_min - min0.0, v_min - min0.1),

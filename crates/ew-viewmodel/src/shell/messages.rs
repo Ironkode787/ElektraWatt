@@ -29,6 +29,8 @@ use crate::properties::{Card, CardOrigin, PendingEdit};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
+use ew_api::commands::UnwaiveFinding;
+use ew_api::commands::WaiveFinding;
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
@@ -781,10 +783,7 @@ impl ShellModel {
         if !subject.is_empty() {
             params["subject"] = Value::String(subject);
         }
-        let cmd = AnyCommand {
-            name: "check.waive".to_owned(),
-            params,
-        };
+        let cmd = AnyCommand::named::<WaiveFinding>(params);
         let out = self.run_commit(&cmd);
         match out {
             Outcome::Done => {
@@ -817,10 +816,7 @@ impl ShellModel {
         else {
             return Outcome::refused(key!("reason-not-waived"));
         };
-        let cmd = AnyCommand {
-            name: "check.unwaive".to_owned(),
-            params: serde_json::json!({ "waiver": waiver }),
-        };
+        let cmd = AnyCommand::named::<UnwaiveFinding>(serde_json::json!({ "waiver": waiver }));
         self.run_commit(&cmd)
     }
 
@@ -895,15 +891,7 @@ impl ShellModel {
         let rule = finding.rule.to_owned();
         let targets = finding.targets.len();
         let params = fix_params(&project.session, &fix);
-        // A quick fix names its command as text (`ew-checks` stands below the commands).
-        self.preview_fix(
-            &AnyCommand {
-                name: fix.command,
-                params,
-            },
-            rule,
-            targets,
-        )
+        self.preview_fix(&fix_command(&fix, params), rule, targets)
     }
 
     /// The finding of fingerprint `fp` in the run the Messages pane lists (the migration report's, or the online
@@ -1044,10 +1032,7 @@ impl ShellModel {
         let mut n = 0usize;
         for f in &found {
             let Some(fix) = &f.fix else { continue };
-            let cmd = AnyCommand {
-                name: fix.command.clone(),
-                params: fix_params(&project.session, fix),
-            };
+            let cmd = fix_command(fix, fix_params(&project.session, fix));
             if project.session.preview_with(&cmd, submit.clone()).is_ok() {
                 n += 1;
                 // A fix that is itself several (a valve's open ports plugged) joins as its parts.
@@ -1291,14 +1276,20 @@ pub(crate) fn check_tone(c: MessageCounts) -> NoteTone {
     }
 }
 
+/// The command a quick fix names, with `params`: the one place a fix becomes a command. A fix names its command as
+/// text, with its parameters as data kept and run later (`ew-checks` stands below the commands).
+fn fix_command(fix: &ew_api::checks::QuickFix, params: Value) -> AnyCommand {
+    AnyCommand {
+        name: fix.command.clone(),
+        params,
+    }
+}
+
 /// A quick fix's parameters with the library documents its command draws with: EW-CORE-047's Draw its valves in
 /// the terminal takes the symbols of the terminal's valves and its supply
 /// ([`super::fluid::draw_valves_params`]); any other fix's are the rule's.
 fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Value {
-    let command = AnyCommand {
-        name: fix.command.clone(),
-        params: fix.params.clone(),
-    };
+    let command = fix_command(fix, fix.params.clone());
     match command.parse::<DrawValves>() {
         Ok(Some(draw)) => serde_json::json!(super::fluid::fluid::draw_valves_params(
             session,

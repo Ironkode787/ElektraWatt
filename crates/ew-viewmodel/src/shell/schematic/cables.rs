@@ -33,6 +33,8 @@ use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, fai
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, SelectionChange, selection_kinds};
+use ew_api::commands::DeleteCable;
+use ew_api::commands::SetFields;
 
 /// The action of New cable….
 const NEW: &str = "cable.new";
@@ -566,12 +568,9 @@ impl ShellModel {
             })
         });
         if let (Some(c), Some(value)) = (made, length) {
-            let set = ew_api::AnyCommand {
-                name: "fields.set".into(),
-                params: serde_json::json!({
-                    "kind": "device", "targets": [c.to_string()], "path": "cable.length", "value": value,
-                }),
-            };
+            let set = ew_api::AnyCommand::named::<SetFields>(serde_json::json!({
+                "kind": "device", "targets": [c.to_string()], "path": "cable.length", "value": value,
+            }));
             match self.commit_from_host(&set) {
                 Outcome::Done => {}
                 Outcome::Failed { message } => return self.form_failed(FROM_WIRES, message),
@@ -1134,10 +1133,7 @@ impl ShellModel {
             .find(|c| c.0 == cable)
             .map(|c| c.1)
             .unwrap_or_else(|| cable.to_string());
-        let cmd = ew_api::AnyCommand {
-            name: "cable.delete".into(),
-            params: serde_json::json!({ "cable": cable.to_string() }),
-        };
+        let cmd = ew_api::AnyCommand::named::<DeleteCable>(serde_json::json!({ "cable": cable.to_string() }));
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-cable-deleted"), &[&label]), true);

@@ -651,10 +651,7 @@ impl PlaceTool {
         if !self.copies.is_empty() {
             params["copies"] = Value::Array(self.copies.clone());
         }
-        Some(Box::new(AnyCommand {
-            name: "device.place".into(),
-            params,
-        }))
+        Some(Box::new(AnyCommand::named::<PlaceSymbol>(params)))
     }
 
     /// The label text: the variant letter, the target and the predicted tag.

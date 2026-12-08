@@ -37,6 +37,8 @@ use crate::tools::{
     CanvasEvent, IpDir, IpExternal, IpMemory, IpTool, PickerMode, ProjectIps, ToolKey, ToolOutput, WireTool,
     black_box,
 };
+use ew_api::commands::ArrangeIps;
+use ew_api::commands::ContinueIp;
 
 /// EW's interruption-point forms: the source form, the target form, and the documents to embed.
 type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
@@ -760,14 +762,11 @@ impl ShellModel {
                 (x, grid.coord(grid.index(original.1)))
             }
         };
-        let cmd = ew_api::AnyCommand {
-            name: "ip.continue".into(),
-            params: json!({
-                "ip": function.to_string(),
-                "page": target.tables.page.to_string(),
-                "pos": [pos.0, pos.1],
-            }),
-        };
+        let cmd = ew_api::AnyCommand::named::<ContinueIp>(json!({
+            "ip": function.to_string(),
+            "page": target.tables.page.to_string(),
+            "pos": [pos.0, pos.1],
+        }));
         self.commit_from_host(&cmd)
     }
 
@@ -831,10 +830,7 @@ impl ShellModel {
         if flag(p, "chain_order") {
             params["set_sort"] = Value::Bool(true);
         }
-        let cmd = ew_api::AnyCommand {
-            name: "ip.arrange".into(),
-            params,
-        };
+        let cmd = ew_api::AnyCommand::named::<ArrangeIps>(params);
         self.commit_from_host(&cmd)
     }
 

@@ -34,6 +34,7 @@ use super::{
 };
 use crate::key;
 use crate::strings;
+use ew_api::commands::AddCarrier;
 
 /// The duct size the tool options start with: 40 × 60 mm.
 pub const DEFAULT_DUCT_SIZE: (i128, i128) = (40_000_000, 60_000_000);
@@ -322,10 +323,7 @@ impl DuctDrawTool {
                 params["copies"] = Value::Array(part.copies.clone());
             }
         }
-        ToolOutput::Commit(Box::new(AnyCommand {
-            name: "layout.carrier.add".into(),
-            params,
-        }))
+        ToolOutput::Commit(Box::new(AnyCommand::named::<AddCarrier>(params)))
     }
 
     /// Finishes the active centreline: `layout.carrier.add` of a duct; refused with fewer than two vertices.

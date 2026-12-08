@@ -17,10 +17,10 @@ use serde_json::{Map, Value, json};
 
 use super::editing::Pick;
 use crate::key;
-use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
+use ew_api::AnyCommand;
 
 /// The names of a terminal's designation in `place.pick` and `picker.choose`: `terminal_designation`, and
 /// `designation`, its old name (the old name invited a device tag).

@@ -15,6 +15,7 @@ use crate::key;
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
+use ew_api::commands::ExchangeSymbol;
 use ew_api::geometry::orient_point;
 use ew_api::output::{SymbolShape, exchange_map};
 use ew_dl::EntityRef;
@@ -132,10 +133,7 @@ impl ExchangeTool {
         if !self.copies.is_empty() {
             params["copies"] = Value::Array(self.copies.clone());
         }
-        Box::new(AnyCommand {
-            name: "rep.exchange_symbol".into(),
-            params,
-        })
+        Box::new(AnyCommand::named::<ExchangeSymbol>(params))
     }
 }
 

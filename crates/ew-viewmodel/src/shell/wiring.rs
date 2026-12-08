@@ -25,6 +25,9 @@ use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireTool, selection_kinds};
+use ew_api::commands::BindChannel;
+use ew_api::commands::EditJunction;
+use ew_api::commands::SetProjectSettings;
 
 /// The routes of a Route card's `layout.apply`, by connection, as points in page nm (the card's ghost).
 fn route_ghost(plan: &ApplyLayout) -> Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)> {
@@ -339,10 +342,7 @@ impl ShellModel {
         let Some(editor) = self.tools.junction_editor.clone() else {
             return Outcome::refused(key!("reason-no-junction-editor"));
         };
-        let cmd = ew_api::AnyCommand {
-            name: "junction.edit".into(),
-            params: editor.edit(members),
-        };
+        let cmd = ew_api::AnyCommand::named::<EditJunction>(editor.edit(members));
         let out = self.run_commit(&cmd);
         self.sync_views();
         match self.read_junction_editor(editor.junction, row) {
@@ -443,10 +443,9 @@ impl ShellModel {
             !self.crossings_hops()
         };
         let crossings = if on { json!("hops") } else { Value::Null };
-        let cmd = ew_api::AnyCommand {
-            name: "project.settings.set".into(),
-            params: json!({ "member": "drawing", "value": { "crossings": crossings } }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
+            json!({ "member": "drawing", "value": { "crossings": crossings } }),
+        );
         self.run_commit(&cmd)
     }
 
@@ -460,10 +459,9 @@ impl ShellModel {
         } else {
             !self.wire_numbers_on()
         };
-        let cmd = ew_api::AnyCommand {
-            name: "project.settings.set".into(),
-            params: json!({ "member": "drawing", "value": { "wire_numbers": if on { json!(true) } else { Value::Null } } }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
+            json!({ "member": "drawing", "value": { "wire_numbers": if on { json!(true) } else { Value::Null } } }),
+        );
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             let said = if on {
@@ -486,13 +484,10 @@ impl ShellModel {
         } else {
             !self.wire_numbering_per_potential()
         };
-        let cmd = ew_api::AnyCommand {
-            name: "project.settings.set".into(),
-            params: json!({
-                "member": "drawing",
-                "value": { "wire_numbering": if on { json!("per_potential") } else { Value::Null } },
-            }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(json!({
+            "member": "drawing",
+            "value": { "wire_numbering": if on { json!("per_potential") } else { Value::Null } },
+        }));
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             let said = if on {
@@ -592,13 +587,10 @@ impl ShellModel {
         } else {
             !self.plc_addresses_at_terminals_on()
         };
-        let cmd = ew_api::AnyCommand {
-            name: "project.settings.set".into(),
-            params: json!({
-                "member": "drawing",
-                "value": { "plc_address_at_terminals": if on { json!(true) } else { Value::Null } },
-            }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(json!({
+            "member": "drawing",
+            "value": { "plc_address_at_terminals": if on { json!(true) } else { Value::Null } },
+        }));
         self.run_commit(&cmd)
     }
 
@@ -761,10 +753,7 @@ impl ShellModel {
         if let Some((_, _, _, _, position)) = &attach {
             params["attach_at"] = json!(position);
         }
-        let cmd = ew_api::AnyCommand {
-            name: "plc.bind_channel".into(),
-            params,
-        };
+        let cmd = ew_api::AnyCommand::named::<BindChannel>(params);
         let out = self.run_commit(&cmd);
         if out != Outcome::Done {
             return out;

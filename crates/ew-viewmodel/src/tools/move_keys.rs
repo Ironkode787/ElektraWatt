@@ -404,8 +404,5 @@ pub fn move_command(tables: &PageTables, moved: &[EntityRef], steps: (i64, i64))
     if !items.is_empty() {
         params["items"] = json!(items);
     }
-    Box::new(AnyCommand {
-        name: "rep.move".into(),
-        params,
-    })
+    Box::new(AnyCommand::named::<MoveReps>(params))
 }

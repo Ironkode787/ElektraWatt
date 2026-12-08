@@ -39,6 +39,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::PlaceMarker;
 use ew_api::output::PageTables;
 use ew_dl::EntityRef;
 use ew_units::arith::div_round_ties_away;
@@ -345,10 +346,7 @@ impl MarkerTool {
                 params.insert("colours".into(), json!(all));
             }
         }
-        Box::new(AnyCommand {
-            name: "marker.place".into(),
-            params: Value::Object(params),
-        })
+        Box::new(AnyCommand::named::<PlaceMarker>(Value::Object(params)))
     }
 
     /// A move to `at` (sheet nm): the exact page point, never snapped.

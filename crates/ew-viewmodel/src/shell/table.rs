@@ -40,6 +40,7 @@ use crate::properties::{Card, CardOrigin, Decision, PendingEdit, policy};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
+use ew_api::commands::DeleteSelection;
 use ew_api::output::FieldType;
 
 /// A navigator's table as a gesture reads it.
@@ -666,10 +667,8 @@ impl ShellModel {
         reason: Key<'static>,
     ) {
         // A card without a command (nothing applies) keeps the empty one.
-        let (command, targets) = compiled.map_or_else(
-            || (AnyCommand::default(), 0),
-            |c| (c.command.clone(), c.targets),
-        );
+        let (command, targets) =
+            compiled.map_or_else(|| (AnyCommand::default(), 0), |c| (c.command.clone(), c.targets));
         let kind = gesture
             .cells
             .iter()
@@ -1598,10 +1597,7 @@ impl ShellModel {
                     .map(|w| serde_json::json!({"kind": "connection", "id": w.0.to_string()})),
             )
             .collect();
-        let cmd = AnyCommand {
-            name: "edit.delete".into(),
-            params: serde_json::json!({ "targets": targets }),
-        };
+        let cmd = AnyCommand::named::<DeleteSelection>(serde_json::json!({ "targets": targets }));
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done && !wires.is_empty() {
             self.tools.result_note = Some(crate::tools::ResultNote::Deleted {

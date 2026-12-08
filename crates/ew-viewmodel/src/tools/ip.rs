@@ -936,7 +936,7 @@ impl IpTool {
         let page = cx.page.tables.page.to_string();
         let (shape, _, orient) = self.drawn(direction);
         let (symbol, orient) = (shape.copy.to_string(), ORIENT_NAMES[usize::from(orient % 8)]);
-        let (cmd_name, mut params) = match self.drop_on(cx, pos) {
+        let (joined, mut params) = match self.drop_on(cx, pos) {
             DropOn::Refused(_) => return None,
             DropOn::Pin(pin) => {
                 let (pos, route) = self.stand_off(cx, pos, &pin);
@@ -955,7 +955,7 @@ impl IpTool {
                     ip["external"] = Value::from(e.id.clone());
                 }
                 (
-                    "connection.draw_to_ip",
+                    true,
                     json!({
                         "a": {"cp": {"function": pin.function.to_string(), "idx": pin.idx}},
                         "page": page,
@@ -979,15 +979,16 @@ impl IpTool {
                 if let Some(e) = &self.external {
                     params["external"] = Value::from(e.id.clone());
                 }
-                ("ip.place", params)
+                (false, params)
             }
         };
         if !self.copies.is_empty() {
             params["copies"] = Value::Array(self.copies.clone());
         }
-        let cmd = Box::new(AnyCommand {
-            name: cmd_name.into(),
-            params,
+        let cmd = Box::new(if joined {
+            AnyCommand::named::<DrawToIp>(params)
+        } else {
+            AnyCommand::named::<PlaceIp>(params)
         });
         Some((cmd, name, direction))
     }

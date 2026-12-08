@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::key;
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::tools::supply_place::{SupplyPlan, SupplyTool};
+use ew_api::commands::{DrawToIp, MarkSupplyIn, PlaceIp};
 
 /// The action.
 const SUPPLY_PLACE: &str = "supply.place";
@@ -182,9 +183,9 @@ impl ShellModel {
                 "direction": "target",
             });
             // A mark on a pin joins it, as the IP tool's point does: a wire of length zero in the same step.
-            let (command, mut params) = match pin {
+            let (joined, mut params) = match pin {
                 Some(pin) => (
-                    "connection.draw_to_ip",
+                    true,
                     json!({
                         "a": {"cp": {"function": pin.function.to_string(), "idx": pin.idx}},
                         "page": page,
@@ -195,17 +196,19 @@ impl ShellModel {
                 None => {
                     let mut params = ip;
                     params["page"] = Value::from(page.clone());
-                    ("ip.place", params)
+                    (false, params)
                 }
             };
             if first && !plan.copies.is_empty() {
                 params["copies"] = Value::Array(plan.copies.clone());
             }
             let rev = self.revision();
-            let out = self.commit_from_host(&AnyCommand {
-                name: command.into(),
-                params,
-            });
+            let command = if joined {
+                AnyCommand::named::<DrawToIp>(params)
+            } else {
+                AnyCommand::named::<PlaceIp>(params)
+            };
+            let out = self.commit_from_host(&command);
             if out != Outcome::Done {
                 return out;
             }
@@ -225,14 +228,11 @@ impl ShellModel {
             points.extend(point);
         }
         let rev = self.revision();
-        let out = self.commit_from_host(&AnyCommand {
-            name: "ip.supply_in".into(),
-            params: json!({
-                "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
-                "location": plan.location,
-                "device": plan.device,
-            }),
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<MarkSupplyIn>(json!({
+            "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
+            "location": plan.location,
+            "device": plan.device,
+        })));
         if out == Outcome::Done && self.revision() != rev {
             self.fold_step();
         }

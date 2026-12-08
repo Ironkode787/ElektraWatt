@@ -13,6 +13,8 @@ use crate::tools::{
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
     ToolKey, ToolOutput, entity_kind, selection_kinds, transform,
 };
+use ew_api::commands::PlaceBusSymbols;
+use ew_api::commands::SwapTerminalSides;
 use ew_api::output::{PlacedBy, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
@@ -75,10 +77,7 @@ impl ShellModel {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        let out = self.run_commit(&ew_api::AnyCommand {
-            name: "bus.place_symbols".into(),
-            params,
-        });
+        let out = self.run_commit(&ew_api::AnyCommand::named::<PlaceBusSymbols>(params));
         if out != Outcome::Done {
             return out;
         }
@@ -994,10 +993,9 @@ impl ShellModel {
     /// turned. A refusal changes nothing and says nothing: the wire stands where it was drawn.
     fn swap_folded(&mut self, terminals: &[Uuid]) -> bool {
         let rev = self.revision();
-        let cmd = ew_api::AnyCommand {
-            name: "terminal.swap_sides".into(),
-            params: json!({ "terminals": terminals.iter().map(ToString::to_string).collect::<Vec<_>>() }),
-        };
+        let cmd = ew_api::AnyCommand::named::<SwapTerminalSides>(
+            json!({ "terminals": terminals.iter().map(ToString::to_string).collect::<Vec<_>>() }),
+        );
         let turned = self.run_commit(&cmd) == Outcome::Done && self.revision() != rev;
         if turned && let Some(p) = &mut self.project {
             p.session.fold_last_step();

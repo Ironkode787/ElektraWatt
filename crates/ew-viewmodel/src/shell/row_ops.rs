@@ -37,6 +37,7 @@ use crate::key;
 use crate::navigators::table::row_targets;
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::SetFields;
 
 /// A tree row whose label is being renamed.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -253,15 +254,12 @@ impl ShellModel {
             return self.form_failed(ACTION, strings::format(key!("error-no-location"), &[&given]));
         };
         let targets: Vec<String> = devices.iter().map(ToString::to_string).collect();
-        let out = self.commit_from_host(&AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": "device",
-                "targets": targets,
-                "path": "structure.location",
-                "value": location.to_string(),
-            }),
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
+            "kind": "device",
+            "targets": targets,
+            "path": "structure.location",
+            "value": location.to_string(),
+        })));
         if out == Outcome::Done {
             if self.in_form_of(ACTION) {
                 self.dialog = None;
@@ -510,10 +508,9 @@ impl ShellModel {
             }
         };
         let targets: Vec<String> = targets.iter().map(ToString::to_string).collect();
-        let cmd = AnyCommand {
-            name: "fields.set".into(),
-            params: json!({"kind": route_kind, "targets": targets, "path": path, "value": value}),
-        };
+        let cmd = AnyCommand::named::<SetFields>(
+            json!({"kind": route_kind, "targets": targets, "path": path, "value": value}),
+        );
         let outcome = self.commit_from_host(&cmd);
         if matches!(outcome, Outcome::Done) {
             self.rename = None;

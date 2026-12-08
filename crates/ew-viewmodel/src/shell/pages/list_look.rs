@@ -33,6 +33,8 @@ use crate::shell::{
     string_param,
 };
 use crate::strings::{self, Key};
+use ew_api::commands::SetFields;
+use ew_api::commands::SetManyFields;
 
 /// List columns…'s action.
 const COLUMNS: &str = "report_block.columns";
@@ -176,10 +178,7 @@ impl ShellModel {
     /// `edits` in one `fields.set_many`, then `toast`; a failure stays in the form of `action`.
     fn commit_look(&mut self, action: &str, edits: Vec<Value>, toast: String) -> Outcome {
         if !edits.is_empty() {
-            let cmd = AnyCommand {
-                name: "fields.set_many".to_owned(),
-                params: json!({ "edits": edits }),
-            };
+            let cmd = AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
             match self.run_commit(&cmd) {
                 Outcome::Done => self.notify(toast, true),
                 Outcome::Failed { message } => return self.form_failed(action, message),
@@ -701,10 +700,9 @@ impl ShellModel {
             return None;
         }
         let targets: Vec<String> = self.list_blocks().iter().map(|(b, _)| b.to_string()).collect();
-        let cmd = AnyCommand {
-            name: "fields.set".to_owned(),
-            params: json!({"kind": "report_block", "targets": targets, "path": "form", "value": value}),
-        };
+        let cmd = AnyCommand::named::<SetFields>(
+            json!({"kind": "report_block", "targets": targets, "path": "form", "value": value}),
+        );
         let out = self.run_commit(&cmd);
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),

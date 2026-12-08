@@ -30,6 +30,7 @@ use super::{
 };
 use crate::key;
 use crate::strings;
+use ew_api::commands::PasteFragment;
 
 /// The paste tool.
 pub struct PasteTool {
@@ -287,10 +288,7 @@ impl PasteTool {
         if !self.adapt.is_empty() {
             params["adapt"] = json!(self.adapt.iter().map(ToString::to_string).collect::<Vec<_>>());
         }
-        Some(Box::new(AnyCommand {
-            name: "edit.paste".into(),
-            params,
-        }))
+        Some(Box::new(AnyCommand::named::<PasteFragment>(params)))
     }
 }
 

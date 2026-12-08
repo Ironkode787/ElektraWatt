@@ -25,6 +25,8 @@ use crate::tools::{
     StructureBoxTool, TextEditTool, TextTool, selection_kinds, tool_named,
 };
 use crate::{count_key, key};
+use ew_api::commands::PlaceItem;
+use ew_api::commands::SetProjectSettings;
 
 /// The text popup of the window: the title's label key and the field's initial text.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -509,10 +511,9 @@ impl ShellModel {
         } else {
             json!(mode)
         };
-        let cmd = AnyCommand {
-            name: "project.settings.set".into(),
-            params: json!({ "member": "drawing", "value": { "marker_mode": value } }),
-        };
+        let cmd = AnyCommand::named::<SetProjectSettings>(
+            json!({ "member": "drawing", "value": { "marker_mode": value } }),
+        );
         let outcome = self.run_commit(&cmd);
         if matches!(outcome, Outcome::Done) {
             self.notify_marker_count(true);
@@ -599,15 +600,12 @@ impl ShellModel {
         align: &str,
         anchor: &str,
     ) -> Outcome {
-        self.commit_from_host(&AnyCommand {
-            name: "item.place".into(),
-            params: json!({
-                "page": page.to_string(),
-                "kind": {"free_text": {
-                    "bind": bind, "of": rep.to_string(), "at": at, "align": align, "anchor": anchor,
-                }},
-            }),
-        })
+        self.commit_from_host(&AnyCommand::named::<PlaceItem>(json!({
+            "page": page.to_string(),
+            "kind": {"free_text": {
+                "bind": bind, "of": rep.to_string(), "at": at, "align": align, "anchor": anchor,
+            }},
+        })))
     }
 
     /// The toast of a marker-mode switch, how many wires carry a marker now (`0 wires carry an annotation`), so a

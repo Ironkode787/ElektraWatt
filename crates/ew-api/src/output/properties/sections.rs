@@ -885,7 +885,11 @@ pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<cr
         _ => return None,
     };
     let text = Some(typed_mltext(existing.as_ref(), source, text));
-    let (name, notice) = if member == "name" { (text, None) } else { (None, text) };
+    let (name, notice) = if member == "name" {
+        (text, None)
+    } else {
+        (None, text)
+    };
     Some(crate::commands::SetCompany {
         name,
         notice,

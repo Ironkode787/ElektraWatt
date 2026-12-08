@@ -20,6 +20,7 @@ use crate::shell::{
     string_param,
 };
 use crate::strings;
+use ew_api::commands::SetProjectSettings;
 
 /// Which labels the files hold.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -530,10 +531,9 @@ impl ShellModel {
             Ok(v) => v,
             Err(_) => return failed(key!("error-bad-param"), &["delimiter"]),
         };
-        let cmd = ew_api::AnyCommand {
-            name: "project.settings.set".to_owned(),
-            params: json!({"member": "workshop.label_profile", "value": value}),
-        };
+        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
+            json!({"member": "workshop.label_profile", "value": value}),
+        );
         let out = match self.run_commit(&cmd) {
             Outcome::Done => {
                 self.notify(strings::text(key!("toast-label-columns")).to_owned(), true);

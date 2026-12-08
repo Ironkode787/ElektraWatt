@@ -30,6 +30,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::CreateStructureBox;
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -188,10 +189,7 @@ impl StructureBoxTool {
         if let Some((id, _)) = &self.external {
             params.insert("external".into(), Value::from(id.clone()));
         }
-        Box::new(AnyCommand {
-            name: "box.structure".into(),
-            params: Value::Object(params),
-        })
+        Box::new(AnyCommand::named::<CreateStructureBox>(Value::Object(params)))
     }
 
     /// A move to `at`: fine-snapped with the pointer's Alt (typing ignores moves).

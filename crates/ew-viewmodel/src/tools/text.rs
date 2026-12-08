@@ -28,6 +28,8 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::PlaceItem;
+use ew_api::commands::SetFields;
 use serde_json::json;
 
 use super::{
@@ -127,13 +129,10 @@ impl TextTool {
         if on_baseline {
             free["anchor"] = json!("baseline");
         }
-        Box::new(AnyCommand {
-            name: "item.place".into(),
-            params: json!({
-                "page": cx.page.tables.page.to_string(),
-                "kind": {"free_text": free},
-            }),
-        })
+        Box::new(AnyCommand::named::<PlaceItem>(json!({
+            "page": cx.page.tables.page.to_string(),
+            "kind": {"free_text": free},
+        })))
     }
 
     /// A move: fine-snap the point and refresh the marker (typing ignores moves).
@@ -317,15 +316,12 @@ impl TextEditTool {
         if self.text == self.original || self.text.trim().is_empty() {
             return None;
         }
-        Some(Box::new(AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": "page_item",
-                "targets": [self.item.as_str()],
-                "path": "kind.free_text.text",
-                "value": self.text.as_str(),
-            }),
-        }))
+        Some(Box::new(AnyCommand::named::<SetFields>(json!({
+            "kind": "page_item",
+            "targets": [self.item.as_str()],
+            "path": "kind.free_text.text",
+            "value": self.text.as_str(),
+        }))))
     }
 
     /// Enter or `tool.finish`.

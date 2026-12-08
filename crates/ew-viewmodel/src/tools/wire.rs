@@ -67,6 +67,7 @@ use crate::key;
 use crate::pointer::CP_SNAP_PT;
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::DrawToIp;
 
 /// What the Wire tool snaps to.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -1239,10 +1240,7 @@ impl WireTool {
         let (a, b) = (start.endpoint()?, end.endpoint()?);
         let pieces = pass_through(cx, start, end, route);
         if pieces.is_empty() {
-            return Some(Box::new(AnyCommand {
-                name: "connection.draw".into(),
-                params: draw(a, b, route),
-            }));
+            return Some(Box::new(AnyCommand::named::<Connect>(draw(a, b, route))));
         }
         let connections: Vec<Value> = pieces
             .iter()
@@ -1252,10 +1250,9 @@ impl WireTool {
                 draw(from, to, &p.route)
             })
             .collect();
-        Some(Box::new(AnyCommand {
-            name: "connection.draw_many".into(),
-            params: json!({ "connections": connections }),
-        }))
+        Some(Box::new(AnyCommand::named::<ConnectMany>(
+            json!({ "connections": connections }),
+        )))
     }
 
     /// The target under `at` moved to: re-route while routing.
@@ -1511,10 +1508,7 @@ impl WireTool {
         }
         self.state = State::Armed { target: None };
         self.cache = None;
-        let cmd = Box::new(AnyCommand {
-            name: "connection.draw_to_ip".into(),
-            params,
-        });
+        let cmd = Box::new(AnyCommand::named::<DrawToIp>(params));
         Ok((ToolOutput::Commit(cmd), name, direction))
     }
 

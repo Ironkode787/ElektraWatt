@@ -35,6 +35,11 @@ use crate::{count_key, key};
 
 // Setting the panel up from the window
 mod setup;
+use ew_api::commands::CreateReportBlock;
+use ew_api::commands::DeleteSelection;
+use ew_api::commands::ResetRepTexts;
+use ew_api::commands::SetFields;
+use ew_api::commands::SetRepText;
 use setup::in_words;
 pub(in crate::shell) use setup::new_location_field;
 
@@ -911,13 +916,8 @@ impl ShellModel {
             let last = self.record.steps.pop();
             let earlier = self.record.steps.pop();
             self.record.steps.extend(last.map(|mut l| {
-                let shift_of = |params: &Value| {
-                    let command = AnyCommand {
-                        name: ShiftThings::NAME.to_owned(),
-                        params: params.clone(),
-                    };
-                    command.parse::<ShiftThings>()
-                };
+                let shift_of =
+                    |params: &Value| AnyCommand::named::<ShiftThings>(params.clone()).parse::<ShiftThings>();
                 if l.cmd == ShiftThings::NAME
                     && let Some(e) = earlier.filter(|e| e.cmd == l.cmd)
                     && let (Ok(Some(was)), Ok(Some(now))) = (shift_of(&e.params), shift_of(&l.params))
@@ -1158,10 +1158,9 @@ impl ShellModel {
         let Some(slot) = p.get("slot").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["slot"]);
         };
-        self.commit_from_host(&AnyCommand {
-            name: "rep.text_set".into(),
-            params: json!({"rep": rep.to_string(), "slot": slot, "visible": false}),
-        })
+        self.commit_from_host(&AnyCommand::named::<SetRepText>(
+            json!({"rep": rep.to_string(), "slot": slot, "visible": false}),
+        ))
     }
 
     /// `rep.reset_texts` (Put the text back in the canvas context menu over a text or a symbol): `rep.texts_reset` of the
@@ -1172,10 +1171,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-texts-not-moved"));
         }
         let reps: Vec<String> = reps.iter().map(ToString::to_string).collect();
-        self.commit_from_host(&AnyCommand {
-            name: "rep.texts_reset".into(),
-            params: json!({ "reps": reps }),
-        })
+        self.commit_from_host(&AnyCommand::named::<ResetRepTexts>(json!({ "reps": reps })))
     }
 
     /// The selected symbols of a drawn page, in selection order; none on a panel layout.
@@ -1220,10 +1216,9 @@ impl ShellModel {
                 names.push(name);
             }
         }
-        let out = self.commit_from_host(&AnyCommand {
-            name: "fields.set".into(),
-            params: json!({"kind": "representation", "targets": targets, "path": "locked", "value": keep}),
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<SetFields>(
+            json!({"kind": "representation", "targets": targets, "path": "locked", "value": keep}),
+        ));
         if out == Outcome::Done {
             let (count, names) = (names.len(), names.join(", "));
             let text = if keep {
@@ -1349,10 +1344,7 @@ impl ShellModel {
             let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
             params["form_copies"] = Value::Array(crate::wizard::shipped_forms_lacking(session, &keys));
         }
-        let out = self.commit_from_host(&AnyCommand {
-            name: "report_block.create".into(),
-            params,
-        });
+        let out = self.commit_from_host(&AnyCommand::named::<CreateReportBlock>(params));
         // A legend beside devices that show their tags offers their numbers.
         if out == Outcome::Done && !self.panel_view_shows_numbers() {
             let numbers = self.session_offer(
@@ -1387,10 +1379,7 @@ impl ShellModel {
         if let Some(copies) = copies {
             params["form_copies"] = copies;
         }
-        self.commit_from_host(&AnyCommand {
-            name: "report_block.create".into(),
-            params,
-        })
+        self.commit_from_host(&AnyCommand::named::<CreateReportBlock>(params))
     }
 
     /// The printed folio of the first legend page of the panel page `page`'s layout; empty without one.
@@ -1455,10 +1444,9 @@ impl ShellModel {
         if out != Outcome::Done {
             return out;
         }
-        let gone = self.commit_from_host(&AnyCommand {
-            name: "edit.delete".into(),
-            params: json!({ "targets": [{"kind": "report_block", "id": block.to_string()}] }),
-        });
+        let gone = self.commit_from_host(&AnyCommand::named::<DeleteSelection>(
+            json!({ "targets": [{"kind": "report_block", "id": block.to_string()}] }),
+        ));
         if gone != Outcome::Done {
             let _ = self.act_undo();
             return gone;

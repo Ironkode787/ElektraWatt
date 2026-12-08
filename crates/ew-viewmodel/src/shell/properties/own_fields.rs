@@ -13,6 +13,9 @@ use crate::key;
 use crate::properties::{EditRoute, FieldType, PropRow, PropertySheet, RowAction, RowLabel, RowValue};
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
+use ew_api::commands::DefineUserProp;
+use ew_api::commands::RemoveUserProp;
+use ew_api::commands::RenameUserProp;
 
 /// The row path of a field of the project's own: `own.<key>`.
 pub const OWN: &str = "own.";
@@ -205,10 +208,7 @@ impl ShellModel {
                 params["page"] = Value::String(page.to_string());
             }
         }
-        let cmd = AnyCommand {
-            name: "user_prop.define".to_owned(),
-            params,
-        };
+        let cmd = AnyCommand::named::<DefineUserProp>(params);
         match self.run_commit(&cmd) {
             Outcome::Failed { message } if in_form => self.form_failed(FIELD_NEW, message),
             Outcome::Done => {
@@ -258,10 +258,7 @@ impl ShellModel {
                 table: None,
             }));
         }
-        let cmd = AnyCommand {
-            name: "user_prop.rename".to_owned(),
-            params: json!({"key": field, "label": name}),
-        };
+        let cmd = AnyCommand::named::<RenameUserProp>(json!({"key": field, "label": name}));
         match self.run_commit(&cmd) {
             Outcome::Failed { message } if in_form => self.form_failed(FIELD_RENAME, message),
             Outcome::Done => {
@@ -283,10 +280,7 @@ impl ShellModel {
             Ok(Some(k)) => k.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["key"]),
         };
-        self.run_commit(&AnyCommand {
-            name: "user_prop.remove".to_owned(),
-            params: json!({ "key": field }),
-        })
+        self.run_commit(&AnyCommand::named::<RemoveUserProp>(json!({ "key": field })))
     }
 }
 

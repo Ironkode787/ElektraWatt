@@ -5,6 +5,7 @@
 //! gland, an enclosure, a layout space) and the panel page's Surface view rows, each with the command that edits it.
 
 use super::*;
+use crate::commands::{Command as _, EditCarrier, EditSurface, HoleChoiceEdit, LayoutRoute, LockPlacement};
 
 /// One row (`<kind>/derived.<name>`) of the placement category, edited by `command` where it has one.
 fn row(
@@ -274,7 +275,7 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
         "pe_bond",
         text!("field-word-pe-bond"),
         s.pe_bond,
-        "layout.surface.edit",
+        EditSurface::NAME,
     ));
     let holes = q.get::<ew_derive::layout::SurfaceFeatures>(id).len();
     rows.push(text_row(
@@ -640,7 +641,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         "locked",
         text!("field-word-locked"),
         p.locked,
-        "layout.lock",
+        LockPlacement::NAME,
     ));
     // Derived rows with provenance. The label as the first panel page, in page order, whose surface view shows the
     // placement's surface prints it; no row without one.
@@ -858,7 +859,7 @@ fn hole_rows(
             &format!("holes[{i}].omit"),
             omit_word,
             omitted,
-            "layout.hole_choice",
+            HoleChoiceEdit::NAME,
         ));
     }
     rows
@@ -1122,7 +1123,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         "pe_bond",
         text!("field-word-pe-bond"),
         c.pe_bond,
-        "layout.carrier.edit",
+        EditCarrier::NAME,
     ));
     if let Some(s) = q.table::<MountingSurface>().get(c.surface) {
         let pattern = ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop);
@@ -1228,7 +1229,7 @@ fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     );
     row.link = stale.then(|| crate::output::properties::RowLink {
         label: ew_derive::text!("way-route"),
-        actions: vec![("layout.route", Value::Null)],
+        actions: vec![(LayoutRoute::NAME, Value::Null)],
     });
     Some(row)
 }

@@ -20,9 +20,10 @@
 use std::path::{Path, PathBuf};
 
 use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
+use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    AnyCommand, Approval, ApproveError, CmdError, GateError, IncompleteRelease, PartyRole, ReleaseContext,
+    Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole, ReleaseContext,
     ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
 };
 use serde_json::{Map, Value};
@@ -1350,9 +1351,9 @@ impl ShellModel {
         if let Err(e) = self.person_gate() {
             return e;
         }
-        let cmd = AnyCommand {
-            name: WITHDRAW.to_owned(),
-            params: serde_json::json!({ "revision": id.to_string(), "reason": reason }),
+        let cmd = WithdrawRevision {
+            revision: id,
+            reason: ew_api::symbols::MlText::neutral(&reason),
         };
         match self.submit_revision_command(&cmd) {
             Ok(()) => {
@@ -1419,9 +1420,9 @@ impl ShellModel {
         if let Err(e) = self.person_gate() {
             return e;
         }
-        let cmd = AnyCommand {
-            name: SET_AUTHOR.to_owned(),
-            params: serde_json::json!({ "revision": id.to_string(), "role": ew_api::role_name(&role) }),
+        let cmd = SetRevisionAuthor {
+            revision: id,
+            role: role.clone(),
         };
         match self.submit_revision_command(&cmd) {
             Ok(()) => {
@@ -1439,7 +1440,7 @@ impl ShellModel {
 
     /// Submits a revision command from the shell's own origin (`Origin::Gui` only in the window a person drives; the
     /// session refuses a `HumanOnly` command from any other).
-    fn submit_revision_command(&mut self, cmd: &AnyCommand) -> Result<(), CmdError> {
+    fn submit_revision_command(&mut self, cmd: &dyn DynCommand) -> Result<(), CmdError> {
         let origin = self.origin();
         let Some(project) = &mut self.project else {
             // Not reached: `revision_start` refuses every revision action without a project.
@@ -1453,8 +1454,9 @@ impl ShellModel {
 
     /// A refused revision command, shown through [`command_failed`] (a refused parameter is named by its
     /// field's words); the refusal stays in the dialog.
-    fn revision_command_failed(&mut self, e: &CmdError, cmd: &AnyCommand) -> Outcome {
-        let message = refusal_text(command_failed(e, &cmd.params));
+    fn revision_command_failed(&mut self, e: &CmdError, cmd: &dyn DynCommand) -> Outcome {
+        let params = cmd.to_json().unwrap_or(Value::Null);
+        let message = refusal_text(command_failed(e, &params));
         self.revision_failed(message)
     }
 }

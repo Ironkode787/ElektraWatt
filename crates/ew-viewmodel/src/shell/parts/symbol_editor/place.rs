@@ -15,6 +15,7 @@ use super::{SymbolEditor, name_words, symbol_error, words};
 use crate::shell::parts::parts_place::Origin;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
+use ew_api::commands::ExchangeSymbol;
 use ew_api::output::Uuid;
 use ew_api::symbols::{SymbolDraft, schema};
 use serde_json::{Map, Value, json};
@@ -985,10 +986,9 @@ impl ShellModel {
             .filter_map(|d| serde_json::to_value(d).ok())
             .collect();
         drop(q);
-        let command = ew_api::AnyCommand {
-            name: "rep.exchange_symbol".to_owned(),
-            params: json!({"rep": rep.to_string(), "symbol": symbol.as_uuid().to_string(), "copies": copies}),
-        };
+        let command = ew_api::AnyCommand::named::<ExchangeSymbol>(
+            json!({"rep": rep.to_string(), "symbol": symbol.as_uuid().to_string(), "copies": copies}),
+        );
         self.run_commit(&command)
     }
 

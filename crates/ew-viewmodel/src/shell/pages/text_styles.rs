@@ -33,6 +33,8 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings::{self, Key};
+use ew_api::commands::SetProjectSettings;
+use ew_api::commands::SetTypeface;
 
 /// The heights a person picks from, in mm of a capital letter (ISO 3098's nominal sizes).
 pub const STANDARD_HEIGHTS: [&str; 5] = ["1.8", "2.5", "3.5", "5", "7"];
@@ -276,10 +278,9 @@ impl ShellModel {
             }
         }
         let value = serde_json::to_value(&value).unwrap_or(Value::Null);
-        let cmd = AnyCommand {
-            name: "project.settings.set".to_owned(),
-            params: serde_json::json!({ "member": "text_styles", "value": value }),
-        };
+        let cmd = AnyCommand::named::<SetProjectSettings>(
+            serde_json::json!({ "member": "text_styles", "value": value }),
+        );
         self.commit_noted(&cmd, Some(done))
     }
 
@@ -387,20 +388,14 @@ impl ShellModel {
             .step_by(part)
             .map(|at| &text[at..(at + part).min(text.len())])
             .collect();
-        let cmd = AnyCommand {
-            name: "project.typeface.set".to_owned(),
-            params: serde_json::json!({ "file": parts, "name": name }),
-        };
+        let cmd = AnyCommand::named::<SetTypeface>(serde_json::json!({ "file": parts, "name": name }));
         self.commit_noted(&cmd, None)
     }
 
     /// `text_styles.typeface_clear` (Text styles ▸ Use Noto Sans): the Standard typeface back to the bundled Noto Sans,
     /// in one step; the page's line says so.
     pub(crate) fn act_text_styles_typeface_clear(&mut self) -> Outcome {
-        let cmd = AnyCommand {
-            name: "project.typeface.set".to_owned(),
-            params: serde_json::json!({ "file": [] }),
-        };
+        let cmd = AnyCommand::named::<SetTypeface>(serde_json::json!({ "file": [] }));
         self.commit_noted(&cmd, None)
     }
 

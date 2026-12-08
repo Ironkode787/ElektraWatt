@@ -13,6 +13,7 @@
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, StationBox};
 use ew_api::output::{Id, Uuid};
+use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::area::StationTab;
@@ -20,26 +21,40 @@ use crate::key;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::FaceCard;
 
 /// A laid-out box of `device` as `plc.draw_station` takes it, and its bounds `[x0, y0, x1, y1]` (page nm).
-fn laid_box(device: Uuid, laid: crate::tools::black_box::BoxLayout) -> Option<(StationBox, [i64; 4])> {
-    let (json, rect) = box_json(&device.to_string(), laid);
-    Some((serde_json::from_value(json).ok()?, rect))
-}
-
-/// [`laid_box`] with the box as JSON.
-fn box_json(device: &str, (pos, outline, cps): crate::tools::black_box::BoxLayout) -> (Value, [i64; 4]) {
+fn laid_box(device: Uuid, (pos, outline, cps): crate::tools::black_box::BoxLayout) -> (StationBox, [i64; 4]) {
+    use ew_api::geometry::Dir;
+    use ew_api::symbols::schema::{BoxCp, BoxSpec, Dir4, Extra};
+    let point = |p: (i64, i64)| Pt2::new(Nm(p.0), Nm(p.1));
     let (w, h) = outline.iter().fold((0, 0), |(w, h), p| (w.max(p.0), h.max(p.1)));
-    let json = json!({
-        "device": device,
-        "pos": [pos.0, pos.1],
-        "box": {
-            "outline": outline.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
-            "cps": cps.iter().map(|(i, p, dir)| json!({"idx": i, "pos": [p.0, p.1], "dir": dir.word()}))
-                .collect::<Vec<_>>(),
+    let station_box = StationBox {
+        device: Id::from_uuid(device),
+        pos: point(pos),
+        box_: BoxSpec {
+            outline: outline.iter().copied().map(point).collect(),
+            cps: cps
+                .iter()
+                .map(|&(idx, at, dir)| BoxCp {
+                    idx,
+                    pos: point(at),
+                    dir: match dir {
+                        Dir::Up => Dir4::Up,
+                        Dir::Down => Dir4::Down,
+                        Dir::Left => Dir4::Left,
+                        Dir::Right => Dir4::Right,
+                    },
+                    name: None,
+                    extra: Extra::new(),
+                })
+                .collect(),
+            inner: Vec::new(),
+            slots: None,
+            extra: Extra::new(),
         },
-    });
-    (json, [pos.0, pos.1, pos.0 + w, pos.1 + h])
+    };
+    (station_box, [pos.0, pos.1, pos.0 + w, pos.1 + h])
 }
 
 impl ShellModel {
@@ -133,13 +148,7 @@ impl ShellModel {
         let Some(column) = crate::tools::black_box::card_column(&pins.boxes(room), page_grid, rep.pos) else {
             return Outcome::refused(key!("reason-not-older-card"));
         };
-        let Some(boxes) = column
-            .into_iter()
-            .map(|laid| laid_box(device, laid).map(|(b, _)| b))
-            .collect::<Option<Vec<StationBox>>>()
-        else {
-            return Outcome::refused(key!("reason-not-older-card"));
-        };
+        let boxes: Vec<StationBox> = column.into_iter().map(|laid| laid_box(device, laid).0).collect();
         let out = self.run_commit(&DrawStation {
             station: Id::from_uuid(station),
             page: Id::from_uuid(page),
@@ -177,10 +186,9 @@ impl ShellModel {
             Ok((_, device, ..)) => device,
             Err(why) => return Outcome::refused(why),
         };
-        let out = self.run_commit(&ew_api::AnyCommand {
-            name: "terminal.face_card".into(),
-            params: json!({ "card": device.to_string() }),
-        });
+        let out = self.run_commit(&ew_api::AnyCommand::named::<FaceCard>(
+            json!({ "card": device.to_string() }),
+        ));
         if out == Outcome::Done {
             let tag = self
                 .project_session()
@@ -299,10 +307,9 @@ impl ShellModel {
                 pieces.push((device, Piece::Card(steps), up));
             }
         }
-        let to_json = |device: Uuid, laid| box_json(&device.to_string(), laid);
         let card_at =
             |steps: &BoxSteps, at: (i64, i64)| crate::tools::black_box::card_on_grid(steps, page_grid, at);
-        let mut boxes: Vec<(usize, Value)> = Vec::new();
+        let mut boxes: Vec<(usize, StationBox)> = Vec::new();
         let mut rects: Vec<[i64; 4]> = Vec::new();
         // The boxes that are no card, in a row from the next free place: (x, y, the lowest edge so far).
         let mut flow = (x0, y0, y0);
@@ -310,7 +317,7 @@ impl ShellModel {
                     i: usize,
                     device: Uuid,
                     piece: &Piece,
-                    boxes: &mut Vec<(usize, Value)>,
+                    boxes: &mut Vec<(usize, StationBox)>,
                     rects: &mut Vec<[i64; 4]>| {
             let width = match piece {
                 Piece::Plain(_) => SIZE.0,
@@ -331,8 +338,8 @@ impl ShellModel {
                 Piece::Card(s) => card_at(s, (x, y)),
             };
             if let Some(laid) = laid {
-                let (json, rect) = to_json(device, laid);
-                boxes.push((i, json));
+                let (placed, rect) = laid_box(device, laid);
+                boxes.push((i, placed));
                 rects.push(rect);
                 flow.2 = flow.2.max(rect[3]);
                 flow.0 = snap(rect[2] + SIZE.2);
@@ -393,8 +400,8 @@ impl ShellModel {
             let Piece::Card(s) = piece else { continue };
             match find(s, *up, &rects).and_then(|at| card_at(s, at)) {
                 Some(laid) => {
-                    let (json, rect) = to_json(*device, laid);
-                    boxes.push((i, json));
+                    let (placed, rect) = laid_box(*device, laid);
+                    boxes.push((i, placed));
                     rects.push(rect);
                 }
                 // No room on the page: the card waits for another page, which the person chooses.
@@ -438,19 +445,19 @@ impl ShellModel {
                     let Some(laid) = lay(grid_x(c), grid.coord(k)) else {
                         continue;
                     };
-                    let (json, rect) = to_json(*device, laid);
+                    let (candidate, rect) = laid_box(*device, laid);
                     if rect[3] > foot {
                         break 'lines;
                     }
                     if rect[2] <= right && clear(rect, &rects) && !crosses(rect) {
-                        placed = Some((json, rect));
+                        placed = Some((candidate, rect));
                         break 'lines;
                     }
                 }
             }
             match placed {
-                Some((json, rect)) => {
-                    boxes.push((i, json));
+                Some((station_box, rect)) => {
+                    boxes.push((i, station_box));
                     rects.push(rect);
                 }
                 None => {
@@ -465,10 +472,7 @@ impl ShellModel {
             station: Id::from_uuid(draw.station),
             page: Id::from_uuid(draw.page),
             symbol: Id::from_uuid(draw.symbol),
-            boxes: boxes
-                .into_iter()
-                .map(|b| serde_json::from_value(b.1).ok())
-                .collect::<Option<Vec<StationBox>>>()?,
+            boxes: boxes.into_iter().map(|b| b.1).collect(),
             copies: draw.copies,
             replace: Vec::new(),
         };
@@ -576,7 +580,7 @@ impl ShellModel {
     /// The toasts after a station's boxes were drawn: the tags the drawing changed, and a card wider than the drawing
     /// area, whose first box is drawn, with where the rest is drawn.
     fn drawn_toasts(&mut self, station: Uuid, retag: &[(Uuid, String)]) {
-        if let Some(text) = self.retagged_words("plc.draw_station", retag) {
+        if let Some(text) = self.retagged_words(DrawStation::NAME, retag) {
             let rack = self.rack_offer(station);
             self.notify_offer(text, rack);
         }

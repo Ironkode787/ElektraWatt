@@ -18,6 +18,8 @@ use crate::actions::ActionItem;
 use crate::key;
 use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
+use ew_api::commands::DefinePotential;
+use ew_api::commands::SetManyFields;
 
 /// The action.
 const SUPPLY_POTENTIAL: &str = "ip.supply_potential";
@@ -290,10 +292,7 @@ impl ShellModel {
                     if !ac_dc.is_null() {
                         params["env"] = json!({ "ac_dc": ac_dc });
                     }
-                    commands.push(AnyCommand {
-                        name: "potential.define".into(),
-                        params,
-                    });
+                    commands.push(AnyCommand::named::<DefinePotential>(params));
                 }
                 Some(def) => {
                     for (path, value) in [("ptype", ptype), ("voltage", volts), ("env.ac_dc", ac_dc)] {
@@ -305,10 +304,7 @@ impl ShellModel {
             }
         }
         if !edits.is_empty() {
-            commands.push(AnyCommand {
-                name: "fields.set_many".into(),
-                params: json!({ "edits": edits }),
-            });
+            commands.push(AnyCommand::named::<SetManyFields>(json!({ "edits": edits })));
         }
         self.schematic.supply_panel = None;
         let mut committed = false;

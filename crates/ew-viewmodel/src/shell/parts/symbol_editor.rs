@@ -7,6 +7,7 @@
 use crate::notifications::{Note, NoteTone, back_to_editor};
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::{key, strings};
+use ew_api::commands::EmbedLibraryCopies;
 use ew_api::symbols::{self, SymbolDraft};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -1707,10 +1708,7 @@ impl ShellModel {
             .collect();
         drop(q);
         if !lacking.is_empty() {
-            let command = ew_api::AnyCommand {
-                name: "library.embed".to_owned(),
-                params: json!({ "copies": lacking }),
-            };
+            let command = ew_api::AnyCommand::named::<EmbedLibraryCopies>(json!({ "copies": lacking }));
             match self.run_commit(&command) {
                 Outcome::Done => {}
                 Outcome::Failed { message } => return Err(message),

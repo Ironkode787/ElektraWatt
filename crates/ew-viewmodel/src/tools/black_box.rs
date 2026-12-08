@@ -281,6 +281,7 @@ fn fit_in_area(
     ))
 }
 
+use ew_api::commands::DrawStation;
 use ew_api::part_box::spread;
 
 /// The JSON of a box CP (`{idx, pos, dir}`).
@@ -680,10 +681,7 @@ impl BlackBoxTool {
             if !self.copies.is_empty() {
                 params["copies"] = Value::Array(self.copies.clone());
             }
-            return Some(Box::new(AnyCommand {
-                name: "bus.place_ports".into(),
-                params,
-            }));
+            return Some(Box::new(AnyCommand::named::<PlaceBusSymbol>(params)));
         }
         let (pos, outline, cps) = layouts.first()?.clone();
         let target = match &self.target {
@@ -719,10 +717,7 @@ impl BlackBoxTool {
             if !self.copies.is_empty() {
                 params["copies"] = Value::Array(self.copies.clone());
             }
-            return Some(Box::new(AnyCommand {
-                name: "plc.draw_station".into(),
-                params,
-            }));
+            return Some(Box::new(AnyCommand::named::<DrawStation>(params)));
         }
         let mut params = json!({
             "page": cx.page.tables.page.to_string(),
@@ -737,10 +732,7 @@ impl BlackBoxTool {
         if let Some(t) = &self.rep_type {
             params["rep_type"] = Value::String(t.clone());
         }
-        Some(Box::new(AnyCommand {
-            name: "box.black".into(),
-            params,
-        }))
+        Some(Box::new(AnyCommand::named::<PlaceBlackBox>(params)))
     }
 
     fn overlay(&self, cx: &ToolCx<'_>) -> Overlay {

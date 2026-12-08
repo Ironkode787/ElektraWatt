@@ -33,6 +33,7 @@ use super::autoconnect::dedup;
 use super::move_keys::readout;
 use super::wire::PageGridMap;
 use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx};
+use ew_api::commands::RouteConnection;
 
 /// What of a route a drag moves: the segment from vertex `n` to the next, or the bend at the interior vertex `n`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -353,13 +354,10 @@ pub fn selected_connection<'t>(cx: &'t ToolCx<'_>) -> Option<&'t TableConnection
 
 /// `connection.route {connection, route}`.
 pub fn route_command(connection: EntityRef, route: &[(i64, i64)]) -> Box<AnyCommand> {
-    Box::new(AnyCommand {
-        name: "connection.route".into(),
-        params: json!({
-            "connection": connection.0.to_string(),
-            "route": route.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
-        }),
-    })
+    Box::new(AnyCommand::named::<RouteConnection>(json!({
+        "connection": connection.0.to_string(),
+        "route": route.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
+    })))
 }
 
 #[cfg(test)]

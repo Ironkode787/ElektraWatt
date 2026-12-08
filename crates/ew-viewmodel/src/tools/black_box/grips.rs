@@ -9,6 +9,7 @@ use crate::strings::Key;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{MarkerKind, Overlay, OverlayItem, Style, Token, ToolCx, rect_of};
 use ew_api::AnyCommand;
+use ew_api::commands::ReshapeBox;
 use ew_api::geometry::{Dir, orient_dir, orient_point};
 use ew_api::output::TableRep;
 use ew_dl::EntityRef;
@@ -406,10 +407,7 @@ pub fn reshape_named(
                 .collect(),
         );
     }
-    Box::new(AnyCommand {
-        name: "box.reshape".into(),
-        params,
-    })
+    Box::new(AnyCommand::named::<ReshapeBox>(params))
 }
 
 /// The black box `e` of the page's tables, when it is one.

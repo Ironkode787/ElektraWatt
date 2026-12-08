@@ -44,6 +44,8 @@ use super::{Outcome, ShellModel};
 use crate::key;
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::SetFields;
+use ew_api::commands::SwapTerminalSides;
 
 /// A connection point: the function's ID text and the CP index.
 type CpKey = (String, u16);
@@ -268,14 +270,10 @@ impl ShellModel {
             })
         };
         Ok(match pairs.as_slice() {
-            [one] => AnyCommand {
-                name: "connection.draw".into(),
-                params: connection(one),
-            },
-            many => AnyCommand {
-                name: "connection.draw_many".into(),
-                params: json!({"connections": many.iter().map(connection).collect::<Vec<_>>()}),
-            },
+            [one] => AnyCommand::named::<Connect>(connection(one)),
+            many => AnyCommand::named::<ConnectMany>(
+                json!({"connections": many.iter().map(connection).collect::<Vec<_>>()}),
+            ),
         })
     }
 
@@ -587,20 +585,13 @@ impl ShellModel {
             .iter()
             .map(|b| json!({"kind": "connection", "id": b.id}))
             .collect();
-        let mut commands = vec![AnyCommand {
-            name: "edit.delete".into(),
-            params: json!({ "targets": targets }),
-        }];
+        let mut commands = vec![AnyCommand::named::<DeleteSelection>(
+            json!({ "targets": targets }),
+        )];
         match joins.as_slice() {
             [] => {}
-            [one] => commands.push(AnyCommand {
-                name: "connection.draw".into(),
-                params: one.clone(),
-            }),
-            many => commands.push(AnyCommand {
-                name: "connection.draw_many".into(),
-                params: json!({ "connections": many }),
-            }),
+            [one] => commands.push(AnyCommand::named::<Connect>(one.clone())),
+            many => commands.push(AnyCommand::named::<ConnectMany>(json!({ "connections": many }))),
         }
         Ok(commands)
     }
@@ -612,10 +603,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-bridge-selection"));
         };
         let terminals: Vec<String> = found.iter().map(|(_, d)| d.to_string()).collect();
-        let cmd = AnyCommand {
-            name: "terminal.swap_sides".into(),
-            params: json!({ "terminals": terminals }),
-        };
+        let cmd = AnyCommand::named::<SwapTerminalSides>(json!({ "terminals": terminals }));
         let outcome = self.commit_from_host(&cmd);
         if outcome == Outcome::Done {
             let text = strings::format_count(crate::count_key!("toast-sides-swapped"), found.len());
@@ -675,10 +663,9 @@ impl ShellModel {
             else {
                 continue;
             };
-            let cmd = AnyCommand {
-                name: "fields.set".into(),
-                params: json!({"kind": "connection", "targets": [first.id], "path": "overrides.wire_part", "value": part}),
-            };
+            let cmd = AnyCommand::named::<SetFields>(
+                json!({"kind": "connection", "targets": [first.id], "path": "overrides.wire_part", "value": part}),
+            );
             outcome = self.commit_from_host(&cmd);
             steps += 1;
         }

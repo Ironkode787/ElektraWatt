@@ -11,10 +11,10 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
-use ew_api::AnyCommand;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
+use ew_api::AnyCommand;
 use ew_api::commands::{
     CreateExternalRef, CreateReportBlock, EditMedium, KindName, SetFields, SetManyFields, SetProjectSettings,
 };
@@ -1376,7 +1376,10 @@ impl ShellModel {
             if !has_table {
                 let (form, copies) = list_form_of(&tmp)?;
                 let params = cover_wire_table_params(&tmp, cover_id, form, copies)?;
-                let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
+                let log = crate::wizard::Draft::cmdlog(
+                    "report-preview",
+                    &[ew_api::AnyCommand::named::<CreateReportBlock>(params)],
+                );
                 let parsed = ew_api::CmdLog::parse(&log).ok()?;
                 tmp.run_script(&parsed, "report-preview").ok()?;
             }
@@ -1430,7 +1433,10 @@ impl ShellModel {
         if let Some(copies) = copies {
             params["form_copies"] = copies;
         }
-        let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
+        let log = crate::wizard::Draft::cmdlog(
+            "report-preview",
+            &[ew_api::AnyCommand::named::<CreateReportBlock>(params)],
+        );
         let parsed = ew_api::CmdLog::parse(&log).ok()?;
         tmp.run_script(&parsed, "report-preview").ok()?;
         // Its first page as the window shows it: a list of rows, else the block's place, which the window draws.

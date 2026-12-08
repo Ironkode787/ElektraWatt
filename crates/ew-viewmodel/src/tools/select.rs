@@ -75,6 +75,12 @@ use super::{
     Button, CanvasEvent, EntityKind, Ghost, Mods, Overlay, OverlayItem, SelectionChange, Style, Token, Tool,
     ToolCx, ToolKey, ToolOutput, entity_kind, rect_of,
 };
+use ew_api::commands::EditCarrier;
+use ew_api::commands::EditFeature;
+use ew_api::commands::MoveLayoutLabel;
+use ew_api::commands::SetFields;
+use ew_api::commands::SetRepText;
+use ew_api::commands::ShiftThings;
 
 /// The Select tool's state.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -340,15 +346,14 @@ impl TextPress {
             Nm(to.1 - t.frame.origin.y.0),
         ))?;
         if item {
-            return Some(Box::new(ew_api::AnyCommand {
-                name: "fields.set".into(),
-                params: serde_json::json!({
+            return Some(Box::new(ew_api::AnyCommand::named::<SetFields>(
+                serde_json::json!({
                     "kind": "page_item",
                     "targets": [t.rep.to_string()],
                     "path": "kind.wire_marker.tag_at",
                     "value": [local.x.0, local.y.0],
                 }),
-            }));
+            )));
         }
         let mut params =
             serde_json::json!({"rep": t.rep.to_string(), "slot": t.slot, "pos": [local.x.0, local.y.0]});
@@ -357,10 +362,7 @@ impl TextPress {
                 (i64::from(t.angle.normalized().0) + i64::from(self.turns % 4) * 90_000).rem_euclid(360_000);
             params["angle"] = serde_json::json!(angle);
         }
-        Some(Box::new(ew_api::AnyCommand {
-            name: "rep.text_set".into(),
-            params,
-        }))
+        Some(Box::new(ew_api::AnyCommand::named::<SetRepText>(params)))
     }
 }
 
@@ -600,10 +602,9 @@ fn label_move(
     let (Ok(du), Ok(dv)) = (i64::try_from(u - cu), i64::try_from(v - cv)) else {
         return ToolOutput::Cancel;
     };
-    ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-        name: "layout.label_move".into(),
-        params: serde_json::json!({"placement": placement.id.to_string(), "at": [du, dv]}),
-    }))
+    ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<MoveLayoutLabel>(
+        serde_json::json!({"placement": placement.id.to_string(), "at": [du, dv]}),
+    )))
 }
 
 /// The ghost of a label whose page box `bx` is dragged from `from` to `to` (sheet points).
@@ -1068,15 +1069,14 @@ impl SelectTool {
                     if r == b.rect {
                         return Some(ToolOutput::Cancel);
                     }
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-                        name: "fields.set".into(),
-                        params: serde_json::json!({
+                    return Some(ToolOutput::Commit(Box::new(
+                        ew_api::AnyCommand::named::<SetFields>(serde_json::json!({
                             "kind": "report_block",
                             "targets": [press.entity.0.to_string()],
                             "path": "embedded.rect",
                             "value": [[r.min().x.0, r.min().y.0], [r.max().x.0, r.max().y.0]],
-                        }),
-                    })));
+                        })),
+                    )));
                 }
                 // A label's drop moves it alone; a click on it selects its placement as before.
                 if let Some(bx) = press.label {
@@ -1101,10 +1101,11 @@ impl SelectTool {
                     }
                     let things: Vec<String> = press.group.iter().map(|e| e.0.to_string()).collect();
                     let by = [super::clamp64(d.0), super::clamp64(d.1)];
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-                        name: "layout.shift".into(),
-                        params: serde_json::json!({"things": things, "by": by}),
-                    })));
+                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
+                        ShiftThings,
+                    >(
+                        serde_json::json!({"things": things, "by": by}),
+                    ))));
                 }
                 // A hole's drop moves it there (`layout.feature.edit`), one undo step whose rules run as typing X and Y
                 // does; a click selects it.
@@ -1118,10 +1119,11 @@ impl SelectTool {
                         return Some(ToolOutput::Cancel);
                     }
                     let at = [i128::from(u) + d.0, i128::from(v) + d.1];
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-                        name: "layout.feature.edit".into(),
-                        params: serde_json::json!({"feature": press.entity.0.to_string(), "at": at}),
-                    })));
+                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
+                        EditFeature,
+                    >(
+                        serde_json::json!({"feature": press.entity.0.to_string(), "at": at}),
+                    ))));
                 }
                 // A carrier's drop translates its path (`layout.carrier.edit`).
                 if press.moved.is_some() {
@@ -1141,10 +1143,11 @@ impl SelectTool {
                             serde_json::json!([u, v])
                         })
                         .collect();
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-                        name: "layout.carrier.edit".into(),
-                        params: serde_json::json!({"carrier": carrier.id.to_string(), "path": path}),
-                    })));
+                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
+                        EditCarrier,
+                    >(
+                        serde_json::json!({"carrier": carrier.id.to_string(), "path": path}),
+                    ))));
                 }
                 match press.gesture.as_mut() {
                     Some(g) => {

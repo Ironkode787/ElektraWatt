@@ -14,10 +14,12 @@ use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use ew_api::AnyCommand;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
+use ew_api::AnyCommand;
+use ew_api::commands::DefineMedium;
+use ew_api::commands::FixAll;
 
 impl ShellModel {
     /// `fluid.generate_overview {station}` (FR-FLU-033, doc 11 §5.5): `valve_terminal.generate_overview` of a valve
@@ -326,10 +328,7 @@ impl ShellModel {
             Ok(found) => found,
             Err(reason) => return failed(reason, &[]),
         };
-        let cmd = ew_api::AnyCommand {
-            name: "check.fix_all".into(),
-            params: json!({ "fixes": fixes }),
-        };
+        let cmd = ew_api::AnyCommand::named::<FixAll>(json!({ "fixes": fixes }));
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.notify(
@@ -519,10 +518,9 @@ impl ShellModel {
             .find(|(m, _)| *m == medium)
             .map(|(_, n)| n)
             .unwrap_or_default();
-        let cmd = ew_api::AnyCommand {
-            name: "fluid.medium.define".into(),
-            params: json!({"function": function.to_string(), "idx": idx, "medium": medium.to_string()}),
-        };
+        let cmd = ew_api::AnyCommand::named::<DefineMedium>(
+            json!({"function": function.to_string(), "idx": idx, "medium": medium.to_string()}),
+        );
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-line-medium"), &[&name]), true);

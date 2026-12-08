@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use ew_api::commands::{Command as _, SetManyFields};
 use ew_api::output::{
     CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableImportError,
     TableRow, with_base_digest,
@@ -34,9 +35,6 @@ use crate::properties::{Card, CardOrigin, PendingEdit, TableImportCard};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
-
-/// The command a round trip commits.
-const COMMAND: &str = "fields.set_many";
 
 /// Whether `path` names a CSV file (its extension, any case).
 fn is_csv(path: &std::path::Path) -> bool {
@@ -379,16 +377,14 @@ impl ShellModel {
             preview: PreviewState {
                 base_rev: rev,
                 command: params.clone(),
-                name: COMMAND.to_owned(),
+                name: SetManyFields::NAME.to_owned(),
                 result,
                 derived,
             },
             edit: PendingEdit {
                 label: source.clone(),
-                ..PendingEdit::for_command(AnyCommand {
-                    name: COMMAND.to_owned(),
-                    params,
-                })
+                // The round trip commits one `fields.set_many` (the file's cells, as the table's gestures make it).
+                ..PendingEdit::for_command(AnyCommand::named::<SetManyFields>(params))
             },
             targets: changes,
             changes,

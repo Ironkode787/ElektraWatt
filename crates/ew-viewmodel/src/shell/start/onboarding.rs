@@ -26,6 +26,7 @@ use crate::wizard::{
     CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
     run_commands,
 };
+use ew_api::commands::SetCheckSchemes;
 
 /// The first-run flow, the start-up offer and the company-standard wizard of the shell.
 #[derive(Default)]
@@ -844,10 +845,9 @@ impl ShellModel {
         .map_err(|e| strings::format(key!("error-wizard-write"), &[strings::text(open_error_key(&e))]))?;
         run_commands(&mut session, "wizard", &commands)?;
         if self.mode == Mode::Gui {
-            let cmd = AnyCommand {
-                name: "project.checks.set".to_owned(),
-                params: json!({ "release_scheme": draft.get(CHECK_SCHEME_FIELD) }),
-            };
+            let cmd = AnyCommand::named::<SetCheckSchemes>(
+                json!({ "release_scheme": draft.get(CHECK_SCHEME_FIELD) }),
+            );
             session.execute(&cmd).map_err(|e| {
                 strings::format(
                     key!("wizard-error-command"),

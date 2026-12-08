@@ -6,6 +6,7 @@
 
 use super::*;
 use ew_api::AnyCommand;
+use ew_api::commands::SetFields;
 use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
 use ew_api::output::Id;
 
@@ -453,7 +454,8 @@ impl ShellModel {
         let (location_id, location_code) = match target {
             Ok(found) => found,
             Err(code) => {
-                let command = AnyCommand::named::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
+                let command =
+                    AnyCommand::named::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
                 let out = self.host_create(&command);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);
@@ -1204,15 +1206,12 @@ impl ShellModel {
 
     /// Gives `devices` the location node `location`: one `fields.set` of `structure.location`, one undo step.
     fn give_location(&mut self, devices: &[Uuid], location: Uuid) -> Outcome {
-        self.commit_from_host(&AnyCommand {
-            name: "fields.set".into(),
-            params: json!({
-                "kind": "device",
-                "targets": devices.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                "path": "structure.location",
-                "value": location.to_string(),
-            }),
-        })
+        self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
+            "kind": "device",
+            "targets": devices.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "path": "structure.location",
+            "value": location.to_string(),
+        })))
     }
 
     /// `layout.locate_devices {location?, devices?}` (a layout page's Give location…: many devices at once,

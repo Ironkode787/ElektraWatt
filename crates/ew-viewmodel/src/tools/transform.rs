@@ -16,6 +16,8 @@ use serde_json::json;
 
 use super::{EntityKind, Selection, ToolKey, selection_kinds};
 use crate::canvas::CanvasPage;
+use ew_api::commands::DeleteSelection;
+use ew_api::commands::TransformReps;
 
 /// The representations of the selection on `page`, in selection order.
 pub fn selected_reps(selection: &Selection, page: &CanvasPage) -> Vec<EntityRef> {
@@ -119,10 +121,7 @@ pub fn transform_command(key: ToolKey, reps: &[EntityRef], orient: Option<u8>) -
     if mirror {
         params["mirror"] = json!(true);
     }
-    Some(Box::new(AnyCommand {
-        name: "rep.transform".into(),
-        params,
-    }))
+    Some(Box::new(AnyCommand::named::<TransformReps>(params)))
 }
 
 /// The `edit.delete` command of every entity of the selection the page tables resolve; `None` for none.
@@ -134,10 +133,9 @@ pub fn delete_command(selection: &Selection, page: &CanvasPage) -> Option<Box<An
     if targets.is_empty() {
         return None;
     }
-    Some(Box::new(AnyCommand {
-        name: "edit.delete".into(),
-        params: json!({ "targets": targets }),
-    }))
+    Some(Box::new(AnyCommand::named::<DeleteSelection>(
+        json!({ "targets": targets }),
+    )))
 }
 
 #[cfg(test)]

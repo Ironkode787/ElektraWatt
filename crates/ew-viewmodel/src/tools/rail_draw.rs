@@ -32,6 +32,7 @@ use super::{
 };
 use crate::key;
 use crate::strings;
+use ew_api::commands::AddCarrier;
 
 /// Direction for one-shot or default-axis typed placement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -921,10 +922,7 @@ impl RailDrawTool {
         if !part.copies.is_empty() {
             params["copies"] = Value::Array(part.copies);
         }
-        ToolOutput::Commit(Box::new(AnyCommand {
-            name: "layout.carrier.add".into(),
-            params,
-        }))
+        ToolOutput::Commit(Box::new(AnyCommand::named::<AddCarrier>(params)))
     }
 
     /// Applies typed coordinates or length from `layout.draw_measure`.

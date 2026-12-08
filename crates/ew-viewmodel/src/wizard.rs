@@ -25,8 +25,12 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use ew_api::commands::{
+    CreateReportBlock, CreateRevision, CreateSection, CreateStructureNode, EmbedLibraryCopies, SetCompany,
+    SetFields, SetProjectSettings,
+};
 use ew_api::output::{ExportOptions, ExportPages, PageSelection};
-use ew_api::{CmdLog, ReportKind, Session};
+use ew_api::{AnyCommand, CmdLog, ReportKind, Session};
 use serde_json::{Value, json};
 
 use std::sync::Arc;
@@ -1049,7 +1053,7 @@ impl Draft {
     /// The company command (`project.company.set`) with the members the draft names (an empty field sends
     /// nothing, so it leaves the project's value as it is), or `None` when it names no company, notice or logo. The
     /// logo is sent as its file's bytes in base64; `logo_text` turns the logo into that text.
-    fn company_command_with(&self, logo_text: impl Fn(&Logo) -> String) -> Option<(&'static str, Value)> {
+    fn company_command_with(&self, logo_text: impl Fn(&Logo) -> String) -> Option<AnyCommand> {
         let mut params = serde_json::Map::new();
         for (field, member) in [("company_name", "name"), ("company_notice", "notice")] {
             let value = self.get(field);
@@ -1060,49 +1064,48 @@ impl Draft {
         if let Some(logo) = &self.logo {
             params.insert("logo".to_owned(), Value::from(logo_text(logo)));
         }
-        (!params.is_empty()).then_some(("project.company.set", Value::Object(params)))
+        (!params.is_empty()).then(|| AnyCommand::named::<SetCompany>(Value::Object(params)))
     }
 
     /// [`Draft::company_command_with`] with the logo's bytes in base64.
-    fn company_command(&self) -> Option<(&'static str, Value)> {
+    fn company_command(&self) -> Option<AnyCommand> {
         self.company_command_with(|logo| ew_api::base64_encode(&logo.bytes))
     }
 
     /// The frame-defaults command (`project.settings.set`, member `frames`): the frame of the `frame` field for drawn pages, the cover
     /// frame for title pages, the no-grid frame for the table of contents and the section dividers (doc 03 §5.1; on A3
     /// the A3 frame, `ew_api::shipped_frames`). `None` when a shipped form does not parse.
-    fn frames_command(&self) -> Option<(&'static str, Value)> {
+    fn frames_command(&self) -> Option<AnyCommand> {
         let default = match self.get("frame") {
             "qet-nogrid" => NOGRID_FRAME,
             "qet-a3-grid" => A3_GRID_FRAME,
             _ => GRID_FRAME,
         };
-        Some(("project.settings.set", json!(ew_api::shipped_frames(default)?)))
+        Some(AnyCommand::named::<SetProjectSettings>(json!(
+            ew_api::shipped_frames(default)?
+        )))
     }
 
     /// The languages and formats command (`project.settings.set`, member `languages`).
-    fn languages_command(&self) -> (&'static str, Value) {
-        (
-            "project.settings.set",
-            json!({
-                "member": "languages",
-                "value": {
-                    "source": self.get("language"),
-                    "date": self.get("date_format"),
-                    "decimal_separator": self.get("decimal"),
-                },
-            }),
-        )
+    fn languages_command(&self) -> AnyCommand {
+        AnyCommand::named::<SetProjectSettings>(json!({
+            "member": "languages",
+            "value": {
+                "source": self.get("language"),
+                "date": self.get("date_format"),
+                "decimal_separator": self.get("decimal"),
+            },
+        }))
     }
 
     /// The commands the live preview applies to the sample project, in order: the company (the logo included), the
     /// frame defaults, the settings, and the languages and formats. The sample project holds the shipped forms and
     /// the standard layout's report blocks already, so the preview embeds nothing and adds no block.
-    pub fn preview_commands(&self) -> Vec<(&'static str, Value)> {
+    pub fn preview_commands(&self) -> Vec<AnyCommand> {
         self.preview_commands_with(self.company_command())
     }
 
-    fn preview_commands_with(&self, company: Option<(&'static str, Value)>) -> Vec<(&'static str, Value)> {
+    fn preview_commands_with(&self, company: Option<AnyCommand>) -> Vec<AnyCommand> {
         let mut out = Vec::new();
         out.extend(company);
         out.extend(self.frames_command());
@@ -1115,7 +1118,7 @@ impl Draft {
     /// one `report_block.create` per block, on the shipped frame without the grid, with that form and the title
     /// block it names as `form_copies` (the form comes from the library with the block), in the section
     /// whose folio range holds the block's first folio (a `{"ref": "section:<n>"}`), else in none.
-    fn report_commands(&self, sections: &[SectionRow]) -> Vec<(&'static str, Value)> {
+    fn report_commands(&self, sections: &[SectionRow]) -> Vec<AnyCommand> {
         if self.get("report_blocks") != "standard" {
             return Vec::new();
         }
@@ -1139,18 +1142,15 @@ impl Draft {
                 if let Some(s) = sections.iter().find(|s| s.first <= *folio && *folio <= s.last) {
                     params["section"] = json!({ "ref": format!("section:{}", s.number) });
                 }
-                ("report_block.create", params)
+                AnyCommand::named::<CreateReportBlock>(params)
             })
             .collect()
     }
 
     /// The settings commands of the draft (`project.settings.set`), in order.
-    pub fn settings_commands(&self) -> Vec<(&'static str, Value)> {
+    pub fn settings_commands(&self) -> Vec<AnyCommand> {
         let set = |member: &str, value: Value| {
-            (
-                "project.settings.set",
-                json!({ "member": member, "value": value }),
-            )
+            AnyCommand::named::<SetProjectSettings>(json!({ "member": member, "value": value }))
         };
         let mut out = Vec::new();
         if let Some(v) = self.colour_value() {
@@ -1179,41 +1179,47 @@ impl Draft {
     /// # Errors
     ///
     /// The reason key when the sections field does not parse.
-    pub fn commands(&self) -> Result<Vec<(&'static str, Value)>, Key<'static>> {
+    pub fn commands(&self) -> Result<Vec<AnyCommand>, Key<'static>> {
         let copies: Vec<Value> = SHIPPED_FORMS
             .iter()
             .filter_map(|text| serde_json::from_str(text).ok())
             .collect();
-        let mut out = vec![("library.embed", json!({ "copies": copies }))];
+        let mut out = vec![AnyCommand::named::<EmbedLibraryCopies>(
+            json!({ "copies": copies }),
+        )];
         out.extend(self.preview_commands());
         for (aspect, key) in [("function", "function_node"), ("location", "location_node")] {
             let code = self.get(key);
             if !code.is_empty() {
-                out.push(("structure.create_node", json!({ "aspect": aspect, "code": code })));
+                out.push(AnyCommand::named::<CreateStructureNode>(
+                    json!({ "aspect": aspect, "code": code }),
+                ));
             }
         }
         let sections = parse_sections(self.get("sections"))?;
         for s in &sections {
-            out.push((
-                "section.create",
-                json!({
-                    "number": s.number,
-                    "folio_range": [s.first, s.last],
-                    "title": s.title,
-                    "divider": true,
-                }),
-            ));
+            out.push(AnyCommand::named::<CreateSection>(json!({
+                "number": s.number,
+                "folio_range": [s.first, s.last],
+                "title": s.title,
+                "divider": true,
+            })));
         }
         out.extend(self.report_commands(&sections));
-        out.push(("revision.create", json!({ "label": self.get("first_revision") })));
+        out.push(AnyCommand::named::<CreateRevision>(
+            json!({ "label": self.get("first_revision") }),
+        ));
         Ok(out)
     }
 
     /// The text of a command log (`ew.cmdlog/1`) that runs `commands`.
-    pub fn cmdlog(label: &str, commands: &[(&'static str, Value)]) -> String {
+    pub fn cmdlog(label: &str, commands: &[AnyCommand]) -> String {
         let mut text = format!("{}\n", json!({ "$schema": "ew.cmdlog/1", "label": label }));
-        for (cmd, params) in commands {
-            text.push_str(&format!("{}\n", json!({ "cmd": cmd, "params": params })));
+        for command in commands {
+            text.push_str(&format!(
+                "{}\n",
+                json!({ "cmd": command.name, "params": command.params })
+            ));
         }
         text
     }
@@ -1223,12 +1229,13 @@ impl Draft {
     pub fn preview_key(&self) -> String {
         let company =
             self.company_command_with(|logo| format!("fnv1a:{:016x}:{}", logo.digest, logo.bytes.len()));
-        let mut cmds = self.preview_commands_with(company);
+        let mut key = Draft::cmdlog("preview", &self.preview_commands_with(company));
+        // The first revision's label is a part of the preview too, as the sample's revision is relabelled.
         let rev = self.get("first_revision");
         if rev != "V1.0" {
-            cmds.push(("revision.preview", json!({ "label": rev })));
+            key.push_str(&format!("{}\n", json!({ "revision_label": rev })));
         }
-        Draft::cmdlog("preview", &cmds)
+        key
     }
 
     /// The review step's lines: each field with its value, and whether it is written or kept in the draft.
@@ -1799,19 +1806,16 @@ fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session
     let rev = draft.get("first_revision");
     match session.open_revision_info() {
         Some((id, label)) if label != rev => {
-            cmds.push((
-                "fields.set",
-                json!({
-                    "kind": "revision",
-                    "targets": [id.to_string()],
-                    "path": "label",
-                    "value": rev,
-                }),
-            ));
+            cmds.push(AnyCommand::named::<SetFields>(json!({
+                "kind": "revision",
+                "targets": [id.to_string()],
+                "path": "label",
+                "value": rev,
+            })));
         }
         Some(_) => {}
         None => {
-            cmds.push(("revision.create", json!({ "label": rev })));
+            cmds.push(AnyCommand::named::<CreateRevision>(json!({ "label": rev })));
         }
     }
     run_commands(&mut session, "wizard-preview", &cmds)?;
@@ -1925,10 +1929,11 @@ fn title_colour_words(text: &str) -> String {
 pub(crate) fn run_commands(
     session: &mut Session,
     label: &str,
-    commands: &[(&'static str, Value)],
+    commands: &[AnyCommand],
 ) -> Result<(), String> {
-    for (cmd, params) in commands {
-        let text = Draft::cmdlog(label, &[(*cmd, params.clone())]);
+    for command in commands {
+        let cmd = command.name.as_str();
+        let text = Draft::cmdlog(label, std::slice::from_ref(command));
         let log = CmdLog::parse(&text)
             .map_err(|e| strings::format(key!("wizard-error-command"), &[cmd, &e.to_string()]))?;
         // The command's error in the window's language.
@@ -1975,6 +1980,11 @@ impl ReviewLine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The commands as (name, parameters) pairs, the form the tests below read them in.
+    fn pairs(commands: Vec<AnyCommand>) -> Vec<(String, Value)> {
+        commands.into_iter().map(|c| (c.name, c.params)).collect()
+    }
 
     #[test]
     fn every_field_has_texts_and_a_valid_default() {
@@ -2166,8 +2176,8 @@ mod tests {
     #[test]
     fn the_default_draft_is_the_sample_conventions() {
         let d = Draft::default();
-        let cmds = d.commands().unwrap();
-        let names: Vec<&str> = cmds.iter().map(|(n, _)| *n).collect();
+        let cmds = pairs(d.commands().unwrap());
+        let names: Vec<&str> = cmds.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(
             names,
             [
@@ -2281,7 +2291,7 @@ mod tests {
         }
         let d = Draft::default();
         assert_eq!((d.get("colour"), d.get("size")), ("sample", "sample"));
-        let cmds = d.commands().unwrap();
+        let cmds = pairs(d.commands().unwrap());
         let written: Vec<&Value> = cmds
             .iter()
             .filter(|(n, p)| {
@@ -2301,7 +2311,7 @@ mod tests {
         d.set("size", "default").unwrap();
         d.set("xref", "eplan").unwrap();
         d.set("location_node", "J-1").unwrap();
-        let cmds = d.commands().unwrap();
+        let cmds = pairs(d.commands().unwrap());
         let members: Vec<&str> = cmds
             .iter()
             .filter(|(n, _)| *n == "project.settings.set")
@@ -2322,7 +2332,7 @@ mod tests {
         c.set("company_notice", "Property of Example Panels.").unwrap();
         c.set("frame", "qet-nogrid").unwrap();
         c.set("date_format", "iso8601").unwrap();
-        let cmds = c.commands().unwrap();
+        let cmds = pairs(c.commands().unwrap());
         let company = cmds.iter().find(|(n, _)| *n == "project.company.set").unwrap();
         assert_eq!(
             company.1,
@@ -2349,7 +2359,7 @@ mod tests {
     #[test]
     fn the_shipped_profiles_and_no_report_blocks_change_the_commands() {
         let colour = |d: &Draft| {
-            d.settings_commands()
+            pairs(d.settings_commands())
                 .into_iter()
                 .find(|(_, p)| p["member"] == "colour_profile")
                 .map(|(_, p)| p["value"]["key"].clone())
@@ -2363,8 +2373,7 @@ mod tests {
         assert_ne!(d.preview_key(), Draft::default().preview_key());
         d.set("report_blocks", "none").unwrap();
         assert!(
-            d.commands()
-                .unwrap()
+            pairs(d.commands().unwrap())
                 .iter()
                 .all(|(n, _)| *n != "report_block.create")
         );
@@ -2426,8 +2435,7 @@ mod tests {
         assert!(!Draft::default().logo_lost());
         d.set(LOGO_FIELD, &svg.to_string_lossy()).unwrap();
         assert!(!d.logo_is_raster());
-        let company = d
-            .preview_commands()
+        let company = pairs(d.preview_commands())
             .into_iter()
             .find(|(n, _)| *n == "project.company.set")
             .unwrap()
@@ -2497,7 +2505,7 @@ mod tests {
     fn the_company_command_sends_only_the_members_the_draft_names() {
         // A notice alone must not send an empty name, which would erase the project's panel-builder name.
         let company = |d: &Draft| {
-            d.preview_commands()
+            pairs(d.preview_commands())
                 .into_iter()
                 .find(|(n, _)| *n == "project.company.set")
                 .map(|(_, p)| p)

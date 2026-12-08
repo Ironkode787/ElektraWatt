@@ -12,7 +12,10 @@
 //!
 //! Not here: the Export… form's fields are in `shell/creation.rs`; the station view in `shell/plc/station.rs`.
 
-use ew_api::commands::{ApplyExchange, Resolution};
+use ew_api::AnyCommand;
+use ew_api::commands::{
+    ApplyExchange, Command as _, ConvertManualToAuto, FreezeAddresses, Readdress, Resolution,
+};
 use ew_api::import::Said;
 use serde_json::{Map, Value, json};
 
@@ -25,17 +28,20 @@ impl ShellModel {
     /// `plc.convert_manual_to_auto`, `plc.freeze`) as a card in the Preview tab, whose list of changes is the command's
     /// notices (every channel whose address moves, old → new); Apply commits it as one undo step.
     pub(crate) fn act_plc_preview(&mut self, p: &Map<String, Value>) -> Outcome {
-        let name = match string_param(p, "cmd") {
-            Ok(Some(n)) if ["plc.readdress", "plc.convert_manual_to_auto", "plc.freeze"].contains(&n) => {
-                n.to_owned()
-            }
-            Ok(Some(_)) => return failed(key!("error-bad-param"), &["cmd"]),
+        let cmd = match string_param(p, "cmd") {
+            Ok(Some(n)) => n.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["cmd"]),
             Err(e) => return e,
         };
         let params = p.get("params").cloned().unwrap_or_else(|| json!({}));
-        // The step names its command by text: one of the three previewed addressing commands.
-        self.preview_bulk(&ew_api::AnyCommand { name, params })
+        // The step names its command by text (a script's line): one of the three previewed addressing commands.
+        let command = match cmd.as_str() {
+            Readdress::NAME => AnyCommand::named::<Readdress>(params),
+            ConvertManualToAuto::NAME => AnyCommand::named::<ConvertManualToAuto>(params),
+            FreezeAddresses::NAME => AnyCommand::named::<FreezeAddresses>(params),
+            _ => return failed(key!("error-bad-param"), &["cmd"]),
+        };
+        self.preview_bulk(&command)
     }
 
     /// `plc.instrument_list {config, path?}` (FR-PLC-050, doc 10 §4.7): a configuration project row's Import instrument

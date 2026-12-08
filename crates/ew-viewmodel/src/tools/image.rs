@@ -36,6 +36,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::PlaceItem;
 use serde_json::json;
 
 use super::{
@@ -166,16 +167,13 @@ impl ImageTool {
         };
         let asset = self.asset.as_ref()?;
         let (min, max) = fit_rect(*corner, *at, asset.size)?;
-        Some(Box::new(AnyCommand {
-            name: "item.place".into(),
-            params: json!({
-                "page": cx.page.tables.page.to_string(),
-                "kind": {"image": match &asset.data {
-                    Some(data) => json!({"data": data, "rect": [[min.0, min.1], [max.0, max.1]]}),
-                    None => json!({"asset": asset.hash, "rect": [[min.0, min.1], [max.0, max.1]]}),
-                }},
-            }),
-        }))
+        Some(Box::new(AnyCommand::named::<PlaceItem>(json!({
+            "page": cx.page.tables.page.to_string(),
+            "kind": {"image": match &asset.data {
+                Some(data) => json!({"data": data, "rect": [[min.0, min.1], [max.0, max.1]]}),
+                None => json!({"asset": asset.hash, "rect": [[min.0, min.1], [max.0, max.1]]}),
+            }},
+        }))))
     }
 
     /// A click at the current point.
