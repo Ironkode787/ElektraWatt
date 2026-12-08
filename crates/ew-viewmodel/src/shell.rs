@@ -156,19 +156,18 @@ pub mod cabinet;
 mod workspaces;
 // The Macros and Libraries navigators, Save as macro… and Make variable.
 mod macros;
+mod outputs;
 pub mod part_dialog;
 pub mod parts_many;
 pub mod parts_place;
-// The print pre-dialog.
-pub mod print;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use outputs::labels;
+pub use outputs::package;
+pub use outputs::print;
+pub use outputs::rework;
 // The user's keymap and the keymap editor.
 mod keymaps;
 mod revision;
-// Output ▸ Workshop ▸ Rework list….
-pub mod labels;
-pub mod rework;
-// Output ▸ Workshop ▸ Package….
-pub mod package;
 // The one-time tips, the glossary pane and the wire-colour view.
 mod glossary;
 /// The start-up offer after a crash.

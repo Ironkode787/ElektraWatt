@@ -28,10 +28,10 @@ use ew_api::output::print::{Fit, Paper, PrintOptions, PrintSet};
 use ew_api::output::{OutputError, PageRow, PageSelection};
 use serde_json::{Map, Value};
 
-use super::jobs::bool_param;
-use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::jobs::JobKind;
 use crate::key;
+use crate::shell::jobs::bool_param;
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -218,7 +218,7 @@ impl PageChoice {
     /// Takes `range`, `sections` (the ticked numbers separated by `,`, an empty text ticks none) and `pages` of `p`;
     /// refused in words: an unknown range, the current page while no page that prints is on show, a range of selected
     /// pages while none is selected, an unknown section.
-    pub(super) fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
+    pub(in crate::shell) fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
         let range = match string_param(p, "range")? {
             None => None,
             Some(w) => match PrintRange::parse(w) {
@@ -500,7 +500,7 @@ impl ShellModel {
     }
 
     /// Cancels the running build and forgets the built set (the dialog closes).
-    pub(super) fn drop_print(&mut self) {
+    pub(in crate::shell) fn drop_print(&mut self) {
         if let Some((_, job)) = self.print.job.take() {
             job.cancel();
         }
@@ -508,7 +508,7 @@ impl ShellModel {
     }
 
     /// Cancels the running build and waits for its end (the shell's end: no thread outlives it).
-    pub(super) fn stop_print(&mut self) {
+    pub(in crate::shell) fn stop_print(&mut self) {
         if let Some((_, job)) = self.print.job.take() {
             job.cancel();
             let _ = job.wait();
@@ -518,7 +518,7 @@ impl ShellModel {
 
     /// A new choice of pages: the whole project, the project's sections unticked, the current page and the pages
     /// selected in the Pages navigator as they stand; `None` without a project.
-    pub(super) fn page_choice(&self) -> Option<PageChoice> {
+    pub(in crate::shell) fn page_choice(&self) -> Option<PageChoice> {
         let project = crate::shell::gated(&self.project).ok()?;
         let sections = ew_api::output::print::sections(&project.session.query())
             .into_iter()
@@ -726,7 +726,7 @@ impl ShellModel {
 
     /// Takes the end of a finished build (the window every frame, the script runner before every step); a build
     /// whose dialog has closed is cancelled.
-    pub(super) fn poll_print(&mut self) {
+    pub(in crate::shell) fn poll_print(&mut self) {
         if self.print_dialog().is_none() {
             self.drop_print();
             return;

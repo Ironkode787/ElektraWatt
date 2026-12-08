@@ -15,10 +15,10 @@ use ew_api::PackageMember;
 use ew_api::checks::Severity;
 use serde_json::{Map, Value, json};
 
-use super::jobs::{absolute_target, bool_param, inside};
-use super::{Dialog, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::jobs::JobKind;
 use crate::key;
+use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::{Dialog, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 
 /// One member the dialog offers.
@@ -559,7 +559,7 @@ impl ShellModel {
 
     /// After a dispatch: a package fix's card gone (applied or cancelled), the package dialog it came from opens again,
     /// its findings read again and its choices kept.
-    pub(super) fn return_to_package(&mut self) {
+    pub(in crate::shell) fn return_to_package(&mut self) {
         let card = self
             .properties()
             .card()

@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use ew_api::{ReworkAction, ReworkBase, ReworkError, ReworkRelease};
 use serde_json::{Map, Value};
 
-use super::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 
 /// The Rework list… dialog.
@@ -147,7 +147,7 @@ fn counted(action: ReworkAction, n: usize) -> String {
 }
 
 /// Why a rework list could not be made, in the window's language.
-pub(super) fn reason(e: &ReworkError) -> String {
+pub(in crate::shell) fn reason(e: &ReworkError) -> String {
     match e {
         ReworkError::NoRelease | ReworkError::NotReleased(_) => {
             strings::text(key!("rework-no-release")).to_owned()
@@ -267,7 +267,7 @@ impl ShellModel {
     }
 
     /// The releases whose archive is found, newest first, each with its words.
-    pub(super) fn rework_releases(&self) -> Vec<(ReworkRelease, String)> {
+    pub(in crate::shell) fn rework_releases(&self) -> Vec<(ReworkRelease, String)> {
         let Some(project) = &self.project else {
             return Vec::new();
         };

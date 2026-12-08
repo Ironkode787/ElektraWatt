@@ -14,11 +14,11 @@ use std::path::PathBuf;
 use ew_api::{LabelScope, ReworkBase, ReworkRelease};
 use serde_json::{Map, Value, json};
 
-use super::{
+use crate::key;
+use crate::shell::{
     Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
     string_param,
 };
-use crate::key;
 use crate::strings;
 
 /// Which labels the files hold.
@@ -190,7 +190,7 @@ fn labels_form(profile: &ew_api::LabelProfile) -> FormDialog {
                 label: None,
                 name: "file".into(),
                 label_key: key!("field-project-settings-workshop-label-profile-file"),
-                choices: &super::choices::FILE_FORM,
+                choices: &crate::shell::choices::FILE_FORM,
                 options: Vec::new(),
                 value: profile.file.clone(),
             },
@@ -198,7 +198,7 @@ fn labels_form(profile: &ew_api::LabelProfile) -> FormDialog {
                 label: None,
                 name: "delimiter".into(),
                 label_key: key!("field-project-settings-workshop-label-profile-delimiter"),
-                choices: &super::choices::DELIMITER,
+                choices: &crate::shell::choices::DELIMITER,
                 options: Vec::new(),
                 value: profile.delimiter.clone(),
             },
