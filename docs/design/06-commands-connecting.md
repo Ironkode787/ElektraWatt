@@ -201,7 +201,7 @@ join with the part's new device as its "New device", and once the device has no 
 placement is a new device of the part. **From a part:** the picker and the part dialog list the generic starter parts of a system library after the
 project's embedded copies ([07](07-symbols-parts-macros.md) §2.1); a placement from one embeds it with its closure in a
 `library.embed` before the placement, two undo steps. Every starter symbol has a tested path to a usable
-device (`crates/ew-viewmodel/tests/starter_symbols.rs`).
+device (`crates/ew-viewmodel/tests/schematic/starter_symbols.rs`).
 
 **Device from part lists the
 project's own part copies and the libraries' parts in one order**, by maker and part number, so a library part keeps

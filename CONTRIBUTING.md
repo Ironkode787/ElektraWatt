@@ -73,8 +73,10 @@ There is no continuous integration until 1.0. `check` is the check.
   source, or assert a relation (equal sets, a subset, "one per command", "not empty"). Counts of the test's own
   fixture are fine. The sample project (`fixtures/sample/`) is shared by many tests and grows with the program, so it
   is not a test's own fixture: do not write its page, device or row totals.
-- A new integration test goes into its crate's one test binary, `tests/it/<name>.rs`. Touch `tests/it/main.rs`
-  once after you add the file, since cargo does not see a new file in that folder until `main.rs` changes.
+- A new integration test goes into its crate's test binary, `tests/it/<name>.rs`. A new test of the shell in
+  `ew-viewmodel` goes into its area's program, `tests/<area>/<name>.rs` (the folder of the area it tests); a test that no
+  area claims stays in `tests/it/`. Touch that program's `main.rs` once after you add the file, since cargo does not see a new file
+  in that folder until `main.rs` changes. One program runs with `cargo xtask check -p ew-viewmodel -- 'binary(<area>)'`.
 - No performance tests and no timing assertions during development.
 - The window's picture tests (`ew-ui`: `snapshots::*`, `overlays::*`) judge on both platforms: they compare with
   the one set of blessed pictures under `tests/expected/`, on Windows (WARP) and on Linux (Mesa's lavapipe), within

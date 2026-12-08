@@ -250,6 +250,18 @@ to come when it has code: `ew-panel`, `ew-render3d` (GPL); `ew-devdesc`, `ew-ste
 `ew-plugin-wit`, `ew-plugin-sdk` (permissive); `ew-rhai`, `ew-script`, `ew-plugin-host`, `ew-step-worker`,
 `ew-sysprobe`, `ew-viewer`, `ew-py` (GPL).
 
+### 3.7 Adding a domain
+
+A domain (a kind of thing the project keeps, such as the fluid media) lands in one place per layer, from the
+bottom up:
+
+- the format: a module of `ew-schema` (its record) and of `ew-derive` (what it derives from it);
+- the rules, the commands and the reports: a module of `ew-checks`, of `ew-commands` and of `ew-reports`;
+- the views the window reads: a module of `ew-api`;
+- the shell: one folder `ew-viewmodel/src/shell/<area>/` for its state, its acts and its rows (of the action table,
+  the context menu and the describe text), with its test program `ew-viewmodel/tests/<area>/` (§9.1);
+- the window: its panel in `ew-ui`.
+
 ---
 
 ## 9. The shell and the window
