@@ -758,6 +758,21 @@ fn rows_commit_from_the_properties_grid() {
         json!({"row": "placement/derived.locked", "value": "true"}),
     );
     assert!(panel(&s).placement(f1).unwrap().locked);
+    // A Dutch window's Locked row shows "ja" and "nee" and takes them back.
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "placement/derived.locked", "value": "nee"}),
+    );
+    assert!(!panel(&s).placement(f1).unwrap().locked);
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "placement/derived.locked", "value": "ja"}),
+    );
+    assert!(panel(&s).placement(f1).unwrap().locked);
+    done(&mut s, "view.language", json!({"value": "en"}));
     let Outcome::Failed { message } = s.dispatch(
         "props.set",
         &json!({"row": "placement/derived.position", "value": "far"}),

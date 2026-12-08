@@ -1210,9 +1210,10 @@ pub fn enums_in_words(sheet: &mut PropertySheet) {
 /// the parser reads the stored words.
 pub fn enum_value_of<'t>(kind: &str, row: &PropRow, text: &'t str) -> std::borrow::Cow<'t, str> {
     if matches!(row.route, EditRoute::Command { .. }) {
-        // A Surface view choice typed in the UI language's words is its option.
+        // A Surface view choice typed in the UI language's words is its option; a yes or no (a placement's Locked)
+        // is read as any row's.
         let FieldType::Enum { options } = row.ty.inner() else {
-            return text.into();
+            return enum_word_of(kind, &row.path, &row.ty, text);
         };
         return options
             .iter()
