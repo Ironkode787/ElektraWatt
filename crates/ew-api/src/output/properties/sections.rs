@@ -290,12 +290,14 @@ impl SectionCx<'_, '_> {
                         let parts = rows[i + 1..]
                             .iter()
                             .any(|b| b.row.path.starts_with(&within) && b.row.route.is_editable());
-                        if parts
-                            && matches!(rows[i].row.ty.inner(), FieldType::Group(_))
-                            && !rows[i].row.actions.contains(&RowAction::Clear)
-                        {
-                            rows[i].row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
-                            rows[i].row.actions.clear();
+                        if parts && matches!(rows[i].row.ty.inner(), FieldType::Group(_)) {
+                            if rows[i].row.actions.contains(&RowAction::Clear) {
+                                // It is cleared or its parts edited: no editor opens on a group.
+                                rows[i].row.actions.retain(|a| *a != RowAction::Edit);
+                            } else {
+                                rows[i].row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
+                                rows[i].row.actions.clear();
+                            }
                         }
                     }
                     out.extend(rows);

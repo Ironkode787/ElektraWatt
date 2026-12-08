@@ -165,6 +165,10 @@ impl ShellModel {
                 }
                 (RowValue::One { json, text }, None) => {
                     if row.ty.is_container() || row.ty.inner().is_json_valued() {
+                        // No editor opens on JSON text but an unknown member's or an open setting's.
+                        if !json_editor_allowed(&row) {
+                            return Outcome::refused(key!("reason-action-not-offered"));
+                        }
                         json.to_string()
                     } else {
                         text.clone()
@@ -172,6 +176,9 @@ impl ShellModel {
                 }
                 // "Set all" (doc 16 §6.2): the first target's value of a list or group.
                 (RowValue::Varies { .. }, None) if row.ty.is_container() => {
+                    if !json_editor_allowed(&row) {
+                        return Outcome::refused(key!("reason-action-not-offered"));
+                    }
                     self.first_target_json(&section, &row)
                 }
                 _ => String::new(),
@@ -323,14 +330,19 @@ impl ShellModel {
                 ty @ (crate::properties::FieldType::Enum { .. } | crate::properties::FieldType::Variant(_)),
             ) => {
                 let f = filter.to_lowercase();
-                crate::properties::bare_words(ty)
+                crate::properties::offered_words(&section.kind, &row.path, ty)
                     .into_iter()
                     .map(|o| {
-                        (
-                            strings::field_choice_text(&section.kind, &row.path, o),
-                            // A form with members is chosen with its members at their defaults.
-                            ty.form_value(o).unwrap_or_else(|| Value::String(o.to_owned())),
-                        )
+                        let word = strings::field_choice_text(&section.kind, &row.path, o);
+                        // A form with members is chosen with them at their defaults; a form that needs a member of a
+                        // person's own puts its word and a space in the editor, which stays open for the member.
+                        let value = match ty.inner() {
+                            crate::properties::FieldType::Variant(_) => ty
+                                .form_value(o)
+                                .unwrap_or_else(|| Value::String(format!("{word} "))),
+                            _ => Value::String(o.to_owned()),
+                        };
+                        (word, value)
                     })
                     .filter(|(text, _)| text.to_lowercase().contains(&f))
                     .collect()
@@ -975,4 +987,11 @@ fn patch_numbering(existing: Option<Value>, device_format: &str, strip_format: &
         }
     }
     base
+}
+
+/// Whether an editor may open on the JSON text of `row`: only a member the schema does not list (an extra member of a
+/// record) and an open setting, which no typed editor can name; every other row is typed in words or edited by its parts.
+fn json_editor_allowed(row: &PropRow) -> bool {
+    row.category == crate::properties::Category::Extra
+        || matches!(row.ty.inner(), crate::properties::FieldType::Any)
 }

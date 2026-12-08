@@ -642,6 +642,23 @@ impl PropertiesPane {
             )
             .size()
             .x;
+        // A nested row's label reads whole: its column is at least its indent and its widest word (the rows of a form's
+        // members, two levels down, were cut to "Termina…"); the value of that row starts that much further right.
+        let widest_word = label
+            .split_whitespace()
+            .map(|word| {
+                ui.painter()
+                    .layout_no_wrap(
+                        word.to_owned(),
+                        crate::theme::font(&t.type_small),
+                        crate::theme::NONE,
+                    )
+                    .size()
+                    .x
+            })
+            .fold(0.0_f32, f32::max);
+        // It stops at half the row, where the label wraps at its words as it always did.
+        label_width = label_width.max((depth + widest_word).min(width * 0.5));
         if valueless {
             let room = width - 2.0 * t.space_4 - t.space_3 - t.size_control_inline;
             label_width = label_width.max((depth + natural).min(room));

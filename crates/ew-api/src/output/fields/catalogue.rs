@@ -411,19 +411,45 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
 ];
 
-/// The reasons a settable field is read-only in the grid, each naming what edits it instead or where: the narrowing
-/// table's and the table of members other commands own, which are the only places a route takes a reason from.
-#[cfg(test)]
-pub(crate) fn place_reasons() -> Vec<crate::Text> {
-    NARROWED
+/// The forms of a tagged value that no grid makes, because a number or a reference they hold has no neutral value, each
+/// with the place in the window that makes it: kind, field path, form, place.
+const FORM_PLACES: &[(&str, &str, &str, fn() -> crate::Text)] = &[
+    ("connection", "kind", "core", || text!("where-edited-cable-cores")),
+    ("connection", "kind", "bridge", || text!("where-edited-bridge")),
+];
+
+/// The place in the window that makes the form `form` of the field `path` of `kind`, where the grid does not.
+pub fn form_place(kind: &str, path: &str, form: &str) -> Option<crate::Text> {
+    FORM_PLACES
         .iter()
-        .map(|(_, _, _, why)| why())
-        .chain(
-            OTHER_COMMANDS
-                .iter()
-                .filter_map(|(_, _, _, place)| place.map(|p| p())),
-        )
-        .collect()
+        .find(|(k, p, f, _)| *k == kind && *p == path && *f == form)
+        .map(|(_, _, _, place)| place())
+}
+
+/// Whether the field `path` of `kind` (or the member of one) has a typed reader of its own for the forms of its value (a
+/// scale's `1:5`, a cable's length, a wire number, a PLC address, a bus address): it reads a form's word and what follows.
+pub fn typed_reader(kind: &str, path: &str) -> bool {
+    const FIELDS: &[(&str, &str)] = &[
+        ("page", "scale"),
+        ("device", "cable.length"),
+        ("device", "plc_module.slot"),
+        ("device", "plc_module.start"),
+        ("connection", "number"),
+        ("function", "bus_port.address"),
+        ("channel", "address"),
+    ];
+    FIELDS.iter().any(|(k, p)| *k == kind && under(path, p))
+}
+
+/// The reasons a settable field is read-only in the grid, or a form is not made by it, each naming what edits it instead
+/// or where: the narrowing table's, the table of members other commands own and the table of forms made elsewhere.
+pub fn place_reasons() -> Vec<crate::Text> {
+    let forms = FORM_PLACES.iter().map(|(_, _, _, place)| place());
+    let narrowed = NARROWED.iter().map(|(_, _, _, why)| why());
+    let commands = OTHER_COMMANDS
+        .iter()
+        .filter_map(|(_, _, _, place)| place.map(|p| p()));
+    forms.chain(narrowed).chain(commands).collect()
 }
 
 /// Whether `path` is `prefix` or lies below it.

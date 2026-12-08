@@ -1210,6 +1210,18 @@ impl ShellModel {
             self.props.medium_for = Some(choices.row.clone());
             return out;
         }
+        // A form that needs a member of a person's own: its word and a space go into the editor, which stays open.
+        if let Value::String(started) = &value
+            && started.ends_with(' ')
+            && self
+                .props_find(&choices.row)
+                .is_some_and(|(_, r)| matches!(r.ty.inner(), crate::properties::FieldType::Variant(_)))
+        {
+            if let Some(edit) = self.props.edit.as_mut() {
+                edit.buffer.clone_from(started);
+            }
+            return Outcome::Done;
+        }
         let typed = self
             .props
             .edit

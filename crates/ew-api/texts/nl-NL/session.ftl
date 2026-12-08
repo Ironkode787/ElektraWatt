@@ -1195,3 +1195,6 @@ clearance-sides = links { $p0 }, rechts { $p1 }, boven { $p2 }, onder { $p3 }, v
 refusal-input-pin-form = `{ $p0 }` is geen aansluitpunt: typ het kenmerk van het apparaat en de aanduiding van het punt, zoals -104A1:A
 refusal-input-pin-none = { $p0 } heeft geen aansluitpunt { $p1 }; zijn punten zijn { $p2 }
 refusal-input-pin-many = { $p0 } heeft meer dan één aansluitpunt { $p1 }: noem het punt van één apparaat
+refusal-input-form-elsewhere = "{ $p0 }" wordt hier niet gemaakt; het wordt gemaakt in { $p1 }
+where-edited-cable-cores = Aders verbinden… (Tekenen ▸ Verbinden)
+where-edited-bridge = Klemmen bruggen (Tekenen ▸ Verbinden)

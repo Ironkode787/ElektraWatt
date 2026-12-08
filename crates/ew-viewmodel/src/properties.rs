@@ -139,6 +139,24 @@ pub fn bare_words(ty: &FieldType) -> Vec<&str> {
     }
 }
 
+/// The words a choice list of the field `path` of `kind` offers: an enumeration's, and every form of a tagged value that a
+/// person can make: one with members at their defaults, one with a plain member typed after its word, one that the field's
+/// typed reader reads after its word (`rack 3`).
+pub fn offered_words<'t>(kind: &str, path: &str, ty: &'t FieldType) -> Vec<&'t str> {
+    match ty.inner() {
+        FieldType::Variant(forms) => forms
+            .iter()
+            .filter(|f| {
+                ty.form_value(&f.name).is_some()
+                    || f.payload.as_ref().is_some_and(FieldType::has_words_reader)
+                    || (f.payload.is_some() && ew_api::output::typed_reader(kind, path))
+            })
+            .map(|f| f.name.as_str())
+            .collect(),
+        _ => bare_words(ty),
+    }
+}
+
 /// The page's connection grid row, whose editor lists the grids in words.
 pub(crate) const GRID_ROW: &str = "page/grid";
 
@@ -1234,15 +1252,11 @@ pub fn enum_word_of<'t>(kind: &str, path: &str, ty: &FieldType, text: &'t str) -
             text.into()
         };
     }
-    // A form with one member of a plain type typed in the window's words (`Met naam page-based`) is its stored word and the
-    // member (`named page-based`).
+    // A form with members typed in the window's words (`Met naam page-based`, `In het rek 3`) is its stored word and what
+    // follows (`named page-based`, `rack 3`).
     if let FieldType::Variant(forms) = ty.inner() {
         let lower = typed.to_lowercase();
-        for form in forms.iter().filter(|f| {
-            f.payload
-                .as_ref()
-                .is_some_and(|p| !matches!(p, FieldType::Group(_)))
-        }) {
+        for form in forms.iter().filter(|f| f.payload.is_some()) {
             let mut words: Vec<String> = strings::field_choice_texts(kind, path, &form.name)
                 .into_iter()
                 .map(str::to_owned)
@@ -1258,7 +1272,11 @@ pub fn enum_word_of<'t>(kind: &str, path: &str, ty: &FieldType, text: &'t str) -
             }
         }
     }
-    let words = bare_words(ty);
+    // Every form's word reads back, so that one the grid does not make is refused by the place that makes it.
+    let words: Vec<&str> = match ty.inner() {
+        FieldType::Variant(forms) => forms.iter().map(|f| f.name.as_str()).collect(),
+        _ => bare_words(ty),
+    };
     // The word as the window's language words it, or as any shipped language does: the stored word either way.
     words
         .iter()
@@ -1453,6 +1471,13 @@ pub fn shapes_in_words(
     stored: &dyn Fn(ew_api::output::Uuid, &str, &str) -> Option<Value>,
 ) {
     for section in &mut sheet.sections {
+        // A value whose members stand as rows under it says its form alone: the rows say the rest.
+        let paths: Vec<String> = section.rows.iter().map(|r| r.path.clone()).collect();
+        let has_members = |p: &str| {
+            paths
+                .iter()
+                .any(|q| q.len() > p.len() && q.starts_with(p) && q.as_bytes()[p.len()] == b'.')
+        };
         for row in &mut section.rows {
             let (ty, path) = (row.ty.inner(), row.path.as_str());
             if !matches!(
@@ -1476,7 +1501,11 @@ pub fn shapes_in_words(
             };
             match &mut row.value {
                 RowValue::One { json, text } if *text == raw(json) => {
-                    *text = shape_parts(&section.kind, path, ty, json, leaf, true).join(PART_JOIN);
+                    let mut parts = shape_parts(&section.kind, path, ty, json, leaf, true);
+                    if json.is_object() && has_members(path) {
+                        parts.truncate(1);
+                    }
+                    *text = parts.join(PART_JOIN);
                 }
                 RowValue::Varies { texts, .. } => {
                     for target in &section.targets {
@@ -1494,7 +1523,8 @@ pub fn shapes_in_words(
     }
 }
 
-/// What joins the parts of a composite value.
+/// What joins the parts of a composite value: it stands where a value has no member rows (a list's line, a table cell, a
+/// header); a row whose members are rows says its form alone.
 const PART_JOIN: &str = " · ";
 
 /// The parts of `json` as a value of type `ty` of the field `path` of `kind` ([`shapes_in_words`]); `lead` is whether

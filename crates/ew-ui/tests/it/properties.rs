@@ -1423,25 +1423,17 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
         json!({"category": "more", "kind": "device", "expanded": true}),
     );
     settle(&mut h);
-    // A label whose word is longer than the column left is cut on one line, its whole text in
-    // its tooltip (the label button's description).
+    // A nested row's label reads whole whatever the column left: its column is at least its indent and its widest word
+    // (a member row two levels down was cut to "Termina…"); the value beside it is whole too.
     let line = ew_ui::theme::current(&h.ctx).size_control_inline;
-    let cut = h
+    let label = h
         .get_all_by_role(egui::Role::Button)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Kenmerkletter"))
         .expect("the label Kenmerkletter");
-    // The whole label first, then the row's explanation.
-    assert_eq!(
-        cut.accesskit_node()
-            .description()
-            .as_deref()
-            .and_then(|d| d.lines().next()),
-        Some("Kenmerkletter")
-    );
-    assert!(cut.rect().height() <= line + 0.5, "one line: {:?}", cut.rect());
+    assert!(label.rect().height() <= line + 0.5, "one line: {:?}", label.rect());
     assert!(
-        texts_in_row(&h, "Kenmerkletter").contains(&("Kenmerkletter".to_owned(), true)),
-        "cut with an ellipsis"
+        texts_in_row(&h, "Kenmerkletter").contains(&("Kenmerkletter".to_owned(), false)),
+        "whole, no ellipsis"
     );
     dispatch(&mut h, "select.set", json!({"refs": ["-102S1", "-102S2"]}));
     settle(&mut h);
@@ -1777,4 +1769,37 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
     );
     settle(&mut h);
     assert!(!bordered(&mut h, "Page"), "a read-only value has none");
+}
+
+/// A member row's label reads whole at 1920 × 1080 in both languages: for every field the catalogues have, at the deepest
+/// indent a form's member gets, the indent and the label's widest word fit in half the Properties column (the label wraps at
+/// its words from there).
+#[test]
+fn every_member_label_reads_whole_in_the_properties_column() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    let t = ew_ui::theme::current(&h.ctx);
+    // The Properties column at 1920 × 1080 is 480 wide (measured on its frame); a member is at most four levels down.
+    let (half, indent) = (480.0 * 0.5, t.space_3 * 4.0);
+    let mut worst = 0.0_f32;
+    for language in ["en", "nl"] {
+        dispatch(&mut h, "view.language", json!({ "value": language }));
+        for kind in ew_viewmodel::ew_api::output::catalogue_kinds().map(|k| k.name()) {
+            for field in ew_viewmodel::ew_api::output::field_catalogue(kind).iter().flat_map(|c| c.iter()) {
+                let label = ew_viewmodel::strings::field_label(kind, &field.path);
+                for word in label.split_whitespace() {
+                    let width = h.ctx.fonts_mut(|f| {
+                        f.layout_no_wrap(word.to_owned(), ew_ui::theme::font(&t.type_small), egui::Color32::WHITE)
+                            .size()
+                            .x
+                    });
+                    worst = worst.max(width);
+                    assert!(indent + width <= half, "{language}: {kind} {}: `{word}` is {width} wide in {half} (indent {indent})", field.path);
+                }
+            }
+        }
+    }
+    assert!(worst > 0.0);
 }

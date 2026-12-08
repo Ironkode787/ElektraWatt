@@ -1213,3 +1213,6 @@ clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in f
 refusal-input-pin-form = `{ $p0 }` is no connection point: type its device's tag and the point's designation, as -104A1:A
 refusal-input-pin-none = { $p0 } has no connection point { $p1 }; its points are { $p2 }
 refusal-input-pin-many = { $p0 } has more than one connection point { $p1 }: name the point of one device
+refusal-input-form-elsewhere = "{ $p0 }" is not made here; it is made at { $p1 }
+where-edited-cable-cores = Connect cores… (Draw ▸ Connect)
+where-edited-bridge = Bridge terminals (Draw ▸ Connect)

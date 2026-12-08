@@ -213,6 +213,28 @@ impl FieldType {
         }
     }
 
+    /// Whether a value of the type is typed in words: a plain member of a form is typed after the form's word.
+    pub fn has_words_reader(&self) -> bool {
+        match self {
+            FieldType::Optional(inner) => inner.has_words_reader(),
+            FieldType::Text
+            | FieldType::Ident
+            | FieldType::MlText
+            | FieldType::Bool
+            | FieldType::Int { .. }
+            | FieldType::Dec3
+            | FieldType::Quantity
+            | FieldType::Csa
+            | FieldType::Nm
+            | FieldType::Point
+            | FieldType::Date
+            | FieldType::Colour
+            | FieldType::Enum { .. } => true,
+            FieldType::Link { kind } => kind == "part" || kind == "form",
+            _ => false,
+        }
+    }
+
     /// The names of the forms of a tagged value that [`FieldType::form_value`] makes, in schema order.
     pub fn formable_forms(&self) -> Vec<&str> {
         match self.inner() {
@@ -1276,6 +1298,22 @@ mod tests {
                     _ => false,
                 };
                 assert!(ok, "{name} {path}: {:?} {:?}", node.ty, node.route);
+                // Every form of such a field is made in the grid (with its members at their defaults, or typed as its word
+                // and a plain member, or by the field's typed reader) or its refusal names the place that makes it.
+                if let (FieldType::Variant(forms), EditRoute::FieldsSet { .. }) =
+                    (node.ty.inner(), &node.route)
+                {
+                    for form in forms {
+                        let made = node.ty.form_value(&form.name).is_some()
+                            || form
+                                .payload
+                                .as_ref()
+                                .is_some_and(|p| !matches!(p, FieldType::Group(_)) && p.has_words_reader())
+                            || typed_reader(name, path)
+                            || form_place(name, path, &form.name).is_some_and(|t| names_a_place(&t));
+                        assert!(made, "{name} {path}: the form {} is made nowhere", form.name);
+                    }
+                }
             }
         }
         assert!(settable > 0);

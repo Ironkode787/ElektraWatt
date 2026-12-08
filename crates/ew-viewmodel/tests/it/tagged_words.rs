@@ -378,3 +378,192 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
 
     shell.shutdown();
 }
+
+/// No editor opens on JSON text but an unknown member's or an open setting's: every row of every sheet of the sample (the
+/// project's, each page's, each thing a person can select on its drawn and panel pages) that offers Edit opens on words
+/// or is refused, and a row that can only be cleared offers no Edit.
+#[test]
+fn no_editor_opens_on_json_text() {
+    use ew_viewmodel::properties::{Category, RowAction};
+    use std::collections::BTreeSet;
+    let tmp = Tmp::new("tagged-json-editors");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    let mut tried: BTreeSet<String> = BTreeSet::new();
+    let mut opened = 0;
+    let mut walk = |shell: &mut ShellModel| {
+        let rows: Vec<(String, String, bool)> = shell
+            .properties()
+            .sheet()
+            .map(|sheet| {
+                sheet
+                    .sections
+                    .iter()
+                    .flat_map(|x| x.rows.iter().map(move |r| (x, r)))
+                    .filter(|(_, r)| r.actions.contains(&RowAction::Edit))
+                    .map(|(x, r)| {
+                        // One try per kind of row: the list items of a path are one.
+                        let generic = format!("{}/{}", x.kind, r.path.split('[').next().unwrap_or(&r.path));
+                        let json_ok = r.category == Category::Extra || matches!(r.ty.inner(), FieldType::Any);
+                        (r.key.clone(), generic, json_ok)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (key, generic, json_ok) in rows {
+            if !tried.insert(generic) {
+                continue;
+            }
+            if let Outcome::Done = shell.dispatch("props.edit", &json!({ "row": key })) {
+                opened += 1;
+                let buffer = shell.properties().edit().map(|e| e.buffer.clone()).unwrap_or_default();
+                assert!(
+                    json_ok || !buffer.starts_with(['{', '[', '"']),
+                    "{key} opens on JSON: {buffer}"
+                );
+                done(shell, "props.cancel", json!({}));
+            }
+        }
+    };
+    done(&mut shell, "props.project", json!({}));
+    walk(&mut shell);
+    let folios: Vec<String> = shell.page_rows().iter().map(|r| r.folio.clone()).collect();
+    for folio in folios {
+        done(&mut shell, "page.goto", json!({ "folio": folio }));
+        done(&mut shell, "select.set", json!({"ids": []}));
+        walk(&mut shell);
+        let mut ids: Vec<String> = shell
+            .canvas()
+            .map(|c| {
+                let t = &c.page().tables;
+                t.reps
+                    .iter()
+                    .map(|r| r.id.to_string())
+                    .chain(t.connections.iter().map(|r| r.id.to_string()))
+                    .chain(t.junctions.iter().map(|r| r.id.to_string()))
+                    .chain(t.items.iter().map(|r| r.id.to_string()))
+                    .chain(t.structure_boxes.iter().map(|r| r.id.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if let Some(panel) = shell.panel_tables() {
+            ids.push(panel.surface.to_string());
+            ids.extend(panel.carriers.iter().map(|c| c.id.to_string()));
+            ids.extend(panel.placements.iter().map(|p| p.id.to_string()));
+            ids.extend(panel.features.iter().map(|f| f.id.to_string()));
+        }
+        for id in ids {
+            done(&mut shell, "select.set", json!({"ids": [id]}));
+            walk(&mut shell);
+        }
+    }
+    assert!(opened > 20, "{opened}");
+    shell.shutdown();
+}
+
+/// A form the grid cannot make says where it is made, in either language: a connection's kind changed to Core or Bridge.
+#[test]
+fn a_form_the_grid_cannot_make_says_where_it_is_made() {
+    let tmp = Tmp::new("tagged-elsewhere");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}));
+    for (language, word, place) in [
+        ("en", "Core", "Connect cores… (Draw ▸ Connect)"),
+        ("en", "Bridge", "Bridge terminals (Draw ▸ Connect)"),
+        ("nl", "Bridge", "Klemmen bruggen (Tekenen ▸ Verbinden)"),
+        ("nl", "Ader", "Aders verbinden… (Tekenen ▸ Verbinden)"),
+    ] {
+        done(&mut shell, "view.language", json!({ "value": language }));
+        let typed = if word == "Ader" { "Kabelader" } else { word };
+        match shell.dispatch("props.set", &json!({"row": "connection/kind", "value": typed})) {
+            Outcome::Failed { message } => assert!(message.contains(place), "{language}: {message}"),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(strings::set_locale("en"));
+    shell.shutdown();
+}
+
+/// A person need not know a form exists: the choices offer every form that can be made. A form with a plain member puts
+/// its word and a space in the editor, which stays open for the member; a rack slot is typed after its word.
+#[test]
+fn the_choices_offer_every_form_that_can_be_made() {
+    let tmp = Tmp::new("tagged-offered");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"refs": ["tag:-201K1-Q1"]}));
+    done(&mut shell, "props.set", json!({"row": "device/tag.scheme", "value": "default"}));
+    done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
+    let items: Vec<String> = shell
+        .properties()
+        .choices()
+        .expect("choices")
+        .items
+        .iter()
+        .map(|(t, _)| t.clone())
+        .collect();
+    assert_eq!(items, ["Default", "Named", "Child"]);
+    let named = items.iter().position(|t| t == "Named").expect("Named");
+    done(&mut shell, "props.choose", json!({"index": named}));
+    assert_eq!(shell.properties().edit().map(|e| e.buffer.clone()), Some("Named ".to_owned()));
+    done(&mut shell, "props.input", json!({"text": "Named page-based"}));
+    done(&mut shell, "props.commit", json!({}));
+    assert_eq!(
+        shown(&shell, "device/tag.scheme").map(|(_, j)| j),
+        Some(json!({"named": "page-based"}))
+    );
+    shell.shutdown();
+}
+
+/// Every path a place of the grid names (`place_reasons`, in both languages) is one the window has: each step of it, in
+/// parentheses or between arrows, is the text of a menu, a group, a button, a tool or an action of the window. (A place
+/// that gives no path, the canvas or a thing to delete, is no path.)
+#[test]
+fn every_path_a_place_names_is_one_the_window_has() {
+    const KINDS: [&str; 6] = ["menu-", "group-", "bar-", "action-", "tool-", "pane-"];
+    let mut checked = 0;
+    for language in ["en", "nl"] {
+        assert!(strings::set_locale(language));
+        let names: Vec<&str> = KINDS
+            .iter()
+            .flat_map(|prefix| {
+                strings::source_keys(prefix)
+                    .into_iter()
+                    .filter_map(move |rest| strings::lookup(&format!("{prefix}{rest}")))
+            })
+            .collect();
+        for place in ew_viewmodel::ew_api::output::place_reasons() {
+            let text = strings::render(&place);
+            let arrow = " \u{25b8} ";
+            // The steps, and whether each is the whole text of a name or only the end or start of a sentence's.
+            let steps: Vec<(&str, bool, bool)> = match (text.rfind('('), text.rfind(')')) {
+                (Some(open), Some(close)) if open < close => text[open + 1..close]
+                    .split(arrow)
+                    .map(|s| (s, true, true))
+                    .collect(),
+                _ if text.contains(arrow) => {
+                    let parts: Vec<&str> = text.split(arrow).collect();
+                    let last = parts.len() - 1;
+                    parts.into_iter().enumerate().map(|(i, s)| (s, i > 0, i < last)).collect()
+                }
+                _ => continue,
+            };
+            for (step, starts_whole, ends_whole) in steps {
+                let ok = names.iter().any(|n| match (starts_whole, ends_whole) {
+                    (true, true) => step == *n,
+                    (true, false) => step.starts_with(n),
+                    (false, true) => step.ends_with(n),
+                    (false, false) => step.contains(n),
+                });
+                assert!(ok, "{language}: {}: `{step}` of `{text}` is no name in the window", place.key());
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+    assert!(strings::set_locale("en"));
+}
