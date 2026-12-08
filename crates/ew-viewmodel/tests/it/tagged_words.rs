@@ -265,7 +265,13 @@ fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
         ),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
-        for (typed, said) in [("zzz:A", none), ("-104A1:ZZ", nothing), ("zzz", form)] {
+        // A terminal strip's tag holds no points: its terminal is meant, and the text names no point of one.
+        for (typed, said) in [
+            ("zzz:A", none),
+            ("-104A1:ZZ", nothing),
+            ("zzz", form),
+            ("-X1011:L1", form),
+        ] {
             match shell.dispatch("props.set", &json!({"row": "logical_net/master", "value": typed})) {
                 Outcome::Failed { message } => {
                     assert!(message.contains(said), "{language}: {typed}: {message}")

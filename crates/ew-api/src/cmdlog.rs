@@ -512,8 +512,10 @@ impl Session {
                         .collect::<Vec<_>>()
                 })
                 .collect();
-            return match found.as_slice() {
-                [(function, idx)] => Ok(serde_json::json!({ "cp": [function.as_uuid().to_string(), idx] })),
+            match found.as_slice() {
+                [(function, idx)] => {
+                    return Ok(serde_json::json!({ "cp": [function.as_uuid().to_string(), idx] }));
+                }
                 [] => {
                     let mut points: Vec<String> = q
                         .idx()
@@ -527,15 +529,18 @@ impl Session {
                         .collect();
                     points.sort();
                     points.dedup();
-                    Err(text!(
-                        "refusal-input-pin-none",
-                        tag,
-                        designation,
-                        points.join(", ")
-                    ))
+                    // A device without points (a terminal strip, `-X1011` of `-X1011:L1`) is not the one meant.
+                    if !points.is_empty() {
+                        return Err(text!(
+                            "refusal-input-pin-none",
+                            tag,
+                            designation,
+                            points.join(", ")
+                        ));
+                    }
                 }
-                _ => Err(text!("refusal-input-pin-many", tag, designation)),
-            };
+                _ => return Err(text!("refusal-input-pin-many", tag, designation)),
+            }
         }
         Err(refusal.unwrap_or_else(|| text!("refusal-input-pin-form", t)))
     }
