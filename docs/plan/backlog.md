@@ -18,6 +18,8 @@ added here.
 - FT-2515 `ew-api, ew-viewmodel`: A report block's title typed anew loses its other languages: F2 on a page of the list in Pages or on its row of Report blocks, and the Title row of its Properties, open on the title in the project's source language and write the typed text as one neutral text (`parse_field_input` of a multi-language text), so a block the window made, titled in every shipped language ("Parts list" and "Stuklijst"), prints the typed English title in a Dutch project too. A rename that writes the language it opened on and keeps the others.
 - FT-2516 `ew-viewmodel, ew-ui`: Symbol editor canvas: right-click menu (tools, paste, select all, fit). A person who right-clicks the drawing expects what a page's canvas offers there, the drawing tools, Paste of what he copied, Select all and Fit, and nothing opens.
 - FT-2517 `ew-ui`: The rows of the Parts stock view (Parts ▸ Workshop stock) carry no accessible name, so a screen reader and the test harness cannot name them.
+- FT-2518 `ew-api, ew-viewmodel`: The Find pane shows a hit's matched text as the stored `key=value` pair where the hit is a member that has a label and a worded value in Properties. A hit worded as Properties words that member.
+- FT-2519 `ew-viewmodel`: A macro card's conflict rows (`MacroInsert::conflicts`) are sentences made when the card opens, so an open card keeps them in the old language after a language switch, while its lead and its refusal follow. The rows kept as keyed texts and worded when drawn, as a refused preview is.
 
 #### The page's drawing
 
