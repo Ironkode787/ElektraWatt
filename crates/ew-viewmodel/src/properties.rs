@@ -124,8 +124,7 @@ pub fn has_options(ty: &FieldType) -> bool {
     matches!(
         ty.inner(),
         FieldType::Enum { .. } | FieldType::Colour | FieldType::Slot
-    ) || !bare_words(ty).is_empty()
-        || matches!(ty.inner(), FieldType::Link { kind } if kind == "part" || kind == "form")
+    ) || matches!(ty.inner(), FieldType::Link { kind } if kind == "part" || kind == "form")
         || ty.is_part_uses()
 }
 
@@ -151,7 +150,17 @@ pub(crate) const STYLE_ROW: &str = "page_item/kind.free_text.style";
 
 /// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles).
 pub fn opens_choices(row: &PropRow) -> bool {
-    has_options(&row.ty) || row.key == GRID_ROW || row.key == STYLE_ROW
+    // A tagged value that is one of its words offers them; one that holds more is typed (`1:5`).
+    let word = matches!(row.ty.inner(), FieldType::Variant(_))
+        && matches!(
+            &row.value,
+            RowValue::One {
+                json: Value::String(_),
+                ..
+            }
+        )
+        && !bare_words(&row.ty).is_empty();
+    has_options(&row.ty) || word || row.key == GRID_ROW || row.key == STYLE_ROW
 }
 
 /// How an editable row's value is chosen, which its cell shows (so that a drop-down row does not look like

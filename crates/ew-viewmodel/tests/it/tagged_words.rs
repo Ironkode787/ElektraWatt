@@ -51,13 +51,14 @@ fn a_tag_scheme_is_edited_in_its_words_and_an_unknown_word_is_refused() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
-    let stored = |s: &ShellModel| match find_row(s.properties().sheet().expect("a sheet"), "device/tag.scheme") {
-        Some((_, row)) => match &row.value {
-            RowValue::One { json, .. } => Some(json.clone()),
-            _ => None,
-        },
-        None => None,
-    };
+    let stored =
+        |s: &ShellModel| match find_row(s.properties().sheet().expect("a sheet"), "device/tag.scheme") {
+            Some((_, row)) => match &row.value {
+                RowValue::One { json, .. } => Some(json.clone()),
+                _ => None,
+            },
+            None => None,
+        };
     let folios: Vec<String> = shell.page_rows().iter().map(|r| r.folio.clone()).collect();
     let mut found = false;
     'pages: for folio in folios {
@@ -81,16 +82,28 @@ fn a_tag_scheme_is_edited_in_its_words_and_an_unknown_word_is_refused() {
         let (_, row) = find_row(sheet, "device/tag.scheme").expect("the row");
         assert_eq!(value_text(row), shown, "{language}");
         done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
-        assert_eq!(shell.properties().edit().map(|e| e.buffer.as_str()), Some(shown), "{language}");
+        assert_eq!(
+            shell.properties().edit().map(|e| e.buffer.as_str()),
+            Some(shown),
+            "{language}"
+        );
         done(&mut shell, "props.cancel", json!({}));
     }
     // The word of the other language is read back, in the window's own too.
     for (language, typed) in [("nl", "Default"), ("en", "Standaard"), ("nl", "Standaard")] {
         done(&mut shell, "view.language", json!({ "value": language }));
-        done(&mut shell, "props.set", json!({"row": "device/tag.scheme", "value": typed}));
+        done(
+            &mut shell,
+            "props.set",
+            json!({"row": "device/tag.scheme", "value": typed}),
+        );
         // The default scheme is no stored member.
         assert_ne!(stored(&shell), Some(json!("child")), "{typed} in {language}");
-        done(&mut shell, "props.set", json!({"row": "device/tag.scheme", "value": "child"}));
+        done(
+            &mut shell,
+            "props.set",
+            json!({"row": "device/tag.scheme", "value": "child"}),
+        );
         assert_eq!(stored(&shell), Some(json!("child")), "{language}");
     }
     // A word that is none of the choices is refused in words, whichever it looks like, and the value stays.
@@ -118,7 +131,6 @@ fn a_tagged_value_of_words_offers_its_words_as_choices() {
             payload: Some(FieldType::Text),
         },
     ]);
-    assert!(ew_viewmodel::properties::has_options(&words));
     assert_eq!(bare_words(&words), [&"default".to_owned()]);
 }
 
@@ -130,7 +142,14 @@ fn the_fact_line_says_the_form_of_a_tagged_value_only() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "105");
     let ids: Vec<String> = shell
         .canvas()
-        .map(|c| c.page().tables.connections.iter().map(|w| w.id.to_string()).collect())
+        .map(|c| {
+            c.page()
+                .tables
+                .connections
+                .iter()
+                .map(|w| w.id.to_string())
+                .collect()
+        })
         .unwrap_or_default();
     let mut checked = false;
     for id in ids {
@@ -145,8 +164,11 @@ fn the_fact_line_says_the_form_of_a_tagged_value_only() {
         }
         let facts = fact_line(sheet, face_of(sheet));
         let text: Vec<&str> = facts.iter().map(|f| f.text.as_str()).collect();
-        assert!(text.iter().any(|t| *t == "Bus line"), "{text:?}");
-        assert!(text.iter().all(|t| !t.contains('(') && !t.contains(" · ")), "{text:?}");
+        assert!(text.contains(&"Bus line"), "{text:?}");
+        assert!(
+            text.iter().all(|t| !t.contains('(') && !t.contains(" · ")),
+            "{text:?}"
+        );
         checked = true;
     }
     assert!(checked, "a bus line on folio 105");

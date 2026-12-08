@@ -230,10 +230,11 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
                     face.id
                 );
                 // Its label is a text of both languages, as a field's is (a row of no sheet above is named too).
-                if !path.starts_with("derived.tech.") && !path.starts_with("derived.accessory.") {
-                    if ew_viewmodel::strings::field_label_texts(kind, path).len() != 2 {
-                        unnamed.insert(key.to_string());
-                    }
+                if !path.starts_with("derived.tech.")
+                    && !path.starts_with("derived.accessory.")
+                    && ew_viewmodel::strings::field_label_texts(kind, path).len() != 2
+                {
+                    unnamed.insert(key.to_string());
                 }
                 continue;
             }
@@ -244,7 +245,11 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
             assert!(catalogue || shown, "{}: {key} names no field", face.id);
         }
     }
-    assert_eq!(unnamed, BTreeSet::new(), "rows the program makes whose label is no text");
+    assert_eq!(
+        unnamed,
+        BTreeSet::new(),
+        "rows the program makes whose label is no text"
+    );
     s.shutdown();
 }
 
