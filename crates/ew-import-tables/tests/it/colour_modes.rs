@@ -9,7 +9,9 @@ use crate::common;
 
 use ew_import_tables::TablesImporter;
 use ew_import_tables::ids::record_id;
-use ew_interop_api::{Code, ImportBatch, ImportInput, ImportMode, QuickFixProposal, ReportEntry, Severity};
+use ew_interop_api::{
+    Code, ImportBatch, ImportInput, ImportMode, QuickFixProposal, ReportEntry, Say, Severity, TablesSay,
+};
 use ew_schema::{ColourCode, ColourSpec, Conductor, Connection, IecColour, LibDocument, Record};
 use serde_json::json;
 
@@ -90,9 +92,12 @@ fn strict_refuses_a_foreign_colour_code() {
     assert_eq!(found.len(), 1, "{:#?}", b.report.entries);
     assert_eq!(found[0].severity, Severity::Error);
     assert_eq!(
-        found[0].message,
-        "row dropped: column `colour`: `BR` is a foreign colour code (IEC 60757: BN); a strict import stores \
-         no foreign code (EW-CORE-031)"
+        found[0].say,
+        Say::from(TablesSay::ColourForeignRefused {
+            column: "colour".into(),
+            alias: "BR".into(),
+            code: "BN".into(),
+        })
     );
     at(found[0], "conductors.csv", "-106W1:BN");
     assert!(entries(&b, Code::FOREIGN_VALUE).is_empty());
@@ -124,8 +129,12 @@ fn lenient_keeps_a_foreign_colour_code_with_a_quick_fix() {
     let e = found[0];
     assert_eq!(e.severity, Severity::Warning);
     assert_eq!(
-        e.message,
-        "column `colour`: `BR` kept as a foreign colour code (IEC 60757: BN)"
+        e.say,
+        Say::from(TablesSay::ColourForeign {
+            column: "colour".into(),
+            alias: "BR".into(),
+            code: "BN".into(),
+        })
     );
     at(e, "conductors.csv", "-106W1:BN");
     let id = record_id::<Conductor>("conductors", "-106W1:BN").to_string();
@@ -177,8 +186,12 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     let found = entries(&b, Code::FOREIGN_VALUE);
     assert_eq!(found.len(), 2, "{:#?}", b.report.entries);
     assert_eq!(
-        found[0].message,
-        "column `colour`: `BR` kept as a foreign colour code (IEC 60757: BN)"
+        found[0].say,
+        Say::from(TablesSay::ColourForeign {
+            column: "colour".into(),
+            alias: "BR".into(),
+            code: "BN".into(),
+        })
     );
     let id = record_id::<Conductor>("conductors", "-1W1:0").to_string();
     assert_eq!(
@@ -191,8 +204,11 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     );
     // Two aliases in one cell: one finding listing both, the label lists both codes.
     assert_eq!(
-        found[1].message,
-        "column `colour`: `WS` → `WH` and `BR` → `BN` kept as foreign colour codes (IEC 60757)"
+        found[1].say,
+        Say::from(TablesSay::ColourForeignMany {
+            column: "colour".into(),
+            pairs: "`WS` → `WH`, `BR` → `BN`".into(),
+        })
     );
     let fix = found[1].fix.as_ref().expect("a fix");
     assert_eq!(fix.label, "use WH, BN");
@@ -203,9 +219,11 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     assert!(conductor(&b, "-1W1:0").is_none() && conductor(&b, "-1W1:1").is_none());
     assert_eq!(errors(&b).len(), 2);
     assert_eq!(
-        errors(&b)[1].message,
-        "row dropped: column `colour`: `WS` → `WH` and `BR` → `BN` are foreign colour codes (IEC 60757); a strict \
-         import stores no foreign code (EW-CORE-031)"
+        errors(&b)[1].say,
+        Say::from(TablesSay::ColourForeignManyRefused {
+            column: "colour".into(),
+            pairs: "`WS` → `WH`, `BR` → `BN`".into(),
+        })
     );
 }
 
@@ -249,8 +267,12 @@ fn a_connection_override_gets_a_quick_fix_on_overrides_colour() {
     let e = &b.report.entries[0];
     assert_eq!((e.code, e.severity), (Code::FOREIGN_VALUE, Severity::Warning));
     assert_eq!(
-        e.message,
-        "column `colour`: `GE` kept as a foreign colour code (IEC 60757: YE)"
+        e.say,
+        Say::from(TablesSay::ColourForeign {
+            column: "colour".into(),
+            alias: "GE".into(),
+            code: "YE".into(),
+        })
     );
     at(e, "connections.csv", "W1");
     assert_eq!(
@@ -338,8 +360,12 @@ fn a_colour_profile_row_follows_the_mode() {
     let found = entries(&b, Code::FOREIGN_VALUE);
     assert_eq!(found.len(), 1, "{:#?}", b.report.entries);
     assert_eq!(
-        found[0].message,
-        "column `code`: `WS` kept as a foreign colour code (IEC 60757: WH)"
+        found[0].say,
+        Say::from(TablesSay::ColourForeign {
+            column: "code".into(),
+            alias: "WS".into(),
+            code: "WH".into(),
+        })
     );
     assert_eq!(found[0].fix, None);
     assert!(errors(&b).is_empty());

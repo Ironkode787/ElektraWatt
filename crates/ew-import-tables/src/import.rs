@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use ew_interop_api::{
-    Code, ImportBatch, ImportContext, ImportError, ImportInput, ImportReport, Severity, SourceInfo,
+    Code, ImportBatch, ImportContext, ImportError, ImportInput, ImportReport, Severity, SourceInfo, TablesSay,
 };
 use ew_schema::{ImportLineage, LibDocument, LineageAnchor, Record, Sha256};
 use sha2::Digest;
@@ -118,7 +118,7 @@ impl TablesImporter {
                     name,
                     None,
                     None,
-                    "not a .csv file; ignored",
+                    TablesSay::FileNotCsv,
                 );
                 continue;
             };
@@ -129,7 +129,7 @@ impl TablesImporter {
                     name,
                     None,
                     None,
-                    "unknown table; ignored",
+                    TablesSay::TableUnknown,
                 );
                 continue;
             };
@@ -141,21 +141,14 @@ impl TablesImporter {
                         tables.insert(spec.name, t);
                     }
                 }
-                Err(e) => match limit_error(&e) {
-                    Some(what) => {
+                Err(e) => match table_refusal(&e) {
+                    Err((what, limit)) => {
                         return Err(ImportError::LimitExceeded {
                             what: format!("{what} of {name}"),
-                            limit: limit_value(&e),
+                            limit,
                         });
                     }
-                    None => findings.at(
-                        Code::MALFORMED_ITEM,
-                        Severity::Error,
-                        name,
-                        None,
-                        error_line(&e),
-                        format!("table refused: {e}"),
-                    ),
+                    Ok((say, line)) => findings.at(Code::MALFORMED_ITEM, Severity::Error, name, None, line, say),
                 },
             }
         }
@@ -287,9 +280,10 @@ impl TablesImporter {
             }
         }
         let entries = std::mem::take(&mut cx.findings).finish();
+        // A row dropped is an error that names the row's key; the findings about a whole table name none.
         report.stats.dropped = entries
             .iter()
-            .filter(|e| e.severity == Severity::Error && e.message.starts_with("row dropped"))
+            .filter(|e| e.severity == Severity::Error && e.location.as_ref().is_some_and(|l| l.item.is_some()))
             .count() as u32;
         report.entries = entries;
         Ok(ImportBatch {
@@ -301,38 +295,59 @@ impl TablesImporter {
     }
 }
 
-pub(crate) fn limit_error(e: &CsvError) -> Option<&'static str> {
-    match e {
-        CsvError::TooLarge { .. } => Some("file size"),
-        CsvError::TooManyRows { .. } => Some("row count"),
-        CsvError::TooManyCells { .. } => Some("cell count"),
-        CsvError::TooManyColumns { .. } => Some("column count"),
-        CsvError::CellTooLong { .. } => Some("cell size"),
-        _ => None,
-    }
-}
-
-pub(crate) fn limit_value(e: &CsvError) -> u64 {
-    match e {
-        CsvError::TooLarge { limit } => *limit,
-        CsvError::TooManyRows { limit }
-        | CsvError::TooManyCells { limit }
-        | CsvError::TooManyColumns { limit, .. }
-        | CsvError::CellTooLong { limit, .. } => *limit as u64,
-        _ => 0,
-    }
-}
-
-pub(crate) fn error_line(e: &CsvError) -> Option<u32> {
-    match e {
-        CsvError::TooManyColumns { line, .. }
-        | CsvError::CellTooLong { line, .. }
-        | CsvError::NotUtf8 { line }
-        | CsvError::EmptyLine { line }
-        | CsvError::StrayQuote { line, .. }
-        | CsvError::StrayCr { line, .. }
-        | CsvError::UnterminatedQuote { line, .. }
-        | CsvError::RaggedRow { line, .. } => Some(*line),
-        _ => None,
+/// What a table that is not one of the dialect says: the finding and its line, or, for a limit the table exceeds, the
+/// limit's name and value (the whole import is refused).
+pub(crate) fn table_refusal(e: &CsvError) -> Result<(TablesSay, Option<u32>), (&'static str, u64)> {
+    let said = |say: TablesSay, line: u32| Ok((say, Some(line)));
+    match *e {
+        CsvError::TooLarge { limit } => Err(("file size", limit)),
+        CsvError::TooManyRows { limit } => Err(("row count", limit as u64)),
+        CsvError::TooManyCells { limit } => Err(("cell count", limit as u64)),
+        CsvError::TooManyColumns { limit, .. } => Err(("column count", limit as u64)),
+        CsvError::CellTooLong { limit, .. } => Err(("cell size", limit as u64)),
+        CsvError::Bom => Ok((TablesSay::CsvBom, None)),
+        CsvError::Empty => Ok((TablesSay::CsvEmpty, None)),
+        CsvError::EmptyColumnName { column } => Ok((
+            TablesSay::CsvEmptyColumnName {
+                column: column.into(),
+            },
+            None,
+        )),
+        CsvError::DuplicateColumn { ref name } => Ok((TablesSay::CsvDuplicateColumn { name: name.into() }, None)),
+        CsvError::NotUtf8 { line } => said(TablesSay::CsvNotUtf8 { line: line.into() }, line),
+        CsvError::EmptyLine { line } => said(TablesSay::CsvEmptyLine { line: line.into() }, line),
+        CsvError::StrayQuote { line, column } => said(
+            TablesSay::CsvStrayQuote {
+                line: line.into(),
+                column: column.into(),
+            },
+            line,
+        ),
+        CsvError::StrayCr { line, column } => said(
+            TablesSay::CsvStrayCr {
+                line: line.into(),
+                column: column.into(),
+            },
+            line,
+        ),
+        CsvError::UnterminatedQuote { line, column } => said(
+            TablesSay::CsvUnterminatedQuote {
+                line: line.into(),
+                column: column.into(),
+            },
+            line,
+        ),
+        CsvError::RaggedRow {
+            line,
+            expected,
+            found,
+        } => said(
+            TablesSay::CsvRaggedRow {
+                line: line.into(),
+                expected: expected.into(),
+                found: found.into(),
+            },
+            line,
+        ),
     }
 }

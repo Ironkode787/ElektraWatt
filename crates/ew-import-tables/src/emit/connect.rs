@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, Severity, TablesSay};
 use ew_schema::{
     AcDc, BevelSpec, Bond, BondKind, BridgeKind, BridgeSpec, BusLine, CircuitClass, Conductor, Connection,
     ConnectionKind, Endpoint, Junction, JunctionStyle, JunctionWiring, NumberSpec, Page, PotentialDef,
@@ -68,14 +68,14 @@ pub(crate) fn emit_conductors(cx: &mut Cx<'_>, table: Option<&Table>) {
         let pair = r.uint::<u8>("pair");
         let foreign = r.take_foreign();
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(cable), Some(core)) = (cable, core) else {
             continue;
         };
         let Some(cable_id) = cx.devices.get(cable).filter(|d| d.cable).map(|d| d.id) else {
-            cx.unresolved(row, &format!("`{cable}` is not a cable device"));
+            cx.unresolved(row, TablesSay::NotCableDevice { value: cable.into() });
             continue;
         };
         let id = record_id::<Conductor>("conductors", row.key());
@@ -132,7 +132,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
         let cable = r.text("cable");
         let corners = route_cells(&mut r);
         if !corners.is_empty() && page.is_none() {
-            r.fail("column `route` needs a page");
+            r.fail(TablesSay::RouteNeedsPage);
         }
         let kind = match r.text("kind") {
             None | Some("wire") => Some(PendingKind::Wire),
@@ -163,14 +163,12 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
                 })
             }
             Some(other) => {
-                r.fail(format!(
-                    "column `kind`: `{other}` is not supported (wire, core, bridge or bus)"
-                ));
+                r.fail(TablesSay::KindUnsupported { value: other.into() });
                 None
             }
         };
         if cable.is_some() && !matches!(kind, Some(PendingKind::Bus(_))) {
-            r.fail("column `cable` is only read for kind `bus`");
+            r.fail(TablesSay::CableOnlyForBus);
         }
         let overrides = WireOverrides {
             csa: r.csa("csa"),
@@ -180,7 +178,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
         };
         let foreign = r.take_foreign();
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(a), Some(b), Some(kind)) = (a, b, kind) else {
@@ -190,19 +188,19 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
         let a = match cx.endpoint(a) {
             Ok(e) => e,
             Err(m) => {
-                cx.unresolved(row, &m);
+                cx.unresolved(row, m);
                 continue;
             }
         };
         let b = match cx.endpoint(b) {
             Ok(e) => e,
             Err(m) => {
-                cx.unresolved(row, &m);
+                cx.unresolved(row, m);
                 continue;
             }
         };
         if a == b {
-            cx.malformed(row, "both endpoints are the same");
+            cx.malformed(row, TablesSay::EndpointsSame);
             continue;
         }
         let page = match page {
@@ -210,7 +208,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(p) => match cx.pages.get(p) {
                 Some(info) => Some(*info),
                 None => {
-                    cx.unresolved(row, &format!("unknown page `{p}`"));
+                    cx.unresolved(row, TablesSay::unknown("page", p));
                     continue;
                 }
             },
@@ -220,7 +218,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
                 match stored_route(cx, info, (&a, &b), ends_text, &corners) {
                     Ok(route) => route,
                     Err(m) => {
-                        cx.malformed(row, &m);
+                        cx.malformed(row, m);
                         continue;
                     }
                 }
@@ -238,7 +236,13 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
                     Some(key) => match cx.devices.get(key).filter(|d| d.cable) {
                         Some(d) => Some(d.id),
                         None => {
-                            cx.unresolved(row, &format!("`{key}` in column `cable` is not a cable device"));
+                            cx.unresolved(
+                                row,
+                                TablesSay::NotCableDeviceIn {
+                                    value: key.into(),
+                                    column: "cable".into(),
+                                },
+                            );
                             continue;
                         }
                     },
@@ -251,7 +255,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
             PendingKind::Core(key) => match cx.conductors.get(key) {
                 Some(id) => ConnectionKind::Core(*id),
                 None => {
-                    cx.unresolved(row, &format!("unknown conductor `{key}`"));
+                    cx.unresolved(row, TablesSay::unknown("conductor", key));
                     continue;
                 }
             },
@@ -299,16 +303,16 @@ fn route_cells(r: &mut Rd<'_>) -> Vec<((i64, i64), i64, i64)> {
     for item in r.list("route") {
         let px = |v: &str| {
             v.parse::<i64>()
-                .map_err(|_| format!("`{v}` is not a whole number of px"))
+                .map_err(|_| TablesSay::RoutePxBad { value: v.into() })
         };
         let parsed = match item.split(' ').collect::<Vec<_>>().as_slice() {
             [cell] => parse_cell(cell).map(|c| (c, 0, 0)),
             [cell, dx, dy] => parse_cell(cell).and_then(|c| Ok((c, px(dx)?, px(dy)?))),
-            _ => Err(format!("`{item}` is not `<cell>` or `<cell> <dx> <dy>`")),
+            _ => Err(TablesSay::RouteItemBad { value: item.into() }),
         };
         match parsed {
             Ok(c) => out.push(c),
-            Err(e) => r.fail(format!("column `route`: {e}")),
+            Err(e) => r.fail(e),
         }
     }
     out
@@ -328,7 +332,7 @@ fn stored_route(
     (a, b): (&Endpoint, &Endpoint),
     (a_text, b_text): (&str, &str),
     corners: &[((i64, i64), i64, i64)],
-) -> Result<Vec<Pt2>, String> {
+) -> Result<Vec<Pt2>, TablesSay> {
     let end = |e: &Endpoint, text: &str| {
         match e {
             Endpoint::Cp(f, idx) => cx.cp_points.get(&(*f, *idx, page.id)).map(|(_, p)| *p),
@@ -339,12 +343,7 @@ fn stored_route(
                 .map(|(_, p)| *p),
             _ => None,
         }
-        .ok_or_else(|| {
-            format!(
-                "column `route`: `{text}` is not a CP drawn by a symbol or a black box, nor a junction, on the \
-                 connection's page"
-            )
-        })
+        .ok_or_else(|| TablesSay::RouteEndNotDrawn { value: text.into() })
     };
     // An end the tables do not place (a strip segment's terminal, drawn from derived queries: a CP of a function no
     // symbol or black box draws) is named by the route itself: its first item is end `a`'s point, its last end `b`'s
@@ -364,13 +363,11 @@ fn stored_route(
     };
     let (a_named, b_named) = (undrawn(a), undrawn(b));
     let mut corners = corners;
-    let grid_point = |c: &((i64, i64), i64, i64)| -> Result<Pt2, String> {
-        let p = cell_point(c.0, c.1, c.2).ok_or("column `route`: a corner is out of range")?;
+    let grid_point = |c: &((i64, i64), i64, i64)| -> Result<Pt2, TablesSay> {
+        let p = cell_point(c.0, c.1, c.2).ok_or(TablesSay::RouteCornerOutOfRange)?;
         match (grid_index(page.grid, p.x), grid_index(page.grid, p.y)) {
             (Some(_), Some(_)) => Ok(p),
-            _ => Err(
-                "column `route`: an end's point is off the page grid (positions are never snapped)".into(),
-            ),
+            _ => Err(TablesSay::RouteEndOffGrid),
         }
     };
     let a = match end(a, a_text) {
@@ -396,11 +393,11 @@ fn stored_route(
         },
     };
     let px = |v: Nm| Grid::QET_1PX.snap(v);
-    let coordinate = |v: Nm, ends: [Nm; 2]| -> Result<Nm, String> {
+    let coordinate = |v: Nm, ends: [Nm; 2]| -> Result<Nm, TablesSay> {
         match ends.into_iter().find(|e| px(*e) == px(v)) {
             Some(e) => Ok(e),
             None if grid_index(page.grid, v).is_some() => Ok(v),
-            None => Err("column `route`: a corner is off the page grid (positions are never snapped)".into()),
+            None => Err(TablesSay::RouteCornerOffGrid),
         }
     };
     let mut route = vec![a];
@@ -409,7 +406,7 @@ fn stored_route(
     // between ends 1 nm apart is kept, and no stored segment leans.
     let last = corners.len().saturating_sub(1);
     for (k, (cell, dx, dy)) in corners.iter().enumerate() {
-        let p = cell_point(*cell, *dx, *dy).ok_or("column `route`: a corner is out of range")?;
+        let p = cell_point(*cell, *dx, *dy).ok_or(TablesSay::RouteCornerOutOfRange)?;
         let near = |a: Nm, b: Nm| if k > 0 && k == last { [b, a] } else { [a, b] };
         route.push(Pt2::new(
             coordinate(p.x, near(a.x, b.x))?,
@@ -503,7 +500,7 @@ fn drop_junction(cx: &mut Cx<'_>, ix: &mut JunctionIndex, key: &str, id: Id<Junc
             CONNECTIONS_FILE,
             Some(conn_key),
             None,
-            format!("row dropped: its junction `{key}` was dropped"),
+            TablesSay::JunctionDropped { value: key.into() },
         );
     }
     touched
@@ -512,9 +509,9 @@ fn drop_junction(cx: &mut Cx<'_>, ix: &mut JunctionIndex, key: &str, id: Id<Junc
 /// Why a junction row is refused: a reference that does not resolve (EW-IMP-003) or another problem (EW-IMP-002).
 enum Refusal {
     /// A reference does not resolve.
-    Unresolved(String),
+    Unresolved(TablesSay),
     /// Any other problem.
-    Malformed(String),
+    Malformed(TablesSay),
 }
 
 /// CI-04: the sequence names existing connections that end at the junction, each once, and every connection
@@ -531,27 +528,29 @@ fn check_sequence(
     let mut ids = Vec::with_capacity(sequence.len());
     for entry in sequence {
         let Some(conn) = cx.connections.get(*entry) else {
-            return Err(Refusal::Unresolved(format!(
-                "sequence names unknown connection `{entry}`"
-            )));
+            return Err(Refusal::Unresolved(TablesSay::SequenceUnknownConnection {
+                value: (*entry).into(),
+            }));
         };
         if !ends_here(&conn.a) && !ends_here(&conn.b) {
-            return Err(Refusal::Malformed(format!(
-                "connection `{entry}` does not end at junction `{key}`"
-            )));
+            return Err(Refusal::Malformed(TablesSay::SequenceNotAtJunction {
+                connection: (*entry).into(),
+                junction: key.into(),
+            }));
         }
         if !listed.insert(entry) {
-            return Err(Refusal::Malformed(format!(
-                "connection `{entry}` is listed twice"
-            )));
+            return Err(Refusal::Malformed(TablesSay::SequenceListedTwice {
+                connection: (*entry).into(),
+            }));
         }
         ids.push(conn.id);
     }
     for conn_key in ix.ends.get(&id).map(Vec::as_slice).unwrap_or_default() {
         if cx.connections.contains_key(conn_key) && !listed.contains(conn_key.as_str()) {
-            return Err(Refusal::Malformed(format!(
-                "connection `{conn_key}` ends at junction `{key}` but is missing from its sequence"
-            )));
+            return Err(Refusal::Malformed(TablesSay::SequenceMissing {
+                connection: conn_key.into(),
+                junction: key.into(),
+            }));
         }
     }
     Ok(ids)
@@ -599,7 +598,7 @@ pub(crate) fn emit_junctions(cx: &mut Cx<'_>, table: Option<&Table>) {
         };
         let id = record_id::<Junction>("junctions", row.key());
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             drop_junction(cx, &mut ix, row.key(), id);
             continue;
         }
@@ -607,7 +606,7 @@ pub(crate) fn emit_junctions(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(page_info) = cx.pages.get(page).copied() else {
-            cx.unresolved(row, &format!("unknown page `{page}`"));
+            cx.unresolved(row, TablesSay::unknown("page", page));
             drop_junction(cx, &mut ix, row.key(), id);
             continue;
         };
@@ -617,7 +616,7 @@ pub(crate) fn emit_junctions(cx: &mut Cx<'_>, table: Option<&Table>) {
         let at = match placed {
             Ok(at) => at,
             Err(e) => {
-                cx.malformed(row, e.message());
+                cx.malformed(row, e.say());
                 drop_junction(cx, &mut ix, row.key(), id);
                 continue;
             }
@@ -653,8 +652,8 @@ pub(crate) fn emit_junctions(cx: &mut Cx<'_>, table: Option<&Table>) {
             Err(refusal) => {
                 let (row, id) = (p.row, p.id);
                 match refusal {
-                    Refusal::Unresolved(m) => cx.unresolved(row, &m),
-                    Refusal::Malformed(m) => cx.malformed(row, &m),
+                    Refusal::Unresolved(m) => cx.unresolved(row, m),
+                    Refusal::Malformed(m) => cx.malformed(row, m),
                 }
                 alive[i] = false;
                 for j in drop_junction(cx, &mut ix, row.key(), id) {
@@ -704,10 +703,10 @@ pub(crate) fn emit_potentials(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         }
         let mut r = row.reader();
-        let name = match parse_ident(row.key()) {
+        let name = match parse_ident("key", row.key()) {
             Ok(n) => Some(n),
             Err(e) => {
-                r.fail(format!("the key: {e}"));
+                r.fail(e);
                 None
             }
         };
@@ -738,7 +737,7 @@ pub(crate) fn emit_potentials(cx: &mut Cx<'_>, table: Option<&Table>) {
             ],
         );
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(name), Some(at)) = (name, at) else {
@@ -747,7 +746,7 @@ pub(crate) fn emit_potentials(cx: &mut Cx<'_>, table: Option<&Table>) {
         let at = match cx.endpoint(at) {
             Ok(e) => e,
             Err(m) => {
-                cx.unresolved(row, &m);
+                cx.unresolved(row, m);
                 continue;
             }
         };
@@ -790,7 +789,7 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
         );
         let via = r.text("via");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(a), Some(b), Some(kind)) = (a, b, kind) else {
@@ -799,19 +798,19 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
         let a = match cx.endpoint(a) {
             Ok(e) => e,
             Err(m) => {
-                cx.unresolved(row, &m);
+                cx.unresolved(row, m);
                 continue;
             }
         };
         let b = match cx.endpoint(b) {
             Ok(e) => e,
             Err(m) => {
-                cx.unresolved(row, &m);
+                cx.unresolved(row, m);
                 continue;
             }
         };
         if a == b {
-            cx.malformed(row, "both endpoints are the same");
+            cx.malformed(row, TablesSay::EndpointsSame);
             continue;
         }
         let via = match via {
@@ -819,7 +818,7 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(k) => match cx.connections.get(k) {
                 Some(c) => Some(c.id),
                 None => {
-                    cx.unresolved(row, &format!("unknown connection `{k}` in column `via`"));
+                    cx.unresolved(row, TablesSay::unknown_in("connection", k, "via"));
                     continue;
                 }
             },

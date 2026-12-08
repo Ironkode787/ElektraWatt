@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, Severity, TablesSay};
 use ew_mltext::Ident;
 use ew_schema::{
     ClampKey, Conductor, Connection, Device, Endpoint, ExternalRef, Function, Junction, LibDocument, Page,
@@ -125,9 +125,9 @@ pub(crate) struct ConnInfo {
 /// A free function, so that `seen` may be a map of the context while its findings are borrowed mutably.
 pub(crate) fn fresh<V>(findings: &mut Findings, row: Row<'_>, seen: &BTreeMap<String, V>) -> bool {
     let problem = if row.key().is_empty() {
-        "row dropped: empty key"
+        TablesSay::RowKeyEmpty
     } else if seen.contains_key(row.key()) {
-        "row dropped: duplicate key"
+        TablesSay::RowKeyDuplicate
     } else {
         return true;
     };
@@ -225,26 +225,26 @@ impl<'l> Cx<'l> {
     // Findings about rows
 
     /// EW-IMP-002 (error): row `row` is malformed and dropped.
-    pub(crate) fn malformed(&mut self, row: Row<'_>, message: &str) {
+    pub(crate) fn malformed(&mut self, row: Row<'_>, problem: TablesSay) {
         self.findings.at(
             Code::MALFORMED_ITEM,
             Severity::Error,
             row.file(),
             Some(row.key()),
             Some(row.line()),
-            format!("row dropped: {message}"),
+            problem,
         );
     }
 
     /// EW-IMP-003 (error): a reference of row `row` does not resolve; the row is dropped.
-    pub(crate) fn unresolved(&mut self, row: Row<'_>, message: &str) {
+    pub(crate) fn unresolved(&mut self, row: Row<'_>, problem: TablesSay) {
         self.findings.at(
             Code::UNRESOLVED_REFERENCE,
             Severity::Error,
             row.file(),
             Some(row.key()),
             Some(row.line()),
-            format!("row dropped: {message}"),
+            problem,
         );
     }
 
@@ -254,10 +254,10 @@ impl<'l> Cx<'l> {
         for (row, fate) in rows.iter().zip(fates) {
             match fate {
                 Fate::Kept | Fate::Dropped => {}
-                Fate::Cycle => self.malformed(*row, &format!("parent chain is a cycle ({what})")),
+                Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { what: what.into() }),
                 Fate::Orphaned(p) => {
                     let parent = rows.get(*p).map_or("", |r| r.key());
-                    self.unresolved(*row, &format!("its parent `{parent}` was dropped"));
+                    self.unresolved(*row, TablesSay::ParentDropped { parent: parent.into() });
                 }
             }
         }
@@ -284,47 +284,53 @@ impl<'l> Cx<'l> {
     // Endpoints
 
     /// The endpoint named by `text` in the endpoint notation of the README.
-    pub(crate) fn endpoint(&self, text: &str) -> Result<Endpoint, String> {
+    pub(crate) fn endpoint(&self, text: &str) -> Result<Endpoint, TablesSay> {
+        let value = || -> ew_interop_api::Arg { text.into() };
         if let Some(j) = text.strip_prefix('@') {
             return self
                 .junctions
                 .get(j)
                 .map(|id| Endpoint::Junction(*id))
-                .ok_or_else(|| format!("unknown junction `{j}`"));
+                .ok_or_else(|| TablesSay::unknown("junction", j));
         }
         if let Some(f) = text.strip_prefix("ip:") {
             let info = self
                 .functions
                 .get(f)
-                .ok_or_else(|| format!("unknown interruption point `{f}`"))?;
+                .ok_or_else(|| TablesSay::unknown("interruption-point", f))?;
             if !info.ip {
-                return Err(format!("`{f}` is not an interruption point"));
+                return Err(TablesSay::NotInterruptionPoint { value: f.into() });
             }
-            let cp = info.cps.first().ok_or_else(|| format!("`{f}` has no CP"))?;
+            let cp = info
+                .cps
+                .first()
+                .ok_or_else(|| TablesSay::InterruptionPointNoCp { value: f.into() })?;
             return Ok(Endpoint::Cp(info.id, cp.idx));
         }
-        let (owner, rest) = text.split_once(':').ok_or_else(|| {
-            format!("`{text}` is not an endpoint (`<device>:<cp>`, `ip:<point>` or `@<junction>`)")
-        })?;
+        let (owner, rest) = text
+            .split_once(':')
+            .ok_or_else(|| TablesSay::NotEndpoint { value: value() })?;
         let device = self
             .devices
             .get(owner)
-            .ok_or_else(|| format!("unknown device `{owner}`"))?;
+            .ok_or_else(|| TablesSay::unknown("device", owner))?;
         if let Some(field_side) = &device.strip_field_side {
-            let (designation, sel) = rest.split_once('/').ok_or_else(|| {
-                format!("`{text}`: a terminal CP needs a selector (`/a`, `/s1`, `/field` …)")
-            })?;
+            let (designation, sel) = rest
+                .split_once('/')
+                .ok_or_else(|| TablesSay::TerminalCpNeedsSelector { value: value() })?;
             let terminal = format!("{owner}:{designation}");
             if !self.devices.contains_key(&terminal) {
-                return Err(format!("unknown terminal `{terminal}`"));
+                return Err(TablesSay::unknown("terminal", &terminal));
             }
             return self.terminal_cp(&terminal, sel, field_side);
         }
         let (designation, nth) = match rest.rsplit_once('#') {
             Some((d, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
-                let n: usize = n.parse().map_err(|_| format!("`{text}`: bad occurrence"))?;
+                let n: usize = n
+                    .parse()
+                    .map_err(|_| TablesSay::OccurrenceBad { value: value() })?;
                 if n == 0 {
-                    return Err(format!("`{text}`: occurrences count from 1"));
+                    return Err(TablesSay::OccurrenceFromOne { value: value() });
                 }
                 (d, Some(n))
             }
@@ -341,17 +347,26 @@ impl<'l> Cx<'l> {
             }
         }
         match (nth, hits.len()) {
-            (_, 0) => Err(format!("device `{owner}` has no CP `{designation}`")),
+            (_, 0) => Err(TablesSay::DeviceNoCp {
+                device: owner.into(),
+                designation: designation.into(),
+            }),
             (None, 1) => Ok(hits.remove(0)),
-            (None, n) => Err(format!(
-                "`{text}` is ambiguous ({n} CPs `{designation}`; add `#<n>`)"
-            )),
+            (None, n) => Err(TablesSay::EndpointAmbiguous {
+                value: value(),
+                count: n.into(),
+                designation: designation.into(),
+            }),
             (Some(k), n) if k <= n => Ok(hits.swap_remove(k - 1)),
-            (Some(k), n) => Err(format!("`{text}`: occurrence {k} of {n}")),
+            (Some(k), n) => Err(TablesSay::OccurrenceOf {
+                value: value(),
+                index: k.into(),
+                count: n.into(),
+            }),
         }
     }
 
-    fn terminal_cp(&self, terminal: &str, sel: &str, field_side: &Side) -> Result<Endpoint, String> {
+    fn terminal_cp(&self, terminal: &str, sel: &str, field_side: &Side) -> Result<Endpoint, TablesSay> {
         let matches = |cp: &CpInfo| -> bool {
             match sel {
                 "field" => cp.side.as_ref() == Some(field_side),
@@ -382,9 +397,16 @@ impl<'l> Cx<'l> {
             }
         }
         match hits.len() {
-            0 => Err(format!("terminal `{terminal}` has no CP `/{sel}`")),
+            0 => Err(TablesSay::TerminalNoCp {
+                terminal: terminal.into(),
+                selector: sel.into(),
+            }),
             1 => Ok(hits.remove(0)),
-            n => Err(format!("terminal `{terminal}`: `/{sel}` is ambiguous ({n} CPs)")),
+            n => Err(TablesSay::TerminalCpAmbiguous {
+                terminal: terminal.into(),
+                selector: sel.into(),
+                count: n.into(),
+            }),
         }
     }
 }
@@ -398,20 +420,24 @@ const COLUMN_PX: i64 = 60;
 const ROW_PX: i64 = 80;
 
 /// The cell `<row><column>` (`B8`: row B, column 8) as `(column, row)` indexes, columns 0–16, rows A–H.
-pub(crate) fn parse_cell(cell: &str) -> Result<(i64, i64), String> {
+pub(crate) fn parse_cell(cell: &str) -> Result<(i64, i64), TablesSay> {
+    let (row_bad, col_bad) = (
+        || TablesSay::FrameRowRange { cell: cell.into() },
+        || TablesSay::FrameColumnRange { cell: cell.into() },
+    );
     let mut chars = cell.chars();
-    let row = chars.next().ok_or("empty cell")?;
+    let row = chars.next().ok_or_else(row_bad)?;
     let row = match row {
         'A'..='H' => i64::from(u32::from(row) - u32::from('A')),
-        _ => return Err(format!("cell `{cell}`: row must be A–H")),
+        _ => return Err(row_bad()),
     };
     let col: &str = chars.as_str();
     if col.is_empty() || col.len() > 2 || !col.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(format!("cell `{cell}`: column must be 0–16"));
+        return Err(col_bad());
     }
-    let col: i64 = col.parse().map_err(|_| format!("cell `{cell}`: bad column"))?;
+    let col: i64 = col.parse().map_err(|_| col_bad())?;
     if col > 16 {
-        return Err(format!("cell `{cell}`: column must be 0–16"));
+        return Err(col_bad());
     }
     Ok((col, row))
 }
@@ -438,14 +464,12 @@ pub(crate) enum PlaceError {
 }
 
 impl PlaceError {
-    /// The finding text.
-    pub(crate) fn message(self) -> &'static str {
+    /// What the finding says.
+    pub(crate) fn say(self) -> TablesSay {
         match self {
-            PlaceError::OffGrid => "position off the page grid (positions are never snapped)",
-            PlaceError::Unreachable => {
-                "no grid position puts the symbol's anchor exactly on this cell position (anchor at a half-grid tie)"
-            }
-            PlaceError::OutOfRange => "position out of range",
+            PlaceError::OffGrid => TablesSay::PlaceOffGrid,
+            PlaceError::Unreachable => TablesSay::PlaceUnreachable,
+            PlaceError::OutOfRange => TablesSay::PlaceOutOfRange,
         }
     }
 }

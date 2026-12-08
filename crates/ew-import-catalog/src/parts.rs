@@ -13,8 +13,8 @@ use ew_interop_api::ew_schema::{
 };
 use ew_interop_api::pn_norm;
 use ew_interop_api::{
-    Code, ImportError, ImportInput, ImportReport, Limits, PartDraft, ReportEntry, Severity, SourceInfo,
-    SourceLocation,
+    CatalogSay, Code, ImportError, ImportInput, ImportReport, Limits, PartDraft, ReportEntry, Severity,
+    SourceInfo, SourceLocation,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -120,7 +120,7 @@ pub enum RowStatus {
     Rejected(RowRefusal),
 }
 
-/// Why a row was not imported. Its text (`Display`) is the report's, in English; a window says each in its own words.
+/// Why a row was not imported. The report says it by [`RowRefusal::say`]; a window says each in its own words.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RowRefusal {
     /// The row has no part number.
@@ -134,8 +134,8 @@ pub enum RowRefusal {
         /// The error the cell holds (`#DIV/0!`).
         error: String,
     },
-    /// A value of the row does not read, in the reader's words (the column, the cell and why).
-    Value(String),
+    /// A value of the row does not read: what the finding says (the column, the cell and why).
+    Value(CatalogSay),
     /// The manufacturer names several records of the master list.
     Ambiguous {
         /// The cell's text.
@@ -158,31 +158,26 @@ pub enum RowRefusal {
     Host(String),
 }
 
-impl std::fmt::Display for RowRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl RowRefusal {
+    /// What the report says of the rejected row.
+    pub fn say(&self) -> CatalogSay {
         match self {
-            RowRefusal::NoPartNumber => f.write_str("no part number"),
-            RowRefusal::NoManufacturer => f.write_str("no manufacturer"),
-            RowRefusal::ErrorCell { column, error } => {
-                write!(f, "column `{column}`: the cell holds the error {error}")
-            }
-            RowRefusal::Value(why) | RowRefusal::Host(why) => f.write_str(why),
-            RowRefusal::Ambiguous { maker, keys } => write!(
-                f,
-                "the manufacturer `{maker}` is ambiguous: it names {}",
-                keys.join(", ")
-            ),
-            RowRefusal::MakerWithoutLetters(t) => {
-                write!(f, "the manufacturer `{t}` has no letters or digits")
-            }
-            RowRefusal::NumberWithoutLetters(t) => {
-                write!(f, "the part number `{t}` has no letters or digits")
-            }
-            RowRefusal::Repeats { line } => write!(
-                f,
-                "same manufacturer and part number as line {line}, with other content"
-            ),
-            RowRefusal::NoNextVersion(v) => write!(f, "the held version `{v}` cannot be bumped"),
+            RowRefusal::NoPartNumber => CatalogSay::RejectNoPartNumber,
+            RowRefusal::NoManufacturer => CatalogSay::RejectNoManufacturer,
+            RowRefusal::ErrorCell { column, error } => CatalogSay::RejectErrorCell {
+                column: column.into(),
+                error: error.into(),
+            },
+            RowRefusal::Value(say) => say.clone(),
+            RowRefusal::Host(reason) => CatalogSay::RejectHost { reason: reason.into() },
+            RowRefusal::Ambiguous { maker, keys } => CatalogSay::RejectMakerAmbiguous {
+                maker: maker.into(),
+                keys: keys.join(", ").into(),
+            },
+            RowRefusal::MakerWithoutLetters(t) => CatalogSay::RejectMakerNoLetters { maker: t.into() },
+            RowRefusal::NumberWithoutLetters(t) => CatalogSay::RejectNumberNoLetters { number: t.into() },
+            RowRefusal::Repeats { line } => CatalogSay::RejectRepeats { line: (*line).into() },
+            RowRefusal::NoNextVersion(v) => CatalogSay::RejectNoNextVersion { version: v.into() },
         }
     }
 }
@@ -476,10 +471,11 @@ impl<'m> Makers<'m> {
                     ReportEntry::new(
                         Code::ALIAS_MAPPED,
                         Severity::Info,
-                        format!(
-                            "manufacturer `{text}` mapped to {name} ({}) through its aliases",
-                            m.key
-                        ),
+                        CatalogSay::MakerAliased {
+                            maker: text.into(),
+                            name: name.into(),
+                            key: (&m.key).into(),
+                        },
                     )
                     .at(at.clone()),
                 );
@@ -506,15 +502,20 @@ impl<'m> Makers<'m> {
             self.created.insert(f, maker.clone());
             return Ok(maker);
         }
-        let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name}))
-            .map_err(|e| RowRefusal::Value(format!("the manufacturer `{text}` cannot be recorded: {e}")))?;
+        let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name})).map_err(|e| {
+            RowRefusal::Value(CatalogSay::RejectMakerUnrecordable {
+                maker: text.into(),
+                reason: e.to_string().into(),
+            })
+        })?;
         report.push(
             ReportEntry::new(
                 Code::imp(5),
                 Severity::Warning,
-                format!(
-                    "manufacturer `{name}` is not in the master list: recorded as a new manufacturer `{key}`; review"
-                ),
+                CatalogSay::MakerNew {
+                    name: (&name).into(),
+                    key: (&key).into(),
+                },
             )
             .at(at.clone()),
         );
@@ -555,7 +556,7 @@ fn decimal(s: &str) -> Option<String> {
 /// A technical value: `<number> <unit>` (the space optional, `,` or `.` as the separator; the unit by its spelling or
 /// its symbol, `Unit::named`) as a quantity, else an identifier. A number with a unit the format does not know does
 /// not parse.
-fn tech_value(key: &str, cell: &str) -> Result<Value, String> {
+fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> {
     let split = cell
         .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-')))
         .unwrap_or(cell.len());
@@ -564,15 +565,24 @@ fn tech_value(key: &str, cell: &str) -> Result<Value, String> {
     let value = match decimal(number) {
         Some(n) if !unit.is_empty() => {
             let Some(u) = Unit::named(unit) else {
-                return Err(format!("`{cell}`: `{unit}` is not a unit of the format"));
+                return Err(CatalogSay::RejectTechUnit {
+                    column: column.into(),
+                    value: cell.into(),
+                    unit: unit.into(),
+                });
             };
             json!({"value": n, "unit": u.spelling()})
         }
         _ => Value::String(cell.to_owned()),
     };
     let probe = json!({"key": key, "value": value});
-    serde_json::from_value::<ew_interop_api::ew_schema::TechValue>(probe.clone())
-        .map_err(|e| format!("`{cell}` is not a technical value: {e}"))?;
+    serde_json::from_value::<ew_interop_api::ew_schema::TechValue>(probe.clone()).map_err(|e| {
+        CatalogSay::RejectTechValue {
+            column: column.into(),
+            value: cell.into(),
+            reason: e.to_string().into(),
+        }
+    })?;
     Ok(probe)
 }
 
@@ -596,7 +606,7 @@ const KINDS: &[&str] = &[
 ];
 
 /// A part kind cell: a kind's name in any case, spaces or `-` for `_`; `None` for an empty cell (the default).
-fn kind(cell: &str) -> Result<Option<&'static str>, String> {
+fn kind(column: &str, cell: &str) -> Result<Option<&'static str>, CatalogSay> {
     if cell.is_empty() {
         return Ok(None);
     }
@@ -605,17 +615,25 @@ fn kind(cell: &str) -> Result<Option<&'static str>, String> {
         .iter()
         .find(|n| **n == k)
         .map(|n| Some(*n))
-        .ok_or_else(|| format!("unknown kind `{cell}`"))
+        .ok_or_else(|| CatalogSay::RejectKindUnknown {
+            column: column.into(),
+            kind: cell.into(),
+        })
 }
 
 /// An order unit cell: `piece` (`pc`, `pcs`), `m` (`metre`, `meter`) or `set`; `None` for an empty cell.
-fn unit(cell: &str) -> Result<Option<&'static str>, String> {
+fn unit(column: &str, cell: &str) -> Result<Option<&'static str>, CatalogSay> {
     Ok(match cell.to_lowercase().as_str() {
         "" => None,
         "piece" | "pc" | "pcs" => Some("piece"),
         "m" | "metre" | "meter" => Some("m"),
         "set" => Some("set"),
-        _ => return Err(format!("unknown order unit `{cell}` (piece, m, set)")),
+        _ => {
+            return Err(CatalogSay::RejectUnitUnknown {
+                column: column.into(),
+                unit: cell.into(),
+            });
+        }
     })
 }
 
@@ -673,7 +691,10 @@ fn bind(
                 ReportEntry::new(
                     Code::DROPPED_BY_DESIGN,
                     Severity::Warning,
-                    format!("the map's column `{header}` ({member}) is not in the table"),
+                    CatalogSay::MapColumnMissing {
+                        header: header.into(),
+                        member: member.to_string().into(),
+                    },
                 )
                 .at(SourceLocation {
                     file: file.to_owned(),
@@ -689,7 +710,7 @@ fn bind(
                 ReportEntry::new(
                     Code::DROPPED_BY_DESIGN,
                     Severity::Info,
-                    format!("the column `{h}` is not mapped: its values are not imported"),
+                    CatalogSay::ColumnUnmapped { header: h.into() },
                 )
                 .at(SourceLocation {
                     file: file.to_owned(),
@@ -704,10 +725,9 @@ fn bind(
             ReportEntry::new(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!(
-                    "{} rows have values beyond the last header: they are not imported",
-                    sheet.overhang
-                ),
+                CatalogSay::RowsBeyondHeader {
+                    count: sheet.overhang.into(),
+                },
             )
             .at(SourceLocation {
                 file: file.to_owned(),
@@ -749,12 +769,11 @@ fn values(
 fn body(
     v: &BTreeMap<Member, String>,
     headers: &BTreeMap<Member, String>,
-) -> Result<Map<String, Value>, String> {
+) -> Result<Map<String, Value>, CatalogSay> {
     let col = |m: &Member| headers.get(m).cloned().unwrap_or_else(|| m.name());
     let get = |f: &str| v.get(&Member::field(f));
     let mut out = Map::new();
-    if let Some(k) = kind(get("kind").map_or("", String::as_str))
-        .map_err(|e| format!("column `{}`: {e}", col(&Member::field("kind"))))?
+    if let Some(k) = kind(&col(&Member::field("kind")), get("kind").map_or("", String::as_str))?
         && k != "device"
     {
         out.insert("kind".into(), json!(k));
@@ -766,10 +785,10 @@ fn body(
     }
     if let Some(g) = get("gtin") {
         if !(g.bytes().all(|b| b.is_ascii_digit()) && [8, 12, 13, 14].contains(&g.len())) {
-            return Err(format!(
-                "column `{}`: `{g}` is not a GTIN (8, 12, 13 or 14 digits)",
-                col(&Member::field("gtin"))
-            ));
+            return Err(CatalogSay::RejectGtin {
+                column: col(&Member::field("gtin")).into(),
+                value: g.into(),
+            });
         }
         out.insert("gtin".into(), json!(g));
     }
@@ -789,9 +808,7 @@ fn body(
     let mut free = Vec::new();
     for (m, t) in v {
         match m {
-            Member::TechData(key) => {
-                tech.push(tech_value(key, t).map_err(|e| format!("column `{}`: {e}", col(m)))?)
-            }
+            Member::TechData(key) => tech.push(tech_value(&col(m), key, t)?),
             Member::FreeProp(key) => free.push(json!({"key": key, "value": t})),
             _ => {}
         }
@@ -802,8 +819,7 @@ fn body(
     if !free.is_empty() {
         out.insert("free_props".into(), Value::Array(free));
     }
-    if let Some(u) = unit(get("unit").map_or("", String::as_str))
-        .map_err(|e| format!("column `{}`: {e}", col(&Member::field("unit"))))?
+    if let Some(u) = unit(&col(&Member::field("unit")), get("unit").map_or("", String::as_str))?
         && u != "piece"
     {
         out.insert("unit".into(), json!(u));
@@ -1035,12 +1051,8 @@ impl<'a> Placer<'a> {
 
     /// Rejects a part (EW-IMP-002) with the reason; `candidate`: one of the candidates of an "A / B" number.
     pub fn reject(&mut self, line: u32, pn: &str, candidate: bool, why: RowRefusal) {
-        let entry = ReportEntry::new(
-            Code::MALFORMED_ITEM,
-            Severity::Error,
-            format!("row rejected: {why}"),
-        )
-        .at(self.at(line, (!pn.is_empty()).then_some(pn)));
+        let entry = ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, why.say())
+            .at(self.at(line, (!pn.is_empty()).then_some(pn)));
         self.report.push(entry);
         self.report.stats.dropped += 1;
         self.rows.push(RowOutcome {
@@ -1093,15 +1105,11 @@ impl<'a> Placer<'a> {
                 ReportEntry::new(
                     Code::imp(5),
                     Severity::Warning,
-                    format!(
-                        "the part number `{pn}` names {} parts: imported as the candidates {}; review",
-                        names.len(),
-                        names
-                            .iter()
-                            .map(|n| format!("`{n}`"))
-                            .collect::<Vec<_>>()
-                            .join(" and ")
-                    ),
+                    CatalogSay::PartNumberSplit {
+                        number: pn.into(),
+                        count: names.len().into(),
+                        candidates: names.join(" / ").into(),
+                    },
                 )
                 .at(at_pn),
             );
@@ -1158,7 +1166,9 @@ impl<'a> Placer<'a> {
             let part: Part = match serde_json::from_value(Value::Object(part)) {
                 Ok(p) => p,
                 Err(e) => {
-                    let why = RowRefusal::Value(format!("a value does not parse: {e}"));
+                    let why = RowRefusal::Value(CatalogSay::RejectValueUnparsed {
+                        reason: e.to_string().into(),
+                    });
                     self.reject(line, &name, split, why);
                     continue;
                 }
@@ -1170,7 +1180,7 @@ impl<'a> Placer<'a> {
                     let entry = ReportEntry::new(
                         Code::DROPPED_BY_DESIGN,
                         Severity::Info,
-                        format!("row repeats line {first} (same manufacturer and part number): skipped"),
+                        CatalogSay::RowRepeats { line: first.into() },
                     )
                     .at(self.at(line, Some(&name)));
                     self.report.push(entry);
@@ -1285,33 +1295,33 @@ mod tests {
     #[test]
     fn tech_values_are_quantities_or_identifiers() {
         assert_eq!(
-            tech_value("i_n", "40 A").unwrap(),
+            tech_value("", "i_n", "40 A").unwrap(),
             json!({"key": "i_n", "value": {"value": "40", "unit": "A"}})
         );
         assert_eq!(
-            tech_value("csa", "2,5mm²").unwrap()["value"],
+            tech_value("", "csa", "2,5mm²").unwrap()["value"],
             json!({"value": "2.5", "unit": "mm2"})
         );
-        assert_eq!(tech_value("curve", "C").unwrap()["value"], json!("C"));
-        assert!(tech_value("i_n", "40 Amp").unwrap_err().contains("not a unit"));
+        assert_eq!(tech_value("", "curve", "C").unwrap()["value"], json!("C"));
+        assert!(matches!(tech_value("", "i_n", "40 Amp"), Err(CatalogSay::RejectTechUnit { .. })));
         // Every unit of the format, by its spelling or its symbol (`mm`, `piece` and `set` were refused).
         assert_eq!(
-            tech_value("d_outer", "8.5 mm").unwrap()["value"],
+            tech_value("", "d_outer", "8.5 mm").unwrap()["value"],
             json!({"value": "8.5", "unit": "mm"})
         );
         assert_eq!(
-            tech_value("pack", "10 pc").unwrap()["value"],
+            tech_value("", "pack", "10 pc").unwrap()["value"],
             json!({"value": "10", "unit": "piece"})
         );
     }
 
     #[test]
     fn kinds_units_and_versions() {
-        assert_eq!(kind("End bracket"), Ok(Some("end_bracket")));
-        assert_eq!(kind(""), Ok(None));
-        assert!(kind("gizmo").is_err());
-        assert_eq!(unit("PCS"), Ok(Some("piece")));
-        assert!(unit("box").is_err());
+        assert_eq!(kind("", "End bracket"), Ok(Some("end_bracket")));
+        assert_eq!(kind("", ""), Ok(None));
+        assert!(kind("", "gizmo").is_err());
+        assert_eq!(unit("", "PCS"), Ok(Some("piece")));
+        assert!(unit("", "box").is_err());
         assert_eq!(caret("0.3.1"), "^0.3");
         assert_eq!(caret("2.0.0"), "^2");
     }

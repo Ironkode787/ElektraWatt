@@ -138,7 +138,7 @@ fn an_off_grid_position_drops_the_row() {
     assert_eq!(count(&b, 2, Severity::Error), 1, "{:#?}", b.report.entries);
     assert_eq!(count(&b, 2, Severity::Warning), 0, "{:#?}", b.report.entries);
     let e = errors(&b, 2).remove(0);
-    assert!(e.message.contains("off the page grid"), "{}", e.message);
+    assert_eq!(e.say.kind, "tables-place-off-grid");
     assert_eq!(e.location.as_ref().unwrap().file, "representations.csv");
     assert!(representations(&b).is_empty());
 }
@@ -179,7 +179,7 @@ fn generic_row_drops() {
                     2,
                     "representations.csv",
                     "-1F1",
-                    "symbol `ew.iec.mcb-1pn@qet10` has no arrangement `nonexistent`",
+                    "tables-symbol-no-arrangement: symbol=ew.iec.mcb-1pn@qet10, arrangement=nonexistent",
                 );
                 assert!(representations(b).is_empty());
             },
@@ -258,7 +258,7 @@ fn a_malformed_csv_refuses_the_table_only() {
     assert_eq!(e.len(), 1, "{:#?}", b.report.entries);
     assert_eq!(e[0].severity, Severity::Error);
     assert_eq!(e[0].location.as_ref().unwrap().file, "devices.csv");
-    assert!(e[0].message.contains("table refused"), "{}", e[0].message);
+    assert_eq!(e[0].say.kind, "tables-csv-stray-quote");
     assert_eq!(devices(&b), 0);
 }
 
@@ -322,19 +322,19 @@ fn slot_pos_moves_a_text_slot() {
     for (cell, reason) in [
         (
             "9 0 0",
-            "row dropped: symbol `ew.iec.mcb-1pn@qet10` has no text slot 9",
+            "tables-symbol-no-text-slot: symbol=ew.iec.mcb-1pn@qet10, slot=9",
         ),
         (
             "1 0 0;1 10 10",
-            "row dropped: column `slot_pos` moves slot 1 twice",
+            "tables-slot-moved-twice: slot=1",
         ),
         (
             "1 0",
-            "row dropped: column `slot_pos`: `1 0` is not `<slot> <x> <y>`",
+            "tables-slot-pos-bad: value=1 0",
         ),
     ] {
         let b = run(&[("representations.csv", &table(cell))]);
-        let got: Vec<&str> = errors(&b, 2).iter().map(|e| e.message.as_str()).collect();
+        let got: Vec<String> = errors(&b, 2).iter().map(|e| e.say.to_string()).collect();
         assert_eq!(got, [reason], "{cell}");
         assert!(representations(&b).is_empty(), "{cell}");
     }
@@ -365,7 +365,8 @@ fn expect_error(b: &ImportBatch, code: u16, file: &str, item: &str, needle: &str
         "{file}:{item} EW-IMP-00{code}: {:#?}",
         b.report.entries
     );
-    assert!(hits[0].message.contains(needle), "{}", hits[0].message);
+    let said = hits[0].say.to_string();
+    assert!(said.contains(needle), "{said}");
 }
 
 type PartCopy = ew_schema::LibCopy<ew_schema::Part>;
@@ -408,7 +409,7 @@ fn part_rows_dropped() {
             "parts.csv",
             "key,manufacturer,part_number\nP1,,N1\nP2,ACME,N2\n",
             |b| {
-                expect_error(b, 2, "parts.csv", "P1", "manufacturer");
+                expect_error(b, 2, "parts.csv", "P1", "column=manufacturer");
                 assert_eq!(errors(b, 2).len(), 1);
                 assert!(part(b, "P1").is_none());
                 assert!(part(b, "P2").is_some());
@@ -421,7 +422,7 @@ fn part_rows_dropped() {
             "parts.csv",
             "key,manufacturer,part_number\nP1,ACME,N1\nP1,ACME,N9\n",
             |b| {
-                expect_error(b, 2, "parts.csv", "P1", "duplicate key");
+                expect_error(b, 2, "parts.csv", "P1", "tables-row-key-duplicate");
                 let copies = part_copies(b);
                 assert_eq!(copies.len(), 1);
                 assert_eq!(copies[0].item.part_number.as_str(), "N1", "the first row is kept");
@@ -444,7 +445,7 @@ fn part_rows_dropped() {
             "part_cps.csv",
             "key,part,idx,designation\nP1:0,P1,0,1\nX:0,NOPE,0,1\n",
             |b| {
-                expect_error(b, 3, "part_cps.csv", "X:0", "unknown part");
+                expect_error(b, 3, "part_cps.csv", "X:0", "what=part");
                 assert_eq!(errors(b, 3).len(), 1);
                 assert_eq!(part(b, "P1").unwrap().item.cp_pattern.len(), 1);
             },
@@ -486,7 +487,7 @@ fn part_rows_dropped() {
 fn a_repeated_pattern_index_drops_the_second_cp() {
     let cps = "key,part,idx,designation\nP1:0,P1,0,1\nP1:0b,P1,0,2\nP1:1,P1,1,3\n";
     let b = with_parts(&[("part_cps.csv", cps)]);
-    expect_error(&b, 2, "part_cps.csv", "P1:0b", "repeated");
+    expect_error(&b, 2, "part_cps.csv", "P1:0b", "tables-pattern-index-repeats");
     assert_eq!(errors(&b, 2).len(), 1);
     assert_eq!(part(&b, "P1").unwrap().item.cp_pattern.len(), 2);
 }
@@ -499,7 +500,7 @@ const ONE_CP: &str = "key,part,idx,designation\nP1:0,P1,0,1\n";
 fn a_template_index_outside_the_pattern_is_dropped() {
     let tpl = "key,part,n,fndef,main,cps\nP1:t0,P1,0,ew.fn.mcb-1pn,true,0\nP1:t1,P1,1,ew.fn.mcb-1pn,,5\n";
     let b = with_parts(&[("part_cps.csv", ONE_CP), ("part_templates.csv", tpl)]);
-    expect_error(&b, 2, "part_templates.csv", "P1:t1", "CP pattern");
+    expect_error(&b, 2, "part_templates.csv", "P1:t1", "tables-template-cp");
     assert_eq!(part(&b, "P1").unwrap().item.function_template.len(), 1);
 }
 
@@ -507,7 +508,7 @@ fn a_template_index_outside_the_pattern_is_dropped() {
 fn a_template_with_an_unknown_fndef_is_dropped() {
     let tpl = "key,part,n,fndef,main,cps\nP1:t0,P1,0,ew.fn.nope,true,0\nP1:t1,P1,1,ew.fn.mcb-1pn,,0\n";
     let b = with_parts(&[("part_cps.csv", ONE_CP), ("part_templates.csv", tpl)]);
-    expect_error(&b, 3, "part_templates.csv", "P1:t0", "unknown FnDef");
+    expect_error(&b, 3, "part_templates.csv", "P1:t0", "what=fndef");
     assert_eq!(part(&b, "P1").unwrap().item.function_template.len(), 1);
 }
 
@@ -517,7 +518,7 @@ fn a_template_with_an_unknown_fndef_is_dropped() {
 fn a_core_of_an_unknown_part_is_dropped() {
     let cores = "key,part,n,core\nP1:A,P1,0,A\nX:A,NOPE,0,A\n";
     let b = with_parts(&[("cable_cores.csv", cores)]);
-    expect_error(&b, 3, "cable_cores.csv", "X:A", "unknown part");
+    expect_error(&b, 3, "cable_cores.csv", "X:A", "what=part");
     assert_eq!(part(&b, "P1").unwrap().item.sections.cable_cores.len(), 1);
 }
 
@@ -548,7 +549,7 @@ fn potential_bond_rows() {
             "key,at,ptype\n+24V,-1F1:2,l_plus\n+12V,-9X9:1,l_plus\n",
             3,
             "+12V",
-            "unknown device",
+            "what=device",
             potentials,
         ),
         (
@@ -566,7 +567,7 @@ fn potential_bond_rows() {
             "key,at\nbad\u{7}key,-1F1:2\n+12V,-1F1:1\n",
             2,
             "bad\u{7}key",
-            "not an identifier",
+            "tables-cell-not-ident",
             potentials,
         ),
         (
@@ -584,7 +585,7 @@ fn potential_bond_rows() {
             "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,W99\nB2,-1F1:1,-1F1:2,fe_pe,\n",
             3,
             "B1",
-            "unknown connection",
+            "what=connection",
             bonds,
         ),
         (
@@ -636,25 +637,25 @@ fn a_bad_report_block_row_is_dropped() {
             "an_unknown_form",
             block_row("R1", "ew.frame.nope", "2", "", "", ""),
             3,
-            "unknown form",
+            "what=form",
         ),
         (
             "an_included_unknown_device",
             block_row("R1", FORM, "2", "-1F1;-9Z9", "", ""),
             3,
-            "unknown device",
+            "what=device",
         ),
         (
             "an_embedded_page_without_an_embedded_rect",
             block_row("R1", FORM, "", "", "101", ""),
             2,
-            "go together",
+            "go-together",
         ),
         (
             "a_page_oriented_block_without_a_first_folio",
             block_row("R1", FORM, "", "", "", ""),
             2,
-            "first_folio",
+            "first-folio",
         ),
     ];
     for (name, bad, code, needle) in cases {
@@ -676,7 +677,7 @@ fn a_report_block_row_takes_every_report_kind() {
     }
     let csv = format!("{BLOCK_HEAD}R1,bus_lists,{FORM},3,,,\n");
     let b = run(&[("report_blocks.csv", &csv)]);
-    expect_error(&b, 2, "report_blocks.csv", "R1", "`bus_lists` is not one of");
+    expect_error(&b, 2, "report_blocks.csv", "R1", "value=bus_lists");
     assert_eq!(blocks(&b), 0);
 }
 
@@ -700,7 +701,7 @@ fn node(key: &str) -> ew_ids::Id<ew_schema::StructureNode> {
 fn a_structure_node_with_an_unknown_parent_is_dropped() {
     let csv = "key,aspect,code,parent\n+A,location,A,\n+B,location,B,+NOPE\n+C,location,C,+A\n";
     let b = run(&[("structure.csv", csv)]);
-    expect_error(&b, 3, "structure.csv", "+B", "unknown parent");
+    expect_error(&b, 3, "structure.csv", "+B", "what=parent");
     assert_eq!(errors(&b, 3).len(), 1);
     let nodes = structure_nodes(&b);
     assert_eq!(nodes.len(), 2);
@@ -724,9 +725,9 @@ fn a_structure_parent_cycle_is_dropped_with_its_children() {
     let csv = "key,aspect,code,parent\n\
         +A,location,A,+B\n+B,location,B,+A\n+C,location,C,+A\n+D,location,D,\n";
     let b = run(&[("structure.csv", csv)]);
-    expect_error(&b, 2, "structure.csv", "+A", "parent chain is a cycle");
-    expect_error(&b, 2, "structure.csv", "+B", "parent chain is a cycle");
-    expect_error(&b, 3, "structure.csv", "+C", "was dropped");
+    expect_error(&b, 2, "structure.csv", "+A", "tables-parent-cycle");
+    expect_error(&b, 2, "structure.csv", "+B", "tables-parent-cycle");
+    expect_error(&b, 3, "structure.csv", "+C", "tables-parent-dropped");
     assert_eq!(structure_nodes(&b), vec![node("+D")]);
 }
 
@@ -736,12 +737,12 @@ fn a_device_parent_cycle_is_dropped_with_its_children() {
     let csv = "key,letter,counter,parent\n\
         -1F1,F,1,-1F2\n-1F2,F,2,-1F1\n-1F3,F,3,-1F1\n-1F4,F,4,\n";
     let b = run(&[("devices.csv", csv)]);
-    expect_error(&b, 2, "devices.csv", "-1F1", "parent chain is a cycle");
-    expect_error(&b, 2, "devices.csv", "-1F2", "parent chain is a cycle");
-    expect_error(&b, 3, "devices.csv", "-1F3", "was dropped");
+    expect_error(&b, 2, "devices.csv", "-1F1", "tables-parent-cycle");
+    expect_error(&b, 2, "devices.csv", "-1F2", "tables-parent-cycle");
+    expect_error(&b, 3, "devices.csv", "-1F3", "tables-parent-dropped");
     // The case in words, no invariant code.
-    let cycle: Vec<_> = errors(&b, 2).iter().map(|e| e.message.as_str()).collect();
-    assert_eq!(cycle, ["row dropped: parent chain is a cycle (devices)"; 2]);
+    let cycle: Vec<_> = errors(&b, 2).iter().map(|e| e.say.to_string()).collect();
+    assert_eq!(cycle, ["tables-parent-cycle: what=devices"; 2]);
     assert_eq!(devices(&b), 1);
 }
 
@@ -753,7 +754,7 @@ fn a_profile_table_without_its_profiles_row_is_ignored() {
     let b = run(&[("colour_profile.csv", colours)]);
     let unresolved = errors(&b, 3);
     assert_eq!(unresolved.len(), 1, "{:#?}", b.report.entries);
-    assert!(unresolved[0].message.contains("profiles.csv has no `colour` row"));
+    assert_eq!(unresolved[0].say.to_string(), "tables-profile-row-missing: kind=colour");
     let project = b
         .records
         .iter()
@@ -913,7 +914,7 @@ fn a_duplicate_channel_is_dropped() {
         "channels.csv",
         "key,module,number,kind\n-1U3:1,-1U3,1,do\n-1U3:1b,-1U3,1,do\n",
     )]);
-    expect_error(&b, 2, "channels.csv", "-1U3:1b", "duplicate channel");
+    expect_error(&b, 2, "channels.csv", "-1U3:1b", "tables-channel-repeats");
     assert_eq!(channels(&b).len(), 1);
     assert_eq!(
         channels(&b)[0].source_ref.as_ref().unwrap().key,
@@ -944,9 +945,9 @@ fn a_channel_reference_that_does_not_resolve_is_dropped() {
          E,-1U3,70000,do,,\n\
          F,-1U3,4,do,@J9,\n",
     )]);
-    expect_error(&b, 3, "channels.csv", "A", "unknown device `-9U9`");
-    expect_error(&b, 3, "channels.csv", "B", "no CP `99`");
-    expect_error(&b, 3, "channels.csv", "C", "unknown function `nope`");
+    expect_error(&b, 3, "channels.csv", "A", "what=device, value=-9U9");
+    expect_error(&b, 3, "channels.csv", "B", "designation=99");
+    expect_error(&b, 3, "channels.csv", "C", "what=function, value=nope");
     expect_error(&b, 2, "channels.csv", "D", "kind");
     expect_error(&b, 2, "channels.csv", "E", "number");
     expect_error(&b, 3, "channels.csv", "F", "junction");
@@ -962,9 +963,9 @@ fn a_plc_role_needs_a_station_and_a_station_needs_a_role() {
         -1U3,U,3,PLC1,sideways,\n\
         -1U4,U,4,PLC9,drive,\n";
     let b = plc_run(&[("devices.csv", rows)]);
-    expect_error(&b, 2, "devices.csv", "-1F1", "needs column `plc_station`");
-    expect_error(&b, 2, "devices.csv", "-1U1", "required with `plc_station`");
-    expect_error(&b, 2, "devices.csv", "-1U2", "needs column `plc_station`");
+    expect_error(&b, 2, "devices.csv", "-1F1", "other=plc_station");
+    expect_error(&b, 2, "devices.csv", "-1U1", "tables-column-required-with");
+    expect_error(&b, 2, "devices.csv", "-1U2", "other=plc_station");
     expect_error(&b, 2, "devices.csv", "-1U3", "plc_role");
     expect_error(&b, 3, "devices.csv", "-1U4", "PLC9");
     assert_eq!(devices(&b), 0);
@@ -977,7 +978,7 @@ fn a_project_with_an_unknown_cpu_is_dropped_with_its_stations() {
     let projects = "key,name,profile,cpu\nPLC1,PLC1,siemens-tia-intl@2027.1,-9X9\n";
     let b = plc_run(&[("plc_config_projects.csv", projects)]);
     expect_error(&b, 3, "plc_config_projects.csv", "PLC1", "-9X9");
-    expect_error(&b, 3, "devices.csv", "-1U1", "station aspect is removed");
+    expect_error(&b, 3, "devices.csv", "-1U1", "tables-station-dropped");
     assert!(!b.records.iter().any(|r| matches!(r, Record::PlcConfigProject(_))));
     assert!(device(&b, "-1U1").unwrap().aspects.plc_station.is_none());
     // A known CPU resolves to the device.
@@ -1005,8 +1006,8 @@ fn a_device_link_needs_two_distinct_known_devices() {
          same,-1U3,-1U3,drives\n\
          odd,-1U3,-1F1,pushes\n",
     )]);
-    expect_error(&b, 3, "device_links.csv", "unknown", "`-9Z9` in column `to`");
-    expect_error(&b, 2, "device_links.csv", "same", "same device");
+    expect_error(&b, 3, "device_links.csv", "unknown", "what=device, value=-9Z9, column=to");
+    expect_error(&b, 2, "device_links.csv", "same", "tables-ends-same-device");
     expect_error(&b, 2, "device_links.csv", "odd", "kind");
     let links: Vec<_> = b
         .records
@@ -1033,11 +1034,11 @@ fn the_plc_section_of_a_part_is_read_or_the_row_dropped() {
          P5,module,,,,Bool,,,\n\
          P6,module,,,,,,,gone\n",
     )]);
-    expect_error(&b, 3, "part_plc.csv", "P9", "unknown part `P9`");
+    expect_error(&b, 3, "part_plc.csv", "P9", "what=part, value=P9");
     expect_error(&b, 2, "part_plc.csv", "P2", "channel_kind");
     expect_error(&b, 2, "part_plc.csv", "P3", "sideways:8");
     expect_error(&b, 2, "part_plc.csv", "P4", "robot");
-    expect_error(&b, 2, "part_plc.csv", "P5", "need `channel_count`");
+    expect_error(&b, 2, "part_plc.csv", "P5", "other=channel_count");
     expect_error(&b, 2, "part_plc.csv", "P6", "gone");
     let plc = part(&b, "P1")
         .unwrap()

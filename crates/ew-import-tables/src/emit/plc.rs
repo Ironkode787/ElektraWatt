@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, Severity, TablesSay};
 use ew_mltext::Ident;
 use ew_schema::{
     AddrSpec, Channel, ChannelKind, ChannelSpec, ChannelState, Device, DeviceLink, DeviceLinkKind, Endpoint,
@@ -75,7 +75,7 @@ pub(crate) fn read_config_projects<'t>(cx: &mut Cx<'_>, table: Option<&'t Table>
         let profile = r.req_ident("profile");
         let cpu = r.text("cpu");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(name), Some(profile)) = (name, profile) else {
@@ -103,7 +103,7 @@ pub(crate) fn emit_config_projects(cx: &mut Cx<'_>, pending: Vec<PendingProject<
             Some(key) => match cx.devices.get(key) {
                 Some(d) => Some(d.id),
                 None => {
-                    cx.unresolved(p.row, &format!("unknown device `{key}` in column `cpu`"));
+                    cx.unresolved(p.row, TablesSay::unknown_in("device", key, "cpu"));
                     drop_project(cx, p.row.key(), p.id);
                     continue;
                 }
@@ -148,7 +148,7 @@ fn drop_project(cx: &mut Cx<'_>, key: &str, id: Id<PlcConfigProject>) {
             "devices.csv",
             Some(device),
             None,
-            format!("its configuration project `{key}` was dropped: the station aspect is removed"),
+            TablesSay::StationDropped { value: key.into() },
         );
     }
 }
@@ -158,8 +158,8 @@ fn drop_project(cx: &mut Cx<'_>, key: &str, id: Id<PlcConfigProject>) {
 
 /// One `position_map` item: `<solenoid>:<channel expression>` (`14:2p`), the expression stored as
 /// `MapSpec::Expr` like `bit_of` (the derivation parses it).
-fn parse_solenoid(item: &str) -> Result<SolenoidChannel, String> {
-    let bad = || format!("`{item}` is not <solenoid>:<channel expression> (`14:2p`)");
+fn parse_solenoid(item: &str) -> Result<SolenoidChannel, TablesSay> {
+    let bad = || TablesSay::SolenoidBad { value: item.into() };
     let (solenoid, channel) = item.split_once(':').ok_or_else(bad)?;
     let (solenoid, channel) = (solenoid.trim(), channel.trim());
     if channel.is_empty() || channel.contains(':') {
@@ -174,10 +174,10 @@ fn parse_solenoid(item: &str) -> Result<SolenoidChannel, String> {
 }
 
 /// One `io` item: `<dir>:<bits>` or `<dir>:<bits>:<class>`.
-fn parse_io(item: &str) -> Result<IoRange, String> {
+fn parse_io(item: &str) -> Result<IoRange, TablesSay> {
     let mut parts = item.split(':');
     let (dir, bits, class, rest) = (parts.next(), parts.next(), parts.next(), parts.next());
-    let bad = || format!("`{item}` is not <in|out>:<bits>[:<digital|analog>]");
+    let bad = || TablesSay::IoBad { value: item.into() };
     if rest.is_some() {
         return Err(bad());
     }
@@ -186,7 +186,7 @@ fn parse_io(item: &str) -> Result<IoRange, String> {
         Some("out") => IoDir::Out,
         _ => return Err(bad()),
     };
-    let bits: u32 = parse_uint(bits.ok_or_else(bad)?)?;
+    let bits: u32 = parse_uint("io", bits.ok_or_else(bad)?)?;
     let class = match class {
         None | Some("digital") => IoClass::Digital,
         Some("analog") => IoClass::Analog,
@@ -221,7 +221,7 @@ pub(crate) fn read_part_plc<'t>(
         for item in r.list("io") {
             match parse_io(item) {
                 Ok(range) => io.push(range),
-                Err(e) => r.fail(format!("column `io`: {e}")),
+                Err(e) => r.fail(e),
             }
         }
         let count = r.uint::<u16>("channel_count");
@@ -236,7 +236,7 @@ pub(crate) fn read_part_plc<'t>(
         for item in r.list("position_map") {
             match parse_solenoid(item) {
                 Ok(entry) => map.push(entry),
-                Err(e) => r.fail(format!("column `position_map`: {e}")),
+                Err(e) => r.fail(e),
             }
         }
         let positions = match position_count {
@@ -247,7 +247,10 @@ pub(crate) fn read_part_plc<'t>(
             }),
             None => {
                 if !map.is_empty() {
-                    r.fail("column `position_map` needs `positions`");
+                    r.fail(TablesSay::ColumnNeeds {
+                        column: "position_map".into(),
+                        other: "positions".into(),
+                    });
                 }
                 None
             }
@@ -261,22 +264,31 @@ pub(crate) fn read_part_plc<'t>(
                 extra: Default::default(),
             }),
             (Some(_), None) => {
-                r.fail("column `channel_kind` is empty (required with `channel_count`)");
+                r.fail(TablesSay::ColumnRequiredWith {
+                    column: "channel_kind".into(),
+                    other: "channel_count".into(),
+                });
                 None
             }
             (None, Some(_)) => {
-                r.fail("column `channel_kind` needs `channel_count`");
+                r.fail(TablesSay::ColumnNeeds {
+                    column: "channel_kind".into(),
+                    other: "channel_count".into(),
+                });
                 None
             }
             (None, None) => {
                 if data_type.is_some() || designation.is_some() {
-                    r.fail("columns `data_type` and `designation` need `channel_count`");
+                    r.fail(TablesSay::ColumnsNeed {
+                        columns: "data_type, designation".into(),
+                        other: "channel_count".into(),
+                    });
                 }
                 None
             }
         };
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(role) = role else { continue };
@@ -309,7 +321,7 @@ pub(crate) fn read_part_plc<'t>(
 /// EW-IMP-003 for every `part_plc.csv` row that no part took.
 pub(crate) fn report_unknown_parts(cx: &mut Cx<'_>, rest: BTreeMap<String, (Row<'_>, PlcSection)>) {
     for (key, (row, _)) in rest {
-        cx.unresolved(row, &format!("unknown part `{key}`"));
+        cx.unresolved(row, TablesSay::unknown("part", key));
     }
 }
 
@@ -347,20 +359,23 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
         let binding = r.text("binding");
         let target = r.text("target");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(module), Some(number), Some(kind)) = (module, number, kind) else {
             continue;
         };
         let Some(module_id) = cx.devices.get(module).map(|d| d.id) else {
-            cx.unresolved(row, &format!("unknown device `{module}` in column `module`"));
+            cx.unresolved(row, TablesSay::unknown_in("device", module, "module"));
             continue;
         };
         if numbers.contains(&(module_id, number)) {
             cx.malformed(
                 row,
-                &format!("duplicate channel: `{module}` already has channel {number}"),
+                TablesSay::ChannelRepeats {
+                    module: module.into(),
+                    number: number.into(),
+                },
             );
             continue;
         }
@@ -368,12 +383,12 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
             None => None,
             Some(text) => match cx.endpoint(text) {
                 Ok(Endpoint::Junction(_)) => {
-                    cx.malformed(row, "column `binding` must be a CP, not a junction");
+                    cx.malformed(row, TablesSay::BindingIsJunction);
                     continue;
                 }
                 Ok(e) => Some(e),
                 Err(m) => {
-                    cx.unresolved(row, &m);
+                    cx.unresolved(row, m);
                     continue;
                 }
             },
@@ -383,7 +398,7 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.functions.get(key) {
                 Some(f) => Some(f.id),
                 None => {
-                    cx.unresolved(row, &format!("unknown function `{key}` in column `target`"));
+                    cx.unresolved(row, TablesSay::unknown_in("function", key, "target"));
                     continue;
                 }
             },
@@ -435,7 +450,7 @@ pub(crate) fn emit_device_links(cx: &mut Cx<'_>, table: Option<&Table>) {
             ],
         );
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(from), Some(to), Some(kind)) = (from, to, kind) else {
@@ -445,14 +460,14 @@ pub(crate) fn emit_device_links(cx: &mut Cx<'_>, table: Option<&Table>) {
         for (slot, (column, key)) in ends.iter_mut().zip([("from", from), ("to", to)]) {
             *slot = cx.devices.get(key).map(|d| d.id);
             if slot.is_none() {
-                cx.unresolved(row, &format!("unknown device `{key}` in column `{column}`"));
+                cx.unresolved(row, TablesSay::unknown_in("device", key, column));
             }
         }
         let [Some(from_id), Some(to_id)] = ends else {
             continue;
         };
         if from_id == to_id {
-            cx.malformed(row, "both ends are the same device");
+            cx.malformed(row, TablesSay::EndsSameDevice);
             continue;
         }
         seen.insert(row.key().to_owned(), ());

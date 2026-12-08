@@ -45,7 +45,7 @@ fn fixture() -> ImportBatch {
 
 /// The messages of the findings with `code`.
 fn messages(b: &ImportBatch, code: Code) -> Vec<String> {
-    b.report.with_code(code).map(|e| e.message.clone()).collect()
+    b.report.with_code(code).map(|e| e.say.to_string()).collect()
 }
 
 fn part<'b>(b: &'b ImportBatch, key: &str) -> &'b Part {
@@ -200,22 +200,22 @@ fn defective_placements_are_dropped_with_a_finding() {
                 f,-102F2,,R1,-1\n";
     let b = fixture_with("placements.csv", text);
     let malformed = messages(&b, Code::MALFORMED_ITEM);
-    assert!(malformed.iter().any(|m| m.contains("is a duct")), "{malformed:?}");
+    assert!(malformed.iter().any(|m| m.starts_with("tables-carrier-is-duct")), "{malformed:?}");
     assert!(
-        malformed.iter().any(|m| m.contains("does not use part `195740`")),
+        malformed.iter().any(|m| m == "tables-device-not-using-part: device=-102G1, part=195740"),
         "{malformed:?}"
     );
     assert!(
-        malformed.iter().any(|m| m.contains("already placed")),
+        malformed.iter().any(|m| m.starts_with("tables-device-already-placed")),
         "{malformed:?}"
     );
     assert!(
-        malformed.iter().any(|m| m.contains("not negative")),
+        malformed.iter().any(|m| m == "tables-rail-position-negative"),
         "{malformed:?}"
     );
     let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
     assert!(
-        unresolved.iter().any(|m| m.contains("unknown carrier `R9`")),
+        unresolved.iter().any(|m| m == "tables-unknown: what=carrier, value=R9"),
         "{unresolved:?}"
     );
     assert_eq!(placements(&b).len(), 1, "only row c is kept");
@@ -234,22 +234,22 @@ fn defective_carriers_are_dropped_with_a_finding() {
     assert!(
         malformed
             .iter()
-            .any(|m| m.contains("a rail is two points, not 3")),
+            .any(|m| m == "tables-path-rail-points: count=3"),
         "{malformed:?}"
     );
     assert!(
         malformed
             .iter()
-            .any(|m| m.contains("neither horizontal nor vertical")),
+            .any(|m| m.starts_with("tables-path-slanted")),
         "{malformed:?}"
     );
     assert!(
-        malformed.iter().any(|m| m.contains("a rail's profile")),
+        malformed.iter().any(|m| m == "tables-rail-profile-bad"),
         "{malformed:?}"
     );
     let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
     assert!(
-        unresolved.iter().any(|m| m.contains("unknown enclosure `-UC9`")),
+        unresolved.iter().any(|m| m.starts_with("tables-unknown-in: what=enclosure, value=-UC9")),
         "{unresolved:?}"
     );
     assert!(!b.records.iter().any(|r| matches!(r, Record::Carrier(_))));
@@ -266,14 +266,14 @@ fn a_location_has_one_layout_space() {
     assert!(
         malformed
             .iter()
-            .any(|m| m.contains("a location has one layout space")),
+            .any(|m| m.starts_with("tables-location-has-space")),
         "{malformed:?}"
     );
     let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
     assert!(
         unresolved
             .iter()
-            .any(|m| m.contains("unknown structure node `+NOWHERE`")),
+            .any(|m| m == "tables-unknown: what=structure-node, value=+NOWHERE"),
         "{unresolved:?}"
     );
     let spaces = b
@@ -333,8 +333,8 @@ fn the_view_columns_give_902_its_surface_view_and_refuse_the_defective_ones() {
     let b = fixture_with("pages.csv", &text);
     let malformed = messages(&b, Code::MALFORMED_ITEM);
     for expected in [
-        "a surface view goes on a panel_layout page",
-        "view_surface and view_datum go together",
+        "tables-surface-view-needs-panel-layout",
+        "tables-view-columns-go-together",
     ] {
         assert!(
             malformed.iter().any(|m| m.contains(expected)),
@@ -345,7 +345,7 @@ fn the_view_columns_give_902_its_surface_view_and_refuse_the_defective_ones() {
     assert!(
         unresolved
             .iter()
-            .any(|m| m.contains("unknown enclosure `-UC9` in view_surface")),
+            .any(|m| m == "tables-unknown-in: what=enclosure, value=-UC9, column=view_surface"),
         "{unresolved:?}"
     );
     assert!(views(&b).is_empty(), "no view is imported");
@@ -403,9 +403,9 @@ fn a_repeated_page_key_takes_its_view_from_the_row_that_imported() {
     assert_eq!(
         messages(&b, Code::MALFORMED_ITEM)
             .into_iter()
-            .filter(|m| m.contains("`bad`"))
+            .filter(|m| m.contains("=bad"))
             .collect::<Vec<_>>(),
-        vec!["row dropped: column `grid`: `bad` is not qet10 or mm4".to_owned()]
+        vec!["tables-grid-bad: value=bad".to_owned()]
     );
     assert_eq!(pages_and_views(&b), expected);
 

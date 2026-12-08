@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use ew_ids::Id;
+use ew_interop_api::TablesSay;
 use ew_schema::{
     AddrValue, BusMedium, BusPort, BusRate, BusSystem, Endpoint, Function, LogicalNet, NetAddress, OnOff,
     PhysicalNet, PortRole, Record,
@@ -66,14 +67,14 @@ pub(crate) fn emit_logical_nets(cx: &mut Cx<'_>, table: Option<&Table>) -> BTree
         let master = r.text("master");
         let rate = r.uint::<u32>("rate");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(bus), Some(name)) = (bus, name) else {
             continue;
         };
         if rate == Some(0) {
-            cx.malformed(row, "column `rate`: a data rate of 0 bit/s");
+            cx.malformed(row, TablesSay::RateZero);
             continue;
         }
         let master = match master {
@@ -81,7 +82,7 @@ pub(crate) fn emit_logical_nets(cx: &mut Cx<'_>, table: Option<&Table>) -> BTree
             Some(key) => match cx.functions.get(key) {
                 Some(f) => Some(Endpoint::Cp(f.id, 0)),
                 None => {
-                    cx.unresolved(row, &format!("unknown function `{key}` in column `master`"));
+                    cx.unresolved(row, TablesSay::unknown_in("function", key, "master"));
                     continue;
                 }
             },
@@ -121,7 +122,7 @@ pub(crate) fn emit_physical_nets(
         let medium = r.req_choice("medium", MEDIA);
         let hint = r.list("order_hint");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(name), Some(medium)) = (name, medium) else {
@@ -136,7 +137,7 @@ pub(crate) fn emit_physical_nets(
             }
         }
         if let Some(key) = missing {
-            cx.unresolved(row, &format!("unknown function `{key}` in column `order_hint`"));
+            cx.unresolved(row, TablesSay::unknown_in("function", key, "order_hint"));
             continue;
         }
         seen.insert(row.key().to_owned(), ());
@@ -179,7 +180,7 @@ pub(crate) fn emit_bus_ports(
         let lnet = r.text("logical_net");
         let pnet = r.text("physical_net");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(interface), Some(bus), Some(role), Some(address)) = (interface, bus, role, address) else {
@@ -191,13 +192,7 @@ pub(crate) fn emit_bus_ports(
             n => match (n.parse::<u8>(), &bus) {
                 (Ok(n), BusSystem::ProfibusDp) => AddrValue::Value(NetAddress::Profibus(n)),
                 _ => {
-                    cx.malformed(
-                        row,
-                        &format!(
-                            "column `address`: `{n}` is not tbd, not_applicable or a PROFIBUS station address of a \
-                             profibus_dp port"
-                        ),
-                    );
+                    cx.malformed(row, TablesSay::AddressInvalid { value: n.into() });
                     continue;
                 }
             },
@@ -207,7 +202,7 @@ pub(crate) fn emit_bus_ports(
             Some(k) => match logical.get(k) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, &format!("unknown logical net `{k}` in column `logical_net`"));
+                    cx.unresolved(row, TablesSay::unknown_in("logical-net", k, "logical_net"));
                     continue;
                 }
             },
@@ -217,23 +212,20 @@ pub(crate) fn emit_bus_ports(
             Some(k) => match physical.get(k) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(
-                        row,
-                        &format!("unknown physical net `{k}` in column `physical_net`"),
-                    );
+                    cx.unresolved(row, TablesSay::unknown_in("physical-net", k, "physical_net"));
                     continue;
                 }
             },
         };
         let Some(function) = cx.functions.get(row.key()).map(|f| f.id) else {
-            cx.unresolved(row, &format!("unknown function `{}`", row.key()));
+            cx.unresolved(row, TablesSay::unknown("function", row.key()));
             continue;
         };
         let Some(record) = cx.records.iter_mut().find_map(|rec| match rec {
             Record::Function(f) if f.id == function => Some(f),
             _ => None,
         }) else {
-            cx.unresolved(row, &format!("the function `{}` was dropped", row.key()));
+            cx.unresolved(row, TablesSay::FunctionDropped { value: row.key().into() });
             continue;
         };
         seen.insert(row.key().to_owned(), ());

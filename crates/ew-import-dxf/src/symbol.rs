@@ -19,11 +19,11 @@ use ew_interop_api::ew_schema::{
     Align, ArcPrim, Bounds, CirclePrim, Dash as LibDash, Dir4, LinePrim, Pen, PolygonPrim, PolylinePrim,
     Primitive, Stroke, TextPrim,
 };
-use ew_interop_api::{Code, ImportError, Limits, ReportEntry, Severity};
+use ew_interop_api::{Code, DxfSay, ImportError, Limits, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, Grid, Nm, Pt2, Rect};
 
-use crate::emit::{Unit, bounds, words};
+use crate::emit::{Unit, bounds};
 use crate::geom::{Affine, Converter, Geo, HAlign, Pattern, TOLERANCE_NM};
 use crate::parse::{Entity, parse};
 
@@ -146,10 +146,7 @@ pub fn symbols(
             entries.push(ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                format!(
-                    "The drawing names no unit; it was read in {} as chosen.",
-                    words(unit)
-                ),
+                DxfSay::UnitChosen { unit: unit.name().into() },
             ));
         }
         // Steps 2 and 3: the attribute definitions.
@@ -207,10 +204,9 @@ pub fn symbols(
             entries.push(ReportEntry::new(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!(
-                    "The block {} names no connection points; place them with the connection-point tool.",
-                    block.name
-                ),
+                DxfSay::BlockNoPins {
+                    block: block.name.clone().into(),
+                },
             ));
         }
         // Steps 6 and 7: snap to the grid, direction by the nearest side.
@@ -235,24 +231,25 @@ pub fn symbols(
         if moved > SNAP_REPORT_NM {
             let spacing = min_spacing(&pins);
             let pitch = grid.num() as f64 / grid.den() as f64;
-            let proposal = spacing
-                .filter(|s| *s > 0.0)
-                .map(|s| {
-                    let steps = (s / pitch).round().max(1.0);
-                    format!(
-                        " Scaling the drawing by {:.3} would put their spacing on the grid.",
-                        steps * pitch / s
-                    )
-                })
-                .unwrap_or_default();
+            let factor = spacing.filter(|s| *s > 0.0).map(|s| {
+                let steps = (s / pitch).round().max(1.0);
+                format!("{:.3}", steps * pitch / s)
+            });
+            let (name, moved) = (block.name.clone(), format!("{:.2}", moved as f64 / 1.0e6));
             entries.push(ReportEntry::new(
                 Code::imp(256),
                 Severity::Warning,
-                format!(
-                    "Connection points of the block {} moved by up to {:.2} mm onto the connection grid.{proposal}",
-                    block.name,
-                    moved as f64 / 1.0e6
-                ),
+                match factor {
+                    Some(factor) => DxfSay::PinsSnappedScalable {
+                        block: name.into(),
+                        moved: moved.into(),
+                        factor: factor.into(),
+                    },
+                    None => DxfSay::PinsSnapped {
+                        block: name.into(),
+                        moved: moved.into(),
+                    },
+                },
             ));
         }
         for entry in &mut entries {

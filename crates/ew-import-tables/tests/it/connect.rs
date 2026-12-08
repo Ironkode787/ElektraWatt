@@ -68,7 +68,7 @@ fn messages(batch: &ImportBatch, code: u16) -> Vec<String> {
     batch
         .report
         .with_code(Code::imp(code))
-        .map(|e| e.message.clone())
+        .map(|e| e.say.to_string())
         .collect()
 }
 
@@ -172,8 +172,7 @@ fn a_junction_missing_a_connection_is_dropped_with_its_connections() {
         .report
         .with_code(Code::imp(3))
         .filter(|e| {
-            e.message
-                .starts_with("row dropped: its junction `J1` was dropped")
+            e.say.to_string() == "tables-junction-dropped: value=J1"
         })
         .collect();
     assert_eq!(dropped.len(), 3);
@@ -201,7 +200,7 @@ fn a_junction_naming_an_unknown_connection_is_dropped() {
     assert!(
         messages(&batch, 3)
             .iter()
-            .any(|m| m.contains("unknown connection `nope`"))
+            .any(|m| m.contains("tables-sequence-unknown-connection: value=nope"))
     );
 }
 
@@ -218,10 +217,10 @@ fn a_junction_on_an_unknown_page_is_reported_and_connections_to_it_fail() {
     assert!(connection(&batch, "W1").is_none());
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("unknown junction `J1`")),
+        msgs.iter().any(|m| m.contains("tables-unknown: what=junction, value=J1")),
         "{msgs:?}"
     );
-    assert!(msgs.iter().any(|m| m.contains("unknown page `999`")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("tables-unknown: what=page, value=999")), "{msgs:?}");
 }
 
 #[test]
@@ -258,11 +257,11 @@ fn unknown_device_unknown_cp_and_ambiguous_cp_are_unresolved() {
     assert!(connection(&batch, "W4").is_some());
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("unknown device `-9F1`")),
+        msgs.iter().any(|m| m.contains("tables-unknown: what=device, value=-9F1")),
         "{msgs:?}"
     );
-    assert!(msgs.iter().any(|m| m.contains("no CP `9`")), "{msgs:?}");
-    assert!(msgs.iter().any(|m| m.contains("ambiguous")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9")), "{msgs:?}");
+    assert!(msgs.iter().any(|m| m.contains("tables-endpoint-ambiguous")), "{msgs:?}");
 }
 
 #[test]
@@ -283,7 +282,7 @@ fn equal_endpoints_are_malformed() {
     let batch = run(&[("connections.csv", "key,a,b\nW1,-1F1:1,-1F1:1\n")]);
     assert!(connection(&batch, "W1").is_none());
     // In words, no plan reference.
-    assert_eq!(messages(&batch, 2), ["row dropped: both endpoints are the same"]);
+    assert_eq!(messages(&batch, 2), ["tables-endpoints-same"]);
 }
 
 #[test]
@@ -297,13 +296,13 @@ fn an_unsupported_kind_and_an_unknown_page_are_refused() {
     let msgs = messages(&batch, 2);
     assert!(
         msgs.iter()
-            .any(|m| m.contains("not supported (wire, core, bridge or bus)")),
+            .any(|m| m.contains("tables-kind-unsupported")),
         "{msgs:?}"
     );
     assert!(
         messages(&batch, 3)
             .iter()
-            .any(|m| m.contains("unknown page `777`"))
+            .any(|m| m.contains("tables-unknown: what=page, value=777"))
     );
 }
 
@@ -349,11 +348,11 @@ fn a_bus_cable_that_does_not_resolve_is_unresolved() {
     assert_eq!(count(&batch, 3, Severity::Error), 2);
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("`-9W1` in column `cable`")),
+        msgs.iter().any(|m| m.contains("tables-not-cable-device-in: value=-9W1, column=cable")),
         "{msgs:?}"
     );
     assert!(
-        msgs.iter().any(|m| m.contains("`-1F1` in column `cable`")),
+        msgs.iter().any(|m| m.contains("tables-not-cable-device-in: value=-1F1, column=cable")),
         "{msgs:?}"
     );
 }
@@ -371,7 +370,7 @@ fn a_cable_cell_on_another_kind_is_malformed() {
     assert!(
         messages(&batch, 2)
             .iter()
-            .all(|m| m.contains("column `cable` is only read for kind `bus`"))
+            .all(|m| m == "tables-cable-only-for-bus")
     );
 }
 
@@ -392,7 +391,7 @@ fn an_off_grid_junction_is_refused_not_snapped() {
     ]);
     assert_eq!(count(&batch, 2, Severity::Warning), 0);
     assert_eq!(count(&batch, 2, Severity::Error), 1);
-    assert!(messages(&batch, 2)[0].contains("off the page grid"));
+    assert!(messages(&batch, 2)[0].starts_with("tables-place-off-grid"));
     assert!(junction(&batch, "J1").is_none());
     assert!(connection(&batch, "W2").is_none());
 
@@ -448,7 +447,7 @@ fn a_core_connection_needs_a_known_conductor() {
     assert!(
         messages(&batch, 3)
             .iter()
-            .any(|m| m.contains("unknown conductor `-1W1:Z`"))
+            .any(|m| m.contains("tables-unknown: what=conductor, value=-1W1:Z"))
     );
     assert_eq!(
         count(&batch, 2, Severity::Error),
@@ -481,8 +480,8 @@ fn a_conductor_needs_a_cable_device() {
     assert_eq!(
         messages(&batch, 3),
         [
-            "row dropped: `-1F1` is not a cable device",
-            "row dropped: `-9W9` is not a cable device"
+            "tables-not-cable-device: value=-1F1",
+            "tables-not-cable-device: value=-9W9"
         ]
     );
 }
@@ -529,7 +528,7 @@ fn a_bond_via_names_a_known_connection() {
     assert!(
         messages(&batch, 3)
             .iter()
-            .any(|m| m.contains("unknown connection `W99`"))
+            .any(|m| m.contains("tables-unknown-in: what=connection, value=W99, column=via"))
     );
     assert_eq!(
         count(&batch, 2, Severity::Error),
@@ -602,20 +601,16 @@ fn a_bad_route_drops_the_row() {
     let cases = [
         (
             "W1,101,-1F1:2,-2F1:1,B2 -5 40",
-            "row dropped: column `route`: a corner is off the page grid (positions are never snapped)",
+            "tables-route-corner-off-grid",
         ),
-        (
-            "W1,,-1F1:2,-2F1:1,B2 -10 40",
-            "row dropped: column `route` needs a page",
-        ),
+        ("W1,,-1F1:2,-2F1:1,B2 -10 40", "tables-route-needs-page"),
         (
             "W1,101,-1F1:2,-3F1:1,B2 -10 40",
-            "row dropped: column `route`: `-3F1:1` is not a CP drawn by a symbol or a black box, nor a junction, on \
-             the connection's page",
+            "tables-route-end-not-drawn: value=-3F1:1",
         ),
         (
             "W1,101,-1F1:2,-2F1:1,B2 -10",
-            "row dropped: column `route`: `B2 -10` is not `<cell>` or `<cell> <dx> <dy>`",
+            "tables-route-item-bad: value=B2 -10",
         ),
     ];
     for (row, reason) in cases {

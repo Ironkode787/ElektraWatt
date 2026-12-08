@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use ew_interop_api::{Code, ImportMode, QuickFixProposal, ReportEntry, Severity, SourceLocation};
+use ew_interop_api::{Code, ImportMode, QuickFixProposal, ReportEntry, Say, Severity, SourceLocation, TablesSay};
 use ew_mltext::{Ident, MlText, is_nfc, to_nfc};
 use ew_schema::{
     ColourCode, ColourSpec, Csa, Date, IecColour, KeyedList, Quantity, TechVal, TechValue, Unit,
@@ -47,9 +47,9 @@ impl Findings {
         file: &str,
         key: Option<&str>,
         line: Option<u32>,
-        message: impl Into<String>,
+        say: impl Into<Say>,
     ) {
-        self.push(ReportEntry::new(code, severity, message).at(SourceLocation {
+        self.push(ReportEntry::new(code, severity, say).at(SourceLocation {
             file: file.to_owned(),
             item: key.map(str::to_owned),
             line,
@@ -63,10 +63,10 @@ impl Findings {
             self.entries.push(ReportEntry::new(
                 Code::LIMIT,
                 Severity::Warning,
-                format!(
-                    "{} further findings were not listed (at most {MAX_REPORT_ENTRIES} per import)",
-                    self.suppressed
-                ),
+                TablesSay::FindingsCapped {
+                    count: self.suppressed.into(),
+                    limit: MAX_REPORT_ENTRIES.into(),
+                },
             ));
         }
         self.entries
@@ -118,9 +118,6 @@ impl fmt::Debug for Table {
     }
 }
 
-/// The finding of a row dropped because its key is not NFC.
-const KEY_NOT_NFC: &str = "row dropped: the key is not in Unicode NFC (keys are hashed byte for byte)";
-
 impl Table {
     /// The table `csv`, parsed from `input`, of `file` under `spec` and import `mode`, or `None` when a required
     /// column is missing (reported as EW-IMP-002). Unknown columns are reported (EW-IMP-004) and ignored.
@@ -147,7 +144,7 @@ impl Table {
                     file,
                     None,
                     Some(1),
-                    format!("unknown column `{name}` ignored"),
+                    TablesSay::ColumnUnknown { column: name.into() },
                 );
             }
         }
@@ -164,10 +161,9 @@ impl Table {
                 file,
                 None,
                 Some(1),
-                format!(
-                    "table refused: required column(s) missing: {}",
-                    missing.join(", ")
-                ),
+                TablesSay::ColumnsMissing {
+                    columns: missing.join(", ").into(),
+                },
             );
             return None;
         }
@@ -196,7 +192,7 @@ impl Table {
                         file,
                         Some(key),
                         Some(lines[row]),
-                        KEY_NOT_NFC,
+                        TablesSay::RowKeyNotNfc,
                     );
                     continue;
                 }
@@ -299,21 +295,21 @@ impl<'t> Row<'t> {
 #[derive(Debug)]
 pub(crate) struct Rd<'t> {
     row: Row<'t>,
-    err: Option<String>,
+    err: Option<TablesSay>,
     /// The foreign colour cells a lenient import kept, as `(column, colour)`.
     foreign: Vec<(String, ForeignColour)>,
 }
 
 impl<'t> Rd<'t> {
     /// Records a problem (the first one wins).
-    pub(crate) fn fail(&mut self, message: impl Into<String>) {
+    pub(crate) fn fail(&mut self, problem: TablesSay) {
         if self.err.is_none() {
-            self.err = Some(message.into());
+            self.err = Some(problem);
         }
     }
 
     /// The first problem, if any.
-    pub(crate) fn finish(self) -> Result<(), String> {
+    pub(crate) fn finish(self) -> Result<(), TablesSay> {
         match self.err {
             None => Ok(()),
             Some(e) => Err(e),
@@ -329,21 +325,22 @@ impl<'t> Rd<'t> {
     pub(crate) fn req(&mut self, col: &str) -> Option<&'t str> {
         let v = self.row.get(col);
         if v.is_none() {
-            self.fail(format!("column `{col}` is empty"));
+            self.fail(TablesSay::CellEmpty { column: col.into() });
         }
         v
     }
 
+    /// `f` of the cell text `v`; what it refuses is the row's first problem.
     fn parse<T>(
         &mut self,
         col: &str,
         v: Option<&'t str>,
-        f: impl FnOnce(&str) -> Result<T, String>,
+        f: impl FnOnce(&str, &str) -> Result<T, TablesSay>,
     ) -> Option<T> {
-        match f(v?) {
+        match f(col, v?) {
             Ok(t) => Some(t),
             Err(e) => {
-                self.fail(format!("column `{col}`: {e}"));
+                self.fail(e);
                 None
             }
         }
@@ -381,8 +378,11 @@ impl<'t> Rd<'t> {
     /// A signed integer.
     pub(crate) fn int(&mut self, col: &str) -> Option<i64> {
         let v = self.text(col);
-        self.parse(col, v, |s| {
-            s.parse::<i64>().map_err(|_| format!("`{s}` is not an integer"))
+        self.parse(col, v, |col, s| {
+            s.parse::<i64>().map_err(|_| TablesSay::CellNotInt {
+                column: col.into(),
+                value: s.into(),
+            })
         })
     }
 
@@ -395,10 +395,13 @@ impl<'t> Rd<'t> {
     /// A boolean (`true` / `false`; empty is false).
     pub(crate) fn flag(&mut self, col: &str) -> bool {
         let v = self.text(col);
-        self.parse(col, v, |s| match s {
+        self.parse(col, v, |col, s| match s {
             "true" => Ok(true),
             "false" => Ok(false),
-            _ => Err(format!("`{s}` is not true or false")),
+            _ => Err(TablesSay::CellNotBool {
+                column: col.into(),
+                value: s.into(),
+            }),
         })
         .unwrap_or(false)
     }
@@ -406,7 +409,13 @@ impl<'t> Rd<'t> {
     /// A date `YYYY-MM-DD`.
     pub(crate) fn date(&mut self, col: &str) -> Option<Date> {
         let v = self.text(col);
-        self.parse(col, v, |s| s.parse::<Date>().map_err(|e| format!("`{s}`: {e}")))
+        self.parse(col, v, |col, s| {
+            s.parse::<Date>().map_err(|e| TablesSay::CellNotDate {
+                column: col.into(),
+                value: s.into(),
+                reason: e.to_string().into(),
+            })
+        })
     }
 
     /// A `;`-separated list (empty when absent).
@@ -416,7 +425,10 @@ impl<'t> Rd<'t> {
             Some(s) => {
                 let items: Vec<&str> = s.split(';').collect();
                 if items.iter().any(|i| i.is_empty() || i.trim() != *i) {
-                    self.fail(format!("column `{col}`: malformed list `{s}`"));
+                    self.fail(TablesSay::CellListMalformed {
+                        column: col.into(),
+                        value: s.into(),
+                    });
                 }
                 items
             }
@@ -426,14 +438,18 @@ impl<'t> Rd<'t> {
     /// One of the names of `table`.
     pub(crate) fn choice<T: Clone>(&mut self, col: &str, table: &[(&str, T)]) -> Option<T> {
         let v = self.text(col);
-        self.parse(col, v, |s| {
+        self.parse(col, v, |col, s| {
             table
                 .iter()
                 .find(|(n, _)| *n == s)
                 .map(|(_, t)| t.clone())
                 .ok_or_else(|| {
                     let names: Vec<&str> = table.iter().map(|(n, _)| *n).collect();
-                    format!("`{s}` is not one of {}", names.join(", "))
+                    TablesSay::CellNotOneOf {
+                        column: col.into(),
+                        value: s.into(),
+                        names: names.join(", ").into(),
+                    }
                 })
         })
     }
@@ -441,7 +457,7 @@ impl<'t> Rd<'t> {
     /// A required choice.
     pub(crate) fn req_choice<T: Clone>(&mut self, col: &str, table: &[(&str, T)]) -> Option<T> {
         if self.row.get(col).is_none() {
-            self.fail(format!("column `{col}` is empty"));
+            self.fail(TablesSay::CellEmpty { column: col.into() });
             return None;
         }
         self.choice(col, table)
@@ -452,7 +468,7 @@ impl<'t> Rd<'t> {
     pub(crate) fn colour(&mut self, col: &str) -> Option<ColourSpec> {
         let v = self.text(col);
         let mode = self.row.mode();
-        let (spec, foreign) = self.parse(col, v, |s| parse_colour(s, mode))?;
+        let (spec, foreign) = self.parse(col, v, |col, s| parse_colour(col, s, mode))?;
         if let Some(f) = foreign {
             self.foreign.push((col.to_owned(), f));
         }
@@ -479,14 +495,18 @@ impl<'t> Rd<'t> {
             return None;
         }
         if items.len() != n {
-            self.fail(format!("column `{col}`: {n} lengths in mm, not {}", items.len()));
+            self.fail(TablesSay::CellLengthCount {
+                column: col.into(),
+                expected: n.into(),
+                found: items.len().into(),
+            });
             return None;
         }
-        let v: Result<Vec<Nm>, String> = items.into_iter().map(parse_mm).collect();
+        let v: Result<Vec<Nm>, TablesSay> = items.into_iter().map(|s| parse_mm(col, s)).collect();
         match v {
             Ok(v) => Some(v),
             Err(e) => {
-                self.fail(format!("column `{col}`: {e}"));
+                self.fail(e);
                 None
             }
         }
@@ -498,11 +518,14 @@ impl<'t> Rd<'t> {
         for item in self.list(col) {
             let p = item
                 .split_once(' ')
-                .ok_or_else(|| format!("`{item}` is not a point `u v`"))
-                .and_then(|(u, v)| Ok(Pt2::new(parse_mm(u)?, parse_mm(v)?)));
+                .ok_or_else(|| TablesSay::CellNotPoint {
+                    column: col.into(),
+                    value: item.into(),
+                })
+                .and_then(|(u, v)| Ok(Pt2::new(parse_mm(col, u)?, parse_mm(col, v)?)));
             match p {
                 Ok(p) => out.push(p),
-                Err(e) => self.fail(format!("column `{col}`: {e}")),
+                Err(e) => self.fail(e),
             }
         }
         out
@@ -519,48 +542,67 @@ impl<'t> Rd<'t> {
     pub(crate) fn tech_data(&mut self, col: &str) -> KeyedList<TechValue> {
         let mut items = Vec::new();
         for item in self.list(col) {
-            match parse_tech_value(item) {
+            match parse_tech_value(col, item) {
                 Ok(v) => items.push(v),
-                Err(e) => self.fail(format!("column `{col}`: {e}")),
+                Err(e) => self.fail(e),
             }
         }
         KeyedList::from_vec(items).unwrap_or_else(|_| {
-            self.fail(format!("column `{col}`: a key is repeated"));
+            self.fail(TablesSay::CellKeyRepeated { column: col.into() });
             KeyedList::default()
         })
     }
 }
 
-/// An identifier from a cell (already NFC and trimmed by the dialect).
-pub(crate) fn parse_ident(s: &str) -> Result<Ident, String> {
-    s.parse::<Ident>()
-        .map_err(|e| format!("`{s}` is not an identifier: {e}"))
+/// An identifier from the cell `s` of column `col` (already NFC and trimmed by the dialect).
+pub(crate) fn parse_ident(col: &str, s: &str) -> Result<Ident, TablesSay> {
+    s.parse::<Ident>().map_err(|e| TablesSay::CellNotIdent {
+        column: col.into(),
+        value: s.into(),
+        reason: e.to_string().into(),
+    })
 }
 
-pub(crate) fn parse_uint<T: TryFrom<u64>>(s: &str) -> Result<T, String> {
+pub(crate) fn parse_uint<T: TryFrom<u64>>(col: &str, s: &str) -> Result<T, TablesSay> {
+    let out_of_range = || TablesSay::CellOutOfRange {
+        column: col.into(),
+        value: s.into(),
+    };
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(format!("`{s}` is not an unsigned integer"));
+        return Err(TablesSay::CellNotUint {
+            column: col.into(),
+            value: s.into(),
+        });
     }
-    let n: u64 = s.parse().map_err(|_| format!("`{s}` is out of range"))?;
-    T::try_from(n).map_err(|_| format!("`{s}` is out of range"))
+    let n: u64 = s.parse().map_err(|_| out_of_range())?;
+    T::try_from(n).map_err(|_| out_of_range())
 }
 
 /// One technical value `<key>=<decimal> <unit>` or `<key>=<identifier>`.
-fn parse_tech_value(item: &str) -> Result<TechValue, String> {
-    let (key, value) = item
-        .split_once('=')
-        .ok_or_else(|| format!("`{item}` is not <key>=<value>"))?;
-    let key = parse_ident(key)?;
+fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
+    let (key, value) = item.split_once('=').ok_or_else(|| TablesSay::CellTechMalformed {
+        column: col.into(),
+        value: item.into(),
+    })?;
+    let key = parse_ident(col, key)?;
     let value = match value.split_once(' ') {
         Some((number, unit)) => {
-            let unit: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned()))
-                .map_err(|e| format!("`{unit}` is not a unit: {e}"))?;
-            if matches!(unit, Unit::Unknown(_)) {
-                return Err(format!("`{unit:?}` is not a unit of the format"));
+            let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned())).map_err(|e| {
+                TablesSay::CellTechUnit {
+                    column: col.into(),
+                    unit: unit.into(),
+                    reason: e.to_string().into(),
+                }
+            })?;
+            if matches!(parsed, Unit::Unknown(_)) {
+                return Err(TablesSay::CellTechUnitUnknown {
+                    column: col.into(),
+                    unit: unit.into(),
+                });
             }
-            TechVal::Quantity(Quantity::new(parse_dec3(number)?, unit))
+            TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))
         }
-        None => TechVal::Ident(parse_ident(value)?),
+        None => TechVal::Ident(parse_ident(col, value)?),
     };
     Ok(TechValue {
         key,
@@ -570,18 +612,22 @@ fn parse_tech_value(item: &str) -> Result<TechValue, String> {
 }
 
 /// A canonical `Dec3` cell.
-pub(crate) fn parse_dec3(s: &str) -> Result<Dec3, String> {
-    s.parse::<Dec3>()
-        .map_err(|e| format!("`{s}` is not a decimal: {e}"))
+pub(crate) fn parse_dec3(col: &str, s: &str) -> Result<Dec3, TablesSay> {
+    s.parse::<Dec3>().map_err(|e| TablesSay::CellNotDec {
+        column: col.into(),
+        value: s.into(),
+        reason: e.to_string().into(),
+    })
 }
 
 /// A length in millimetres given as a canonical `Dec3` (`58.6`), in nanometres (exact: a thousandth of a millimetre
 /// is 1000 nm).
-pub(crate) fn parse_mm(s: &str) -> Result<Nm, String> {
-    let d = parse_dec3(s)?;
-    d.0.checked_mul(1_000)
-        .map(Nm)
-        .ok_or_else(|| format!("`{s}` mm is out of range"))
+pub(crate) fn parse_mm(col: &str, s: &str) -> Result<Nm, TablesSay> {
+    let d = parse_dec3(col, s)?;
+    d.0.checked_mul(1_000).map(Nm).ok_or_else(|| TablesSay::CellOutOfRange {
+        column: col.into(),
+        value: s.into(),
+    })
 }
 
 /// The foreign colour notations of doc 14 §4.12 and the IEC 60757 codes they stand for (`BR` for `BN`, D-17).
@@ -606,29 +652,37 @@ pub(crate) struct ForeignColour {
 }
 
 impl ForeignColour {
-    /// The finding text after "column `x`: ": one alias names its IEC code, several list each pair.
-    fn describe(&self, strict: bool) -> String {
-        let (one, many) = if strict {
-            ("is", "are")
-        } else {
-            ("kept as", "kept as")
-        };
-        match self.aliases.as_slice() {
-            [(alias, code)] => format!(
-                "`{alias}` {one} a foreign colour code (IEC 60757: {})",
-                code.as_str()
-            ),
-            _ => {
-                let pairs: Vec<String> = self
-                    .aliases
+    /// What the cell of column `column` says: one alias names its IEC code, several list each pair; `strict`: the
+    /// import refuses the cell (EW-CORE-031), else it keeps the aliases.
+    fn say(&self, column: &str, strict: bool) -> TablesSay {
+        match (self.aliases.as_slice(), strict) {
+            ([(alias, code)], false) => TablesSay::ColourForeign {
+                column: column.into(),
+                alias: (*alias).into(),
+                code: code.as_str().into(),
+            },
+            ([(alias, code)], true) => TablesSay::ColourForeignRefused {
+                column: column.into(),
+                alias: (*alias).into(),
+                code: code.as_str().into(),
+            },
+            (aliases, strict) => {
+                let pairs = aliases
                     .iter()
                     .map(|(a, c)| format!("`{a}` → `{}`", c.as_str()))
-                    .collect();
-                let list = match pairs.split_last() {
-                    Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-                    _ => pairs.join(""),
-                };
-                format!("{list} {many} foreign colour codes (IEC 60757)")
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if strict {
+                    TablesSay::ColourForeignManyRefused {
+                        column: column.into(),
+                        pairs: pairs.into(),
+                    }
+                } else {
+                    TablesSay::ColourForeignMany {
+                        column: column.into(),
+                        pairs: pairs.into(),
+                    }
+                }
             }
         }
     }
@@ -639,7 +693,16 @@ impl ForeignColour {
 /// A run whose chunks are IEC codes or foreign aliases ([`COLOUR_ALIASES`]), with at least one alias, holds a
 /// foreign code: a strict import refuses the cell (EW-CORE-031), a lenient one keeps the alias chunks as
 /// [`ColourCode::Foreign`] and returns the [`ForeignColour`] with the IEC mapping.
-pub(crate) fn parse_colour(s: &str, mode: ImportMode) -> Result<(ColourSpec, Option<ForeignColour>), String> {
+pub(crate) fn parse_colour(
+    col: &str,
+    s: &str,
+    mode: ImportMode,
+) -> Result<(ColourSpec, Option<ForeignColour>), TablesSay> {
+    let invalid = |reason: String| TablesSay::CellColourInvalid {
+        column: col.into(),
+        value: s.into(),
+        reason: reason.into(),
+    };
     let bytes = s.as_bytes();
     if s.is_ascii() && bytes.len() % 2 == 0 && !bytes.is_empty() {
         // Per chunk: the code as stored, the IEC code, and the alias when the chunk is one.
@@ -652,7 +715,7 @@ pub(crate) fn parse_colour(s: &str, mode: ImportMode) -> Result<(ColourSpec, Opt
                     return Some((ColourCode::Iec(iec), iec, None));
                 }
                 let (alias, iec) = COLOUR_ALIASES.iter().find(|(a, _)| *a == c)?;
-                let foreign = parse_ident(alias).ok()?;
+                let foreign = parse_ident(col, alias).ok()?;
                 Some((ColourCode::Foreign(foreign), *iec, Some(*alias)))
             })
             .collect();
@@ -661,7 +724,7 @@ pub(crate) fn parse_colour(s: &str, mode: ImportMode) -> Result<(ColourSpec, Opt
                 .iter()
                 .filter_map(|(_, iec, alias)| alias.map(|a| (a, *iec)))
                 .collect();
-            let spec = |codes: Vec<ColourCode>| ColourSpec::new(codes).map_err(|e| format!("`{s}`: {e}"));
+            let spec = |codes: Vec<ColourCode>| ColourSpec::new(codes).map_err(|e| invalid(e.to_string()));
             if aliases.is_empty() {
                 return Ok((spec(chunks.into_iter().map(|c| c.0).collect())?, None));
             }
@@ -670,16 +733,13 @@ pub(crate) fn parse_colour(s: &str, mode: ImportMode) -> Result<(ColourSpec, Opt
                 mapped: spec(chunks.iter().map(|c| ColourCode::Iec(c.1)).collect())?,
             };
             return match mode {
-                ImportMode::Strict => Err(format!(
-                    "{}; a strict import stores no foreign code (EW-CORE-031)",
-                    found.describe(true)
-                )),
+                ImportMode::Strict => Err(found.say(col, true)),
                 ImportMode::Lenient => Ok((spec(chunks.into_iter().map(|c| c.0).collect())?, Some(found))),
             };
         }
     }
-    let code = parse_ident(s)?;
-    let code = ColourCode::company(code).map_err(|e| format!("`{s}`: {e}"))?;
+    let code = parse_ident(col, s)?;
+    let code = ColourCode::company(code).map_err(|e| invalid(e.to_string()))?;
     Ok((ColourSpec::one(code), None))
 }
 
@@ -704,14 +764,14 @@ impl Findings {
         fix: Option<ColourFix>,
     ) {
         for (column, colour) in found {
-            let message = format!("column `{column}`: {}", colour.describe(false));
+            let say = colour.say(&column, false);
             let location = SourceLocation {
                 file: row.file().to_owned(),
                 item: Some(row.key().to_owned()),
                 line: Some(row.line()),
                 ..SourceLocation::default()
             };
-            let mut entry = ReportEntry::new(Code::FOREIGN_VALUE, Severity::Warning, message).at(location);
+            let mut entry = ReportEntry::new(Code::FOREIGN_VALUE, Severity::Warning, say).at(location);
             if let (Some(fix), Ok(value)) = (&fix, serde_json::to_value(&colour.mapped)) {
                 let codes: Vec<&str> = colour.aliases.iter().map(|(_, c)| c.as_str()).collect();
                 entry = entry.with_fix(QuickFixProposal {
@@ -760,10 +820,7 @@ mod tests {
         let e = &entries[0];
         assert_eq!(e.code, Code::MALFORMED_ITEM);
         assert_eq!(e.severity, Severity::Error);
-        assert_eq!(
-            e.message,
-            "row dropped: the key is not in Unicode NFC (keys are hashed byte for byte)"
-        );
+        assert_eq!(e.say, Say::from(TablesSay::RowKeyNotNfc));
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.file, "t.csv");
         assert_eq!(loc.item.as_deref(), Some("e\u{301}"));
@@ -803,8 +860,8 @@ mod tests {
         assert_eq!(rows, [("B", "b", 3), ("C", "d\"d", 5)]);
     }
 
-    fn colour(s: &str, mode: ImportMode) -> Result<ColourSpec, String> {
-        parse_colour(s, mode).map(|(spec, _)| spec)
+    fn colour(s: &str, mode: ImportMode) -> Result<ColourSpec, TablesSay> {
+        parse_colour("colour", s, mode).map(|(spec, _)| spec)
     }
 
     #[test]
@@ -821,11 +878,11 @@ mod tests {
             // A company code is no foreign code in either mode, and neither is a cell that mixes in a
             // letter pair that is no alias.
             assert!(matches!(
-                parse_colour("DBU", mode).unwrap(),
+                parse_colour("colour", "DBU", mode).unwrap(),
                 (spec, None) if matches!(spec.codes(), [ColourCode::Company(_)])
             ));
             assert!(matches!(
-                parse_colour("BRXX", mode).unwrap(),
+                parse_colour("colour", "BRXX", mode).unwrap(),
                 (spec, None) if matches!(spec.codes(), [ColourCode::Company(_)])
             ));
         }
@@ -844,12 +901,13 @@ mod tests {
         ] {
             assert_eq!(
                 colour(alias, ImportMode::Strict).unwrap_err(),
-                format!(
-                    "`{alias}` is a foreign colour code (IEC 60757: {}); a strict import stores no foreign code (EW-CORE-031)",
-                    iec.as_str()
-                )
+                TablesSay::ColourForeignRefused {
+                    column: "colour".into(),
+                    alias: alias.into(),
+                    code: iec.as_str().into(),
+                }
             );
-            let (spec, found) = parse_colour(alias, ImportMode::Lenient).unwrap();
+            let (spec, found) = parse_colour("colour", alias, ImportMode::Lenient).unwrap();
             assert_eq!(spec.codes(), [ColourCode::Foreign(alias.parse().unwrap())]);
             let found = found.unwrap();
             assert_eq!(found.aliases, [(alias, iec)]);
@@ -859,7 +917,7 @@ mod tests {
 
     #[test]
     fn a_two_chunk_cell_keeps_its_iec_chunk() {
-        let (spec, found) = parse_colour("BRWH", ImportMode::Lenient).unwrap();
+        let (spec, found) = parse_colour("colour", "BRWH", ImportMode::Lenient).unwrap();
         assert_eq!(
             spec.codes(),
             [
@@ -874,15 +932,22 @@ mod tests {
             [ColourCode::Iec(IecColour::Bn), ColourCode::Iec(IecColour::Wh)]
         );
         let err = colour("BRWH", ImportMode::Strict).unwrap_err();
-        assert!(
-            err.starts_with("`BR` is a foreign colour code (IEC 60757: BN);"),
-            "{err}"
+        assert_eq!(
+            err,
+            TablesSay::ColourForeignRefused {
+                column: "colour".into(),
+                alias: "BR".into(),
+                code: "BN".into(),
+            }
         );
         // Two aliases list each pair.
         let err = colour("BRWS", ImportMode::Strict).unwrap_err();
         assert_eq!(
             err,
-            "`BR` → `BN` and `WS` → `WH` are foreign colour codes (IEC 60757); a strict import stores no foreign code (EW-CORE-031)"
+            TablesSay::ColourForeignManyRefused {
+                column: "colour".into(),
+                pairs: "`BR` → `BN`, `WS` → `WH`".into(),
+            }
         );
         // Three chunks are no colour spec in either mode.
         assert!(colour("BRWHBK", ImportMode::Lenient).is_err());
@@ -890,9 +955,9 @@ mod tests {
 
     #[test]
     fn integers() {
-        assert_eq!(parse_uint::<u32>("12"), Ok(12));
-        assert!(parse_uint::<u8>("300").is_err());
-        assert!(parse_uint::<u32>("-1").is_err());
-        assert!(parse_uint::<u32>("1.0").is_err());
+        assert_eq!(parse_uint::<u32>("n", "12"), Ok(12));
+        assert!(parse_uint::<u8>("n", "300").is_err());
+        assert!(parse_uint::<u32>("n", "-1").is_err());
+        assert!(parse_uint::<u32>("n", "1.0").is_err());
     }
 }

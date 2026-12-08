@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
+use ew_interop_api::TablesSay;
 use ew_schema::{Assembly, AssemblyConfig, Device, PartRef, Record};
 
 use super::{Cx, fresh};
@@ -98,7 +99,7 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
         let part = r.text("part");
         let covers = r.list("covers");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(assembly), Some(n), Some(order_code)) = (assembly, n, order_code) else {
@@ -110,7 +111,7 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             .map(|d| d.id)
             .filter(|id| at.contains_key(id))
         else {
-            cx.unresolved(row, &format!("unknown device `{assembly}` in column `assembly`"));
+            cx.unresolved(row, TablesSay::unknown_in("device", assembly, "assembly"));
             continue;
         };
         let part = match part {
@@ -118,7 +119,7 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.parts.get(key) {
                 Some(p) => Some(PartRef::new(p.id)),
                 None => {
-                    cx.unresolved(row, &format!("unknown part `{key}` in column `part`"));
+                    cx.unresolved(row, TablesSay::unknown_in("part", key, "part"));
                     continue;
                 }
             },
@@ -135,13 +136,16 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(key) = unknown {
-            cx.unresolved(row, &format!("unknown device `{key}` in column `covers`"));
+            cx.unresolved(row, TablesSay::unknown_in("device", key, "covers"));
             continue;
         }
         if configs.get(&assembly_id).is_some_and(|c| c.contains_key(&n)) {
             cx.malformed(
                 row,
-                &format!("`{assembly}` already has an order code with n = {n}"),
+                TablesSay::OrderCodeRepeats {
+                    assembly: assembly.into(),
+                    n: n.into(),
+                },
             );
             continue;
         }
@@ -149,18 +153,19 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut problem = None;
         for (key, id) in &covered {
             if !distinct.insert(*id) {
-                problem = Some(format!("column `covers`: `{key}` is listed twice"));
+                problem = Some(TablesSay::CoversListedTwice { key: (*key).into() });
                 break;
             }
             if !forest.within(assembly_id, *id) {
-                problem = Some(format!(
-                    "column `covers`: `{key}` is neither `{assembly}` nor one of its descendants"
-                ));
+                problem = Some(TablesSay::CoversNotDescendant {
+                    key: (*key).into(),
+                    assembly: assembly.into(),
+                });
                 break;
             }
         }
-        if let Some(message) = problem {
-            cx.malformed(row, &message);
+        if let Some(problem) = problem {
+            cx.malformed(row, problem);
             continue;
         }
         configs.entry(assembly_id).or_default().insert(

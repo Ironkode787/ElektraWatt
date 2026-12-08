@@ -141,11 +141,11 @@ fn run(configs: &str) -> ImportBatch {
     common::import(&common::inputs(&files)).expect("the import succeeds")
 }
 
-fn errors(b: &ImportBatch, code: u16) -> Vec<&str> {
+fn errors(b: &ImportBatch, code: u16) -> Vec<String> {
     b.report
         .with_code(Code::imp(code))
         .inspect(|e| assert_eq!(e.severity, Severity::Error))
-        .map(|e| e.message.as_str())
+        .map(|e| e.say.to_string())
         .collect()
 }
 
@@ -173,21 +173,21 @@ fn an_unknown_key_drops_the_row() {
     for (row, what) in [
         (
             "a:1,-9U9,1,,OC1,OC1,",
-            "unknown device `-9U9` in column `assembly`",
+            "tables-unknown-in: what=device, value=-9U9, column=assembly",
         ),
-        ("a:1,-1U1,1,,OC1,NOPE,", "unknown part `NOPE` in column `part`"),
+        (
+            "a:1,-1U1,1,,OC1,NOPE,",
+            "tables-unknown-in: what=part, value=NOPE, column=part",
+        ),
         (
             "a:1,-1U1,1,,OC1,OC1,-1U1;-9U9",
-            "unknown device `-9U9` in column `covers`",
+            "tables-unknown-in: what=device, value=-9U9, column=covers",
         ),
     ] {
         let b = run(&format!("{row}\n"));
         let found = errors(&b, 3);
         assert_eq!(found.len(), 1, "{row}: {:#?}", b.report.entries);
-        assert!(
-            found[0].starts_with("row dropped: ") && found[0].contains(what),
-            "{row}: {found:?}"
-        );
+        assert_eq!(found[0], what, "{row}");
         assert!(aspect(&b, "-1U1").is_none(), "{row}");
         assert_eq!(b.report.stats.dropped, 1, "{row}");
     }
@@ -199,10 +199,7 @@ fn a_repeated_n_drops_the_later_row() {
     let b = run("a:1,-1U1,1,,OC1,OC1,\na:2,-1U1,1,,OC2,OC2,\na:3,-1U2,1,,OC2,OC2,\n");
     let found = errors(&b, 2);
     assert_eq!(found.len(), 1, "{:#?}", b.report.entries);
-    assert!(
-        found[0].contains("already has an order code with n = 1"),
-        "{found:?}"
-    );
+    assert_eq!(found[0], "tables-order-code-repeats: assembly=-1U1, n=1");
     let a = aspect(&b, "-1U1").expect("the aspect");
     assert_eq!(a.configs.len(), 1);
     assert_eq!(a.configs[0].order_code.as_str(), "OC1");
@@ -219,7 +216,7 @@ fn a_covered_device_outside_the_assembly_drops_the_row() {
         let found = errors(&b, 2);
         assert_eq!(found.len(), 1, "{covers}: {:#?}", b.report.entries);
         assert!(
-            found[0].contains("neither `-1U2` nor one of its descendants"),
+            found[0].starts_with("tables-covers-not-descendant: ") && found[0].ends_with("assembly=-1U2"),
             "{covers}: {found:?}"
         );
         assert!(aspect(&b, "-1U2").is_none(), "{covers}");
@@ -227,6 +224,6 @@ fn a_covered_device_outside_the_assembly_drops_the_row() {
     let b = run("a:1,-1U1,1,,OC1,OC1,-1U2;-1U2\n");
     let found = errors(&b, 2);
     assert_eq!(found.len(), 1, "{:#?}", b.report.entries);
-    assert!(found[0].contains("`-1U2` is listed twice"), "{found:?}");
+    assert_eq!(found[0], "tables-covers-listed-twice: key=-1U2");
     assert!(aspect(&b, "-1U1").is_none());
 }

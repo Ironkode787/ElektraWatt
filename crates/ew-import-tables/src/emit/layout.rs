@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 
 use ew_ids::Id;
+use ew_interop_api::TablesSay;
 use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, DuctParams, Enclosure, LayoutSpace, MountKind,
     MountingSurface, PartRef, Placement, RailParams, Record, SurfaceKind,
@@ -38,21 +39,21 @@ pub(crate) struct LayoutKeys {
 
 /// Why a carrier path is not valid (a rail is two points on one horizontal or vertical line, a duct an
 /// orthogonal polyline), or `None`.
-pub fn path_problem(kind: &CarrierKind, path: &[Pt2]) -> Option<String> {
+pub fn path_problem(kind: &CarrierKind, path: &[Pt2]) -> Option<TablesSay> {
     match kind {
         CarrierKind::Rail if path.len() != 2 => {
-            return Some(format!("a rail is two points, not {}", path.len()));
+            return Some(TablesSay::PathRailPoints { count: path.len().into() });
         }
         CarrierKind::Duct if path.len() < 2 => {
-            return Some(format!("a duct is at least two points, not {}", path.len()));
+            return Some(TablesSay::PathDuctPoints { count: path.len().into() });
         }
         _ => {}
     }
     path.windows(2).enumerate().find_map(|(i, w)| {
         let (du, dv) = (w[1].x.0 != w[0].x.0, w[1].y.0 != w[0].y.0);
         match (du, dv) {
-            (false, false) => Some(format!("segment {i} has no length")),
-            (true, true) => Some(format!("segment {i} is neither horizontal nor vertical")),
+            (false, false) => Some(TablesSay::PathNoLength { index: i.into() }),
+            (true, true) => Some(TablesSay::PathSlanted { index: i.into() }),
             _ => None,
         }
     })
@@ -75,7 +76,7 @@ pub(crate) fn emit(
 
 fn emit_spaces(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) {
     let Some(table) = table else { return };
-    let mut by_location = BTreeMap::new();
+    let mut by_location: BTreeMap<_, String> = BTreeMap::new();
     for row in table.rows() {
         if !fresh(&mut cx.findings, row, &keys.spaces) {
             continue;
@@ -84,19 +85,16 @@ fn emit_spaces(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) {
         let location = r.req("location");
         let name = r.ident("name");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(location) = location else { continue };
         let Some(node) = cx.structure.get(location).copied() else {
-            cx.unresolved(row, &format!("unknown structure node `{location}`"));
+            cx.unresolved(row, TablesSay::unknown("structure-node", location));
             continue;
         };
         if let Some(first) = by_location.get(&node) {
-            cx.malformed(
-                row,
-                &format!("the location already has layout space `{first}`; a location has one layout space"),
-            );
+            cx.malformed(row, TablesSay::LocationHasSpace { first: first.into() });
             continue;
         }
         by_location.insert(node, row.key().to_owned());
@@ -128,21 +126,21 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
         let usable = r.points("plate_usable");
         let pe_bond = r.flag("plate_pe_bond");
         if frame.len() > 1 {
-            r.fail("column `plate_frame`: one point `u v`");
+            r.fail(TablesSay::PlateFrameOnePoint);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(space), Some(device)) = (space, device) else {
             continue;
         };
         let Some(space_id) = keys.spaces.get(space).copied() else {
-            cx.unresolved(row, &format!("unknown layout space `{space}`"));
+            cx.unresolved(row, TablesSay::unknown("layout-space", space));
             continue;
         };
         let Some(device_id) = cx.devices.get(device).map(|d| d.id) else {
-            cx.unresolved(row, &format!("unknown device `{device}`"));
+            cx.unresolved(row, TablesSay::unknown("device", device));
             continue;
         };
         let plate_id = match plate_device {
@@ -150,18 +148,13 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             Some(p) => match cx.devices.get(p) {
                 Some(d) => Some(d.id),
                 None => {
-                    cx.unresolved(row, &format!("unknown device `{p}` in column `plate_device`"));
+                    cx.unresolved(row, TablesSay::unknown_in("device", p, "plate_device"));
                     continue;
                 }
             },
         };
         if let Some(first) = spaces_used.get(&space_id) {
-            cx.malformed(
-                row,
-                &format!(
-                    "the layout space already has enclosure `{first}`; a layout space has one enclosure"
-                ),
-            );
+            cx.malformed(row, TablesSay::SpaceHasEnclosure { first: first.into() });
             continue;
         }
         spaces_used.insert(space_id, row.key().to_owned());
@@ -222,7 +215,7 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
                     }))
                 }
                 _ => {
-                    r.fail("column `profile`: a rail's profile is ts35x7_5, ts35x15, ts32 or ts15");
+                    r.fail(TablesSay::RailProfileBad);
                     None
                 }
             },
@@ -235,24 +228,24 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
                     extra: Default::default(),
                 })),
                 _ => {
-                    r.fail("columns `width` and `height`: a duct's size is two lengths greater than 0");
+                    r.fail(TablesSay::DuctSizeBad);
                     None
                 }
             },
             _ => None,
         };
         if let Some(problem) = kind.as_ref().and_then(|k| path_problem(k, &path)) {
-            r.fail(format!("column `path`: {problem}"));
+            r.fail(problem);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(surface), Some(kind), Some(params)) = (surface, kind, params) else {
             continue;
         };
         let Some(surface_id) = keys.surfaces.get(surface).copied() else {
-            cx.unresolved(row, &format!("unknown enclosure `{surface}` in column `surface`"));
+            cx.unresolved(row, TablesSay::unknown_in("enclosure", surface, "surface"));
             continue;
         };
         let part = match part {
@@ -260,7 +253,7 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
             Some(p) => match cx.parts.get(p) {
                 Some(info) => Some(PartRef::new(info.id)),
                 None => {
-                    cx.unresolved(row, &format!("unknown part `{p}`"));
+                    cx.unresolved(row, TablesSay::unknown("part", p));
                     continue;
                 }
             },
@@ -297,50 +290,56 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
         let s = r.req("s").and(r.mm("s"));
         let part = r.text("part");
         if s.is_some_and(|s| s < Nm::ZERO) {
-            r.fail("column `s`: a position on a rail is not negative");
+            r.fail(TablesSay::RailPositionNegative);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(device), Some(carrier), Some(s)) = (device, carrier, s) else {
             continue;
         };
         let Some(info) = cx.devices.get(device) else {
-            cx.unresolved(row, &format!("unknown device `{device}`"));
+            cx.unresolved(row, TablesSay::unknown("device", device));
             continue;
         };
         let device_id = info.id;
         let part = match part {
             None => None,
             Some(p) if !info.parts.iter().any(|k| k == p) => {
-                cx.malformed(row, &format!("device `{device}` does not use part `{p}`"));
+                cx.malformed(
+                    row,
+                    TablesSay::DeviceNotUsingPart {
+                        device: device.into(),
+                        part: p.into(),
+                    },
+                );
                 continue;
             }
             Some(p) => match cx.parts.get(p) {
                 Some(part) => Some(PartRef::new(part.id)),
                 None => {
-                    cx.unresolved(row, &format!("unknown part `{p}`"));
+                    cx.unresolved(row, TablesSay::unknown("part", p));
                     continue;
                 }
             },
         };
         let Some((carrier_id, rail)) = keys.carriers.get(carrier).copied() else {
-            cx.unresolved(row, &format!("unknown carrier `{carrier}`"));
+            cx.unresolved(row, TablesSay::unknown("carrier", carrier));
             continue;
         };
         if !rail {
-            cx.malformed(
-                row,
-                &format!("carrier `{carrier}` is a duct; a duct carries no placements"),
-            );
+            cx.malformed(row, TablesSay::CarrierIsDuct { carrier: carrier.into() });
             continue;
         }
         let identity = (device.to_owned(), row.get("part").map(str::to_owned));
         if let Some(first) = placed.get(&identity) {
             cx.malformed(
                 row,
-                &format!("device `{device}` is already placed with this part by `{first}`"),
+                TablesSay::DeviceAlreadyPlaced {
+                    device: device.into(),
+                    first: first.into(),
+                },
             );
             continue;
         }

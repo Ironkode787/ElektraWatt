@@ -5,7 +5,7 @@
 
 use ew_ids::Uuid;
 use ew_interop_api::{
-    Code, DefectClass, ImportError, ImportInput, ImportReport, InputNameError, Limits, RecordKey,
+    Code, DefectClass, DxfSay, ImportError, ImportInput, ImportReport, InputNameError, Limits, RecordKey, Say,
     ReportEntry, Severity, SourceInfo, SourceLocation, check_archive_name, check_file_name,
 };
 
@@ -91,7 +91,7 @@ fn report_builders() {
     assert_eq!(report.source.name, "x.elmt");
     assert!(report.entries.is_empty());
 
-    report.push(ReportEntry::new(Code::BLACK_BOX, Severity::Info, "generic"));
+    report.push(ReportEntry::new(Code::BLACK_BOX, Severity::Info, DxfSay::ItemNotNumber));
     assert!(!report.has_errors());
 
     let loc = SourceLocation {
@@ -99,12 +99,12 @@ fn report_builders() {
         line: Some(3),
         ..SourceLocation::default()
     };
-    let entry = ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, "bad node")
+    let entry = ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemOutOfRange)
         .with_defect(DefectClass(29))
         .at(loc.clone());
     assert_eq!(entry.defect, Some(DefectClass(29)));
     assert_eq!(entry.location, Some(loc));
-    assert_eq!(entry.message, "bad node");
+    assert_eq!(entry.say.kind, "dxf-item-out-of-range");
     report.push(entry);
     assert!(report.has_errors());
 
@@ -233,7 +233,7 @@ fn archive_names_outside_the_archive_are_refused() {
 #[test]
 fn report_entries_name_their_targets() {
     let id = Uuid::from_u128(7);
-    let e = ReportEntry::new(Code::LIMIT, Severity::Info, "x").on(ew_schema::Kind::Device, id);
+    let e = ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(ew_schema::Kind::Device, id);
     assert_eq!(
         e.targets,
         vec![RecordKey {
@@ -242,8 +242,32 @@ fn report_entries_name_their_targets() {
         }]
     );
     assert!(
-        ReportEntry::new(Code::LIMIT, Severity::Info, "x")
+        ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber)
             .targets
             .is_empty()
     );
+}
+
+/// Every message kind is declared once, with distinct argument names: a stored run finds its kind by the name.
+#[test]
+fn message_kinds_are_unique() {
+    let mut seen = std::collections::BTreeSet::new();
+    for (kind, args) in Say::kinds() {
+        assert!(seen.insert(kind), "{kind} is declared twice");
+        let names: std::collections::BTreeSet<_> = args.iter().collect();
+        assert_eq!(names.len(), args.len(), "{kind} repeats an argument name");
+    }
+}
+
+/// A finding survives the run it is stored in; a kind this build does not know gives none.
+#[test]
+fn a_finding_survives_its_stored_form() {
+    let say = Say::from(DxfSay::BlockTooDeep {
+        block: "B".into(),
+        limit: 8usize.into(),
+    });
+    let (kind, args) = say.stored();
+    assert_eq!(kind, "dxf-block-too-deep");
+    assert_eq!(Say::from_stored(&kind, &args), Some(say));
+    assert_eq!(Say::from_stored("a-kind-of-a-newer-build", &args), None);
 }

@@ -12,7 +12,7 @@ use ew_import_catalog::{
 };
 use ew_interop_api::ew_ids::Uuid;
 use ew_interop_api::ew_schema::{Date, LibCopy, LibDocument, Manufacturer, Part, PartKind};
-use ew_interop_api::{Code, ImportError, ImportInput, Limits, Severity, pn_norm};
+use ew_interop_api::{Arg, CatalogSay, Code, ImportError, ImportInput, Limits, Say, Severity, pn_norm};
 use serde_json::json;
 
 /// A library of the master list, and the target library.
@@ -104,7 +104,7 @@ fn statuses(i: &PartsImport) -> Vec<(u32, String, String)> {
                 RowStatus::Updated { from, version } => format!("updated {from} -> {version}"),
                 RowStatus::Unchanged => "unchanged".to_owned(),
                 RowStatus::Duplicate { of_line } => format!("duplicate of {of_line}"),
-                RowStatus::Rejected(why) => format!("rejected: {why}"),
+                RowStatus::Rejected(why) => format!("rejected: {}", Say::from(why.say()).kind),
             };
             (r.line, r.part_number.clone(), s)
         })
@@ -125,14 +125,14 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
         (
             7,
             "3209510",
-            "rejected: same manufacturer and part number as line 4, with other content",
+            "rejected: catalog-reject-repeats",
         ),
-        (8, "GP-100", "rejected: column `Art`: unknown kind `gizmo`"),
-        (9, "", "rejected: no part number"),
+        (8, "GP-100", "rejected: catalog-reject-kind-unknown"),
+        (9, "", "rejected: catalog-reject-no-part-number"),
         (
             10,
             "2904602",
-            "rejected: column `Nennstrom`: `10 Amp`: `Amp` is not a unit of the format",
+            "rejected: catalog-reject-tech-unit",
         ),
         (11, "EW-1x1,5", "new"),
     ];
@@ -150,15 +150,14 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     let flagged: Vec<_> = i
         .report
         .with_code(Code::imp(5))
-        .map(|e| e.message.clone())
+        .map(|e| e.say.clone())
         .collect();
-    assert!(
-        flagged
-            .iter()
-            .any(|m| m.contains("`A9P52616 / A9P52620` names 2 parts")
-                && m.contains("`A9P52616` and `A9P52620`")),
-        "{flagged:?}"
-    );
+    let want = Say::from(CatalogSay::PartNumberSplit {
+        number: "A9P52616 / A9P52620".into(),
+        count: 2usize.into(),
+        candidates: "A9P52616 / A9P52620".into(),
+    });
+    assert!(flagged.contains(&want), "{flagged:?}");
     assert!(
         !i.parts
             .iter()
@@ -171,8 +170,12 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     let aliases: Vec<_> = i.report.with_code(Code::ALIAS_MAPPED).collect();
     assert_eq!(aliases.len(), 1);
     assert_eq!(
-        aliases[0].message,
-        "manufacturer `Schneider` mapped to Schneider Electric (SE) through its aliases"
+        aliases[0].say,
+        Say::from(CatalogSay::MakerAliased {
+            maker: "Schneider".into(),
+            name: "Schneider Electric".into(),
+            key: "SE".into(),
+        })
     );
     let se = master()[0].item_id.as_uuid();
     let by_pn: BTreeMap<String, &LibCopy<Part>> = i
@@ -195,9 +198,8 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     assert_eq!(new.library_id.as_uuid(), TARGET);
     assert_eq!(by_pn["EW-1x1,5"].item.manufacturer.item, new.item_id);
     assert!(
-        i.report.with_code(Code::imp(5)).any(|e| e
-            .message
-            .starts_with("manufacturer `Example Wire Co` is not in the master list")),
+        i.report.with_code(Code::imp(5)).any(|e| e.say.kind == "catalog-maker-new"
+            && e.say.arg("name") == Some(&Arg::Text("Example Wire Co".into()))),
         "the new manufacturer is reported"
     );
 
@@ -207,20 +209,25 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
         .entries
         .iter()
         .filter(|e| e.severity == Severity::Error)
-        .map(|e| (e.location.as_ref().and_then(|l| l.line), e.message.clone()))
+        .map(|e| (e.location.as_ref().and_then(|l| l.line), e.say.clone()))
         .collect();
     assert_eq!(errors.len(), 4);
     assert_eq!(
         errors[1],
-        (Some(8), "row rejected: column `Art`: unknown kind `gizmo`".into())
+        (
+            Some(8),
+            Say::from(CatalogSay::RejectKindUnknown {
+                column: "Art".into(),
+                kind: "gizmo".into(),
+            })
+        )
     );
 
     // The unmapped column is reported, not guessed.
-    assert!(
-        i.report
-            .with_code(Code::DROPPED_BY_DESIGN)
-            .any(|e| e.message == "the column `Bemerkung` is not mapped: its values are not imported")
-    );
+    assert!(i.report.with_code(Code::DROPPED_BY_DESIGN).any(|e| e.say
+        == Say::from(CatalogSay::ColumnUnmapped {
+            header: "Bemerkung".into()
+        })));
 
     // The members of one part.
     let mcb = by_pn["A9P52610"];
@@ -311,7 +318,7 @@ fn a_project_target_copies_the_master_manufacturers_it_resolves() {
     assert_eq!(
         i.report
             .with_code(Code::imp(5))
-            .filter(|e| e.message.starts_with("manufacturer `"))
+            .filter(|e| e.say.kind == "catalog-maker-new")
             .count(),
         1
     );
@@ -607,8 +614,8 @@ fn list_rows() -> Vec<Vec<X<'static>>> {
 }
 
 /// The parts with the source file's name taken out (it names the file), and the report without the file.
-/// A report entry without its file: code, severity, message and line.
-type Entry = (Code, Severity, String, Option<u32>);
+/// A report entry without its file: code, severity, what it says and line.
+type Entry = (Code, Severity, Say, Option<u32>);
 
 fn comparable(i: &PartsImport) -> (Vec<LibDocument>, Vec<Entry>) {
     let parts = i
@@ -629,7 +636,7 @@ fn comparable(i: &PartsImport) -> (Vec<LibDocument>, Vec<Entry>) {
             (
                 e.code,
                 e.severity,
-                e.message.clone(),
+                e.say.clone(),
                 e.location.as_ref().and_then(|l| l.line),
             )
         })
@@ -919,9 +926,12 @@ fn a_map_that_does_not_fit_the_table() {
     let i = parse_parts(&input, &m, &master(), &target()).unwrap();
     assert_eq!(i.counts().new, 1);
     assert!(
-        i.report.entries.iter().any(
-            |e| e.severity == Severity::Warning && e.message.contains("`EAN` (gtin) is not in the table")
-        )
+        i.report.entries.iter().any(|e| e.severity == Severity::Warning
+            && e.say
+                == Say::from(CatalogSay::MapColumnMissing {
+                    header: "EAN".into(),
+                    member: "gtin".into(),
+                }))
     );
 }
 

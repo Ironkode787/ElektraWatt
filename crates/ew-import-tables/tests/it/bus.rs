@@ -104,10 +104,10 @@ fn run(lnets: &str, pnets: &str, ports: &str) -> ImportBatch {
     common::import(&inputs).expect("the import succeeds")
 }
 
-fn messages(b: &ImportBatch, code: u16) -> Vec<&str> {
+fn messages(b: &ImportBatch, code: u16) -> Vec<String> {
     b.report
         .with_code(Code::imp(code))
-        .map(|e| e.message.as_str())
+        .map(|e| e.say.to_string())
         .collect()
 }
 
@@ -129,10 +129,7 @@ fn a_numeric_address_is_typed_on_profibus_only() {
         let b = run(NETS.0, NETS.1, row);
         let found = messages(&b, 2);
         assert_eq!(found.len(), 1, "{row}: {:#?}", b.report.entries);
-        assert!(
-            found[0].contains("is not tbd, not_applicable or a PROFIBUS station address"),
-            "{found:?}"
-        );
+        assert!(found[0].starts_with("tables-address-invalid: "), "{found:?}");
         assert!(port(&b, "-201U1#bus").is_none(), "{row}");
     }
 }
@@ -144,32 +141,32 @@ fn an_unknown_key_or_a_zero_rate_drops_the_row() {
         (
             "DP,profibus_dp,DP,NOPE,\n",
             "",
-            "unknown function `NOPE` in column `master`",
+            "tables-unknown-in: what=function, value=NOPE, column=master",
         ),
         (
             NETS.0,
             "NOPE,DP,,profibus_dp,slave,tbd,,DP,DP\n",
-            "unknown function `NOPE`",
+            "tables-unknown: what=function, value=NOPE",
         ),
         (
             NETS.0,
             "-201U1#bus,DP,,profibus_dp,slave,tbd,,XX,DP\n",
-            "unknown logical net `XX`",
+            "tables-unknown-in: what=logical-net, value=XX, column=logical_net",
         ),
         (
             NETS.0,
             "-201U1#bus,DP,,profibus_dp,slave,tbd,,DP,XX\n",
-            "unknown physical net `XX`",
+            "tables-unknown-in: what=physical-net, value=XX, column=physical_net",
         ),
     ] {
         let b = run(lnets, NETS.1, ports);
         let found = messages(&b, 3);
         assert_eq!(found.len(), 1, "{ports}: {:#?}", b.report.entries);
-        assert!(found[0].contains(what), "{found:?}");
+        assert_eq!(found[0], what);
     }
     let b = run("DP,profibus_dp,DP,,0\n", NETS.1, "");
     let found = messages(&b, 2);
     assert_eq!(found.len(), 1, "{:#?}", b.report.entries);
-    assert!(found[0].contains("a data rate of 0 bit/s"), "{found:?}");
+    assert_eq!(found[0], "tables-rate-zero");
     assert!(logical_nets(&b).is_empty());
 }

@@ -168,13 +168,13 @@ fn without_siblings_the_import_is_parts_only() {
 #[test]
 fn a_missing_column_is_refused_naming_it() {
     let e = parse("key,part_number\nA,A1\n", &[], project()).unwrap_err();
-    let ImportError::Malformed { message, line } = &e else {
+    let ImportError::Said { file, line, say, .. } = &e else {
         panic!("{e}")
     };
-    assert_eq!(*line, Some(1));
-    assert!(
-        message.contains("parts.csv") && message.contains("manufacturer"),
-        "{message}"
+    assert_eq!((file.as_str(), *line), ("parts.csv", Some(1)));
+    assert_eq!(
+        say.to_string(),
+        "tables-columns-missing: columns=manufacturer"
     );
 }
 
@@ -186,25 +186,23 @@ fn an_unknown_column_is_refused_naming_it() {
         project(),
     )
     .unwrap_err();
-    let ImportError::Malformed { message, line } = &e else {
+    let ImportError::Said { line, say, .. } = &e else {
         panic!("{e}")
     };
     assert_eq!(*line, Some(1));
-    assert!(message.contains("unknown column `colour`"), "{message}");
+    assert_eq!(say.to_string(), "tables-column-unknown: column=colour");
 }
 
 #[test]
 fn a_bad_row_refuses_the_whole_import_with_its_pointer() {
     let text = "key,manufacturer,part_number,kind\nA,Acme,A1,device\nB,Acme,B1,gizmo\n";
     let e = parse(text, &[], project()).unwrap_err();
-    assert_eq!(
-        e.to_string(),
-        "malformed input at line 3: parts.csv, row `B`: column `kind`: `gizmo` is not one of device, terminal, \
-         cable, wire, ferrule, marker, duct, rail, busbar, end_bracket, enclosure, mounting_plate, tube, accessory, \
-         configured"
-            .replace("\\\n", ""),
-        "{e}"
-    );
+    let ImportError::Said { file, row, line, say } = &e else {
+        panic!("{e}")
+    };
+    assert_eq!((file.as_str(), row.as_deref(), *line), ("parts.csv", Some("B"), Some(3)));
+    assert_eq!(say.kind, "tables-cell-not-one-of");
+    assert_eq!(say.arg("value"), Some(&"gizmo".into()));
 }
 
 #[test]
@@ -212,14 +210,12 @@ fn a_key_that_is_not_an_identifier_is_refused_with_its_pointer() {
     // A control character inside the key (a tab): `Ident` refuses it, so the copy's key cannot be set.
     let text = "key,manufacturer,part_number\nA,Acme,A1\nB\tC,Acme,B1\n";
     let e = parse(text, &[], project()).unwrap_err();
-    let ImportError::Malformed { message, line } = &e else {
+    let ImportError::Said { file, row, line, say } = &e else {
         panic!("{e}")
     };
-    assert_eq!(*line, Some(3));
-    assert!(
-        message.starts_with("parts.csv, row `B\tC`: column `key`:"),
-        "{message}"
-    );
+    assert_eq!((file.as_str(), row.as_deref(), *line), ("parts.csv", Some("B\tC"), Some(3)));
+    assert_eq!(say.kind, "tables-cell-not-ident");
+    assert_eq!(say.arg("column"), Some(&"key".into()));
 }
 
 #[test]
@@ -231,12 +227,9 @@ fn a_child_row_of_an_unknown_part_is_refused() {
         project(),
     )
     .unwrap_err();
-    let ImportError::Malformed { message, line } = &e else {
+    let ImportError::Said { file, row, line, say } = &e else {
         panic!("{e}")
     };
-    assert_eq!(*line, Some(2));
-    assert!(
-        message.starts_with("part_cps.csv, row `X:0`: unknown part `X`"),
-        "{message}"
-    );
+    assert_eq!((file.as_str(), row.as_deref(), *line), ("part_cps.csv", Some("X:0"), Some(2)));
+    assert_eq!(say.to_string(), "tables-unknown: what=part, value=X");
 }

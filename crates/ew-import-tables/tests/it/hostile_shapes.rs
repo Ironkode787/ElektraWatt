@@ -110,7 +110,7 @@ fn a_parent_cycle_drops_the_cycle_and_everything_below_it() {
     let cyc = b
         .report
         .with_code(Code::imp(2))
-        .filter(|e| e.message.contains("parent chain is a cycle"))
+        .filter(|e| e.say.kind == "tables-parent-cycle")
         .count();
     // The report lists at most 1,000 findings; the rest are counted in one EW-IMP-001 entry.
     assert_eq!(cyc, ew_import_tables::MAX_REPORT_ENTRIES);
@@ -135,11 +135,11 @@ fn a_parent_cycle_drops_the_cycle_and_everything_below_it() {
     let errors = |code: u16, text: &str| {
         b.report
             .with_code(Code::imp(code))
-            .filter(|e| e.severity == Severity::Error && e.message.contains(text))
+            .filter(|e| e.severity == Severity::Error && e.say.kind == text)
             .count()
     };
-    assert_eq!(errors(2, "parent chain is a cycle"), 3);
-    assert_eq!(errors(3, "was dropped"), 500);
+    assert_eq!(errors(2, "tables-parent-cycle"), 3);
+    assert_eq!(errors(3, "tables-parent-dropped"), 500);
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn orphaned_interruption_points_are_all_dropped() {
     let dropped = b
         .report
         .with_code(Code::imp(3))
-        .filter(|e| e.message.contains("without a representation"))
+        .filter(|e| e.say.kind == "tables-interruption-point-undrawn")
         .count();
     assert_eq!(dropped, n);
 }

@@ -8,7 +8,7 @@ use std::fmt;
 use ew_ids::{Id, Uuid};
 use ew_schema::{Date, ImportLineage, LibDocument, Project, Record};
 
-use crate::ImportReport;
+use crate::{ImportReport, Say};
 
 /// An existing import lineage to import into (doc 14 §2.3): its record ID and its namespace, which the host
 /// reads from the target's `ImportLineage` record.
@@ -252,11 +252,23 @@ pub enum ImportError {
         /// What is not supported.
         message: String,
     },
+    /// A strict import refuses the file with the first finding it made, which the program words.
+    Said {
+        /// The file the finding is about (a name, never a path).
+        file: String,
+        /// The key of the row the finding is about, when it is about one.
+        row: Option<String>,
+        /// 1-based line of the problem, if known.
+        line: Option<u32>,
+        /// What is wrong.
+        say: Say,
+    },
 }
 
 impl fmt::Display for ImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ImportError::Said { file, say, .. } => write!(f, "{file}: {say}"),
             ImportError::LimitExceeded { what, limit } => {
                 write!(f, "input exceeds the {what} limit of {limit}")
             }

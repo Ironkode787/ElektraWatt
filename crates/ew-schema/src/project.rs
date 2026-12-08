@@ -1072,7 +1072,8 @@ pub enum RunSeverity {
     Unknown(Value),
 }
 
-/// One finding of an [`ImportRun`] (doc 14 §2.4), its text the importer's English.
+/// One finding of an [`ImportRun`] (doc 14 §2.4): its code and what happened as a message kind with its named
+/// arguments, which the program words in the reader's language.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RunEntry {
     /// The code, `EW-IMP-nnn`.
@@ -1082,8 +1083,17 @@ pub struct RunEntry {
     /// The defect class, `D-nn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defect: Option<String>,
-    /// What happened, in English.
-    pub message: String,
+    /// What happened as a sentence in English: only a run an older build stored holds one, and the program shows it as
+    /// stored; an import writes the `kind` and the `args` instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// What happened: the name of the message kind (`qet-style-unsupported`), which the program words in the reader's
+    /// language from `args`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// The arguments of the message kind by name: a value of the source file or a number.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub args: BTreeMap<String, RunArg>,
     /// Where in the source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<RunLocation>,
@@ -1096,6 +1106,59 @@ pub struct RunEntry {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), or a text of the source file (a name, a
+/// value, a path inside the source) which no language changes.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum RunArg {
+    /// A number.
+    Number(u64),
+    /// A text as the source has it.
+    Text(String),
+}
+
+impl From<&str> for RunArg {
+    fn from(s: &str) -> RunArg {
+        RunArg::Text(s.to_owned())
+    }
+}
+
+impl From<String> for RunArg {
+    fn from(s: String) -> RunArg {
+        RunArg::Text(s)
+    }
+}
+
+impl From<&String> for RunArg {
+    fn from(s: &String) -> RunArg {
+        RunArg::Text(s.clone())
+    }
+}
+
+impl From<u64> for RunArg {
+    fn from(n: u64) -> RunArg {
+        RunArg::Number(n)
+    }
+}
+
+impl From<u32> for RunArg {
+    fn from(n: u32) -> RunArg {
+        RunArg::Number(u64::from(n))
+    }
+}
+
+impl From<u16> for RunArg {
+    fn from(n: u16) -> RunArg {
+        RunArg::Number(u64::from(n))
+    }
+}
+
+impl From<usize> for RunArg {
+    fn from(n: usize) -> RunArg {
+        RunArg::Number(u64::try_from(n).unwrap_or(u64::MAX))
+    }
 }
 
 /// Where in the source a [`RunEntry`] was made; never a filesystem path.

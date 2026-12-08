@@ -9,6 +9,8 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
+use crate::say::Say;
+
 /// An import finding code `EW-IMP-nnn` (doc 14 §2.5 catalogue), stored as its number `nnn` (1–999).
 ///
 /// ```
@@ -179,8 +181,8 @@ pub struct ReportEntry {
     pub severity: Severity,
     /// The defect class, if the finding belongs to one.
     pub defect: Option<DefectClass>,
-    /// What happened, in English (Fluent keys and arguments arrive with the migration report UI).
-    pub message: String,
+    /// What happened: a message kind with its arguments, which the program words in the reader's language.
+    pub say: Say,
     /// Where.
     pub location: Option<SourceLocation>,
     /// The emitted records the finding is about, empty when it is about none.
@@ -191,12 +193,12 @@ pub struct ReportEntry {
 
 impl ReportEntry {
     /// An entry without defect class and location.
-    pub fn new(code: Code, severity: Severity, message: impl Into<String>) -> ReportEntry {
+    pub fn new(code: Code, severity: Severity, say: impl Into<Say>) -> ReportEntry {
         ReportEntry {
             code,
             severity,
             defect: None,
-            message: message.into(),
+            say: say.into(),
             location: None,
             targets: Vec::new(),
             fix: None,

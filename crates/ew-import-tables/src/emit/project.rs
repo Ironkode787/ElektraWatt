@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use ew_ids::Id;
+use ew_interop_api::TablesSay;
 use ew_mltext::{Ident, MlText};
 use ew_rds::Aspect;
 use ew_schema::{
@@ -63,7 +64,7 @@ fn slot(cx: &Cx<'_>, r: &mut Rd<'_>, col: &str) -> Option<Slot> {
     match cx.structure.get(key) {
         Some(id) => Some(Slot::Node(*id)),
         None => {
-            r.fail(format!("column `{col}`: unknown structure node `{key}`"));
+            r.fail(TablesSay::unknown_in("structure-node", key, col));
             None
         }
     }
@@ -98,7 +99,7 @@ pub(crate) fn emit_structure(cx: &mut Cx<'_>, table: Option<&Table>) {
         let order = r.uint::<u32>("order").unwrap_or(0);
         let parent = r.text("parent").map(str::to_owned);
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(aspect), Some(code)) = (aspect, code) else {
@@ -137,7 +138,7 @@ pub(crate) fn emit_structure(cx: &mut Cx<'_>, table: Option<&Table>) {
             match index.get(p.as_str()) {
                 Some(j) => parents[i] = Some(*j),
                 None => {
-                    cx.unresolved(*row, &format!("unknown parent `{p}`"));
+                    cx.unresolved(*row, TablesSay::unknown("parent", p));
                     pre[i] = true;
                 }
             }
@@ -170,14 +171,14 @@ pub(crate) fn emit_external_refs(cx: &mut Cx<'_>, table: Option<&Table>) {
         let connection = r.ident("connection");
         let project = r.ident("project");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(location), Some(device)) = (location, device) else {
             continue;
         };
         let Some(location) = cx.structure.get(&location).copied() else {
-            cx.unresolved(row, &format!("unknown location `{location}`"));
+            cx.unresolved(row, TablesSay::unknown("location", location));
             continue;
         };
         let id = record_id::<ExternalRef>("external_refs", row.key());
@@ -211,10 +212,10 @@ pub(crate) fn emit_sections(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let (Some(f), Some(t)) = (from, to)
             && f > t
         {
-            r.fail("folio_from is above folio_to");
+            r.fail(TablesSay::FolioRangeReversed);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(number), Some(from), Some(to)) = (number, from, to) else {
@@ -253,14 +254,14 @@ pub(crate) fn emit_pages(cx: &mut Cx<'_>, table: Option<&Table>) {
         let grid = r.req("grid").and_then(|g| {
             let grid = grid_named(g);
             if grid.is_none() {
-                r.fail(format!("column `grid`: `{g}` is not qet10 or mm4"));
+                r.fail(TablesSay::GridBad { value: g.into() });
             }
             grid
         });
         let section = r.text("section").map(str::to_owned);
         let form = r.req("form").map(str::to_owned);
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(number), Some(kind), Some(grid), Some(form)) = (number, kind, grid, form) else {
@@ -271,13 +272,13 @@ pub(crate) fn emit_pages(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(s) => match cx.sections.get(&s) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, &format!("unknown section `{s}`"));
+                    cx.unresolved(row, TablesSay::unknown("section", s));
                     continue;
                 }
             },
         };
         let Some(form) = cx.form_id(&form) else {
-            cx.unresolved(row, &format!("unknown form `{form}`"));
+            cx.unresolved(row, TablesSay::unknown("form", form));
             continue;
         };
         let id = record_id::<Page>("pages", row.key());
@@ -345,16 +346,16 @@ pub(crate) fn emit_surface_views(cx: &mut Cx<'_>, table: Option<&Table>) {
             )
             .unwrap_or_default();
         if surface.is_some() == datum.is_empty() {
-            r.fail("view_surface and view_datum go together");
+            r.fail(TablesSay::ViewColumnsGoTogether);
         }
         if datum.len() > 1 {
-            r.fail("column `view_datum`: one point `x y` in mm");
+            r.fail(TablesSay::ViewDatumOnePoint);
         }
         if surface.is_some() && kind != Some("panel_layout") {
-            r.fail("a surface view goes on a panel_layout page");
+            r.fail(TablesSay::SurfaceViewNeedsPanelLayout);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(surface), Some(datum_at)) = (surface, datum.first().copied()) else {
@@ -366,7 +367,7 @@ pub(crate) fn emit_surface_views(cx: &mut Cx<'_>, table: Option<&Table>) {
             .iter()
             .any(|x| matches!(x, Record::MountingSurface(s) if s.id == id))
         {
-            cx.unresolved(row, &format!("unknown enclosure `{surface}` in view_surface"));
+            cx.unresolved(row, TablesSay::unknown_in("enclosure", &surface, "view_surface"));
             continue;
         }
         cx.records.push(Record::PageItem(PageItem {
@@ -418,20 +419,20 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
         let embedded_page = r.text("embedded_page").map(str::to_owned);
         let rect = r.text("embedded_rect").map(str::to_owned);
         if embedded_page.is_some() != rect.is_some() {
-            r.fail("embedded_page and embedded_rect go together");
+            r.fail(TablesSay::EmbeddedColumnsGoTogether);
         }
         if embedded_page.is_none() && first_folio.is_none() {
-            r.fail("a page-oriented block needs first_folio");
+            r.fail(TablesSay::BlockNeedsFirstFolio);
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(kind), Some(form)) = (kind, form) else {
             continue;
         };
         let Some(form) = cx.form_id(&form) else {
-            cx.unresolved(row, &format!("unknown form `{form}`"));
+            cx.unresolved(row, TablesSay::unknown("form", form));
             continue;
         };
         let section = match section {
@@ -439,7 +440,7 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(s) => match cx.sections.get(&s) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, &format!("unknown section `{s}`"));
+                    cx.unresolved(row, TablesSay::unknown("section", s));
                     continue;
                 }
             },
@@ -453,13 +454,13 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(k) = missing {
-            cx.unresolved(row, &format!("unknown device `{k}` in include"));
+            cx.unresolved(row, TablesSay::unknown_in("device", &k, "include"));
             continue;
         }
         let embedded = match (embedded_page, rect) {
             (Some(p), Some(rect)) => {
                 let Some(page) = cx.pages.get(&p).map(|p| p.id) else {
-                    cx.unresolved(row, &format!("unknown page `{p}`"));
+                    cx.unresolved(row, TablesSay::unknown("page", p));
                     continue;
                 };
                 match parse_rect(&rect) {
@@ -469,7 +470,7 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
                         extra: Default::default(),
                     }),
                     Err(e) => {
-                        cx.malformed(row, &format!("column `embedded_rect`: {e}"));
+                        cx.malformed(row, e);
                         continue;
                     }
                 }
@@ -506,15 +507,24 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
 }
 
 /// `x0;y0;x1;y1` in nm.
-fn parse_rect(s: &str) -> Result<Bounds, String> {
+fn parse_rect(s: &str) -> Result<Bounds, TablesSay> {
     let v: Vec<i64> = s
         .split(';')
-        .map(|p| p.parse::<i64>().map_err(|_| format!("`{p}` is not an integer")))
+        .map(|p| {
+            p.parse::<i64>().map_err(|_| TablesSay::CellNotInt {
+                column: "embedded_rect".into(),
+                value: p.into(),
+            })
+        })
         .collect::<Result<_, _>>()?;
     let [x0, y0, x1, y1] = v[..] else {
-        return Err(format!("`{s}` is not x0;y0;x1;y1"));
+        return Err(TablesSay::RectBad { value: s.into() });
     };
-    Bounds::new(Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))).map_err(|e| e.to_string())
+    Bounds::new(Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))).map_err(|e| TablesSay::CellNotDec {
+        column: "embedded_rect".into(),
+        value: s.into(),
+        reason: e.to_string().into(),
+    })
 }
 
 /// The tokens of a device-numbering format (doc 03 §8.2 step 3).
@@ -522,28 +532,32 @@ const FORMAT_TOKENS: &[&str] = &["letter", "counter", "subcounter", "page", "col
 
 /// Checks a numbering format: literal text and the tokens of [`FORMAT_TOKENS`] in braces, no product sign
 /// (the formatter adds it, doc 03 §8.2).
-fn check_format(col: &str, format: &str) -> Result<(), String> {
+fn check_format(col: &str, format: &str) -> Result<(), TablesSay> {
     if format.starts_with('-') {
-        return Err(format!(
-            "column `{col}`: a format never contains the product sign `-`"
-        ));
+        return Err(TablesSay::FormatProductSign { column: col.into() });
     }
     let mut rest = format;
     while let Some(open) = rest.find('{') {
         let after = &rest[open + 1..];
-        let close = after
-            .find('}')
-            .ok_or_else(|| format!("column `{col}`: unclosed `{{` in `{format}`"))?;
+        let close = after.find('}').ok_or_else(|| TablesSay::FormatUnclosed {
+            column: col.into(),
+            format: format.into(),
+        })?;
         let token = &after[..close];
         if !FORMAT_TOKENS.contains(&token) {
-            return Err(format!(
-                "column `{col}`: unknown token `{{{token}}}` in `{format}`"
-            ));
+            return Err(TablesSay::FormatUnknownToken {
+                column: col.into(),
+                token: token.into(),
+                format: format.into(),
+            });
         }
         rest = &after[close + 1..];
     }
     if rest.contains('}') {
-        return Err(format!("column `{col}`: stray `}}` in `{format}`"));
+        return Err(TablesSay::FormatStrayBrace {
+            column: col.into(),
+            format: format.into(),
+        });
     }
     Ok(())
 }
@@ -561,7 +575,7 @@ fn numbering(r: &mut Rd<'_>) -> Option<serde_json::Value> {
         return None;
     }
     let Some(format) = format else {
-        r.fail("column `numbering_format` is required with the other numbering columns");
+        r.fail(TablesSay::NumberingFormatRequired);
         return None;
     };
     for (col, f) in [
@@ -601,7 +615,7 @@ pub(crate) fn emit_project(
     let mut rows = table.rows();
     let row = rows.next()?;
     for extra in rows {
-        cx.malformed(extra, "project.csv holds exactly one row");
+        cx.malformed(extra, TablesSay::ProjectOneRow);
     }
     let mut r = row.reader();
     let master = MasterData {
@@ -633,7 +647,7 @@ pub(crate) fn emit_project(
             let u_nom = r.dec3("supply_u_nom");
             let frequency = r.dec3("supply_frequency");
             if u_nom.is_none() || frequency.is_none() {
-                r.fail("a supply needs supply_u_nom and supply_frequency");
+                r.fail(TablesSay::SupplyNeedsValues);
             }
             let origin = match r.text("supply_origin") {
                 None => None,
@@ -643,9 +657,7 @@ pub(crate) fn emit_project(
                         ..Default::default()
                     }),
                     None => {
-                        r.fail(format!(
-                            "column `supply_origin`: unknown external reference `{k}`"
-                        ));
+                        r.fail(TablesSay::unknown_in("external-reference", k, "supply_origin"));
                         None
                     }
                 },
@@ -700,7 +712,7 @@ pub(crate) fn emit_project(
     };
     let derivation_profile = r.req_ident("derivation_profile");
     if let Err(e) = r.finish() {
-        cx.malformed(row, &e);
+        cx.malformed(row, e);
         return None;
     }
     let derivation_profile = derivation_profile?;
@@ -721,7 +733,7 @@ pub(crate) fn emit_project(
             let country = r.text("country").map(str::to_owned);
             let personal_data = r.flag("personal_data");
             if let Err(e) = r.finish() {
-                cx.malformed(row, &e);
+                cx.malformed(row, e);
                 continue;
             }
             let Some(role) = role else { continue };
@@ -809,7 +821,7 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
             Some(p) => match roles.get(p) {
                 Some(role) => Some(*role),
                 None => {
-                    r.fail(format!("column `{col}`: unknown party `{p}`"));
+                    r.fail(TablesSay::unknown_in("party", p, col));
                     None
                 }
             },
@@ -817,32 +829,32 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
         let author = party(&mut r, "author");
         let checker = party(&mut r, "checker");
         if author.is_some() && author == checker {
-            r.fail("columns `author` and `checker`: the same party; the checker is another party");
+            r.fail(TablesSay::CheckerIsAuthor);
         }
         if state == Some("open") && open_seen {
-            r.fail("column `state`: a second open revision; at most one is open");
+            r.fail(TablesSay::SecondOpenRevision);
         }
         let mut notes: Vec<PageNote> = Vec::new();
         for page in r.list("changed_pages") {
             match cx.pages.get(page) {
                 Some(info) if notes.iter().any(|n| n.page == info.id) => {
-                    r.fail(format!("column `changed_pages`: page `{page}` listed twice"));
+                    r.fail(TablesSay::ChangedPageTwice { value: page.into() });
                 }
                 Some(info) => notes.push(PageNote {
                     page: info.id,
                     description: MlText::default(),
                     extra: Default::default(),
                 }),
-                None => r.fail(format!("column `changed_pages`: unknown page `{page}`")),
+                None => r.fail(TablesSay::unknown_in("page", page, "changed_pages")),
             }
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(state) = state else { continue };
         let Ok(label) = Ident::from_input(row.key()) else {
-            cx.malformed(row, "column `key`: not a revision label");
+            cx.malformed(row, TablesSay::RevisionLabelBad);
             continue;
         };
         seen.insert(row.key().to_owned(), ());

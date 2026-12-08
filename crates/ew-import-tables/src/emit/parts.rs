@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_ids::v5;
+use ew_interop_api::TablesSay;
 use ew_schema::{
     CableCore, ClampKey, Confidence, CpData, EnclosureSection, FluidSection, ItemMeta, KeyedList, LibCopy,
     LibDocument, LibItem, LibRef, Library, Manufacturer, MechData, MountKind, OrderUnit, Part, PartKind,
@@ -95,7 +96,10 @@ fn mech_cells(r: &mut Rd<'_>) -> MechCells {
     let size = r.mm_list("enclosure", 3);
     let plate_key = r.text("enclosure_plate").map(str::to_owned);
     if size.is_none() && plate_key.is_some() {
-        r.fail("column `enclosure_plate` needs the column `enclosure`");
+        r.fail(TablesSay::ColumnNeeds {
+            column: "enclosure_plate".into(),
+            other: "enclosure".into(),
+        });
     }
     MechCells {
         mech,
@@ -109,7 +113,7 @@ fn mech_cells(r: &mut Rd<'_>) -> MechCells {
 pub(crate) const SIDES: &[(&str, Side)] = &[("side1", Side::Side1), ("side2", Side::Side2)];
 
 /// A clamp cell: `a` … `z`, `s<n>` (shaft) or `rail`.
-pub(crate) fn parse_clamp(s: &str) -> Result<ClampKey, String> {
+pub(crate) fn parse_clamp(col: &str, s: &str) -> Result<ClampKey, TablesSay> {
     if s == "rail" {
         return Ok(ClampKey::RailFoot);
     }
@@ -121,16 +125,19 @@ pub(crate) fn parse_clamp(s: &str) -> Result<ClampKey, String> {
     let mut chars = s.chars();
     match (chars.next(), chars.next()) {
         (Some(c), None) if c.is_ascii_lowercase() => Ok(ClampKey::Clamp(c)),
-        _ => Err(format!("`{s}` is not a clamp (a–z, s<n>, rail)")),
+        _ => Err(TablesSay::ClampBad {
+            column: col.into(),
+            value: s.into(),
+        }),
     }
 }
 
 fn clamp(r: &mut Rd<'_>, col: &str) -> Option<ClampKey> {
     let s = r.text(col)?;
-    match parse_clamp(s) {
+    match parse_clamp(col, s) {
         Ok(c) => Some(c),
         Err(e) => {
-            r.fail(format!("column `{col}`: {e}"));
+            r.fail(e);
             None
         }
     }
@@ -157,8 +164,8 @@ fn by_part<'t>(
         seen.insert(row.key().to_owned(), ());
         match row.get("part") {
             Some(p) if parts.contains_key(p) => out.entry(p.to_owned()).or_default().push(row),
-            Some(p) => cx.unresolved(row, &format!("unknown part `{p}`")),
-            None => cx.malformed(row, "column `part` is empty"),
+            Some(p) => cx.unresolved(row, TablesSay::unknown("part", p)),
+            None => cx.malformed(row, TablesSay::CellEmpty { column: "part".into() }),
         }
     }
     out
@@ -186,9 +193,9 @@ pub(crate) fn emit(
         }
         // Into a project the key becomes the copy's `ItemMeta.key`: refuse it here, with its row.
         if cx.part_source.is_some()
-            && let Err(e) = parse_ident(row.key())
+            && let Err(e) = parse_ident("key", row.key())
         {
-            cx.malformed(row, &format!("column `key`: {e}"));
+            cx.malformed(row, e);
             continue;
         }
         let mut r = row.reader();
@@ -213,13 +220,13 @@ pub(crate) fn emit(
         // The solenoids a valve part declares (its fluid section)
         let mut solenoids = Vec::new();
         for s in r.list("solenoids") {
-            match parse_ident(s) {
+            match parse_ident("solenoids", s) {
                 Ok(s) => solenoids.push(s),
-                Err(e) => r.fail(format!("column `solenoids`: {e}")),
+                Err(e) => r.fail(e),
             }
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(manufacturer), Some(part_number)) = (manufacturer, part_number) else {
@@ -269,7 +276,7 @@ pub(crate) fn emit(
             None => None,
             Some((size, plate)) => {
                 if let Some(p) = plate.as_deref().filter(|p| !keys.contains_key(*p)) {
-                    cx.unresolved(row, &format!("unknown part `{p}` in column `enclosure_plate`"));
+                    cx.unresolved(row, TablesSay::unknown_in("part", p, "enclosure_plate"));
                     continue;
                 }
                 Some(EnclosureSection {
@@ -304,10 +311,10 @@ pub(crate) fn emit(
             if let Some(i) = idx
                 && pattern.contains_key(&i)
             {
-                r.fail(format!("pattern index {i} repeated"));
+                r.fail(TablesSay::PatternIndexRepeats { index: i.into() });
             }
             if let Err(e) = r.finish() {
-                cx.malformed(crow, &e);
+                cx.malformed(crow, e);
                 continue;
             }
             let (Some(idx), Some(designation)) = (idx, designation) else {
@@ -348,26 +355,24 @@ pub(crate) fn emit(
             let list: Vec<&str> = r.list("cps");
             // a part without a CP pattern names none: its functions take their FnDef's CPs
             if list.is_empty() && !pattern.is_empty() {
-                r.fail("column `cps` is empty (a template function lists its pattern indexes)");
+                r.fail(TablesSay::TemplateCpsEmpty);
             }
             let mut idxs = Vec::new();
             for i in list {
                 match i.parse::<u16>() {
                     Ok(i) if pattern.contains_key(&i) => idxs.push(i),
-                    _ => r.fail(format!(
-                        "column `cps`: `{i}` is not an index of the part's CP pattern"
-                    )),
+                    _ => r.fail(TablesSay::TemplateCpNotInPattern { value: i.into() }),
                 }
             }
             if let Err(e) = r.finish() {
-                cx.malformed(trow, &e);
+                cx.malformed(trow, e);
                 continue;
             }
             let (Some(n), Some(fndef)) = (n, fndef) else {
                 continue;
             };
             let Some(lib_ref) = cx.lib.fndef_ref(&fndef) else {
-                cx.unresolved(trow, &format!("unknown FnDef `{fndef}`"));
+                cx.unresolved(trow, TablesSay::unknown("fndef", fndef));
                 continue;
             };
             cx.used_lib.insert(fndef.clone());
@@ -386,7 +391,7 @@ pub(crate) fn emit(
             let pair = r.uint::<u8>("pair");
             let foreign = r.take_foreign();
             if let Err(e) = r.finish() {
-                cx.malformed(crow, &e);
+                cx.malformed(crow, e);
                 continue;
             }
             let (Some(n), Some(core)) = (n, core) else {
@@ -409,7 +414,7 @@ pub(crate) fn emit(
         core_rows.sort_by_key(|c| c.0);
 
         let Ok(cp_pattern) = KeyedList::from_vec(cp_data) else {
-            cx.malformed(row, "CP pattern indexes repeat");
+            cx.malformed(row, TablesSay::PatternIndexesRepeat);
             continue;
         };
         let source = match &cx.part_source {
@@ -420,7 +425,7 @@ pub(crate) fn emit(
             .entry(manufacturer.as_str().to_owned())
             .or_insert_with(|| (manufacturer.clone(), source.clone()));
         let mut meta = ItemMeta {
-            key: parse_ident(&key).ok(),
+            key: parse_ident("key", &key).ok(),
             licence: bootstrap_licence(cx),
             sources: vec![source],
             ..ItemMeta::default()
@@ -555,10 +560,10 @@ mod tests {
 
     #[test]
     fn clamps() {
-        assert_eq!(parse_clamp("b"), Ok(ClampKey::Clamp('b')));
-        assert_eq!(parse_clamp("s1"), Ok(ClampKey::Shaft(1)));
-        assert_eq!(parse_clamp("rail"), Ok(ClampKey::RailFoot));
-        assert!(parse_clamp("B").is_err());
-        assert!(parse_clamp("ab").is_err());
+        assert_eq!(parse_clamp("", "b"), Ok(ClampKey::Clamp('b')));
+        assert_eq!(parse_clamp("", "s1"), Ok(ClampKey::Shaft(1)));
+        assert_eq!(parse_clamp("", "rail"), Ok(ClampKey::RailFoot));
+        assert!(parse_clamp("", "B").is_err());
+        assert!(parse_clamp("", "ab").is_err());
     }
 }

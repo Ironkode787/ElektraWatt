@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use ew_dl::num::{atan2_deg, sin_cos_deg};
-use ew_interop_api::ImportError;
+use ew_interop_api::{DxfSay, ImportError};
 
 use crate::parse::{Drawing, Entity, Layer, within_budget};
 use crate::text::{mtext_lines, percent_codes, shx_substitute};
@@ -243,7 +243,7 @@ pub(crate) struct Notes {
     /// Items with a coordinate that is not a number, by key.
     pub malformed: Vec<String>,
     /// Items skipped for a limit (nesting, spline size), with what happened.
-    pub skipped: Vec<(String, String)>,
+    pub skipped: Vec<(String, DxfSay)>,
 }
 
 /// The inherited state of a block's entities: the insert's layer and linetype for `0` and BYBLOCK.
@@ -939,7 +939,9 @@ impl<'d> Converter<'d> {
             self.charge_note(key.len())?;
             self.notes.skipped.push((
                 key.to_owned(),
-                format!("the spline has more than {MAX_SPLINE_POINTS} control points"),
+                DxfSay::SplineTooLarge {
+                    limit: MAX_SPLINE_POINTS.into(),
+                },
             ));
             return Ok(());
         }
@@ -1382,10 +1384,10 @@ impl<'d> Converter<'d> {
             self.charge_note(key.len() + block.name.len())?;
             self.notes.skipped.push((
                 key.to_owned(),
-                format!(
-                    "the block {} is nested deeper than {MAX_NESTING} levels",
-                    block.name
-                ),
+                DxfSay::BlockTooDeep {
+                    block: block.name.clone().into(),
+                    limit: MAX_NESTING.into(),
+                },
             ));
             return Ok(());
         }

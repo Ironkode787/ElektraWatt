@@ -33,8 +33,8 @@
 //! - [`ImportBatch`] carries library documents beside the records, and no `assets` or `provenance` vectors
 //!   yet: library items keep their provenance in `ItemMeta.sources` and `extra["source_ref"]`.
 //! - `Proposal` and `TableImage` are not built (ADR-0021 amendment 1); [`ReportEntry`] has
-//!   `targets` ([`RecordKey`]) but no `proposal` or Fluent arguments, and its message is plain English
-//!   text.
+//!   `targets` ([`RecordKey`]) but no `proposal`, and says what happened as a [`Say`], a message kind with named
+//!   arguments, never as a sentence: the program words it in the reader's language.
 //!
 //! # Lenient-mode boundaries (doc 14 §3.3)
 //!
@@ -58,6 +58,7 @@ mod draft;
 mod importer;
 mod input;
 mod report;
+mod say;
 
 pub use ew_schema::SourceRef;
 
@@ -74,6 +75,7 @@ pub use report::{
     Code, CodeParseError, DefectClass, ImportReport, ImportStats, QuickFixProposal, RecordKey, ReportEntry,
     Severity, SourceInfo, SourceLocation,
 };
+pub use say::{Arg, CatalogSay, DxfSay, Say, TablesSay};
 
 /// The library ID of EW's system library: the compiled-in starter `ew-starter`, the
 /// `pn_norm` (doc 07 §4.3): upper case, without spaces, `-`, `.`, `/` and `_`. "SK 3110.000" gives "SK3110000";

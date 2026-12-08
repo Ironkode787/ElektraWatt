@@ -23,7 +23,7 @@ use ew_schema::{LibCopy, LibDocument, Manufacturer, Part, Project};
 
 use crate::csv::{self, TableLimits};
 use crate::emit::{self, Cx};
-use crate::import::{error_line, limit_error, limit_value};
+use crate::import::table_refusal;
 use crate::library::BuiltinLibrary;
 use crate::schema;
 use crate::table::{Findings, Table};
@@ -73,23 +73,15 @@ fn base_name(source: &str) -> &str {
     source.rsplit(['/', '\\']).next().unwrap_or(source)
 }
 
-/// The first finding as the refusal: `<file>[, row `<key>`]: <message>` at the finding's line. The message names the
-/// column (`column `kind`: ...`, `required column(s) missing: ...`, `unknown column `x``).
+/// The first finding as the refusal: the file, the row's key and the line of the finding, and what it says (a message
+/// that names the column, such as `column `kind` is empty`, the required columns missing or an unknown column).
 fn refusal(entry: &ReportEntry) -> ImportError {
     let loc = entry.location.clone().unwrap_or_default();
-    let message = entry
-        .message
-        .strip_prefix("row dropped: ")
-        .or_else(|| entry.message.strip_prefix("table refused: "))
-        .unwrap_or(&entry.message);
-    let message = message.strip_suffix(" ignored").unwrap_or(message);
-    let row = match loc.item.as_deref() {
-        Some(key) if !key.is_empty() => format!(", row `{key}`"),
-        _ => String::new(),
-    };
-    ImportError::Malformed {
-        message: format!("{}{row}: {message}", loc.file),
+    ImportError::Said {
+        file: loc.file,
+        row: loc.item.filter(|key| !key.is_empty()),
         line: loc.line,
+        say: entry.say.clone(),
     }
 }
 
@@ -118,14 +110,14 @@ fn load(name: &str, file: &str, text: &str, findings: &mut Findings) -> Result<O
             ImportMode::Strict,
             findings,
         )),
-        Err(e) => match limit_error(&e) {
-            Some(what) => Err(ImportError::LimitExceeded {
+        Err(e) => match table_refusal(&e) {
+            Err((what, limit)) => Err(ImportError::LimitExceeded {
                 what: format!("{what} of {file}"),
-                limit: limit_value(&e),
+                limit,
             }),
-            None => Err(ImportError::Malformed {
+            Ok((_, line)) => Err(ImportError::Malformed {
                 message: format!("{file}: {e}"),
-                line: error_line(&e),
+                line,
             }),
         },
     }

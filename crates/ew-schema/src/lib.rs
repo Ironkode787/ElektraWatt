@@ -196,7 +196,7 @@ pub use project::{
     EarthingSystem, ExportProfile, ExternalRef, FerruleRule, FileForm, FixingRule, Formatting, ImportLineage,
     ImportRun, IpPairing, IpPairingMode, IpPairingScope, LineageAnchor, LineageCopy, Marking, MasterData,
     Party, PartyRole, ProfileColumn, Project, ProjectKind, ProjectLanguages, ProjectSettings, RecordHash,
-    RunEntry, RunFix, RunLocation, RunMode, RunSeverity, RunSource, RunStats, RunTarget, Section,
+    RunArg, RunEntry, RunFix, RunLocation, RunMode, RunSeverity, RunSource, RunStats, RunTarget, Section,
     StructureNode, SupplyOrigin, SupplySpec, TagCase, TwoWires, TypefaceFile, UserPropDef, UserPropKind,
     UserPropScope, UserPropValue, WorkshopSettings,
 };

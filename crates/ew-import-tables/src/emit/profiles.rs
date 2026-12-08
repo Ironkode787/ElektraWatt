@@ -30,7 +30,7 @@
 
 use std::collections::BTreeMap;
 
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, Severity, TablesSay};
 use serde_json::{Value, json};
 
 use super::{Cx, fresh};
@@ -60,7 +60,7 @@ pub(crate) fn emit(
                 &file,
                 None,
                 None,
-                format!("table ignored: profiles.csv has no `{kind}` row for it"),
+                TablesSay::ProfileRowMissing { kind: kind.into() },
             );
             continue;
         };
@@ -103,12 +103,12 @@ fn headers(cx: &mut Cx<'_>, table: Option<&Table>) -> BTreeMap<String, Header> {
             _ => {}
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(kind) = kind else { continue };
         if out.contains_key(kind) {
-            cx.malformed(row, &format!("a second `{kind}` profile"));
+            cx.malformed(row, TablesSay::ProfileRepeats { kind: kind.into() });
             continue;
         }
         seen.insert(row.key().to_owned(), ());
@@ -135,9 +135,7 @@ fn colour_header(r: &mut Rd<'_>, h: &mut Header) {
                     json!([{ "code": code, "base": base, "shade": shade, "export_as": code }]),
                 );
             }
-            _ => r.fail(format!(
-                "column `dbu_code`: `{cell}` is not <code>:<base>:<shade>"
-            )),
+            _ => r.fail(TablesSay::DbuCodeBad { value: cell.into() }),
         }
     }
 }
@@ -152,7 +150,10 @@ fn size_header(r: &mut Rd<'_>, h: &mut Header) {
                 Ok(v) => {
                     h.insert(member.into(), v);
                 }
-                Err(e) => r.fail(format!("column `{col}`: not JSON: {e}")),
+                Err(e) => r.fail(TablesSay::CellNotJson {
+                    column: col.into(),
+                    reason: e.to_string().into(),
+                }),
             }
         }
     }
@@ -181,11 +182,11 @@ fn colour_profile(cx: &mut Cx<'_>, table: &Table, header: Header) -> Option<Valu
         let name = r.text("colour").map(str::to_owned);
         let foreign = r.take_foreign();
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(colour) = colour else {
-            cx.malformed(row, "column `code` is empty");
+            cx.malformed(row, TablesSay::CellEmpty { column: "code".into() });
             continue;
         };
         // No command edits the colour profile yet: the finding carries no quick fix.
@@ -241,7 +242,7 @@ fn size_profile(cx: &mut Cx<'_>, table: &Table, header: Header) -> Option<Value>
         let mains = r.dec3("mains");
         let order = r.uint::<u32>("order");
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         seen.insert(row.key().to_owned(), ());
@@ -278,6 +279,10 @@ fn size_profile(cx: &mut Cx<'_>, table: &Table, header: Header) -> Option<Value>
 fn size_conflict(cx: &mut Cx<'_>, row: Row<'_>, class: &str, csa: &str, first: &str) {
     cx.malformed(
         row,
-        &format!("column `{class}`: the size `{csa}` differs from `{first}` of an earlier row"),
+        TablesSay::SizeDiffers {
+            class: class.into(),
+            size: csa.into(),
+            first: first.into(),
+        },
     );
 }

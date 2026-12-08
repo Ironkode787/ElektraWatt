@@ -11,7 +11,7 @@ use ew_interop_api::ew_schema::{
     BUILTIN_TEXT_STYLES, FreeText, Graphic, GraphicShape, GraphicStroke, LineDash, PageItemKind, ShapeArc,
     ShapeCircle, ShapeLine, ShapePoints, TextAlign, qet_px_em,
 };
-use ew_interop_api::{Code, ImportError, Limits, ReportEntry, Severity, SourceLocation};
+use ew_interop_api::{Code, DxfSay, ImportError, Limits, ReportEntry, Severity, SourceLocation};
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, MAX_SAFE_INTEGER, Nm, Pt2, Rect};
 
@@ -298,10 +298,7 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                format!(
-                    "The drawing names no unit; it was read in {} as chosen.",
-                    words(unit)
-                ),
+                DxfSay::UnitChosen { unit: unit.name().into() },
             )
             .at(loc(None)),
         );
@@ -320,40 +317,28 @@ pub fn convert(
     }
     for key in &notes.malformed {
         entries.push(
-            ReportEntry::new(
-                Code::MALFORMED_ITEM,
-                Severity::Error,
-                "An item has a coordinate that is not a number and was not imported.",
-            )
-            .at(loc(Some(key.clone()))),
+            ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemNotNumber)
+                .at(loc(Some(key.clone()))),
         );
     }
     for key in &cx.bad {
         entries.push(
-            ReportEntry::new(
-                Code::MALFORMED_ITEM,
-                Severity::Error,
-                "An item lies outside the coordinate range of a page and was not imported.",
-            )
-            .at(loc(Some(key.clone()))),
+            ReportEntry::new(Code::MALFORMED_ITEM, Severity::Error, DxfSay::ItemOutOfRange)
+                .at(loc(Some(key.clone()))),
         );
     }
     for (key, why) in &notes.skipped {
-        entries.push(
-            ReportEntry::new(
-                Code::LIMIT,
-                Severity::Error,
-                format!("An item was not imported: {why}."),
-            )
-            .at(loc(Some(key.clone()))),
-        );
+        entries.push(ReportEntry::new(Code::LIMIT, Severity::Error, why.clone()).at(loc(Some(key.clone()))));
     }
     for (layer, n) in &notes.hidden {
         entries.push(
             ReportEntry::new(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!("{n} items on the layer {layer}, which is off or frozen, were not imported."),
+                DxfSay::LayerHidden {
+                    layer: layer.into(),
+                    count: u64::from(*n).into(),
+                },
             )
             .at(loc(None)),
         );
@@ -363,17 +348,23 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(252),
                 Severity::Warning,
-                format!("Texts in the SHX font {font} are drawn in {family}; their widths may differ."),
+                DxfSay::ShxSubstituted {
+                    font: font.into(),
+                    family: (*family).into(),
+                },
             )
             .at(loc(None)),
         );
     }
-    for (kind, n) in &notes.unsupported {
+    for (entity, n) in &notes.unsupported {
         entries.push(
             ReportEntry::new(
                 Code::imp(253),
                 Severity::Info,
-                format!("{n} entities of the type {kind} were not imported."),
+                DxfSay::EntitiesUnsupported {
+                    entity: entity.into(),
+                    count: u64::from(*n).into(),
+                },
             )
             .at(loc(None)),
         );
@@ -386,7 +377,7 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(254),
                 Severity::Info,
-                format!("The external file {name} was not opened; a frame stands in for it."),
+                DxfSay::ExternalFile { name: name.into() },
             )
             .at(loc(None)),
         );
@@ -396,7 +387,10 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(255),
                 Severity::Info,
-                format!("{n} hatches in the pattern {pattern} were reduced to their outline."),
+                DxfSay::HatchPattern {
+                    pattern: pattern.into(),
+                    count: u64::from(*n).into(),
+                },
             )
             .at(loc(None)),
         );
@@ -409,20 +403,6 @@ pub fn convert(
         version: d.version.clone(),
         entries,
     })
-}
-
-/// A unit in words, for the report.
-pub(crate) fn words(unit: Unit) -> &'static str {
-    match unit {
-        Unit::Micrometre => "micrometres",
-        Unit::Millimetre => "millimetres",
-        Unit::Centimetre => "centimetres",
-        Unit::Decimetre => "decimetres",
-        Unit::Metre => "metres",
-        Unit::Inch => "inches",
-        Unit::Foot => "feet",
-        Unit::Yard => "yards",
-    }
 }
 
 /// The entities of the paper-space layout `name`, with the model space drawn through its viewports.

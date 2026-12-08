@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
+use ew_interop_api::TablesSay;
 use ew_schema::{
     BoxCp, BoxSpec, Cable, CpOverride, Device, DeviceAspects, DeviceKind, DeviceState, Dir4, FnRole,
     FrozenTag, Function, FunctionKind, IpDirection, IpSpec, KeyedList, LabelMode, LengthSource, PartRef,
@@ -43,10 +44,10 @@ fn part_uses(cx: &Cx<'_>, r: &mut Rd<'_>) -> (Vec<PartUse>, Vec<String>) {
     let mut keys = Vec::new();
     for item in r.list("parts") {
         let (key, qty) = match item.rsplit_once('*') {
-            Some((k, q)) => match parse_dec3(q) {
+            Some((k, q)) => match parse_dec3("parts", q) {
                 Ok(q) => (k, q),
                 Err(e) => {
-                    r.fail(format!("column `parts`: {e}"));
+                    r.fail(e);
                     continue;
                 }
             },
@@ -62,7 +63,7 @@ fn part_uses(cx: &Cx<'_>, r: &mut Rd<'_>) -> (Vec<PartUse>, Vec<String>) {
                 });
                 keys.push(key.to_owned());
             }
-            None => r.fail(format!("column `parts`: unknown part `{key}`")),
+            None => r.fail(TablesSay::unknown_in("part", key, "parts")),
         }
     }
     (out, keys)
@@ -72,12 +73,10 @@ fn tag_scheme(r: &mut Rd<'_>) -> TagScheme {
     match r.text("scheme") {
         None | Some("default") => TagScheme::Default,
         Some("child") => TagScheme::Child,
-        Some(s) => match s.strip_prefix("named:").map(parse_ident) {
+        Some(s) => match s.strip_prefix("named:").map(|n| parse_ident("scheme", n)) {
             Some(Ok(name)) => TagScheme::Named(name),
             _ => {
-                r.fail(format!(
-                    "column `scheme`: `{s}` is not default, child or named:<name>"
-                ));
+                r.fail(TablesSay::SchemeInvalid { value: s.into() });
                 TagScheme::Default
             }
         },
@@ -100,9 +99,7 @@ fn strip_groups(r: &mut Rd<'_>) -> Vec<TerminalGroup> {
                 label: ew_mltext::MlText::neutral(label),
                 extra: Default::default(),
             }),
-            None => r.fail(format!(
-                "column `strip_groups`: `{item}` is not <from>-<to>:<caption>"
-            )),
+            None => r.fail(TablesSay::StripGroupBad { value: item.into() }),
         }
     }
     out
@@ -161,12 +158,10 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             let length = match r.text("cable_length") {
                 None | Some("missing") => LengthSource::Missing,
                 Some("from_part") => LengthSource::FromPart,
-                Some(s) => match parse_dec3(s).ok().and_then(dec3_mm_to_nm) {
+                Some(s) => match parse_dec3("cable_length", s).ok().and_then(dec3_mm_to_nm) {
                     Some(nm) if nm.0 > 0 => LengthSource::Manual(nm),
                     _ => {
-                        r.fail(format!(
-                            "column `cable_length`: `{s}` is not missing, from_part or a length in mm"
-                        ));
+                        r.fail(TablesSay::CableLengthBad { value: s.into() });
                         LengthSource::Missing
                     }
                 },
@@ -177,7 +172,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         });
         if strip.is_some() && cable.is_some() {
-            r.fail("a device is a strip or a cable, not both");
+            r.fail(TablesSay::StripAndCable);
         }
         let plc_station = r.text("plc_station");
         let plc_role = r.choice("plc_role", STATION_ROLES);
@@ -186,14 +181,20 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
         if plc_station.is_none() {
             for column in ["plc_role", "plc_order"] {
                 if r.text(column).is_some() {
-                    r.fail(format!("column `{column}` needs column `plc_station`"));
+                    r.fail(TablesSay::ColumnNeeds {
+                        column: column.into(),
+                        other: "plc_station".into(),
+                    });
                 }
             }
         } else if plc_role.is_none() {
-            r.fail("column `plc_role` is empty (required with `plc_station`)");
+            r.fail(TablesSay::ColumnRequiredWith {
+                column: "plc_role".into(),
+                other: "plc_station".into(),
+            });
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let station = match plc_station {
@@ -201,10 +202,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.plc_projects.get(key) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(
-                        row,
-                        &format!("unknown configuration project `{key}` in column `plc_station`"),
-                    );
+                    cx.unresolved(row, TablesSay::unknown_in("configuration-project", key, "plc_station"));
                     continue;
                 }
             },
@@ -280,7 +278,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             match index.get(p.as_str()) {
                 Some(j) => parents[i] = Some(*j),
                 None => {
-                    cx.unresolved(*row, &format!("unknown parent `{p}`"));
+                    cx.unresolved(*row, TablesSay::unknown("parent", p));
                     pre[i] = true;
                 }
             }
@@ -319,10 +317,12 @@ pub(crate) fn emit_terminals(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let (Some(s), Some(d)) = (&strip, &designation)
             && row.key() != format!("{s}:{d}")
         {
-            r.fail(format!("the key must be `{s}:{d}`"));
+            r.fail(TablesSay::KeyMustBe {
+                key: format!("{s}:{d}").into(),
+            });
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(strip), Some(seq), Some(designation)) = (strip, seq, designation) else {
@@ -334,7 +334,7 @@ pub(crate) fn emit_terminals(cx: &mut Cx<'_>, table: Option<&Table>) {
             .filter(|d| d.strip_field_side.is_some())
             .map(|d| d.id)
         else {
-            cx.unresolved(row, &format!("`{strip}` is not a strip"));
+            cx.unresolved(row, TablesSay::NotStrip { value: strip.into() });
             continue;
         };
         let id = record_id::<Device>("terminals", row.key());
@@ -433,16 +433,21 @@ fn function_cps(
     if let Some(part) = named {
         let n = template.unwrap_or(0);
         if !cx.parts.contains_key(part) {
-            r.fail(format!("column `part`: unknown part `{part}`"));
+            r.fail(TablesSay::unknown_in("part", part, "part"));
         } else if origin.is_none_or(|(k, m, _, _)| k != part || m != n) {
             let role = if *role == FnRole::Main { "main" } else { "aux" };
-            r.fail(format!(
-                "column `part`: the device carries no part `{part}` whose template {n} is the first to declare \
-                 FnDef `{fndef}` with role {role} (template-origin rule)"
-            ));
+            r.fail(TablesSay::TemplateOrigin {
+                part: part.into(),
+                template: n.into(),
+                fndef: fndef.into(),
+                role: role.into(),
+            });
         }
     } else if template.is_some() {
-        r.fail("column `template` needs column `part`");
+        r.fail(TablesSay::ColumnNeeds {
+            column: "template".into(),
+            other: "part".into(),
+        });
     }
     // The CPs follow the entry `ew-derive` reads for a function without `template_entry`
     // (`ew_schema::template_entry_of`): the first entry naming the FnDef, whatever its role, in part-use order.
@@ -539,13 +544,13 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                 Some(k) => match cx.external_refs.get(k) {
                     Some(id) => Some(*id),
                     None => {
-                        r.fail(format!("column `ip_external`: unknown external reference `{k}`"));
+                        r.fail(TablesSay::unknown_in("external-reference", k, "ip_external"));
                         None
                     }
                 },
             };
             if device.is_some() {
-                r.fail("an interruption point has no device");
+                r.fail(TablesSay::InterruptionPointHasNoDevice);
             }
             if let (Some(name), Some(direction)) = (name, direction) {
                 kind = FunctionKind::Ip(IpSpec {
@@ -559,7 +564,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                 });
             }
         } else if device.is_none() {
-            r.fail("column `device` is empty (only interruption points have no device)");
+            r.fail(TablesSay::DeviceEmpty);
         }
         let black_box = kind_name == 1;
         let cps = fndef
@@ -571,13 +576,11 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut overrides = Vec::new();
         for item in r.list("cp_aliases") {
             let Some((d, alias)) = item.split_once('=') else {
-                r.fail(format!(
-                    "column `cp_aliases`: `{item}` is not <designation>=<alias>"
-                ));
+                r.fail(TablesSay::CpAliasBad { value: item.into() });
                 continue;
             };
             let hits: Vec<&CpInfo> = cps.iter().filter(|c| c.designation.as_str() == d).collect();
-            match (hits.as_slice(), parse_ident(alias)) {
+            match (hits.as_slice(), parse_ident("cp_aliases", alias)) {
                 ([cp], Ok(alias)) => overrides.push(CpOverride {
                     idx: cp.idx,
                     designation: None,
@@ -587,11 +590,11 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                     closure: None,
                     extra: Default::default(),
                 }),
-                _ => r.fail(format!("column `cp_aliases`: `{item}` names no single CP")),
+                _ => r.fail(TablesSay::CpAliasNoSingleCp { value: item.into() }),
             }
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let Some(fndef) = fndef else { continue };
@@ -608,7 +611,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         }
         let Some(def) = cx.fndef_id(&fndef) else {
-            cx.unresolved(row, &format!("unknown FnDef `{fndef}`"));
+            cx.unresolved(row, TablesSay::unknown("fndef", fndef));
             continue;
         };
         let device_id = match &device {
@@ -616,7 +619,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(d) => match cx.devices.get(d) {
                 Some(info) => Some(info.id),
                 None => {
-                    cx.unresolved(row, &format!("unknown device `{d}`"));
+                    cx.unresolved(row, TablesSay::unknown("device", d));
                     continue;
                 }
             },
@@ -625,11 +628,11 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             && role == FnRole::Main
             && !mains.insert(d.clone())
         {
-            cx.malformed(row, &format!("device `{d}` already has a main function"));
+            cx.malformed(row, TablesSay::MainFunctionRepeats { device: d.into() });
             continue;
         }
         let Ok(cp_overrides) = KeyedList::from_vec(overrides) else {
-            cx.malformed(row, "two aliases for one CP");
+            cx.malformed(row, TablesSay::CpAliasRepeats);
             continue;
         };
         seen.insert(row.key().to_owned(), ());
@@ -664,7 +667,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let Some(d) = &info.device
             && !mains.contains(d)
         {
-            cx.unresolved(row, &format!("device `{d}` has no main function"));
+            cx.unresolved(row, TablesSay::NoMainFunction { device: d.into() });
             continue;
         }
         if let Some(d) = &info.device {
@@ -732,21 +735,24 @@ fn black_box_geometry(grid: Grid, pos: Pt2, cps: &[CpInfo]) -> Option<BoxSpec> {
 fn slot_pos(r: &mut Rd<'_>) -> Vec<(u16, Pt2)> {
     let mut out = Vec::new();
     for item in r.list("slot_pos") {
-        let px = |v: &str| -> Result<Nm, String> {
+        let px = |v: &str| -> Result<Nm, TablesSay> {
             let n: i64 = v
                 .parse()
-                .map_err(|_| format!("`{v}` is not a whole number of px"))?;
-            Grid::QET_1PX
-                .at(n)
-                .ok_or_else(|| format!("`{v}` px is out of range"))
+                .map_err(|_| TablesSay::RoutePxBad { value: v.into() })?;
+            Grid::QET_1PX.at(n).ok_or_else(|| TablesSay::CellOutOfRange {
+                column: "slot_pos".into(),
+                value: v.into(),
+            })
         };
         let parsed = match item.split(' ').collect::<Vec<_>>().as_slice() {
-            [slot, x, y] => parse_uint::<u16>(slot).and_then(|slot| Ok((slot, Pt2::new(px(x)?, px(y)?)))),
-            _ => Err(format!("`{item}` is not `<slot> <x> <y>`")),
+            [slot, x, y] => {
+                parse_uint::<u16>("slot_pos", slot).and_then(|slot| Ok((slot, Pt2::new(px(x)?, px(y)?))))
+            }
+            _ => Err(TablesSay::SlotPosBad { value: item.into() }),
         };
         match parsed {
             Ok(p) => out.push(p),
-            Err(e) => r.fail(format!("column `slot_pos`: {e}")),
+            Err(e) => r.fail(e),
         }
     }
     out
@@ -781,17 +787,19 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(l) => match "ABCDEFGH".find(l).filter(|_| l.len() == 1) {
                 Some(k) => Orient2::ALL[k],
                 None => {
-                    r.fail(format!("column `orient`: `{l}` is not a letter A to H"));
+                    r.fail(TablesSay::OrientBad { value: l.into() });
                     Orient2::R0
                 }
             },
         };
         let slot_pos = slot_pos(&mut r);
         if functions.is_empty() {
-            r.fail("column `functions` is empty");
+            r.fail(TablesSay::CellEmpty {
+                column: "functions".into(),
+            });
         }
         if let Err(e) = r.finish() {
-            cx.malformed(row, &e);
+            cx.malformed(row, e);
             continue;
         }
         let (Some(page), Some(symbol), Some(cell)) = (page, symbol, cell) else {
@@ -803,18 +811,18 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut ip_fn = None;
         for f in &functions {
             match cx.functions.get(f) {
-                None => problem = Some(format!("unknown function `{f}`")),
+                None => problem = Some(TablesSay::unknown("function", f)),
                 Some(info) => {
                     if info.ip {
                         if functions.len() > 1 {
-                            problem = Some("an interruption point is drawn alone".into());
+                            problem = Some(TablesSay::InterruptionPointDrawnAlone);
                         }
                         ip_fn = Some(f.clone());
                     }
                     match &owner {
                         None => owner = Some(info.device.clone()),
                         Some(o) if *o != info.device => {
-                            problem = Some("the functions belong to different devices".into());
+                            problem = Some(TablesSay::FunctionsOfDifferentDevices);
                         }
                         Some(_) => {}
                     }
@@ -823,16 +831,13 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(p) = problem {
-            cx.unresolved(row, &p);
+            cx.unresolved(row, p);
             continue;
         }
         if let Some(f) = &ip_fn
             && ip_reps.contains(f)
         {
-            cx.malformed(
-                row,
-                &format!("interruption point `{f}` already has a representation"),
-            );
+            cx.malformed(row, TablesSay::InterruptionPointDrawnTwice { value: f.into() });
             continue;
         }
         // The CPs of a drawn black box (rule of `black_box_geometry`): exactly one function, of kind
@@ -846,11 +851,11 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             _ => None,
         };
         let Some(page_info) = cx.pages.get(&page).copied() else {
-            cx.unresolved(row, &format!("unknown page `{page}`"));
+            cx.unresolved(row, TablesSay::unknown("page", page));
             continue;
         };
         let Some(sym) = cx.lib.symbol(&symbol) else {
-            cx.unresolved(row, &format!("unknown symbol `{symbol}`"));
+            cx.unresolved(row, TablesSay::unknown("symbol", symbol));
             continue;
         };
         // EW's arrow forms are their direction's (`ew.gen.ip` the source's outgoing arrow,
@@ -874,10 +879,11 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             };
             cx.malformed(
                 row,
-                &format!(
-                    "a {direction} interruption point is drawn with the {arrow} arrow; symbol `{symbol}` is the other \
-                     direction's"
-                ),
+                TablesSay::InterruptionPointWrongArrow {
+                    direction: direction.into(),
+                    arrow: arrow.into(),
+                    symbol: (&symbol).into(),
+                },
             );
             continue;
         }
@@ -887,14 +893,23 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let Some(name) = &arrangement
             && !sym.item.arrangements.iter().any(|a| a.name == *name)
         {
-            cx.malformed(row, &format!("symbol `{symbol}` has no arrangement `{name}`"));
+            cx.malformed(
+                row,
+                TablesSay::SymbolNoArrangement {
+                    symbol: (&symbol).into(),
+                    arrangement: name.as_str().into(),
+                },
+            );
             continue;
         }
         let mut text_slots = KeyedList::default();
         let mut slot_problem = None;
         for (slot, pos) in slot_pos {
             if usize::from(slot) >= sym.item.text_slots.len() {
-                slot_problem = Some(format!("symbol `{symbol}` has no text slot {slot}"));
+                slot_problem = Some(TablesSay::SymbolNoTextSlot {
+                    symbol: (&symbol).into(),
+                    slot: slot.into(),
+                });
             } else if text_slots
                 .insert(SlotOverride {
                     slot,
@@ -905,11 +920,11 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
                 })
                 .is_some()
             {
-                slot_problem = Some(format!("column `slot_pos` moves slot {slot} twice"));
+                slot_problem = Some(TablesSay::SlotMovedTwice { slot: slot.into() });
             }
         }
         if let Some(p) = slot_problem {
-            cx.malformed(row, &p);
+            cx.malformed(row, p);
             continue;
         }
         let sym_cps: Vec<(u16, Pt2)> = sym
@@ -929,7 +944,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         let pos = match placed {
             Ok(pos) => pos,
             Err(e) => {
-                cx.malformed(row, e.message());
+                cx.malformed(row, e.say());
                 continue;
             }
         };
@@ -938,7 +953,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(cps) => match black_box_geometry(page_info.grid, pos, cps) {
                 Some(b) => Some(b),
                 None => {
-                    cx.malformed(row, "black-box geometry is off the page grid");
+                    cx.malformed(row, TablesSay::BlackBoxOffGrid);
                     continue;
                 }
             },
@@ -1004,7 +1019,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             "functions.csv",
             Some(&key),
             None,
-            "row dropped: interruption point without a representation",
+            TablesSay::InterruptionPointUndrawn,
         );
         cx.functions.remove(&key);
     }
@@ -1022,7 +1037,7 @@ mod tests {
         (0..n)
             .map(|idx| CpInfo {
                 idx,
-                designation: parse_ident(&format!("P{idx}")).unwrap(),
+                designation: parse_ident("key", &format!("P{idx}")).unwrap(),
                 side: None,
                 clamp: None,
             })
