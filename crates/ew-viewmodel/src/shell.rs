@@ -755,8 +755,8 @@ pub struct ShellModel {
     panes: workspaces::PaneLayoutState,
     /// The documentation page F1 asked for and the window has not opened yet.
     doc_request: Option<DocRequest>,
-    /// The Labels… or Package… dialog under the Label file… form, shown again when the form's Apply succeeds.
-    labels_under: Option<Box<Dialog>>,
+    /// What only the outputs area names.
+    pub(in crate::shell) outputs: outputs::State,
     /// A project the window opens in a second window of the program (a tutorial's practice project), taken once.
     window_request: Option<PathBuf>,
     /// The target of the last documentation request, kept for `ui.describe`.
@@ -824,8 +824,6 @@ pub struct ShellModel {
     jobs: crate::jobs::JobsState,
     /// The look for the recent projects' folders and what it found (the start page's Not found line).
     recent_look: start::recent::RecentLook,
-    /// The print pre-dialog's build, its built set and the print request for the window.
-    print: outputs::print::PrintState,
     /// The visible toasts and the notifications log.
     notes: crate::notifications::NotificationLog,
     /// The history's marker lines of the open project session (exports, recoveries), by revision.
@@ -882,9 +880,6 @@ pub struct ShellModel {
             std::sync::Arc<plc::station::StationShown>,
         )>,
     >,
-    /// The package dialog a fix of one of its findings left for the fix's card, with the project epoch it was opened
-    /// on, which opens again once that card is gone ([`ShellModel::return_to_package`]).
-    package_after_fix: Option<(u64, outputs::package::PackageDialog)>,
     /// The project's settings rows the command search finds by their words, kept for the project session and the
     /// revision they were read for ([`palette::SettingRow`]): read once per change, not once per frame.
     #[allow(clippy::type_complexity)]
@@ -1306,7 +1301,7 @@ impl ShellModel {
                 changed_at: None,
             },
             doc_request: None,
-            labels_under: None,
+            outputs: outputs::State::default(),
             window_request: None,
             last_help: None,
             help_under: None,
@@ -1347,7 +1342,6 @@ impl ShellModel {
             today: None,
             jobs: crate::jobs::JobsState::default(),
             recent_look: start::recent::RecentLook::default(),
-            print: outputs::print::PrintState::default(),
             notes: crate::notifications::NotificationLog::default(),
             markers: Vec::new(),
             recovery_stash: None,
@@ -1372,7 +1366,6 @@ impl ShellModel {
             offer_cache: std::cell::RefCell::new(None),
             rack_cache: std::cell::RefCell::default(),
             settings_cache: std::cell::RefCell::new(None),
-            package_after_fix: None,
             station_cache: std::cell::RefCell::new(Vec::new()),
             marks_cache: std::cell::RefCell::new(None),
             report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),

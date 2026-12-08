@@ -420,7 +420,8 @@ impl ShellModel {
     /// The built print set the dialog shows, when it is built.
     pub fn print_set(&self) -> Option<&Arc<PrintSet>> {
         let d = self.print_dialog()?;
-        self.print
+        self.outputs
+            .print
             .set
             .as_ref()
             .filter(|(g, _)| *g == d.generation)
@@ -429,18 +430,18 @@ impl ShellModel {
 
     /// The progress of the running build, when one runs.
     pub fn print_progress(&self) -> Option<Progress> {
-        self.print.job.as_ref().map(|(_, j)| j.progress())
+        self.outputs.print.job.as_ref().map(|(_, j)| j.progress())
     }
 
     /// Whether the window must wait for the print build (a visual run): one runs and no test gate holds it.
     pub fn print_waits(&self) -> bool {
-        self.print.job.is_some() && self.jobs.hooks.gate().is_none()
+        self.outputs.print.job.is_some() && self.jobs.hooks.gate().is_none()
     }
 
     /// The print request the window hands to its platform, taken once.
     pub fn take_print_request(&mut self) -> Option<PrintRequest> {
-        let request = self.print.request.take()?;
-        self.print.printing = Some(request.title.clone());
+        let request = self.outputs.print.request.take()?;
+        self.outputs.print.printing = Some(request.title.clone());
         // The print shows in the Jobs pane while the platform runs it, with its Cancel.
         let (rev, epoch) = self
             .project
@@ -458,7 +459,7 @@ impl ShellModel {
 
     /// The end of the print the window ran: its one toast (none for a cancel).
     pub fn print_done(&mut self, end: PrintEnd) {
-        let title = self.print.printing.take().unwrap_or_default();
+        let title = self.outputs.print.printing.take().unwrap_or_default();
         // The print's entry in the Jobs pane goes; the toast tells its end.
         let mut cancelled = false;
         if let Some(i) = self
@@ -501,19 +502,19 @@ impl ShellModel {
 
     /// Cancels the running build and forgets the built set (the dialog closes).
     pub(in crate::shell) fn drop_print(&mut self) {
-        if let Some((_, job)) = self.print.job.take() {
+        if let Some((_, job)) = self.outputs.print.job.take() {
             job.cancel();
         }
-        self.print.set = None;
+        self.outputs.print.set = None;
     }
 
     /// Cancels the running build and waits for its end (the shell's end: no thread outlives it).
     pub(in crate::shell) fn stop_print(&mut self) {
-        if let Some((_, job)) = self.print.job.take() {
+        if let Some((_, job)) = self.outputs.print.job.take() {
             job.cancel();
             let _ = job.wait();
         }
-        self.print.set = None;
+        self.outputs.print.set = None;
     }
 
     /// A new choice of pages: the whole project, the project's sections unticked, the current page and the pages
@@ -667,7 +668,7 @@ impl ShellModel {
         let title = std::path::Path::new(name)
             .file_stem()
             .map_or_else(|| name.to_owned(), |s| s.to_string_lossy().into_owned());
-        self.print.request = Some(PrintRequest {
+        self.outputs.print.request = Some(PrintRequest {
             set,
             title,
             via,
@@ -681,12 +682,12 @@ impl ShellModel {
 
     /// Cancels the running build and starts one for the dialog's options (none when no page is chosen).
     fn start_print_build(&mut self) {
-        if let Some((_, job)) = self.print.job.take() {
+        if let Some((_, job)) = self.outputs.print.job.take() {
             job.cancel();
         }
-        self.print.set = None;
-        self.print.generation += 1;
-        let generation = self.print.generation;
+        self.outputs.print.set = None;
+        self.outputs.print.generation += 1;
+        let generation = self.outputs.print.generation;
         let options = JobOptions {
             name: JobKind::Print.word().to_owned(),
             waker: self.jobs.waker.clone(),
@@ -703,7 +704,7 @@ impl ShellModel {
         };
         let build = match job {
             Some(Ok(job)) => {
-                self.print.job = Some((generation, job));
+                self.outputs.print.job = Some((generation, job));
                 PrintBuild::Building
             }
             Some(Err(_)) => PrintBuild::Failed(strings::text(key!("error-no-thread")).to_owned()),
@@ -718,7 +719,7 @@ impl ShellModel {
 
     /// Waits for the running build and takes its end.
     pub fn wait_print(&mut self) {
-        if let Some((generation, job)) = self.print.job.take() {
+        if let Some((generation, job)) = self.outputs.print.job.take() {
             let end = job.wait();
             self.finish_print(generation, end);
         }
@@ -731,12 +732,12 @@ impl ShellModel {
             self.drop_print();
             return;
         }
-        let ended = match &mut self.print.job {
+        let ended = match &mut self.outputs.print.job {
             Some((generation, job)) => job.try_end().map(|end| (*generation, end)),
             None => None,
         };
         if let Some((generation, end)) = ended {
-            self.print.job = None;
+            self.outputs.print.job = None;
             self.finish_print(generation, end);
         }
     }
@@ -781,7 +782,7 @@ impl ShellModel {
         }
         d.build = build;
         d.page = 0;
-        self.print.set = set.map(|s| (generation, s));
+        self.outputs.print.set = set.map(|s| (generation, s));
     }
 
     /// The preview's caption: "1 of 5".

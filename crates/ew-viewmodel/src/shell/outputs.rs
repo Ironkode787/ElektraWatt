@@ -10,3 +10,6 @@ pub mod print;
 pub mod rework;
 // Output ▸ Workshop ▸ Package….
 pub mod package;
+// The fields of the shell that only this area names.
+mod state;
+pub(in crate::shell) use state::State;
