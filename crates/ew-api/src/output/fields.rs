@@ -7,8 +7,11 @@
 //! else.
 //!
 //! **The walker** ([`field_catalogue_for`]) walks `ew_schema::kind_schema(kind)` from its `properties`, depth first,
-//! members in the order the schema value lists them; `$ref`s resolve within `$defs` (a cycle is cut at depth 8 as
-//! [`FieldType::Json`]). A list's item is the node `[]` (`parts[].qty`). There is no per-kind code: what the schemas
+//! members in the order the schema value lists them; `$ref`s resolve within `$defs` (a cycle is cut at depth 12 as
+//! [`FieldType::Json`]). A list's item is the node `[]` (`parts[].qty`), a tagged value's payload member the node
+//! `<field>.<form>.<member>`. A shape the walker does not know is [`FieldType::Json`], which the test
+//! `no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value` of `ew-viewmodel` refuses in every kind; a value
+//! the schema leaves open by design is [`FieldType::Any`]. There is no per-kind code: what the schemas
 //! do not say is data — the category of a top-level member, the closed table of members other commands own, the
 //! narrowing table and the five project settings rows that exist when absent.
 //!
