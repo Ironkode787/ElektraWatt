@@ -89,8 +89,9 @@ const COMMANDS: &[Command] = &[
         section: Section::Loop,
         args: "[--check]",
         does: "regenerates every generated file: the reference of the commands, rules, keymaps, CLI, queries and views \
-               (target/reference, not committed), the book's contents and reference pages, the icon table, the lint list and the QET symbol edition; --check writes \
-               nothing and fails when a committed file that needs no build to compare is stale",
+               (target/reference, not committed), the book's contents and reference pages, the icon table, the lint \
+               list and the QET symbol edition; --check writes nothing and fails when a committed file that needs \
+               no build to compare is stale",
         run: |args, root| with_check(args, "gen", |check| generate::run(root, check)),
     },
     Command {

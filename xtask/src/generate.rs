@@ -9,9 +9,10 @@
 //!   GPL), so each registry's own crate has a test that writes its file when `EW_REFERENCE_DIR` is set, and
 //!   [`reference`] runs those tests.
 //! - **Committed files** that a generator writes from data in the tree: the workspace-hack crate, the book's
-//!   contents and reference pages, the icon table, the lint list, the QET symbol edition, the format's schemas, the identifier sets' tables and the sample project's folder. `--check` compares the
-//!   ones that need no build. The guide's translation catalogue is not among them: `cargo xtask book-po` makes it,
-//!   when the guide is translated and before a release.
+//!   contents and reference pages, the icon table, the lint list, the QET symbol edition, the format's schemas,
+//!   the identifier sets' tables and the sample project's folder. `--check` compares the ones that need no build.
+//!   The guide's translation catalogue is not among them: `cargo xtask book-po` makes it, when the guide is
+//!   translated and before a release.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `gen-maps`, its second half: the crate map `target/map/crates.md` (not committed), every workspace crate with the first sentences
-//! of its crate comment, its licence, its tier, the workspace crates it depends on and is used by, and under it each
-//! source file with the first sentence of its head comment, a file of more than 1,000 lines marked large. At its head
-//! stands the order of the crates, a table of the tiers.
+//! `gen-maps`, its second half: the crate map `target/map/crates.md` (not committed), every workspace crate with
+//! the first sentences of its crate comment, its licence, its tier, the workspace crates it depends on and is used
+//! by, and under it each source file with the first sentence of its head comment, a file of more than 1,000 lines
+//! marked large. At its head stands the order of the crates, a table of the tiers.
 //!
 //! It is read from the manifests (`cargo metadata --no-deps`), the tiers of `ci/dep-rules.toml` and the `//!` heads of
 //! the files under each crate's `src/`; nothing is built. A file whose head is missing or too short to say what it

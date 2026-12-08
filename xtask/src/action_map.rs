@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `gen-maps`, its first half: the action map `target/map/actions.md` (not committed; `where` prints a row of it), one row per action of the view-model's registry
-//! with its entry in the table, the method its handler calls with its file, and the text keys that name it.
+//! `gen-maps`, its first half: the action map `target/map/actions.md` (not committed; `where` prints a row of it),
+//! one row per action of the view-model's registry with its entry in the table, the method its handler calls with
+//! its file, and the text keys that name it.
 //!
 //! The code builds an action's text keys from its ID at run time (`action-file-new` from `file.new`, and likewise
 //! `tooltip-`, `bar-`, `valve-`, `menu-`, `form-hint-…-<field>`), so a search for the ID never finds its texts; this
