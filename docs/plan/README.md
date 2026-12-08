@@ -12,6 +12,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 | File | What it is |
 |---|---|
 | [m4.5.md](m4.5.md) | The milestone that is running: what it is for, its steps, the rows it takes |
+| [m4.5-architecture.md](m4.5-architecture.md) | M4.5's step for the structure: the measurements, the target, the work packages in their order, what is decided and what is open |
 | [m5.md](m5.md) | The fluid milestone, decided and not started: its scope, its work packages, the order |
 | [backlog.md](backlog.md) | Open work, one row each, by milestone. A finished row is deleted |
 | [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment |
