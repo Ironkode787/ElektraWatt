@@ -51,9 +51,11 @@ cargo xtask rules                               # the repository rules alone, in
   The steps that cost a build (the workspace-hack crate, the tests that write the reference, and those that write
   the schemas, the identifier tables and the sample) are skipped when the files they are built from and the files
   they wrote are as their last run left them (compared by content, kept in `target/gen-record.json`); each says in
-  one line that it ran, and why, or that it was skipped, and `gen --all` runs every one. `check` and `rules` never
-  skip: they compare every generated file. The maps of the crates and of the actions are not committed: `cargo xtask gen-maps` writes them into `target/map/`
-  in seconds, for a reader who wants the overview.
+  one line that it ran, and why, or that it was skipped, and `gen --all` runs every one. Nothing that compares
+  uses the record: `rules` compares the files xtask writes itself, each crate's tests compare the schemas, the
+  identifier tables and the sample, and only `check` of the whole workspace writes the reference afresh and compares
+  `SUMMARY.md` and the rule notes with it. The maps of the crates and of the actions are not committed:
+  `cargo xtask gen-maps` writes them into `target/map/` in seconds, for a reader who wants the overview.
 - **`rules`** runs the repository rules, which `cargo xtask help` lists with what each catches, and checks that the
   generated files xtask writes are current. It builds nothing.
 - **`outline <path>...`** prints a Rust file's items (or each file's under a directory) with their line spans and
