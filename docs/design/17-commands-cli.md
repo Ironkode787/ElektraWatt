@@ -126,7 +126,10 @@ it checks nothing. After reading it implements the object-safe `DynCommand`
 companion of ARCH §5.1, which `Session::preview` and `Session::execute` take. The size limits hold for every command
 whichever way it enters: a typed command the program builds is held to them on its JSON form (`AnyCommand::of`, the
 form the journal keeps), with the same refusal. The program builds a command as its struct (`ew_api::commands`) and
-reads a kept one back with `AnyCommand::parse::<C>()`. Aliases resolve to one command: the
+reads a kept one back with `AnyCommand::parse::<C>()`. A command's canonical form is what its struct writes: a member
+the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
+its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
+records them as written until it builds the struct. Aliases resolve to one command: the
 placement command `device.place` (`PlaceSymbol` with a `PlaceTarget`) registers `device.place_from_part` and
 `symbol.place` as `CommandMeta.aliases`, and the journal always records `device.place`. Entity references in parameters are UUIDs; front-ends that
 accept tags (`.ewcmd`, CLI, MCP) resolve them first through `find` (§3.5).
