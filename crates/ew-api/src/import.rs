@@ -642,7 +642,7 @@ impl std::error::Error for ApplyError {}
 ///
 /// [`ApplyError::NoLineage`] when neither names one; [`ApplyError::TooLarge`] (T3) for a run above the loader's line
 /// limit.
-pub fn apply_command(
+pub(crate) fn apply_command(
     batch: &ImportBatch,
     lineage: Option<&LineageInfo>,
     mode: ImportMode,
@@ -1043,7 +1043,7 @@ impl Session {
     /// # Errors
     ///
     /// [`ApplyError::Refused`] when the transaction breaks a structural invariant.
-    pub fn import_preview(
+    pub(crate) fn import_preview(
         &mut self,
         cmd: &ew_commands::commands::ApplyImport,
     ) -> Result<ew_commands::Preview, ApplyError> {

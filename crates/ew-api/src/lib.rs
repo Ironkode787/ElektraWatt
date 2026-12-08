@@ -100,6 +100,12 @@
 //! ```compile_fail
 //! let _ = ew_api::commands::ApplyExternal::default();
 //! ```
+//!
+//! Nor has `import.apply`, which the session builds from an import batch and submits from the origin `import`:
+//!
+//! ```compile_fail
+//! let _ = ew_api::import::apply_command;
+//! ```
 
 #![forbid(unsafe_code)]
 
