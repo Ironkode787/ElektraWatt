@@ -12,9 +12,9 @@
 use ew_api::AnyCommand;
 use serde_json::{Map, Value, json};
 
-use super::{Dialog, FormDialog, FormField, Outcome, ShellModel, string_param};
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
+use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, string_param};
 use crate::strings::{self, Key};
 
 /// The form's action.
@@ -248,7 +248,7 @@ impl ShellModel {
     /// typed as a name, which the project's face puts under People and dates; the list of parties, with addresses and
     /// personal data, waits under More (no raw JSON box stands where a person looks for the designer). Where a row
     /// stands is the plan's (`crate::properties::plan`), so its category is none of its own.
-    pub(super) fn people_in_rows(sheet: &mut PropertySheet) {
+    pub(in crate::shell) fn people_in_rows(sheet: &mut PropertySheet) {
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "project") {
             let Some(list) = section.rows.iter().find(|r| r.path == "parties").cloned() else {
                 continue;
@@ -300,7 +300,7 @@ impl ShellModel {
     }
 
     /// A name typed into a person's row: the party of that role named so, in one `fields.set` of the parties.
-    pub(super) fn commit_person(&mut self, key: &str, text: &str) -> Option<Outcome> {
+    pub(in crate::shell) fn commit_person(&mut self, key: &str, text: &str) -> Option<Outcome> {
         let role = key.strip_prefix(PEOPLE)?;
         let project = self.project.as_ref()?;
         let q = project.session.query();
@@ -362,7 +362,7 @@ impl ShellModel {
                     )))),
                     name: path.to_owned().into(),
                     label_key: key!("titleblock-own-field"),
-                    choices: &super::choices::NONE,
+                    choices: &crate::shell::choices::NONE,
                     options: Vec::new(),
                     value: text.unwrap_or_default(),
                 },
@@ -403,7 +403,7 @@ impl ShellModel {
                 label: None,
                 name: (*name).into(),
                 label_key: *label_key,
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options: Vec::new(),
                 value,
             })

@@ -80,7 +80,10 @@ mod delete;
 mod editing;
 mod find;
 mod interruption;
-mod page_copy;
+mod pages;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use pages::frame_edit;
+pub use pages::text_styles;
 mod terminals;
 // Joining an existing device from the window.
 mod join;
@@ -96,7 +99,6 @@ mod messages;
 mod move_page;
 mod navigation;
 mod navigators;
-mod structure;
 pub(crate) use navigators::undrawn_port;
 // The PLC and Fluid tabs' own entries: workspaces, guides, panels, pages and pickers of a discipline.
 mod command_tabs;
@@ -110,7 +112,6 @@ mod palette;
 mod parts;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod stock;
-pub mod text_styles;
 pub mod what_picker;
 pub use start::templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
@@ -119,11 +120,6 @@ mod properties;
 // The public paths of the areas' modules, kept for the crate's users.
 pub use properties::own_fields;
 mod table_file;
-mod title_block;
-// Edit frame: the frame and its title block changed on the page (doc 09 §3.9).
-pub mod frame_edit;
-// List columns… and Rows of your own… of the list on show (doc 09 §3.8).
-mod list_look;
 pub(crate) mod tools;
 // Where the outcome of an act of the window is said.
 mod said;
@@ -147,7 +143,6 @@ pub use outputs::print;
 pub use outputs::rework;
 // The user's keymap and the keymap editor.
 mod keymaps;
-mod revision;
 // The one-time tips, the glossary pane and the wire-colour view.
 mod glossary;
 mod tips;
@@ -167,8 +162,8 @@ pub use drawing::TextPopup;
 pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
+pub use pages::revision::RevisionStep;
 pub use parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
-pub use revision::RevisionStep;
 pub use row_ops::NavRename;
 pub use supply_potential::{SupplyPanel, SupplyRow};
 pub use tools::SnapIndicator;
@@ -907,7 +902,7 @@ pub struct ShellModel {
     person: bool,
     /// The revision dialogs' view state (the gate's lines of the open dialog) and the integrity items of the opened
     /// project they run the gate with.
-    revision: revision::RevisionState,
+    revision: pages::revision::RevisionState,
     /// The glossary pane's search text and row cursor.
     glossary: glossary::GlossaryState,
     /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
@@ -1415,7 +1410,7 @@ impl ShellModel {
             symbol_clipboard: symbol_editor::Clipboard::default(),
             dispatch_log: None,
             person: mode == Mode::Gui,
-            revision: revision::RevisionState::default(),
+            revision: pages::revision::RevisionState::default(),
             glossary: glossary::GlossaryState::default(),
             potential_at: None,
             supply_panel: None,

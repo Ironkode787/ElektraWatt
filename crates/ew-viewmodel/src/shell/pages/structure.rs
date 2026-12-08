@@ -12,12 +12,12 @@ use ew_api::AnyCommand;
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
-use super::bulk::{bool_text_param, uint_param};
-use super::creation::SIGNS;
-use super::forms::{FormDialog, FormField};
-use super::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::key;
 use crate::navigators::NavKind;
+use crate::shell::bulk::{bool_text_param, uint_param};
+use crate::shell::creation::SIGNS;
+use crate::shell::forms::{FormDialog, FormField};
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
 
 const MERGE_ACTION: &str = "structure.merge";
@@ -25,12 +25,12 @@ const DELETE_ACTION: &str = "structure.delete";
 const MOVE_LAYOUT_ACTION: &str = "structure.move_layout";
 
 /// Aspect sign for an aspect word (`function` -> `"="`, `location` -> `"+"`, etc.).
-pub(super) fn aspect_sign(aspect: &str) -> &'static str {
+pub(in crate::shell) fn aspect_sign(aspect: &str) -> &'static str {
     SIGNS.iter().find(|(_, a)| *a == aspect).map_or("", |(s, _)| *s)
 }
 
 /// Canonical aspect word for a serialized `StructureNode.aspect` (`Open<Aspect>`).
-pub(super) fn aspect_word(aspect: &impl serde::Serialize) -> String {
+pub(in crate::shell) fn aspect_word(aspect: &impl serde::Serialize) -> String {
     serde_json::to_value(aspect)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
@@ -38,7 +38,7 @@ pub(super) fn aspect_word(aspect: &impl serde::Serialize) -> String {
 }
 
 /// Extracts the node UUID string from a `StructureAssignment` JSON value for `aspect`, ignoring `"none"`.
-pub(super) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
+pub(in crate::shell) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
     serde_json::to_value(assign)
         .ok()?
         .get(aspect)?
@@ -61,7 +61,7 @@ fn assignment_has_node(assign: &impl serde::Serialize, target_id: &str) -> bool 
 /// full designation and description, so duplicate leaf codes under different parents stay distinguishable. With
 /// `use_designation_as_value` a node whose code no other node of the aspect has takes its sign and code (`=P01`) as the
 /// value, else its ID.
-pub(super) fn structure_node_options(
+pub(in crate::shell) fn structure_node_options(
     session: &ew_api::Session,
     aspect: &str,
     exclude: &BTreeSet<Uuid>,
@@ -135,7 +135,7 @@ impl ShellModel {
 
     /// `structure.show {on?}`: shows or hides the Project Structure navigator (`NavKind::Structure`).
     pub(crate) fn act_structure_show(&mut self, p: &Map<String, Value>) -> Outcome {
-        let on = or_return!(super::jobs::bool_param(p, "on", true));
+        let on = or_return!(crate::shell::jobs::bool_param(p, "on", true));
         let mut q = Map::new();
         q.insert("kind".into(), Value::from(NavKind::Structure.word()));
         q.insert("on".into(), Value::from(on));
@@ -148,7 +148,11 @@ impl ShellModel {
 
     /// `structure.more_aspects {on?}`: toggles whether secondary empty structure aspects appear in Structure.
     pub(crate) fn act_structure_more_aspects(&mut self, p: &Map<String, Value>) -> Outcome {
-        let on = or_return!(super::jobs::bool_param(p, "on", !self.structure_show_all_aspects));
+        let on = or_return!(crate::shell::jobs::bool_param(
+            p,
+            "on",
+            !self.structure_show_all_aspects
+        ));
         self.structure_show_all_aspects = on;
         if let Some(nav) = self.navs.get_mut(&NavKind::Structure) {
             nav.table = None;
@@ -210,7 +214,7 @@ impl ShellModel {
         let aspect = match string_param(p, "aspect") {
             Err(e) => return e,
             Ok(None) => return failed(key!("error-missing-param"), &["aspect"]),
-            Ok(Some(a)) if super::choices::STRUCTURE_KINDS.contains(&a) => a,
+            Ok(Some(a)) if crate::shell::choices::STRUCTURE_KINDS.contains(&a) => a,
             Ok(Some(_)) => return failed(key!("error-bad-param"), &["aspect"]),
         };
         let mut raw_targets: Vec<String> = Vec::new();
@@ -367,7 +371,7 @@ impl ShellModel {
                         label: None,
                         name: "from".into(),
                         label_key: key!("field-structure-merge-from"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options: vec![(from_id.clone(), from_label)],
                         value: from_id,
                     },
@@ -375,7 +379,7 @@ impl ShellModel {
                         label: None,
                         name: "into".into(),
                         label_key: key!("field-structure-merge-into"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options: targets,
                         value: default_into,
                     },
@@ -547,7 +551,7 @@ impl ShellModel {
                             label: None,
                             name: "node".into(),
                             label_key: key!("field-structure-delete-node"),
-                            choices: &super::choices::NONE,
+                            choices: &crate::shell::choices::NONE,
                             options: vec![(node_id.clone(), impact)],
                             value: node_id,
                         },
@@ -555,7 +559,7 @@ impl ShellModel {
                             label: None,
                             name: "resolution".into(),
                             label_key: key!("field-structure-delete-resolution"),
-                            choices: &super::choices::NONE,
+                            choices: &crate::shell::choices::NONE,
                             options: res_options,
                             value: default_res.to_owned(),
                         },
@@ -563,7 +567,7 @@ impl ShellModel {
                             label: None,
                             name: "target".into(),
                             label_key: key!("field-structure-delete-target"),
-                            choices: &super::choices::NONE,
+                            choices: &crate::shell::choices::NONE,
                             options: target_opts,
                             value: default_target,
                         },
@@ -571,7 +575,7 @@ impl ShellModel {
                             label: None,
                             name: "delete_children".into(),
                             label_key: key!("field-structure-delete-children"),
-                            choices: &super::choices::BOOL,
+                            choices: &crate::shell::choices::BOOL,
                             options: Vec::new(),
                             value: "false".to_owned(),
                         },
@@ -670,7 +674,7 @@ impl ShellModel {
                         label: None,
                         name: "space".into(),
                         label_key: key!("field-structure-layout-space"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options: vec![(space_id.clone(), space_label)],
                         value: space_id,
                     },
@@ -678,7 +682,7 @@ impl ShellModel {
                         label: None,
                         name: "location".into(),
                         label_key: key!("field-structure-layout-location"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options: loc_options,
                         value: default_loc,
                     },

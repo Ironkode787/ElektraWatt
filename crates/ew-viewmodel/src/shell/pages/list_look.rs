@@ -26,12 +26,12 @@ use ew_api::AnyCommand;
 use ew_api::output::{CsvOptions, ListFormat, ListLook, Preset, RowExport, RowsOutput, list_output};
 use serde_json::{Map, Value, json};
 
-use super::jobs::{absolute_target, bool_param, inside};
-use super::{
+use crate::key;
+use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::{
     Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
     string_param,
 };
-use crate::key;
 use crate::strings::{self, Key};
 
 /// List columns…'s action.
@@ -88,7 +88,7 @@ fn text_field(name: &'static str, label_key: Key<'static>, value: String) -> For
         label: None,
         name: name.into(),
         label_key,
-        choices: &super::choices::NONE,
+        choices: &crate::shell::choices::NONE,
         options: Vec::new(),
         value,
     }
@@ -591,7 +591,7 @@ impl ShellModel {
     /// or each named where they differ; a
     /// choice of the project's forms sets it on every list at once ([`ShellModel::commit_lists_frame`]). A generated
     /// page's read-only Form row points here.
-    pub(super) fn lists_frame_in_row(
+    pub(in crate::shell) fn lists_frame_in_row(
         &self,
         sheet: &mut crate::properties::PropertySheet,
         forms: &[(ew_api::output::Uuid, String)],
@@ -696,7 +696,7 @@ impl ShellModel {
 
     /// Frame of the lists chosen: the form `value` (its ID) on every list's report block in one `fields.set`, and a
     /// toast that says so; `None` for another row.
-    pub(super) fn commit_lists_frame(&mut self, key: &str, value: &Value) -> Option<Outcome> {
+    pub(in crate::shell) fn commit_lists_frame(&mut self, key: &str, value: &Value) -> Option<Outcome> {
         if key != LISTS_FRAME_ROW {
             return None;
         }
@@ -723,7 +723,7 @@ impl ShellModel {
                         .frame_forms()
                         .iter()
                         .find(|(id, _)| Some(id.to_string().as_str()) == value.as_str())
-                        .map(|(_, n)| super::text_words(n))
+                        .map(|(_, n)| crate::shell::text_words(n))
                 })
                 .unwrap_or_default();
             self.notify(strings::format(key!("toast-lists-frame"), &[&name]), true);

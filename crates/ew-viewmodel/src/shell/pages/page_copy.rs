@@ -9,14 +9,14 @@
 
 use serde_json::{Map, Value};
 
-use super::forms::{FormDialog, FormField, FormTable};
-use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::properties::{Card, CardOrigin};
+use crate::shell::forms::{FormDialog, FormField, FormTable};
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 
 /// The action of Copy pages… (its form dispatches it).
-pub(super) const ACTION: &str = "pages.copy";
+pub(in crate::shell) const ACTION: &str = "pages.copy";
 
 /// The `rename` parameter: an object of old and new texts (`{"6": "7"}`, a script), or the form table's rows
 /// (`[{"name": old, "values": {<the column's words>: new}}]`); rows without an old text are skipped.
@@ -85,7 +85,7 @@ impl ShellModel {
 
     /// The node a `node` parameter names: its ID (or alias), or its designation with its aspect's sign (`+CAB`).
     fn copy_node(&self, text: &str) -> Result<String, Outcome> {
-        let Some((_, aspect)) = super::creation::SIGNS
+        let Some((_, aspect)) = crate::shell::creation::SIGNS
             .iter()
             .find(|(sign, _)| text.starts_with(sign))
         else {
@@ -116,7 +116,7 @@ impl ShellModel {
     fn pages_copy(&mut self, p: &Map<String, Value>) -> Outcome {
         let pages = or_return!(self.macro_pages(p, false));
         // The refusals name the form's fields, which a script's parameters are named after, never the parameters.
-        let offset = match super::bulk::uint_param(p, "offset") {
+        let offset = match crate::shell::bulk::uint_param(p, "offset") {
             Ok(offset) => offset,
             Err(_) => {
                 let typed = match p.get("offset") {
@@ -149,7 +149,7 @@ impl ShellModel {
                 label: None,
                 name: name.into(),
                 label_key,
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options: Vec::new(),
                 value,
             };
@@ -178,7 +178,7 @@ impl ShellModel {
                         String::new(),
                     )],
                     // One empty row to fill, its hint in the field (an old text prefilled read as a label).
-                    rows: vec![super::forms::FormRow {
+                    rows: vec![crate::shell::forms::FormRow {
                         key: String::new(),
                         cells: vec![String::new()],
                     }],
@@ -221,7 +221,7 @@ impl ShellModel {
         };
         let plan = match project.session.copy_pages(&spec) {
             Ok(plan) => plan,
-            Err(e) => return copy_refused(super::tools::command_failed(&e, &Value::Null)),
+            Err(e) => return copy_refused(crate::shell::tools::command_failed(&e, &Value::Null)),
         };
         let mut rows = Vec::new();
         // Where copies keep a node their new section does not give, the node named by its aspect's own word.
@@ -309,7 +309,7 @@ impl ShellModel {
 
     /// The toast of a copy of pages' Apply, read from its card before the commit: the new pages' folios, and what the
     /// copies of bus devices still need (a bus line, an address); `None` for another card.
-    pub(super) fn page_copy_toast(&self, card: &Card) -> Option<String> {
+    pub(in crate::shell) fn page_copy_toast(&self, card: &Card) -> Option<String> {
         let CardOrigin::PageCopy { bus, .. } = &card.origin else {
             return None;
         };

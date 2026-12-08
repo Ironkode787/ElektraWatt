@@ -720,7 +720,7 @@ impl ShellModel {
                                     let sn = query.as_ref()?.structure_nodes().get(id)?;
                                     Some(DragSource::StructureNode {
                                         id: r.to_string(),
-                                        aspect: super::structure::aspect_word(&sn.aspect),
+                                        aspect: super::pages::structure::aspect_word(&sn.aspect),
                                     })
                                 })
                                 .flatten()

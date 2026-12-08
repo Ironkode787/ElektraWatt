@@ -27,10 +27,10 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
-use super::forms::{FormDialog, FormField};
-use super::tools::command_failed;
-use super::{Dialog, Outcome, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::forms::{FormDialog, FormField};
+use crate::shell::tools::command_failed;
+use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -50,7 +50,7 @@ const COMPLETE: &str = "complete";
 const DISCARD: &str = "discard";
 
 /// The party roles a role field offers (FR-PRJ-003), the checker's first.
-pub(super) const ROLES: &[&str] = &[
+pub(in crate::shell) const ROLES: &[&str] = &[
     "checker",
     "engineer",
     "author",
@@ -181,7 +181,7 @@ fn role_words(role: &PartyRole) -> String {
 fn field(
     name: &'static str,
     label_key: Key<'static>,
-    choices: &'static super::choices::ClosedChoices,
+    choices: &'static crate::shell::choices::ClosedChoices,
     value: String,
 ) -> FormField {
     FormField {
@@ -362,7 +362,7 @@ impl ShellModel {
 
     /// The label of the released revision while the project has no open one: the release the next change leaves as it
     /// is; `None` otherwise.
-    pub(super) fn released_label(&self) -> Option<String> {
+    pub(in crate::shell) fn released_label(&self) -> Option<String> {
         // An open revision first, cheaply: every dispatch asks, and the standing of an open one counts changed pages.
         if self.open_revision_label().is_some() {
             return None;
@@ -375,7 +375,7 @@ impl ShellModel {
 
     /// The toast of the change that opened revision `open` after the release `last`: "This change opens revision
     /// V2.0: V1.0 stays as released", with Revisions.
-    pub(super) fn notify_revision_opened(&mut self, open: &str, last: &str) {
+    pub(in crate::shell) fn notify_revision_opened(&mut self, open: &str, last: &str) {
         let text = strings::format(key!("toast-revision-opened"), &[open, last]);
         let offer = self.session_validity().map(|v| {
             crate::notifications::Offer::steps(
@@ -396,7 +396,7 @@ impl ShellModel {
         const KIND: &str = "revision_overview";
         match self.list_folio(&[KIND]) {
             Some(folio) => self.open_list(&folio),
-            None if self.mode == super::Mode::Gui => {
+            None if self.mode == crate::shell::Mode::Gui => {
                 self.act_report_block_new(&Map::from_iter([("kind".to_owned(), Value::from(KIND))]))
             }
             None => Outcome::refused(key!("reason-no-revision-overview")),
@@ -486,7 +486,7 @@ impl ShellModel {
     /// After a project opened: keeps its integrity findings for the gate, shows the release's
     /// housekeeping warnings of opening, and offers an incomplete release of the open revision when there
     /// is one and no other dialog is open.
-    pub(super) fn revision_opened(&mut self, integrity: Vec<IntegrityItem>) {
+    pub(in crate::shell) fn revision_opened(&mut self, integrity: Vec<IntegrityItem>) {
         self.revision = RevisionState {
             integrity,
             ..RevisionState::default()
@@ -509,7 +509,7 @@ impl ShellModel {
     /// Drains `Session::take_release_troubles` and shows each warning once as a Messages
     /// entry (severity Warning, rule column "Release", the file name only), with one toast that points to Messages. An
     /// empty drain shows nothing.
-    pub(super) fn drain_release_troubles(&mut self) {
+    pub(in crate::shell) fn drain_release_troubles(&mut self) {
         let Some(project) = &self.project else {
             return;
         };
@@ -554,7 +554,7 @@ impl ShellModel {
         if !self.is_writable() {
             return Some(Outcome::refused(key!("reason-read-only")));
         }
-        match super::jobs::bool_param(p, "cancel", false) {
+        match crate::shell::jobs::bool_param(p, "cancel", false) {
             Err(e) => return Some(e),
             Ok(true) => {
                 if self.in_form_of(action) {
@@ -566,7 +566,7 @@ impl ShellModel {
         }
         // Save and go on: the project saved, the dialog opens again on it. A save that asks first (the upgrade of an
         // older format) leaves its question in front: answered, the project is saved, and the step is taken again.
-        match super::jobs::bool_param(p, "save", false) {
+        match crate::shell::jobs::bool_param(p, "save", false) {
             Err(e) => return Some(e),
             Ok(true) => {
                 let saved = self.save_project();
@@ -694,7 +694,7 @@ impl ShellModel {
         self.record.saved_steps = self.record.steps.clone();
         if let Some(p) = &self.project {
             let rev = p.session.world().rev.0;
-            self.markers.push(super::HistoryMarker {
+            self.markers.push(crate::shell::HistoryMarker {
                 rev,
                 text: strings::text(key!("marker-saved")).to_owned(),
             });
@@ -722,7 +722,7 @@ impl ShellModel {
         if let Err(e) = self.fill_form(p, &["role", "typed"]) {
             return e;
         }
-        let confirm = or_return!(super::jobs::bool_param(p, "confirm", false));
+        let confirm = or_return!(crate::shell::jobs::bool_param(p, "confirm", false));
         if !confirm {
             return Outcome::Done;
         }
@@ -834,13 +834,13 @@ impl ShellModel {
                 field(
                     "role",
                     key!("form-revision-checker"),
-                    &super::choices::ROLES,
+                    &crate::shell::choices::ROLES,
                     "checker".to_owned(),
                 ),
                 field(
                     "typed",
                     key!("form-revision-typed"),
-                    &super::choices::NONE,
+                    &crate::shell::choices::NONE,
                     String::new(),
                 ),
             ]
@@ -887,7 +887,7 @@ impl ShellModel {
         if let Err(e) = self.fill_form(p, &["typed", "git"]) {
             return e;
         }
-        let confirm = or_return!(super::jobs::bool_param(p, "confirm", false));
+        let confirm = or_return!(crate::shell::jobs::bool_param(p, "confirm", false));
         if !confirm {
             return Outcome::Done;
         }
@@ -987,14 +987,14 @@ impl ShellModel {
                 fields.push(field(
                     "typed",
                     key!("form-revision-typed"),
-                    &super::choices::NONE,
+                    &crate::shell::choices::NONE,
                     String::new(),
                 ));
                 if plan.git.is_some() {
                     fields.push(field(
                         "git",
                         key!("form-revision-git"),
-                        &super::choices::BOOL,
+                        &crate::shell::choices::BOOL,
                         "false".to_owned(),
                     ));
                 }
@@ -1097,7 +1097,7 @@ impl ShellModel {
             Ok(Some(_)) => return failed(key!("error-bad-param"), &["how"]),
             Ok(None) => None,
         };
-        let confirm = or_return!(super::jobs::bool_param(p, "confirm", false));
+        let confirm = or_return!(crate::shell::jobs::bool_param(p, "confirm", false));
         let Some(how) = how else {
             if confirm {
                 return failed(key!("error-missing-param"), &["how"]);
@@ -1269,7 +1269,7 @@ impl ShellModel {
                 fields.push(field(
                     "git",
                     key!("form-revision-git"),
-                    &super::choices::BOOL,
+                    &crate::shell::choices::BOOL,
                     "false".to_owned(),
                 ));
             }
@@ -1315,13 +1315,13 @@ impl ShellModel {
                     field(
                         "revision",
                         key!("form-revision-revision"),
-                        &super::choices::NONE,
+                        &crate::shell::choices::NONE,
                         last,
                     ),
                     field(
                         "reason",
                         key!("form-revision-reason"),
-                        &super::choices::NONE,
+                        &crate::shell::choices::NONE,
                         String::new(),
                     ),
                 ],
@@ -1330,7 +1330,7 @@ impl ShellModel {
         if let Err(e) = self.fill_form(p, &["revision", "reason"]) {
             return e;
         }
-        let confirm = or_return!(super::jobs::bool_param(p, "confirm", false));
+        let confirm = or_return!(crate::shell::jobs::bool_param(p, "confirm", false));
         if !confirm {
             return Outcome::Done;
         }
@@ -1401,7 +1401,7 @@ impl ShellModel {
                 vec![field(
                     "role",
                     key!("form-revision-author"),
-                    &super::choices::ROLES,
+                    &crate::shell::choices::ROLES,
                     current,
                 )],
             );
@@ -1409,7 +1409,7 @@ impl ShellModel {
         if let Err(e) = self.fill_form(p, &["role"]) {
             return e;
         }
-        let confirm = or_return!(super::jobs::bool_param(p, "confirm", false));
+        let confirm = or_return!(crate::shell::jobs::bool_param(p, "confirm", false));
         if !confirm {
             return Outcome::Done;
         }

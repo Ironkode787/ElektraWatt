@@ -85,7 +85,7 @@ closed_choices! {
     /// Save as macro's kinds.
     MACRO_KINDS = &super::macros::MACRO_KINDS;
     /// The revision forms' roles.
-    ROLES = super::revision::ROLES;
+    ROLES = super::pages::revision::ROLES;
     /// A fluid line's kinds (T25; not a form field).
     LINE_KINDS = crate::strings::LINE_KINDS;
     /// Supply's systems: what comes in from the mains.

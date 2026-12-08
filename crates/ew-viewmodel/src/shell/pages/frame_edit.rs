@@ -15,11 +15,11 @@ use ew_api::output::{FrameFacts, Id};
 use ew_api::symbols::schema::Counting;
 use serde_json::{Map, Value, json};
 
-use super::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::key;
 use crate::properties::{
     Category, EditRoute, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction, RowValue,
 };
+use crate::shell::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
 
@@ -145,7 +145,7 @@ impl ShellModel {
     }
 
     /// Chooses `choice` on the frame (the tool's click, or `frame.choose` of a script): Properties shows it.
-    pub(super) fn frame_choose(&mut self, choice: FrameChoice) -> Outcome {
+    pub(in crate::shell) fn frame_choose(&mut self, choice: FrameChoice) -> Outcome {
         let facts = self.frame_facts();
         let overlay = self
             .with_tool(|t, _| {
@@ -454,7 +454,7 @@ impl ShellModel {
 
     /// The released drag of the Edit frame tool: the title block's line `line` at its new place `to` (sheet nm); every
     /// cell on either side of it grows or shrinks with it.
-    pub(super) fn frame_line_moved(&mut self, line: usize, to: i64) -> Outcome {
+    pub(in crate::shell) fn frame_line_moved(&mut self, line: usize, to: i64) -> Outcome {
         let Some(facts) = self.frame_facts() else {
             return Outcome::refused(key!("reason-frame-none"));
         };
@@ -534,7 +534,7 @@ impl ShellModel {
     }
 
     /// The Properties sheet of what is chosen on the frame: a chosen cell's rows, else the frame's.
-    pub(super) fn frame_sheet(&self, choice: &FrameChoice) -> Option<PropertySheet> {
+    pub(in crate::shell) fn frame_sheet(&self, choice: &FrameChoice) -> Option<PropertySheet> {
         let facts = self.frame_facts()?;
         let read_only = self.read_only_reason().map(str::to_owned);
         let row = |key: &str,
@@ -819,7 +819,11 @@ impl ShellModel {
 
     /// The choices of a frame row, filtered by `filter`: Shows', the project's text styles by their names, the three
     /// alignments.
-    pub(super) fn frame_row_choices(&self, row: &str, filter: &str) -> Option<Vec<(String, Value)>> {
+    pub(in crate::shell) fn frame_row_choices(
+        &self,
+        row: &str,
+        filter: &str,
+    ) -> Option<Vec<(String, Value)>> {
         let f = filter.to_lowercase();
         let items: Vec<(String, Value)> = match row {
             SHOWS_ROW => self.shows_choices(),
@@ -859,7 +863,12 @@ impl ShellModel {
 
     /// The value a text typed into the frame row `row` names: the Text row's text itself; for a row of choices, the
     /// choice `choice` of its list, else the one whose words or value the text is. `None` for another row or no match.
-    pub(super) fn frame_typed_value(&self, row: &str, text: &str, choice: Option<usize>) -> Option<Value> {
+    pub(in crate::shell) fn frame_typed_value(
+        &self,
+        row: &str,
+        text: &str,
+        choice: Option<usize>,
+    ) -> Option<Value> {
         let typed_rows = [
             TEXT_ROW,
             "frame/columns.count",
@@ -885,7 +894,7 @@ impl ShellModel {
     /// A frame row's value written (`row` its key): the chosen cells' text, value, style or alignment, in one
     /// `form.edit`; Shows' New field of your own… opens its form and A picture… the file dialog. `None` for another
     /// row.
-    pub(super) fn commit_frame_row(&mut self, row: &str, value: &Value) -> Option<Outcome> {
+    pub(in crate::shell) fn commit_frame_row(&mut self, row: &str, value: &Value) -> Option<Outcome> {
         if !row.starts_with(&format!("{FRAME_KIND}/")) {
             return None;
         }
@@ -944,7 +953,12 @@ impl ShellModel {
 
     /// New field of your own… from a cell's Shows: the field made and the cell given it in one `form.edit`
     /// (`field`), the cell's text becoming the name and a colon where it had none. `None` while no cell asked.
-    pub(super) fn frame_field_from_cell(&mut self, name: &str, scope: &str, value: &str) -> Option<Outcome> {
+    pub(in crate::shell) fn frame_field_from_cell(
+        &mut self,
+        name: &str,
+        scope: &str,
+        value: &str,
+    ) -> Option<Outcome> {
         let cell = self.frame_field_cell.take()?;
         let mut field = json!({"cell": cell, "label": name, "scope": scope});
         if !value.is_empty() {
@@ -1003,7 +1017,7 @@ impl ShellModel {
 
     /// The double click (or Enter) on a chosen cell: opens the structured cell editor on its Field and Caption
     /// (doc 09 §3.9).
-    pub(super) fn frame_type(&mut self) -> Outcome {
+    pub(in crate::shell) fn frame_type(&mut self) -> Outcome {
         let (caption, shows) = self
             .frame_facts()
             .and_then(|f| {
@@ -1036,7 +1050,7 @@ impl ShellModel {
 
     /// Apply in the structured title-block cell editor: commits the cell's caption (`label`) and Field (`value`)
     /// together in one `form.edit` step (doc 09 §3.9).
-    pub(super) fn frame_text(&mut self, text: &str, shows: Option<&str>) -> Outcome {
+    pub(in crate::shell) fn frame_text(&mut self, text: &str, shows: Option<&str>) -> Outcome {
         let Some(cells) = self.chosen_cells() else {
             return Outcome::refused(key!("reason-frame-none"));
         };
@@ -1361,7 +1375,7 @@ impl ShellModel {
         grid.forks = forks.iter().map(|u| Id::from_uuid(*u)).collect();
         let command = match AnyCommand::of(&grid) {
             Ok(command) => command,
-            Err(e) => return Some(super::tools::command_failed(&e, &Value::Null)),
+            Err(e) => return Some(crate::shell::tools::command_failed(&e, &Value::Null)),
         };
         self.props.edit = None;
         self.props.choices = None;
@@ -1376,7 +1390,7 @@ impl ShellModel {
     /// Title block ▸ Its own (`own`): a copy of the block for this frame alone (`form.make_own`, the frame forked first
     /// when it is not the project's own); Shared with the other frames: the frame names the block the frame defaults
     /// share again (`form.edit`), the copy staying unused until purged.
-    pub(super) fn frame_block_own(&mut self, own: bool) -> Outcome {
+    pub(in crate::shell) fn frame_block_own(&mut self, own: bool) -> Outcome {
         let Some(facts) = self.frame_facts() else {
             return Outcome::refused(key!("reason-frame-none"));
         };
@@ -1450,7 +1464,7 @@ impl ShellModel {
                     return Outcome::refused(key!("reason-frame-no-templates"));
                 }
                 let value = options[0].0.clone();
-                return self.open_dialog(super::Dialog::Form(super::FormDialog {
+                return self.open_dialog(crate::shell::Dialog::Form(crate::shell::FormDialog {
                     action: FRAME_ADOPT,
                     title_key: key!("action-frame-adopt"),
                     ok_key: key!("dialog-preview"),
@@ -1458,7 +1472,7 @@ impl ShellModel {
                         label: None,
                         name: "template".into(),
                         label_key: key!("frame-template"),
-                        choices: &super::choices::NONE,
+                        choices: &crate::shell::choices::NONE,
                         options,
                         value,
                     }],

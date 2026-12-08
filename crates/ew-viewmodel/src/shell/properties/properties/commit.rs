@@ -143,7 +143,7 @@ impl ShellModel {
         }
         let project = or_return!(crate::shell::gated(&self.project));
         // Frame of the lists reads a form as a list's Form row does, and refuses as it does.
-        let (kind, path) = if row.key == crate::shell::list_look::LISTS_FRAME_ROW {
+        let (kind, path) = if row.key == crate::shell::pages::list_look::LISTS_FRAME_ROW {
             ("report_block", "form")
         } else {
             (section.kind.as_str(), row.path.as_str())

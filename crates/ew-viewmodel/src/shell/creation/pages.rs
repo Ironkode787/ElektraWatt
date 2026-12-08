@@ -372,8 +372,10 @@ impl ShellModel {
                 (
                     id.as_uuid().to_string(),
                     s.folio_range,
-                    crate::shell::structure::slot_node_uuid(&s.structure, "function").unwrap_or_default(),
-                    crate::shell::structure::slot_node_uuid(&s.structure, "location").unwrap_or_default(),
+                    crate::shell::pages::structure::slot_node_uuid(&s.structure, "function")
+                        .unwrap_or_default(),
+                    crate::shell::pages::structure::slot_node_uuid(&s.structure, "location")
+                        .unwrap_or_default(),
                 )
             })
         });
@@ -493,7 +495,7 @@ impl ShellModel {
                         .ok()
                         .and_then(|tid| q.structure_nodes().get(tid))
                 })
-                .is_some_and(|sn| crate::shell::structure::aspect_word(&sn.aspect) == kind)
+                .is_some_and(|sn| crate::shell::pages::structure::aspect_word(&sn.aspect) == kind)
         };
         let pick = nav
             .marked()
@@ -513,7 +515,7 @@ impl ShellModel {
             .map(|sn| {
                 format!(
                     "{}{}",
-                    crate::shell::structure::aspect_sign(kind),
+                    crate::shell::pages::structure::aspect_sign(kind),
                     sn.code.as_str()
                 )
             })
@@ -640,9 +642,9 @@ impl ShellModel {
         let sec = target_sec.and_then(|id| q.sections().get(id));
 
         let build_opts = |aspect: &str| {
-            let sign = crate::shell::structure::aspect_sign(aspect);
+            let sign = crate::shell::pages::structure::aspect_sign(aspect);
             let inherited_label = sec
-                .and_then(|s| crate::shell::structure::slot_node_uuid(&s.structure, aspect))
+                .and_then(|s| crate::shell::pages::structure::slot_node_uuid(&s.structure, aspect))
                 .and_then(|nid_str| nid_str.parse().ok())
                 .and_then(|nid| q.structure_nodes().get(nid))
                 .map(|sn| format!("{sign}{}", sn.code.as_str()));
@@ -662,7 +664,7 @@ impl ShellModel {
                     strings::text(key!("choice-structure-none")).to_owned(),
                 ));
             }
-            opts.extend(crate::shell::structure::structure_node_options(
+            opts.extend(crate::shell::pages::structure::structure_node_options(
                 &project.session,
                 aspect,
                 &Default::default(),
@@ -694,7 +696,7 @@ impl ShellModel {
                 String::new(),
                 strings::text(key!("choice-structure-none")).to_owned(),
             )];
-            opts.extend(crate::shell::structure::structure_node_options(
+            opts.extend(crate::shell::pages::structure::structure_node_options(
                 &project.session,
                 aspect,
                 &Default::default(),
@@ -746,7 +748,7 @@ impl ShellModel {
             strings::text(key!("choice-structure-none")).to_owned(),
         )];
         if let Some(project) = &self.project {
-            parent_opts.extend(crate::shell::structure::structure_node_options(
+            parent_opts.extend(crate::shell::pages::structure::structure_node_options(
                 &project.session,
                 &kind,
                 &Default::default(),

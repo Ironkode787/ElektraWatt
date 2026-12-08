@@ -30,8 +30,8 @@ use ew_api::output::TypefaceState;
 use ew_units::Nm;
 use serde_json::{Map, Value};
 
-use super::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings::{self, Key};
 
 /// The heights a person picks from, in mm of a capital letter (ISO 3098's nominal sizes).

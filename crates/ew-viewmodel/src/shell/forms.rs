@@ -427,7 +427,7 @@ impl ShellModel {
                 super::supply_place::own_names_field(form);
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
-            if form.action == super::page_copy::ACTION
+            if form.action == super::pages::page_copy::ACTION
                 && !value.trim().is_empty()
                 && let Some(other) = match name {
                     "offset" => Some("after"),
