@@ -1208,3 +1208,6 @@ narrowed-panel-view = a panel page's view is changed with Set panel view
 narrowed-own-page = stays on its page; delete it and place it on the other page
 narrowed-released = released in { $p0 }; edits go to the open revision
 human-only-step = its own confirmed step
+narrowed-set-where-made = is set where it is made, not typed here
+clearance-none = none
+clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in front { $p4 } mm

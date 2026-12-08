@@ -406,6 +406,27 @@ pub(crate) fn parse_input(
         FieldType::List(_) if ty.is_part_uses() && !text.trim_start().starts_with('[') => {
             parse_part_uses(cx, text)
         }
+        // One of the bare words of a tagged value (`child`), typed in any case with spaces for its underscores; any
+        // other word is refused, never stored.
+        FieldType::Variant(forms) if is_word(text) && forms.iter().any(|f| f.payload.is_none()) => {
+            let typed = text.trim().to_lowercase().replace([' ', '-'], "_");
+            forms
+                .iter()
+                .filter(|f| f.payload.is_none())
+                .find(|f| f.name == typed)
+                .map(|f| ParsedInput {
+                    value: Value::String(f.name.clone()),
+                    notes: Vec::new(),
+                })
+                .ok_or_else(|| InputError::NotOneOf {
+                    typed: text.trim().to_owned(),
+                    options: forms
+                        .iter()
+                        .filter(|f| f.payload.is_none())
+                        .map(|f| f.name.clone())
+                        .collect(),
+                })
+        }
         FieldType::List(_)
         | FieldType::Group(_)
         | FieldType::Tuple(_)
@@ -488,6 +509,14 @@ fn parse_date(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputError> {
             format.example()
         ))),
     }
+}
+
+/// Whether `text` is a word or words (`child`, `p013`), not JSON (`{…}`, `[…]`, `"…"`) and not a ratio or a range.
+fn is_word(text: &str) -> bool {
+    let t = text.trim();
+    !t.is_empty()
+        && t.chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
 }
 
 /// One of the closed list's words, matched without regard to case.

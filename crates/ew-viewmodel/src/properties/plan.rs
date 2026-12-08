@@ -1326,6 +1326,26 @@ pub fn fact_line(sheet: &PropertySheet, face: &Face) -> Vec<FactPart> {
                     Some((_, r)) if matches!(r.ty.inner(), super::FieldType::Enum { .. }) => {
                         plain(strings::choice_text(&t))
                     }
+                    // A tagged value says its form, not its members (the bus line, not its cable and plugs).
+                    Some((s, r)) if matches!(r.ty.inner(), super::FieldType::Variant(_)) => match &r.value {
+                        super::RowValue::One {
+                            json: serde_json::Value::Object(m),
+                            ..
+                        } if m.len() == 1 => {
+                            let tag = m.keys().next().cloned().unwrap_or_default();
+                            let composite = matches!(
+                                r.ty.inner(),
+                                super::FieldType::Variant(forms) if forms.iter().any(|f| f.name == tag
+                                    && matches!(f.payload, Some(super::FieldType::Group(_))))
+                            );
+                            plain(if composite {
+                                strings::field_choice_text(&s.kind, &r.path, &tag)
+                            } else {
+                                t
+                            })
+                        }
+                        _ => plain(t),
+                    },
                     _ => plain(t),
                 }),
             Fact::Ends => match (row_text("connection/a"), row_text("connection/b")) {

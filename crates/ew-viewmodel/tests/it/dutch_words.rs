@@ -1667,8 +1667,8 @@ fn a_tagged_value_reads_in_the_window_s_language() {
     let bevel = bevel.expect("a junction with a bevel turned 90 degrees");
     done(&mut shell, "select.set", json!({"ids": [bevel]}));
     for (language, words) in [
-        ("en", "Bevel (Orientation Rotated 90° clockwise)"),
-        ("nl", "Schuin (Oriëntatie 90° rechtsom gedraaid)"),
+        ("en", "Bevel · orientation rotated 90° clockwise"),
+        ("nl", "Schuin · oriëntatie 90° rechtsom gedraaid"),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
         let sheet = shell.properties().sheet().expect("a sheet");

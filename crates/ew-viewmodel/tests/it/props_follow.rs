@@ -196,7 +196,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
         values(&s),
         (
             "Project".to_owned(),
-            ["Sample Designer", "DBU/WH 24 V", "page-based"].map(str::to_owned)
+            ["Sample Designer", "DBU/WH 24 V", "Page-based"].map(str::to_owned)
         )
     );
 
@@ -219,7 +219,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
             value_text(row)
         })
         .collect();
-    assert_eq!(texts, ["3 elementen", "page-based"]);
+    assert_eq!(texts, ["3 elementen", "Per pagina"]);
 
     s.shutdown();
 }

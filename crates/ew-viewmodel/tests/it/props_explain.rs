@@ -33,11 +33,12 @@ fn worded(section: &SheetSection, row: &PropRow) -> bool {
     let path = row.path_for_label();
     path.starts_with("derived.accessory.")
         || row_label(section, row) != strings::field_label(&section.kind, &path)
-        || strings::field_label_key(&section.kind, &path).is_some()
+        || strings::field_label_texts(&section.kind, &path).len() == 2
 }
 
-/// The rows of the sheet on show into `out`.
-fn rows_on_show(s: &ShellModel, out: &mut Rows) {
+/// The rows of the sheet on show into `out`; `explained` says whether each must have its explanation too (the rows of a
+/// panel page's own records have labels, not yet explanations).
+fn rows_on_show(s: &ShellModel, out: &mut Rows, explained: bool) {
     let Some(sheet) = s.properties().sheet() else {
         return;
     };
@@ -78,7 +79,9 @@ fn rows_on_show(s: &ShellModel, out: &mut Rows) {
             {
                 out.raw.insert(format!("{} {generic} = {text}", section.kind));
             }
-            out.all.insert((section.kind.clone(), generic, label));
+            if explained {
+                out.all.insert((section.kind.clone(), generic, label));
+            }
         }
     }
 }
@@ -94,7 +97,7 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
     done(&mut s, "props.show_advanced", json!({"on": true}));
     let mut rows = Rows::default();
     done(&mut s, "props.project", json!({}));
-    rows_on_show(&s, &mut rows);
+    rows_on_show(&s, &mut rows, true);
     let folios: Vec<(String, bool)> = s
         .page_rows()
         .iter()
@@ -103,7 +106,20 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
     for (folio, generated) in folios {
         done(&mut s, "page.goto", json!({ "folio": folio }));
         done(&mut s, "select.set", json!({"ids": []}));
-        rows_on_show(&s, &mut rows);
+        rows_on_show(&s, &mut rows, true);
+        // A panel page's own records (its surface, rails and ducts, placements, holes) have rows the program makes.
+        if let Some(panel) = s.panel_tables() {
+            let ids: Vec<_> = [panel.surface]
+                .into_iter()
+                .chain(panel.carriers.iter().map(|c| c.id))
+                .chain(panel.placements.iter().map(|p| p.id))
+                .chain(panel.features.iter().map(|f| f.id))
+                .collect();
+            for id in ids {
+                done(&mut s, "select.set", json!({"ids": [id.to_string()]}));
+                rows_on_show(&s, &mut rows, false);
+            }
+        }
         if generated {
             continue;
         }
@@ -120,7 +136,7 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
             .chain(tables.structure_boxes.iter().map(|b| b.id));
         for id in ids {
             done(&mut s, "select.set", json!({"ids": [id.to_string()]}));
-            rows_on_show(&s, &mut rows);
+            rows_on_show(&s, &mut rows, true);
         }
     }
     let missing: Vec<String> = rows

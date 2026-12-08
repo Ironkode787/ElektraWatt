@@ -519,8 +519,7 @@ const LABEL_WORDS: &[(&str, &str)] = &[
 /// grid's row labels, the collision dialog's field headings and the tools' texts that name a field: the
 /// field's own `field-<kind>-<path>` text (`.` and `_` as `-`, a list item as `-item`; a row whose humanised name would
 /// not read well, "Wire number", "Colour override"), else its last member's `field-word-<member>` text ("Number",
-/// "Nummer"), else the words of the choice or the column of that name (`choice-<member>`, `column-<member>`: one word
-/// under one key), else that member humanised (underscores to spaces, the word list applied, the first letter capitalised:
+/// "Nummer"), else that member humanised (underscores to spaces, the word list applied, the first letter capitalised:
 /// an open set's key, a part's technical data). A list item carries its position (`Connection point 2`).
 pub fn field_label(kind: &str, path: &str) -> String {
     // A strip's accessory row by the accessory kind's own word (one thing, one word); the end brackets' row counts the
@@ -591,8 +590,15 @@ fn label_path(path: &str) -> (String, Option<usize>) {
 }
 
 /// The key of the text that names the field of generic path `generic` of `kind` ([`field_label`]'s order): its own,
-/// a list item's singular, its member's word, a choice's or a column's of that name; `None` for none.
+/// a list item's singular, its member's word; `None` for none.
 fn label_key(kind: &str, generic: &str, item: bool) -> Option<String> {
+    label_keys(kind, generic, item)
+        .into_iter()
+        .find(|k| lookup(k).is_some())
+}
+
+/// The keys that may name the field of generic path `generic` of `kind`, in the order they are tried.
+fn label_keys(kind: &str, generic: &str, item: bool) -> Vec<String> {
     let own = format!(
         "field-{}-{}",
         kind.replace('_', "-"),
@@ -600,18 +606,23 @@ fn label_key(kind: &str, generic: &str, item: bool) -> Option<String> {
     );
     let member = last_member(generic).replace('_', "-");
     let word = format!("field-word-{member}");
-    // A list's item by its singular where the list has one ("Connection point 2"); one word is kept under one key: a
-    // member named as a choice or a column reads in that key's words.
-    [
-        Some(own),
-        item.then(|| format!("{word}-item")),
-        Some(word),
-        Some(format!("choice-{member}")),
-        Some(format!("column-{member}")),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|k| lookup(k).is_some())
+    // A list's item by its singular where the list has one ("Connection point 2"). A choice's or a column's word names a
+    // value or a column, not a field: it is never a field's label.
+    [Some(own), item.then(|| format!("{word}-item")), Some(word)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// The label of the field `path` of `kind` in each shipped language that has a text for it (`en-GB` first): a field
+/// named in one language only reads as the other's in the window.
+pub fn field_label_texts(kind: &str, path: &str) -> Vec<&'static str> {
+    let (generic, item) = label_path(path);
+    let keys = label_keys(kind, &generic, item.is_some());
+    shipped()
+        .into_iter()
+        .filter_map(|(_, l)| keys.iter().find_map(|k| l.texts.get(k.as_str()).copied()))
+        .collect()
 }
 
 /// The key of the text [`field_label`] names the field `path` of `kind` by; `None` where it makes the label from the
@@ -1430,10 +1441,14 @@ mod tests {
     #[test]
     fn no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value() {
         use ew_api::output::{EditRoute, FieldReadOnly, FieldType};
+        // A type holds JSON where any type inside it does: the walker gave up on a shape.
         fn json(ty: &FieldType) -> bool {
             match ty {
                 FieldType::Json => true,
-                FieldType::Optional(inner) | FieldType::List(inner) => json(inner),
+                FieldType::Optional(inner) | FieldType::List(inner) | FieldType::Map(inner) => json(inner),
+                FieldType::Tuple(types) | FieldType::Either(types) => types.iter().any(json),
+                FieldType::Group(nodes) => nodes.iter().any(|n| json(&n.ty)),
+                FieldType::Variant(forms) => forms.iter().filter_map(|f| f.payload.as_ref()).any(json),
                 _ => false,
             }
         }
@@ -1447,14 +1462,8 @@ mod tests {
                 if json(&s.ty) {
                     named.insert(format!("{field}: a JSON value"));
                 }
-                match field_label_key(kind, &s.path) {
-                    None => {
-                        named.insert(format!("{field}: no label text"));
-                    }
-                    Some(key) if !nl_nl().texts.contains_key(key.as_str()) => {
-                        named.insert(format!("{field}: no Dutch label text ({key})"));
-                    }
-                    Some(_) => {}
+                if field_label_texts(kind, &s.path).len() != 2 {
+                    named.insert(format!("{field}: no label text in both languages"));
                 }
                 let reason = match &s.route {
                     EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => Some(why),

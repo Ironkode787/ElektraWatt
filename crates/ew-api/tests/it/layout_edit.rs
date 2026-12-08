@@ -209,7 +209,7 @@ fn a_rails_rows_name_their_commands_and_read_the_free_length() {
                 None
             ),
             ("carrier/derived.end_y".to_owned(), format!("{y} mm"), None),
-            ("carrier/derived.pe_bond".to_owned(), "false".to_owned(), edit),
+            ("carrier/derived.pe_bond".to_owned(), "no".to_owned(), edit),
         ]
     );
     // The free length: what the placed devices leave of the rail, read only.
@@ -426,7 +426,7 @@ fn a_placements_locked_and_rotation_rows_commit_their_commands() {
         )
     );
     run(&mut s, &lock);
-    assert_eq!(text_of(&s, f1, "placement/derived.locked"), "true");
+    assert_eq!(text_of(&s, f1, "placement/derived.locked"), "yes");
     let turn = edit(&s, "placement", f1, "rotation", "Flipped").unwrap();
     assert_eq!(turn.name, "layout.move");
     run(&mut s, &turn);
@@ -463,7 +463,7 @@ fn the_space_enclosure_and_surface_rows_commit_ft840s_commands() {
     let bond = edit(&s, "mounting_surface", surface, "pe_bond", "true").unwrap();
     assert_eq!(bond.name, "layout.surface.edit");
     run(&mut s, &bond);
-    assert_eq!(text_of(&s, surface, "mounting_surface/derived.pe_bond"), "true");
+    assert_eq!(text_of(&s, surface, "mounting_surface/derived.pe_bond"), "yes");
 }
 
 #[test]

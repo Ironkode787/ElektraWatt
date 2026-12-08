@@ -67,7 +67,8 @@ fn choice_row(kind: &str, name: &str, text: String, options: Vec<String>, comman
 }
 
 fn bool_row(kind: &str, name: &str, on: bool, command: &str) -> PropRow {
-    let text = if on { "true" } else { "false" }.to_owned();
+    // The grid's yes and no, which a window words in its language.
+    let text = if on { "yes" } else { "no" }.to_owned();
     row(
         kind,
         name,
@@ -542,12 +543,12 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             .as_ref()
             .and_then(|r| q.table::<LibCopy<Part>>().get(r.copy))
             .and_then(|c| c.item.mech.as_ref().and_then(|m| m.clearance.clone()));
-        let text = match clearance {
+        let words = match clearance {
             Some(c)
                 if c.left.0 != 0 || c.right.0 != 0 || c.top.0 != 0 || c.bottom.0 != 0 || c.front.0 != 0 =>
             {
-                format!(
-                    "left {}, right {}, top {}, bottom {}, in front {} mm",
+                text!(
+                    "clearance-sides",
                     mm_text(q, i128::from(c.left.0)),
                     mm_text(q, i128::from(c.right.0)),
                     mm_text(q, i128::from(c.top.0)),
@@ -555,14 +556,13 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                     mm_text(q, i128::from(c.front.0))
                 )
             }
-            _ => "none".to_owned(),
+            _ => text!("clearance-none"),
         };
-        rows.push(text_row(
+        rows.push(phrase_row(
             k,
             "clearance",
-            text,
+            vec![words],
             derived_of(text!("via-part")),
-            None,
         ));
         // On the plate: what it takes out of it, and the room to the closed door where the enclosure part gives it.
         if face.is_none() {

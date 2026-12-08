@@ -419,10 +419,14 @@ One path, from the place a thing is found to the words on a screen or a page.
    A key is named through the macro of the crate that owns it, so a search finds the owner. A closed set names
    each of its keys literally in one method; no key is built from a name at run time.
 6. **One word, one key.** A thing of the domain (a field, a choice, a column, a record kind) has one key, whichever
-   surface shows it. A count and an optional clause are selectors over a numeric argument, not a second key.
+   surface shows it. A count and an optional clause are selectors over a numeric argument, not a second key. A
+   field's label is a key of its own (`field-word-<member>` or `field-<kind>-<path>`): the word of a choice or a
+   column names a value or a column, never a field.
 7. **What the text files never hold:** what a person typed in several languages (`MlText`, project content), and
    values (a tag, a number, an address: printed by `ew_derive::text`). A text is never built from an identifier,
-   a raw key or a path.
+   a raw key or a path. A text the program itself stores in the project in several languages (a default title, a
+   scheme's name) is made from a key of the window's files by the one helper `strings::shipped_render_map`, in every
+   shipped language; no source of the window writes a language tag out (`cargo xtask rules`, `ui-strings`).
 
 A text edit rebuilds from the crate that owns the file upward: a word of the window does not rebuild the
 commands or the session. Who decides where a text is shown is §9.1.

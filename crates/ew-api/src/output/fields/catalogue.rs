@@ -117,6 +117,18 @@ fn is_tagged_enum(root: &Value, node: &Value, depth: usize) -> bool {
     branches_of(root, node, depth).is_some_and(|b| tagged_variants(root, b, depth, false).is_some())
 }
 
+/// Whether `node` holds nothing but what a person reads (a description, a title, a default).
+fn says_nothing(node: &Value) -> bool {
+    node.as_object().is_some_and(|m| {
+        m.keys().all(|k| {
+            matches!(
+                k.as_str(),
+                "description" | "title" | "default" | "examples" | "$comment"
+            )
+        })
+    })
+}
+
 /// The schema type of `node`.
 fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
     if depth > MAX_DEPTH {
@@ -259,16 +271,18 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             },
             _ => FieldType::Json,
         },
-        // A schema that says nothing of the value (`true`, `{}`, a description alone): any JSON value.
-        None if node.as_bool() == Some(true)
-            || node.as_object().is_some_and(|m| {
-                !["type", "$ref", "anyOf", "oneOf", "allOf", "const", "enum"]
-                    .iter()
-                    .any(|k| m.contains_key(*k))
-            }) =>
-        {
-            FieldType::Any
-        }
+        // A word the schema names alone (`{"const": "deleted"}`) is a closed list of that one word.
+        None if node.get("const").is_some_and(Value::is_string) => FieldType::Enum {
+            options: node
+                .get("const")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .into_iter()
+                .collect(),
+        },
+        // A schema that says nothing of the value (`true`, `{}`, a description or a title alone): any JSON value. A
+        // node that says something the walker does not read (`properties`, `items`, `not`) is a shape it does not know.
+        None if node.as_bool() == Some(true) || says_nothing(node) => FieldType::Any,
         _ => FieldType::Json,
     }
 }
@@ -673,11 +687,27 @@ fn spec(
     exposure: &dyn Fn(&str) -> Option<Exposure>,
 ) -> FieldSpec {
     let flat = settable_form(path);
+    // A value that has no words to be typed in (an end of a connection, a map, a value of one of two types) is set where
+    // it is made, never typed into the grid as JSON, whatever the registry holds.
+    let typed_as_json = matches!(
+        ty.inner(),
+        FieldType::Endpoint | FieldType::Map(_) | FieldType::Either(_)
+    ) && matches!(
+        route_of(kind, path, &|_| Some(Exposure::Edit)),
+        EditRoute::FieldsSet { .. }
+    );
+    let route = if typed_as_json {
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed {
+            why: text!("narrowed-set-where-made"),
+        })
+    } else {
+        route_of(kind, path, exposure)
+    };
     FieldSpec {
         kind: kind.to_owned(),
         path: path.to_owned(),
         category,
-        route: route_of(kind, path, exposure),
+        route,
         identifier: IDENTIFIERS.iter().any(|(k, p)| *k == kind && *p == flat),
         ty,
     }

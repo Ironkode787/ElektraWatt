@@ -207,6 +207,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     // A row the program makes (`derived.`) is in no catalogue: it is a row a sheet above shows, or one the program
     // explains by its own text (a fluid source's Medium, a bus line's Cable), as it explains every row it shows
     // (`props_explain`); a list's items by their item's text.
+    let mut unnamed: BTreeSet<String> = BTreeSet::new();
     let explained = |kind: &str, path: &str| {
         [path.to_owned(), format!("{path}[0]")].iter().any(|p| {
             ew_viewmodel::strings::field_help_key(kind, p).is_some_and(|k| !k.starts_with("field-help-word-"))
@@ -228,6 +229,12 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
                     "{}: {key} is no row the program makes",
                     face.id
                 );
+                // Its label is a text of both languages, as a field's is (a row of no sheet above is named too).
+                if !path.starts_with("derived.tech.") && !path.starts_with("derived.accessory.") {
+                    if ew_viewmodel::strings::field_label_texts(kind, path).len() != 2 {
+                        unnamed.insert(key.to_string());
+                    }
+                }
                 continue;
             }
             let catalogue = ew_api::output::field_catalogue(kind).is_some_and(|c| {
@@ -237,6 +244,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
             assert!(catalogue || shown, "{}: {key} names no field", face.id);
         }
     }
+    assert_eq!(unnamed, BTreeSet::new(), "rows the program makes whose label is no text");
     s.shutdown();
 }
 

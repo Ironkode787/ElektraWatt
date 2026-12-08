@@ -1190,3 +1190,6 @@ narrowed-panel-view = het aanzicht van een paneelpagina wijzigt met Paneelaanzic
 narrowed-own-page = blijft op zijn pagina; verwijder het en plaats het op de andere pagina
 narrowed-released = vrijgegeven in { $p0 }; wijzigingen gaan naar de open revisie
 human-only-step = zijn eigen bevestigde stap
+narrowed-set-where-made = wordt ingesteld waar het wordt gemaakt, niet hier getypt
+clearance-none = geen
+clearance-sides = links { $p0 }, rechts { $p1 }, boven { $p2 }, onder { $p3 }, vóór { $p4 } mm

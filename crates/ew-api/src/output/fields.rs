@@ -1094,4 +1094,69 @@ mod tests {
         assert_eq!(c[0].text, "A9P52610 (Schneider)");
         assert_eq!(c[0].value, json!([one("c2", "1")]));
     }
+
+    /// Every bare word of a tagged value of every kind (a tag scheme's `child`, a length's `from_part`) is typed back to
+    /// itself, in any case and with spaces for its underscores; any other word is refused, never stored.
+    #[test]
+    fn a_bare_word_of_a_tagged_value_is_read_back_and_any_other_is_refused() {
+        let mut fields = 0;
+        for kind in catalogue_kinds() {
+            for f in field_catalogue(kind.name()).iter().flat_map(|c| c.iter()) {
+                let FieldType::Variant(forms) = f.ty.inner() else {
+                    continue;
+                };
+                let bare: Vec<&Form> = forms.iter().filter(|f| f.payload.is_none()).collect();
+                if bare.is_empty() {
+                    continue;
+                }
+                fields += 1;
+                for form in bare {
+                    let typed = form.name.replace('_', " ").to_uppercase();
+                    assert_eq!(
+                        parse(f.ty.inner().clone(), &typed),
+                        Ok(Value::String(form.name.clone())),
+                        "{} {}: {typed}",
+                        kind.name(),
+                        f.path
+                    );
+                }
+                assert!(
+                    matches!(
+                        parse(f.ty.inner().clone(), "zzz"),
+                        Err(InputError::NotOneOf { .. })
+                    ),
+                    "{} {}",
+                    kind.name(),
+                    f.path
+                );
+            }
+        }
+        assert!(fields > 0);
+    }
+
+    /// A value that has no words to be typed in (an end of a connection, a map, a value of one of two types) is never
+    /// typed into the grid as JSON: where a field of the catalogue holds one, its row is not editable (a project setting,
+    /// which its own dialog sets, apart).
+    #[test]
+    fn a_value_with_no_words_is_not_typed_into_the_grid() {
+        let mut fields = 0;
+        for kind in catalogue_kinds() {
+            for f in field_catalogue(kind.name()).iter().flat_map(|c| c.iter()) {
+                if matches!(
+                    f.ty.inner(),
+                    FieldType::Endpoint | FieldType::Map(_) | FieldType::Either(_)
+                ) {
+                    fields += 1;
+                    assert!(
+                        !f.route.is_editable() || matches!(f.route, EditRoute::SettingsMember { .. }),
+                        "{} {}: {:?}",
+                        kind.name(),
+                        f.path,
+                        f.route
+                    );
+                }
+            }
+        }
+        assert!(fields > 0);
+    }
 }

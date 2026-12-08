@@ -115,8 +115,26 @@ impl ShellModel {
                 (RowValue::One { text, .. }, None) if row.key == GRID_ROW || row.key == STYLE_ROW => {
                     text.clone()
                 }
-                // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`, a scheme's `child`) is edited
-                // in those words where its parser reads them back; else (a tagged value's words) as its JSON.
+                // A tagged value is edited in the words it shows where its parser reads them back or it is a bare
+                // word (read back in either language, `enum_value_of`); a form that holds more starts on its word.
+                (RowValue::One { json, text }, None)
+                    if matches!(row.ty.inner(), crate::properties::FieldType::Variant(_)) =>
+                {
+                    let reads_back = self.project.as_ref().is_some_and(|p| {
+                        p.session
+                            .parse_field_input(&section.kind, &row.path, text)
+                            .is_ok_and(|parsed| parsed.value == *json)
+                    });
+                    match json {
+                        Value::Object(m) if !reads_back && m.len() == 1 => m.keys().next().map_or_else(
+                            || text.clone(),
+                            |tag| strings::field_choice_text(&section.kind, &row.path, tag),
+                        ),
+                        _ => text.clone(),
+                    }
+                }
+                // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`) is edited in those words where
+                // its parser reads them back; else as its JSON (a project setting's, an unlisted member's).
                 (RowValue::One { json, text }, None)
                     if row.ty.inner().is_json_valued()
                         && serde_json::from_str::<Value>(text).ok().as_ref() != Some(json)
@@ -281,11 +299,15 @@ impl ShellModel {
                     .map(|(id, name)| (name, Value::String(id.to_string())))
                     .collect()
             }
-            // An enumerated row's choices are its words in the UI language, filtered by those words.
-            (_, crate::properties::FieldType::Enum { options }) => {
+            // An enumerated row's choices (and a tagged value's bare words) are its words in the UI language,
+            // filtered by those words.
+            (
+                _,
+                ty @ (crate::properties::FieldType::Enum { .. } | crate::properties::FieldType::Variant(_)),
+            ) => {
                 let f = filter.to_lowercase();
-                options
-                    .iter()
+                crate::properties::bare_words(ty)
+                    .into_iter()
                     .map(|o| {
                         (
                             strings::field_choice_text(&section.kind, &row.path, o),
