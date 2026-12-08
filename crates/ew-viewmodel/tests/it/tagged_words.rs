@@ -535,7 +535,8 @@ fn the_choices_offer_every_form_that_can_be_made() {
 }
 
 /// Every path a place of the grid names (`place_reasons`, in both languages) is one the window has: each step of it, in
-/// parentheses or between arrows, is the text of a menu, a group, a button, a tool or an action of the window. (A place
+/// parentheses or between arrows, and the name before the parentheses, is the text of a menu, a group, a button, a tool or
+/// an action of the window. (A place
 /// that gives no path, the canvas or a thing to delete, is no path.)
 #[test]
 fn every_path_a_place_names_is_one_the_window_has() {
@@ -556,8 +557,9 @@ fn every_path_a_place_names_is_one_the_window_has() {
             let arrow = " \u{25b8} ";
             // The steps, and whether each is the whole text of a name or only the end or start of a sentence's.
             let steps: Vec<(&str, bool, bool)> = match (text.rfind('('), text.rfind(')')) {
-                (Some(open), Some(close)) if open < close => text[open + 1..close]
-                    .split(arrow)
+                // The name before the path is the button or the item at its end: a name of the window too.
+                (Some(open), Some(close)) if open < close => std::iter::once(text[..open].trim())
+                    .chain(text[open + 1..close].split(arrow))
                     .map(|s| (s, true, true))
                     .collect(),
                 _ if text.contains(arrow) => {
