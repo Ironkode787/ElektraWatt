@@ -310,7 +310,7 @@ impl ShellModel {
         // Its valves and its supply stand in it with their symbols.
         if let Some(c) = self.canvas() {
             let cells = session.cell_copies(Some(terminal), &[], Some(c.page().tables.page));
-            super::fluid::extend_copies(&mut copies, cells);
+            super::fluid::fluid::extend_copies(&mut copies, cells);
         }
         let count = u16::try_from(session.terminal_positions(terminal).len()).ok();
         let target = BoxTarget::Device {

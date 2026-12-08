@@ -40,7 +40,6 @@ mod getters;
 // The station view (the rack), its edits and drawing a station on pages.
 pub mod station;
 
-// The window's entries of the fluid commands.
 mod fluid;
 
 // The PLC exchange's import and export, the instrument list and the addressing preview.

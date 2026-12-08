@@ -1305,7 +1305,7 @@ fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Valu
         params: fix.params.clone(),
     };
     match command.parse::<DrawValves>() {
-        Ok(Some(draw)) => super::fluid::draw_valves_params(session, draw.terminal.as_uuid()),
+        Ok(Some(draw)) => super::fluid::fluid::draw_valves_params(session, draw.terminal.as_uuid()),
         // Another fix, or one the reader refuses: the commit refuses it in words.
         _ => command.params,
     }

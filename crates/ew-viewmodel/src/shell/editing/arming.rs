@@ -586,7 +586,7 @@ impl ShellModel {
         let mut copies = copies;
         if let (Some(_), Some(project), Some(c)) = (slots, &self.project, self.canvas()) {
             let cells = project.session.cell_copies(None, &[], Some(c.page().tables.page));
-            crate::shell::fluid::extend_copies(&mut copies, cells);
+            crate::shell::fluid::fluid::extend_copies(&mut copies, cells);
         }
         let tool = BlackBoxTool::new(copy.to_string(), target)
             .with_copies(copies)

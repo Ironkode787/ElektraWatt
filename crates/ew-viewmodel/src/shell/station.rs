@@ -16,7 +16,7 @@ use ew_api::output::Uuid;
 use serde_json::{Value, json};
 
 use super::ShellModel;
-use super::fluid::valve_copies;
+use super::fluid::fluid::valve_copies;
 use crate::area::{StationCursor, StationTab};
 use crate::key;
 use crate::strings;
