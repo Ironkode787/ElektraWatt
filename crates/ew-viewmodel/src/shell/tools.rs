@@ -21,14 +21,17 @@
 use std::sync::Arc;
 
 use ew_api::commands::{
-    Command as _, DrawToIp, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp, PlaceSymbol,
+    Command as _, DrawToIp, EndpointParam, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp,
+    PlaceSymbol,
 };
+use ew_api::output::Id;
 use ew_api::{AnyCommand, CmdError, DynCommand, Submit};
 use ew_dl::Destination;
 use ew_units::Rect;
 use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
+use super::interruption::IpPoint;
 use super::navigation::bump;
 use super::{Focus, Mode, Outcome, RecordedCommand, ShellModel, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
@@ -680,9 +683,13 @@ impl ShellModel {
                 Outcome::Done
             }
             ToolOutput::Preview(cmd) => {
-                let cmd = self.with_terminal(self.without_held_copies(cmd));
-                self.run_preview(cmd.as_ref());
-                Outcome::Done
+                match self.without_held_copies(cmd).and_then(|c| self.with_terminal(c)) {
+                    Ok(cmd) => {
+                        self.run_preview(cmd.as_ref());
+                        Outcome::Done
+                    }
+                    Err(e) => self.apply_tool_step(crate::tools::command_refused(&e)),
+                }
             }
             // The macro tool's click is a host step, no command.
             ToolOutput::Host(crate::tools::HostStep::MacroPlace { key, at }) => {
@@ -709,9 +716,13 @@ impl ShellModel {
                 self.frame_text(&text, shows.as_deref())
             }
             ToolOutput::Commit(cmd) => {
-                let cmd = self.with_terminal(self.without_held_copies(cmd));
-                let follows = self.tools.tool.follows(cmd.as_ref());
-                self.commit_tool(cmd.as_ref(), follows)
+                match self.without_held_copies(cmd).and_then(|c| self.with_terminal(c)) {
+                    Ok(cmd) => {
+                        let follows = self.tools.tool.follows(cmd.as_ref());
+                        self.commit_tool(cmd.as_ref(), follows)
+                    }
+                    Err(e) => self.apply_tool_step(crate::tools::command_refused(&e)),
+                }
             }
             ToolOutput::Cancel => {
                 self.tools.overlay = Overlay::default();
@@ -782,18 +793,21 @@ impl ShellModel {
     /// §9.2): what the toast and the selection need of the page before it changes is read, the command is committed,
     /// and each part of `follows` is applied, for whichever tool set it.
     fn commit_tool(&mut self, cmd: &dyn DynCommand, follows: Follows) -> Outcome {
-        let json = cmd.to_json().ok();
+        let any = AnyCommand::of(cmd).ok();
         // A drop into a valve terminal's box says where the device sits now.
-        let into = json.as_ref().is_some_and(|j| j.get("into").is_some());
+        let into = any.as_ref().is_some_and(seats_into);
         self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
         // The wires a placement draws by its autoconnect hints, said in the toast, and the far hits it offers.
         let (connects, far) = match &follows.placed {
-            Some(p) if p.autoconnect => (self.autoconnect_words(cmd), self.far_offers(cmd)),
+            Some(p) if p.autoconnect => match &any {
+                Some(any) => (self.autoconnect_words(any), self.far_offers(any)),
+                None => (None, Vec::new()),
+            },
             _ => (None, Vec::new()),
         };
         self.tools.put_down = true;
         self.tools.drew_existing = follows.drew_existing;
-        let (retag, moved_back) = self.tags_before_commit(cmd, json.as_ref(), &follows);
+        let (retag, moved_back) = self.tags_before_commit(cmd, any.as_ref(), &follows);
         // The online report is memoised per revision.
         let errors_before = if follows.wire_errors {
             self.open_errors()
@@ -807,7 +821,7 @@ impl ShellModel {
         let out = self.run_commit(cmd);
         let done = out == Outcome::Done;
         if done && !follows.further_boxes.is_empty() {
-            self.draw_further_boxes(json.as_ref(), &follows.further_boxes);
+            self.draw_further_boxes(any.as_ref(), &follows.further_boxes);
         }
         if done && layout {
             self.say_stale_ways(stale_before, None);
@@ -821,7 +835,7 @@ impl ShellModel {
             self.say_wire_errors(&errors_before);
         }
         if done {
-            self.say_retagged(cmd, json.as_ref(), &follows, &retag, &moved_back);
+            self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back);
         }
         // A refused interruption point keeps its ghost where it was and says why.
         let (out, keep_ghost) = match follows.ip {
@@ -831,16 +845,16 @@ impl ShellModel {
         let done = out == Outcome::Done;
         if done
             && follows.line_tip
-            && let Some(json) = &json
-            && super::tips::line_ends_on_cp(json, self.tools.before_commit.as_deref())
+            && let Some(any) = &any
+            && super::tips::line_ends_on_cp(any, self.tools.before_commit.as_deref())
         {
             self.offer_tip(super::Tip::LineOnCp, Vec::new());
         }
-        if done && let (Some(placed), Some(json)) = (follows.placed, &json) {
-            self.note_placement(json, placed, connects, into, far);
+        if done && let (Some(placed), Some(any)) = (follows.placed, &any) {
+            self.note_placement(any, placed, connects, into, far);
         }
         if let Some(ip) = follows.ip.clone() {
-            self.note_ip(done, ip, json.as_ref());
+            self.note_ip(done, ip, any.as_ref());
         }
         self.tools.tool.on_commit(done);
         if !keep_ghost {
@@ -849,12 +863,13 @@ impl ShellModel {
         self.tools.preview = None;
         // A committed paste returns to Select with the pasted representations selected.
         self.tools.pasted = done && follows.paste;
-        self.tools.paste_fit = self
-            .tools
-            .pasted
-            .then_some(json.as_ref())
-            .flatten()
-            .and_then(|json| self.paste_fit_of(json));
+        self.tools.paste_fit = match (self.tools.pasted, &any) {
+            (true, Some(any)) => match any.parse::<PasteFragment>() {
+                Ok(Some(paste)) => self.paste_fit_of(&paste),
+                _ => None,
+            },
+            _ => None,
+        };
         // What a placement made is the selection, replacing it, at the end of the dispatch.
         self.tools.placed = done && follows.select_placed;
         self.layout_committed(done, &follows.layout);
@@ -880,8 +895,10 @@ impl ShellModel {
     /// the function the first made (`box.black` of its function), folded into the first's step, so that one undo takes
     /// the card whole. One that cannot be drawn ends it: what is drawn stays, and a toast names the pins left undrawn
     /// and why.
-    fn draw_further_boxes(&mut self, first: Option<&Value>, boxes: &[Value]) {
-        let Some(first) = first else { return };
+    fn draw_further_boxes(&mut self, first: Option<&AnyCommand>, boxes: &[Value]) {
+        let Some(Ok(Some(first))) = first.map(|f| f.parse::<PlaceBlackBox>()) else {
+            return;
+        };
         let before = self.tools.before_commit.clone();
         self.sync_views();
         let now = self.canvas().map(|c| Arc::clone(&c.page().tables));
@@ -905,11 +922,11 @@ impl ShellModel {
         };
         for (k, b) in boxes.iter().enumerate() {
             let mut params = serde_json::json!({
-                "page": first["page"], "symbol": first["symbol"], "pos": b["pos"], "box": b["box"],
+                "page": first.page, "symbol": first.symbol, "pos": b["pos"], "box": b["box"],
                 "target": {"existing_function": {"function": function.to_string()}},
             });
-            if let Some(t) = first.get("rep_type") {
-                params["rep_type"] = t.clone();
+            if let Some(t) = &first.rep_type {
+                params["rep_type"] = serde_json::json!(t);
             }
             let rev = self.revision();
             let cmd = AnyCommand {
@@ -957,11 +974,12 @@ impl ShellModel {
     fn tags_before_commit(
         &mut self,
         cmd: &dyn DynCommand,
-        json: Option<&Value>,
+        any: Option<&AnyCommand>,
         follows: &Follows,
     ) -> (Vec<(ew_api::output::Uuid, String)>, Vec<ew_api::output::Uuid>) {
-        let mut retag = match json {
-            Some(j) if follows.retag => self.redrawn_tags(cmd.name(), j),
+        let _ = cmd;
+        let mut retag = match any {
+            Some(a) if follows.retag => self.redrawn_tags(a),
             _ => Vec::new(),
         };
         let mut moved_back = Vec::new();
@@ -1010,7 +1028,7 @@ impl ShellModel {
     fn say_retagged(
         &mut self,
         cmd: &dyn DynCommand,
-        json: Option<&Value>,
+        any: Option<&AnyCommand>,
         follows: &Follows,
         retag: &[(ew_api::output::Uuid, String)],
         moved_back: &[ew_api::output::Uuid],
@@ -1021,9 +1039,13 @@ impl ShellModel {
                 &[&self.tools.commit_notices.join("; ")],
             )
         });
-        let moved = json
+        let moved = match any
             .filter(|_| !moved_back.is_empty())
-            .and_then(|j| self.moved_words(moved_back, j));
+            .map(|a| a.parse::<PasteFragment>())
+        {
+            Some(Ok(Some(paste))) => self.moved_words(moved_back, &paste),
+            _ => None,
+        };
         let parts: Vec<String> = moved
             .into_iter()
             .chain(self.retagged_words(cmd.name(), retag))
@@ -1049,15 +1071,18 @@ impl ShellModel {
     /// last: the wires of the terminals before it are said too.
     fn note_placement(
         &mut self,
-        json: &Value,
+        any: &AnyCommand,
         placed: crate::tools::Placement,
         connects: Option<(bool, Vec<(String, String)>)>,
         into: bool,
         far: Vec<((i64, i64), String, ew_api::output::Uuid, u16)>,
     ) {
-        let (Some(x), Some(y)) = (json["pos"][0].as_i64(), json["pos"][1].as_i64()) else {
-            return;
+        let pos = match (any.parse::<PlaceSymbol>(), any.parse::<PlaceBlackBox>()) {
+            (Ok(Some(p)), _) => p.pos,
+            (_, Ok(Some(b))) => b.pos,
+            _ => return,
         };
+        let (x, y) = (pos.x.0, pos.y.0);
         let connects = match (self.tools.result_note.take(), connects) {
             (
                 Some(ResultNote::Placed {
@@ -1084,24 +1109,39 @@ impl ShellModel {
     /// The IP tool's point after its commit (`done`): one dropped on a pin says where it stands and what it connects
     /// to at the end of the dispatch; one placed free says what it became and where its partner is, after the reason
     /// of a renamed point, so a click made without reading the pointer's label still tells.
-    fn note_ip(&mut self, done: bool, ip: crate::tools::IpCommit, json: Option<&Value>) {
+    fn note_ip(&mut self, done: bool, ip: crate::tools::IpCommit, any: Option<&AnyCommand>) {
         if done
             && let Some(pin) = ip.pin
-            && let Some(json) = json
+            && let Some(Ok(Some(draw))) = any.map(|a| a.parse::<DrawToIp>())
         {
+            let point = IpPoint {
+                name: draw.ip.name.as_str(),
+                direction: &draw.ip.direction,
+                pos: draw.ip.pos,
+                external: draw.ip.external.is_some(),
+            };
             self.tools.result_note = Some(ResultNote::IpConnected {
-                name: json["ip"]["name"].as_str().unwrap_or_default().to_owned(),
+                name: draw.ip.name.to_string(),
                 pin,
-                external: !json["ip"]["external"].is_null(),
+                external: point.external,
                 taken: ip.taken,
                 // What it pairs with, as a point placed free says it (a point dropped on a pin said nothing of its
                 // partner).
-                placed: self.ip_placed_text(&json["ip"], false),
+                placed: self.ip_placed_text(&point, false),
             });
         } else if done && (ip.taken.is_some() || ip.free) {
-            let placed = json
-                .filter(|_| ip.free)
-                .and_then(|json| self.ip_placed_text(json, true));
+            let placed = match any.filter(|_| ip.free).map(|a| a.parse::<PlaceIp>()) {
+                Some(Ok(Some(place))) => self.ip_placed_text(
+                    &IpPoint {
+                        name: place.name.as_str(),
+                        direction: &place.direction,
+                        pos: place.pos,
+                        external: place.external.is_some(),
+                    },
+                    true,
+                ),
+                _ => None,
+            };
             let text: Vec<String> = ip.taken.into_iter().chain(placed).chain(ip.beside).collect();
             if !text.is_empty() {
                 self.notify(text.join(" "), true);
@@ -1201,72 +1241,76 @@ impl ShellModel {
     /// A placement (`device.place`, `box.black`, `ip.place`, `connection.draw_to_ip`) or an exchange
     /// (`rep.exchange_symbol`) with the `copies` its tool armed with, less those the project holds now: the first
     /// placement embeds them, a later one carries none, and one after an undo of the first carries them again. Any
-    /// other command is returned as it is.
-    fn without_held_copies(&self, cmd: Box<dyn DynCommand>) -> Box<dyn DynCommand> {
-        if !matches!(
-            cmd.name(),
-            PlaceSymbol::NAME | PlaceBlackBox::NAME | PlaceIp::NAME | DrawToIp::NAME | ExchangeSymbol::NAME
-        ) {
-            return cmd;
-        }
-        let (Some(project), Ok(mut params)) = (self.project.as_ref(), cmd.to_json()) else {
-            return cmd;
+    /// other command is returned as it is; one that cannot be written again is refused.
+    fn without_held_copies(&self, cmd: Box<dyn DynCommand>) -> Result<Box<dyn DynCommand>, CmdError> {
+        let Some(project) = self.project.as_ref() else {
+            return Ok(cmd);
         };
-        let Some(copies) = params.get("copies").and_then(Value::as_array) else {
-            return cmd;
+        let any = AnyCommand::of(&*cmd)?;
+        let missing = |copies: &[Value]| {
+            let missing = project.session.missing_copies(copies);
+            (missing.len() != copies.len()).then_some(missing)
         };
-        let missing = project.session.missing_copies(copies);
-        if missing.len() == copies.len() {
-            return cmd;
+        macro_rules! held {
+            ($ty:ty) => {
+                match any.parse::<$ty>()? {
+                    Some(mut command) => {
+                        return match missing(&command.copies) {
+                            Some(copies) => {
+                                command.copies = copies;
+                                Ok(Box::new(AnyCommand::of(&command)?))
+                            }
+                            None => Ok(cmd),
+                        };
+                    }
+                    None => {}
+                }
+            };
         }
-        match params.as_object_mut() {
-            Some(m) if missing.is_empty() => {
-                m.remove("copies");
-            }
-            Some(m) => {
-                m.insert("copies".to_owned(), Value::Array(missing));
-            }
-            None => return cmd,
-        }
-        Box::new(AnyCommand {
-            name: cmd.name().to_owned(),
-            params,
-        })
+        held!(PlaceSymbol);
+        held!(PlaceBlackBox);
+        held!(PlaceIp);
+        held!(DrawToIp);
+        held!(ExchangeSymbol);
+        Ok(cmd)
     }
 
     /// A valve placed inside a valve terminal's box must not stay a loose device: a `device.place` whose
     /// insertion point lies inside the box of a valve terminal of the page, and a `rep.move` of one representation whose
     /// new insertion point does, name that terminal as `into` (the command seats a valve or a supply plate there and
     /// leaves any other device). Any other command, and a move of the terminal's own box, is returned as it is.
-    fn with_terminal(&self, cmd: Box<dyn DynCommand>) -> Box<dyn DynCommand> {
+    fn with_terminal(&self, cmd: Box<dyn DynCommand>) -> Result<Box<dyn DynCommand>, CmdError> {
         if !matches!(cmd.name(), PlaceSymbol::NAME | MoveReps::NAME) {
-            return cmd;
+            return Ok(cmd);
         }
-        let (Ok(mut params), Some(tables)) =
-            (cmd.to_json(), self.canvas().map(|c| Arc::clone(&c.page().tables)))
-        else {
-            return cmd;
+        let Some(tables) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return Ok(cmd);
         };
-        let at = |v: &Value| Some((v[0].as_i64()?, v[1].as_i64()?));
-        let (point, moved) = if cmd.name() == PlaceSymbol::NAME {
-            (at(&params["pos"]), None)
-        } else {
+        let any = AnyCommand::of(&*cmd)?;
+        let mut place = any.parse::<PlaceSymbol>()?;
+        let mut moves = match place {
+            Some(_) => None,
+            None => any.parse::<MoveReps>()?,
+        };
+        let (point, moved) = if let Some(place) = &place {
+            (Some((place.pos.x.0, place.pos.y.0)), None)
+        } else if let Some(moves) = &moves {
             let grid = crate::tools::wire::PageGridMap::new(tables.grid);
-            let rep = match params["reps"].as_array().map(Vec::as_slice) {
-                Some([one]) => one
-                    .as_str()
-                    .and_then(|r| tables.reps.iter().find(|x| x.id.to_string() == r)),
+            let rep = match moves.reps.as_slice() {
+                [one] => tables.reps.iter().find(|x| x.id == one.as_uuid()),
                 _ => None,
             };
-            let point = rep.zip(at(&params["steps"])).map(|(r, (kx, ky))| {
+            let point = rep.zip(moves.steps).map(|(r, [kx, ky])| {
                 (
                     grid.coord(grid.index(r.pos.0) + kx),
                     grid.coord(grid.index(r.pos.1) + ky),
                 )
             });
             (point, rep)
+        } else {
+            return Ok(cmd);
         };
-        let Some(point) = point else { return cmd };
+        let Some(point) = point else { return Ok(cmd) };
         let inside = |outline: &[(i64, i64)]| {
             let (xs, ys) = (outline.iter().map(|p| p.0), outline.iter().map(|p| p.1));
             matches!((xs.clone().min(), xs.max(), ys.clone().min(), ys.max()),
@@ -1282,14 +1326,19 @@ impl ShellModel {
                     .is_some_and(|b| b.valve_terminal && inside(&b.outline))
             })
             .find_map(|r| r.device);
-        let (Some(terminal), Some(m)) = (terminal, params.as_object_mut()) else {
-            return cmd;
+        let Some(terminal) = terminal else {
+            return Ok(cmd);
         };
-        m.insert("into".to_owned(), Value::String(terminal.to_string()));
-        Box::new(AnyCommand {
-            name: cmd.name().to_owned(),
-            params,
-        })
+        let into = Some(Id::from_uuid(terminal));
+        if let Some(place) = &mut place {
+            place.into = into;
+            Ok(Box::new(AnyCommand::of(place)?))
+        } else if let Some(moves) = &mut moves {
+            moves.into = into;
+            Ok(Box::new(AnyCommand::of(moves)?))
+        } else {
+            Ok(cmd)
+        }
     }
 
     /// The cell of the box representation `rep` (a valve terminal drawn as its positions) at the sheet point `at`, with
@@ -1344,16 +1393,18 @@ impl ShellModel {
     /// Alt (a placement without its proposals' hints although it has some). Not inlined: the dispatch's frame stays as
     /// it was (the main thread's stack is small).
     #[inline(never)]
-    fn far_offers(&self, cmd: &dyn DynCommand) -> Vec<((i64, i64), String, ew_api::output::Uuid, u16)> {
+    fn far_offers(&self, cmd: &AnyCommand) -> Vec<((i64, i64), String, ew_api::output::Uuid, u16)> {
         let Some(crate::tools::Ghost::Place {
             far, hints, at_nm, ..
         }) = self.tools.tool.ghost()
         else {
             return Vec::new();
         };
-        let json = cmd.to_json().unwrap_or_default();
-        let without_hints = hints > 0 && json.get("connect").is_none();
-        let same_point = at_nm.is_some_and(|(x, y)| json["pos"] == serde_json::json!([x, y]));
+        let Ok(Some(place)) = cmd.parse::<PlaceSymbol>() else {
+            return Vec::new();
+        };
+        let without_hints = hints > 0 && place.connect.is_empty();
+        let same_point = at_nm.is_some_and(|(x, y)| (place.pos.x.0, place.pos.y.0) == (x, y));
         if without_hints || !same_point {
             Vec::new()
         } else {
@@ -1365,23 +1416,22 @@ impl ShellModel {
     /// to in words: the ghost's pin designation, or for a terminal its strip and designation as the ghost names them
     /// (`-X??:1` before the strip has a tag; the toast names the terminal by the placed strip's tag), since a row of
     /// terminals names its last; `None` without hints.
-    fn autoconnect_words(&self, cmd: &dyn DynCommand) -> Option<(bool, Vec<(String, String)>)> {
-        let json = cmd.to_json().ok()?;
-        let connect = json["connect"].as_array().cloned().unwrap_or_default();
-        let hints = connect.len();
-        if hints == 0 {
+    fn autoconnect_words(&self, cmd: &AnyCommand) -> Option<(bool, Vec<(String, String)>)> {
+        let Ok(Some(place)) = cmd.parse::<PlaceSymbol>() else {
+            return None;
+        };
+        let connect = place.connect;
+        if connect.is_empty() {
             return None;
         }
         // Tubes where every hint ends at a fluid port of the page.
         let tubes = self.canvas().is_some_and(|c| {
             let cps = &c.page().tables.cps;
-            connect.iter().all(|h| {
-                let to = &h["to"]["cp"];
-                cps.iter().any(|cp| {
-                    cp.fluid
-                        && to["function"].as_str() == Some(cp.function.to_string().as_str())
-                        && to["idx"].as_u64() == Some(u64::from(cp.idx))
-                })
+            connect.iter().all(|h| match &h.to {
+                EndpointParam::Cp { function, idx } => cps
+                    .iter()
+                    .any(|cp| cp.fluid && cp.function == function.as_uuid() && cp.idx == *idx),
+                _ => false,
             })
         });
         let Some(crate::tools::Ghost::Place { proposals, strip, .. }) = self.tools.tool.ghost() else {
@@ -2030,6 +2080,13 @@ pub(super) enum Kept<'a> {
     /// A card's or the property grid's kept, fresh preview (a refused preview fails with its own message); a refusal
     /// of the commit names a target of the section by its label.
     Card(PreviewState, Option<&'a SheetSection>),
+}
+
+/// Whether `command` seats what it places or moves in a valve terminal's box (a `device.place` or a `rep.move` that names
+/// the terminal as `into`).
+fn seats_into(command: &AnyCommand) -> bool {
+    matches!(command.parse::<PlaceSymbol>(), Ok(Some(place)) if place.into.is_some())
+        || matches!(command.parse::<MoveReps>(), Ok(Some(moves)) if moves.into.is_some())
 }
 
 /// The toast of a refused command: an invalid parameter names its field in words, never its JSON Pointer

@@ -94,9 +94,7 @@ impl PasteTool {
     /// The fragment with its anchor where the copy's anchor was: the same page coordinates (Paste in place), snapped
     /// to the page's grid.
     pub fn in_place(&mut self, cx: &ToolCx<'_>) -> ToolOutput {
-        let a = &self.fragment.params["anchor"];
-        let anchor = (a[0].as_i64().unwrap_or(0), a[1].as_i64().unwrap_or(0));
-        self.start_at(anchor, cx)
+        self.start_at(self.fragment.anchor, cx)
     }
 
     /// Whether a part of the fragment at its anchor lies outside the frame's drawing area (`ip::drawing_area`): a free

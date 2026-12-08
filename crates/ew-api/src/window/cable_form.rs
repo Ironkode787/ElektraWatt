@@ -21,10 +21,13 @@
 
 use std::collections::BTreeSet;
 
+use ew_commands::commands::{ConductorSpec, CreateCable};
 use ew_derive::PotentialPartition;
 use ew_ids::Id;
 use ew_model::EndpointKey;
-use ew_schema::{Conductor, Connection, ConnectionKind, Csa, Device, PotentialType};
+use ew_schema::{
+    ColourCode, ColourSpec, Conductor, Connection, ConnectionKind, Csa, Device, IecColour, PotentialType,
+};
 use ew_units::Dec3;
 use serde_json::{Value, json};
 
@@ -279,30 +282,34 @@ impl Session {
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
             let number = offer.number.clone();
-            let command = super::cable_edit::cable_command(offer);
-            let all = command.params["conductors"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default();
-            let shielded = all.iter().any(|c| c["shield"] == Value::Bool(true));
-            let cores: Vec<&Value> = all.iter().filter(|c| c["shield"] != Value::Bool(true)).collect();
-            let green_yellow_cores = cores
-                .iter()
-                .filter(|c| c["colour"] == json!(["GN", "YE"]))
-                .count();
+            let Ok(Some(create)) = super::cable_edit::cable_command(offer).parse::<CreateCable>() else {
+                continue;
+            };
+            let all = create.conductors;
+            let shielded = all.iter().any(|c| c.shield);
+            let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
+            let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
+            let green_yellow_cores = cores.iter().filter(|c| c.colour.as_ref() == Some(&gnye)).count();
             let green_yellow = green_yellow_cores > 0;
-            let csas: BTreeSet<Option<&str>> = cores.iter().map(|c| c["csa"].as_str()).collect();
+            // A cross-section in mm2 is a word; another form (AWG, kcmil) is none.
+            let csas: BTreeSet<Option<String>> = cores
+                .iter()
+                .map(|c| match &c.csa {
+                    Some(Csa::Mm2(d)) => Some(d.to_string()),
+                    _ => None,
+                })
+                .collect();
             let short =
                 cores.len() - green_yellow_cores < wires.len() - pe_wires || green_yellow_cores < pe_wires;
             if csas.is_empty() || csas.contains(&None) || short {
                 continue;
             }
             let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-                [Some(one)] => (*one).to_owned(),
+                [Some(one)] => one.clone(),
                 _ => String::new(),
             };
             let size = format!("{}{}{csa}", cores.len(), if green_yellow { "G" } else { "X" });
-            let names: Vec<&str> = cores.iter().filter_map(|c| c["core"].as_str()).collect();
+            let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
             let words = format!("{number} \u{b7} {size} \u{b7} {}", names.join(" "));
             let off = want.as_ref() != Some(&csa);
             fit.push((cores.len() - wires.len(), off, shielded, number, words));

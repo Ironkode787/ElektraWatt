@@ -10,7 +10,8 @@
 //!
 //! Not here: what the view shows is in `shell/station.rs`; the rack's edits in `station/rack.rs`.
 
-use ew_api::commands::{Command as _, PasteFragment};
+use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox};
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
@@ -567,11 +568,12 @@ impl ShellModel {
         if params["boxes"].as_array().is_some_and(Vec::is_empty) && !left.is_empty() {
             return back(self, no_room);
         }
-        let retag = self.redrawn_tags("plc.draw_station", &params);
-        let out = self.run_commit(&ew_api::AnyCommand {
+        let command = ew_api::AnyCommand {
             name: "plc.draw_station".into(),
             params,
-        });
+        };
+        let retag = self.redrawn_tags(&command);
+        let out = self.run_commit(&command);
         match out {
             Outcome::Done => {
                 self.drawn_toasts(station, &retag);
@@ -724,11 +726,12 @@ impl ShellModel {
                         .and_then(|v| v.as_array().cloned())
                         .unwrap_or_default();
                     if left.is_empty() {
-                        retag.extend(self.redrawn_tags("plc.draw_station", &params));
-                        self.run_commit(&ew_api::AnyCommand {
+                        let command = ew_api::AnyCommand {
                             name: "plc.draw_station".into(),
                             params,
-                        })
+                        };
+                        retag.extend(self.redrawn_tags(&command));
+                        self.run_commit(&command)
                     } else {
                         Outcome::Failed {
                             message: strings::format(key!("rack-card-no-room"), &[&title, &folio]),
@@ -1007,58 +1010,60 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// The devices that the box placement `name` with `params` draws again, each with its tag now: a station's or a
-    /// card's box (`plc.draw_station`), an unplaced black-box function's (`box.black` of `existing_function`) or a new
-    /// function of a device's (`join_device`). Empty for any other command.
-    pub(in crate::shell) fn redrawn_tags(&self, name: &str, params: &Value) -> Vec<(Uuid, String)> {
+    /// The devices that the box placement `command` draws again, each with its tag now: a station's or a card's box
+    /// (`plc.draw_station`), an unplaced black-box function's (`box.black` of `existing_function`) or a new function
+    /// of a device's (`join_device`), or what a paste brings back. Empty for any other command.
+    pub(in crate::shell) fn redrawn_tags(&self, command: &AnyCommand) -> Vec<(Uuid, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
-        let id = |v: &Value| v.as_str().and_then(|s| s.parse::<Uuid>().ok());
-        let devices: Vec<Uuid> = match name {
-            "plc.draw_station" => params["boxes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|b| id(&b["device"]))
-                .collect(),
-            "box.black" => {
-                let target = &params["target"];
-                let of_function = id(&target["existing_function"]["function"]).and_then(|f| {
+        let devices: Vec<Uuid> = if let Ok(Some(station)) = command.parse::<DrawStation>() {
+            station.boxes.iter().map(|b| b.device.as_uuid()).collect()
+        } else if let Ok(Some(black)) = command.parse::<PlaceBlackBox>() {
+            match black.target {
+                ew_api::commands::PlaceTarget::ExistingFunction { function } => {
                     let q = session.query();
                     q.functions()
-                        .get(f.to_string().parse().ok()?)?
-                        .device
+                        .get(function)
+                        .and_then(|f| f.device)
                         .map(|d| d.as_uuid())
-                });
-                of_function
-                    .or_else(|| id(&target["join_device"]["device"]))
-                    .into_iter()
-                    .collect()
+                        .into_iter()
+                        .collect()
+                }
+                ew_api::commands::PlaceTarget::JoinDevice { device, .. } => vec![device.as_uuid()],
+                _ => Vec::new(),
             }
-            // A paste brings back the devices a cut left unplaced (doc 06 §3.6): those of its records the project
-            // holds, but a terminal, whose tag is its strip's with its number.
-            "edit.paste" => {
-                let q = session.query();
-                params["fragment"]["records"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|r| r["$k"] == "device")
-                    .filter_map(|r| id(&r["id"]))
-                    .filter(|d| {
-                        d.to_string()
-                            .parse()
-                            .ok()
-                            .and_then(|id| q.devices().get(id))
-                            .is_some_and(|dev| dev.aspects.terminal.is_none())
-                    })
-                    .collect()
-            }
-            _ => Vec::new(),
+        } else if let Ok(Some(paste)) = command.parse::<PasteFragment>() {
+            return self.pasted_tags(&paste.fragment.records);
+        } else {
+            Vec::new()
         };
         devices
             .into_iter()
+            .filter_map(|d| Some((d, session.device_tag(d)?)))
+            .collect()
+    }
+
+    /// The devices a paste of the fragment `records` brings back, each with its tag now: those of its records the
+    /// project holds, but a terminal, whose tag is its strip's with its number (doc 06 §3.6: a paste brings back the
+    /// devices a cut left unplaced). The records are the fragment's own document, not a command's parameters.
+    pub(in crate::shell) fn pasted_tags(&self, records: &[Value]) -> Vec<(Uuid, String)> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let q = session.query();
+        let id = |v: &Value| v.as_str().and_then(|s| s.parse::<Uuid>().ok());
+        records
+            .iter()
+            .filter(|r| r["$k"] == "device")
+            .filter_map(|r| id(&r["id"]))
+            .filter(|d| {
+                d.to_string()
+                    .parse()
+                    .ok()
+                    .and_then(|id| q.devices().get(id))
+                    .is_some_and(|dev| dev.aspects.terminal.is_none())
+            })
             .filter_map(|d| Some((d, session.device_tag(d)?)))
             .collect()
     }
@@ -1084,13 +1089,9 @@ impl ShellModel {
     /// What a paste (`edit.paste` with `params`) that brought back the devices `back` a cut left unplaced moved, in
     /// words for its toast: "Moved 12 terminals of -X1 to page 101." when its symbols are the terminals of one strip,
     /// else "Moved 3 symbols to page 101."; `None` for a paste of no symbol or with no page on show.
-    pub(in crate::shell) fn moved_words(&self, back: &[Uuid], params: &Value) -> Option<String> {
+    pub(in crate::shell) fn moved_words(&self, back: &[Uuid], paste: &PasteFragment) -> Option<String> {
         let session = self.project_session()?;
-        let records: Vec<&Value> = params["fragment"]["records"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .collect();
+        let records: Vec<&Value> = paste.fragment.records.iter().collect();
         let symbols = records.iter().filter(|r| r["$k"] == "representation").count();
         if symbols == 0 {
             return None;

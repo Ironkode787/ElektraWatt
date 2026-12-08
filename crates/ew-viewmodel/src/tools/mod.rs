@@ -460,6 +460,15 @@ pub enum ToolOutput {
     Host(HostStep),
 }
 
+/// What a tool answers when its command cannot be written (a value past what a command's JSON holds, or parameters the
+/// reader refuses): the command error in words, nothing committed.
+pub fn command_refused(e: &ew_api::CmdError) -> ToolOutput {
+    ToolOutput::RefusedWith(
+        crate::key!("error-command"),
+        crate::shell::tools::command_error_message(e, &serde_json::Value::Null),
+    )
+}
+
 /// A step a tool asks of the host ([`ToolOutput::Host`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum HostStep {

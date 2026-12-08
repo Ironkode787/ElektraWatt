@@ -24,6 +24,7 @@ use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdi
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
 use ew_api::DerivedDiff;
+use ew_api::commands::PasteFragment;
 use ew_api::output::Uuid;
 
 impl ShellModel {
@@ -152,7 +153,10 @@ impl ShellModel {
         let parsed = parse_fragment(&copied.text);
         bump(&self.calls, |c| c.parse_fragment += 1);
         self.tools.cut_tags = parsed
-            .map(|f| self.redrawn_tags("edit.paste", &serde_json::json!({ "fragment": f.params })))
+            .map(|f| match f.params["records"].as_array() {
+                Some(records) => self.pasted_tags(records),
+                None => Vec::new(),
+            })
             .unwrap_or_default();
         self.write_copied_fragment(copied);
         let targets = self.copy_targets();
@@ -476,10 +480,7 @@ impl ShellModel {
             Ok(f) => f,
             Err(e) => return failed(key!("error-command"), &[&crate::clipboard::fragment_words(&e)]),
         };
-        let anchor = (
-            f.params["anchor"][0].as_i64().unwrap_or(0),
-            f.params["anchor"][1].as_i64().unwrap_or(0),
-        );
+        let anchor = f.anchor;
         let num = u64::try_from(f.grid.0).unwrap_or(1);
         let den = u64::try_from(f.grid.1).unwrap_or(1);
         let start = Grid::new(num, den).ok().and_then(|g| {
@@ -503,17 +504,17 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// What a paste of `json` (`edit.paste`'s parameters) onto the page shown fits: `None` for a fragment of
-    /// the page's own grid; else the page's grid in words and where the fragment's representations and junctions would
-    /// stand moved by `at − anchor` alone.
-    pub(super) fn paste_fit_of(&self, json: &Value) -> Option<crate::tools::PasteFit> {
+    /// What `paste` (an `edit.paste`) onto the page shown fits: `None` for a fragment of the page's own grid; else the
+    /// page's grid in words and where the fragment's representations and junctions would stand moved by `at − anchor`
+    /// alone.
+    pub(super) fn paste_fit_of(&self, paste: &PasteFragment) -> Option<crate::tools::PasteFit> {
         let (num, den) = self.canvas()?.page().snapper.grid();
-        let f = &json["fragment"];
-        if (f["grid"][0].as_i64(), f["grid"][1].as_i64()) == (Some(num), Some(den)) {
+        let f = &paste.fragment;
+        if (i64::try_from(f.grid[0]).ok(), i64::try_from(f.grid[1]).ok()) == (Some(num), Some(den)) {
             return None;
         }
         let point = |v: &Value| Some((v[0].as_i64()?, v[1].as_i64()?));
-        let (at, anchor) = (point(&json["at"])?, point(&f["anchor"])?);
+        let (at, anchor) = ((paste.at.x.0, paste.at.y.0), (f.anchor.x.0, f.anchor.y.0));
         let d = (at.0.checked_sub(anchor.0)?, at.1.checked_sub(anchor.1)?);
         let moved = |v: &Value| point(v).and_then(|p| Some((p.0.checked_add(d.0)?, p.1.checked_add(d.1)?)));
         let mut fit = crate::tools::PasteFit {
@@ -526,7 +527,7 @@ impl ShellModel {
             ),
             ..Default::default()
         };
-        for r in f["records"].as_array()? {
+        for r in &f.records {
             match r["$k"].as_str() {
                 Some("representation") => fit.reps.extend(moved(&r["pos"])),
                 Some("junction") => fit.junctions.extend(moved(&r["at"])),

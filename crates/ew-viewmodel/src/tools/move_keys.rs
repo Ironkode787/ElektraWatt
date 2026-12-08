@@ -24,7 +24,7 @@ use ew_units::arith::div_round_ties_toward_zero;
 use ew_units::{Nm, Pt2, Rect};
 use serde_json::json;
 
-use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, ToolOutput, clamp64};
+use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, clamp64};
 use crate::canvas::mm3;
 use crate::key;
 use crate::strings;
@@ -295,14 +295,6 @@ pub fn release_command(
             .collect();
     }
     AnyCommand::of(&moves).map(Box::new)
-}
-
-/// What a tool answers when [`release_command`] cannot write the move: the command error in words, nothing committed.
-pub fn release_refused(e: &CmdError) -> ToolOutput {
-    ToolOutput::RefusedWith(
-        key!("error-command"),
-        crate::shell::tools::command_error_message(e, &serde_json::Value::Null),
-    )
 }
 
 /// The re-solved routes of a move of `moved` by `steps`, as `rep.move`'s `routes` entries (docs/design/06a-drafting.md

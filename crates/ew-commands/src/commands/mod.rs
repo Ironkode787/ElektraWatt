@@ -324,6 +324,9 @@ commands! {
     bus::{BusLineField, PlugParam},
     checks::{FixCommand},
     common::{EndpointParam, KindName, TargetRef},
+    // Member types of another crate that a caller writes (a frame's counting, a medium's discipline, a terminal's
+    // level, a device's part use, a conductor's colour): their one path through `ew_api`.
+    ew_schema::{ColourSpec, Counting, Discipline, IpDirection, LevelSpec, PartUse},
     connection::{IpAtEnd, WiringChoice},
     device::{BusSymbolAt, ConnectHint, HintCp, MoveHint, PlaceTarget, PortsTarget},
     drafting::{JunctionPlace, MarkerPlace, PartMove},

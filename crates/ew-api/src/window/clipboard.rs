@@ -113,6 +113,8 @@ pub struct ParsedFragment {
     pub records: usize,
     /// The source page's connection grid `(num, den)`.
     pub grid: (i64, i64),
+    /// The anchor point in the source page's nm (`(0, 0)` where the header gives none).
+    pub anchor: (i64, i64),
     /// The ghost rectangles relative to the anchor, `[x0, y0, x1, y1]` in nm.
     pub ghost: Vec<[i64; 4]>,
     /// The indices of the ghost rectangles that are free texts and graphics, which may lie outside the drawing area
@@ -424,10 +426,12 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
         "copies": copies,
         "nodes": nodes,
     });
+    let anchor = pair(&header["anchor"]).unwrap_or_default();
     Ok(ParsedFragment {
         params,
         records: count,
         grid,
+        anchor,
         ghost,
         free,
     })

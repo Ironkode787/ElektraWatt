@@ -61,14 +61,13 @@
 use crate::key;
 use crate::pointer::{CLICK_SLOP_PT, GRIP_PT};
 use crate::strings::Key;
+use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, MoveReps, TransformReps};
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Pt2, Rect};
 
 use super::black_box;
-use super::move_keys::{
-    move_command, move_overlay, moved_set, readout, release_command, release_refused, steps_between,
-};
+use super::move_keys::{move_command, move_overlay, moved_set, readout, release_command, steps_between};
 use super::route_edit::{RoutePart, moved_part, part_at, part_overlay, part_steps, route_command};
 use super::transform::{selected_movable, selected_reps, transform_command};
 use super::wire::PageGridMap;
@@ -1577,7 +1576,7 @@ impl SelectTool {
                     let connect = cx.connect_on_move && !(held.alt || mods.alt);
                     match release_command(cx, &moved, steps, connect) {
                         Ok(cmd) => ToolOutput::Commit(cmd),
-                        Err(e) => release_refused(&e),
+                        Err(e) => super::command_refused(&e),
                     }
                 }
             }
@@ -1814,7 +1813,7 @@ impl Tool for SelectTool {
                     } else {
                         match release_command(cx, &moved, steps, cx.connect_on_move) {
                             Ok(cmd) => ToolOutput::Commit(cmd),
-                            Err(e) => release_refused(&e),
+                            Err(e) => super::command_refused(&e),
                         }
                     };
                 }
@@ -1870,17 +1869,21 @@ impl Tool for SelectTool {
         let name = cmd.name();
         // After a move or a transform, the selection is the moved representations (one selection change, no
         // command); a move into a valve terminal's box says where the device sits now.
-        let moved = matches!(name, MoveReps::NAME | TransformReps::NAME).then(|| super::MovedReps {
-            reps: cmd
-                .to_json()
-                .ok()
-                .and_then(|j| j["reps"].as_array().cloned())
-                .unwrap_or_default()
-                .iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect(),
-            seat: name == MoveReps::NAME,
-            turn: name == TransformReps::NAME,
+        let moved = matches!(name, MoveReps::NAME | TransformReps::NAME).then(|| {
+            let any = AnyCommand::of(cmd).ok();
+            let reps = match any
+                .as_ref()
+                .map(|a| (a.parse::<MoveReps>(), a.parse::<TransformReps>()))
+            {
+                Some((Ok(Some(m)), _)) => m.reps,
+                Some((_, Ok(Some(t)))) => t.reps,
+                _ => Vec::new(),
+            };
+            super::MovedReps {
+                reps: reps.iter().map(ToString::to_string).collect(),
+                seat: name == MoveReps::NAME,
+                turn: name == TransformReps::NAME,
+            }
         });
         super::Follows {
             layout: super::layout::layout_follows(cmd),

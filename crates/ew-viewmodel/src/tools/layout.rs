@@ -1351,22 +1351,24 @@ pub fn track_output(g: &mut LayoutGesture) -> ToolOutput {
 /// and a moved placement is selected.
 pub(crate) fn layout_follows(cmd: &dyn super::DynCommand) -> super::LayoutCommit {
     let name = cmd.name();
-    let params = cmd.to_json().ok();
-    let id = |member: &str| {
-        params
-            .as_ref()
-            .and_then(|p| p[member].as_str())
-            .and_then(|s| s.parse().ok())
+    let any = AnyCommand::of(cmd).ok();
+    let device = match any.as_ref().map(|a| a.parse::<PlaceDevice>()) {
+        Some(Ok(Some(place))) => Some(place.device.as_uuid()),
+        _ => None,
+    };
+    let placement = match any.as_ref().map(|a| a.parse::<MovePlacement>()) {
+        Some(Ok(Some(moved))) => Some(moved.placement.as_uuid()),
+        _ => None,
     };
     super::LayoutCommit {
-        place: name == PlaceDevice::NAME && params.is_some(),
-        device: id("device"),
+        place: name == PlaceDevice::NAME && any.is_some(),
+        device,
         // The pick stack under the drop point is the dropped item and what it sits on; the HUD says nothing of it
         // until the pointer moves on.
         quiet_stack: matches!(name, PlaceDevice::NAME | MovePlacement::NAME),
         announce: name.starts_with("layout."),
         // A dragged placement is selected after its move.
-        select: (name == MovePlacement::NAME).then(|| id("placement")).flatten(),
+        select: placement,
     }
 }
 

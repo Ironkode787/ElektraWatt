@@ -10,8 +10,8 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, SetFrameGrid};
-use ew_api::output::FrameFacts;
+use ew_api::commands::{Command as _, Counting, GridAxis, SetFrameGrid};
+use ew_api::output::{FrameFacts, Id};
 use serde_json::{Map, Value, json};
 
 use super::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
@@ -1108,14 +1108,23 @@ fn letter_index(text: &str, letters: &[char]) -> Option<u16> {
     any.then(|| index - 1).and_then(|i| u16::try_from(i).ok())
 }
 
+/// `axis` (`columns` or `rows`) of `grid` as `set`.
+fn put_axis(grid: &mut SetFrameGrid, axis: &str, set: GridAxis) {
+    if axis == "columns" {
+        grid.columns = Some(set);
+    } else {
+        grid.rows = Some(set);
+    }
+}
+
 impl ShellModel {
-    /// The parameters of the open Columns and rows card (`frame.set_grid`), if one is open.
-    fn grid_pending(&self) -> Option<Value> {
-        self.props
-            .card
-            .as_ref()
-            .filter(|c| c.edit.command.name == SetFrameGrid::NAME)
-            .map(|c| c.edit.command.params.clone())
+    /// The open Columns and rows card's command (`frame.set_grid`), if one is open. It was previewed, so it reads.
+    fn grid_pending(&self) -> Option<SetFrameGrid> {
+        let card = (self.props.card.as_ref()).filter(|c| c.edit.command.name == SetFrameGrid::NAME)?;
+        match card.edit.command.parse::<SetFrameGrid>() {
+            Ok(grid) => grid,
+            Err(_) => None,
+        }
     }
 
     /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the
@@ -1132,19 +1141,28 @@ impl ShellModel {
         facts: &FrameFacts,
         row: &dyn Fn(&str, String, FieldType, String, Value) -> PropRow,
     ) -> Vec<PropRow> {
-        let pending = self.grid_pending().unwrap_or(Value::Null);
+        let pending = self.grid_pending();
         let text = |k: crate::strings::Key<'static>| strings::text(k).to_owned();
         let mut rows = Vec::new();
         for (axis, facts_axis) in [("columns", &facts.columns), ("rows", &facts.rows)] {
             let Some(a) = facts_axis else { continue };
-            let p = &pending[axis];
-            let count = p["count"].as_u64().map_or(a.count.to_string(), |c| c.to_string());
-            let letters = p["counting"].as_str().map_or(a.letters, |c| c == "letters");
-            let skip = p["skip_io"].as_bool().unwrap_or(a.skip_io);
-            let first = match p["first"].as_u64() {
+            let p = pending.as_ref().and_then(|g| {
+                if axis == "columns" {
+                    g.columns.as_ref()
+                } else {
+                    g.rows.as_ref()
+                }
+            });
+            let count = p
+                .and_then(|p| p.count)
+                .map_or(a.count.to_string(), |c| c.to_string());
+            let letters =
+                (p.and_then(|p| p.counting.as_ref())).map_or(a.letters, |c| *c == Counting::Letters);
+            let skip = p.and_then(|p| p.skip_io).unwrap_or(a.skip_io);
+            let first = match p.and_then(|p| p.first) {
                 Some(i) if letters => {
                     let l = axis_letters(skip);
-                    let mut k = i as usize;
+                    let mut k = usize::from(i);
                     let mut out = Vec::new();
                     loop {
                         out.push(l[k % l.len()]);
@@ -1195,7 +1213,7 @@ impl ShellModel {
                 ));
             }
         }
-        let drawn = pending["drawn"].as_bool().unwrap_or(facts.drawn);
+        let drawn = pending.as_ref().and_then(|g| g.drawn).unwrap_or(facts.drawn);
         rows.push(row(
             "both.drawn",
             text(key!("frame-drawn")),
@@ -1208,8 +1226,8 @@ impl ShellModel {
             json!(drawn),
         ));
         if let Some(block) = &facts.block_item {
-            let h = pending["title_block_height"]
-                .as_i64()
+            let h = (pending.as_ref().and_then(|g| g.title_block_height))
+                .map(|n| n.0)
                 .unwrap_or_else(|| block["sheet"]["height"].as_i64().unwrap_or(0));
             let mm = self.frame_mm(h);
             rows.push(row(
@@ -1232,9 +1250,22 @@ impl ShellModel {
         }
         let facts = self.frame_facts()?;
         let key = format!("{FRAME_KIND}/{member}");
-        let mut params = self
-            .grid_pending()
-            .unwrap_or_else(|| json!({"frame": facts.frame.to_string()}));
+        let mut grid = self.grid_pending().unwrap_or_else(|| SetFrameGrid {
+            frame: Id::from_uuid(facts.frame),
+            columns: None,
+            rows: None,
+            drawn: None,
+            title_block_height: None,
+            forks: Vec::new(),
+        });
+        let axis_of = |grid: &SetFrameGrid, axis: &str| -> GridAxis {
+            let slot = if axis == "columns" {
+                &grid.columns
+            } else {
+                &grid.rows
+            };
+            slot.clone().unwrap_or_default()
+        };
         let text = match value {
             Value::String(s) => s.trim().to_owned(),
             other => other.to_string(),
@@ -1247,21 +1278,41 @@ impl ShellModel {
         let (axis, part) = member.split_once('.').unwrap_or((member, ""));
         match (axis, part) {
             (_, "count") => match text.parse::<u16>() {
-                Ok(n) if (1..=ew_api::MAX_AXIS).contains(&n) => params[axis]["count"] = json!(n),
+                Ok(n) if (1..=ew_api::MAX_AXIS).contains(&n) => {
+                    let set = GridAxis {
+                        count: Some(n),
+                        ..axis_of(&grid, axis)
+                    };
+                    put_axis(&mut grid, axis, set);
+                }
                 _ => return Some(refuse(self, key!("error-frame-count"))),
             },
-            (_, "counting") => params[axis]["counting"] = json!(text),
+            (_, "counting") => {
+                let counting = match text.as_str() {
+                    "letters" => Counting::Letters,
+                    "numbers" => Counting::Numbers,
+                    // Another word is refused by the preview, in words, as it was.
+                    other => Counting::Unknown(json!(other)),
+                };
+                let set = GridAxis {
+                    counting: Some(counting),
+                    ..axis_of(&grid, axis)
+                };
+                put_axis(&mut grid, axis, set);
+            }
             (_, "first") => {
                 let facts_axis = if axis == "columns" {
                     &facts.columns
                 } else {
                     &facts.rows
                 };
-                let letters = params[axis]["counting"]
-                    .as_str()
-                    .map_or(facts_axis.as_ref().is_some_and(|a| a.letters), |c| c == "letters");
-                let skip = params[axis]["skip_io"]
-                    .as_bool()
+                let held = axis_of(&grid, axis);
+                let letters = (held.counting.as_ref())
+                    .map_or(facts_axis.as_ref().is_some_and(|a| a.letters), |c| {
+                        *c == Counting::Letters
+                    });
+                let skip = held
+                    .skip_io
                     .unwrap_or(facts_axis.as_ref().is_some_and(|a| a.skip_io));
                 let index = if letters {
                     letter_index(&text, &axis_letters(skip))
@@ -1269,33 +1320,47 @@ impl ShellModel {
                     text.parse::<u16>().ok()
                 };
                 match index.filter(|i| *i <= ew_api::MAX_FIRST) {
-                    Some(i) => params[axis]["first"] = json!(i),
+                    Some(i) => {
+                        let set = GridAxis {
+                            first: Some(i),
+                            ..held
+                        };
+                        put_axis(&mut grid, axis, set);
+                    }
                     None if letters => return Some(refuse(self, key!("error-frame-first-letter"))),
                     None => return Some(refuse(self, key!("error-frame-first-number"))),
                 }
             }
             ("rows", "skip_io") => {
-                params["rows"]["skip_io"] = json!(value.as_bool().unwrap_or(text == "true"))
+                let set = GridAxis {
+                    skip_io: Some(value.as_bool().unwrap_or(text == "true")),
+                    ..axis_of(&grid, "rows")
+                };
+                put_axis(&mut grid, "rows", set);
             }
-            ("both", "drawn") => params["drawn"] = json!(value.as_bool().unwrap_or(text == "true")),
+            ("both", "drawn") => grid.drawn = Some(value.as_bool().unwrap_or(text == "true")),
             ("both", "block_height") => match ew_api::output::parse_mm(&text) {
-                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
-                    params["title_block_height"] = json!(nm);
+                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) && i64::try_from(nm).is_ok() => {
+                    grid.title_block_height = i64::try_from(nm).ok().map(ew_units::Nm);
                 }
                 _ => return Some(refuse(self, key!("error-frame-block-height"))),
             },
             _ => return None,
         }
         // The forks of the copies the change makes the project's own: the title block's too with its height.
-        let forks = if params.get("title_block_height").is_some() {
+        let forks = if grid.title_block_height.is_some() {
             &facts.grid_forks
         } else {
             &facts.frame_forks
         };
-        params["forks"] = json!(forks.iter().map(|u| u.to_string()).collect::<Vec<_>>());
+        grid.forks = forks.iter().map(|u| Id::from_uuid(*u)).collect();
+        let command = match AnyCommand::of(&grid) {
+            Ok(command) => command,
+            Err(e) => return Some(super::tools::command_failed(&e, &Value::Null)),
+        };
         self.props.edit = None;
         self.props.choices = None;
-        let out = self.preview_host_card("frame.set_grid", params, key!("reason-frame-grid"));
+        let out = self.preview_host_card(SetFrameGrid::NAME, command.params, key!("reason-frame-grid"));
         // The rows show the card's values.
         self.props.key = None;
         Some(out)

@@ -18,7 +18,10 @@
 //! A tip is shown only while `tips` is on, the first three only while first run's answer `comes_from` is `eplan` or
 //! `qet`, and each at most once: its word enters `tips_seen` in `settings.toml` when it is shown.
 
+use ew_api::AnyCommand;
+use ew_api::commands::{ItemKindParam, PlaceItem, ShapeParam};
 use ew_api::output::{NavKind, NavTable, PageTables, Uuid};
+use ew_units::Pt2;
 use serde_json::{Value, json};
 
 use super::{Outcome, ShellModel};
@@ -72,20 +75,22 @@ impl Tip {
 
 /// Whether `cmd` (an `item.place` of the Graphic tool) places a line or a polyline with a point on a connection point
 /// of `tables` (the page before the commit): tip 1's habit.
-pub(super) fn line_ends_on_cp(cmd: &Value, tables: Option<&PageTables>) -> bool {
+pub(super) fn line_ends_on_cp(cmd: &AnyCommand, tables: Option<&PageTables>) -> bool {
     let Some(tables) = tables else { return false };
-    let shape = &cmd["kind"]["graphic"]["shape"];
-    let points: Vec<&Value> = if let Some(line) = shape.get("line") {
-        vec![&line["a"], &line["b"]]
-    } else if let Some(points) = shape["polyline"]["points"].as_array() {
-        points.iter().collect()
-    } else {
+    let Ok(Some(place)) = cmd.parse::<PlaceItem>() else {
         return false;
     };
-    points.iter().any(|p| {
-        let at = (p[0].as_i64(), p[1].as_i64());
-        tables.cps.iter().any(|c| (Some(c.at.0), Some(c.at.1)) == at)
-    })
+    let ItemKindParam::Graphic(graphic) = place.kind else {
+        return false;
+    };
+    let points: Vec<Pt2> = match graphic.shape {
+        ShapeParam::Line { a, b } => vec![a, b],
+        ShapeParam::Polyline { points } => points,
+        _ => return false,
+    };
+    points
+        .iter()
+        .any(|p| tables.cps.iter().any(|c| c.at == (p.x.0, p.y.0)))
 }
 
 /// The origins (first run's step 2) the tips are for.

@@ -42,7 +42,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, PlaceBlackBox, PlaceBusSymbol};
+use ew_api::commands::{Command as _, PlaceBlackBox, PlaceBusSymbol, PortsTarget};
 use ew_api::geometry::Dir;
 use serde_json::{Value, json};
 
@@ -971,17 +971,20 @@ impl Tool for BlackBoxTool {
     }
 
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
-        let json = cmd.to_json().ok();
-        let ports = cmd.name() == PlaceBusSymbol::NAME;
+        let any = AnyCommand::of(cmd).ok();
+        let positions = any.as_ref().is_some_and(|a| {
+            matches!(a.parse::<PlaceBlackBox>(), Ok(Some(b)) if b.box_.as_ref().is_some_and(|x| x.slots.is_some()))
+        });
+        let on_device = any.as_ref().is_some_and(|a| {
+            matches!(a.parse::<PlaceBusSymbol>(), Ok(Some(p)) if matches!(p.target, PortsTarget::Device { .. }))
+        });
         super::Follows {
             // A valve terminal drawn as its positions answers as a placement does, with what its positions hold.
-            placed: (cmd.name() == PlaceBlackBox::NAME
-                && json.as_ref().is_some_and(|j| j["box"].get("slots").is_some()))
-            .then(super::Placement::default),
+            placed: positions.then(super::Placement::default),
             // A station placed first on a bus page takes the tag of the page its box is drawn on now, which the toast
             // says.
             retag: true,
-            drew_existing: ports && json.as_ref().is_some_and(|j| j["target"].get("device").is_some()),
+            drew_existing: on_device,
             // A box one click places (a valve terminal's positions, a plug's pins) is one box: the tool gives way to
             // Select (a second click placed a second terminal on the first). So does a station put on a bus page: its
             // interfaces are all drawn there now, and the tool kept taking it ("-3A1 DP is drawn on this page

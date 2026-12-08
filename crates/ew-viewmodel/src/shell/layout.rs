@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use ew_api::AnyCommand;
 use ew_api::checks::{CheckMode, FindingState};
+use ew_api::commands::{Command as _, ShiftThings};
 use ew_api::output::{Fit, PanelPlacement, PanelTables, SnapMode, Uuid, fits_rail};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
@@ -886,14 +887,24 @@ impl ShellModel {
             let last = self.record.steps.pop();
             let earlier = self.record.steps.pop();
             self.record.steps.extend(last.map(|mut l| {
-                if l.cmd == "layout.shift"
+                let shift_of = |params: &Value| {
+                    let command = AnyCommand {
+                        name: ShiftThings::NAME.to_owned(),
+                        params: params.clone(),
+                    };
+                    command.parse::<ShiftThings>()
+                };
+                if l.cmd == ShiftThings::NAME
                     && let Some(e) = earlier.filter(|e| e.cmd == l.cmd)
+                    && let (Ok(Some(was)), Ok(Some(now))) = (shift_of(&e.params), shift_of(&l.params))
                 {
-                    let axis = |p: &Value, i: usize| i128::from(p["by"][i].as_i64().unwrap_or(0));
-                    l.params["by"] = json!([
-                        clamp64(axis(&e.params, 0) + axis(&l.params, 0)),
-                        clamp64(axis(&e.params, 1) + axis(&l.params, 1)),
-                    ]);
+                    let sum = |a: ew_units::Nm, b: ew_units::Nm| {
+                        ew_units::Nm(clamp64(i128::from(a.0) + i128::from(b.0)))
+                    };
+                    let by = ew_units::Pt2::new(sum(was.by.x, now.by.x), sum(was.by.y, now.by.y));
+                    if let Ok(merged) = AnyCommand::of(&ShiftThings { by, ..now }) {
+                        l.params = merged.params;
+                    }
                 }
                 l
             }));

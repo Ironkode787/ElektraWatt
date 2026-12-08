@@ -16,7 +16,7 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use ew_api::commands::ReshapeBox;
+use ew_api::commands::{DrawToIp, IpDirection, ReshapeBox};
 use ew_api::output::{SymbolShape, TableRep};
 use serde_json::{Map, Value, json};
 
@@ -74,6 +74,18 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
 type ArrangeKey = (Option<String>, String, String, (i64, i64));
+
+/// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
+pub(super) struct IpPoint<'a> {
+    /// The point's name.
+    pub name: &'a str,
+    /// Its direction.
+    pub direction: &'a IpDirection,
+    /// Where it stands, in page nm.
+    pub pos: ew_units::Pt2,
+    /// Whether it joins an external connection.
+    pub external: bool,
+}
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
@@ -279,16 +291,19 @@ impl ShellModel {
             Some(Ok((out, name, direction))) => {
                 // The IP symbol the project lacks travels in the wire's command (one undo step).
                 let out = match out {
-                    ToolOutput::Commit(cmd) if !copies.is_empty() => match cmd.to_json() {
-                        Ok(mut params) => {
-                            params["copies"] = Value::Array(copies);
-                            ToolOutput::Commit(Box::new(ew_api::AnyCommand {
-                                name: cmd.name().to_owned(),
-                                params,
-                            }))
+                    ToolOutput::Commit(cmd) if !copies.is_empty() => {
+                        // The wire's command carries them; a command that cannot be written so is refused.
+                        let written =
+                            ew_api::AnyCommand::of(&*cmd).and_then(|any| match any.parse::<DrawToIp>() {
+                                Ok(Some(draw)) => ew_api::AnyCommand::of(&DrawToIp { copies, ..draw }),
+                                Ok(None) => Ok(any),
+                                Err(e) => Err(e),
+                            });
+                        match written {
+                            Ok(any) => ToolOutput::Commit(Box::new(any)),
+                            Err(e) => crate::tools::command_refused(&e),
                         }
-                        Err(_) => ToolOutput::Commit(cmd),
-                    },
+                    }
                     other => other,
                 };
                 let outcome = self.apply_tool_output(out);
@@ -495,18 +510,23 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// The toast's sentence for a point `ip.place` put down free (`params`, the command's): what was made and where its
-    /// partner is, "IP-1: source here at 101-B2, target on /102.3", or that it has none yet (the toast
+    /// The toast's sentence for a point `ip.place` put down free (or the point of a `connection.draw_to_ip`): what was
+    /// made and where its partner is, "IP-1: source here at 101-B2, target on /102.3", or that it has none yet (the toast
     /// said how D would have made the opposite); `None` for an external connection point or an undirected one. With
     /// `cell` false it leaves out the point's cell, which the sentence before it says (a point dropped on a pin).
     #[inline(never)]
-    pub(super) fn ip_placed_text(&self, params: &Value, cell: bool) -> Option<String> {
-        if !params["external"].is_null() {
+    pub(super) fn ip_placed_text(&self, ip: &IpPoint<'_>, cell: bool) -> Option<String> {
+        if ip.external {
             return None;
         }
-        let name = params["name"].as_str()?;
-        let direction = params["direction"].as_str()?;
-        let pos = (params["pos"][0].as_i64()?, params["pos"][1].as_i64()?);
+        let name = ip.name;
+        let direction = match ip.direction {
+            IpDirection::Source => IpDir::Source,
+            IpDirection::Target => IpDir::Target,
+            IpDirection::Undirected => IpDir::Undirected,
+            _ => return None,
+        };
+        let pos = (ip.pos.x.0, ip.pos.y.0);
         // The point as the model holds it now: its printed cross-reference names where its partners are.
         let partner = self
             .current_folio()
@@ -519,7 +539,7 @@ impl ShellModel {
                 })
             })
             .filter(|c| !c.is_empty());
-        let keys = match (IpDir::from_word(direction)?, partner.is_some()) {
+        let keys = match (direction, partner.is_some()) {
             (IpDir::Source, true) => (
                 key!("toast-ip-placed-source"),
                 key!("toast-ip-placed-source-no-cell"),
