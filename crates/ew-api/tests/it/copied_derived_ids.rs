@@ -18,8 +18,8 @@ use crate::common::{self, Dir, tiers};
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_api::library::Registry;
 use ew_api::{
-    AnyCommand, CmdLog, CopyFolios, InsertAt, MacroScope, MacroSpec, MacroValues, NewProjectKind, PageCopySpec,
-    ProjectTemplate, Session, SessionOptions, StoreOptions,
+    AnyCommand, CmdLog, CopyFolios, InsertAt, MacroScope, MacroSpec, MacroValues, NewProjectKind,
+    PageCopySpec, ProjectTemplate, Session, SessionOptions, StoreOptions,
 };
 use ew_ids::{Id, Uuid};
 use ew_mltext::MlText;
@@ -94,16 +94,30 @@ fn kept_apart(s: &Session, groups: usize) {
     let named = named(s);
     for ((module, number), ids) in &twins {
         let derived: Id<()> = ew_ids::v5::plc_channel_id(Id::<()>::from_uuid(*module), *number);
-        assert!(ids.contains(&derived.as_uuid()), "one keeps the derived ID: {ids:?}");
-        let others: BTreeSet<Uuid> = ids.iter().copied().filter(|id| *id != derived.as_uuid()).collect();
+        assert!(
+            ids.contains(&derived.as_uuid()),
+            "one keeps the derived ID: {ids:?}"
+        );
+        let others: BTreeSet<Uuid> = ids
+            .iter()
+            .copied()
+            .filter(|id| *id != derived.as_uuid())
+            .collect();
         assert_eq!(others.len(), 1, "{ids:?}");
-        assert!(others.is_subset(&named), "EW-CORE-008 names {others:?}: {named:?}");
+        assert!(
+            others.is_subset(&named),
+            "EW-CORE-008 names {others:?}: {named:?}"
+        );
     }
 }
 
 /// The channel IDs of a session, all of them.
 fn channel_ids(s: &Session) -> BTreeSet<Uuid> {
-    s.query().table::<Channel>().ids().map(|id| id.as_uuid()).collect()
+    s.query()
+        .table::<Channel>()
+        .ids()
+        .map(|id| id.as_uuid())
+        .collect()
 }
 
 #[test]
@@ -141,7 +155,10 @@ fn a_project_from_a_basic_project_keeps_both_channels() {
     let work = Dir(ew_testdir::fresh_dir("ew-api-twin-channels-basic"));
     let (a, b) = two_copies(session(2, None), &work);
     kept_apart(&a, 1);
-    assert!(!channel_ids(&a).contains(&TWIN), "the twin is copied under a new ID");
+    assert!(
+        !channel_ids(&a).contains(&TWIN),
+        "the twin is copied under a new ID"
+    );
     assert_eq!(channel_ids(&a), channel_ids(&b), "one seed, the same IDs");
 }
 
@@ -177,14 +194,22 @@ fn a_project_from_a_basic_project_keeps_two_ways_of_one_wire() {
         panic!("one wire with two ways: {twins:?}")
     };
     let derived: Id<()> = ew_ids::v5::route_id(Id::<()>::from_uuid(*wire));
-    assert!(ids.contains(&derived.as_uuid()), "one keeps the derived ID: {ids:?}");
+    assert!(
+        ids.contains(&derived.as_uuid()),
+        "one keeps the derived ID: {ids:?}"
+    );
     assert!(!ids.contains(&TWIN), "the second is copied under a new ID");
     assert_eq!(twins, ways(&b), "one seed, the same IDs");
 }
 
 /// The representations of the module of [`TWIN`] on 201.
 fn reps_of_module(s: &Session) -> Vec<Uuid> {
-    let module = s.query().table::<Channel>().get(Id::from_uuid(TWIN)).expect("the twin").module;
+    let module = s
+        .query()
+        .table::<Channel>()
+        .get(Id::from_uuid(TWIN))
+        .expect("the twin")
+        .module;
     (s.page_tables("201").expect("201").reps.iter())
         .filter(|r| r.device == Some(module.as_uuid()))
         .map(|r| r.id)
@@ -210,20 +235,32 @@ fn a_paste_makes_no_pair_and_replays_to_the_same_ids() {
     let mut carrying = fragment.clone();
     let channels: Vec<serde_json::Value> = {
         let q = s.query();
-        let module = q.table::<Channel>().get(Id::from_uuid(TWIN)).expect("the twin").module;
+        let module = q
+            .table::<Channel>()
+            .get(Id::from_uuid(TWIN))
+            .expect("the twin")
+            .module;
         (q.table::<Channel>().iter())
             .filter(|(_, c)| c.module == module)
             .map(|(_, c)| serde_json::to_value(Record::Channel(Channel::clone(c))).expect("a record"))
             .collect()
     };
-    carrying["records"].as_array_mut().expect("the records").extend(channels);
-    let refused = s.preview(&paste(&carrying)).expect_err("a fragment with channels");
+    carrying["records"]
+        .as_array_mut()
+        .expect("the records")
+        .extend(channels);
+    let refused = s
+        .preview(&paste(&carrying))
+        .expect_err("a fragment with channels");
     assert!(!refused.to_string().is_empty());
     let before = channel_ids(&s);
     let cmd = paste(&fragment);
     let preview = s.preview(&cmd).expect("the paste");
     s.commit(preview).expect("committed");
-    assert!(channel_ids(&s).len() > before.len(), "the pasted module has its channels");
+    assert!(
+        channel_ids(&s).len() > before.len(),
+        "the pasted module has its channels"
+    );
     kept_apart(&s, 1);
     replays_alike(&s, &cmd, 4);
 }
@@ -237,7 +274,11 @@ fn replays_alike(s: &Session, cmd: &AnyCommand, seed: u64) {
     replay
         .run_script(&CmdLog::parse(&text).expect("a log"), "ft2478.ewcmd")
         .expect("the replay runs");
-    assert_eq!(channel_ids(&replay), channel_ids(s), "the replay makes the same IDs");
+    assert_eq!(
+        channel_ids(&replay),
+        channel_ids(s),
+        "the replay makes the same IDs"
+    );
 }
 
 /// A copy of page 201 copies the pair; replayed, the same IDs.

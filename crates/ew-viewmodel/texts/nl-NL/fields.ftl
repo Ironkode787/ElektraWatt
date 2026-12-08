@@ -1362,6 +1362,7 @@ choice-top-right = Rechtsboven
 field-word-hole-choices = Verplaatste of weggelaten gaten
 field-placement-hole-choices-item-hole-x = Gat van zijn artikel, X (mm)
 field-placement-hole-choices-item-hole-y = Gat van zijn artikel, Y (mm)
+field-placement-added = Toegevoegd artikel
 field-carrier-hole-choices-item-hole-x = Gat van zijn artikel, X (mm)
 field-carrier-hole-choices-item-hole-y = Gat van zijn artikel, Y (mm)
 field-word-index = Gatnummer

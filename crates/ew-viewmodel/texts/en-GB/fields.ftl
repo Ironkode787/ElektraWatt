@@ -1372,6 +1372,7 @@ choice-top-right = Top right
 field-word-hole-choices = Holes moved or left out
 field-placement-hole-choices-item-hole-x = Its part's hole, X (mm)
 field-placement-hole-choices-item-hole-y = Its part's hole, Y (mm)
+field-placement-added = Added part
 field-carrier-hole-choices-item-hole-x = Its part's hole, X (mm)
 field-carrier-hole-choices-item-hole-y = Its part's hole, Y (mm)
 field-word-index = Hole number

@@ -110,7 +110,12 @@ impl Blocks {
     }
 
     fn added_of(&self, p: Id<Placement>) -> Option<u16> {
-        self.s.query().table::<Placement>().get(p).expect("the placement").added
+        self.s
+            .query()
+            .table::<Placement>()
+            .get(p)
+            .expect("the placement")
+            .added
     }
 
     /// The device's functions of the added part `number` (`None`: its own).
@@ -183,7 +188,8 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         let first = b.place(100).expect("the first block");
         let second = b.place(200).expect("the second block");
         let pose = |b: &Blocks, p: Id<Placement>| {
-            serde_json::to_value(b.s.query().table::<Placement>().get(p).expect("placed").pose).expect("a pose")
+            serde_json::to_value(b.s.query().table::<Placement>().get(p).expect("placed").pose)
+                .expect("a pose")
         };
         let params = json!({"placement": id_json(first), "pose": pose(&b, first), "part": id_json(part)});
         common::run_cmd(&mut b.s, "layout.move", params);
@@ -201,7 +207,10 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         );
         for (p, n) in [(first, n1), (second, n2)] {
             let row = b.s.query().table::<Placement>().get(p).expect("placed").clone();
-            assert_eq!((row.part.as_ref().map(|r| r.copy), row.added), (Some(other), Some(n)));
+            assert_eq!(
+                (row.part.as_ref().map(|r| r.copy), row.added),
+                (Some(other), Some(n))
+            );
         }
         assert!(b.lay003().is_empty());
         assert!(b.unplaced().is_empty());
@@ -304,7 +313,12 @@ fn a_device_joined_whole_brings_its_placement_as_its_added_part() {
         "rep.join_device",
         json!({"rep": id_json(rep), "device": id_json(target)}),
     );
-    let row = (s.query().table::<Placement>().get(moved).expect("the placement stays")).clone();
+    let row = (s
+        .query()
+        .table::<Placement>()
+        .get(moved)
+        .expect("the placement stays"))
+    .clone();
     assert_eq!(row.device, target);
     let n = row.added.expect("it names the added part");
     let used = (s.query().devices().get(target).expect("-102F1").parts.iter())
@@ -335,7 +349,9 @@ fn a_copy_keeps_the_numbers_of_its_placements() {
     b.place(100).expect("the first block");
     b.place(200).expect("the second block");
     let numbers = |s: &Session| {
-        let mut n: Vec<Option<u16>> = (s.query().table::<Placement>().iter()).map(|(_, p)| p.added).collect();
+        let mut n: Vec<Option<u16>> = (s.query().table::<Placement>().iter())
+            .map(|(_, p)| p.added)
+            .collect();
         n.sort();
         n
     };
