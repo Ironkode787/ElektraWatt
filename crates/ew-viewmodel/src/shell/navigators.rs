@@ -55,7 +55,7 @@ pub(super) enum PagePlace {
     /// The front matter: the pages of no section.
     Front,
     /// A section to make: its number, first and last folio.
-    Make(u32, u32, u32),
+    Make(u16, u32, u32),
 }
 
 /// A chip of the line "Not on this page": a drawable of the marked rows on another page.
@@ -921,12 +921,12 @@ impl ShellModel {
     /// The section a page of `kind` at folio number `number` makes (`page.create`'s and `rep.move_to_new_page`'s
     /// `new_section`), titled with the kind's name: its number and the command's, where the kind's place is a section to
     /// make that holds the number.
-    pub(super) fn new_section_for(&self, kind: &str, number: u32) -> Option<(u32, CreateSection)> {
+    pub(super) fn new_section_for(&self, kind: &str, number: u32) -> Option<(u16, CreateSection)> {
         match self.page_place(kind) {
             PagePlace::Make(n, first, last) if (first..=last).contains(&number) => Some((
                 n,
                 CreateSection {
-                    number: u16::try_from(n).ok()?,
+                    number: n,
                     folio_range: (first, last),
                     title: MlText::neutral(&strings::choice_text(kind)),
                     divider: false,

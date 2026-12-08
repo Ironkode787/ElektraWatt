@@ -6,6 +6,7 @@
 //! and a row's Rename… and Remove.
 
 use ew_api::AnyCommand;
+use ew_api::commands::SetManyFields;
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -142,11 +143,10 @@ impl ShellModel {
             // The window's language, as the row shows the value.
             Some(strings::rule_language()),
         );
-        let cmd = AnyCommand {
-            name: "fields.set_many".to_owned(),
-            params: json!({ "edits": edits }),
-        };
-        let out = self.run_commit(&cmd);
+        let out = self.run_commit(&SetManyFields {
+            edits,
+            copies: Vec::new(),
+        });
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
             _ => {

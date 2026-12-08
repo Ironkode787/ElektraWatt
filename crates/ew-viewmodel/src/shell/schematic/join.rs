@@ -493,11 +493,7 @@ impl ShellModel {
         self.tools.chooser = None;
         let out = match row.value {
             ChooserValue::JoinRep { rep, device } => {
-                let join = match command_of::<JoinDevice>(serde_json::json!({ "rep": rep, "device": device }))
-                {
-                    Ok(join) => join,
-                    Err(out) => return out,
-                };
+                let join = command_of::<JoinDevice>(serde_json::json!({ "rep": rep, "device": device }));
                 let (outcome, notices) = self.run_logged_or_commit(&join, None);
                 if outcome == Outcome::Done
                     && let Some(toast) = rep.parse().ok().and_then(|r| self.joined_toast(r, &notices))

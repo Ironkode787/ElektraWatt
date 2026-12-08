@@ -1172,7 +1172,7 @@ impl ShellModel {
                         .and_then(|(s, _)| s.targets.first().copied());
                     let value = port
                         .and_then(|p| self.project.as_ref()?.session.next_free_address(p))
-                        .and_then(|address| serde_json::to_value(address).ok());
+                        .map(|address| json!(address));
                     match value {
                         Some(value) => self.commit_value(&row, value, String::new(), Vec::new()),
                         None => Outcome::refused(key!("reason-action-not-offered")),

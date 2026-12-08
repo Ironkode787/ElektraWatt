@@ -209,7 +209,7 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let command = or_return!(command_of::<CreatePage>(params));
+        let command = command_of::<CreatePage>(params);
         let (out, notices) = self.host_create_noticed(&command);
         let out = self.form_done(PAGE_NEW.action, out);
         if out == Outcome::Done
@@ -255,16 +255,16 @@ impl ShellModel {
 
     /// What New section proposes: the number after the highest section's, and the hundred of folios after the last
     /// folio any section holds (the sections of a drawing set are hundreds by convention: 100 to 199, 200 to 299).
-    pub fn new_section_proposal(&self) -> (u32, u32, u32) {
-        let (mut number, mut end) = (0u32, 0u32);
+    pub fn new_section_proposal(&self) -> (u16, u32, u32) {
+        let (mut number, mut end) = (0u16, 0u32);
         if let Some(project) = &self.project {
             for (_, s) in project.session.query().sections().iter() {
-                number = number.max(u32::from(s.number));
+                number = number.max(s.number);
                 end = end.max(s.folio_range.1);
             }
         }
         let first = (end / 100 + 1) * 100;
-        (number + 1, first, first + 99)
+        (number.saturating_add(1), first, first + 99)
     }
 
     /// `section.new {title, first, last, number?, function?, location?}`: one `section.create` of the folio range
@@ -287,7 +287,7 @@ impl ShellModel {
                 for (name, typed, proposal) in [
                     ("first", &first, from),
                     ("last", &last, to),
-                    ("number", &number, next),
+                    ("number", &number, u32::from(next)),
                 ] {
                     if typed.is_empty() {
                         filled.insert(name.into(), Value::String(proposal.to_string()));
@@ -308,7 +308,7 @@ impl ShellModel {
             .and_then(|a| Ok((a, whole("last", &last)?)))
             .and_then(|(a, b)| {
                 let n = if number.is_empty() {
-                    next
+                    u32::from(next)
                 } else {
                     whole("number", &number)?
                 };
@@ -338,7 +338,7 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let command = or_return!(command_of::<CreateSection>(params));
+        let command = command_of::<CreateSection>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             self.notify(
@@ -586,7 +586,7 @@ impl ShellModel {
         if !description.trim().is_empty() {
             params["description"] = Value::String(description.trim().to_owned());
         }
-        let command = or_return!(command_of::<CreateStructureNode>(params));
+        let command = command_of::<CreateStructureNode>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             // The node as a person reads it: its aspect's word and its designation with the aspect's sign.

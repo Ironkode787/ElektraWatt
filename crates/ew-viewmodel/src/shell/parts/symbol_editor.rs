@@ -843,12 +843,7 @@ impl ShellModel {
         if let Some(title) = title {
             params["title"] = json!(title);
         }
-        let command = match crate::shell::tools::command_of::<ew_api::commands::CreatePage>(params) {
-            Ok(command) => command,
-            Err(Outcome::Failed { message }) => return Err(message),
-            Err(Outcome::Refused { reason }) => return Err(strings::render(&reason)),
-            Err(Outcome::Done) => return Ok(()),
-        };
+        let command = crate::shell::tools::command_of::<ew_api::commands::CreatePage>(params);
         match self.host_create(&command) {
             Outcome::Done => {}
             Outcome::Failed { message } => return Err(message),

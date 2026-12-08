@@ -184,7 +184,7 @@ impl ShellModel {
 
     /// The devices of the selection: a selected device, the device of a selected function or of a selected
     /// representation's function; sorted, once each.
-    pub(super) fn selected_devices(&self) -> Vec<String> {
+    pub(super) fn selected_devices(&self) -> Vec<Uuid> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -215,7 +215,7 @@ impl ShellModel {
                 out.insert(d.as_uuid());
             }
         }
-        out.into_iter().map(|u| u.to_string()).collect()
+        out.into_iter().collect()
     }
 
     /// The selected terminals of `tables` (by their symbols or their devices) with their points, when they stand in

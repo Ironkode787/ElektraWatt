@@ -28,11 +28,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{Cell, DeviceTag, MainRep, PageOrder, PageRef, Q, RepAnchorCell, TagSource};
 use ew_ids::{Id, Uuid};
-use ew_schema::{Device, Function, Kind, Page, Representation};
+use ew_schema::{Device, Function, Page, Representation};
 use serde_json::Value;
 
 use crate::Session;
-use crate::commands::{SetFields, SetManyFields};
+use crate::commands::{KindName, SetFields, SetManyFields};
 use crate::output::{FieldType, format_field_value};
 
 /// The most hits a search returns; beyond, the results are `truncated` and replace is refused.
@@ -202,7 +202,7 @@ impl Target {
 /// One searched string before matching.
 struct Candidate {
     record: Uuid,
-    kind: Kind,
+    kind: KindName,
     row_path: String,
     label_key: &'static str,
     subject: String,
@@ -473,7 +473,7 @@ impl Session {
             };
             let base = |row_path: String, label_key: &'static str, text: String| Candidate {
                 record: d.as_uuid(),
-                kind: Kind::Device,
+                kind: KindName::Device,
                 row_path,
                 label_key,
                 subject: subject.clone(),
@@ -612,7 +612,7 @@ impl Session {
                         let text = ew_mltext::to_nfc(&text).into_owned();
                         candidates.push(Candidate {
                             record: p.as_uuid(),
-                            kind: Kind::Page,
+                            kind: KindName::Page,
                             row_path: ml_path(member, lang.as_deref()),
                             label_key,
                             subject: subject.clone(),
@@ -670,7 +670,7 @@ impl Session {
             }
             let hit = FindHit {
                 record: c.record,
-                kind: c.kind.name().to_owned(),
+                kind: c.kind.kind().name().to_owned(),
                 row_path: c.row_path.clone(),
                 label_key: c.label_key.to_owned(),
                 subject: c.subject.clone(),
@@ -715,7 +715,7 @@ impl Session {
 /// The `fields.set_many` of the replaceable hits with `after`, or `None` when nothing changes.
 fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<SetManyFields> {
     // The new value of each (record, member), starting from the record's current member, hits applied in order.
-    let mut members: BTreeMap<(Uuid, &'static str), (Kind, Value, Value)> = BTreeMap::new();
+    let mut members: BTreeMap<(Uuid, &'static str), (KindName, Value, Value)> = BTreeMap::new();
     for (c, hit) in found {
         let (Some(after), Some(target)) = (&hit.after, &c.target) else {
             continue;
@@ -748,7 +748,7 @@ fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<SetManyFields
         }
     }
     // One entry per (kind, path, value) with every record that gets it.
-    let mut entries: Vec<(Kind, &'static str, Value, Vec<Uuid>)> = Vec::new();
+    let mut entries: Vec<(KindName, &'static str, Value, Vec<Uuid>)> = Vec::new();
     for ((record, member), (kind, before, after)) in members {
         if before == after {
             continue;
@@ -767,18 +767,15 @@ fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<SetManyFields
     for e in &mut entries {
         e.3.sort();
     }
-    entries.sort_by(|a, b| (a.0.rank(), a.1, a.3.first()).cmp(&(b.0.rank(), b.1, b.3.first())));
+    entries.sort_by(|a, b| (a.0.kind().rank(), a.1, a.3.first()).cmp(&(b.0.kind().rank(), b.1, b.3.first())));
     let edits: Vec<SetFields> = entries
         .into_iter()
-        .filter_map(|(kind, member, value, targets)| {
-            Some(SetFields {
-                // The record kinds a find reaches are named by `fields.set` as they are by the registry.
-                kind: serde_json::from_value(Value::String(kind.name().to_owned())).ok()?,
-                targets: targets.into_iter().map(Id::from_uuid).collect(),
-                path: member.to_owned(),
-                value,
-                copies: Vec::new(),
-            })
+        .map(|(kind, member, value, targets)| SetFields {
+            kind,
+            targets: targets.into_iter().map(Id::from_uuid).collect(),
+            path: member.to_owned(),
+            value,
+            copies: Vec::new(),
         })
         .collect();
     Some(SetManyFields {
@@ -788,13 +785,13 @@ fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<SetManyFields
 }
 
 /// The JSON of `member` (a dotted path) of the record `id`, `null` when absent.
-fn current_member(q: &Q, kind: Kind, id: Uuid, member: &str) -> Value {
+fn current_member(q: &Q, kind: KindName, id: Uuid, member: &str) -> Value {
     let json = match kind {
-        Kind::Device => q
+        KindName::Device => q
             .devices()
             .get(Id::<Device>::from_uuid(id))
             .and_then(|d| serde_json::to_value(&**d).ok()),
-        Kind::Page => q
+        KindName::Page => q
             .pages()
             .get(Id::<Page>::from_uuid(id))
             .and_then(|p| serde_json::to_value(&**p).ok()),

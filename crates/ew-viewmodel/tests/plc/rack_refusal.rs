@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A change of a station the command refuses stays under its rack at the place it was made for.
+
+use crate::common::{Tmp, done, make_project};
+use ew_viewmodel::area::StationCursor;
+use ew_viewmodel::shell::{Mode, Outcome};
+use serde_json::json;
+
+/// A valve put on a position the terminal does not have is the command's refusal, written under the rack at that
+/// position.
+#[test]
+fn a_valve_the_command_refuses_stays_under_the_rack_at_its_position() {
+    let tmp = Tmp::new("rack-refusal");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "fluid", "title": "Fluid"}),
+    );
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-VTM-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    let terminal = s
+        .station_tab()
+        .and_then(|t| t.station)
+        .expect("the terminal is made");
+    let out = s.dispatch(
+        "plc.rack_add",
+        &json!({"part": "EW-GEN-VLV-3", "module": terminal.to_string(), "position": 99}),
+    );
+    let Outcome::Failed { message } = out else {
+        panic!("the position is refused: {out:?}");
+    };
+    let tab = s.station_tab().expect("the station's view stays");
+    assert_eq!(
+        tab.error,
+        Some((
+            Some(StationCursor::Position {
+                module: terminal,
+                position: 99
+            }),
+            message
+        )),
+        "the refusal is written at the position it was made for"
+    );
+}

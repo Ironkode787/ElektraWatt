@@ -197,7 +197,7 @@ impl ShellModel {
                     .collect()
             })
             .unwrap_or_default();
-        let command = command_of::<AddSurface>(params)?;
+        let command = command_of::<AddSurface>(params);
         let out = self.host_create(&command);
         if out != Outcome::Done {
             return Err(out);

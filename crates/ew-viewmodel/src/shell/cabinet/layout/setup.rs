@@ -453,11 +453,7 @@ impl ShellModel {
         let (location_id, location_code) = match target {
             Ok(found) => found,
             Err(code) => {
-                let command =
-                    match command_of::<CreateStructureNode>(json!({"aspect": "location", "code": code})) {
-                        Ok(command) => command,
-                        Err(out) => return self.layout_form_done(ACTION, out),
-                    };
+                let command = command_of::<CreateStructureNode>(json!({"aspect": "location", "code": code}));
                 let out = self.host_create(&command);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);

@@ -1073,7 +1073,7 @@ impl ShellModel {
                 false,
             );
         }
-        let all = or_return!(command_of::<FixAll>(serde_json::json!({ "fixes": fixes })));
+        let all = command_of::<FixAll>(serde_json::json!({ "fixes": fixes }));
         self.preview_fix(&all, rule, n)
     }
 
@@ -1300,11 +1300,10 @@ fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Valu
         params: fix.params.clone(),
     };
     match command.parse::<DrawValves>() {
-        Ok(Some(draw)) => serde_json::to_value(super::fluid::fluid::draw_valves_params(
+        Ok(Some(draw)) => serde_json::json!(super::fluid::fluid::draw_valves_params(
             session,
             draw.terminal.as_uuid(),
-        ))
-        .unwrap_or(command.params),
+        )),
         // Another fix, or one the reader refuses: the commit refuses it in words.
         _ => command.params,
     }

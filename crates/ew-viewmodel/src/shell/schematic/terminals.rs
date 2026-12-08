@@ -211,10 +211,7 @@ impl ShellModel {
                 }
             }
         }
-        let command = match command_of::<CreateDevice>(params) {
-            Ok(command) => command,
-            Err(out) => return self.strip_form_done(out),
-        };
+        let command = command_of::<CreateDevice>(params);
         let out = self.host_commit(&command);
         let out = self.strip_form_done(out);
         if out != Outcome::Done {

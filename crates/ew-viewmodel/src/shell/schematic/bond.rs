@@ -144,7 +144,7 @@ impl ShellModel {
         if let Some(via) = via {
             params["via"] = Value::String(via.to_string());
         }
-        let command = or_return!(command_of::<CreateBond>(params));
+        let command = command_of::<CreateBond>(params);
         self.preview_host_card(&command, key!("reason-bond"))
     }
 

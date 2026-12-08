@@ -265,9 +265,9 @@ impl ShellModel {
         let foot = draw.foot;
         let room = grid.index(right) - grid.index(x0);
         // The boxes in slot order, each with its device and whether it stands at the foot.
-        let mut pieces: Vec<(String, Piece, bool)> = Vec::new();
+        let mut pieces: Vec<(Uuid, Piece, bool)> = Vec::new();
         for d in &draw.devices {
-            let device = d.device.to_string();
+            let device = d.device;
             let Some((_, entry, layout)) = entries.iter().find(|(copy, ..)| *copy == d.part) else {
                 continue;
             };
@@ -280,12 +280,12 @@ impl ShellModel {
             if let Some(layout) = layout {
                 let pins: Vec<u16> = cps.iter().map(|c| c.0).collect();
                 let s = ew_api::part_box::steps(&pins, &[], Some(layout), grid.step().max(1));
-                pieces.push((device.clone(), Piece::Card(s), false));
+                pieces.push((device, Piece::Card(s), false));
                 continue;
             }
             let pins = session.card_pins(d.device, &cps);
             if pins.inputs.is_empty() && pins.outputs.is_empty() {
-                pieces.push((device.clone(), Piece::Plain(cps), false));
+                pieces.push((device, Piece::Plain(cps), false));
                 continue;
             }
             // The card's first box of each row; the rest of a row wider than the page waits for a page of its own.
@@ -296,10 +296,10 @@ impl ShellModel {
                 if std::mem::replace(seen, true) {
                     continue;
                 }
-                pieces.push((device.clone(), Piece::Card(steps), up));
+                pieces.push((device, Piece::Card(steps), up));
             }
         }
-        let to_json = box_json;
+        let to_json = |device: Uuid, laid| box_json(&device.to_string(), laid);
         let card_at =
             |steps: &BoxSteps, at: (i64, i64)| crate::tools::black_box::card_on_grid(steps, page_grid, at);
         let mut boxes: Vec<(usize, Value)> = Vec::new();
@@ -308,7 +308,7 @@ impl ShellModel {
         let mut flow = (x0, y0, y0);
         let head = |flow: &mut (i64, i64, i64),
                     i: usize,
-                    device: &str,
+                    device: Uuid,
                     piece: &Piece,
                     boxes: &mut Vec<(usize, Value)>,
                     rects: &mut Vec<[i64; 4]>| {
@@ -344,7 +344,7 @@ impl ShellModel {
         for (i, (device, piece, _)) in pieces.iter().enumerate() {
             if matches!(piece, Piece::Plain(_)) {
                 let (before, count) = (flow, boxes.len());
-                head(&mut flow, i, device, piece, &mut boxes, &mut rects);
+                head(&mut flow, i, *device, piece, &mut boxes, &mut rects);
                 if boxes.len() > count && rects.last().is_some_and(|r| r[3] > foot) {
                     boxes.pop();
                     rects.pop();
@@ -388,19 +388,19 @@ impl ShellModel {
                     .map(|x| (x, t))
             })
         };
-        let mut left: Vec<String> = Vec::new();
+        let mut left: Vec<Uuid> = Vec::new();
         for (i, (device, piece, up)) in pieces.iter().enumerate() {
             let Piece::Card(s) = piece else { continue };
             match find(s, *up, &rects).and_then(|at| card_at(s, at)) {
                 Some(laid) => {
-                    let (json, rect) = to_json(device, laid);
+                    let (json, rect) = to_json(*device, laid);
                     boxes.push((i, json));
                     rects.push(rect);
                 }
                 // No room on the page: the card waits for another page, which the person chooses.
                 None => {
                     if !left.iter().any(|d| d == device) {
-                        left.push(device.clone());
+                        left.push(*device);
                     }
                 }
             }
@@ -438,7 +438,7 @@ impl ShellModel {
                     let Some(laid) = lay(grid_x(c), grid.coord(k)) else {
                         continue;
                     };
-                    let (json, rect) = to_json(device, laid);
+                    let (json, rect) = to_json(*device, laid);
                     if rect[3] > foot {
                         break 'lines;
                     }
@@ -455,7 +455,7 @@ impl ShellModel {
                 }
                 None => {
                     if !left.iter().any(|d| d == device) {
-                        left.push(device.clone());
+                        left.push(*device);
                     }
                 }
             }
@@ -472,7 +472,7 @@ impl ShellModel {
             copies: draw.copies,
             replace: Vec::new(),
         };
-        Some((command, left.iter().filter_map(|d| d.parse().ok()).collect()))
+        Some((command, left))
     }
 
     /// Draws devices of `station` not drawn yet on a schematic page with one `plc.draw_station`: all of them (`only`

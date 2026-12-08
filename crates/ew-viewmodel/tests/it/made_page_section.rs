@@ -94,6 +94,7 @@ fn a_page_of_a_kind_no_section_is_for_makes_its_section_and_says_so() {
     let mut s = job(&tmp);
     // The section New section proposes: its number, and the first and last folio of its hundred.
     let (n, first, last) = s.new_section_proposal();
+    let n = u32::from(n);
     done(&mut s, "page.new", json!({"type": "graphic"}));
     assert_eq!(
         (field(&s, "folio"), field(&s, "section")),
@@ -188,6 +189,7 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
     done(&mut s, "page.new", page);
     // The copy's section takes the number New section proposes; its folios are the hundred of folio 301.
     let (n, _, _) = s.new_section_proposal();
+    let n = u32::from(n);
     done(&mut s, "pages.copy", json!({"pages": ["101"], "offset": 200}));
     let notices = s.preview_pane().notice_words().join("\n");
     let said = format!("section {n} Wiring Definition (folios 300 to 399) is made for it");

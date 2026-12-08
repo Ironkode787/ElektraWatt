@@ -768,13 +768,7 @@ impl ShellModel {
                 if devices.is_empty() {
                     return Outcome::refused(key!("reason-no-devices-selected"));
                 }
-                DeviceScope::Selection(
-                    devices
-                        .iter()
-                        .filter_map(|d| d.parse().ok())
-                        .map(Id::from_uuid)
-                        .collect(),
-                )
+                DeviceScope::Selection(devices.into_iter().map(Id::from_uuid).collect())
             }
             _ => return failed(key!("error-bad-param"), &["scope"]),
         };

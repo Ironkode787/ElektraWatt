@@ -1077,9 +1077,10 @@ impl Draft {
             "qet-a3-grid" => A3_GRID_FRAME,
             _ => GRID_FRAME,
         };
+        let frames = ew_api::shipped_frames(default)?;
         Some((
             "project.settings.set",
-            serde_json::to_value(ew_api::shipped_frames(default)?).ok()?,
+            json!({ "member": frames.member, "value": frames.value }),
         ))
     }
 

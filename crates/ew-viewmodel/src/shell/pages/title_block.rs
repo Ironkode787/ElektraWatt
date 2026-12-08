@@ -586,12 +586,8 @@ impl ShellModel {
                 } else {
                     (&mut project_props, &mut project_props_changed)
                 };
-                *list = ew_api::output::typed_own_values(
-                    list,
-                    own.key.as_str(),
-                    &text,
-                    Some(strings::rule_language()),
-                );
+                *list =
+                    ew_api::output::typed_own_values(list, &own.key, &text, Some(strings::rule_language()));
                 *changed = true;
                 continue;
             }
@@ -685,20 +681,10 @@ impl ShellModel {
             edits.push(edit("project", &project, "parties", Value::Array(parties)));
         }
         if page_props_changed {
-            edits.push(edit(
-                "page",
-                &page,
-                "user_props",
-                serde_json::to_value(&page_props).unwrap_or_default(),
-            ));
+            edits.push(edit("page", &page, "user_props", json!(page_props)));
         }
         if project_props_changed {
-            edits.push(edit(
-                "project",
-                &project,
-                "user_props",
-                serde_json::to_value(&project_props).unwrap_or_default(),
-            ));
+            edits.push(edit("project", &project, "user_props", json!(project_props)));
         }
         let mut committed = false;
         if !edits.is_empty() {

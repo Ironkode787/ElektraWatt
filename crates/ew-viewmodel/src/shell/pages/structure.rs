@@ -711,7 +711,7 @@ impl ShellModel {
             "space": space_id,
             "location": loc_id,
         });
-        let command = or_return!(command_of::<ew_api::commands::MoveLayoutSpace>(params));
+        let command = command_of::<ew_api::commands::MoveLayoutSpace>(params);
         let out = self.preview_host_card_as(
             &command,
             key!("reason-move-preview"),

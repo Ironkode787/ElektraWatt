@@ -749,7 +749,7 @@ impl ShellModel {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        let add = or_return!(command_of::<AddModule>(params));
+        let add = command_of::<AddModule>(params);
         let out = self.rack_commit(Some(place), &add);
         if out == Outcome::Done {
             self.rack_cursor(Some(place));
@@ -1088,7 +1088,7 @@ impl ShellModel {
         {
             params["tag"] = parsed.value;
         }
-        let add = or_return!(command_of::<AddStation>(params));
+        let add = command_of::<AddStation>(params);
         let out = self.rack_commit(Some(StationCursor::Head), &add);
         if out != Outcome::Done {
             return out;

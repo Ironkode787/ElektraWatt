@@ -66,7 +66,7 @@ pub struct OwnField {
     /// The placeholder path that prints it (`page.prop.customer_sheet`), one of [`TitleBlockFacts::fields`].
     pub path: String,
     /// Its key.
-    pub key: String,
+    pub key: ew_mltext::Ident,
     /// Its name as the person typed it.
     pub label: ew_mltext::MlText,
     /// Whether it has one value for each page (else one for the project).
@@ -174,7 +174,7 @@ impl Session {
                 if let Some(def) = def {
                     own_fields.push(OwnField {
                         path: path.clone(),
-                        key: def.key.as_str().to_owned(),
+                        key: def.key.clone(),
                         label: def.label.clone(),
                         page: page_scope,
                     });
@@ -289,6 +289,16 @@ impl Session {
         } else {
             vec![(project.id.as_uuid(), project.user_props.clone())]
         };
+        // The key of a field the project defines, as its definition spells it; a key no field has makes no edit, which the
+        // command then refuses empty.
+        let Some(key) = project
+            .user_prop_defs
+            .iter()
+            .map(|d| &d.key)
+            .find(|k| k.as_str() == key)
+        else {
+            return Vec::new();
+        };
         let kind = if page { KindName::Page } else { KindName::Project };
         lists
             .into_iter()
@@ -296,8 +306,7 @@ impl Session {
                 kind,
                 targets: vec![Id::from_uuid(target)],
                 path: "user_props".to_owned(),
-                value: serde_json::to_value(typed_own_values(&values, key, text, language))
-                    .unwrap_or(Value::Null),
+                value: serde_json::json!(typed_own_values(&values, key, text, language)),
                 copies: Vec::new(),
             })
             .collect()
@@ -311,12 +320,12 @@ impl Session {
 /// fields….
 pub fn typed_own_values(
     values: &[UserPropValue],
-    key: &str,
+    key: &ew_mltext::Ident,
     text: &str,
     language: Option<&str>,
 ) -> Vec<UserPropValue> {
     let text = text.trim();
-    let at = values.iter().position(|v| v.key.as_str() == key);
+    let at = values.iter().position(|v| v.key == *key);
     let old: Option<MlText> = at.map(|i| values[i].value.clone());
     let tag = language.and_then(|l| l.parse::<ew_mltext::LangTag>().ok());
     let new = match (old, tag) {
@@ -336,15 +345,11 @@ pub fn typed_own_values(
             out[i].value = new;
         }
         (None, true) => {}
-        (None, false) => {
-            if let Ok(key) = ew_mltext::Ident::from_input(key) {
-                out.push(UserPropValue {
-                    key,
-                    value: new,
-                    extra: Default::default(),
-                });
-            }
-        }
+        (None, false) => out.push(UserPropValue {
+            key: key.clone(),
+            value: new,
+            extra: Default::default(),
+        }),
     }
     out
 }

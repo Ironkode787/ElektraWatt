@@ -72,8 +72,9 @@ impl Session {
             let copies: Vec<serde_json::Value> = self
                 .closure_docs(&[reference])?
                 .iter()
-                .filter_map(|d| serde_json::to_value(d).ok())
-                .collect();
+                .map(serde_json::to_value)
+                .collect::<Result<_, _>>()
+                .map_err(|e| crate::ApiError::Cmd(crate::CmdError::internal(e.to_string())))?;
             return Ok((!copies.is_empty()).then_some(EmbedLibraryCopies { copies }));
         }
         Ok(self.starter_embed(key))

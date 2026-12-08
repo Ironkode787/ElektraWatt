@@ -355,9 +355,13 @@ impl Session {
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes))
             .collect();
         let company = project.extra.get(ew_schema::COMPANY_MEMBER);
-        let notice = company
-            .and_then(|c| c.get("notice"))
-            .and_then(|n| serde_json::from_value(n.clone()).ok());
+        // A notice that does not read is refused, as the command refused it: the frames are not adopted without it.
+        let notice = match company.and_then(|c| c.get("notice")) {
+            Some(n) => Some(serde_json::from_value(n.clone()).map_err(|e| {
+                crate::OpenError::Format(format!("the template's company notice does not read: {e}"))
+            })?),
+            None => None,
+        };
         let logo = ew_schema::company_logo(&project.extra, |sha| q.logo_asset(sha))
             .and_then(|r| template.asset(&r.sha256))
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes));

@@ -16,8 +16,7 @@ use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::{
-    CreateExternalRef, CreateReportBlock, EditMedium, KindName, MediumParam, SetFields, SetManyFields,
-    SetProjectSettings,
+    CreateExternalRef, CreateReportBlock, EditMedium, KindName, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
 use serde_json::{Map, Value, json};
@@ -151,17 +150,7 @@ impl ShellModel {
             .project_session()
             .map(|s| s.media().into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default();
-        let Ok(set) = serde_json::from_value::<MediumParam>(set) else {
-            return self.form_failed(
-                MEDIUM_NEW.action,
-                strings::format(key!("error-medium-pressure"), &[p_nom.trim()]),
-            );
-        };
-        let out = self.host_create(&EditMedium {
-            medium: None,
-            set: Some(set),
-            at: Vec::new(),
-        });
+        let out = self.host_create(&command_of::<EditMedium>(json!({ "set": set })));
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-medium-new"), &[name.trim()]), true);
         }
@@ -989,7 +978,7 @@ impl ShellModel {
         if !project.is_empty() {
             params["project"] = Value::String(project);
         }
-        let command = or_return!(command_of::<CreateExternalRef>(params));
+        let command = command_of::<CreateExternalRef>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
             // The label `ip.external` takes (item 8).
@@ -1130,7 +1119,7 @@ impl ShellModel {
             params["section"] = Value::String(id);
         }
         let had = self.list_pages_of(&kind);
-        let command = or_return!(command_of::<CreateReportBlock>(params));
+        let command = command_of::<CreateReportBlock>(params);
         let out = self.host_create(&command);
         // A list of that kind already a page of the set:
         // the toast says where, with Go to page beside Undo.
@@ -1268,7 +1257,7 @@ impl ShellModel {
                         Outcome::refused(key!("reason-cover-no-room"))
                     };
                 };
-                let command = or_return!(command_of::<CreateReportBlock>(params));
+                let command = command_of::<CreateReportBlock>(params);
                 let out = self.host_create(&command);
                 if out == Outcome::Done {
                     self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
@@ -1300,7 +1289,7 @@ impl ShellModel {
                 if let Some(id) = section_of(self, number) {
                     params["section"] = Value::String(id);
                 }
-                let command = or_return!(command_of::<CreateReportBlock>(params));
+                let command = command_of::<CreateReportBlock>(params);
                 let out = self.host_create(&command);
                 if out == Outcome::Done {
                     let words = report_kind_words("profile_tables");

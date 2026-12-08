@@ -2123,18 +2123,14 @@ pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {
     }
 }
 
-/// The command `C` that the members `params` name, read as the registry reads a command, for a host action that
-/// assembles its members as JSON: a member the command's type refuses is refused in the command's own words
-/// ([`command_failed`]).
-pub(super) fn command_of<C: ew_api::commands::Command>(params: Value) -> Result<C, Outcome> {
-    let any = AnyCommand {
+/// The command `C` for the text of a form: the bridge from members a form assembles as JSON to a helper. Its name is the
+/// type's own `NAME` (a reference search for `C` finds the site) and its members are handed on unread, so that the engine
+/// reads and refuses them on the helper's own route, in its own words. The next package decides what becomes of these
+/// sites.
+pub(super) fn command_of<C: ew_api::commands::Command>(params: Value) -> AnyCommand {
+    AnyCommand {
         name: C::NAME.to_owned(),
         params,
-    };
-    match any.parse::<C>() {
-        Ok(Some(cmd)) => Ok(cmd),
-        Ok(None) => Err(failed(key!("error-bad-param"), &[C::NAME])),
-        Err(e) => Err(command_failed(&e, &any.params)),
     }
 }
 

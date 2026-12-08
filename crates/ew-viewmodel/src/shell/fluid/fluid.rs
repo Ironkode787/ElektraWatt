@@ -8,15 +8,13 @@
 //! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
-use ew_api::commands::{
-    DrawSlots, DrawValves, OccupancyParam, PlaceSymbol, PlaceTarget, SetValveOccupancy, ValveStateParam,
-};
+use ew_api::commands::{DrawSlots, DrawValves, PlaceSymbol, SetValveOccupancy};
 use ew_api::output::{Id, Uuid};
-use ew_api::symbols::{Ident, MlText};
-use ew_units::{Nm, Pt2};
+use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::tools::command_of;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -54,7 +52,7 @@ impl ShellModel {
         let [device] = selected.as_slice() else {
             return Err(key!("reason-overview-select"));
         };
-        let device: Uuid = device.parse().map_err(|_| key!("reason-overview-select"))?;
+        let device = *device;
         if session.fluid_menu(device).terminal {
             Ok(device)
         } else {
@@ -75,18 +73,15 @@ impl ShellModel {
         let Some(part) = session.fluid_menu(module).valve_part else {
             return Outcome::refused(key!("reason-valve-no-part"));
         };
-        let Ok(slot) = u32::try_from(position) else {
-            return failed(key!("error-bad-param"), &["position"]);
-        };
-        let out = self.run_logged(&SetValveOccupancy {
-            module: Id::from_uuid(module),
-            position: slot,
-            occupancy: OccupancyParam::Valve {
-                state: ValveStateParam::Used,
-                part: Some(Id::from_uuid(part)),
-            },
-            copies: valve_copies(session, module, part),
+        let mut params = json!({
+            "module": module.to_string(), "position": position,
+            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
         });
+        let copies = valve_copies(session, module, part);
+        if !copies.is_empty() {
+            params["copies"] = Value::Array(copies);
+        }
+        let out = self.run_logged(&command_of::<SetValveOccupancy>(params));
         if out != Outcome::Done {
             return out;
         }
@@ -246,34 +241,23 @@ impl ShellModel {
         let Some(symbol) = symbol else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
-        let Ok(letter) = Ident::from_input(row.letter.as_deref().unwrap_or("Q")) else {
-            return failed(key!("error-bad-param"), &["letter"]);
-        };
-        let copies = match project.session.starter_embed_part(part, &key) {
-            Ok(embed) => embed.map(|e| e.copies).unwrap_or_default(),
+        let mut params = json!({
+            "page": c.page().tables.page.to_string(),
+            "symbol": symbol.to_string(),
+            "pos": [fill.at.0, fill.at.1],
+            "target": {"from_part": {"part": part.to_string(), "template": f.index,
+                "letter": row.letter.clone().unwrap_or_else(|| "Q".to_owned())}},
+            "into": fill.terminal.to_string(),
+        });
+        if fill.replace {
+            params["replace"] = Value::Bool(true);
+        }
+        match project.session.starter_embed_part(part, &key) {
+            Ok(Some(embed)) => params["copies"] = Value::Array(embed.copies),
+            Ok(None) => {}
             Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
-        };
-        let page = c.page().tables.page;
-        let command = PlaceSymbol {
-            page: Id::from_uuid(page),
-            symbol: Id::from_uuid(symbol),
-            pos: Pt2::new(Nm(fill.at.0), Nm(fill.at.1)),
-            orient: Default::default(),
-            rep_type: None,
-            variant: 0,
-            target: PlaceTarget::FromPart {
-                part: Id::from_uuid(part),
-                template: f.index,
-                letter,
-                part_variant: None,
-                device: None,
-            },
-            connect: Vec::new(),
-            copies,
-            into: Some(Id::from_uuid(fill.terminal)),
-            replace: fill.replace,
-        };
-        self.run_logged(&command)
+        }
+        self.run_logged(&command_of::<PlaceSymbol>(params))
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
@@ -361,8 +345,7 @@ impl ShellModel {
     pub(crate) fn selected_open_ports(&self) -> Result<(Vec<Value>, Vec<String>), Key<'static>> {
         let session = self.project_session().ok_or(key!("reason-no-project"))?;
         let (mut plugs, mut tags) = (Vec::new(), Vec::new());
-        for device in self.selected_devices() {
-            let Ok(id) = device.parse::<Uuid>() else { continue };
+        for id in self.selected_devices() {
             let open = session.fluid_menu(id).open_ports;
             if open.is_empty() {
                 continue;
@@ -384,7 +367,7 @@ impl ShellModel {
         let [device] = selected.as_slice() else {
             return Err(key!("reason-plug-select"));
         };
-        let device: Uuid = device.parse().map_err(|_| key!("reason-plug-select"))?;
+        let device = *device;
         match session.terminal_kind(device) {
             Some(ew_api::output::TerminalKind::Multipin) => Ok(device),
             _ => Err(key!("reason-not-multipin")),

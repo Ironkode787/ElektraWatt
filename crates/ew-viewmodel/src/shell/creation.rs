@@ -70,7 +70,7 @@ pub(crate) fn page_grid(word: &str) -> Option<Grid> {
 
 /// The grid of a word of [`PAGE_GRIDS`] as a row's value takes it (`{num, den}` nanometres per step).
 pub(crate) fn page_grid_value(word: &str) -> Option<Value> {
-    serde_json::to_value(page_grid(word)?).ok()
+    Some(json!(page_grid(word)?))
 }
 
 /// The word of [`PAGE_GRIDS`] of a grid of `num` nanometres per `den` steps, `None` for any other grid.
