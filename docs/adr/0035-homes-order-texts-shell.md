@@ -168,9 +168,11 @@ it is, for the reason given, until that reason goes:
 ### Amendment 5 (release manager, 2026-12-08): the shell's three levels, and how an area reaches the others
 
 The shell is taken apart by area inside its crate ([the plan](../plan/m4.5-architecture.md), C8). This decides how
-a function of an area reaches the frame, its own state and the whole, so that it names no other area and nothing a
-person or a transcript sees changes. The counts are textual, over `crates/ew-viewmodel/src` without its test
-modules, on the commit this amendment was written on.
+a function of an area reaches the frame, its own state, the whole and the other areas, so that it names no other
+area and nothing a person or a transcript sees changes. Code stays in the area it is about: neither a callee nor a
+caller changes level because of what state it reads. The counts are textual, over `crates/ew-viewmodel/src`
+without its test modules, its files divided as decision 9 divides them, on the commit this amendment was written
+on. A later package that writes into this ADR takes the next amendment's number.
 
 1. **The form: a lens.** `ShellModel` is `{ frame: Frame, areas: Areas }`. An area's functions are methods of
    `Area<State>`, and `&mut Area<S>` is the very `&mut ShellModel` an action's handler was given, seen as area
@@ -178,31 +180,49 @@ modules, on the commit this amendment was written on.
    lock file). `Area<S>` derefs to `Whole`, `Whole` to `Frame`, `ShellModel` to `Whole`; nothing derefs to
    `ShellModel`, so no area reaches it. An area's file changes its header, `impl ShellModel` to
    `impl Area<State>`, and in the usual case nothing else: its own functions, the frame's methods and fields
-   (`self.project`, `self.tools.picker`) and `self.dispatch(..)` read as before, a read stays `&self` and an act
-   `&mut self`, a returned reference names no lifetime, a closure over `&mut Self` still works. A function that
-   holds two fields at once, one of them mutably, borrows the frame once (`let frame: &mut Frame = self;`): each
-   field is reached through `DerefMut`. A trait, `AreaState`, finds a state by its type: the lens is generic over
-   nine states, so the trait has nine implementors from the start; `Areas` and the nine implementations are
-   written by one macro call that names each area once. The cast is `unsafe` code that `ref-cast`'s derive
-   writes; `ew-viewmodel` keeps `#![forbid(unsafe_code)]` and compiles with it.
-   - Tried on all of plc (4,145 lines): its folder's diff is 54 lines (the four files' headers and imports, three
-     direct calls of another area's handler, one job's end, one function that held two fields), none at its 16
-     nested dispatches; the shell's tests, the window's plc tests and the program's passed, no expected file
-     changed. The 90 calls into plc from outside its folder took the lens
-     (`s.lens_mut::<plc::State>().act_plc_rack_next(p)`): 51 in the whole, which keep it, and 39 in frame files
-     and other areas, which are crossings (decision 6).
+   (`self.project`, `self.tools.picker`), what the other areas offer (decision 6) and `self.dispatch(..)` read as
+   before; a read stays `&self` and an act `&mut self`, a returned reference names no lifetime, a closure over
+   `&mut Self` still works. A function that holds two of the frame's fields at once, one of them mutably, borrows
+   the frame once (`let frame: &mut Frame = self;`); one that holds a frame field and its own state at once takes
+   them apart (`let (frame, state) = self.split();`). `AreaState` finds a state in `Areas` by its type: the lens
+   is generic over nine states, so the trait has nine implementors from the start; `Areas` and the nine
+   implementations are written by one macro call that names each area once. The cast is `unsafe` code that
+   `ref-cast`'s derive writes, and a vetted derive's generated `unsafe` counts as the dependency's:
+   `ew-viewmodel` keeps `#![forbid(unsafe_code)]`, which stays silent because rustc reports no lint inside an
+   external derive's expansion; the reviewer signed the cast as second maintainer (NFR-SEC-04), and no allowlist
+   entry is made.
+   - **Tried on all of plc** (4,145 lines), on a branch that does not merge. Its folder's diff is 34 lines added
+     and 24 removed in five files (headers and imports, three direct calls of another area's handler, one job's
+     end, one function that held two fields), none at its 16 nested dispatches; plc's face (decision 6) is 116
+     lines for 24 forwards, and the files that call plc changed only at the six calls of its handlers. The shell's
+     tests, the window's plc tests and the program's passed, no expected file changed. **What it does not show:**
+     the prototype has no `Frame`. `Whole` derefs to `ShellModel` as a stand-in and plc's face stands on
+     `ShellModel`, so plc reached every unconverted method and field through it, five functions of three other
+     areas among them that the design reaches through their faces (`new_fluid_page` of fluid, `catalogue` and
+     `commit_from_host` of schematic, `tag_rename_commit` and `tag_rename_sheet` of properties). Its one two-field
+     borrow names `ShellModel` where the design names `Frame`, and it reads its state as `self.plc`, so `state()`,
+     `state_mut()` and `split()` were never called. Built without the stand-in, plc fails with 202 errors: 42
+     reads of nine fields that become `Frame`'s, 144 calls of 27 methods of frame and whole files, 8 calls of
+     those five functions, and 8 that follow from the others. The number measures what the frame's package gives
+     (decision 10), not what plc's own package rewrites.
    - Under area crates (C9) a lens cannot wrap a type of the crate above. It becomes `Area<'a, S>` over a
      `&'a mut dyn` trait of the frame's crate: the headers change again and a read that returns a reference names
      its lifetime; the call sites stay. `Dialog` and `CardOrigin` (decision 4) become trait objects.
 2. **A nested dispatch stays one, a direct call stays one.** In an area `self.dispatch(action, params)` is
    `Whole::dispatch`, which calls `ShellModel::dispatch` at the same point: the same gate, log entry and closing
-   steps, inside the outer handler. 103 nested dispatches, 61 of them in areas (plc 16), 42 in frame files; none is
-   rewritten. A direct call of another area's handler becomes `self.run_handler("<action id>", &params)` on
-   `Whole`: the row's handler alone, called as the row calls it, with no gate, log entry, closing step, alias
-   resolution or question for a missing parameter; an id without a row fails as `dispatch` does. 53 direct calls,
-   26 from frame files and 27 between areas; all but the calls of two functions call a handler exactly as its row
-   does. `act_open_picker` takes a typed mode (Black box has no row) and `act_plc_export_file` has no row and is
-   plc's own once `creation/forms.rs` is divided: both go by decision 6.
+   steps, inside the outer handler. 103 nested dispatches, 61 of them in areas (plc 16), 42 in frame files; none
+   is rewritten. A direct call of a row's handler becomes `run_handler!(self, "<action id>", &params)`, which calls
+   `Whole::run_handler`: the row's handler alone, called as the row calls it, with no gate, log entry, closing
+   step, alias resolution or question for a missing parameter. The macro asserts when it compiles that a row of
+   the table has the id (`actions::has_action`, a `const fn` over the table's sections): in the prototype a
+   misspelt id fails to compile with E0080, which names the id. 45 calls are of this kind, 19 from frame files and
+   26 between areas; the seven that drop the outcome (`let _ =`) keep dropping it. Four calls of a handler do not
+   call it as its row does and go by decision 6: `act_plc_export_file`, which has no row, from plc's own
+   `act_plc_export` in `creation/forms.rs` (its test 2), and `act_open_picker` with a typed mode (Black box has no
+   row) from `creation/forms.rs`, `command_tabs.rs` and fluid (test 6). The documentation of `ActionMeta` ("an
+   action runs only through `ShellModel::dispatch`") and of `Handler` becomes untrue inside the crate; the frame's
+   package rewords it: outside the crate an action runs only through `dispatch`, inside it a row's handler also
+   runs alone through `run_handler!`.
 3. **The frame's surface**, by the level that holds it (most called first; files and calls from areas):
    - `Frame`: the shared fields, which areas name about 1,500 times (`project` 349, `tools` 333, `props` 200,
      `dialog` 162), and the methods that use only them: `notify(&mut self, text: String, undo: bool)` 35/74;
@@ -212,35 +232,38 @@ modules, on the commit this amendment was written on.
      param: &'static str, p: &Map<String, Value>) -> Outcome` 18/37; `form_failed(&mut self, action: &str,
      message: String) -> Outcome` 16/87; `save_settings(&mut self)` 12/30; `page_index(&self) -> usize` 10/21;
      `has_project(&self) -> bool` 10/18; `form_done(&mut self, action: &str, out: Outcome) -> Outcome` 9/17;
-     `is_writable(&self) -> bool` 9/14. `canvas(&self) -> Option<&CanvasModel>` 24/93 and
-     `current_folio(&self) -> Option<&str>` 14/24 join them when plc's `station_tab`, which reads only the frame's
-     tabs, moves down.
-   - `Whole`: what runs actions or reads every area's gates. `dispatch(&mut self, action: &ActionId, params:
-     &Value) -> Outcome`; `run_handler(&mut self, action: &ActionId, params: &Map<String, Value>) -> Outcome`;
+     `is_writable(&self) -> bool` 9/14.
+   - `Whole`: what runs actions or reaches an area. `dispatch(&mut self, action: &ActionId, params: &Value) ->
+     Outcome`; `run_handler(&mut self, action: &ActionId, params: &Map<String, Value>) -> Outcome`;
      `menu_item(&self, id: &str) -> Option<ActionItem>` and `aimed`; `lens::<S>(&self) -> &Area<S>` and
-     `lens_mut::<S>(&mut self) -> &mut Area<S>` (not `area`: that is the frame's canvas area). While the areas they
-     reach are not converted, a forward for each frame method that a converted area needs and that still calls
-     an area: `run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome` 22/48 (parts, properties),
+     `lens_mut::<S>(&mut self) -> &mut Area<S>` (not `area`: that is the frame's canvas area); the areas' faces
+     (decision 6); and a frame file's method that reaches areas only through their faces, `impl Whole` where it
+     stands: `canvas(&self) -> Option<&CanvasModel>` 24/93 and `current_folio(&self) -> Option<&str>` 14/24 read
+     plc's `station_tab` and become `Whole`'s in plc's package. While the areas they reach are not converted, a
+     forward for each frame method that a converted area needs and that still calls an unconverted area:
+     `run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome` 22/48 (parts, properties),
      `activate_tool(&mut self, tool: Box<dyn Tool>)` 13/27 (every area, through the tool host's steps), for plc
-     also `move_keep` (schematic). A forward is one line in `shell/whole/`, `ShellModel::run_commit(&mut
+     also `move_keep` (schematic). Such a forward is one line in `shell/whole.rs`, `ShellModel::run_commit(&mut
      self.shell, cmd)`, which stops compiling when the method leaves `ShellModel`, and is then deleted.
    - `Area<S>`: `state(&self) -> &S`, `state_mut(&mut self) -> &mut S`, `split(&mut self) -> (&mut Frame, &mut
-     S)`, and `later(f: impl FnOnce(&mut Area<S>) -> Outcome + Send + 'static) -> Finish`, a job's end
-     (`read_jobs::Finish`) run on the shell seen as the area's.
-   - Not on it: `ShellModel`'s own methods (the closing steps, the window's facade), which no lens reaches; another
-     area's functions, which only a lens that names that area's `State` reaches, a name the rule forbids in an
-     area. Of the 884 methods of frame files, 255 reach an area or dispatch; the frame's package sorts them.
+     S)`, and `later(f: impl FnOnce(&mut Area<S>) -> Outcome + Send + 'static) -> Finish`, a job's end run on the
+     shell seen as the area's. `Finish` (`read_jobs.rs`) takes `&mut Whole`: a closure over it reaches no more
+     than the area that builds it.
+   - Not on it: `ShellModel`'s own methods (the closing steps), which no lens reaches; another area's functions,
+     but those it offers. Of the 884 methods of frame files, 255 reach an area or dispatch; the frame's package
+     sorts them (decision 10).
 4. **`Dialog` and `CardOrigin` are the whole's; `Prompt` is the frame's.** `Dialog` stays in `shell.rs`;
    `CardOrigin` moves there from `properties/card.rs`. A variant that one area alone makes moves into that area's
    own enum, under its name, held by one variant per area: `Dialog::Plc(PlcDialog::PlcImport(card))`; a variant
    the frame or two areas make stays, as does a payload two areas show (`PartCard`: parts' Save dialog and the
-   cabinet's card of another cabinet). The
-   frame and the other areas then name an area's dialog by a path the rule sees: today frame files name area
-   variants of `Dialog` 17 times (outputs 7, start 6, parts 2, plc 2), other areas 5 times, and frame files the
-   area variants of `CardOrigin` 14 times (cabinet 8, parts 6). The arms of a dialog's spec, describe lines and
-   help topic move with it into a read of the area's lens, which the whole's match calls. Each area's package nests
-   its own. `Prompt`, the words of the file dialogs, holds no value of an area: it stays flat and moves to
-   `shell/prompts.rs`. No transcript prints a dialog's `Debug` form.
+   cabinet's card of another cabinet). An area that reads a dialog another makes (parts tests twice for outputs'
+   package dialog) asks the maker's face (decision 6). The frame and the other areas then name an area's dialog by
+   a path the rule sees: today frame files name area variants of `Dialog` 11 times (outputs 6, start 3, plc 2) and
+   of `CardOrigin` 15 times (cabinet 10, parts 5), other areas 9 times. Nesting rewrites 460 sites, each in its
+   area's package: 109 in the owning areas, 110 in whole files, 26 in frame files, 9 in other areas, 49 in the
+   window and 157 in the tests. The arms of a dialog's spec, describe lines and help topic move with it into a read
+   of the area's lens, which the whole's match calls. `Prompt`, the words of the file dialogs, holds no value of
+   an area: it stays flat and moves to `shell/prompts.rs`. No transcript prints a dialog's `Debug` form.
 5. **An area's rows.** The action table stays in `actions/table/` by menu group: a row's handler and gate take
    `&mut ShellModel` and `&ShellModel`, and one area's rows stand in up to ten runs across the groups (626 rows;
    plc 29 in 3 runs, start and pages 10 runs each). A row reaches its area through the lens. A builder of the
@@ -250,63 +273,157 @@ modules, on the commit this amendment was written on.
    `navigator_row_menu`, `select_prompt` in `command_bar.rs`) calls it where its rows stood, so the order a person
    sees cannot change. A builder that mixes areas stays. The command tabs and their groups stay. A section of the
    describe text that reads one area becomes a read of its lens, called at its place.
-6. **Every other crossing, by the first test that fits:** (1) a call of a row's handler: `run_handler`; (2) the
-   callee reads no state of its area: it moves down into the frame (`Frame`, or `Whole` when it dispatches) and
-   its call sites stay; (3) a closing step: a line of the whole's list (decision 7); (4) otherwise the calling
-   function moves up into the whole, named in its package's report; (5) a job's end: `later`; (6) a type, a
-   helper or a word that two areas or the frame use: down into the frame; (7) a read the window makes of an area's
-   state: a one-line facade on `ShellModel` in the whole (the window and its tests read 15 of plc's functions).
-   Of the 389 calls into an area from frame files and other areas, 48 call a row's handler, 321 go down, 20 go
-   up. plc: in, a handler 6, down 33, up 3
-   (`tab_title`, `act_cursor`, `shortcut_action`); out, three direct calls of a handler (two of fluid's, one of
-   properties'), two helpers named in another area (`read_limited` of start, `valve_copies` of fluid), the three
-   forwards of decision 3, and its `StationDraft` in the frame's `StationTab` (down).
+6. **Every other crossing, by the first test that fits:**
+   1. a call of a row's handler: `run_handler!` (decision 2);
+   2. the caller stands in a frame file but is one area's own (its row's handler, its job's poller, its dialog's
+      builder; Export PDF's two handlers in `jobs.rs` are outputs'): it moves into that area's folder;
+   3. a closing step, a call in the whole's list (`dispatch`, `dispatch_unlogged`): a line of that list, through
+      the lens (decision 7);
+   4. a job's end: `later`;
+   5. a thing that reads no field of the model (a type, a constant, a word, a function of its arguments alone)
+      used by two areas or the frame: down into the frame's shared modules, its users' paths changing with it. A
+      builder tells it from the item: it has no `self`, or its body never names `self`;
+   6. everything else: the callee stays in its area, and the area offers it on `Whole`, in its face
+      `shell/whole/<area>.rs` (a whole file): a forward of exactly one call through the lens, under the same name
+      with the same arguments, `pub fn station_tab(&self) -> Option<&StationTab> {
+      self.lens::<plc::State>().station_tab() }` (`lens_mut` for an act), with the function's visibility (`pub`
+      for what the window reads). The caller's line does not change: an area, a frame file's method and the
+      window reach the face through `Deref`; a caller in a whole file uses the lens itself.
+      Until the area is converted, its face's forward goes through `ShellModel` instead
+      (`ShellModel::new_fluid_page(&mut self.shell)`), which stops compiling when the function leaves
+      `ShellModel` and is then written through the lens.
+
+   A forward whose function left its area or was renamed finds itself through `Deref`: rustc warns
+   `unconditional_recursion`, an error under the check's `-D warnings` (tried in the prototype). Two areas that
+   offer one name collide on `Whole` when it compiles (E0592): this is wanted, as one name on the whole means one
+   thing; the builder renames one of the two functions in its area, with its forward, to a name that says whose it
+   is. Nothing moves up into the whole.
+   - **The counts.** Of the 389 calls into an area from outside it, 71 stand in whole files, which use the lens.
+     Of the 318 from frame files and other areas, 45 call a row's handler (test 1), 16 stand in a frame file's
+     handler that is the callee's area's own (test 2, a textual guess), and 257 call 155 functions that their
+     areas offer (test 6; frame files 149, other areas 108). Not in that count: 76 paths that name an area's type,
+     constant or free function from frame files (59) and other areas (17), each by test 2 or 5; and about 38 reads
+     of an area's state by its field, from frame files (start's 18, schematic's 4, pages' 3) and other areas
+     (pages' by outputs 8 and by start 5), each a function the owning area offers. The window (`ew-ui` and the
+     program) reads 87 functions of the areas, the tests 102, 34 of them the tests alone; 101 are not in a face
+     already. So the faces hold 256 forwards, by area: schematic 44, cabinet 44, start 40, parts 34, pages 29,
+     properties 27, plc 24, outputs 10, fluid 4; of them for the frame and the other areas 35, 25, 18, 20, 20, 19,
+     13, 1, 4; read by the window 10, 14, 18, 15, 9, 9, 4, 8, 0; by the tests 10, 17, 20, 15, 9, 12, 11, 8, 0.
+   - **plc.** In, 31 calls from frame files and other areas: a handler 6 (frame files 3; parts, properties and
+     schematic 1 each), plc's own `act_plc_export` in `creation/forms.rs` 1 (test 2, with plc's other handlers
+     there), and 24 calls of 13 functions (test 6), `drop_gone_stations` among them, plc's step inside the frame's
+     `sync_views`, which keeps its place; with the 11 the window and the tests alone read, a face of 24 forwards,
+     116 lines. Out: three calls of a handler (two of fluid's, one of properties'); eight calls of five functions
+     of fluid, schematic and properties (their faces); `read_limited` of start and `valve_copies` of fluid,
+     functions of their arguments alone, and plc's `StationDraft`, a type in the frame's `StationTab` (test 5,
+     down); one job's end (`later`); and six frame methods that reach an area: `canvas` and
+     `station_page_folio`, which reach plc alone (`Whole`'s in plc's package), `put_station_here`, plc's own in
+     `creation/forms.rs` (test 2), and `run_commit`, `activate_tool`, `move_keep` (the forwards of decision 3).
+   - **outputs.** In, `act_export_pdf` and `act_export_pdf_set` in `jobs.rs` are outputs' own (test 2): with them
+     `page_choice`, `PageChoice` and `PrintRange` stay outputs', and the window's path to them
+     (`shell::outputs::print`) stays.
+     `poll_jobs`, the frame's poller of every job in `jobs.rs`, calls `poll_print` (test 6); its closing step,
+     a package's dialog back, is a line of the whole's list (test 3); the window and the tests read nine more:
+     a face of 10 forwards. Out, from `act_workshop_settings` and the package dialog: `act_props_project` and
+     `act_props_row`, each called as its row calls it (test 1); `sync_properties`, `ensure_row_visible` and
+     `property_grid` (twice) of properties (its face); its job's end (test 4); three frame methods that reach
+     areas: `current_folio` (`Whole`'s after plc), `run_commit` and `run_finding_fix` (forwards). Its dialogs nest
+     by decision 4.
 7. **The whole owns the closing steps**, in `dispatch` and `dispatch_unlogged` (`shell.rs`), in today's order. An
    area's step is one line at its place, through the area's lens; an area adds a step by adding that line. Today
    seven areas' steps stand there: parts' (giving way to the window, the macros, the library copy), pages' (the
    revision opened), outputs' (a package's dialog back), start's (the state banner), cabinet's (the card's view),
    schematic's (the browser's picture, after a commit, a text edit or a named pin, a black box's grips) and
-   properties' (the sheet). plc's one step, `drop_gone_stations` inside `sync_views`, reads only the frame and
-   moves down.
+   properties' (the sheet). plc's one step, `drop_gone_stations`, stands inside the frame's `sync_views`, not in
+   the list: a call of plc's face, at its place.
 8. **State and names.** An area reaches its own `State` by `state()` and `state_mut()`, the frame's fields through
-   `Deref`. The two fields that areas share and no frame file names (`last_station`: plc, schematic; `revision`:
-   pages, parts, outputs, start) and those the frame and several areas use stay in `Frame`; none is lent by an
-   owner or split. The seven
-   fields only a getter keeps in the frame (`doc_request`, `last_help`, `onboarding`, `quit`, `window_request`,
-   `collab`: start's; `parts_alone`: parts') move into their area's `State` in its package, the getter becoming a
-   facade. After each package the fields are counted again, and one that a single area alone names moves into its
-   `State`. Names: the states are `areas.<folder>` (`parts_state` and `properties` go); the frame's Parts place
-   `parts` becomes `parts_place`, the property grid `props` becomes `property_grid` (`grid` is the drawing's).
-   Recounted: 21 fields the frame alone uses, 25 the frame and one area, 26 the frame and several areas, 2 two
-   areas.
-9. **The rule that holds a finished area**, from paths alone, outside comments and strings. An area is a folder
-   `shell/<area>/` that holds `state.rs`. The whole's files are `shell.rs`, `shell/whole.rs`, `shell/whole/`,
+   `Deref`. A field that several areas name, with the frame or without it, stays in `Frame` (26 and 2:
+   `last_station` of plc and schematic, `revision` of pages, parts, outputs and start); none is lent by an owner
+   or split. An area's package ends by moving into its `State` the fields that only the frame and that area name
+   (25 today), seven of them kept in the frame by a getter alone (`doc_request`, `last_help`, `onboarding`,
+   `quit`, `window_request`, `collab`: start's; `parts_alone`: parts'): the getter becomes a forward of the area's
+   face, and a frame method that names such a field reads it through the face and so becomes `Whole`'s. After
+   each package the fields are counted again. Names: the states are `areas.<folder>` (`parts_state` and
+   `properties` go); the frame's Parts place `parts` becomes `parts_place`, beside its getter `parts_place()`;
+   the property grid `props` becomes `property_grid` and its getter `properties()` becomes `property_grid()`
+   (`grid` is the drawing's). Recounted: 21 fields the frame alone uses, 25 the frame and one area, 26 the frame
+   and several areas, 2 two areas.
+9. **The rule that holds a finished area**, built with the pilot into the repository's rules, read from paths and
+   `impl` headers alone, outside comments, strings and test modules (`#[cfg(test)]` and the test programs may
+   name any area). An area is a folder `shell/<area>/` that holds `state.rs`, with its module file
+   `shell/<area>.rs`. The whole's files are `shell.rs`, `shell/whole.rs`, `shell/whole/` (one face per area),
    `shell/context_menu.rs`, `actions.rs`, `actions/`, `command_bar.rs`, `describe.rs`, `describe/`, `dialogs.rs`
-   and `help.rs`. For each area in the list of finished areas in `ci/dep-rules.toml`, `cargo xtask rules` fails
-   when (1) a file of the area (its folder and `shell/<area>.rs`) names `ShellModel`; (2) a file of the area names
-   another area's module: a path through `shell::<other>`, `<other>` in a group `shell::{…}`, or a chain of
-   `super::` that climbs out of the folder; (3) a file that is neither the area's nor the whole's names the area's
-   module in one of those ways. An area not in the list is held by nothing of its own, but (3) keeps it from
-   naming a finished one. When the ninth is in, the list is deleted: the rule holds for every area, and fails on an
-   `impl ShellModel` in a file that is not the whole's.
-10. **The pilot.** Before plc is converted, the frame's package builds: `Frame` in `shell/frame.rs` (`pub`, as the
-    target of a public `Deref`) with the shared fields; `Areas` and `ShellModel { frame, areas }`, fluid with an
-    empty `State`; `shell/whole.rs` with `Whole`, `Area<S>`, `AreaState` and its macro, the three `Deref`s,
-    `dispatch`, `run_handler`, `lens`, `lens_mut`, `state`, `state_mut`, `split` and `later`, and `ref-cast` in
-    the manifest; the areas' `State`s `pub(crate)` (a row names one); the renames of decision 8; the frame files'
-    methods sorted: those that use only the frame's fields to `impl Frame`, those that dispatch or run a handler
-    and reach no area to `impl Whole`, the others staying `impl ShellModel` where they are, which is its list, by
-    the area each reaches; `shell.rs` holding the whole alone (`Prompt` to `shell/prompts.rs`). Where a function
-    of `ShellModel` held two fields at once it names `self.frame.<field>`. It converts no area, resolves no
-    crossing and nests no dialog. The gate after plc passes when plc's folder passes the rule and no file but plc's
-    and the whole's names plc; its 16 nested dispatches are `Whole::dispatch` at their points; its three direct
-    calls of another area's handler are `run_handler`, none a dispatch; every other crossing of plc is resolved by
-    the first test of decision 6 that fits, each named in the report with its test; no expected transcript,
-    picture or command log changed; `Frame` calls no area, by construction, as it has no lens; and the report
-    lists the frame methods still on `ShellModel` and the forwards on `Whole`, by the area each reaches.
+   and `help.rs`; the frame's are the crate's other files. For each area in the list of finished areas in
+   `ci/dep-rules.toml` the rule fails when:
+   1. a file of the area names `ShellModel`, or holds an `impl` of `Whole`, `Frame` or `ShellModel`, or an `impl`
+      of `Area` other than `impl Area<State>` (`impl<S> Area<S>` would give every area's lens its functions). The
+      area's own types with their `impl`s and its functions without `self` are free;
+   2. a file of the area names another area's module: a path through `shell::<other>`, `<other>` in a group
+      `shell::{…}`, a chain of `super::` that reaches another area (`super::Outcome` in `shell/<area>.rs` names
+      `shell.rs` and passes), or a name that `shell.rs` re-exports from another area (`shell::DrawingKind`);
+   3. a file that is neither the area's nor the whole's names the area's module in one of those ways;
+   4. the area's face holds anything but `impl Whole` blocks whose every function's body is one call through the
+      lens of that area (`lens` or `lens_mut`), of the function of the same name, with its parameters in their
+      order.
+
+   From the pilot on, for the whole crate, it also fails when:
+   5. a whole file re-exports or aliases an area's item for use inside the crate. Of `shell.rs`'s re-exports of
+      area items, the 21 `pub use` give the window its public paths and stay (start 13, schematic 4, cabinet 2,
+      parts 1, pages 1); the two `pub(crate) use`, `collision_count` of start and `natural_cmp` of schematic, go:
+      a whole file names the area's path, and another user takes the function down by test 5;
+   6. a file aliases the shell's module or an area's (`use crate::shell as …`). A path that a macro builds is not
+      seen;
+   7. one method name is defined on two of `impl Frame`, `impl Whole`, `impl ShellModel` and an area's
+      `impl Area<State>`, but where one of the two is a forward of the other in `shell/whole.rs` or a face:
+      through `Deref` the nearer would hide the other with no error. The outline reader of `xtask` lists each
+      `impl` block's header with its functions, which this needs.
+
+   An area not in the list is held by nothing of its own, but (3) keeps it from naming a finished one. When the
+   ninth is in, the list is deleted: the rule holds for every area, and fails on an `impl ShellModel` in a file
+   that is not the whole's.
+10. **The pilot.** Before plc is converted, the frame's package builds:
+    - `Frame` in `shell/frame.rs` (`pub`, as the target of a public `Deref`) with the shared fields, and the
+      methods of `shell.rs` that use only them (`open_dialog`, `need_path`, `record_param` among them), so that
+      `shell.rs` holds the whole alone; `Prompt` into `shell/prompts.rs` and `CardOrigin` into `shell.rs`
+      (decision 4);
+    - `Areas` and `ShellModel { frame, areas }`, fluid with an empty `State`; `AreaState` over `Areas`
+      (`of(&Areas) -> &Self`, `of_mut(&mut Areas) -> &mut Self`), so that `split` lends the frame and a state
+      apart, and its macro; the areas' `State`s `pub(crate)` (a row names one);
+    - `shell/whole.rs` with `Whole`, `Area<S>`, the three `Deref`s, `dispatch`, `run_handler` with the
+      `run_handler!` macro and `actions::has_action`, `lens`, `lens_mut`, `state`, `state_mut`, `split` and
+      `later`, and `ref-cast` in the manifest; the folder `shell/whole/` for the faces;
+    - `Finish` over `&mut Whole`: the five job ends that name `&mut ShellModel` (parts 3, start 1, plc 1) name
+      `&mut Whole`, and the three of them that call their own area's function (`eplan_set_read` of parts,
+      `report_read` of start, `plc_import_read` of plc) reach it through a forward in that area's face, which the
+      area's package replaces with `later`;
+    - the frame files' methods sorted, the compiler leading: those that use only the frame to `impl Frame`; those
+      that dispatch or run a handler and reach no area to `impl Whole`, where they stand (an `impl Whole` may
+      stand in whole and frame files, never in an area's); the others staying `impl ShellModel` where they are,
+      which is its list, by the area each reaches. Each area's package turns into `impl Whole` those that then
+      reach finished areas only;
+    - a function that held two of the frame's fields at once borrows the frame once, `let frame: &mut Frame =
+      self;`, which stays when its area is converted; one that held a frame field and its area's state names
+      `self.frame.<field>` and `self.areas.<area>`, which the area's package writes as `split()`. The reads of an
+      area's own state (about 100: parts 35, outputs 26, schematic 18, start 9, properties 7, plc 4, cabinet 2,
+      pages 2) become `self.areas.<area>` here and `self.state()` in the area's package, so they are written
+      twice;
+    - the renames of decision 8 (its seven getter-only fields wait for their areas' packages), and `ActionMeta`'s
+      and `Handler`'s documentation (decision 2).
+
+    It converts no area, resolves no crossing and nests no dialog. plc's package then converts plc: its face; the
+    six calls of its handlers and its three calls of others' as `run_handler!`; its handlers in `creation.rs` and
+    `creation/forms.rs`, with `put_station_here`, into its folder; `read_limited`, `valve_copies` and
+    `StationDraft` down; the frame methods that reach plc alone as `impl Whole`; the forwards its calls out need;
+    and the rule of decision 9 with plc as its first finished area. The gate after plc passes when plc's folder
+    passes the rule and no file but plc's and the whole's names plc; its 16 nested dispatches are
+    `Whole::dispatch` at their points; its direct calls of a handler are `run_handler!`, none a dispatch; every
+    other crossing of plc is resolved by the first test of decision 6 that fits, each named in the report with its
+    test; no expected transcript, picture or command log changed; `Frame` calls no area, by construction, as it
+    has no lens and no face; and the report lists the frame methods still on `ShellModel` and the forwards on
+    `Whole`, by the area each reaches.
 
 The form, written out (plc's `shell/plc/station/draw.rs`, one handler with a nested dispatch whose outcome is read
-and one with a direct call of fluid's handler; the lens as it stands in `shell/whole.rs`):
+and one with a direct call of fluid's handler; the lens as it stands in `shell/whole.rs`; plc's face):
 
 ```rust
 #[derive(RefCast)]
@@ -316,6 +433,11 @@ pub struct Whole { shell: ShellModel }
 #[derive(RefCast)]
 #[repr(transparent)]
 pub(crate) struct Area<S> { shell: ShellModel, state: PhantomData<S> }
+
+pub(crate) trait AreaState {                              // one macro call writes `Areas` and the nine impls
+    fn of(areas: &Areas) -> &Self;
+    fn of_mut(areas: &mut Areas) -> &mut Self;
+}
 
 impl Deref for ShellModel { type Target = Whole; … }      // Whole::ref_cast(self)
 impl Deref for Whole { type Target = Frame; … }           // &self.shell.frame
@@ -330,6 +452,23 @@ impl Whole {
             Some(meta) => (meta.handler)(&mut self.shell, params),
             None => failed(key!("error-unknown-action"), &[action]),
         }
+    }
+}
+
+macro_rules! run_handler {                                // an id that no row has does not compile
+    ($whole:expr, $id:literal, $params:expr) => {{
+        const _: () = assert!(crate::actions::has_action($id), concat!("no row of the action table is `", $id, "`"));
+        $whole.run_handler($id, $params)
+    }};
+}
+
+// shell/whole/plc.rs, plc's face: one forward for each function plc offers.
+impl Whole {
+    pub fn station_tab(&self) -> Option<&StationTab> {
+        self.lens::<plc::State>().station_tab()
+    }
+    pub(in crate::shell) fn drop_gone_stations(&mut self) {
+        self.lens_mut::<plc::State>().drop_gone_stations()
     }
 }
 
@@ -349,9 +488,10 @@ impl Area<State> {                                        // was: impl ShellMode
         // …
         match step {
             "bus" => self.put_station_here(device),
-            "fluid" => self.run_handler(                  // was: self.act_fluid_draw_terminal(&Map::from_iter(…))
+            "fluid" => run_handler!(                      // was: self.act_fluid_draw_terminal(&Map::from_iter(…))
+                self,
                 "fluid.draw_terminal",
-                &Map::from_iter([("terminal".to_owned(), Value::String(device.to_string()))]),
+                &Map::from_iter([("terminal".to_owned(), Value::String(device.to_string()))])
             ),
             _ => self.arm_station_box(device),
         }
@@ -368,12 +508,16 @@ act("plc.module_place", Command, Menu::Plc, &[], station_module_placeable, None,
 | **A follow-up as data**: the handler returns the action to run next | It moves the nested action behind the outer one's closing steps, and each nested dispatch whose function reads the outcome or goes on (60 of 95 by the plan's count) needs a continuation |
 | **A borrowed handle**, `Area<'a, S> { shell: &'a mut ShellModel }` | A read needs a second, shared handle (65 calls in plc from an act into one of its own reads), and a read that returns a reference names a lifetime. It needs no `unsafe`, and is the form if the cast's `unsafe` is refused |
 | **One handle for every area** | A call of another area's function would read as one of its own: no crossing would show to the compiler or the rule |
+| **A callee that reads no state of its area moves down into the frame** | 185 functions with 8,069 of the areas' 37,426 method lines would leave the area they are about (properties 62 %, cabinet 27 %, pages 25 %, start 23 %, schematic 20 % of their lines), and 19 of them reach another area, which the frame cannot. Tried on outputs, it sent `PageChoice` and `PrintRange` (230 lines, a public path) down |
+| **A caller that reaches two areas moves up into the whole** | Tried on outputs, it took `act_workshop_settings` and all of `poll_jobs`, the frame's poller of every job, into the whole: the whole would grow by every function that crosses once |
+| **A public lens for the window** (`shell.lens::<plc::State>().station_tab()`), or nine named accessors (`shell.plc().station_tab()`) | Either rewrites 1,061 call sites in the window (129) and the tests, and makes `Area` and every area's `State` public, to save 101 forwards (about 400 lines) |
+| **`Finish` built only by `later`** | A job's end of an area not yet converted could not be built before its area is; over `&mut Whole` a closure reaches no more than its area does |
 | **The frame's fields private, reached by methods** | Areas name them about 1,500 times; every one would be rewritten, and the boundary between areas would gain nothing |
 | **A lens generic over the whole**, `Area<S, W>`, to prepare area crates | Every area's functions would be compiled in the crate that names `W`, the whole's, which undoes the crates it prepares |
 | **An area's rows of the table in its folder** | A row's closure takes the whole shell, and one area's rows stand in up to ten runs across the menu groups: the order would be kept by a list of slices |
 | **An `after_action` step per area** | Today's closing steps interleave the areas; one step per area regroups them and changes the order |
 | **A flat `Dialog` and `CardOrigin`** | The frame's and the other areas' uses of an area's dialog stay invisible to a rule that reads paths |
-| **A forward written `self.shell.run_commit(cmd)`** | When the method moves onto `Whole` or `Frame`, auto-deref finds the forward itself, which then calls itself without a compiler error |
+| **A forward written `self.shell.run_commit(cmd)`** | When the method moves onto `Frame`, auto-deref finds the forward itself, which then calls itself: rustc warns `unconditional_recursion`, an error only under the check's `-D warnings`, while `ShellModel::run_commit(&mut self.shell, cmd)` fails to resolve in every build. A face's forward through the lens relies on that lint |
 | **`grid` for the property grid** | The drawing has a grid (`page.grid`); the name would read as that one |
 | **Area crates** (C9) | Open until the split is whole; decided for all nine areas or for none. Its cost under the lens is in decision 1 |
 
