@@ -27,7 +27,7 @@ use ew_schema::{
 };
 
 use super::{Builder, NavRole, kind_text};
-use super::{plain, plains};
+use super::plain;
 use crate::library::{IndexState, LibraryInfo, Tier};
 use crate::{CopyState, Session};
 use ew_derive::short_tag;
@@ -58,8 +58,10 @@ pub(super) const LIBRARY_COLUMNS: [(&str, &str); 8] = [
 /// The most device tags a copy's Used by cell names before "+<n>".
 const USED_BY_SHOWN: usize = 4;
 
-/// The label of the group of the project's own copies.
-const IN_PROJECT: &str = "In this project";
+/// The label of the group of the project's own copies, and the library of a copy only the project holds.
+fn in_project() -> crate::Text {
+    text!("lib-in-project")
+}
 
 /// A tier's name in words, in the Libraries navigator.
 fn tier_text(t: Tier) -> crate::Text {
@@ -466,8 +468,8 @@ pub struct MacroDetail {
     pub key: String,
     /// The version (`1.2.0`).
     pub version: String,
-    /// The library's name, or "In this project" for a copy only the project holds.
-    pub library: String,
+    /// The library's name, or "In this project" for a copy only the project holds, as a text a window renders in its language.
+    pub library: crate::Text,
     /// The thumbnail asset, `None` without one (the detail then says "No preview").
     pub thumbnail: Option<Sha256>,
     /// The devices: `-<letter><counter>` and the function text.
@@ -493,7 +495,7 @@ pub struct MacroDetail {
 }
 
 impl MacroDetail {
-    fn of(c: &LibCopy<MacroDef>, library: String, reference: Option<LibRef>) -> MacroDetail {
+    fn of(c: &LibCopy<MacroDef>, library: crate::Text, reference: Option<LibRef>) -> MacroDetail {
         MacroDetail {
             name: text(&c.item.name),
             description: text(&c.item.description),
@@ -591,12 +593,12 @@ impl Session {
                 version_req: "*".to_owned(),
                 extra: ew_schema::Extra::new(),
             };
-            return Some(MacroDetail::of(&c, info.name, Some(reference)));
+            return Some(MacroDetail::of(&c, plain(info.name), Some(reference)));
         }
         let copy: Uuid = last.strip_prefix("held:")?.parse().ok()?;
         let q = self.query();
         let c = q.table::<LibCopy<MacroDef>>().get(Id::from_uuid(copy))?.clone();
-        Some(MacroDetail::of(&c, IN_PROJECT.to_owned(), None))
+        Some(MacroDetail::of(&c, in_project(), None))
     }
 
     /// The thumbnail of the macro a row key of the Macros navigator names (doc 16a's detail pane): the
@@ -792,7 +794,7 @@ impl Session {
             for (lib, c) in rows {
                 listed.insert(c.id.as_uuid());
                 let segment = format!("macro:{}:{}", lib.id, c.item_id.as_uuid());
-                macro_row(b, tnode, &segment, &c, &lib.name, Some(word), state(&c));
+                macro_row(b, tnode, &segment, &c, plain(lib.name.clone()), Some(word), state(&c));
             }
         }
         let held: Vec<LibCopy<MacroDef>> = q
@@ -807,7 +809,7 @@ impl Session {
         let gnode = project_group(b);
         for c in held {
             let segment = format!("held:{}", c.id.as_uuid());
-            macro_row(b, gnode, &segment, &c, IN_PROJECT, None, state(&c));
+            macro_row(b, gnode, &segment, &c, in_project(), None, state(&c));
         }
     }
 
@@ -960,7 +962,7 @@ fn project_group(b: &mut Builder) -> u32 {
         None,
         NavRole::ProjectCopies,
         "project",
-        plain(IN_PROJECT.to_owned()),
+        in_project(),
         Vec::new(),
         Vec::new(),
         Vec::new(),
@@ -977,19 +979,19 @@ fn macro_row(
     parent: u32,
     segment: &str,
     c: &LibCopy<MacroDef>,
-    library: &str,
+    library: crate::Text,
     tier: Option<&str>,
     state: Option<&'static str>,
 ) {
     let name = text(&c.item.name);
     let kind = macro_kind_word(&c.item.kind);
     let cells = vec![
-        name.clone(),
-        kind.to_owned(),
-        c.version.clone(),
-        library.to_owned(),
-        macro_devices(&c.item).len().to_string(),
-        c.item.variables.len().to_string(),
+        plain(name.clone()),
+        plain(kind),
+        plain(c.version.clone()),
+        library,
+        plain(macro_devices(&c.item).len().to_string()),
+        plain(c.item.variables.len().to_string()),
     ];
     let mut facets = vec![
         ("kind".to_owned(), NavRole::Macro.word().to_owned()),
@@ -1015,7 +1017,7 @@ fn macro_row(
         badges,
         vec![c.id.as_uuid()],
         Vec::new(),
-        Some(plains(cells)),
+        Some(cells),
         facets,
     );
 }

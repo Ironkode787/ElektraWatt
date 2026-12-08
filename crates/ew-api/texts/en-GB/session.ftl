@@ -528,6 +528,7 @@ lib-tier-system = System
 lib-tier-community = Community
 lib-tier-company = Company
 lib-tier-user = User
+lib-in-project = In this project
 lib-access-writable = Writable
 status-bar-read-only = Read-only
 

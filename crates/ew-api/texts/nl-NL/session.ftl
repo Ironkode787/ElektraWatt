@@ -514,6 +514,7 @@ lib-tier-system = Systeem
 lib-tier-community = Gemeenschap
 lib-tier-company = Bedrijf
 lib-tier-user = Gebruiker
+lib-in-project = In dit project
 lib-access-writable = Beschrijfbaar
 status-bar-read-only = Alleen-lezen
 

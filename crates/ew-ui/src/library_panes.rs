@@ -345,7 +345,7 @@ fn macro_detail(
         });
         line(
             ui,
-            &strings::format(key!("macro-version"), &[&d.version, &d.library]),
+            &strings::format(key!("macro-version"), &[&d.version, &strings::render(&d.library)]),
             &t.type_small,
             t.text_secondary,
         );
