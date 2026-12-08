@@ -11,6 +11,8 @@ props-refused-command = This row is changed by { $p0 }.
 props-refused-no-command = This value is set by the program as the item was made, drawn or imported; it is not typed here.
 props-filter-hint = Filter properties
 props-finding-tip = { $p0 }: { $p1 }
+# The heading of a list item whose name another item of its list holds too: the name, then the item's field label.
+props-shared-name = { $p0 } ({ $p1 })
 props-findings-count = { $p0 } { $p1 }
 props-findings-pending = { $p0 ->
         [one] 1 pending finding

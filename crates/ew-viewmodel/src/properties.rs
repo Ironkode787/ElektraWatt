@@ -469,11 +469,17 @@ impl LabelPath for PropRow {
 
 /// The label of a row in the UI language (`Function text`, `Cross-section`): the words its [`RowLabel`] holds, rendered
 /// now, so a language switch needs no new row; a field of the catalogue by the text its kind and path name
-/// ([`strings::field_name`]).
+/// ([`strings::field_name`]); a list item's name that another item holds too followed by that text ("Sample Designer
+/// (Party 4)").
 pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
+    let field = || strings::field_name(&section.kind, &row.path_for_label());
     match row.label.text() {
+        Some(name) if row.label.is_shared() => strings::format(
+            key!("props-shared-name"),
+            &[&strings::render(name), &field()],
+        ),
         Some(words) => strings::render(words),
-        None => strings::field_name(&section.kind, &row.path_for_label()),
+        None => field(),
     }
 }
 

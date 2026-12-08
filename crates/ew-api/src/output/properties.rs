@@ -234,7 +234,9 @@ pub struct PropRow {
 /// them a label is made only from a keyed text (`From<Text>`, [`RowLabel::numbered`]) or by [`RowLabel::stored`] (a
 /// name that data holds), never from a `String`. Inside them the catalogue's walker in `properties/sections.rs` makes
 /// the third form, the label of a field of the catalogue: the shell words it from the text the field's kind and path
-/// name, `field-<kind>-<path>`, and a missing text shows as every missing text does. A text that carries no key
+/// name, `field-<kind>-<path>`, and a missing text shows as every missing text does; and the fourth, the name of a list
+/// item that another item of its list holds too, which the shell follows by the item's field label ("Sample Designer
+/// (Party 4)"), so that two items never read alike. A text that carries no key
 /// (`Text::bare`) given to the keyed way is not worded: it becomes the stored form, which the walk below sees. The
 /// type cannot tell the two apart by its own type, since `Text` is one type; it tells by
 /// [`Text::is_bare`](crate::Text::is_bare) when the label is made.
@@ -246,7 +248,7 @@ pub struct PropRow {
 #[derive(Clone, PartialEq, Debug)]
 pub struct RowLabel(Form);
 
-/// The three forms of a [`RowLabel`].
+/// The four forms of a [`RowLabel`].
 #[derive(Clone, PartialEq, Debug)]
 enum Form {
     /// A field of the catalogue, by its kind and path.
@@ -255,6 +257,9 @@ enum Form {
     Words(crate::Text),
     /// A name that data holds, as a bare text.
     Stored(crate::Text),
+    /// The name of a list item that another item of its list holds too, as a bare text: the shell follows it by the
+    /// item's field label.
+    Shared(crate::Text),
 }
 
 impl RowLabel {
@@ -280,9 +285,15 @@ impl RowLabel {
         matches!(self.0, Form::Words(_))
     }
 
-    /// Whether it is a name that data holds ([`RowLabel::stored`]).
+    /// Whether it is a name that data holds ([`RowLabel::stored`]), shared by another item of its list or not.
     pub fn is_stored(&self) -> bool {
-        matches!(self.0, Form::Stored(_))
+        matches!(self.0, Form::Stored(_) | Form::Shared(_))
+    }
+
+    /// Whether it is the name of a list item that another item of its list holds too, which the shell follows by the
+    /// item's field label ("Sample Designer (Party 4)").
+    pub fn is_shared(&self) -> bool {
+        matches!(self.0, Form::Shared(_))
     }
 
     /// The text of a keyed or stored label; `None` for the label of a field of the catalogue, which the shell words by
@@ -290,7 +301,7 @@ impl RowLabel {
     pub fn text(&self) -> Option<&crate::Text> {
         match &self.0 {
             Form::Field => None,
-            Form::Words(t) | Form::Stored(t) => Some(t),
+            Form::Words(t) | Form::Stored(t) | Form::Shared(t) => Some(t),
         }
     }
 }

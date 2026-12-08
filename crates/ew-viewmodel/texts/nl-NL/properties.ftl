@@ -12,6 +12,7 @@ props-refused-command = Deze rij wordt gewijzigd door { $p0 }.
 props-refused-no-command = Deze waarde zet het programma zoals het element is gemaakt, getekend of geïmporteerd; u typt haar hier niet.
 props-filter-hint = Eigenschappen filteren
 props-finding-tip = { $p0 }: { $p1 }
+props-shared-name = { $p0 } ({ $p1 })
 props-findings-count = { $p0 } { $p1 }
 props-findings-pending = { $p0 ->
         [one] 1 wachtende bevinding

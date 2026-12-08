@@ -334,13 +334,24 @@ impl SectionCx<'_, '_> {
                 };
                 let gchild = format!("{}[]", spec.path);
                 if let Some(cs) = self.catalogue.iter().find(|s| s.path == gchild) {
-                    for (i, item) in items.iter().enumerate() {
+                    let names: Vec<Option<crate::TextArg>> = items.iter().map(item_name).collect();
+                    for (i, name) in names.iter().enumerate() {
                         let first = out.len();
                         self.emit(cs, &format!("{rpath}[{i}]"), depth.saturating_add(1), out);
                         // The heading of one item is the name a person gave it, else the list's singular with its number
-                        // (the shell's: "Party 5").
-                        if let (Some(name), Some(heading)) = (item_name(item), out.get_mut(first)) {
-                            heading.row.label = RowLabel::stored(name);
+                        // (the shell's: "Party 5"); a name another item holds too is followed by that ("Sample Designer
+                        // (Party 5)"), so that no two items of one list read alike.
+                        if let (Some(name), Some(heading)) = (name, out.get_mut(first)) {
+                            let words = name.to_string();
+                            let shared = names
+                                .iter()
+                                .enumerate()
+                                .any(|(j, other)| j != i && other.as_ref().is_some_and(|o| o.to_string() == words));
+                            heading.row.label = if shared {
+                                RowLabel(super::Form::Shared(crate::Text::bare(name.clone())))
+                            } else {
+                                RowLabel::stored(name.clone())
+                            };
                         }
                     }
                 }

@@ -329,8 +329,9 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
     assert_eq!(dutch, ["Functietekst", "Kenmerk", "Voetafdruk"]);
 }
 
-/// The heading over one item of a list is the name a person gave the item (a party's), else the list's singular with
-/// its number, never the list's plural: in both languages, with no row made again.
+/// The heading over one item of a list is the name a person gave the item (a party's); a name two items of the list
+/// hold is followed by the list's singular with the item's number, so that they read apart; an item without a name is
+/// headed by that singular and number alone. Never the list's plural: in both languages, with no row made again.
 #[test]
 fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     let tmp = Tmp::new("props-item-headings");
@@ -344,30 +345,86 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         .iter()
         .find(|sec| sec.kind == "project")
         .expect("a project section");
-    let party = section
+    // The sample's parties, each by the English of the name a person gave it.
+    let parties: Vec<(&PropRow, String)> = section
         .rows
         .iter()
-        .find(|r| r.path == "parties[0]")
-        .expect("the sample's first party");
-    // The sample's party is named: that name heads it, in the reader's language.
-    let name = match &party.value {
-        RowValue::One { json, .. } => json["name"].clone(),
-        other => panic!("a party's value: {other:?}"),
-    };
-    assert!(party.label.is_stored(), "a named party is headed by its name");
-    let english = row_label(section, party);
-    let named = match &name {
-        serde_json::Value::String(only) => *only == english,
-        serde_json::Value::Object(texts) => texts.values().any(|v| v.as_str() == Some(english.as_str())),
-        _ => false,
-    };
-    assert!(named, "{english} is a name of {name}");
-    // The same item without a name: the singular and its number, in each language.
-    assert_eq!(strings::field_name("project", "parties[0]"), "Party 1");
-    assert!(strings::set_locale("nl"));
-    let dutch = strings::field_name("project", "parties[0]");
+        .filter(|r| r.path.starts_with("parties[") && r.path.ends_with(']'))
+        .map(|r| {
+            let name = match &r.value {
+                RowValue::One { json, .. } => match &json["name"] {
+                    serde_json::Value::String(only) => only.clone(),
+                    serde_json::Value::Object(texts) => texts
+                        .get("en-GB")
+                        .or_else(|| texts.values().next())
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_owned(),
+                    _ => String::new(),
+                },
+                other => panic!("a party's value: {other:?}"),
+            };
+            (r, name)
+        })
+        .collect();
+    let holders = |name: &str| parties.iter().filter(|(_, n)| n == name).count();
+    let (unique, unique_name) = parties
+        .iter()
+        .find(|(_, n)| holders(n) == 1)
+        .expect("a party of its own name");
+    assert!(unique.label.is_stored() && !unique.label.is_shared());
+    assert_eq!(row_label(section, unique), *unique_name, "a unique name stands alone");
+    let shared: Vec<&PropRow> = parties
+        .iter()
+        .filter(|(_, n)| holders(n) == 2)
+        .map(|(r, _)| *r)
+        .collect();
+    let name = &parties.iter().find(|(_, n)| holders(n) == 2).expect("two parties of one name").1;
+    assert!(shared.iter().all(|r| r.label.is_shared()), "a shared name is marked so");
+    for (language, singular) in [("en", "Party"), ("nl", "Partij")] {
+        assert!(strings::set_locale(language));
+        let labels: Vec<String> = shared.iter().map(|r| row_label(section, r)).collect();
+        assert!(
+            labels.iter().all(|l| l.starts_with(&format!("{name} ({singular} ")) && l.ends_with(')')),
+            "{language}: {labels:?}"
+        );
+        assert_ne!(labels[0], labels[1], "{language}: the two read apart");
+    }
     assert!(strings::set_locale("en"));
-    assert_eq!(dutch, "Partij 1");
+    // An item without a name, as the session emits it: a wire's route point, headed by its list's singular.
+    let folios: Vec<String> = s
+        .page_rows()
+        .iter()
+        .filter(|r| !r.generated)
+        .map(|r| r.folio.clone())
+        .collect();
+    let mut point = None;
+    'pages: for folio in folios {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        let Some(tables) = s.canvas().map(|c| std::sync::Arc::clone(&c.page().tables)) else {
+            continue;
+        };
+        for c in &tables.connections {
+            done(&mut s, "select.set", json!({"ids": [c.id.to_string()]}));
+            let sheet = s.properties().sheet().expect("a wire's sheet");
+            point = sheet.sections.iter().find_map(|sec| {
+                sec.rows
+                    .iter()
+                    .find(|r| r.path == "route[0]")
+                    .map(|r| (sec.clone(), r.clone()))
+            });
+            if point.is_some() {
+                break 'pages;
+            }
+        }
+    }
+    let (sec, row) = point.expect("a wire with a route");
+    assert!(row.label.is_field(), "an item without a name is headed by its field");
+    let english = row_label(&sec, &row);
+    assert!(strings::set_locale("nl"));
+    let dutch = row_label(&sec, &row);
+    assert!(strings::set_locale("en"));
+    assert_eq!([english, dutch], ["Point 1", "Punt 1"]);
 }
 
 /// The connection points of a symbol of two functions, one section each, read as their field is named, "Connection
