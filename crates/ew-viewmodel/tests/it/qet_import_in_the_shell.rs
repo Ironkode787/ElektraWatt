@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::common::Tmp;
-use crate::shell_on_temp_dirs::{STEM, ShellTmp, VERSION, done, path, resources, run};
+use crate::common::shell_tmp::{STEM, ShellTmp, VERSION, done, path, resources, run};
 use ew_api::Session;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::{AccessMode, Dialog, Mode, Outcome, Resources, ShellConfig, ShellModel};

@@ -15,6 +15,10 @@ use serde_json::{Value, json};
 
 pub use ew_testdir::{SAMPLE, copy_dir};
 
+// The temporary shells of the shell tests: two programs (start and properties) need the same helpers.
+#[allow(dead_code)]
+pub mod shell_tmp;
+
 /// A fresh temporary directory ([`ew_testdir::Tmp`], removed on drop), with the shells of the tests.
 pub struct Tmp(pub ew_testdir::Tmp);
 

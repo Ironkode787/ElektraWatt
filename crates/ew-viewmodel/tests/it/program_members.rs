@@ -10,7 +10,7 @@ use std::path::Path;
 
 use crate::common::Tmp;
 use crate::props_explain::{Rows, rows_of_sheet, unexplained};
-use crate::shell_on_temp_dirs::{STEM, ShellTmp, done, path};
+use crate::common::shell_tmp::{STEM, ShellTmp, done, path};
 use ew_viewmodel::ew_api::catalog::ImportInput;
 use ew_viewmodel::ew_api::{eplan, import};
 use ew_viewmodel::properties::row_label;
