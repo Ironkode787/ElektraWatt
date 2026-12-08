@@ -1202,7 +1202,7 @@ fn an_external_points_row_names_its_reference() {
     assert_eq!(text(&s), "-Q0:2");
 }
 
-/// `Session::stored_field` gives what the record's property row holds, without a sheet: every top-level row of a
+/// `Session::stored_field_json` gives what the record's property row holds, without a sheet: every top-level row of a
 /// device's, a wire's and a page's own section, a value or none; and nothing for a record of another kind.
 #[test]
 fn a_stored_field_is_what_the_record_s_row_holds() {
@@ -1225,7 +1225,7 @@ fn a_stored_field_is_what_the_record_s_row_holds() {
             .iter()
             .filter(|r| r.depth == 0 && !r.key.contains("/derived."))
         {
-            let stored = s.stored_field(kind, id, &r.path);
+            let stored = s.stored_field_json(kind, id, &r.path);
             match &r.value {
                 RowValue::One { json, .. } => {
                     values += 1;
@@ -1236,7 +1236,7 @@ fn a_stored_field_is_what_the_record_s_row_holds() {
             }
         }
         assert!(values > 0, "{kind}: no row with a value");
-        assert_eq!(s.stored_field("junction", id, "id"), None, "{kind}");
+        assert_eq!(s.stored_field_json("junction", id, "id"), None, "{kind}");
     }
     assert_eq!(
         s.source_language().as_deref(),

@@ -162,8 +162,9 @@ impl Session {
     }
 
     /// `value` with every string that is the ID of a record with a label replaced by that label, as `ew diff` shows a
-    /// field (the collision dialog's values).
-    pub fn named_value(&self, value: &Value) -> Value {
+    /// field (the collision dialog's values). JSON in and JSON out by design: a collision holds the field of any record,
+    /// hence the name.
+    pub fn named_json(&self, value: &Value) -> Value {
         named(&self.query(), value)
     }
 

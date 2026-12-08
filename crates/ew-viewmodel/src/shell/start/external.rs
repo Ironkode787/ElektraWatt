@@ -103,7 +103,7 @@ const CHECK_POLLS: usize = 5;
 /// whole record (one side deleted it) whether that side holds it, changed or deleted.
 fn side_text(session: &ew_api::Session, whole: bool, base: bool, v: Option<&Value>) -> String {
     match (whole, v) {
-        (false, v) => value_text(v.map(|v| session.named_value(v)).as_ref()),
+        (false, v) => value_text(v.map(|v| session.named_json(v)).as_ref()),
         (true, None) => strings::text(key!("external-deleted")).to_owned(),
         (true, Some(_)) if base => strings::text(key!("external-present")).to_owned(),
         (true, Some(_)) => strings::text(key!("external-changed")).to_owned(),

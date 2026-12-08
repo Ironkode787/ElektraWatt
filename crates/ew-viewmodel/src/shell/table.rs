@@ -529,7 +529,7 @@ impl ShellModel {
                 language: "en".to_owned(),
             };
         };
-        let value = project.session.stored_field(kind, target, member);
+        let value = project.session.stored_field_json(kind, target, member);
         let language = project
             .session
             .source_language()

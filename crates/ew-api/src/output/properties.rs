@@ -1016,8 +1016,9 @@ impl Session {
     /// The stored value at `path` of the record `id`, when it is a record of kind `kind` (the catalogue's name of
     /// the kind): the JSON its property row holds, read from the record alone. `None` where the record is of another
     /// kind or the value is absent or `null`. A caller that needs one stored value of each of many records asks
-    /// this, not a property sheet per record.
-    pub fn stored_field(&self, kind: &str, id: Uuid, path: &str) -> Option<Value> {
+    /// this, not a property sheet per record. The value is a record's free JSON by design (its kind and its path name
+    /// any member of any record), hence the name: no one type holds it.
+    pub fn stored_field_json(&self, kind: &str, id: Uuid, path: &str) -> Option<Value> {
         let (found, json) = lookup(&self.query(), id)?;
         if found.name() != kind {
             return None;

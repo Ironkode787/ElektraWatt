@@ -678,7 +678,7 @@ impl ShellModel {
     }
 
     /// The record a row's settings form is for: parameter `name`, else the open form's own record. In the window, an
-    /// action given the record alone opens its form with the record's values (`Session::plc_settings`) and `None` is
+    /// action given the record alone opens its form with the record's values (`Session::plc_settings_json`) and `None` is
     /// returned with the outcome.
     pub(super) fn row_form(
         &mut self,
@@ -695,7 +695,7 @@ impl ShellModel {
                 .ok_or_else(|| failed(key!("error-missing-param"), &[name]))?,
             (false, false) => return Err(failed(key!("error-missing-param"), &[name])),
         };
-        let Some(current) = self.project_session().and_then(|s| s.plc_settings(id)) else {
+        let Some(current) = self.project_session().and_then(|s| s.plc_settings_json(id)) else {
             return Err(failed(key!("error-bad-param"), &[name]));
         };
         if self.mode == Mode::Gui && !open && p.len() == 1 {

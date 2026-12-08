@@ -1414,8 +1414,9 @@ impl Session {
     }
 
     /// The PLC settings a row's form starts with, in the file's JSON shape: a configuration project's
-    /// `symbols`, a module's `plc_module.safety`, a channel's `{mode, safety}`; `None` for another record.
-    pub fn plc_settings(&self, id: Uuid) -> Option<serde_json::Value> {
+    /// `symbols`, a module's `plc_module.safety`, a channel's `{mode, safety}`; `None` for another record. The three are
+    /// three types the one form reads by member name, so the value is the record's JSON by design, hence the name.
+    pub fn plc_settings_json(&self, id: Uuid) -> Option<serde_json::Value> {
         use ew_schema::{Channel, PlcConfigProject};
         let q = self.query();
         if let Some(c) = q.table::<PlcConfigProject>().get(Id::from_uuid(id)) {

@@ -256,7 +256,7 @@ impl ShellModel {
         };
         match project
             .session
-            .stored_field("function", function, "cp_overrides")
+            .stored_field_json("function", function, "cp_overrides")
         {
             Some(Value::Array(overrides)) => overrides.iter().any(|o| {
                 o.get("idx").and_then(Value::as_u64) == Some(u64::from(idx))
@@ -279,7 +279,7 @@ impl ShellModel {
         };
         let Some(id) = ew_api::output::Uuid::parse_str(&function)
             .ok()
-            .filter(|id| project.session.stored_field("function", *id, "id").is_some())
+            .filter(|id| project.session.stored_field_json("function", *id, "id").is_some())
         else {
             return failed(key!("error-bad-param"), &["function"]);
         };
@@ -290,7 +290,7 @@ impl ShellModel {
         else {
             return failed(key!("error-bad-param"), &["idx"]);
         };
-        let mut overrides = match project.session.stored_field("function", id, "cp_overrides") {
+        let mut overrides = match project.session.stored_field_json("function", id, "cp_overrides") {
             Some(Value::Array(a)) => a,
             _ => Vec::new(),
         };
@@ -368,7 +368,7 @@ impl ShellModel {
             (Ok(Some(f)), Some(idx)) => {
                 let Some(id) = ew_api::output::Uuid::parse_str(f)
                     .ok()
-                    .filter(|id| project.session.stored_field("function", *id, "id").is_some())
+                    .filter(|id| project.session.stored_field_json("function", *id, "id").is_some())
                 else {
                     return failed(key!("error-bad-param"), &["function"]);
                 };

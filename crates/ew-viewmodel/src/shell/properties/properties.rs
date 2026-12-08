@@ -499,7 +499,7 @@ impl ShellModel {
         crate::properties::shapes_in_words(
             &mut sheet,
             &|ty, value| p.session.field_value_words(ty, value),
-            &|id, kind, path| p.session.stored_field(kind, id, path),
+            &|id, kind, path| p.session.stored_field_json(kind, id, path),
         );
         self.made_from_in_words(&mut sheet);
         Self::people_in_rows(&mut sheet);
