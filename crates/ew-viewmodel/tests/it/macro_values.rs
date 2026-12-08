@@ -225,7 +225,14 @@ fn a_value_that_does_not_coerce_is_refused_under_its_field() {
         dutch.as_deref(),
         Some("\"abc\" is geen kenmerkteller (een geheel getal vanaf 1)")
     );
-    assert!(m.fields.iter().find(|f| f.name == "pt").unwrap().reason().is_none());
+    assert!(
+        m.fields
+            .iter()
+            .find(|f| f.name == "pt")
+            .unwrap()
+            .reason()
+            .is_none()
+    );
     assert!(shell.properties().card().unwrap().preview.result.is_err());
     // The card leads in words naming the variable, not with the command's pointer.
     let lead = shell
