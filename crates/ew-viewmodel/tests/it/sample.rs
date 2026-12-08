@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::common::{SAMPLE, Tmp, copy_dir};
+use crate::common::{SAMPLE, Tmp, copy_dir, files};
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_api::{EntropyError, IdSource, Session, UnixTime};
 use ew_viewmodel::script::{self, NoExtension};
@@ -93,25 +93,6 @@ fn make(tmp: &Tmp) -> PathBuf {
     }
     assert_eq!(lines.len(), steps.len() + 1, "every step ran");
     tmp.0.join("sample.ew")
-}
-
-/// Every file under `root` by its path from `root` (with `/`), with its bytes.
-pub(crate) fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display())) {
-            let path = entry.expect("a directory entry").path();
-            if path.is_dir() {
-                walk(root, &path, out);
-            } else {
-                let name = path.strip_prefix(root).expect("below the root");
-                let name = name.to_string_lossy().replace('\\', "/");
-                out.insert(name, std::fs::read(&path).expect("a file"));
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(root, root, &mut out);
-    out
 }
 
 /// Writes the made folder over the committed one, all or nothing: beside it first, then in its place.

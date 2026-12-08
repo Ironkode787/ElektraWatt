@@ -12,11 +12,11 @@
 
 use crate::common;
 
-use common::{Tmp, done, failed};
+use common::{Tmp, done, failed, undefined};
 use ew_api::output::PageTables;
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
-use serde_json::{Value, json};
+use ew_viewmodel::shell::{Outcome, ShellModel};
+use serde_json::json;
 
 /// The column key of the Potentials column labelled `label`.
 fn col(shell: &ShellModel, label: &str) -> String {
@@ -151,29 +151,6 @@ fn marker_text(shell: &mut ShellModel, folio: &str, ends: &[(&str, &str)]) -> St
     assert_eq!(texts.len(), 1, "{texts:?}");
     done(shell, "edit.undo", json!({}));
     texts[0].clone()
-}
-
-/// A writable copy of the sample with every potential definition deleted (one step), the Potentials table on.
-pub(crate) fn undefined(tmp: &Tmp) -> ShellModel {
-    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
-    done(&mut shell, "navigator.table", json!({"kind": "potentials"}));
-    let defs: Vec<Value> = {
-        let t = shell.nav(NavKind::Potentials).and_then(|n| n.table()).unwrap();
-        t.nodes
-            .iter()
-            .filter(|n| n.kinds == ["potential_def"])
-            .flat_map(|n| n.records.iter())
-            .map(|r| json!({"kind": "potential_def", "id": r.to_string()}))
-            .collect()
-    };
-    assert!(defs.len() >= 4, "{defs:?}");
-    done(
-        &mut shell,
-        "command.run",
-        json!({"cmd": "edit.delete", "params": {"targets": defs}}),
-    );
-    shell
 }
 
 /// The `invalid "…"` lines of the open preview card with this reason.

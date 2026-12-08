@@ -4,10 +4,12 @@
 //! Shared helpers of the tool-framework tests: the sample project (read-only in place or a copy), a new project,
 //! dispatch with checks, points of a page.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 
 use ew_viewmodel::canvas::{CanvasModel, pick, rect_centre};
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::pointer::HOVER_SLOP_PT;
 use ew_viewmodel::script;
 use ew_viewmodel::shell::{Dialog, FormDialog, Mode, Outcome, ShellConfig, ShellModel};
@@ -747,4 +749,46 @@ pub fn rows_shown(s: &ShellModel, advanced: bool, filter: &str) -> Vec<(String, 
     .into_iter()
     .map(|v| (row_label(v.section, v.row), value_text(v.row)))
     .collect()
+}
+
+/// Every file under `root` by its path from `root` (with `/`), with its bytes.
+pub(crate) fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display())) {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let name = path.strip_prefix(root).expect("below the root");
+                let name = name.to_string_lossy().replace('\\', "/");
+                out.insert(name, std::fs::read(&path).expect("a file"));
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+/// A writable copy of the sample with every potential definition deleted (one step), the Potentials table on.
+pub(crate) fn undefined(tmp: &Tmp) -> ShellModel {
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
+    done(&mut shell, "navigator.table", json!({"kind": "potentials"}));
+    let defs: Vec<Value> = {
+        let t = shell.nav(NavKind::Potentials).and_then(|n| n.table()).unwrap();
+        t.nodes
+            .iter()
+            .filter(|n| n.kinds == ["potential_def"])
+            .flat_map(|n| n.records.iter())
+            .map(|r| json!({"kind": "potential_def", "id": r.to_string()}))
+            .collect()
+    };
+    assert!(defs.len() >= 4, "{defs:?}");
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "edit.delete", "params": {"targets": defs}}),
+    );
+    shell
 }

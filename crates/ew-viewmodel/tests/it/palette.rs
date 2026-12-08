@@ -576,7 +576,7 @@ fn bare_actions_that_answer_missing_parameter(shard: usize) -> Vec<String> {
         shell.shutdown();
     }
     assert!(
-        crate::sample::files(&dir) == crate::sample::files(Path::new(common::SAMPLE)),
+        common::files(&dir) == common::files(Path::new(common::SAMPLE)),
         "a bare start wrote into the project: its actions need a copy each again"
     );
     answered

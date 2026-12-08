@@ -4,8 +4,7 @@
 //! A wire's Potential row opens Define potential… itself: Enter, F2 or a click on the row of a potential
 //! no definition names is `props.edit`, which opens the same form as the row's "…" menu and the wire's menu.
 
-use crate::common::{Tmp, done};
-use crate::potential_define::undefined;
+use crate::common::{Tmp, done, undefined};
 use ew_viewmodel::properties::RowMenuItem;
 use serde_json::json;
 
