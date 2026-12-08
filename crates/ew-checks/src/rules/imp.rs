@@ -149,8 +149,8 @@ pub fn import_text(say: &Say) -> Text {
     else {
         return text!("import-unknown");
     };
-    say.args.iter().fold(keyed(key), |text, (name, arg)| {
-        text.with(*name, arg_of(name, arg))
+    say.args.iter().fold(keyed(key), |text, &(name, ref arg)| {
+        text.with(name, arg_of(name, arg))
     })
 }
 
