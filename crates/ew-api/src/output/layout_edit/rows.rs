@@ -506,7 +506,11 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         options,
         Some("layout.move"),
     );
-    if p.part.is_none() {
+    // Its source is the primary part only where it names no part and realises a use; the device's own place without a
+    // part has none.
+    if p.part.is_none()
+        && (stands.as_ref()).is_some_and(|(_, s)| matches!(s.realised, ew_schema::Realised::Use(_)))
+    {
         part_row.provenance = derived_of(text!("via-primary-part"));
     }
     rows.push(part_row);

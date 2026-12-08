@@ -504,11 +504,12 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
 /// to its part uses (`case` says which data): no use is realised by two placements; a placement realises a use of the
 /// part it names, of its number where it gives one; each placement's footprint, legend row and Realised part row show
 /// the part it stands for (`realisation`: none for the device's own place without a part, the unknown square and an
-/// empty row), and the legend lists no part more often than the device uses it; every part use to place is placed or
-/// waits in Unplaced devices, never both, and nothing else waits; EW-LAY-001 says the device is not placed exactly
-/// where none of its placements is its place (`device_placement`); EW-LAY-003 names exactly the placements that realise
-/// nothing; and each added part's pins stand at the placement that realises it, or, where none does, at no placement
-/// of another added part placed by itself and none that realises nothing. The placements that realise nothing.
+/// empty row without a source), and the legend lists no part more often than the device uses it; every part use to
+/// place is placed or waits in Unplaced devices, never both, and nothing else waits; EW-LAY-001 says the device is not
+/// placed exactly where none of its placements is its place (`device_placement`); EW-LAY-003 names exactly the
+/// placements that realise nothing; and each added part's pins stand at the placement that realises it, or, where none
+/// does, at no placement of another added part placed by itself and none that realises nothing. The placements that
+/// realise nothing.
 fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     let q = s.query();
     let dev = Device::clone(q.devices().get(device).expect("the device"));
@@ -580,6 +581,13 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
             panic!("{:?}", row.value)
         };
         assert_eq!(text, &word, "{case}: the Realised part row of {:?}", p.id);
+        // Its source is the primary part exactly where the placement names no part and realises a use.
+        assert_eq!(
+            common::chip(&row.provenance) == ("derived", "primary part".to_owned()),
+            p.part.is_none() && matches!(st.realised, ew_schema::Realised::Use(_)),
+            "{case}: the source of the Realised part row of {:?}",
+            p.id
+        );
     }
     for c in &listed_parts {
         let rows = listed_parts.iter().filter(|x| *x == c).count();
