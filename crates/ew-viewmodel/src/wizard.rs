@@ -1077,11 +1077,7 @@ impl Draft {
             "qet-a3-grid" => A3_GRID_FRAME,
             _ => GRID_FRAME,
         };
-        let frames = ew_api::shipped_frames(default)?;
-        Some((
-            "project.settings.set",
-            json!({ "member": frames.member, "value": frames.value }),
-        ))
+        Some(("project.settings.set", json!(ew_api::shipped_frames(default)?)))
     }
 
     /// The languages and formats command (`project.settings.set`, member `languages`).
