@@ -83,7 +83,7 @@ closed_choices! {
     /// Renumber devices…' schemes.
     SCHEMES = super::bulk::SCHEMES;
     /// Save as macro's kinds.
-    MACRO_KINDS = &super::macros::MACRO_KINDS;
+    MACRO_KINDS = &super::parts::macros::MACRO_KINDS;
     /// The revision forms' roles.
     ROLES = super::pages::revision::ROLES;
     /// A fluid line's kinds (T25; not a form field).

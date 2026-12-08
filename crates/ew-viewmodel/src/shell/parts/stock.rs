@@ -12,7 +12,7 @@ use ew_api::stock::StockChange;
 use serde_json::{Map, Value, json};
 
 use super::parts_place::Named;
-use super::{Dialog, Outcome, ShellModel, failed, string_param};
+use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
 
 /// Where the open part stands in the project's workshop stock.
@@ -217,7 +217,7 @@ impl ShellModel {
     /// whose gland is another part now, the holes that no longer fit theirs, the parts the consumables take now or no
     /// longer take, or that nothing changed), with Undo: a change of the stock re-derives what it decides for cables
     /// that were never touched.
-    pub(super) fn commit_stock(&mut self, cmd: &ew_api::AnyCommand) -> Outcome {
+    pub(in crate::shell) fn commit_stock(&mut self, cmd: &ew_api::AnyCommand) -> Outcome {
         let before = self.project_session().map(ew_api::Session::stock_reading);
         let out = self.run_commit(cmd);
         if out == Outcome::Done

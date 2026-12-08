@@ -23,8 +23,8 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
-use super::{Dialog, Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
+use crate::shell::{Dialog, Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Chooser, ChooserRow, ChooserValue};
@@ -337,7 +337,12 @@ fn parse_items(list: &[String]) -> Vec<(Uuid, Uuid)> {
 
 /// A part text of the forms against an offer or a copy: `<part number> (<manufacturer>)`, with ` · <description>`,
 /// or the bare part number.
-pub(super) fn matches_text(text: &str, number: &str, manufacturer: &str, description: &str) -> bool {
+pub(in crate::shell) fn matches_text(
+    text: &str,
+    number: &str,
+    manufacturer: &str,
+    description: &str,
+) -> bool {
     let t = text.trim();
     let short = format!("{number} ({manufacturer})");
     t.eq_ignore_ascii_case(number)
@@ -412,7 +417,7 @@ fn api_refusal(e: ApiError) -> Outcome {
     }
 }
 
-pub(super) fn draft_refusal(e: PartDraftError) -> Outcome {
+pub(in crate::shell) fn draft_refusal(e: PartDraftError) -> Outcome {
     match e {
         PartDraftError::Refused(reason_key) => Outcome::Refused {
             reason: Key::run_time(reason_key).into(),
@@ -424,7 +429,7 @@ pub(super) fn draft_refusal(e: PartDraftError) -> Outcome {
             message: message_text(Key::run_time(m.key), &m.args),
         },
         PartDraftError::Command(e) => Outcome::Failed {
-            message: super::tools::command_error_words(&e),
+            message: crate::shell::tools::command_error_words(&e),
         },
     }
 }
@@ -862,7 +867,7 @@ impl ShellModel {
             })
             .filter(|r| !r.name.is_empty())
             .collect();
-        rows.sort_by(|a, b| super::interruption::natural_cmp(&a.name, &b.name));
+        rows.sort_by(|a, b| crate::shell::interruption::natural_cmp(&a.name, &b.name));
         if rows.is_empty() {
             return Outcome::refused(key!("reason-part-add-no-device"));
         }
@@ -878,7 +883,7 @@ impl ShellModel {
 
     /// The part open in Parts added to `device` (its ID text): `part.assign` mode `append`, the command's notices and
     /// Undo in the toast.
-    pub(super) fn add_open_part_to(&mut self, device: &str) -> Outcome {
+    pub(in crate::shell) fn add_open_part_to(&mut self, device: &str) -> Outcome {
         let Ok(device) = device.parse::<Uuid>() else {
             return failed(key!("error-bad-param"), &["device"]);
         };
@@ -1151,10 +1156,10 @@ impl ShellModel {
                     ..assign
                 }) {
                     Ok(made) => cmd = made,
-                    Err(e) => return super::tools::command_failed(&e, &cmd.params),
+                    Err(e) => return crate::shell::tools::command_failed(&e, &cmd.params),
                 },
                 Ok(None) => {}
-                Err(e) => return super::tools::command_failed(&e, &cmd.params),
+                Err(e) => return crate::shell::tools::command_failed(&e, &cmd.params),
             }
         }
         // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
@@ -1299,7 +1304,7 @@ impl ShellModel {
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
 /// [`section_changes`] says them; the pins made again as their designations (their function template following
 /// them, unlisted); any other member by its label. `session` words a reference to a part by its number.
-pub(super) fn card_fields(
+pub(in crate::shell) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
 ) -> Vec<(String, String, String)> {

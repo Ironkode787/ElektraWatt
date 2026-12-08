@@ -272,7 +272,7 @@ impl OpenSheet {
             .filter(|(p, _)| *p == piece)
             .map(|(_, t)| t.as_str())
             .unwrap_or_default();
-        super::what_picker::filter_choices(typed, false)
+        crate::shell::what_picker::filter_choices(typed, false)
     }
 
     /// Whether the person may change the part's fields: his own, or new, in a project he can write.
@@ -359,7 +359,7 @@ impl OpenSheet {
 }
 
 /// A choice of a piece's What it is ([`OpenSheet::piece_choices`]).
-pub type PieceChoice = super::what_picker::WhatChoice;
+pub type PieceChoice = crate::shell::what_picker::WhatChoice;
 
 /// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -731,7 +731,7 @@ impl PartsPlace {
 }
 
 /// A part named by `parts.open`'s `part`: a copy the project holds, or a library's part.
-pub(super) enum Named {
+pub(in crate::shell) enum Named {
     Held(Uuid),
     Library(Uuid, Uuid),
 }
@@ -844,7 +844,7 @@ impl ShellModel {
     /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
     /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
     /// else that navigator's cursor row.
-    pub(super) fn named_part(&self, p: &Map<String, Value>) -> Result<Option<Named>, Outcome> {
+    pub(in crate::shell) fn named_part(&self, p: &Map<String, Value>) -> Result<Option<Named>, Outcome> {
         let Some(session) = self.parts_session() else {
             return Ok(None);
         };
@@ -932,7 +932,8 @@ impl ShellModel {
         let origin = match self.dialog.take() {
             Some(Dialog::PartChoose(c)) => Origin::Chooser(c),
             Some(Dialog::Form(f))
-                if super::cables::chooses_cable_type(&f) || f.action == super::cables::BUS_CABLE =>
+                if crate::shell::cables::chooses_cable_type(&f)
+                    || f.action == crate::shell::cables::BUS_CABLE =>
             {
                 Origin::Form(Box::new(f))
             }
@@ -1264,7 +1265,7 @@ impl ShellModel {
                 .offering([Some(offer)])
                 .toned(crate::notifications::NoteTone::Warning),
         );
-        self.said_at(super::said::Said::Toast);
+        self.said_at(crate::shell::said::Said::Toast);
     }
 
     /// Page `page` in words as the page list names it: its folio and its title ("904 Door").
@@ -1527,7 +1528,7 @@ impl ShellModel {
     /// `parts.piece_filter {piece, text}`: what is typed at the top of What it is of piece `piece` (from 1) narrows its
     /// list ([`OpenSheet::piece_choices`]), as the picker's filter narrows the picker; an empty text makes it whole.
     pub(crate) fn act_parts_piece_filter(&mut self, p: &Map<String, Value>) -> Outcome {
-        let piece = match super::bulk::uint_param(p, "piece") {
+        let piece = match crate::shell::bulk::uint_param(p, "piece") {
             Ok(Some(n)) if n >= 1 => usize::try_from(n - 1).unwrap_or(usize::MAX),
             Ok(_) => return failed(key!("error-bad-param"), &["piece"]),
             Err(e) => return e,
@@ -1618,7 +1619,7 @@ impl ShellModel {
         let out = match session.set_draft_field(&mut open.sheet, &field, &value) {
             Err(PartDraftError::Refused(_)) => failed(key!("error-part-field"), &[&field]),
             Err(PartDraftError::Command(e)) => Outcome::Failed {
-                message: super::tools::command_error_words(&e),
+                message: crate::shell::tools::command_error_words(&e),
             },
             Ok(()) | Err(PartDraftError::Field(_)) => Outcome::Done,
         };

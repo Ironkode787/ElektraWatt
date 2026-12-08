@@ -54,8 +54,14 @@ mod supply_in;
 // The supply marks' Potential panel (H9).
 mod supply_potential;
 // The Draw tab's Supply: what comes in from the mains, as supply marks.
+mod parts;
 mod supply_place;
-pub mod symbol_editor;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use parts::part_dialog;
+pub use parts::parts_many;
+pub use parts::parts_place;
+pub use parts::stock;
+pub use parts::symbol_editor;
 // The text and graphic tools' host duties.
 mod drawing;
 mod start;
@@ -109,9 +115,7 @@ mod strip_editor;
 mod table;
 // A navigator table's export and import.
 mod palette;
-mod parts;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
-pub mod stock;
 pub mod what_picker;
 pub use start::templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
@@ -128,14 +132,9 @@ mod selected;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.
+mod outputs;
 mod wiring;
 mod workspaces;
-// The Macros and Libraries navigators, Save as macro… and Make variable.
-mod macros;
-mod outputs;
-pub mod part_dialog;
-pub mod parts_many;
-pub mod parts_place;
 // The public paths of the areas' modules, kept for the crate's users.
 pub use outputs::labels;
 pub use outputs::package;
@@ -150,7 +149,7 @@ mod wire_colours;
 // The file dialogs' prompts.
 mod prompts;
 pub use glossary::GlossaryRow;
-pub use macros::MacroVariable;
+pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, PromptSpec};
 pub use station::{rack_position_text, rack_positions_text, rack_slot_text};
 pub use tips::Tip;
@@ -163,7 +162,7 @@ pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
 pub use pages::revision::RevisionStep;
-pub use parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
+pub use parts::parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
 pub use row_ops::NavRename;
 pub use supply_potential::{SupplyPanel, SupplyRow};
 pub use tools::SnapIndicator;
@@ -892,7 +891,7 @@ pub struct ShellModel {
     /// The command bar's tab and the collapse state of the command bar and the rail.
     chrome: start::onboarding::ChromeState,
     /// The Macros navigator's detail and the variables of the next Save as macro….
-    macros: macros::MacroState,
+    macros: parts::macros::MacroState,
     /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence;
     /// off by default, so the window and the headless runner keep nothing).
     dispatch_log: Option<Vec<DispatchEntry>>,
@@ -1401,7 +1400,7 @@ impl ShellModel {
                 bar_collapsed: false,
                 rail_collapsed: false,
             },
-            macros: macros::MacroState::default(),
+            macros: parts::macros::MacroState::default(),
             symbol_editor: None,
             parts: None,
             parts_alone: None,

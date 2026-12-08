@@ -27,14 +27,14 @@ use ew_api::{AnyCommand, InsertAt, MacroConflict, MacroScope, MacroSpec, MacroVa
 use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
-use super::forms::{FormDialog, FormField, FormRow, FormTable};
-use super::navigation::bump;
-use super::tools::Kept;
-use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::canvas::PageId;
 use crate::key;
 use crate::navigators::{NavKind, TableRef};
 use crate::properties::{Card, CardOrigin, MacroField, MacroInsert, PendingEdit};
+use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
+use crate::shell::navigation::bump;
+use crate::shell::tools::Kept;
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{MacroTool, PreviewRefusal, PreviewState};
@@ -43,7 +43,7 @@ use crate::tools::{MacroTool, PreviewRefusal, PreviewState};
 const SAVE: &str = "macros.save";
 
 /// The kinds Save as macro… offers.
-pub(super) const MACRO_KINDS: [&str; 2] = ["window", "page"];
+pub(in crate::shell) const MACRO_KINDS: [&str; 2] = ["window", "page"];
 
 /// A variable Make variable remembered for the next Save as macro… (doc 07 §2.7 `VarDef` with one binding).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -329,7 +329,7 @@ fn save_error(e: &ew_api::MacroError, sets: &[String]) -> Outcome {
 /// The words of a row badge in the UI language: the Libraries and Macros navigators' codes, the other
 /// navigators' fixed badge words by their `nav-badge-<word>` text (`unplaced`, `frozen`, `spare`, `main`, a
 /// severity, ...) and a strip's `<n> spare`; any other badge (a rule group's count) as given.
-pub(super) fn badge_word(code: &str) -> String {
+pub(in crate::shell) fn badge_word(code: &str) -> String {
     let text = match code {
         "update_available" => strings::text(key!("badge-update-available")),
         "source_missing" => strings::text(key!("badge-source-missing")),
@@ -425,7 +425,7 @@ impl ShellModel {
 
     /// The detail follows the Macros navigator's cursor (end of every dispatch): one `Session::macro_detail` per new
     /// cursor row.
-    pub(super) fn sync_macros(&mut self) {
+    pub(in crate::shell) fn sync_macros(&mut self) {
         let key = self
             .navs
             .contains_key(&NavKind::Macros)
@@ -449,7 +449,7 @@ impl ShellModel {
 
     /// The copy detail follows the Libraries navigator's cursor and table (end of every dispatch): one
     /// `Session::library_copy_detail` per new cursor row or new table.
-    pub(super) fn sync_library_copy(&mut self) {
+    pub(in crate::shell) fn sync_library_copy(&mut self) {
         let key = self
             .navs
             .contains_key(&NavKind::Libraries)
@@ -481,7 +481,7 @@ impl ShellModel {
 
     /// Drops what reads the libraries (after a library write): the tables of the Macros and Libraries navigators and
     /// the detail; the next sync fetches them again.
-    pub(super) fn libraries_changed(&mut self) {
+    pub(in crate::shell) fn libraries_changed(&mut self) {
         self.tools.catalogue = None;
         self.tools.shapes = None;
         for k in [NavKind::Macros, NavKind::Libraries] {
@@ -534,7 +534,7 @@ impl ShellModel {
     }
 
     /// Arms the macro tool with the macro of row `key` (Enter on the row, Insert macro…).
-    pub(super) fn arm_macro(&mut self, key: &str) -> Outcome {
+    pub(in crate::shell) fn arm_macro(&mut self, key: &str) -> Outcome {
         if self.macro_page().is_none() {
             return Outcome::refused(key!("reason-no-page"));
         }
@@ -563,7 +563,7 @@ impl ShellModel {
             Ok(_) => return failed(key!("error-missing-param"), &["key"]),
             Err(e) => return e,
         };
-        let at = match super::canvas_actions::point_mm(p) {
+        let at = match crate::shell::canvas_actions::point_mm(p) {
             Ok(Some(at)) => at,
             Ok(None) => return failed(key!("error-missing-param"), &["x_mm"]),
             Err(e) => return e,
@@ -588,7 +588,7 @@ impl ShellModel {
 
     /// The macro tool's click ([`crate::tools::HostStep::MacroPlace`] of row `key` at `at`, page nm): the card (the
     /// tool then gives way to Select, `MacroTool::gives_way_after_step`).
-    pub(super) fn macro_place_from_tool(&mut self, key: &str, at: (i64, i64)) -> Outcome {
+    pub(in crate::shell) fn macro_place_from_tool(&mut self, key: &str, at: (i64, i64)) -> Outcome {
         let Some(page) = self.macro_page() else {
             return Outcome::refused(key!("reason-no-page"));
         };
@@ -610,7 +610,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let submit = Submit::from(super::ShellModel::origin_of(
+        let submit = Submit::from(crate::shell::ShellModel::origin_of(
             self.mode,
             self.person,
             &self.origin_file,
@@ -775,7 +775,7 @@ impl ShellModel {
 
     /// Apply on a macro card: a fresh card commits one transaction; a refused one fails with the rule's text; a stale
     /// one is composed again (a second Apply).
-    pub(super) fn apply_macro_card(&mut self, card: Card) -> Outcome {
+    pub(in crate::shell) fn apply_macro_card(&mut self, card: Card) -> Outcome {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
@@ -815,7 +815,7 @@ impl ShellModel {
     /// `keys`, else of the marked copy rows, else of the copy row under the cursor, else of every copy with an update,
     /// and opens the bulk card.
     pub(crate) fn act_libraries_update(&mut self, p: &Map<String, Value>) -> Outcome {
-        let keys = or_return!(super::table::list_param(p, "keys"));
+        let keys = or_return!(crate::shell::table::list_param(p, "keys"));
         let copies = or_return!(self.libraries_update_copies(keys));
         if copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
@@ -957,16 +957,20 @@ impl ShellModel {
     /// marked rows of the Pages navigator (else its cursor's row), as page IDs in page order. A report page or a
     /// divider page among them refuses the whole: Save as macro… takes drawn pages (`error-macro-page`), Copy pages… says
     /// why that page does not go ([`super::navigators::not_a_record`]).
-    pub(super) fn macro_pages(&self, p: &Map<String, Value>, of_macro: bool) -> Result<Vec<Uuid>, Outcome> {
+    pub(in crate::shell) fn macro_pages(
+        &self,
+        p: &Map<String, Value>,
+        of_macro: bool,
+    ) -> Result<Vec<Uuid>, Outcome> {
         let refused = |r: &PageRow| {
             let why = if of_macro {
                 key!("error-macro-page")
             } else {
-                super::navigators::not_a_record(r)
+                crate::shell::navigators::not_a_record(r)
             };
             failed(why, &[])
         };
-        let folios = super::table::list_param(p, "pages")?;
+        let folios = crate::shell::table::list_param(p, "pages")?;
         let rows = match folios.filter(|f| !f.is_empty()) {
             Some(folios) => {
                 let all = self.page_rows();
@@ -981,7 +985,7 @@ impl ShellModel {
             }
             None => self.marked_rows()?,
         };
-        if let Some(r) = rows.iter().find(|r| !super::navigators::is_record(r)) {
+        if let Some(r) = rows.iter().find(|r| !crate::shell::navigators::is_record(r)) {
             return Err(refused(r));
         }
         Ok(rows.into_iter().map(|r| r.id).collect())
@@ -1069,7 +1073,7 @@ impl ShellModel {
             Ok(v) => v.unwrap_or_default(),
             Err(e) => return self.save_done(e),
         };
-        let confirm = match super::jobs::bool_param(p, "confirm", false) {
+        let confirm = match crate::shell::jobs::bool_param(p, "confirm", false) {
             Ok(c) => c || self.in_form_of(SAVE),
             Err(e) => return self.save_done(e),
         };
@@ -1139,7 +1143,7 @@ impl ShellModel {
                 label: None,
                 name: name.into(),
                 label_key,
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options: Vec::new(),
                 value,
             };
@@ -1152,7 +1156,7 @@ impl ShellModel {
                     label: None,
                     name: "kind".into(),
                     label_key: key!("form-kind"),
-                    choices: &super::choices::MACRO_KINDS,
+                    choices: &crate::shell::choices::MACRO_KINDS,
                     options: Vec::new(),
                     value: if page_macro { "page" } else { "window" }.to_owned(),
                 },

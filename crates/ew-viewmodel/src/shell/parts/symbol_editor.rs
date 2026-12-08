@@ -4,8 +4,8 @@
 //! The drawing of a symbol in Parts (doc 07 §5.6): its draft, its history and its actions. Where the drawing opens
 //! and what its next step does is [`place`]'s.
 
-use super::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::notifications::{Note, NoteTone, back_to_editor};
+use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::{key, strings};
 use ew_api::symbols::{self, SymbolDraft};
 use serde_json::{Map, Value, json};
@@ -559,7 +559,7 @@ fn symbol_error(e: symbols::Error) -> String {
             .join("\n"),
         // A DXF reader's refusal reads in English here, as it always has: the open gives it its own words
         // (`file_error`).
-        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => super::text_words(&t),
+        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => crate::shell::text_words(&t),
         symbols::Error::KeyTaken { key, function } => strings::format(
             if function {
                 key!("symbol-function-key-taken")
@@ -574,7 +574,7 @@ fn symbol_error(e: symbols::Error) -> String {
 }
 
 /// A library error in helpful, localised sentences saying what failed and what to do.
-pub(super) fn library_error(e: &ew_api::library::LibraryError) -> String {
+pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> String {
     use ew_api::library::LibraryError;
     match e {
         LibraryError::ReadOnly => words(key!("symbol-library-read-only")),
@@ -726,7 +726,7 @@ impl ShellModel {
                         Some(b) => b.error = Some(message.clone()),
                         None => {
                             editor.error = Some(message.clone());
-                            self.said_at(super::said::Said::Editor);
+                            self.said_at(crate::shell::said::Said::Editor);
                         }
                     }
                 }
@@ -746,8 +746,8 @@ impl ShellModel {
             None => e.dirty(),
         });
         if unsaved {
-            return self.open_dialog(super::Dialog::ConfirmDiscard {
-                pending: super::Pending {
+            return self.open_dialog(crate::shell::Dialog::ConfirmDiscard {
+                pending: crate::shell::Pending {
                     action,
                     params,
                     cancelled: None,
@@ -1673,7 +1673,7 @@ impl ShellModel {
     /// The symbol of a catalogue row (`source`: a starter key, a library address or a project copy) on another
     /// connection grid than the page's, as its copy drawn on the page's grid `grid` ([`SymbolDraft::on_grid`]), which
     /// the project then holds: its copy ID, for `place.pick`. The same symbol on the same grid is the same copy.
-    pub(super) fn symbol_on_page_grid(
+    pub(in crate::shell) fn symbol_on_page_grid(
         &mut self,
         source: &str,
         (num, den): (u64, u64),

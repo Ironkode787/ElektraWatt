@@ -625,8 +625,10 @@ impl ShellModel {
                         if finding.is_some_and(|f| f.pending) {
                             badge_codes.push("pending".to_owned());
                         }
-                        let badges: Vec<String> =
-                            badge_codes.iter().map(|b| super::macros::badge_word(b)).collect();
+                        let badges: Vec<String> = badge_codes
+                            .iter()
+                            .map(|b| super::parts::macros::badge_word(b))
+                            .collect();
                         // A strip without a tag yet reads in words, not by its underived tag.
                         let label = if node.role == ew_api::output::NavRole::Strip {
                             crate::navigators::strip_label(&node.label)
