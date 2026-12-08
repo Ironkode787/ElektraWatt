@@ -1724,3 +1724,6 @@ field-help-surface-feature-derived-size = The size of the hole: a diameter, a fi
 field-help-surface-feature-derived-purpose = What the hole is for, as the hole table prints it.
 field-help-surface-feature-derived-made = How the hole came to be: made by hand, or for a cable's gland, and then the link beside it selects that cable.
 field-help-surface-feature-derived-gland = The gland part that seals the cable at this hole, as the cable's sheet names it; it is chosen on the cable.
+field-help-word-place = Where several things selected together stand: one measure moves them together only where each stands free on its face. The line under the row names one that does not; the link beside it selects the ones that do.
+field-help-enclosure-derived-position = Where the enclosure stands in its layout space, in millimetres: its bottom-left-rear outside corner, X to the right, Y up and Z towards the door; type other measures to move it.
+field-help-layout-space-derived-name = The name of this layout space as the views show it; without one they show its location. Type another to rename it.

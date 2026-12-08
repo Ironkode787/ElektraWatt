@@ -211,16 +211,28 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
         done(&mut s, "page.goto", json!({ "folio": folio }));
         done(&mut s, "select.set", json!({"ids": []}));
         rows_on_show(&s, &mut rows);
-        // A panel page's own records (its surface, rails and ducts, placements, holes) have rows the program makes.
+        // A panel page's own records (its surface, rails and ducts, placements, holes) have rows the program makes; so
+        // have several things of its face picked together (their Place: the centre they share, or what holds one).
         if let Some(panel) = s.panel_tables() {
-            let ids: Vec<_> = [panel.surface]
-                .into_iter()
-                .chain(panel.carriers.iter().map(|c| c.id))
-                .chain(panel.placements.iter().map(|p| p.id))
-                .chain(panel.features.iter().map(|f| f.id))
-                .collect();
-            for id in ids {
-                done(&mut s, "select.set", json!({"ids": [id.to_string()]}));
+            let carriers: Vec<String> = panel.carriers.iter().map(|c| c.id.to_string()).collect();
+            let placements: Vec<String> = panel.placements.iter().map(|p| p.id.to_string()).collect();
+            let features: Vec<String> = panel.features.iter().map(|f| f.id.to_string()).collect();
+            let ones = std::iter::once(panel.surface.to_string())
+                .chain(carriers.iter().cloned())
+                .chain(placements.iter().cloned())
+                .chain(features.iter().cloned())
+                .map(|id| vec![id]);
+            let several = [
+                carriers.clone(),
+                placements.clone(),
+                features.clone(),
+                [features.clone(), placements.clone()].concat(),
+                [carriers.clone(), placements.clone()].concat(),
+            ]
+            .into_iter()
+            .filter(|ids| ids.len() > 1);
+            for ids in ones.chain(several).collect::<Vec<_>>() {
+                done(&mut s, "select.set", json!({ "ids": ids }));
                 rows_on_show(&s, &mut rows);
             }
         }
@@ -242,6 +254,32 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
             done(&mut s, "select.set", json!({"ids": [id.to_string()]}));
             rows_on_show(&s, &mut rows);
         }
+    }
+    // The cabinets and the spaces they stand in, which the Structure navigator picks: from the sample's layout files.
+    let layout = std::path::Path::new(crate::common::SAMPLE).join("layout");
+    let spaces: Vec<String> = std::fs::read_dir(&layout)
+        .expect("the sample's layout files")
+        .flatten()
+        .filter_map(|file| std::fs::read_to_string(file.path()).ok())
+        .flat_map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>())
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(&line).ok())
+        .filter(|v| v["$k"] == "enclosure" || v["$k"] == "layout_space")
+        .filter_map(|v| v["id"].as_str().map(str::to_owned))
+        .collect();
+    assert!(!spaces.is_empty(), "the sample has a cabinet");
+    for id in spaces {
+        done(&mut s, "select.set", json!({ "ids": [id] }));
+        rows_on_show(&s, &mut rows);
+    }
+    for (kind, path) in [
+        ("enclosure", "derived.position"),
+        ("layout_space", "derived.name"),
+        ("placement", "derived.place"),
+    ] {
+        assert!(
+            rows.all.iter().any(|(k, p, _)| k == kind && p == path),
+            "the walk reaches {kind} {path}"
+        );
     }
     assert_eq!(
         unexplained(&rows),

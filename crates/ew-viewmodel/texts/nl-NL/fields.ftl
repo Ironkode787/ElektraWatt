@@ -1714,3 +1714,6 @@ field-help-surface-feature-derived-size = De maat van het gat: een diameter, de 
 field-help-surface-feature-derived-purpose = Waar het gat voor dient, zoals de gatentabel het afdrukt.
 field-help-surface-feature-derived-made = Hoe het gat tot stand kwam: met de hand gemaakt, of voor de wartel van een kabel, en dan selecteert de koppeling ernaast die kabel.
 field-help-surface-feature-derived-gland = Het wartelartikel dat de kabel bij dit gat afdicht, zoals het blad van de kabel het noemt; het wordt op de kabel gekozen.
+field-help-word-place = Waar meerdere samen geselecteerde dingen staan: één maat verplaatst ze alleen samen waar elk vrij op zijn vlak staat. De regel onder de rij noemt er een dat niet vrij staat; de koppeling ernaast selecteert de dingen die wel vrij staan.
+field-help-enclosure-derived-position = Waar de kast in zijn layoutruimte staat, in millimeters: zijn hoek linksonder achter aan de buitenkant, X naar rechts, Y omhoog en Z naar de deur; typ andere maten om hem te verplaatsen.
+field-help-layout-space-derived-name = De naam van deze layoutruimte zoals de weergaven hem tonen; zonder naam tonen ze zijn locatie. Typ een andere om hem te hernoemen.
