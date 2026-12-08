@@ -13,3 +13,6 @@ pub(in crate::shell) mod macros;
 pub mod part_dialog;
 pub mod parts_many;
 pub mod parts_place;
+// The words of a macro variable's type, the part chooser's view and a symbol's discipline.
+mod words;
+pub use words::{discipline_words, offer_view_words, var_type_word};

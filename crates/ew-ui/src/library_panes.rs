@@ -25,6 +25,7 @@ use ew_viewmodel::ew_api::output::MacroThumbnail;
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -189,10 +190,7 @@ const THUMBNAIL_HEIGHT: f32 = 64.0;
 /// A variable's line of the detail: `<name> (<type in words>)` ("pt (process tag)"), with ` = <default>` when it has
 /// one.
 fn variable_line(v: &ew_viewmodel::ew_api::output::MacroVariable) -> String {
-    let line = strings::format(
-        key!("macro-value-label"),
-        &[&v.name, &strings::var_type_word(&v.ty)],
-    );
+    let line = strings::format(key!("macro-value-label"), &[&v.name, &var_type_word(&v.ty)]);
     match &v.default {
         Some(d) => strings::format(key!("macro-variable-default"), &[&line, d]),
         None => line,

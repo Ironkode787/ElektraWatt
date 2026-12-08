@@ -27,6 +27,7 @@ use ew_viewmodel::key;
 use ew_viewmodel::preview::PreviewNotice;
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
@@ -651,12 +652,7 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
     let labels: Vec<String> = m
         .fields
         .iter()
-        .map(|f| {
-            strings::format(
-                key!("macro-value-label"),
-                &[&f.name, &strings::var_type_word(&f.ty)],
-            )
-        })
+        .map(|f| strings::format(key!("macro-value-label"), &[&f.name, &var_type_word(&f.ty)]))
         .collect();
     let widest = labels
         .iter()

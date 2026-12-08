@@ -22,6 +22,7 @@
 use egui::{AtomExt as _, Button, Id, Key, Modifiers, RichText, ScrollArea, Sense, Ui, Vec2};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::parts::discipline_words;
 use ew_viewmodel::strings;
 use ew_viewmodel::tools::{Node, Picker, PickerMode, PickerRow};
 use serde_json::json;
@@ -425,11 +426,7 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
                 s.name.clone()
             };
             // What the symbol is for, in the ratings column: "Pneumatic", "Electrical".
-            let rating = s
-                .discipline
-                .as_ref()
-                .map(strings::discipline_words)
-                .unwrap_or_default();
+            let rating = s.discipline.as_ref().map(discipline_words).unwrap_or_default();
             RowTexts {
                 name,
                 number: String::new(),

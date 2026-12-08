@@ -24,6 +24,7 @@
 
 use egui::{RichText, TextEdit, Ui};
 use ew_viewmodel::key;
+use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::shell::{FormTable, TICK, TICKED};
 use ew_viewmodel::strings;
 
@@ -174,7 +175,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                     let label = if ty.is_empty() || ty == TICK {
                         name.clone()
                     } else {
-                        strings::format(key!("macro-value-label"), &[name, &strings::var_type_word(ty)])
+                        strings::format(key!("macro-value-label"), &[name, &var_type_word(ty)])
                     };
                     (label, width)
                 }),
@@ -276,7 +277,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                             } else {
                                 (
                                     strings::format(key!("form-table-cell"), &[col, &row_words]),
-                                    strings::var_type_word(ty),
+                                    var_type_word(ty),
                                 )
                             };
                             if cell(ui, &t, width, &mut text, &name, &hint) {
