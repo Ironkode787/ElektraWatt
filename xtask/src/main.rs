@@ -134,7 +134,10 @@ const COMMANDS: &[Command] = &[
         section: Section::Steps,
         args: "",
         does: "the action map and the crate map into target/map/ (not committed), read from the source in seconds",
-        run: |_, root| generate::maps(root),
+        run: |args, root| match args {
+            [] => generate::maps(root),
+            _ => usage("gen-maps takes no argument"),
+        },
     },
     Command {
         name: "gen-icons",
@@ -580,5 +583,12 @@ mod tests {
         for name in COMMANDS.iter().map(|c| c.name).chain(RULES.iter().map(|r| r.0)) {
             assert!(text.contains(&format!("\n  {name}")), "{name}");
         }
+    }
+
+    /// `gen-maps` has no `--check` any more: the old form is refused, not run as a plain write.
+    #[test]
+    fn gen_maps_refuses_an_argument() {
+        let run = COMMANDS.iter().find(|c| c.name == "gen-maps").unwrap().run;
+        assert!(!run(&["--check".to_owned()], &workspace_root()).unwrap());
     }
 }
