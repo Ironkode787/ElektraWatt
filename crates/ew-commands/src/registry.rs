@@ -240,17 +240,22 @@ impl AnyCommand {
         })
     }
 
-    /// The typed command `C` read back from a kept command (a preview's, a pending edit's, a history step's): `None`
-    /// when this is another command, or parameters `C` does not read. Under an alias of `C` the parameters read as
-    /// [`Command::alias_params`] gives them.
-    pub fn parse<C: Command>(&self) -> Option<C> {
-        if self.name == C::NAME {
-            return C::deserialize(&self.params).ok();
-        }
-        let alias = C::meta().aliases.contains(&self.name.as_str());
-        alias
-            .then(|| C::alias_params(&self.name, self.params.clone()))
-            .and_then(|params| C::deserialize(params).ok())
+    /// The typed command `C` read back from a kept command (a preview's, a pending edit's, a history step's), read as
+    /// the registry reads it: `Ok(None)` when this is another command; under `C`'s name or an alias (the parameters
+    /// as [`Command::alias_params`] gives them) `Ok(Some(_))`, or the refusal [`CommandRegistry::resolve`] gives
+    /// parameters `C` does not read. A read-back writes `parse::<C>()?`, so a misread command is never taken for
+    /// another one.
+    pub fn parse<C: Command>(&self) -> Result<Option<C>, CmdError> {
+        let params = if self.name == C::NAME {
+            self.params.clone()
+        } else if C::meta().aliases.contains(&self.name.as_str()) {
+            C::alias_params(&self.name, self.params.clone())
+        } else {
+            return Ok(None);
+        };
+        ew_schema::from_value_tracked(&params)
+            .map(Some)
+            .map_err(|e| crate::error::params_error(C::NAME, "", &e))
     }
 
     fn resolved(&self) -> Result<Box<dyn DynCommand>, CmdError> {

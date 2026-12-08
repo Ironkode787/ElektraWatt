@@ -7,7 +7,7 @@
 use crate::common;
 
 use common::*;
-use ew_commands::commands::{CreateCable, CreatePage, KindName, PlaceSymbol, SetFields};
+use ew_commands::commands::{CreatePage, KindName, PlaceSymbol, SetFields};
 use ew_commands::{AnyCommand, CmdError, CommandRegistry};
 use ew_model::fixture::*;
 use serde_json::{Value, json};
@@ -609,31 +609,41 @@ fn an_alias_resolves_to_the_canonical_command() {
     assert_eq!(via_alias.name, "device.place");
 }
 
-/// `parse` reads a kept command back as what `of` took; another command, or parameters the struct does not read, are
-/// `None`; under an alias it reads as the canonical command does.
+/// `parse` reads a kept command back as what `of` took; another command is `None`; under an alias it reads as the
+/// canonical command does.
 #[test]
 fn parse_reads_back_what_of_took() {
     let set = set_fields(KindName::Device, DEV_102F2.cast(), "function_text", json!("Feed"));
     let kept = AnyCommand::of(&set).expect("a JSON form");
-    assert_eq!(kept.parse::<SetFields>(), Some(set));
-    assert_eq!(kept.parse::<CreatePage>(), None);
-    assert_eq!(any("fields.set", json!({})).parse::<SetFields>(), None);
+    assert_eq!(kept.parse::<SetFields>().expect("read"), Some(set));
+    assert_eq!(kept.parse::<CreatePage>().expect("another command"), None);
     let (_, params) = examples()
         .into_iter()
         .find(|(n, _)| *n == "device.place")
         .expect("example");
-    let placed = any("device.place", params.clone()).parse::<PlaceSymbol>();
+    let placed = any("device.place", params.clone()).parse::<PlaceSymbol>().expect("read");
     assert!(placed.is_some());
-    assert_eq!(any("symbol.place", params).parse::<PlaceSymbol>(), placed);
+    assert_eq!(any("symbol.place", params).parse::<PlaceSymbol>().expect("read"), placed);
 }
 
-/// A hand-made `Default` (a member whose serde default is not its type's) is what empty parameters read as.
+/// `parse` refuses what the door refuses, at the same place: a command of the right name that does not read is an
+/// error, never "another command".
 #[test]
-fn a_hand_made_default_is_what_empty_parameters_read_as() {
-    let page = any("page.create", json!({})).parse::<CreatePage>();
-    assert_eq!(page, Some(CreatePage::default()));
-    let cable = any("cable.create", json!({})).parse::<CreateCable>();
-    assert_eq!(cable, Some(CreateCable::default()));
+fn parse_refuses_what_resolve_refuses() {
+    for (name, params) in [
+        ("page.create", json!({ "kind": "hologram" })),
+        ("fields.set", json!([1, 2])),
+        ("fields.set", json!({})),
+    ] {
+        let cmd = any(name, params);
+        let resolved = CommandRegistry::builtin().resolve(&cmd).map(|_| ()).expect_err("refused");
+        let parsed = if name == "page.create" {
+            cmd.parse::<CreatePage>().map(|_| ())
+        } else {
+            cmd.parse::<SetFields>().map(|_| ())
+        };
+        assert_eq!(parsed.expect_err("refused").to_string(), resolved.to_string(), "{name}");
+    }
 }
 
 #[test]

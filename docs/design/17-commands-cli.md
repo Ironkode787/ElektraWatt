@@ -125,8 +125,10 @@ record of a newer format would keep it. The parameter schema describes the param
 it checks nothing. After reading it implements the object-safe `DynCommand`
 companion of ARCH §5.1, which `Session::preview` and `Session::execute` take. The size limits hold for every command
 whichever way it enters: a typed command the program builds is held to them on its JSON form (`AnyCommand::of`, the
-form the journal keeps), with the same refusal. The program builds a command as its struct (`ew_api::commands`) and
-reads a kept one back with `AnyCommand::parse::<C>()`. A command's canonical form is what its struct writes: a member
+form the journal keeps), with the same refusal. The program builds a command as its struct (`ew_api::commands`: the
+commands of the one list but the `Internal` ones, their parameter types and the `Command` trait) and reads a kept one
+back with `AnyCommand::parse::<C>()`, which reads as the registry reads: another command is `None`, and parameters of
+`C` that do not read are the registry's refusal. A command's canonical form is what its struct writes: a member
 the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
 its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
 records them as written until it builds the struct. Aliases resolve to one command: the
