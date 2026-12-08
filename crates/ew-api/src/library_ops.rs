@@ -244,6 +244,16 @@ impl UpdatePlan {
     }
 }
 
+/// What a preview of `library.update` updated, as the sentence after Apply says it: the library copies the project
+/// held and the update changed. A copy is what a person updates; the records under it (a part's functions and
+/// representations), the documents the update brings along (`embed`, an added copy) and the copies that do not change
+/// (the same hash) are not counted. A function of the `Preview`, as [`crate::window::paste_counts`] is for a paste.
+pub fn copies_updated(preview: &ew_commands::Preview) -> usize {
+    (preview.diff().changes.iter())
+        .filter(|c| c.change == ew_commands::ChangeKind::Changed && c.key.0.is_library())
+        .count()
+}
+
 /// One library copy a pasted fragment carries in another version than the project holds, as
 /// the paste choice card lists it: "FX-MCB-1PN (Fixture): this project 1.1.0, pasted 1.0.0, patch".
 #[derive(Clone, PartialEq, Eq, Debug)]

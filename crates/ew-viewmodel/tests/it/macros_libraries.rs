@@ -694,9 +694,23 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
     done(&mut shell, "preview.apply", json!({}));
     assert_eq!(shell.revision(), Some(rev + 1), "one transaction");
     assert_eq!(
+        shell.toast().map(|t| t.text.as_str()),
+        Some("2 library copies updated."),
+        "the two copies it changed"
+    );
+    assert_eq!(
         refused(&mut shell, "libraries.update", json!({"keys": [a, b]})),
         "reason-no-updates"
     );
+}
+
+/// The sentence after an update counts the copies it changed, and says so when it changed none, never "1".
+#[test]
+fn the_update_sentence_says_when_nothing_needed_updating() {
+    let said = |n| strings::format_count(ew_viewmodel::count_key!("toast-libraries-updated"), n);
+    assert_eq!(said(0), "No library copy needed updating.");
+    assert_eq!(said(1), "1 library copy updated.");
+    assert_eq!(said(3), "3 library copies updated.");
 }
 
 /// The detail of the Macros navigator's row `name`.

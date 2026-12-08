@@ -16,3 +16,5 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - `behaviour-change`: a command log recorded with `--record` writes each command in its struct's form (docs/design/17-commands-cli.md §2.1): a move by drag or arrow keys records `"delta":[0,0]`, a usual medium `"discipline":"pneumatic"`; the log replays as before.
+- `behaviour-change`: the sentence after Update library, after an EPLAN set's update and after the paste's update counts the library copies the update changed ("1 library copy updated." where a part drawn otherwise said "3"), and says "No library copy needed updating." where it changed none, not "1".
+- `behaviour-change`: the Find card counts the distinct records its replace changes: a record with two replaced fields is one record, not two.

@@ -24,6 +24,9 @@
 //!   My parts first; its plan is Update library's (`UpdatePlan`), run here on the project's side.
 //! - Fix all's count (the findings whose fix previews): it joins the fixes run one by one here into one
 //!   `check.fix_all`; its toast counts them.
+//! - The PLC import's preview (`Dialog::PlcImport`, `plc_import_card` in the shell): its tabs class the file's fields
+//!   against the last exchange (`PlcImport::plan`), three states that no difference holds, and its Apply commits the
+//!   plan's command afresh; `plc_exchange.rs` merges a returned file three ways and compares the result.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
@@ -1159,6 +1162,20 @@ fn next_version(s: &Session, number: &str, edit: impl FnOnce(&mut Value)) -> ew_
     ew_schema::LibDocument::from_value(doc).expect("a part document")
 }
 
+/// The function template and the pins of the starter's 3-pole breaker EW-GEN-MCB-3: what a part takes to be drawn as it
+/// is.
+fn mcb3_pieces(s: &Session) -> (Value, Value) {
+    let q = s.query();
+    let c = (q.parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
+        .map(|(_, c)| c.item.clone())
+        .expect("MCB-3");
+    (
+        serde_json::to_value(&c.function_template).unwrap(),
+        serde_json::to_value(&c.cp_pattern).unwrap(),
+    )
+}
+
 /// Update library on the sample's breaker EW-GEN-MCB-1 (used by -102F1): another rating (its wires and the parts
 /// list follow), another description of an unused part (nothing follows), its pins renamed while wires are on them
 /// (taken by their place), a wired pin taken away (refused), and drawn otherwise (the 3-pole definition). Save of a
@@ -1176,20 +1193,7 @@ fn saving_or_updating_a_part_says_what_follows() {
         d["cp_pattern"].as_array_mut().expect("pins").truncate(1);
         d["function_template"][0]["cps"] = json!([0]);
     };
-    let mcb3 = {
-        let s = common::sample();
-        let q = s.query();
-        let c = q
-            .parts()
-            .iter()
-            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
-            .map(|(_, c)| c.item.clone())
-            .expect("MCB-3");
-        (
-            serde_json::to_value(&c.function_template).unwrap(),
-            serde_json::to_value(&c.cp_pattern).unwrap(),
-        )
-    };
+    let mcb3 = mcb3_pieces(&common::sample());
     let drawn = |d: &mut Value| {
         d["function_template"] = mcb3.0.clone();
         d["cp_pattern"] = mcb3.1.clone();
@@ -1300,17 +1304,7 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
         .part_pick_command(&target, &PartPick::Held(own))
         .expect("a command");
     s.execute(&cmd).expect("replaced");
-    let mcb3 = {
-        let q = s.query();
-        let c = (q.parts().iter())
-            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
-            .map(|(_, c)| c.item.clone())
-            .expect("MCB-3");
-        (
-            serde_json::to_value(&c.function_template).unwrap(),
-            serde_json::to_value(&c.cp_pattern).unwrap(),
-        )
-    };
+    let mcb3 = mcb3_pieces(&s);
     let doc = next_version(&s, "OWN-MCB-UPD", |d| {
         d["function_template"] = mcb3.0.clone();
         d["cp_pattern"] = mcb3.1.clone();
@@ -1331,6 +1325,147 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
             "a member's path or name: {l}"
         );
     }
+}
+
+// -----------------------------------------------------------------------------------------------------------------
+// The counts the shell words from a preview: Update library's sentence after Apply, the Find card's records.
+
+/// The hash of every held part copy, by copy ID.
+fn part_hashes(s: &Session) -> BTreeMap<Uuid, String> {
+    (s.query().parts().iter())
+        .map(|(id, c)| (id.as_uuid(), c.sha256.to_string()))
+        .collect()
+}
+
+/// A preview of `library.update` compared with its commit: the library copies the sentence after Apply says it updated
+/// ([`ew_api::copies_updated`]) against the held part copies whose hash is another after it. Also the records the
+/// difference holds, which the sentence once counted instead.
+fn audit_updated_copies(s: &mut Session, case: &str, cmd: &AnyCommand) -> (Audit, usize) {
+    let mut a = Audit::new("Update library's sentence", case);
+    let p = s.preview(cmd).unwrap_or_else(|e| panic!("{case}: {e}"));
+    let (said, records) = (ew_api::copies_updated(&p), p.diff().len());
+    let before = part_hashes(s);
+    if records > 0 {
+        s.commit(p).expect("the update commits");
+    }
+    let after = part_hashes(s);
+    let did = (before.iter())
+        .filter(|(id, hash)| after.get(*id) != Some(*hash))
+        .count();
+    a.says(format!("{said} library copies updated"), said == did, did);
+    (a, records)
+}
+
+/// Update library's sentence counts the library copies the update changed, as a person updates them: not the records
+/// under a copy (a part drawn otherwise changes its functions and representations too) and not a copy the update left
+/// as it is.
+#[test]
+fn a_library_update_says_the_copies_it_changed() {
+    let mut audits = Vec::new();
+    let new_rating = |d: &mut Value| {
+        d["tech_data"] = json!([{"key": "characteristic", "value": "C"},
+            {"key": "rated_current", "value": {"value": "10", "unit": "A"}}]);
+    };
+    // One copy whose update changes only the copy; the same copy drawn otherwise, which changes records under it.
+    let mut counted = Vec::new();
+    for (case, other_symbol) in [("another rating", false), ("drawn otherwise", true)] {
+        let mut s = common::sample();
+        let mcb3 = mcb3_pieces(&s);
+        let doc = next_version(&s, "EW-GEN-MCB-1", |d| {
+            if other_symbol {
+                d["function_template"] = mcb3.0.clone();
+                d["cp_pattern"] = mcb3.1.clone();
+            } else {
+                new_rating(d);
+            }
+        });
+        let plan = s
+            .update_from_documents(&[doc], &[])
+            .unwrap_or_else(|e| panic!("{case}: {e}"));
+        let (a, records) = audit_updated_copies(&mut s, case, &plan.command);
+        counted.push((case, records, plan.copies.len()));
+        audits.push(a);
+    }
+    // The count is the copies of the plan, and the drawn-otherwise case is one where the records are more than the copy.
+    assert_eq!(counted[0].2, 1, "{counted:?}");
+    assert!(
+        counted[1].1 > counted[1].2,
+        "a part drawn otherwise changes records beyond its copy: {counted:?}"
+    );
+    // A copy updated to itself changes nothing: the sentence says none, not one.
+    let mut s = common::sample();
+    let doc = {
+        let q = s.query();
+        let c = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+            .map(|(_, c)| ew_schema::LibDocument::Part((**c).clone()))
+            .expect("EW-GEN-MCB-1 is held");
+        serde_json::to_value(c).expect("JSON")
+    };
+    let cmd = AnyCommand {
+        name: "library.update".into(),
+        params: json!({"copies": [doc]}),
+    };
+    let (a, records) = audit_updated_copies(&mut s, "a copy updated to itself", &cmd);
+    assert_eq!(records, 0, "nothing changes");
+    audits.push(a);
+    verdict(audits);
+}
+
+/// The Find card counts the records its replace changes, from its preview's difference: a record whose function text
+/// and technical value are both replaced is one record, not two (one entry of `fields.set_many` per field).
+#[test]
+fn a_find_replace_says_the_records_it_changes() {
+    let mut s = common::sample();
+    let lamp = device(&s, "-102E1");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [lamp.to_string()], "path": "function_text", "value": "Spare"}),
+    );
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [lamp.to_string()], "path": "tech_data",
+            "value": [{"key": "curve", "value": "Spare"}]}),
+    );
+    let found = s.find(&ew_api::window::FindQuery {
+        text: "Spare".into(),
+        fields: vec![
+            ew_api::window::FindField::FunctionText,
+            ew_api::window::FindField::Property,
+        ],
+        within: vec![lamp],
+        replace: Some("Reserve".into()),
+        ..Default::default()
+    });
+    let cmd = AnyCommand {
+        name: "fields.set_many".into(),
+        params: found.replace_command().expect("a replace"),
+    };
+    let p = s.preview(&cmd).expect("the replace previews");
+    let mut a = Audit::new("Find's replace", "two fields of one record");
+    // The entries: one per field, so the targets summed would be two.
+    let targets = summed_targets(&cmd);
+    let (said, hits) = (p.diff().len(), found.changes());
+    let before = s.world().model.clone();
+    s.commit(p).expect("the replace commits");
+    let did = ew_commands::diff_model(&before, &s.world().model).expect("the two models compare");
+    a.says(format!("{said} records change"), said == did.len(), did.len());
+    verdict(vec![a]);
+    assert_eq!((hits, targets), (2, 2), "two fields, two entries: the sum the card once showed");
+    assert_eq!(said, 1, "one record");
+}
+
+/// The targets of every entry of a `fields.set_many` summed: what the Find card counted before its records came from
+/// the preview.
+fn summed_targets(cmd: &AnyCommand) -> usize {
+    cmd.params["edits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| e["targets"].as_array().map_or(0, Vec::len))
+        .sum()
 }
 
 // -----------------------------------------------------------------------------------------------------------------

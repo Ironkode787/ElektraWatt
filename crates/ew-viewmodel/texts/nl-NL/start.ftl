@@ -202,6 +202,7 @@ wizard-error-revision = Een revisielabel heeft de vorm V1.0: V, het hoofdnummer,
 wizard-error-text = Die tekst is te lang.
 wizard-error-company-name = Vul een bedrijfsnaam in voordat u doorgaat.
 toast-libraries-updated = { $p0 ->
+        [0] Geen bibliotheekkopie hoefde bijgewerkt te worden
         [one] 1 bibliotheekkopie bijgewerkt
        *[other] { $p0 } bibliotheekkopieën bijgewerkt
     }.

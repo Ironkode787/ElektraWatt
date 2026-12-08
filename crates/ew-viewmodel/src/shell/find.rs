@@ -355,6 +355,9 @@ impl ShellModel {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
+        // The records the replace changes, from the preview's difference: one entry of `fields.set_many` is made per
+        // (kind, path, value), so the entries' targets summed would count a record twice for two replaced fields.
+        let records = result.as_ref().map_or(0, |p| p.diff().len());
         let result = result.map_err(|e| self.refusal_for_find(&e, &params));
         let edit = PendingEdit {
             row: String::new(),
@@ -379,7 +382,7 @@ impl ShellModel {
                 result,
                 derived,
             },
-            targets: edit.targets.len(),
+            targets: records,
             changes: hits,
             reason: if rebuilt {
                 key!("reason-rebuilt")

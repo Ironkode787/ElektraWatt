@@ -200,7 +200,7 @@ pub use ew_reports::words::{
     kind_search_words,
 };
 pub use library_ops::{
-    ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, unreadable_profiles,
+    ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, copies_updated, unreadable_profiles,
 };
 pub use macros::{InsertAt, MacroConflict, MacroError, MacroScope, MacroSpec, MacroValues, SavedMacro};
 pub use page_copy::{CopyFolios, KeptNode, PageCopyPlan, PageCopySpec};

@@ -98,6 +98,13 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
     done(&mut s, "parts.import", json!({"update": true}));
     assert!(s.properties().card().is_some(), "the update's card");
+    // The sentence after Apply counts the project's copies the update changed (one), not the records of its difference.
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(
+        s.toast().map(|t| t.text.as_str()),
+        Some("1 library copy updated."),
+        "the set's update"
+    );
     s.shutdown();
 }
 

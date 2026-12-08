@@ -474,16 +474,17 @@ impl ShellModel {
         )
     }
 
-    /// Completion toast after `library.update` applies, counting how many copies were updated.
+    /// Completion toast after `library.update` applies, counting the library copies it changed
+    /// ([`ew_api::copies_updated`]); it says so when none needed it. The library update, the paste's update and an EPLAN
+    /// set's update all end here.
     fn libraries_update_toast(&self, card: &Card) -> Option<String> {
         if card.edit.command.name != UpdateLibraryCopies::NAME {
             return None;
         }
         let preview = card.preview.result.as_ref().ok()?;
-        let count = preview.diff().changes.len().max(1);
         Some(strings::format_count(
             crate::count_key!("toast-libraries-updated"),
-            count,
+            ew_api::copies_updated(preview),
         ))
     }
 

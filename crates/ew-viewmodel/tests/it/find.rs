@@ -519,3 +519,44 @@ fn the_card_counts_only_the_hits_that_change() {
     assert_eq!(state(&shell)["card"]["changes"], all - first);
     shell.shutdown();
 }
+
+/// The card's records are those its preview changes: a lamp whose function text and technical value are both replaced
+/// is two results on one record, not on two (the command has one entry per field).
+#[test]
+fn the_card_counts_the_records_not_the_entries() {
+    let tmp = Tmp::new("find-card-records");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "select.set", json!({"refs": ["tag:-102E1"]}));
+    for (path, value) in [
+        ("function_text", json!("Spare")),
+        ("tech_data", json!([{"key": "curve", "value": "Spare"}])),
+    ] {
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": "tag:-102E1"}],
+                "path": path, "value": value}}),
+        );
+    }
+    done(&mut shell, "find.open_replace", json!({}));
+    done(&mut shell, "find.text", json!({"text": "Spare"}));
+    done(&mut shell, "find.replacement", json!({"text": "Reserve"}));
+    done(
+        &mut shell,
+        "find.fields",
+        json!({"fields": ["function_text", "property"]}),
+    );
+    done(&mut shell, "find.folios", json!({"folios": []}));
+    done(
+        &mut shell,
+        "find.option",
+        json!({"option": "in_selection", "on": true}),
+    );
+    done(&mut shell, "find.run", json!({}));
+    assert_eq!(results(&shell), 2);
+    done(&mut shell, "find.replace_all", json!({}));
+    let card = &state(&shell)["card"];
+    assert_eq!(card["changes"], 2, "the results");
+    assert_eq!(card["targets"], 1, "the records");
+    shell.shutdown();
+}
