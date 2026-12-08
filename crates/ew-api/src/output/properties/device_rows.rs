@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use ew_commands::Command as _;
 use ew_derive::{DeviceTag, MainRep, Q, ResolvedStructure, SlotSource, StructureOf, cp_label};
 use ew_ids::{Id, Uuid};
 use ew_rds::{Aspect, RdsSyntax};
@@ -20,6 +21,7 @@ use super::fluid_rows::{fluid_port_rows, source_medium_row};
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, device_tag_text, folio_of, main_location, tag_provenance};
 use crate::Session;
+use crate::commands::{KindName, SetFields};
 use crate::output::fields::{Category, EditRoute, FieldType};
 use crate::part_editor::tech_text;
 
@@ -309,7 +311,7 @@ fn tech_rows(q: &Q, cx: &SheetCx<'_>, devices: &[Id<Device>]) -> Vec<Built> {
                 partner: Some((
                     &path,
                     EditRoute::Command {
-                        command: "fields.set".to_owned(),
+                        command: SetFields::NAME.to_owned(),
                     },
                     false,
                 )),
@@ -625,7 +627,7 @@ impl Session {
                 partner: Some((
                     "derived.variant",
                     EditRoute::Command {
-                        command: "fields.set".to_owned(),
+                        command: SetFields::NAME.to_owned(),
                     },
                     false,
                 )),
@@ -660,7 +662,7 @@ impl Session {
                     partner: Some((
                         &name,
                         EditRoute::Command {
-                            command: "fields.set".to_owned(),
+                            command: SetFields::NAME.to_owned(),
                         },
                         false,
                     )),
@@ -691,7 +693,7 @@ impl Session {
                 partner: Some((
                     "derived.gland",
                     EditRoute::Command {
-                        command: "fields.set".to_owned(),
+                        command: SetFields::NAME.to_owned(),
                     },
                     false,
                 )),
@@ -717,7 +719,7 @@ impl Session {
                 partner: Some((
                     "derived.gland",
                     EditRoute::Command {
-                        command: "fields.set".to_owned(),
+                        command: SetFields::NAME.to_owned(),
                     },
                     false,
                 )),
@@ -950,7 +952,7 @@ impl Session {
                     partner: Some((
                         &format!("derived.cp[{n}]"),
                         EditRoute::Command {
-                            command: "fields.set".to_owned(),
+                            command: SetFields::NAME.to_owned(),
                         },
                         false,
                     )),
@@ -1189,15 +1191,14 @@ pub(crate) fn cp_designation_command(
     } else {
         serde_json::to_value(&list).unwrap_or(Value::Null)
     };
-    Ok(crate::AnyCommand {
-        name: "fields.set".into(),
-        params: serde_json::json!({
-            "kind": "function",
-            "targets": [function.as_uuid().to_string()],
-            "path": "cp_overrides",
-            "value": value,
-        }),
+    crate::kept_command(&SetFields {
+        kind: KindName::Function,
+        targets: vec![function.cast()],
+        path: "cp_overrides".to_owned(),
+        value,
+        copies: Vec::new(),
     })
+    .map_err(crate::output::LayoutEditError::Refused)
 }
 
 /// The Bus symbol rows' Drawn with of a device's bus symbol selected on a page (doc 10 §2.7): with what a bus page

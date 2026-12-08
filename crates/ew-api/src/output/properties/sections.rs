@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ew_commands::Command as _;
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -24,6 +25,7 @@ use super::{
     definition_point_in_words, json_at, lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
 };
 use crate::Session;
+use crate::commands::SetFields;
 use crate::output::fields::{
     Category, EditRoute, FIXED_SETTINGS, FieldReadOnly, FieldSpec, FieldType, field_catalogue, format_with,
     route_of, segment,
@@ -1102,7 +1104,7 @@ impl Session {
                                 partner: Some((
                                     &format!("derived.cp[{}]", cp.idx),
                                     EditRoute::Command {
-                                        command: "fields.set".to_owned(),
+                                        command: SetFields::NAME.to_owned(),
                                     },
                                     false,
                                 )),

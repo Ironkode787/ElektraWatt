@@ -24,13 +24,14 @@
 use ew_derive::{MainFunction, Q, short_tag};
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_schema::{AccessoryKind, Device, FnDef, LibDocument, TerminalGroup};
+use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, TerminalGroup};
 use serde_json::{Value, json};
 
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
 use super::navigators::Uuid;
 use super::properties::SheetCx;
-use crate::{AnyCommand, Session};
+use crate::commands::{KindName, SetFields, SetManyFields};
+use crate::{AnyCommand, DynCommand, Session};
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -433,7 +434,7 @@ impl Session {
                 }
             }
         }
-        Ok(work.command())
+        work.command()
     }
 }
 
@@ -731,9 +732,9 @@ impl Work {
     }
 
     /// One `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many`.
-    fn command(self) -> AnyCommand {
+    fn command(self) -> Result<AnyCommand, StripEditError> {
         // (kind, path, value, target) in print order.
-        let mut entries: Vec<(&str, &str, Value, String)> = Vec::new();
+        let mut entries: Vec<(KindName, &str, Value, AnyId)> = Vec::new();
         for (what, i) in &self.order {
             match what {
                 0 => {
@@ -744,7 +745,7 @@ impl Work {
                     } else {
                         value
                     };
-                    entries.push(("device", "strip.groups", value, strip.as_uuid().to_string()));
+                    entries.push((KindName::Device, "strip.groups", value, strip.cast()));
                 }
                 1 => {
                     let (strip, list) = &self.accessories[*i];
@@ -756,19 +757,19 @@ impl Work {
                     } else {
                         Value::Array(list)
                     };
-                    entries.push(("device", "strip.accessories", value, strip.as_uuid().to_string()));
+                    entries.push((KindName::Device, "strip.accessories", value, strip.cast()));
                 }
                 3 => {
                     let (device, path, value) = &self.members[*i];
-                    entries.push(("device", path, value.clone(), device.to_string()));
+                    entries.push((KindName::Device, path, value.clone(), Id::from_uuid(*device)));
                 }
                 _ => {
                     let (carrier, value) = &self.carriers[*i];
                     entries.push((
-                        "connection",
+                        KindName::Connection,
                         "overrides.wire_part",
                         value.clone(),
-                        carrier.to_string(),
+                        Id::from_uuid(*carrier),
                     ));
                 }
             }
@@ -776,31 +777,36 @@ impl Work {
         let same = entries
             .windows(2)
             .all(|w| w[0].0 == w[1].0 && w[0].1 == w[1].1 && w[0].2 == w[1].2);
+        let kept = |cmd: &dyn DynCommand| crate::kept_command(cmd).map_err(StripEditError::Invalid);
         if same && let Some((kind, path, value, _)) = entries.first() {
-            let targets: Vec<&String> = entries.iter().map(|e| &e.3).collect();
-            return AnyCommand {
-                name: "fields.set".into(),
-                params: json!({"kind": kind, "targets": targets, "path": path, "value": value}),
-            };
+            return kept(&SetFields {
+                kind: *kind,
+                targets: entries.iter().map(|e| e.3).collect(),
+                path: (*path).to_owned(),
+                value: value.clone(),
+                copies: Vec::new(),
+            });
         }
-        let mut grouped: Vec<(&str, &str, Value, Vec<String>)> = Vec::new();
+        let mut edits: Vec<SetFields> = Vec::new();
         for (kind, path, value, target) in entries {
-            match grouped
+            match edits
                 .iter_mut()
-                .find(|(k, p, v, _)| *k == kind && *p == path && *v == value)
+                .find(|e| e.kind == kind && e.path == path && e.value == value)
             {
-                Some((_, _, _, ts)) => ts.push(target),
-                None => grouped.push((kind, path, value, vec![target])),
+                Some(e) => e.targets.push(target),
+                None => edits.push(SetFields {
+                    kind,
+                    targets: vec![target],
+                    path: path.to_owned(),
+                    value,
+                    copies: Vec::new(),
+                }),
             }
         }
-        let edits: Vec<Value> = grouped
-            .into_iter()
-            .map(|(k, p, v, ts)| json!({"kind": k, "targets": ts, "path": p, "value": v}))
-            .collect();
-        AnyCommand {
-            name: "fields.set_many".into(),
-            params: json!({ "edits": edits }),
-        }
+        kept(&SetManyFields {
+            edits,
+            copies: Vec::new(),
+        })
     }
 }
 

@@ -35,7 +35,8 @@ use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowValue};
 use super::scale_fit::{drawing_area, page_fitting_scale};
-use crate::{AnyCommand, Session};
+use crate::commands::{KindName, SetFields, SetManyFields};
+use crate::{AnyCommand, DynCommand, Session};
 
 mod rows;
 mod things;
@@ -509,6 +510,7 @@ impl Session {
                 params,
             })
         };
+        let typed = |cmd: &dyn DynCommand| crate::kept_command(cmd).map_err(LayoutEditError::Refused);
         match (edit.kind.as_str(), name) {
             ("function", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
                 let Some(idx) = cp[3..cp.len() - 1].parse::<u16>().ok() else {
@@ -565,10 +567,13 @@ impl Session {
                         _ => return invalid(length_text()),
                     }
                 };
-                command(
-                    "fields.set",
-                    json!({"kind": "connection", "targets": [holder.to_string()], "path": "overrides.length", "value": value}),
-                )
+                typed(&SetFields {
+                    kind: KindName::Connection,
+                    targets: vec![holder.cast()],
+                    path: "overrides.length".to_owned(),
+                    value,
+                    copies: Vec::new(),
+                })
             }
             // A wire's end set by hand (doc 13 §4.5), from any connection of the wire: the treatment by its word
             // (`ring_lug`, `ring lug`) or the part (a held ferrule or lug part by its ID or number); an empty text gives
@@ -638,10 +643,13 @@ impl Session {
                 } else {
                     "overrides.end_b"
                 };
-                command(
-                    "fields.set",
-                    json!({"kind": "connection", "targets": [holder.to_string()], "path": path, "value": value}),
-                )
+                typed(&SetFields {
+                    kind: KindName::Connection,
+                    targets: vec![holder.cast()],
+                    path: path.to_owned(),
+                    value,
+                    copies: Vec::new(),
+                })
             }
             // The variant of a device's part: one of the row's words, or a variant's key; the part's own number (or an
             // empty text) clears it. One `fields.set` of the device's parts, the part use's variant alone changed.
@@ -682,10 +690,13 @@ impl Session {
                         None => return invalid(text!("refusal-gland-part-unknown", text.to_owned())),
                     }
                 };
-                command(
-                    "fields.set",
-                    json!({"kind": "device", "targets": [edit.target.to_string()], "path": "gland", "value": value}),
-                )
+                typed(&SetFields {
+                    kind: KindName::Device,
+                    targets: vec![Id::from_uuid(edit.target)],
+                    path: "gland".to_owned(),
+                    value,
+                    copies: Vec::new(),
+                })
             }
             // A technical value of a device, typed in its own row: the device's own, an empty text its part's again. Over
             // several devices each one's list with the value, in one step (`fields.set_many`, each its own list).
@@ -698,11 +709,20 @@ impl Session {
                         Ok(list) => list,
                         Err(t) => return invalid(t),
                     };
-                    edits.push(json!({"kind": "device", "targets": [d.to_string()], "path": "tech_data", "value": list}));
+                    edits.push(SetFields {
+                        kind: KindName::Device,
+                        targets: vec![Id::from_uuid(d)],
+                        path: "tech_data".to_owned(),
+                        value: json!(list),
+                        copies: Vec::new(),
+                    });
                 }
-                match <[Value; 1]>::try_from(edits) {
-                    Ok([one]) => command("fields.set", one),
-                    Err(edits) => command("fields.set_many", json!({ "edits": edits })),
+                match <[SetFields; 1]>::try_from(edits) {
+                    Ok([one]) => typed(&one),
+                    Err(edits) => typed(&SetManyFields {
+                        edits,
+                        copies: Vec::new(),
+                    }),
                 }
             }
             ("device", "variant") => {
@@ -710,10 +730,13 @@ impl Session {
                     Ok(uses) => uses,
                     Err(t) => return invalid(t),
                 };
-                command(
-                    "fields.set",
-                    json!({"kind": "device", "targets": [edit.target.to_string()], "path": "parts", "value": uses}),
-                )
+                typed(&SetFields {
+                    kind: KindName::Device,
+                    targets: vec![Id::from_uuid(edit.target)],
+                    path: "parts".to_owned(),
+                    value: json!(uses),
+                    copies: Vec::new(),
+                })
             }
             // Where a marked supply point comes from: the place or the device there typed in its row moves
             // the point and the points of its group to it (a new place is made); a row emptied is not known (doc 06
@@ -1697,11 +1720,14 @@ impl Session {
         if structure.is_empty() {
             return None;
         }
-        Some(AnyCommand {
-            name: "fields.set".into(),
-            params: json!({"kind": "page", "targets": [to.to_string()], "path": "structure",
-                "value": serde_json::to_value(structure).ok()?}),
+        AnyCommand::of(&SetFields {
+            kind: KindName::Page,
+            targets: vec![Id::from_uuid(to)],
+            path: "structure".to_owned(),
+            value: serde_json::to_value(structure).ok()?,
+            copies: Vec::new(),
         })
+        .ok()
     }
 
     /// The location and function nodes the page `page` stands in (its own or its section's, `ew_derive::PageStructure`),

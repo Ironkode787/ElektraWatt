@@ -356,6 +356,12 @@ pub const fn has_text(key: &str) -> bool {
 use ew_commands::commands::PurgeAssets;
 use ew_commands::{Command as _, Engine, EngineOptions};
 
+/// The JSON form of a command the session builds for a front end to keep and submit later (a row's edit, a strip
+/// gesture), or its refusal: a command has no JSON form only for a number beyond ±(2⁵³ − 1) (ADR-0005).
+pub(crate) fn kept_command(cmd: &dyn DynCommand) -> Result<AnyCommand, Text> {
+    AnyCommand::of(cmd).map_err(|e| text!("refusal-command-internal", e.to_string()))
+}
+
 /// Options of a session.
 pub struct SessionOptions {
     /// The origin of the transactions this front-end submits (GUI, CLI subcommand, MCP client, …).
@@ -1959,19 +1965,15 @@ impl Session {
         if edited == Some(today) {
             return;
         }
-        let cmd = AnyCommand {
-            name: "fields.set".to_owned(),
-            params: serde_json::json!({
-                "kind": "project",
-                "targets": [id.to_string()],
-                "path": "master.edited",
-                "value": today.to_string(),
-            }),
+        let cmd = commands::SetFields {
+            kind: commands::KindName::Project,
+            targets: vec![id.cast()],
+            path: "master.edited".to_owned(),
+            value: today.to_string().into(),
+            copies: Vec::new(),
         };
         // One undo takes the date back with the edit it follows: no step of its own.
-        if let Ok(cmd) = self.engine.resolve(&cmd)
-            && self.execute(cmd.as_ref()).is_ok()
-        {
+        if self.execute(&cmd).is_ok() {
             self.engine.fold_last_step();
         }
     }

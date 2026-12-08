@@ -22,6 +22,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::commands::SetFields;
+use ew_commands::Command as _;
 use serde_json::{Value, json};
 
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
@@ -740,7 +742,7 @@ pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> Memb
     if same {
         let ids: Vec<String> = values.iter().map(|((_, _, t), _)| t.to_string()).collect();
         return Some(Compiled {
-            name: "fields.set",
+            name: SetFields::NAME,
             params: json!({"kind": first.0.0, "targets": ids, "path": first.0.1, "value": first.1}),
             targets,
             identifier,

@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use ew_commands::Command as _;
 use ew_derive::{
     EndTreatment, NameSource, PotentialNameOf, PotentialPartition, PropSource, Q, TreatedBy, WireLength,
     WireNumbers, WireRecordSet, cp_label,
@@ -25,6 +26,7 @@ use super::sections::{Built, derived, merge, profile_name};
 use super::selection::wires_of;
 use super::{CABLE_SOURCE_ROW, Provenance, RowAction, RowValue, SourceLink, device_tag_text, ml_text};
 use crate::Session;
+use crate::commands::SetFields;
 use crate::output::fields::{Category, EditRoute, FieldType};
 
 /// Doc 16a §8.5: the route points of connection `c` as the frame cells they lie in (`D5`), as
@@ -562,7 +564,7 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
             (
                 "derived.length",
                 EditRoute::Command {
-                    command: "fields.set".to_owned(),
+                    command: SetFields::NAME.to_owned(),
                 },
                 false,
             )
@@ -706,7 +708,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
                     (
                         path.as_str(),
                         EditRoute::Command {
-                            command: "fields.set".to_owned(),
+                            command: SetFields::NAME.to_owned(),
                         },
                         false,
                     )

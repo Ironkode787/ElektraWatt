@@ -67,6 +67,7 @@ refusal-input-yes-no = `{ $p0 }` is not yes or no
 refusal-input-whole = `{ $p0 }` is not a whole number
 refusal-input-bus-address = `{ $p0 }` is no bus address: type a station number, a PROFINET name with its IP address, pos and alias (EtherCAT), port and number (IO-Link), or TBD
 refusal-input-range = { $p0 } is outside { $p1 }..{ $p2 }
+refusal-command-internal = An internal error stopped the command: { $p0 }
 refusal-input-no-unit = `{ $p0 }` has no unit; units: { $p1 }
 refusal-input-ac-dc = `{ $p0 }`: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
 refusal-input-no-node = no structure node `{ $p0 }` of this aspect
