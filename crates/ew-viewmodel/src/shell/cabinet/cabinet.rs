@@ -369,7 +369,7 @@ impl ShellModel {
             return None;
         }
         let key: MarksKey = (rev, folio.to_owned(), ids);
-        if let Some((k, marks)) = &*self.marks_cache.borrow()
+        if let Some((k, marks)) = &*self.cabinet.marks_cache.borrow()
             && *k == key
         {
             return Some(marks.clone());
@@ -387,7 +387,7 @@ impl ShellModel {
                 })
                 .collect(),
         });
-        *self.marks_cache.borrow_mut() = Some((key, marks.clone()));
+        *self.cabinet.marks_cache.borrow_mut() = Some((key, marks.clone()));
         Some(marks)
     }
 

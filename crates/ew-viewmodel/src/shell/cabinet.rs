@@ -17,3 +17,6 @@ pub(in crate::shell) mod arrange;
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/cabinet/cabinet.rs
 pub(in crate::shell) mod cabinet;
 pub use cabinet::{CabinetCard, CabinetMarks, DuctPieceMark};
+// The fields of the shell that only this area names.
+mod state;
+pub(in crate::shell) use state::State;

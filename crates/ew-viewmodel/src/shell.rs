@@ -860,14 +860,8 @@ pub struct ShellModel {
     /// revision they were read for ([`palette::SettingRow`]): read once per change, not once per frame.
     #[allow(clippy::type_complexity)]
     settings_cache: std::cell::RefCell<Option<((u64, u64), std::sync::Arc<Vec<palette::SettingRow>>)>>,
-    /// What the selection shows on a panel page (the ways of its wires, a duct's fullest piece), kept for the revision,
-    /// the page and the selection it was worked out for: once per change, not once per frame.
-    marks_cache: std::cell::RefCell<
-        Option<(
-            cabinet::cabinet::MarksKey,
-            std::sync::Arc<cabinet::cabinet::SelectionMarks>,
-        )>,
-    >,
+    /// What only the cabinet area names.
+    pub(in crate::shell) cabinet: cabinet::State,
     /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs.
     #[allow(clippy::type_complexity)]
     report_previews: std::cell::RefCell<(
@@ -1338,7 +1332,7 @@ impl ShellModel {
             schematic: schematic::State::default(),
             plc: plc::State::default(),
             settings_cache: std::cell::RefCell::new(None),
-            marks_cache: std::cell::RefCell::new(None),
+            cabinet: cabinet::State::default(),
             report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
             last_station: None,
             wire_colours: wire_colours::WireColourState::default(),
