@@ -854,22 +854,8 @@ pub struct ShellModel {
     glossary: glossary::GlossaryState,
     /// What only the schematic area names.
     pub(in crate::shell) schematic: schematic::State,
-    /// The stations' views (their slot checks included), kept for the revision they were made for by station, so the
-    /// tabs' titles and the view on show read each once a revision.
-    #[allow(clippy::type_complexity)]
-    rack_cache: std::cell::RefCell<(
-        u64,
-        std::collections::BTreeMap<ew_api::output::Uuid, Option<ew_api::output::RackView>>,
-    )>,
-    /// What the station views on show draw ([`plc::station::StationShown`]), kept for the state each was made for: one
-    /// per group of tabs.
-    #[allow(clippy::type_complexity)]
-    station_cache: std::cell::RefCell<
-        Vec<(
-            plc::station::StationKey,
-            std::sync::Arc<plc::station::StationShown>,
-        )>,
-    >,
+    /// What only the plc area names.
+    pub(in crate::shell) plc: plc::State,
     /// The project's settings rows the command search finds by their words, kept for the project session and the
     /// revision they were read for ([`palette::SettingRow`]): read once per change, not once per frame.
     #[allow(clippy::type_complexity)]
@@ -1350,9 +1336,8 @@ impl ShellModel {
             revision: pages::revision::RevisionState::default(),
             glossary: glossary::GlossaryState::default(),
             schematic: schematic::State::default(),
-            rack_cache: std::cell::RefCell::default(),
+            plc: plc::State::default(),
             settings_cache: std::cell::RefCell::new(None),
-            station_cache: std::cell::RefCell::new(Vec::new()),
             marks_cache: std::cell::RefCell::new(None),
             report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
             last_station: None,
