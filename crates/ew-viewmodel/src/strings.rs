@@ -500,10 +500,6 @@ pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
     serde_json::Value::Object(map)
 }
 
-/// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
-/// `choice-<kind>` text.
-pub const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];
-
 /// The words the humanised labels replace (`csa` → "cross-section").
 const LABEL_WORDS: &[(&str, &str)] = &[
     ("csa", "cross-section"),
@@ -728,12 +724,6 @@ pub fn choice_text(value: &str) -> String {
         Some(text) if !value.is_empty() => text.to_owned(),
         _ => choice_words(value),
     }
-}
-
-/// A check scheme's name in the UI language's words: the wizard's `choice-check_scheme-<name>` text, else
-/// the name itself.
-pub fn scheme_text(name: &'static str) -> &'static str {
-    lookup(&format!("choice-check_scheme-{name}")).unwrap_or(name)
 }
 
 /// A choice value of the field `path` of `kind` in words: the field's own `choice-<kind>-<path>-<value>`

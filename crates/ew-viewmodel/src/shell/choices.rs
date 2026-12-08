@@ -87,7 +87,7 @@ closed_choices! {
     /// The revision forms' roles.
     ROLES = super::pages::revision::ROLES;
     /// A fluid line's kinds (T25; not a form field).
-    LINE_KINDS = crate::strings::LINE_KINDS;
+    LINE_KINDS = super::fluid::fluid::LINE_KINDS;
     /// Supply's systems: what comes in from the mains.
     SUPPLY_SYSTEMS = &["supply_1p", "supply_3p", "supply_3p_no_n", "supply_dc", "supply_own"];
     /// New field of your own…'s One value for: the whole project or each page.

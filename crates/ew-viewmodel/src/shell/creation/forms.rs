@@ -876,7 +876,11 @@ impl ShellModel {
         let kind = if kind.is_empty() {
             self.tools.tube_kind.unwrap_or("working")
         } else {
-            match crate::strings::LINE_KINDS.iter().copied().find(|w| *w == kind) {
+            match crate::shell::fluid::fluid::LINE_KINDS
+                .iter()
+                .copied()
+                .find(|w| *w == kind)
+            {
                 Some(k) => k,
                 None => return failed(key!("error-bad-param"), &["line_kind"]),
             }
@@ -897,7 +901,7 @@ impl ShellModel {
     /// `fluid.tube_kind` (the Tube tool's Line kind in the HUD): the next line kind, remembered; the Tube
     /// tool, while it draws no tube, takes it at once.
     pub(crate) fn act_fluid_tube_kind(&mut self, _p: &Map<String, Value>) -> Outcome {
-        let kinds = crate::strings::LINE_KINDS;
+        let kinds = crate::shell::fluid::fluid::LINE_KINDS;
         let now = self.tools.tube_kind.unwrap_or("working");
         let next = kinds
             .iter()

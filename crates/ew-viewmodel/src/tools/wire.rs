@@ -1020,7 +1020,7 @@ impl WireTool {
         self
     }
 
-    /// The tool drawing fluid lines of `line_kind` (a word of `strings::LINE_KINDS`).
+    /// The tool drawing fluid lines of `line_kind` (a word of `shell::fluid::fluid::LINE_KINDS`).
     pub fn with_line_kind(mut self, line_kind: &'static str) -> WireTool {
         self.line_kind = Some(line_kind);
         self
