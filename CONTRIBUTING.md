@@ -31,8 +31,9 @@ cargo xtask rules                               # the repository rules alone, in
   about 17 minutes on the PC, and the deep run adds about 5; on the build machine (48 threads, Linux) about 6
   with the test programs built. Where what runs: a lane's check and a package's gate run on the build machine.
   The whole check runs on the PC at the start and the end of a milestone and before a release candidate: the
-  program people run is the Windows one, and code under `cfg(windows)` (the Windows printing module, the file
-  locks and the tests behind it) and the GPU tests are compiled or run only there. While you work on a few tests,
+  program people run is the Windows one, code under `cfg(windows)` (the Windows printing module, the file locks
+  and the tests behind it) is compiled only there, and only there do the GPU tests meet WARP and a hardware adapter
+  (on Linux they run on the software adapter, Mesa's lavapipe). While you work on a few tests,
   `cargo xtask check -p <crate> -- <filter>` narrows the tests to nextest's filter (a name substring, or
   an expression such as `'test(wizard) and not test(/snapshots::/)'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
   the tests were narrowed. The last check of a change runs without a filter.
