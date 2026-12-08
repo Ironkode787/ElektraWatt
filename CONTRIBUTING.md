@@ -71,8 +71,8 @@ There is no continuous integration until 1.0. `check` is the check.
 - No performance tests and no timing assertions during development.
 - The window's picture tests (`ew-ui`: `snapshots::*`, `overlays::*`) judge on both platforms: they compare with
   the one set of blessed pictures under `tests/expected/`, on Windows (WARP) and on Linux (Mesa's lavapipe), within
-  the tolerance. A dialog's footer takes its button order from the window (a test's window follows Windows), so
-  one picture is right on both. A picture the two rasterisers draw apart beyond the tolerance gets an override
+  the tolerance. A dialog's footer takes its button order from the window, the host's unless the window sets
+  another; the picture tests set Windows where they make their window, so one picture is right on both. A picture the two rasterisers draw apart beyond the tolerance gets an override
   under `tests/expected/snapshots/linux/`; none does today. Bless on Windows.
 - Mutation testing says which lines no test guards (`cargo install cargo-mutants --locked`; nothing of it is in the
   repository). One file: `cargo mutants -p <crate> -f <path> --test-tool nextest -j 2 -o target/mutants -- --fail-fast`.

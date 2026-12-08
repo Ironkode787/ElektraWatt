@@ -177,8 +177,9 @@ pub(crate) fn show_sized(
     clicked
 }
 
-/// The desktop platform whose footer order a dialog follows. The window sets it once ([`FooterPlatform::install`], from [`FooterPlatform::host`] where the window is made);
-/// every footer reads it from the context ([`FooterPlatform::of`]), so a test chooses the order of its pictures.
+/// The desktop platform whose footer order a dialog follows. Every footer reads it from its window
+/// ([`FooterPlatform::of`]): the host's, unless a platform was installed ([`FooterPlatform::install`]), as the
+/// picture tests install Windows so that one picture is right on both hosts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FooterPlatform {
     /// The Primary first, then the others.
@@ -187,10 +188,14 @@ pub enum FooterPlatform {
     Linux,
 }
 
+/// The key under which a window keeps its installed [`FooterPlatform`].
+fn footer_platform_id() -> Id {
+    Id::unique("ew-ui-footer-platform")
+}
+
 impl FooterPlatform {
-    /// The platform the application runs on (anything but Windows follows the Linux order). Only the code that
-    /// makes a window asks for it.
-    pub fn host() -> Self {
+    /// The platform the application runs on (anything but Windows follows the Linux order).
+    fn host() -> Self {
         if cfg!(target_os = "windows") {
             Self::Windows
         } else {
@@ -198,15 +203,15 @@ impl FooterPlatform {
         }
     }
 
-    /// Makes `ctx`'s window follow this platform's footer order.
+    /// Makes `ctx`'s window follow this platform's footer order instead of the host's.
     pub fn install(self, ctx: &egui::Context) {
-        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("ew-ui-footer-platform"), self));
+        ctx.data_mut(|d| d.insert_temp(footer_platform_id(), self));
     }
 
-    /// The order `ctx`'s window follows; a context nobody installed one in (a test's) follows Windows.
+    /// The order `ctx`'s window follows: the installed one, else the host's.
     pub(crate) fn of(ctx: &egui::Context) -> Self {
-        ctx.data(|d| d.get_temp(egui::Id::unique("ew-ui-footer-platform")))
-            .unwrap_or(Self::Windows)
+        ctx.data(|d| d.get_temp(footer_platform_id()))
+            .unwrap_or_else(Self::host)
     }
 }
 
@@ -338,6 +343,16 @@ mod tests {
         );
         for p in [FooterPlatform::Windows, FooterPlatform::Linux] {
             assert_eq!(footer_order(p, 0), [Slot::Primary], "{p:?} alone");
+        }
+    }
+
+    /// An installed order is the one a footer reads, whichever host runs the test (one of the two differs from it).
+    #[test]
+    fn an_installed_footer_platform_is_the_one_read_back() {
+        for p in [FooterPlatform::Windows, FooterPlatform::Linux] {
+            let ctx = egui::Context::default();
+            p.install(&ctx);
+            assert_eq!(FooterPlatform::of(&ctx), p);
         }
     }
 

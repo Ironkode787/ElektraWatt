@@ -37,7 +37,6 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use ew_render2d::gpu::{Flags, adapter_count};
-use ew_ui::FooterPlatform;
 use ew_ui::app::{App, Pick, PickReply, Platform, PrintReply, setup, spawn_pick};
 use ew_ui::gpu::wgpu_configuration;
 use ew_ui::headless::{self, HeadlessArgs, ScriptSource};
@@ -600,7 +599,6 @@ fn run_gui(initial: Option<PathBuf>, no_gpu: bool) -> i32 {
         options,
         Box::new(move |cc| {
             setup(&cc.egui_ctx);
-            FooterPlatform::host().install(&cc.egui_ctx);
             // The file dialogs need the window (their owner on Windows), so the frame is made here.
             let mut app = App::new(
                 shell,

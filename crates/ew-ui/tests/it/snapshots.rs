@@ -17,8 +17,8 @@
 //! is a failure. On Linux an image is compared with its override `tests/expected/snapshots/linux/<name>` when that
 //! file exists, else with the shared one; a bless on Linux writes an override only for an image that differs from the
 //! shared one beyond the tolerance, and removes an override that no longer differs. A dialog's footer takes
-//! its button order from the window's [`ew_ui::FooterPlatform`], Windows in a test, so one picture is right on both
-//! platforms.
+//! its button order from the window's [`ew_ui::FooterPlatform`], which every picture's window sets to Windows
+//! ([`window_setup`]), so one picture is right on both platforms.
 //!
 //! One image per screen: each cropped screen is gated in light Comfortable, plus dark
 //! Compact for the Messages pane and the Terminal strips grid. The theme tokens are gated by `theme.rs` (`dl2_the_dump_equals_the_blessed_file`,
@@ -38,6 +38,7 @@ use std::path::PathBuf;
 use egui::Vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use ew_ui::FooterPlatform;
 use ew_ui::app::{App, setup};
 use ew_ui::clock::Clock;
 use ew_viewmodel::shell::{Mode, Outcome, ShellConfig, ShellModel};
@@ -57,6 +58,13 @@ fn out_dir() -> PathBuf {
         },
         PathBuf::from,
     )
+}
+
+/// The set-up of every picture's window: the program's, with the Windows footer order, so one picture is right on
+/// both hosts.
+fn window_setup(ctx: &egui::Context) {
+    setup(ctx);
+    FooterPlatform::Windows.install(ctx);
 }
 
 fn device() -> ew_render2d::gpu::HeadlessDevice {
@@ -163,7 +171,7 @@ fn window_on(
     let mut h = Harness::builder()
         .with_size(size)
         .with_pixels_per_point(ppp)
-        .with_context_setup(setup)
+        .with_context_setup(window_setup)
         .renderer(recorder.clone())
         .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
     h.run_ok();
@@ -272,7 +280,7 @@ fn the_component_gallery_in_every_theme() {
         let mut h = Harness::builder()
             .with_size(Vec2::new(640.0, 560.0))
             .with_pixels_per_point(1.0)
-            .with_context_setup(setup)
+            .with_context_setup(window_setup)
             .renderer(recorder.clone())
             .build_ui_state(move |ui, _: &mut ()| gallery::show(ui, theme), ());
         h.run_ok();
@@ -2045,7 +2053,7 @@ fn start_page_picture(
     let mut h = Harness::builder()
         .with_size(size)
         .with_pixels_per_point(1.0)
-        .with_context_setup(setup)
+        .with_context_setup(window_setup)
         .renderer(recorder.clone())
         .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
     for _ in 0..4 {
