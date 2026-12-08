@@ -15,10 +15,10 @@
 use ew_api::output::Uuid;
 use serde_json::{Value, json};
 
-use super::ShellModel;
-use super::fluid::fluid::valve_copies;
 use crate::area::{StationCursor, StationTab};
 use crate::key;
+use crate::shell::ShellModel;
+use crate::shell::fluid::fluid::valve_copies;
 use crate::strings;
 use crate::strings::Key;
 
@@ -301,7 +301,7 @@ impl ShellModel {
 
     /// The folio a page of `kind` the program makes takes, asking nothing: New page's proposal for the kind (the
     /// section made for it), else the first number no page has.
-    pub(super) fn free_folio(&self, kind: &str) -> String {
+    pub(in crate::shell) fn free_folio(&self, kind: &str) -> String {
         let (proposal, _) = self.new_page_proposal(None, Some(kind));
         if !proposal.is_empty() {
             return proposal;
@@ -458,7 +458,7 @@ impl ShellModel {
     /// The arrows in the channel table: `dy` channels down (up when negative), `dx` to the Function text column
     /// (right) or the Symbol column (left), within the channels on show. `false` while the cursor stands in no channel
     /// cell (the arrows walk the rack's places then).
-    pub(super) fn step_channel_cursor(&mut self, dx: i64, dy: i64) -> bool {
+    pub(in crate::shell) fn step_channel_cursor(&mut self, dx: i64, dy: i64) -> bool {
         let Some((channel, column)) = self.station_channel_cursor() else {
             return false;
         };

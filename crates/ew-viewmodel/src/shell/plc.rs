@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The plc area: the stations and the PLC exchange.
+
+// The station view (the rack), its edits and drawing a station on pages.
+pub mod station;
+// The PLC exchange's import and export, the instrument list and the addressing preview.
+pub mod plc_exchange;

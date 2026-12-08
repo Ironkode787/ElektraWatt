@@ -15,8 +15,8 @@
 use ew_api::commands::{ApplyExchange, Resolution};
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings::{self, Key};
 
 impl ShellModel {
@@ -191,7 +191,7 @@ impl PlcImportCard {
 /// The bytes of the exchange file or instrument list at `path` (named `file`), read through the importers' input limit:
 /// a file larger than the limit, or one that cannot be read, is refused in words.
 fn read_exchange_file(path: &std::path::Path, file: &str) -> Result<Vec<u8>, Outcome> {
-    match super::drawing_import::read_limited(path) {
+    match crate::shell::drawing_import::read_limited(path) {
         Ok(Some(bytes)) => Ok(bytes),
         Ok(None) => {
             let mib = (ew_api::plc_exchange::max_file_bytes() >> 20).to_string();
@@ -212,10 +212,12 @@ fn plc_import_card(
 ) -> PlcImportCard {
     let words = |v: &Option<String>| v.clone().unwrap_or_default();
     // Apply's refusal in the window's words; the rows of the changes it concerns say so.
-    let why = refusal.map(|(e, _)| match super::tools::command_failed(e, &Value::Null) {
-        Outcome::Failed { message } => message,
-        _ => e.to_string(),
-    });
+    let why = refusal.map(
+        |(e, _)| match crate::shell::tools::command_failed(e, &Value::Null) {
+            Outcome::Failed { message } => message,
+            _ => e.to_string(),
+        },
+    );
     let named: &[String] = refusal.map_or(&[], |(_, changes)| changes.as_slice());
     let (conflicts, changes): (Vec<_>, Vec<_>) = import
         .plan
@@ -306,7 +308,7 @@ pub const PLC_FORMATS: [(&str, &str); 4] = [
 ];
 
 /// The exchange format of a word of [`PLC_FORMATS`].
-pub(super) fn plc_format(word: &str) -> Option<ew_api::plc_exchange::PlcFormat> {
+pub(in crate::shell) fn plc_format(word: &str) -> Option<ew_api::plc_exchange::PlcFormat> {
     use ew_api::plc_exchange::{ApcVersion, PlcFormat};
     match word {
         "aml-1.4.0" => Some(PlcFormat::Aml(ApcVersion::V1_4_0)),
@@ -350,7 +352,7 @@ impl ShellModel {
                 read_exchange_file(&path, &file).map(|bytes| reader.run(&bytes).map_err(|e| e.to_string()));
             Ok(
                 Box::new(move |s: &mut ShellModel| s.plc_import_read(path, file, complete, import))
-                    as super::read_jobs::Finish,
+                    as crate::shell::read_jobs::Finish,
             )
         })
     }
@@ -450,7 +452,7 @@ impl ShellModel {
                 .collect();
             match ew_api::AnyCommand::of(&exchange) {
                 Ok(made) => apply = made,
-                Err(e) => return super::tools::command_failed(&e, &Value::Null),
+                Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
             }
         }
         let out = self.run_commit(&apply);
@@ -494,7 +496,7 @@ impl ShellModel {
         // The form's values are checked before the file is asked for, so a value refused keeps the form.
         let path = match string_param(p, "path") {
             Err(e) => return e,
-            Ok(Some(path)) => super::jobs::absolute_target(std::path::PathBuf::from(path)),
+            Ok(Some(path)) => crate::shell::jobs::absolute_target(std::path::PathBuf::from(path)),
             Ok(None) => {
                 let mut rest = p.clone();
                 rest.insert("replace".to_owned(), Value::Bool(true));
@@ -504,7 +506,7 @@ impl ShellModel {
             }
         };
         // An existing file is replaced only on request (the save dialog asks itself, and says so).
-        if path.exists() && !or_return!(super::jobs::bool_param(p, "replace", false)) {
+        if path.exists() && !or_return!(crate::shell::jobs::bool_param(p, "replace", false)) {
             return Outcome::refused(key!("reason-file-exists"));
         }
         let session = &or_return!(crate::shell::gated(&self.project)).session;

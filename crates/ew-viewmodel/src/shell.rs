@@ -37,13 +37,12 @@ mod creation;
 mod forms;
 mod getters;
 
-// The station view (the rack), its edits and drawing a station on pages.
-pub mod station;
+mod plc;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use plc::plc_exchange;
+pub use plc::station;
 
 mod fluid;
-
-// The PLC exchange's import and export, the instrument list and the addressing preview.
-pub mod plc_exchange;
 
 // The closed sets of a form field's choices.
 pub mod choices;
