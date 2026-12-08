@@ -1121,10 +1121,7 @@ impl ShellModel {
     /// The open Columns and rows card's command (`frame.set_grid`), if one is open. It was previewed, so it reads.
     fn grid_pending(&self) -> Option<SetFrameGrid> {
         let card = (self.props.card.as_ref()).filter(|c| c.edit.command.name == SetFrameGrid::NAME)?;
-        match card.edit.command.parse::<SetFrameGrid>() {
-            Ok(grid) => grid,
-            Err(_) => None,
-        }
+        card.edit.command.parse::<SetFrameGrid>().unwrap_or_default()
     }
 
     /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the
