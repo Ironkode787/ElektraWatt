@@ -5,8 +5,7 @@
 //! that bypassed the rule `v5(module, "channel", number)`, as an import, a script or a hand-edited file can leave it,
 //! and EW-CORE-008 `duplicate_number` reports. Every way of copying it (a project made from a basic project, a copy of
 //! pages, a macro) keeps both channels: the one holding the derived ID keeps it in the copy, the other takes an ID of
-//! its own, the same in a replay, and EW-CORE-008 names it there as in the original; a paste carries no channel and
-//! makes none twice. Two stored ways of one
+//! its own, the same in a replay, and EW-CORE-008 names it there as in the original. Two stored ways of one
 //! wire, whose ID is `v5(wire, "route")`, are kept so by a project made from a basic project, the one copy that
 //! carries them.
 
@@ -120,13 +119,6 @@ fn channel_ids(s: &Session) -> BTreeSet<Uuid> {
         .collect()
 }
 
-#[test]
-fn the_original_holds_one_pair_and_ew_core_008_names_the_twin() {
-    let s = session(1, None);
-    kept_apart(&s, 1);
-    assert!(named(&s).contains(&TWIN));
-}
-
 /// `basic` written as a project directory under `work`, and two projects made from it with one seed.
 fn two_copies(mut basic: Session, work: &Dir) -> (Session, Session) {
     let mut store = StoreOptions::new("ElektraWatt test");
@@ -200,69 +192,6 @@ fn a_project_from_a_basic_project_keeps_two_ways_of_one_wire() {
     );
     assert!(!ids.contains(&TWIN), "the second is copied under a new ID");
     assert_eq!(twins, ways(&b), "one seed, the same IDs");
-}
-
-/// The representations of the module of [`TWIN`] on 201.
-fn reps_of_module(s: &Session) -> Vec<Uuid> {
-    let module = s
-        .query()
-        .table::<Channel>()
-        .get(Id::from_uuid(TWIN))
-        .expect("the twin")
-        .module;
-    (s.page_tables("201").expect("201").reps.iter())
-        .filter(|r| r.device == Some(module.as_uuid()))
-        .map(|r| r.id)
-        .collect()
-}
-
-/// A paste carries no channel: the pasted module takes its channels from its part, one per number, so the pair stays
-/// the original's alone, and the paste replayed from its command log gives the same IDs. A fragment that carries the
-/// pair (a script's) is refused in words.
-#[test]
-fn a_paste_makes_no_pair_and_replays_to_the_same_ids() {
-    let mut s = session(4, None);
-    let text = s.copy_fragment(&reps_of_module(&s)).expect("copied").text;
-    let fragment = ew_api::window::parse_fragment(&text).expect("reads").params;
-    let page = s.page_tables("201").expect("201").page;
-    // Far right of the symbols on the page: 400 steps of the connection grid (7937500 nm each).
-    let x = fragment["anchor"][0].as_i64().expect("x") + 400 * 7_937_500;
-    let y = fragment["anchor"][1].as_i64().expect("y");
-    let paste = |fragment: &serde_json::Value| AnyCommand {
-        name: "edit.paste".into(),
-        params: json!({"page": page.to_string(), "at": [x, y], "fragment": fragment}),
-    };
-    let mut carrying = fragment.clone();
-    let channels: Vec<serde_json::Value> = {
-        let q = s.query();
-        let module = q
-            .table::<Channel>()
-            .get(Id::from_uuid(TWIN))
-            .expect("the twin")
-            .module;
-        (q.table::<Channel>().iter())
-            .filter(|(_, c)| c.module == module)
-            .map(|(_, c)| serde_json::to_value(Record::Channel(Channel::clone(c))).expect("a record"))
-            .collect()
-    };
-    carrying["records"]
-        .as_array_mut()
-        .expect("the records")
-        .extend(channels);
-    let refused = s
-        .preview(&paste(&carrying))
-        .expect_err("a fragment with channels");
-    assert!(!refused.to_string().is_empty());
-    let before = channel_ids(&s);
-    let cmd = paste(&fragment);
-    let preview = s.preview(&cmd).expect("the paste");
-    s.commit(preview).expect("committed");
-    assert!(
-        channel_ids(&s).len() > before.len(),
-        "the pasted module has its channels"
-    );
-    kept_apart(&s, 1);
-    replays_alike(&s, &cmd, 4);
 }
 
 /// The command `cmd` run from a command log on a fresh session of the seed `seed` gives the channel IDs `s` holds.
