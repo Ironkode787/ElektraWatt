@@ -161,14 +161,18 @@ fn keyed(key: &'static str) -> Text {
 
 /// The finding a run or a draft stored in words: the `kind` and `args` it stores, else the `message` an older build
 /// stored, as written, else nothing (the entries of a re-import, which the rule words from their record and file).
-pub fn stored_text(kind: Option<&str>, message: Option<&str>, args: &std::collections::BTreeMap<String, Arg>) -> Option<Text> {
-    match (kind, message) {
-        (Some(kind), _) => Some(match Say::from_stored(kind, args) {
+pub fn stored_text(
+    kind: Option<&str>,
+    message: &str,
+    args: &std::collections::BTreeMap<String, Arg>,
+) -> Option<Text> {
+    match kind {
+        Some(kind) => Some(match Say::from_stored(kind, args) {
             Some(say) => import_text(&say),
             None => text!("import-unknown"),
         }),
-        (None, Some(message)) => Some(text!("words-as-written", message.to_owned())),
-        (None, None) => None,
+        None if message.is_empty() => None,
+        None => Some(text!("words-as-written", message.to_owned())),
     }
 }
 
@@ -226,7 +230,7 @@ impl Rule for ImportEntries {
                 let reimport = matches!(e.code.as_str(), "EW-IMP-010" | "EW-IMP-011");
                 let mut f = match e.location.as_ref().map(|l| (l.item.as_deref(), l.file.as_str())) {
                     Some((Some(record), file)) if reimport => reimport_args(f, record, file),
-                    _ => match stored_text(e.kind.as_deref(), e.message.as_deref(), &e.args) {
+                    _ => match stored_text(e.kind.as_deref(), &e.message, &e.args) {
                         Some(text) => f.worded(text),
                         None => f.written(String::new()),
                     },
@@ -377,7 +381,7 @@ mod tests {
             code: "EW-IMP-004".to_owned(),
             severity: RunSeverity::Info,
             defect: None,
-            message: message.map(str::to_owned),
+            message: message.unwrap_or_default().to_owned(),
             kind: kind.map(str::to_owned),
             args: [("name".to_owned(), Arg::Text("wibble".to_owned()))].into(),
             location: None,
@@ -385,7 +389,7 @@ mod tests {
             fix: None,
             extra: Default::default(),
         };
-        let stored = |e: &ew_schema::RunEntry| stored_text(e.kind.as_deref(), e.message.as_deref(), &e.args);
+        let stored = |e: &ew_schema::RunEntry| stored_text(e.kind.as_deref(), &e.message, &e.args);
         let nl = |e: ew_schema::RunEntry| crate::messages::text(&stored(&e).expect("worded"), "nl-NL");
         assert_eq!(
             nl(entry(Some("qet-element-unsupported"), None)),

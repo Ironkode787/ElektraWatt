@@ -1083,10 +1083,10 @@ pub struct RunEntry {
     /// The defect class, `D-nn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defect: Option<String>,
-    /// What happened as a sentence in English: only a run an older build stored holds one, and the program shows it as
-    /// stored; an import writes the `kind` and the `args` instead.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    /// What happened as a sentence in English: only a run an older build stored holds one (a run of a new import
+    /// leaves it empty), and the program shows it as stored; an import writes the `kind` and the `args` instead.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub message: String,
     /// What happened: the name of the message kind (`qet-style-unsupported`), which the program words in the reader's
     /// language from `args`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

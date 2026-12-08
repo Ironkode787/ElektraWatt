@@ -569,7 +569,7 @@ pub fn run_of(
                     Severity::Error => RunSeverity::Error,
                 },
                 defect: e.defect.map(|d| d.to_string()),
-                message: None,
+                message: String::new(),
                 kind: Some(kind),
                 args,
                 location: e.location.as_ref().map(|l| RunLocation {

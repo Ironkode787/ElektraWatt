@@ -35,9 +35,9 @@ fn stored_words(entries: &[ReportEntry], lang: &str) -> Vec<(String, String)> {
         .map(|e| {
             let json = serde_json::to_string(e).unwrap();
             let kept: ew_schema::RunEntry = serde_json::from_str(&json).unwrap();
-            assert!(kept.message.is_none(), "a new import stores no sentence: {json}");
+            assert!(kept.message.is_empty(), "a new import stores no sentence: {json}");
             assert!(kept.kind.is_some(), "a new import stores the kind: {json}");
-            let text = ew_api::checks::rules::imp::stored_text(kept.kind.as_deref(), None, &kept.args)
+            let text = ew_api::checks::rules::imp::stored_text(kept.kind.as_deref(), "", &kept.args)
                 .expect("a kind is worded");
             (kept.code, ew_api::checks::messages::text(&text, lang))
         })

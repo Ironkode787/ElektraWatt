@@ -81,7 +81,7 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
         .find(|d| d.code == "EW-IMP-004")
         .unwrap();
     // The draft keeps what the finding says, not a sentence: the reader's language words it.
-    assert!(finding.message.is_none());
+    assert!(finding.message.is_empty());
     assert_eq!(finding.words("en-GB"), "line end square not supported, drawn without marker");
     assert_eq!(finding.words("nl-NL"), "lijneinde square wordt niet ondersteund, getekend zonder markering");
     assert!(finding.line.is_some());

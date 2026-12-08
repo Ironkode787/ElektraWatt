@@ -193,7 +193,7 @@ fn reimport_entry(code: &str, row: &ReimportRow, file: &str) -> ew_schema::RunEn
         code: code.to_owned(),
         severity: ew_schema::RunSeverity::Warning,
         defect: None,
-        message: None,
+        message: String::new(),
         kind: None,
         args: Default::default(),
         location: Some(ew_schema::RunLocation {

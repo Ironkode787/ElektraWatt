@@ -83,10 +83,10 @@ pub struct DraftIdentity {
 pub struct ImportDetail {
     /// Stable source-reader diagnostic code.
     pub code: String,
-    /// What was changed or omitted as a sentence in English: only a draft an older build saved holds one, and it is
-    /// shown as it was saved; an import writes the `kind` and the `args` instead.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    /// What was changed or omitted as a sentence in English: only a draft an older build saved holds one (an import
+    /// leaves it empty), and it is shown as it was saved; an import writes the `kind` and the `args` instead.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub message: String,
     /// What was changed or omitted: the name of the message kind (`qet-element-unsupported`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
@@ -101,7 +101,7 @@ impl ImportDetail {
     /// The finding in the words of `lang` (`en-GB` or `nl-NL`): the program's text for its kind and arguments, else the
     /// sentence an older build saved, as it was saved.
     pub fn words(&self, lang: &str) -> String {
-        ew_checks::rules::imp::stored_text(self.kind.as_deref(), self.message.as_deref(), &self.args)
+        ew_checks::rules::imp::stored_text(self.kind.as_deref(), &self.message, &self.args)
             .map_or_else(String::new, |text| ew_checks::messages::text(&text, lang))
     }
 }
@@ -1290,7 +1290,7 @@ fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
             let (kind, args) = entry.say.stored();
             ImportDetail {
                 code: entry.code.to_string(),
-                message: None,
+                message: String::new(),
                 kind: Some(kind),
                 args,
                 line: entry.location.and_then(|location| location.line),

@@ -99,11 +99,8 @@
           "description": "Where in the source."
         },
         "message": {
-          "description": "What happened as a sentence in English: only a run an older build stored holds one, and the program shows it as\nstored; an import writes the `kind` and the `args` instead.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "What happened as a sentence in English: only a run an older build stored holds one (a run of a new import\nleaves it empty), and the program shows it as stored; an import writes the `kind` and the `args` instead.",
+          "type": "string"
         },
         "severity": {
           "$ref": "#/$defs/RunSeverity",
