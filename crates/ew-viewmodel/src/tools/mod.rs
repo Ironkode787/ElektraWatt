@@ -1064,6 +1064,11 @@ pub(crate) fn distinct(points: &[(i64, i64)]) -> usize {
     points.iter().collect::<std::collections::BTreeSet<_>>().len()
 }
 
+/// The orientation of index `index` (`0..=7`, A to H; any other index is taken modulo 8).
+pub(crate) fn orient2(index: u8) -> ew_units::Orient2 {
+    ew_units::Orient2::ALL[usize::from(index % 8)]
+}
+
 /// The point `p` of a sheet or a page, as a command takes it.
 pub(crate) fn pt2(p: (i64, i64)) -> ew_units::Pt2 {
     ew_units::Pt2::new(Nm(p.0), Nm(p.1))

@@ -8,7 +8,7 @@
 //! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
-use ew_api::commands::{DrawSlots, DrawValves, PlaceSymbol, SetValveOccupancy};
+use ew_api::commands::{ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, PlaceSymbol, SetValveOccupancy};
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
@@ -328,8 +328,7 @@ impl ShellModel {
             Ok(found) => found,
             Err(reason) => return failed(reason, &[]),
         };
-        let cmd = ew_api::AnyCommand::named::<FixAll>(json!({ "fixes": fixes }));
-        let out = self.run_commit(&cmd);
+        let out = self.run_commit(&FixAll { fixes });
         if out == Outcome::Done {
             self.notify(
                 strings::format(key!("toast-ports-plugged"), &[&tags.join(", ")]),
@@ -341,7 +340,7 @@ impl ShellModel {
 
     /// The open working ports of the selected valves as plugs ([`plug_fix`]) and the valves' tags; else why not, in
     /// words.
-    pub(crate) fn selected_open_ports(&self) -> Result<(Vec<Value>, Vec<String>), Key<'static>> {
+    pub(crate) fn selected_open_ports(&self) -> Result<(Vec<FixCommand>, Vec<String>), Key<'static>> {
         let session = self.project_session().ok_or(key!("reason-no-project"))?;
         let (mut plugs, mut tags) = (Vec::new(), Vec::new());
         for id in self.selected_devices() {
@@ -539,9 +538,11 @@ pub(in crate::shell) fn valve_copies(session: &ew_api::Session, module: Uuid, pa
 }
 
 /// The plug of port `idx` of fluid function `function`: a `fluid.port.close` as `command.run` and `check.fix_all` take it.
-pub(crate) fn plug_fix(function: Uuid, idx: u16) -> Value {
-    json!({ "cmd": "fluid.port.close", "params": {
-        "function": function.to_string(), "idx": idx, "closure": { "kind": "plug" } } })
+pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
+    FixCommand {
+        cmd: ClosePort::NAME.to_owned(),
+        params: json!({ "function": function.to_string(), "idx": idx, "closure": { "kind": "plug" } }),
+    }
 }
 
 /// `copies` with the documents of `more` it does not hold yet (by ID): a command refuses a document named twice.

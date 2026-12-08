@@ -11,7 +11,7 @@
 //! the online check once more to read the finding's quick fix (memoised), then previews the fix.
 
 use ew_api::checks::{CheckMode, FindingState};
-use ew_api::commands::{Command as _, DrawValves, FixAll};
+use ew_api::commands::{Command as _, DrawValves, FixAll, FixCommand};
 use ew_api::output::{NavKind, NavTable};
 use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
@@ -1027,7 +1027,7 @@ impl ShellModel {
                 k => k.to_owned(),
             })
             .unwrap_or_default();
-        let mut fixes = Vec::new();
+        let mut fixes: Vec<FixCommand> = Vec::new();
         // The findings whose fix can be done: one finding's fix may be several commands (a valve with two open
         // ports), so the count of commands says nothing about how many findings are left.
         let mut n = 0usize;
@@ -1038,12 +1038,11 @@ impl ShellModel {
                 n += 1;
                 // A fix that is itself several (a valve's open ports plugged) joins as its parts.
                 match cmd.parse::<FixAll>() {
-                    Ok(Some(all)) => fixes.extend(
-                        all.fixes
-                            .iter()
-                            .map(|f| serde_json::json!({ "cmd": f.cmd, "params": f.params })),
-                    ),
-                    _ => fixes.push(serde_json::json!({ "cmd": fix.command, "params": cmd.params })),
+                    Ok(Some(all)) => fixes.extend(all.fixes),
+                    _ => fixes.push(FixCommand {
+                        cmd: fix.command.clone(),
+                        params: cmd.params,
+                    }),
                 }
             }
         }
@@ -1059,8 +1058,7 @@ impl ShellModel {
                 false,
             );
         }
-        let all = AnyCommand::named::<FixAll>(serde_json::json!({ "fixes": fixes }));
-        self.preview_fix(&all, rule, n)
+        self.preview_fix(&FixAll { fixes }, rule, n)
     }
 
     /// Previews a quick fix's command and shows its card (`CardOrigin::QuickFix`).
@@ -1147,17 +1145,17 @@ impl ShellModel {
 /// Fix all's fixes with those that set the same list of one record merged: each finding's fix sets the whole list (a
 /// function's connection point overrides, each computed alone), so two on one function would undo each other. Their
 /// items are merged by `idx`, a later fix's item replacing an earlier one's; every other fix stays as it is.
-fn merge_list_fixes(fixes: Vec<Value>) -> Vec<Value> {
-    let mut out: Vec<Value> = Vec::new();
+fn merge_list_fixes(fixes: Vec<FixCommand>) -> Vec<FixCommand> {
+    let mut out: Vec<FixCommand> = Vec::new();
     for f in fixes {
-        let p = &f["params"];
-        let same = |o: &Value| {
-            o["cmd"] == SetFields::NAME
-                && f["cmd"] == SetFields::NAME
-                && o["params"]["kind"] == p["kind"]
-                && o["params"]["targets"] == p["targets"]
-                && o["params"]["path"] == p["path"]
-                && o["params"]["value"].is_array()
+        let p = &f.params;
+        let same = |o: &FixCommand| {
+            o.cmd == SetFields::NAME
+                && f.cmd == SetFields::NAME
+                && o.params["kind"] == p["kind"]
+                && o.params["targets"] == p["targets"]
+                && o.params["path"] == p["path"]
+                && o.params["value"].is_array()
                 && p["value"].is_array()
         };
         let Some(earlier) = out.iter_mut().find(|o| same(o)) else {
@@ -1165,7 +1163,7 @@ fn merge_list_fixes(fixes: Vec<Value>) -> Vec<Value> {
             continue;
         };
         let items = p["value"].as_array().cloned().unwrap_or_default();
-        if let Some(list) = earlier["params"]["value"].as_array_mut() {
+        if let Some(list) = earlier.params["value"].as_array_mut() {
             for item in items {
                 match list
                     .iter_mut()

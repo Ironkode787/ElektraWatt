@@ -11,7 +11,6 @@
 
 use ew_api::output::{JunctionWire, PageTables, TableEnd};
 use ew_dl::EntityRef;
-use serde_json::{Value, json};
 
 /// One member row of the editor.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -144,25 +143,6 @@ impl JunctionEditor {
         let c = seq.remove(from);
         seq.insert(to, c);
         Some(seq)
-    }
-
-    /// `junction.edit {junction, …}` with `members`.
-    pub fn edit(&self, members: Value) -> Value {
-        let mut params = json!({ "junction": self.junction.0.to_string() });
-        if let (Some(p), Value::Object(m)) = (params.as_object_mut(), members) {
-            p.extend(m);
-        }
-        params
-    }
-
-    /// The JSON of a style: `"dot"` or `{"bevel": {"orient": "r90"}}` (orientation A omitted).
-    pub fn style_json(style: &str, orient: u8) -> Option<Value> {
-        match style {
-            "dot" => Some(json!("dot")),
-            "bevel" if orient.is_multiple_of(8) => Some(json!({"bevel": {}})),
-            "bevel" => Some(json!({"bevel": {"orient": super::ORIENT_NAMES[usize::from(orient % 8)]}})),
-            _ => None,
-        }
     }
 
     /// The labels of the members, in wiring order.

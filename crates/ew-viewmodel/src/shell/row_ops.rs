@@ -253,13 +253,13 @@ impl ShellModel {
         }) else {
             return self.form_failed(ACTION, strings::format(key!("error-no-location"), &[&given]));
         };
-        let targets: Vec<String> = devices.iter().map(ToString::to_string).collect();
-        let out = self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
-            "kind": "device",
-            "targets": targets,
-            "path": "structure.location",
-            "value": location.to_string(),
-        })));
+        let out = self.commit_from_host(&SetFields {
+            kind: KindName::Device,
+            targets: devices.iter().copied().map(Id::from_uuid).collect(),
+            path: "structure.location".to_owned(),
+            value: Value::String(location.to_string()),
+            copies: Vec::new(),
+        });
         if out == Outcome::Done {
             if self.in_form_of(ACTION) {
                 self.dialog = None;

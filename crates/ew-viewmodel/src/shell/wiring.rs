@@ -13,8 +13,9 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::ApplyLayout;
-use ew_api::output::PageRow;
+use ew_api::commands::{ApplyLayout, EndpointParam, WiringChoice};
+use ew_api::symbols::schema::{BevelSpec, Connection, Extra, JunctionStyle};
+use ew_api::output::{Id, PageRow};
 use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
@@ -24,7 +25,7 @@ use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireKind, WireTool, selection_kinds};
+use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireKind, WireTool, orient2, selection_kinds};
 use ew_api::commands::BindChannel;
 use ew_api::commands::Command as _;
 use ew_api::commands::EditJunction;
@@ -339,11 +340,17 @@ impl ShellModel {
     }
 
     /// Commits `junction.edit` of the open editor with `members`, then reads the editor again with `row` focused.
-    fn junction_commit(&mut self, members: Value, row: usize) -> Outcome {
+    fn junction_commit(&mut self, change: impl FnOnce(&mut EditJunction), row: usize) -> Outcome {
         let Some(editor) = self.tools.junction_editor.clone() else {
             return Outcome::refused(key!("reason-no-junction-editor"));
         };
-        let cmd = ew_api::AnyCommand::named::<EditJunction>(editor.edit(members));
+        let mut cmd = EditJunction {
+            junction: Id::from_uuid(editor.junction.0),
+            style: None,
+            wiring: None,
+            sequence: None,
+        };
+        change(&mut cmd);
         let out = self.run_commit(&cmd);
         self.sync_views();
         match self.read_junction_editor(editor.junction, row) {
@@ -369,8 +376,8 @@ impl ShellModel {
         let Some(seq) = editor.reordered(from, to) else {
             return Outcome::refused(key!("reason-junction-member"));
         };
-        let ids: Vec<String> = seq.iter().map(|c| c.0.to_string()).collect();
-        self.junction_commit(json!({ "sequence": ids }), to)
+        let ids: Vec<Id<Connection>> = seq.iter().map(|c| Id::from_uuid(c.0)).collect();
+        self.junction_commit(|edit| edit.sequence = Some(ids), to)
     }
 
     /// `junction.style {style, orient?}`: `dot` or `bevel` with its orientation (0 to 7).
@@ -390,11 +397,16 @@ impl ShellModel {
                 None => return failed(key!("error-bad-param"), &["orient"]),
             },
         };
-        let Some(value) = JunctionEditor::style_json(&style, orient) else {
-            return failed(key!("error-bad-param"), &["style"]);
+        let style = match style.as_str() {
+            "dot" => JunctionStyle::Dot,
+            "bevel" => JunctionStyle::Bevel(BevelSpec {
+                orient: orient2(orient),
+                extra: Extra::default(),
+            }),
+            _ => return failed(key!("error-bad-param"), &["style"]),
         };
         let row = editor.row;
-        self.junction_commit(json!({ "style": value }), row)
+        self.junction_commit(|edit| edit.style = Some(style), row)
     }
 
     /// `junction.wiring {wiring}`: `star`, `chain` or `style_default`.
@@ -403,13 +415,15 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-junction-editor"));
         };
         let wiring = match string_param(p, "wiring") {
-            Ok(Some(w @ ("star" | "chain" | "style_default"))) => w.to_owned(),
+            Ok(Some("star")) => WiringChoice::Star,
+            Ok(Some("chain")) => WiringChoice::Chain,
+            Ok(Some("style_default")) => WiringChoice::StyleDefault,
             Ok(Some(_)) => return failed(key!("error-bad-param"), &["wiring"]),
             Ok(None) => return failed(key!("error-missing-param"), &["wiring"]),
             Err(e) => return e,
         };
         let row = editor.row;
-        self.junction_commit(json!({ "wiring": wiring }), row)
+        self.junction_commit(|edit| edit.wiring = Some(wiring), row)
     }
 
     /// The focused row of the editor (the popup's Up and Down; no command).
@@ -749,14 +763,14 @@ impl ShellModel {
             .filter_map(|o| pr.session.channel_words(o))
             .collect();
         // A device wired off the card is attached to it by the same command, one undo step.
-        let mut params = json!({
-            "channel": channel,
-            "endpoint": {"cp": {"function": target.0.to_string(), "idx": target.1}},
-        });
-        if let Some((_, _, _, _, position)) = &attach {
-            params["attach_at"] = json!(position);
-        }
-        let cmd = ew_api::AnyCommand::named::<BindChannel>(params);
+        let cmd = BindChannel {
+            channel: Id::from_uuid(ch),
+            endpoint: Some(EndpointParam::Cp {
+                function: Id::from_uuid(target.0),
+                idx: target.1,
+            }),
+            attach_at: attach.as_ref().map(|(_, _, _, _, position)| *position),
+        };
         let out = self.run_commit(&cmd);
         if out != Outcome::Done {
             return out;

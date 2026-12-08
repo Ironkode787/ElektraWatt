@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use ew_api::commands::{Command as _, DefinePotential, SetManyFields};
 use ew_api::output::table_edit::{channel_text_cell, wire_end_cell};
-use ew_api::output::{InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
+use ew_api::output::{Id, InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
 use ew_api::{AnyCommand, Exposure, Submit};
 use serde_json::{Map, Value};
 
@@ -40,7 +40,7 @@ use crate::properties::{Card, CardOrigin, Decision, PendingEdit, policy};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
-use ew_api::commands::DeleteSelection;
+use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::FieldType;
 
 /// A navigator's table as a gesture reads it.
@@ -1588,17 +1588,18 @@ impl ShellModel {
                 }
             }
         }
-        let targets: Vec<Value> = terminals
+        let targets: Vec<TargetRef> = terminals
             .iter()
-            .map(|t| serde_json::json!({"kind": "device", "id": t.to_string()}))
-            .chain(
-                wires
-                    .iter()
-                    .map(|w| serde_json::json!({"kind": "connection", "id": w.0.to_string()})),
-            )
+            .map(|t| TargetRef {
+                kind: KindName::Device,
+                id: Id::from_uuid(*t),
+            })
+            .chain(wires.iter().map(|w| TargetRef {
+                kind: KindName::Connection,
+                id: Id::from_uuid(w.0),
+            }))
             .collect();
-        let cmd = AnyCommand::named::<DeleteSelection>(serde_json::json!({ "targets": targets }));
-        let out = self.commit_from_host(&cmd);
+        let out = self.commit_from_host(&DeleteSelection { targets });
         if out == Outcome::Done && !wires.is_empty() {
             self.tools.result_note = Some(crate::tools::ResultNote::Deleted {
                 names: Vec::new(),

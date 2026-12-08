@@ -1387,7 +1387,7 @@ impl ShellModel {
                         .chain(
                             menu.open_ports
                                 .iter()
-                                .map(|(f, idx, _)| super::fluid::fluid::plug_fix(*f, *idx)),
+                                .map(|(f, idx, _)| plug_run(*f, *idx)),
                         )
                         .collect();
                     run = json!({ "cmd": "check.fix_all", "params": { "fixes": fixes } });
@@ -1418,7 +1418,7 @@ impl ShellModel {
             out.extend(
                 self.aimed(
                     "command.run",
-                    super::fluid::fluid::plug_fix(*function, *idx),
+                    plug_run(*function, *idx),
                     label,
                 )
                 .map(|mut i| {
@@ -1859,4 +1859,10 @@ fn structure_row_place(node: &NavNode) -> StructurePlace {
             .iter()
             .any(|s| s.starts_with("unassigned:")),
     }
+}
+
+/// The plug of port `idx` of fluid function `function` as the parameters of `command.run`.
+fn plug_run(function: Uuid, idx: u16) -> Value {
+    let plug = super::fluid::fluid::plug_fix(function, idx);
+    json!({ "cmd": plug.cmd, "params": plug.params })
 }
