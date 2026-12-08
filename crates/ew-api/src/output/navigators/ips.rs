@@ -51,27 +51,30 @@ pub(super) fn ips_table(q: &Q, b: &mut Builder) {
             }
         };
         let partner = if info.external {
-            "external".to_owned()
+            lowered(key!("column-external"))
         } else {
-            pairing
-                .partners(info.function)
-                .iter()
-                .map(|p| page_cell(pairing.ips.get(p).and_then(|x| x.rep)))
-                .collect::<Vec<_>>()
-                .join(", ")
+            plain(
+                pairing
+                    .partners(info.function)
+                    .iter()
+                    .map(|p| page_cell(pairing.ips.get(p).and_then(|x| x.rep)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
         };
         let direction = match info.direction {
             IpDirection::Source => lowered(key!("choice-source")),
             IpDirection::Target => lowered(key!("choice-target")),
             IpDirection::Undirected => lowered(key!("choice-undirected")),
-            IpDirection::Unknown(_) => plain("unknown"),
+            // A direction of a newer format.
+            IpDirection::Unknown(_) => lowered(key!("ip-direction-unknown")),
         };
         let pc = page_cell(info.rep);
         let cells = vec![
             plain(info.name.clone()),
             plain(pc.clone()),
             direction,
-            plain(partner),
+            partner,
             yes_no(q, info.external),
         ];
         let drawables = sorted(

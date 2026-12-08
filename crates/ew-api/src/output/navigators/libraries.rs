@@ -73,16 +73,6 @@ fn tier_text(t: Tier) -> crate::Text {
     }
 }
 
-/// A tier's name in words, in English.
-pub(crate) fn tier_word(t: Tier) -> &'static str {
-    match t {
-        Tier::System => "System",
-        Tier::Community => "Community",
-        Tier::Company => "Company",
-        Tier::User => "User",
-    }
-}
-
 /// A copy state's code (the badge and the `state` facet; empty for a current copy) and its text (the State cell, in
 /// English here; the shell words it in the UI language from the same text). A copy that no installed library holds is
 /// "Only in this project": an imported frame, a part made in the project, nothing to update it from, and no fault
@@ -120,13 +110,14 @@ fn kind_heading(kind: Kind) -> crate::Text {
     crate::Text::bare(crate::TextArg::Ml(MlText::from_langs(in_each)))
 }
 
-/// A macro kind in words.
-fn macro_kind_word(k: &MacroKind) -> &'static str {
+/// A macro kind's code (the `kind` facet: `window`, `page`, `symbol`, `other` for a kind of a newer format) and its
+/// words.
+fn macro_kind(k: &MacroKind) -> (&'static str, crate::Text) {
     match k {
-        MacroKind::Window => "Window",
-        MacroKind::Page => "Page",
-        MacroKind::Symbol => "Symbol",
-        MacroKind::Unknown(_) => "Other",
+        MacroKind::Window => ("window", text!("lib-macro-window")),
+        MacroKind::Page => ("page", text!("lib-macro-page")),
+        MacroKind::Symbol => ("symbol", text!("lib-macro-symbol")),
+        MacroKind::Unknown(_) => ("other", text!("lib-macro-other")),
     }
 }
 
@@ -461,8 +452,8 @@ pub struct MacroDetail {
     pub name: String,
     /// The description.
     pub description: String,
-    /// The kind in words (`Window`, `Page`).
-    pub kind: &'static str,
+    /// The kind in words (`Window`, `Page`), as a text a window renders in its language.
+    pub kind: crate::Text,
     /// The macro's key (`motor-start`), empty without one: secondary text after the kind, as the Libraries navigator's
     /// copy detail shows it.
     pub key: String,
@@ -499,7 +490,7 @@ impl MacroDetail {
         MacroDetail {
             name: text(&c.item.name),
             description: text(&c.item.description),
-            kind: macro_kind_word(&c.item.kind),
+            kind: macro_kind(&c.item.kind).1,
             key: c
                 .item
                 .meta
@@ -789,8 +780,7 @@ impl Session {
             if rows.is_empty() {
                 continue;
             }
-            let word = tier_word(tier);
-            let tnode = tier_group(b, tier, plain(word));
+            let tnode = tier_group(b, tier, tier_text(tier));
             for (lib, c) in rows {
                 listed.insert(c.id.as_uuid());
                 let segment = format!("macro:{}:{}", lib.id, c.item_id.as_uuid());
@@ -800,7 +790,7 @@ impl Session {
                     &segment,
                     &c,
                     plain(lib.name.clone()),
-                    Some(word),
+                    Some(tier),
                     state(&c),
                 );
             }
@@ -853,7 +843,7 @@ impl Session {
                 let state = crate::Text::bare(ew_l10n::List::new(notes, between(), between()));
                 let cells = vec![
                     plain(lib.name.clone()),
-                    plain("Library"),
+                    text!("choice-library"),
                     tier_text(tier),
                     plain(lib.version.clone()),
                     plain(lib.licence.clone()),
@@ -980,7 +970,7 @@ fn project_group(b: &mut Builder) -> u32 {
 }
 
 /// One macro row: its name, kind, version, library, device and variable counts; the facets `kind:macro`,
-/// `kind:<window|page|symbol>` and `tier:<name>`; for a macro the project holds, `state:<code>` (`current` for a
+/// `kind:<window|page|symbol|other>` and `tier:<name>`; for a macro the project holds, `state:<code>` (`current` for a
 /// current copy) and the state's badge ([`copy_state`]'s code, none when current).
 fn macro_row(
     b: &mut Builder,
@@ -988,14 +978,14 @@ fn macro_row(
     segment: &str,
     c: &LibCopy<MacroDef>,
     library: crate::Text,
-    tier: Option<&str>,
+    tier: Option<Tier>,
     state: Option<&'static str>,
 ) {
     let name = text(&c.item.name);
-    let kind = macro_kind_word(&c.item.kind);
+    let (code, kind) = macro_kind(&c.item.kind);
     let cells = vec![
         plain(name.clone()),
-        plain(kind),
+        kind,
         plain(c.version.clone()),
         library,
         plain(macro_devices(&c.item).len().to_string()),
@@ -1003,10 +993,10 @@ fn macro_row(
     ];
     let mut facets = vec![
         ("kind".to_owned(), NavRole::Macro.word().to_owned()),
-        ("kind".to_owned(), kind.to_lowercase()),
+        ("kind".to_owned(), code.to_owned()),
     ];
     if let Some(t) = tier {
-        facets.push(("tier".to_owned(), t.to_lowercase()));
+        facets.push(("tier".to_owned(), t.name().to_owned()));
     }
     let mut badges = Vec::new();
     match state {

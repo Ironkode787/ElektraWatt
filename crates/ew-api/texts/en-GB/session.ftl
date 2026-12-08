@@ -491,6 +491,8 @@ nav-fluid-media = Media
 choice-source = Source
 choice-target = Target
 choice-undirected = Undirected
+# A direction of a newer format than this version reads.
+ip-direction-unknown = Unknown
 # The Messages pane's severity groups (output::navigators::messages).
 messages-group-error = Errors
 messages-group-warning = Warnings
@@ -528,6 +530,11 @@ lib-tier-system = System
 lib-tier-community = Community
 lib-tier-company = Company
 lib-tier-user = User
+# A macro's kind (output::navigators::libraries); Other for a kind of a newer format.
+lib-macro-window = Window
+lib-macro-page = Page
+lib-macro-symbol = Symbol
+lib-macro-other = Other
 lib-in-project = In this project
 lib-access-writable = Writable
 status-bar-read-only = Read-only

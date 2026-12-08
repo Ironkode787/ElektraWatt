@@ -147,6 +147,60 @@ fn the_macros_navigator_shows_the_psu_macro_and_its_detail() {
     }
 }
 
+/// The Macros navigator's own words read in the reader's language: the tier a macro stands under, its Kind cell and
+/// the kind its detail names.
+#[test]
+fn the_macros_navigators_words_read_in_the_readers_language() {
+    let tmp = Tmp::new("macros-words");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    save_psu(&mut shell, "PSU 24 V DC", false);
+    let mut seen = Vec::new();
+    for language in ["en", "nl"] {
+        done(&mut shell, "view.language", json!({ "value": language }));
+        done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+        let table = shell
+            .nav(NavKind::Macros)
+            .and_then(|n| n.table())
+            .cloned()
+            .expect("the Macros navigator's table");
+        let kind = table
+            .columns
+            .iter()
+            .position(|c| c.key == "kind")
+            .expect("the Kind column");
+        let node = |role: NavRole, key: &str| {
+            table
+                .nodes
+                .iter()
+                .find(|n| n.role == role && n.key.ends_with(key))
+                .unwrap_or_else(|| panic!("the row {key}"))
+        };
+        let row = table
+            .nodes
+            .iter()
+            .find(|n| n.role == NavRole::Macro && n.label == "PSU 24 V DC")
+            .expect("the macro's row");
+        seen.push((
+            node(NavRole::Tier, "tier:user").label.clone(),
+            row.cells[kind].clone(),
+            strings::render(&detail_of(&mut shell, "PSU 24 V DC").kind),
+        ));
+    }
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    assert_eq!(
+        seen,
+        [
+            ("User".to_owned(), "Window".to_owned(), "Window".to_owned()),
+            (
+                "Gebruiker".to_owned(),
+                "Venster".to_owned(),
+                "Venster".to_owned()
+            ),
+        ]
+    );
+}
+
 /// Enter on the macro row arms the macro tool; its click on folio 106 opens the `macro` card
 /// with no conflicts; Apply is one undo step. The whole block with its interruption points lists the pairings of
 /// L-1 and N-1 and is refused by EW-CORE-052 (Apply fails with the rule's text and the card stays).

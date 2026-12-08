@@ -117,6 +117,43 @@ fn the_navigators_group_words_read_in_the_readers_language() {
     assert_eq!(both(NavKind::Devices, "function:-"), ["(none)", "(geen)"]);
 }
 
+/// The cells the navigators fill with their own words read in the reader's language: an external interruption point's
+/// partner and a library's kind.
+#[test]
+fn the_navigators_own_cell_words_read_in_the_readers_language() {
+    let s = common::sample();
+    let cells = |kind: NavKind, role: NavRole, column: &str, lang: &str| -> BTreeSet<String> {
+        let t = s
+            .navigator_texts(kind)
+            .render(|t| ew_api::catalogue().text_or_english(t, lang));
+        let at = t
+            .columns
+            .iter()
+            .position(|c| c.key == column)
+            .unwrap_or_else(|| panic!("the column {column}"));
+        t.nodes
+            .iter()
+            .filter(|n| n.role == role && (role != NavRole::Ip || n.badges == ["external"]))
+            .map(|n| n.cells[at].clone())
+            .collect()
+    };
+    let both = |kind, role, column| {
+        [
+            cells(kind, role, column, "en-GB"),
+            cells(kind, role, column, "nl-NL"),
+        ]
+    };
+    let one = |w: &str| BTreeSet::from([w.to_owned()]);
+    assert_eq!(
+        both(NavKind::Ips, NavRole::Ip, "partner"),
+        [one("external"), one("extern")]
+    );
+    assert_eq!(
+        both(NavKind::Libraries, NavRole::Library, "kind"),
+        [one("Library"), one("Bibliotheek")]
+    );
+}
+
 /// A PLC programmer's run: the bus tree showed master, end and terminated but no node address. Every port with an
 /// address carries it beside its name, first among its badges, as the drawing prints it (`Node 3`).
 #[test]
