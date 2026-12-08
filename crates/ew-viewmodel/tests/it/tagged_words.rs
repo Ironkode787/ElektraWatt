@@ -237,29 +237,59 @@ fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
     done(&mut shell, "select.set", json!({"ids": [NET]}));
     let (text, was) = shown(&shell, "logical_net/master").expect("a master");
     done(&mut shell, "props.edit", json!({"row": "logical_net/master"}));
-    assert_eq!(shell.properties().edit().map(|e| e.buffer.clone()), Some(text.clone()));
+    assert_eq!(
+        shell.properties().edit().map(|e| e.buffer.clone()),
+        Some(text.clone())
+    );
     done(&mut shell, "props.cancel", json!({}));
-    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": "-201K1:A"}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "logical_net/master", "value": "-201K1:A"}),
+    );
     let (now, stored) = shown(&shell, "logical_net/master").expect("a master");
     assert_eq!(now, "-201K1:A");
     assert_ne!(stored, was);
     for (language, none, nothing, form) in [
-        ("en", "no device prints", "has no connection point", "is no connection point"),
-        ("nl", "geen apparaat", "heeft geen aansluitpunt", "is geen aansluitpunt"),
+        (
+            "en",
+            "no device prints",
+            "has no connection point",
+            "is no connection point",
+        ),
+        (
+            "nl",
+            "geen apparaat",
+            "heeft geen aansluitpunt",
+            "is geen aansluitpunt",
+        ),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
         for (typed, said) in [("zzz:A", none), ("-104A1:ZZ", nothing), ("zzz", form)] {
             match shell.dispatch("props.set", &json!({"row": "logical_net/master", "value": typed})) {
-                Outcome::Failed { message } => assert!(message.contains(said), "{language}: {typed}: {message}"),
+                Outcome::Failed { message } => {
+                    assert!(message.contains(said), "{language}: {typed}: {message}")
+                }
                 other => panic!("{other:?}"),
             }
-            assert_eq!(shown(&shell, "logical_net/master").map(|(t, _)| t).as_deref(), Some("-201K1:A"));
+            assert_eq!(
+                shown(&shell, "logical_net/master").map(|(t, _)| t).as_deref(),
+                Some("-201K1:A")
+            );
         }
     }
     done(&mut shell, "view.language", json!({ "value": "en" }));
-    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": ""}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "logical_net/master", "value": ""}),
+    );
     assert_eq!(shown(&shell, "logical_net/master"), None);
-    done(&mut shell, "props.set", json!({"row": "logical_net/master", "value": text.clone()}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "logical_net/master", "value": text.clone()}),
+    );
     assert_eq!(shown(&shell, "logical_net/master").map(|(t, _)| t), Some(text));
     shell.shutdown();
 }
@@ -284,7 +314,10 @@ fn a_part_of_a_tagged_value_is_a_row_that_writes_the_whole_value() {
     // The whole kind is written: the cable and the other plug stay.
     let kind = shown(&shell, "connection/kind").expect("the kind").1;
     assert_eq!(kind["bus"]["plug_a"]["termination"], json!(other));
-    assert!(kind["bus"]["cable"].is_string() && kind["bus"]["plug_b"].is_object(), "{kind}");
+    assert!(
+        kind["bus"]["cable"].is_string() && kind["bus"]["plug_b"].is_object(),
+        "{kind}"
+    );
     shell.shutdown();
 }
 
@@ -310,7 +343,10 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
     assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X9")));
     let sheet = shell.properties().sheet().expect("a sheet");
     let (_, map) = find_row(sheet, "report_block/added_rows[0].cells").expect("the map");
-    assert!(!map.actions.contains(&ew_viewmodel::properties::RowAction::Edit), "a heading");
+    assert!(
+        !map.actions.contains(&ew_viewmodel::properties::RowAction::Edit),
+        "a heading"
+    );
     done(&mut shell, "props.set", json!({"row": cell, "value": "X8"}));
     assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X8")));
 
