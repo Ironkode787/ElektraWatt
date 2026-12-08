@@ -164,7 +164,7 @@ fn by_part<'t>(
         seen.insert(row.key().to_owned(), ());
         match row.get("part") {
             Some(p) if parts.contains_key(p) => out.entry(p.to_owned()).or_default().push(row),
-            Some(p) => cx.unresolved(row, TablesSay::unknown("part", p)),
+            Some(p) => cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PART, p)),
             None => cx.malformed(
                 row,
                 TablesSay::CellEmpty {
@@ -281,7 +281,7 @@ pub(crate) fn emit(
             None => None,
             Some((size, plate)) => {
                 if let Some(p) = plate.as_deref().filter(|p| !keys.contains_key(*p)) {
-                    cx.unresolved(row, TablesSay::unknown_in("part", p, "enclosure_plate"));
+                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::PART, p, "enclosure_plate"));
                     continue;
                 }
                 Some(EnclosureSection {
@@ -377,7 +377,7 @@ pub(crate) fn emit(
                 continue;
             };
             let Some(lib_ref) = cx.lib.fndef_ref(&fndef) else {
-                cx.unresolved(trow, TablesSay::unknown("fndef", fndef));
+                cx.unresolved(trow, TablesSay::unknown(ew_interop_api::Thing::FNDEF, fndef));
                 continue;
             };
             cx.used_lib.insert(fndef.clone());

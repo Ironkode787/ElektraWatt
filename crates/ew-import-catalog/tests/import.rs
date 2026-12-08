@@ -669,14 +669,14 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     });
     let err = import_bytes("liste.xlsx", under, &target()).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, .. } if what == "unpacked size of xl/worksheets/sheet1.xml"),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit-of: limit_what=unpacked-size, file=xl/worksheets/sheet1.xml,")),
         "{err}"
     );
     let over = xlsx_with(&[("Teile", list_rows())], true, false, &|name, size| {
         if name == sheet { size + 10 } else { size }
     });
     let err = import_bytes("liste.xlsx", over, &target()).unwrap_err();
-    assert!(err.to_string().contains("unpacks to"), "{err}");
+    assert_eq!(err.say().kind, "refused-zip-entry-size", "{err}");
     // A highly compressible sheet of 4 MiB declared truthfully, under an input limit of 1 MiB: refused from the
     // directory; declared as 1 KiB: the inflation stops at the cap.
     let big = "x".repeat(4 << 20);
@@ -693,7 +693,7 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     assert!(truthful.len() < 1 << 20, "{} bytes packed", truthful.len());
     let err = import_bytes("liste.xlsx", truthful, &tight).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, .. } if what == "unpacked workbook size"),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=unpacked-workbook-size,")),
         "{err}"
     );
     let bomb = xlsx_with(&[("Teile", rows)], true, false, &|name, size| {
@@ -701,7 +701,7 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     });
     let err = import_bytes("liste.xlsx", bomb, &tight).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, limit } if what == "unpacked size of xl/worksheets/sheet1.xml" && *limit == 1024),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string() == "refused-limit-of: limit_what=unpacked-size, file=xl/worksheets/sheet1.xml, limit=1024"),
         "{err}"
     );
 }
@@ -756,7 +756,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     .unwrap_err();
     assert_eq!(
         err.to_string(),
-        "input exceeds the archive entry expansion ratio limit of 200"
+        "refused-limit: limit_what=archive-entry-expansion-ratio, limit=200"
     );
     let loose = CatalogTarget {
         limits: Limits {
@@ -767,7 +767,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     };
     let err = import_bytes("bomb.xlsx", bomb.clone(), &loose).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, limit } if what == "cell text size" && *limit < 16 << 20),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=cell-text-size,") && matches!(say.arg("limit"), Some(ew_interop_api::Arg::Number(n)) if *n < 16 << 20)),
         "{err}"
     );
     let preset = CatalogTarget {
@@ -779,7 +779,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     };
     let err = import_bytes("bomb.xlsx", bomb, &preset).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { limit, .. } if *limit == 32 * 1024),
+        matches!(&err, ImportError::LimitExceeded { say } if matches!(say.arg("limit"), Some(ew_interop_api::Arg::Number(n)) if *n == 32 * 1024)),
         "{err}"
     );
 
@@ -804,10 +804,10 @@ fn a_named_sheet_is_read_and_a_missing_one_refuses_the_file() {
     assert_eq!(i.counts().new, 5);
     // The first sheet has no mapped columns.
     let first = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
-    assert!(first.to_string().contains("is not in the table"), "{first}");
+    assert_eq!(first.say().kind, "refused-map-column-missing", "{first}");
     m.sheet = Some("Parts".into());
     let err = parse_parts(&input, &m, &master(), &target()).unwrap_err();
-    assert!(err.to_string().contains("no sheet named `Parts`"), "{err}");
+    assert_eq!(err.say().kind, "refused-workbook-no-sheet-named", "{err}");
 }
 
 /// At this level: a second import of the changed list against the held parts keeps the item IDs, reports the
@@ -863,10 +863,7 @@ fn oversized_inputs_are_refused_before_parsing() {
     let err = import_bytes("liste.csv", LIST.as_bytes().to_vec(), &small).unwrap_err();
     assert_eq!(
         err,
-        ImportError::LimitExceeded {
-            what: "input size".into(),
-            limit: 64
-        }
+        ImportError::limit(ew_interop_api::LimitWhat::InputSize, 64)
     );
     let book = xlsx(&[("Teile", list_rows())]);
     let packed = book.len() as u64;
@@ -888,7 +885,7 @@ fn oversized_inputs_are_refused_before_parsing() {
     lying[cd + 24..cd + 28].copy_from_slice(&0x0100_0000u32.to_le_bytes());
     let err = import_bytes("liste.xlsx", lying, &tight).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, .. } if what == "unpacked workbook size"),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=unpacked-workbook-size,")),
         "{err}"
     );
 }
@@ -901,7 +898,7 @@ fn a_map_that_does_not_fit_the_table() {
     let err = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
     assert!(
         err.to_string()
-            .contains("`Hersteller` (manufacturer) is not in the table"),
+            .contains("refused-map-column-missing: header=Hersteller, member=manufacturer"),
         "{err}"
     );
     let m = ColumnMap::new(
@@ -948,7 +945,7 @@ fn a_cell_above_32_kib_refuses_the_table() {
     assert!(import_bytes("liste.csv", row(at).into_bytes(), &target()).is_ok());
     let err = import_bytes("liste.csv", row(at + 1).into_bytes(), &target()).unwrap_err();
     assert!(
-        matches!(&err, ImportError::LimitExceeded { what, limit } if what == "cell size at line 2" && *limit == 32 * 1024),
+        matches!(&err, ImportError::LimitExceeded { say } if say.to_string() == "refused-limit-cell: line=2, limit=32768"),
         "{err}"
     );
 }
@@ -960,14 +957,14 @@ fn an_entry_name_outside_the_archive_refuses_the_workbook() {
     let cases = [
         (
             "../x",
-            "the archive entry name leads out of the archive (`..`): `../x`",
+            "parent-segment",
         ),
-        ("/x", "the archive entry name is an absolute path: `/x`"),
-        ("C:x", "the archive entry name contains ':' (a drive path): `C:x`"),
-        ("a\\b", "the archive entry name contains a backslash: `a\\\\b`"),
+        ("/x", "absolute"),
+        ("C:x", "colon"),
+        ("a\\b", "backslash"),
         (
             "a\0b",
-            "the archive entry name contains NUL or a control character: `a\\0b`",
+            "control",
         ),
     ];
     for (name, why) in cases {
@@ -975,7 +972,7 @@ fn an_entry_name_outside_the_archive_refuses_the_workbook() {
         let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
         assert_eq!(
             err.to_string(),
-            format!("malformed input: not a readable XLSX workbook: {why}"),
+            format!("refused-zip-entry-name: name_why={why}, name={}", name.escape_debug()),
             "{name:?}"
         );
     }
@@ -989,7 +986,7 @@ fn an_entry_above_the_expansion_ratio_is_refused() {
     let err = import_bytes("bomb.xlsx", bomb, &target()).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "input exceeds the archive entry expansion ratio limit of 200"
+        "refused-limit: limit_what=archive-entry-expansion-ratio, limit=200"
     );
     let book = xlsx_with(&[("Teile", list_rows())], true, false, &|_, size| size);
     assert!(import_bytes("liste.xlsx", book, &target()).is_ok());
@@ -1003,6 +1000,6 @@ fn a_part_with_a_doctype_is_refused() {
     let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "malformed input: not a readable XLSX workbook: a part declares a DOCTYPE, and DTDs are refused"
+        "refused-xlsx-doctype"
     );
 }

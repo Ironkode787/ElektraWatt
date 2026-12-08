@@ -230,27 +230,26 @@ pub struct ImportBatch {
 }
 
 /// Why an importer refused a whole file. Problems with single items are `ReportEntry`s
-/// ([`crate::ReportEntry`]), never errors.
+/// ([`crate::ReportEntry`]), never errors. What is wrong is a message kind with named arguments ([`Say`]), which the
+/// program words in the reader's language, as it words a finding.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ImportError {
     /// The input exceeds a limit (EW-IMP-001 for the file).
     LimitExceeded {
-        /// What was exceeded, such as `"input size"` or `"XML depth"`.
-        what: String,
-        /// The limit.
-        limit: u64,
+        /// What was exceeded and the limit.
+        say: Say,
     },
     /// The input is not well-formed in its format (malformed XML, wrong root element).
     Malformed {
         /// What is wrong.
-        message: String,
+        say: Say,
         /// 1-based line of the problem, if known.
         line: Option<u32>,
     },
     /// The input is well-formed but of a kind or version this importer does not read.
     Unsupported {
         /// What is not supported.
-        message: String,
+        say: Say,
     },
     /// A strict import refuses the file with the first finding it made, which the program words.
     Said {
@@ -265,19 +264,46 @@ pub enum ImportError {
     },
 }
 
+impl ImportError {
+    /// `what` exceeds `limit`.
+    pub fn limit(what: crate::say::LimitWhat, limit: u64) -> ImportError {
+        ImportError::LimitExceeded {
+            say: crate::say::RefuseSay::Limit {
+                limit_what: what,
+                limit: limit.into(),
+            }
+            .into(),
+        }
+    }
+
+    /// The input is not well-formed, at `line` where it is known.
+    pub fn malformed(say: impl Into<Say>, line: Option<u32>) -> ImportError {
+        ImportError::Malformed { say: say.into(), line }
+    }
+
+    /// The input is of a kind or version this importer does not read.
+    pub fn unsupported(say: impl Into<Say>) -> ImportError {
+        ImportError::Unsupported { say: say.into() }
+    }
+
+    /// What is wrong, whatever kind of refusal it is.
+    pub fn say(&self) -> &Say {
+        match self {
+            ImportError::LimitExceeded { say }
+            | ImportError::Malformed { say, .. }
+            | ImportError::Unsupported { say }
+            | ImportError::Said { say, .. } => say,
+        }
+    }
+}
+
+/// The refusal as a line for logs and tests (the kind and its arguments); a person reads the program's words for it.
 impl fmt::Display for ImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ImportError::Said { file, say, .. } => write!(f, "{file}: {say}"),
-            ImportError::LimitExceeded { what, limit } => {
-                write!(f, "input exceeds the {what} limit of {limit}")
-            }
-            ImportError::Malformed {
-                message,
-                line: Some(n),
-            } => write!(f, "malformed input at line {n}: {message}"),
-            ImportError::Malformed { message, line: None } => write!(f, "malformed input: {message}"),
-            ImportError::Unsupported { message } => write!(f, "unsupported input: {message}"),
+            ImportError::Malformed { say, line: Some(n) } => write!(f, "line {n}: {say}"),
+            other => write!(f, "{}", other.say()),
         }
     }
 }

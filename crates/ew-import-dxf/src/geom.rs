@@ -268,11 +268,8 @@ pub(crate) struct Converter<'d> {
     work: usize,
 }
 
-fn limit(what: &str, limit: usize) -> ImportError {
-    ImportError::LimitExceeded {
-        what: what.to_owned(),
-        limit: limit as u64,
-    }
+fn limit(what: ew_interop_api::LimitWhat, limit: usize) -> ImportError {
+    ImportError::limit(what, limit as u64)
 }
 
 /// The angle of a vector in degrees.
@@ -512,7 +509,7 @@ impl<'d> Converter<'d> {
         key: &str,
     ) -> Result<(), ImportError> {
         if self.shapes.len() >= MAX_PRIMITIVES {
-            return Err(limit("DXF block expansion (shapes)", MAX_PRIMITIVES));
+            return Err(limit(ew_interop_api::LimitWhat::DxfBlockExpansion, MAX_PRIMITIVES));
         }
         // The points were charged where a curve made them; the rest is what the shape holds.
         let text = if let Geo::Text { text, .. } = &geo {
@@ -1325,7 +1322,7 @@ impl<'d> Converter<'d> {
         // An array larger than the expansion limit is refused before a cell is expanded (an empty block's cells cost
         // time though they add no shape).
         if usize::try_from(rows * cols).unwrap_or(usize::MAX) > MAX_PRIMITIVES {
-            return Err(limit("DXF block expansion (shapes)", MAX_PRIMITIVES));
+            return Err(limit(ew_interop_api::LimitWhat::DxfBlockExpansion, MAX_PRIMITIVES));
         }
         let ltype = e.str(6).map(|s| s.trim().to_ascii_uppercase());
         for r in 0..rows {

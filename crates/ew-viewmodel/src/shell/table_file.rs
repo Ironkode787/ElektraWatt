@@ -46,7 +46,10 @@ fn is_csv(path: &std::path::Path) -> bool {
 /// A whole-file refusal of an import in words (no ID, no option name).
 fn import_error(e: &TableImportError) -> String {
     match e {
-        TableImportError::Read(why) => strings::format(key!("error-table-import-read"), &[why]),
+        TableImportError::Read(why) => strings::format(
+            key!("error-table-import-read"),
+            &[&ew_api::import::refusal_said(why, strings::rule_language())],
+        ),
         TableImportError::Format(_) => strings::text(key!("error-table-import-format")).to_owned(),
         TableImportError::OtherProject(_) => strings::text(key!("error-table-import-project")).to_owned(),
         TableImportError::CsvNoTable | TableImportError::NoTable | TableImportError::Table(_) => {
@@ -283,7 +286,7 @@ impl ShellModel {
                     &[&name, &crate::jobs::io_cause(&e)],
                 );
             }
-            Err(e) => return failed(key!("error-table-import-read"), &[&e.to_string()]),
+            Err(e) => return failed(key!("error-table-import-read"), &[&e.said(strings::rule_language())]),
         };
         let take_file = or_return!(bool_param(p, "take_file", false));
         let bytes = std::sync::Arc::new(input.bytes().to_vec());

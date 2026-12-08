@@ -832,10 +832,10 @@ impl Session {
             Ok(Some(b)) => b,
             // In the front door's words, which say what an import takes.
             Ok(None) => {
-                let refusal = crate::import::Refusal::Import(crate::import::ImportError::LimitExceeded {
-                    what: "input size".to_owned(),
+                let refusal = crate::import::Refusal::Import(crate::import::ImportError::limit(
+                    ew_interop_api::LimitWhat::InputSize,
                     limit,
-                });
+                ));
                 return Err(crate::dxf::DxfError::from(refusal).text());
             }
             Err(e) => {

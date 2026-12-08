@@ -196,7 +196,7 @@ fn an_external_entity_is_refused() {
     let err = import(xml).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "malformed input at line 1: a DOCTYPE is not accepted"
+        "line 1: refused-doctype"
     );
 }
 

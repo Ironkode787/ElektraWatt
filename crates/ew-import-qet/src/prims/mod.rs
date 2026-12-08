@@ -227,7 +227,7 @@ impl<'a> PrimCtx<'a> {
             ItemError(QetSay::ItemAttributeBad {
                 name: name.into(),
                 value: s.into(),
-                why: e.word().into(),
+                why: e.word(),
             })
         })
     }
@@ -305,7 +305,7 @@ impl<'a> PrimCtx<'a> {
 pub fn value_bad(what: &str, error: crate::decimal::DecimalError) -> ItemError {
     ItemError(QetSay::ItemValueBad {
         attribute: what.into(),
-        why: error.word().into(),
+        why: error.word(),
     })
 }
 

@@ -37,31 +37,24 @@ use crate::image::{
 /// not CAEX 2.15 or 3.0 or holds no AR APC project.
 pub fn read_aml(bytes: &[u8], limits: &Limits) -> Result<ExchangeImage, ImportError> {
     if bytes.len() as u64 > limits.max_input_bytes {
-        return Err(over("input size", limits.max_input_bytes));
+        return Err(over(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| malformed("the file is not UTF-8"))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| malformed(ew_interop_api::RefuseSay::NotUtf8))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let root = parse(text, limits)?;
     if root.name != "CAEXFile" {
-        return Err(unsupported(format!(
-            "the root element is `{}`, not `CAEXFile`: this is no AutomationML file",
-            root.name
-        )));
+        return Err(unsupported(ew_interop_api::RefuseSay::CaexRoot { root: root.name.to_string().into() }));
     }
     let version = root.attr("SchemaVersion").unwrap_or("");
     if !(version == "2.15" || version.starts_with("3.")) {
-        return Err(unsupported(format!(
-            "the file is CAEX `{version}`; CAEX 2.15 and 3.0 are read"
-        )));
+        return Err(unsupported(ew_interop_api::RefuseSay::CaexVersion { version: version.to_string().into() }));
     }
     let project = root
         .children
         .iter()
         .filter(|c| c.name == "InstanceHierarchy")
         .find_map(|h| find_role(h, "AutomationProject"))
-        .ok_or_else(|| {
-            unsupported("the file holds no AR APC project (an element with the role `AutomationProject`)")
-        })?;
+        .ok_or_else(|| unsupported(ew_interop_api::RefuseSay::CaexNoProject))?;
 
     let mut image = ExchangeImage {
         project: XProject {
@@ -488,10 +481,11 @@ impl El {
             return Ok(None);
         };
         text.parse().map(Some).map_err(|_| {
-            malformed(format!(
-                "the attribute `{name}` of `{}` is `{text}`, not a whole number",
-                self.attr("Name").unwrap_or("")
-            ))
+            malformed(ew_interop_api::RefuseSay::CaexAttributeNotNumber {
+                name: name.into(),
+                element: self.attr("Name").unwrap_or("").into(),
+                value: text.into(),
+            })
         })
     }
 }
@@ -504,11 +498,11 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
     let mut nodes: u64 = 0;
     let mut attributes: u64 = 0;
     loop {
-        let event = reader.read_event().map_err(|e| malformed(e.to_string()))?;
+        let event = reader.read_event().map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))?;
         match event {
             Event::Start(e) => {
                 if stack.len() as u64 > u64::from(limits.max_xml_depth) {
-                    return Err(over("XML depth", u64::from(limits.max_xml_depth)));
+                    return Err(over(ew_interop_api::LimitWhat::XmlDepth, u64::from(limits.max_xml_depth)));
                 }
                 stack.push(element(&e, limits, &mut nodes, &mut attributes)?);
             }
@@ -527,15 +521,15 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
                 }
             }
             Event::Text(t) => {
-                let t = t.xml10_content().map_err(|e| malformed(e.to_string()))?;
+                let t = t.xml10_content().map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))?;
                 push_text(&mut stack, &t, limits)?;
             }
             Event::CData(t) => {
-                let t = t.decode().map_err(|e| malformed(e.to_string()))?;
+                let t = t.decode().map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))?;
                 push_text(&mut stack, &t, limits)?;
             }
             Event::GeneralRef(r) => {
-                let c = match r.resolve_char_ref().map_err(|e| malformed(e.to_string()))? {
+                let c = match r.resolve_char_ref().map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))? {
                     Some(c) => c,
                     None => match &*r {
                         b"lt" => '<',
@@ -544,30 +538,29 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
                         b"apos" => '\'',
                         b"quot" => '"',
                         other => {
-                            return Err(malformed(format!(
-                                "an unknown entity `&{};`",
-                                String::from_utf8_lossy(other)
-                            )));
+                            return Err(malformed(ew_interop_api::RefuseSay::UnknownEntity {
+                                entity: String::from_utf8_lossy(other).into_owned().into(),
+                            }));
                         }
                     },
                 };
                 push_text(&mut stack, c.encode_utf8(&mut [0; 4]), limits)?;
             }
             Event::DocType(_) => {
-                return Err(malformed("the file declares a DOCTYPE, and DTDs are refused"));
+                return Err(malformed(ew_interop_api::RefuseSay::Doctype));
             }
             Event::Eof => break,
             _ => {}
         }
     }
     if stack.len() != 1 {
-        return Err(malformed("the file ends inside an element"));
+        return Err(malformed(ew_interop_api::RefuseSay::FileEndsInElement));
     }
     let mut holder = stack.pop().unwrap_or_default();
     match holder.children.len() {
         1 => Ok(holder.children.remove(0)),
-        0 => Err(malformed("the file holds no element")),
-        _ => Err(malformed("the file holds more than one root element")),
+        0 => Err(malformed(ew_interop_api::RefuseSay::FileNoElement)),
+        _ => Err(malformed(ew_interop_api::RefuseSay::FileManyRoots)),
     }
 }
 
@@ -579,30 +572,30 @@ fn element(
 ) -> Result<El, ImportError> {
     *nodes += 1;
     if *nodes > u64::from(limits.max_xml_nodes) {
-        return Err(over("XML node", u64::from(limits.max_xml_nodes)));
+        return Err(over(ew_interop_api::LimitWhat::XmlNodeCount, u64::from(limits.max_xml_nodes)));
     }
     let mut el = El {
         name: String::from_utf8_lossy(e.local_name().as_ref()).into_owned(),
         ..El::default()
     };
     for a in e.attributes() {
-        let a = a.map_err(|e| malformed(e.to_string()))?;
+        let a = a.map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))?;
         *attributes += 1;
         if el.attrs.len() as u64 >= u64::from(limits.max_xml_attributes_per_element) {
             return Err(over(
-                "attributes per XML element",
+                ew_interop_api::LimitWhat::XmlAttributesPerElement,
                 u64::from(limits.max_xml_attributes_per_element),
             ));
         }
         if *attributes > u64::from(limits.max_xml_attributes) {
-            return Err(over("XML attribute", u64::from(limits.max_xml_attributes)));
+            return Err(over(ew_interop_api::LimitWhat::XmlAttributeCount, u64::from(limits.max_xml_attributes)));
         }
         if a.value.len() > limits.max_attribute_bytes {
-            return Err(over("XML attribute value", limits.max_attribute_bytes as u64));
+            return Err(over(ew_interop_api::LimitWhat::XmlAttributeSize, limits.max_attribute_bytes as u64));
         }
         let value = a
             .normalized_value(XmlVersion::Implicit1_0)
-            .map_err(|e| malformed(e.to_string()))?;
+            .map_err(|e| malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }))?;
         // a namespace declaration and a prefixed attribute (`xsi:…`) say nothing about the content
         if a.key.prefix().is_some() || a.key.as_ref() == b"xmlns" {
             continue;
@@ -620,28 +613,20 @@ fn push_text(stack: &mut [El], text: &str, limits: &Limits) -> Result<(), Import
         return Ok(());
     };
     if (el.text.len() + text.len()) as u64 > u64::from(limits.max_text_bytes) {
-        return Err(over("XML text", u64::from(limits.max_text_bytes)));
+        return Err(over(ew_interop_api::LimitWhat::XmlTextNode, u64::from(limits.max_text_bytes)));
     }
     el.text.push_str(text);
     Ok(())
 }
 
-fn over(what: &str, limit: u64) -> ImportError {
-    ImportError::LimitExceeded {
-        what: what.to_owned(),
-        limit,
-    }
+fn over(what: ew_interop_api::LimitWhat, limit: u64) -> ImportError {
+    ImportError::limit(what, limit)
 }
 
-fn malformed(message: impl Into<String>) -> ImportError {
-    ImportError::Malformed {
-        message: message.into(),
-        line: None,
-    }
+fn malformed(say: ew_interop_api::RefuseSay) -> ImportError {
+    ImportError::malformed(say, None)
 }
 
-fn unsupported(message: impl Into<String>) -> ImportError {
-    ImportError::Unsupported {
-        message: message.into(),
-    }
+fn unsupported(say: ew_interop_api::RefuseSay) -> ImportError {
+    ImportError::unsupported(say)
 }

@@ -43,7 +43,7 @@ mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub use emit::{Converted, NO_UNIT, Probe, Space, Unit, convert, probe};
+pub use emit::{Converted, Probe, Space, Unit, convert, is_no_unit, probe};
 use ew_interop_api::ew_ids::{Id, v5};
 use ew_interop_api::ew_schema::{
     Folio, ImportLineage, LineageAnchor, LineageCopy, Page, PageItem, PageType, Record, Section, Sha256,
@@ -130,10 +130,7 @@ pub fn import_page(
 ) -> Result<ImportBatch, ImportError> {
     let limits = ctx.limits;
     if input.bytes().len() as u64 > limits.max_input_bytes {
-        return Err(ImportError::LimitExceeded {
-            what: "input size".to_owned(),
-            limit: limits.max_input_bytes,
-        });
+        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
     }
     let converted = convert(
         input.bytes(),

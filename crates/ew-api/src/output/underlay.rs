@@ -297,9 +297,7 @@ pub(crate) fn underlay_batch(
     use crate::import::{Limits, Refusal, front_door};
     use ew_ids::v5;
     let input = ImportInput::new(name, bytes).map_err(|e| {
-        DxfError::Refused(Refusal::Import(ImportError::Unsupported {
-            message: e.to_string(),
-        }))
+        DxfError::Refused(Refusal::Import(ImportError::unsupported(ew_interop_api::Say::from(e))))
     })?;
     let sha = input.sha256();
     let limits = Limits::default();
@@ -309,9 +307,8 @@ pub(crate) fn underlay_batch(
             front_door(name, &[shared.len() as u64], &limits, None, || {
                 ew_scene::underlay::pdf_page_size(Arc::clone(&shared), *n)
                     .map(|_| PdfProbe)
-                    .map_err(|e| ImportError::Malformed {
-                        message: e.to_string(),
-                        line: None,
+                    .map_err(|e| {
+                        ImportError::malformed(ew_interop_api::RefuseSay::ReaderText { reason: e.to_string().into() }, None)
                     })
             })?;
             (UnderlayFormat::Pdf, sheet_rect(q, page), None, None, Vec::new())

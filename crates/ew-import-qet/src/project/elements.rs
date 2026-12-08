@@ -632,7 +632,7 @@ impl Mx<'_, '_> {
         aspects: DeviceAspects,
     ) {
         let Some(def) = e.def() else {
-            self.drop_element(e, "builtin-fndef");
+            self.drop_element(e, ew_interop_api::DropReason::BuiltinFndef);
             return;
         };
         let folio = self.folio(e.diagram).to_owned();
@@ -1017,13 +1017,13 @@ impl Mx<'_, '_> {
     }
 
     /// Reports `e` as dropped and registers it so that its wires are reported as lost.
-    pub(crate) fn drop_element(&mut self, e: &Elem<'_>, why: &str) {
+    pub(crate) fn drop_element(&mut self, e: &Elem<'_>, why: ew_interop_api::DropReason) {
         self.at(
             e,
             Code::UNRESOLVED_REFERENCE,
             Severity::Error,
             QetSay::ElementDropped {
-                drop_reason: why.into(),
+                drop_reason: why,
             },
         );
         self.out.dropped += 1;
@@ -1404,7 +1404,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
     for (i, (e, c)) in elems.iter().zip(&classes).enumerate() {
         let Class::CableMark { head } = c else { continue };
         let (Some(&k), Some(def)) = (cable_of.get(head), e.def()) else {
-            mx.drop_element(e, "cable-or-fndef");
+            mx.drop_element(e, ew_interop_api::DropReason::CableOrFndef);
             continue;
         };
         let device = mx.out.cables[k].device;
@@ -1434,7 +1434,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
             mx.master_label.insert(e.ek.clone(), (*l).to_owned());
         }
         let (Some(device), Some(def)) = (device_of.get(master).copied(), e.def()) else {
-            mx.drop_element(e, "master-or-fndef");
+            mx.drop_element(e, ew_interop_api::DropReason::MasterOrFndef);
             continue;
         };
         // A contact the symbol map binds prints its device's tag where its tag text stands, when the master's tag prints
@@ -1523,7 +1523,7 @@ fn map_reports(
     }
     let Some(ip) = mx.inp.builtins.fndef(ew_schema::starter::FN_IP).map(|c| c.id) else {
         for (i, _) in reports {
-            mx.drop_element(&elems[i], "ip-fndef");
+            mx.drop_element(&elems[i], ew_interop_api::DropReason::IpFndef);
         }
         return;
     };

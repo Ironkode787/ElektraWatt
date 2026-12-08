@@ -99,7 +99,7 @@ fn rotation(node: Node<'_, '_>, ctx: &PrimCtx<'_>) -> Result<Angle2, ItemError> 
     a.0.checked_neg().map(Angle2).ok_or_else(|| {
         ItemError(QetSay::ItemValueBad {
             attribute: "rotation".into(),
-            why: "out-of-range".into(),
+            why: ew_interop_api::DecimalWhy::OutOfRange,
         })
     })
 }

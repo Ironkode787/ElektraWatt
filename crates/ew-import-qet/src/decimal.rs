@@ -49,11 +49,11 @@ pub enum DecimalError {
 
 impl DecimalError {
     /// The reason as the word a finding stores (`syntax`, `too-long`, `out-of-range`), which the program words.
-    pub fn word(self) -> &'static str {
+    pub fn word(self) -> ew_interop_api::DecimalWhy {
         match self {
-            DecimalError::Syntax => "syntax",
-            DecimalError::TooLong => "too-long",
-            DecimalError::OutOfRange => "out-of-range",
+            DecimalError::Syntax => ew_interop_api::DecimalWhy::Syntax,
+            DecimalError::TooLong => ew_interop_api::DecimalWhy::TooLong,
+            DecimalError::OutOfRange => ew_interop_api::DecimalWhy::OutOfRange,
         }
     }
 }

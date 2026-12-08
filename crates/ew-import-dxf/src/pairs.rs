@@ -117,11 +117,8 @@ pub(crate) struct Pairs<'a> {
     max_text: usize,
 }
 
-fn malformed(message: impl Into<String>, line: Option<u32>) -> ImportError {
-    ImportError::Malformed {
-        message: message.into(),
-        line,
-    }
+fn malformed(say: ew_interop_api::RefuseSay, line: Option<u32>) -> ImportError {
+    ImportError::malformed(say, line)
 }
 
 impl<'a> Pairs<'a> {
@@ -186,10 +183,7 @@ impl<'a> Pairs<'a> {
         let rest = &self.bytes[self.pos..];
         let end = rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len());
         if end > self.max_text {
-            return Err(ImportError::LimitExceeded {
-                what: "DXF line length".to_owned(),
-                limit: self.max_text as u64,
-            });
+            return Err(ImportError::limit(ew_interop_api::LimitWhat::DxfLineLength, self.max_text as u64));
         }
         let mut line = &rest[..end];
         if line.last() == Some(&b'\r') {
@@ -213,11 +207,11 @@ impl<'a> Pairs<'a> {
         let code = std::str::from_utf8(code_line)
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
-            .ok_or_else(|| malformed("a group code is not a number", at))?;
+            .ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfGroupCodeNotNumber, at))?;
         let Some(value) = self.line()? else {
-            return Err(malformed("the file ends after a group code", at));
+            return Err(malformed(ew_interop_api::RefuseSay::DxfEndsAfterGroupCode, at));
         };
-        let k = kind(code).ok_or_else(|| malformed(format!("unknown group code {code}"), at))?;
+        let k = kind(code).ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfUnknownGroupCode { code: code.to_string().into() }, at))?;
         let val = match k {
             Kind::Str | Kind::Bin => Val::Str(self.decode(value)),
             Kind::Num => Val::Num(
@@ -225,7 +219,7 @@ impl<'a> Pairs<'a> {
                     .ok()
                     .and_then(|s| s.trim().parse::<f64>().ok())
                     .ok_or_else(|| {
-                        malformed(format!("the value of group code {code} is not a number"), at)
+                        malformed(ew_interop_api::RefuseSay::DxfValueNotNumber { code: code.to_string().into() }, at)
                     })?,
             ),
             Kind::I16 | Kind::I32 | Kind::I64 | Kind::Bool => {
@@ -240,7 +234,7 @@ impl<'a> Pairs<'a> {
                             .map(|f| f as i64)
                     })
                     .ok_or_else(|| {
-                        malformed(format!("the value of group code {code} is not an integer"), at)
+                        malformed(ew_interop_api::RefuseSay::DxfValueNotInteger { code: code.to_string().into() }, at)
                     })?;
                 Val::Int(i)
             }
@@ -253,7 +247,7 @@ impl<'a> Pairs<'a> {
             .pos
             .checked_add(n)
             .filter(|&e| e <= self.bytes.len())
-            .ok_or_else(|| malformed("the binary file ends inside a value", None))?;
+            .ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfBinaryEndsInValue, None))?;
         let out = &self.bytes[self.pos..end];
         self.pos = end;
         Ok(out)
@@ -278,19 +272,16 @@ impl<'a> Pairs<'a> {
                 }
             }
         };
-        let k = kind(code).ok_or_else(|| malformed(format!("unknown group code {code}"), None))?;
+        let k = kind(code).ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfUnknownGroupCode { code: code.to_string().into() }, None))?;
         let val = match k {
             Kind::Str => {
                 let rest = &self.bytes[self.pos..];
                 let end = rest
                     .iter()
                     .position(|&c| c == 0)
-                    .ok_or_else(|| malformed("the binary file ends inside a string", None))?;
+                    .ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfBinaryEndsInString, None))?;
                 if end > self.max_text {
-                    return Err(ImportError::LimitExceeded {
-                        what: "DXF string length".to_owned(),
-                        limit: self.max_text as u64,
-                    });
+                    return Err(ImportError::limit(ew_interop_api::LimitWhat::DxfStringLength, self.max_text as u64));
                 }
                 let s = self.take(end)?;
                 self.take(1)?;

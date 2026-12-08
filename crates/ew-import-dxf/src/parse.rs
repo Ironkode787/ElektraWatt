@@ -36,10 +36,7 @@ const MAX_HANDLE: usize = 32;
 /// Refuses a budget of `used` bytes over [`MAX_BUDGET`].
 pub(crate) fn within_budget(used: usize) -> Result<(), ImportError> {
     if used > MAX_BUDGET {
-        return Err(ImportError::LimitExceeded {
-            what: "DXF memory budget".to_owned(),
-            limit: MAX_BUDGET as u64,
-        });
+        return Err(ImportError::limit(ew_interop_api::LimitWhat::DxfMemoryBudget, MAX_BUDGET as u64));
     }
     Ok(())
 }
@@ -363,10 +360,7 @@ pub(crate) fn parse(bytes: &[u8], limits: &Limits) -> Result<Drawing, ImportErro
         }
     }
     if sections == 0 {
-        return Err(ImportError::Malformed {
-            message: "the file has no DXF section".to_owned(),
-            line: None,
-        });
+        return Err(ImportError::malformed(ew_interop_api::RefuseSay::DxfNoSection, None));
     }
     d.layouts.sort_by(|a, b| (a.tab, &a.name).cmp(&(b.tab, &b.name)));
     Ok(d)

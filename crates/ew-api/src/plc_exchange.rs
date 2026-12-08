@@ -567,7 +567,7 @@ impl Session {
         let rows = guard(|| {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
-            let unreadable = |e: &dyn fmt::Display| PlcExchangeError::Unreadable(e.to_string());
+            let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Unreadable(crate::import::refusal_said_by_default(e));
             let sheet = match format {
                 SourceFormat::Xlsx => sheet_names(bytes, &limits)
                     .map_err(|e| unreadable(&e))?
@@ -604,7 +604,7 @@ fn read_exchange_file(
     bytes: &[u8],
     lang: Option<&str>,
 ) -> Result<(ExchangeImage, ExchangeFormat, Option<String>), PlcExchangeError> {
-    let unreadable = |e: &dyn fmt::Display| PlcExchangeError::Unreadable(e.to_string());
+    let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Unreadable(crate::import::refusal_said_by_default(e));
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
         let rows =

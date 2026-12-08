@@ -94,7 +94,7 @@ fn emit_spaces(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) {
         }
         let Some(location) = location else { continue };
         let Some(node) = cx.structure.get(location).copied() else {
-            cx.unresolved(row, TablesSay::unknown("structure-node", location));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::STRUCTURE_NODE, location));
             continue;
         };
         if let Some(first) = by_location.get(&node) {
@@ -140,11 +140,11 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             continue;
         };
         let Some(space_id) = keys.spaces.get(space).copied() else {
-            cx.unresolved(row, TablesSay::unknown("layout-space", space));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::LAYOUT_SPACE, space));
             continue;
         };
         let Some(device_id) = cx.devices.get(device).map(|d| d.id) else {
-            cx.unresolved(row, TablesSay::unknown("device", device));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::DEVICE, device));
             continue;
         };
         let plate_id = match plate_device {
@@ -152,7 +152,7 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             Some(p) => match cx.devices.get(p) {
                 Some(d) => Some(d.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in("device", p, "plate_device"));
+                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, p, "plate_device"));
                     continue;
                 }
             },
@@ -249,7 +249,7 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
             continue;
         };
         let Some(surface_id) = keys.surfaces.get(surface).copied() else {
-            cx.unresolved(row, TablesSay::unknown_in("enclosure", surface, "surface"));
+            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, surface, "surface"));
             continue;
         };
         let part = match part {
@@ -257,7 +257,7 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
             Some(p) => match cx.parts.get(p) {
                 Some(info) => Some(PartRef::new(info.id)),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("part", p));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PART, p));
                     continue;
                 }
             },
@@ -304,7 +304,7 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             continue;
         };
         let Some(info) = cx.devices.get(device) else {
-            cx.unresolved(row, TablesSay::unknown("device", device));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::DEVICE, device));
             continue;
         };
         let device_id = info.id;
@@ -323,13 +323,13 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             Some(p) => match cx.parts.get(p) {
                 Some(part) => Some(PartRef::new(part.id)),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("part", p));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PART, p));
                     continue;
                 }
             },
         };
         let Some((carrier_id, rail)) = keys.carriers.get(carrier).copied() else {
-            cx.unresolved(row, TablesSay::unknown("carrier", carrier));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::CARRIER, carrier));
             continue;
         };
         if !rail {

@@ -108,17 +108,14 @@ impl QetProjectImporter {
         let limits = ctx.limits;
         let size = input.bytes().len() as u64;
         if size > limits.max_input_bytes {
-            return Err(ImportError::LimitExceeded {
-                what: "input size".into(),
-                limit: limits.max_input_bytes,
-            });
+            return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
         }
         let bytes = input
             .bytes()
             .strip_prefix(b"\xEF\xBB\xBF")
             .unwrap_or(input.bytes());
-        let xml = std::str::from_utf8(bytes).map_err(|e| ImportError::Unsupported {
-            message: format!("not UTF-8 at byte {}", e.valid_up_to()),
+        let xml = std::str::from_utf8(bytes).map_err(|e| {
+            ImportError::unsupported(ew_interop_api::RefuseSay::NotUtf8At { byte: e.valid_up_to().into() })
         })?;
         let depth = crate::xml::prescan(xml, &limits)?;
         let ctx = &*ctx;
@@ -204,9 +201,7 @@ impl QetProjectImporter {
             let import = match xml.get(d.range.clone()) {
                 Some(text) => {
                     let src = ElementSource::new(input.name(), Some(&d.path)).map_err(|e| {
-                        ImportError::Unsupported {
-                            message: e.to_string(),
-                        }
+                        ImportError::unsupported(ew_interop_api::Say::from(e))
                     })?;
                     match read_on_stack(
                         text,
@@ -252,9 +247,11 @@ impl QetProjectImporter {
                 Some((el, b)) => {
                     let name = d.path.rsplit('/').next().unwrap_or(&d.path);
                     el.bind(&b, lineage.namespace, name)
-                        .map_err(|message| ImportError::Malformed {
-                            message: format!("{}, line {}: {message}", crate::MAP_FILE, b.line),
-                            line: None,
+                        .map_err(|message| {
+                            ImportError::malformed(
+                                ew_interop_api::RefuseSay::QetMapLine { line: b.line.into(), reason: message.into() },
+                                None,
+                            )
                         })?;
                     Some(b)
                 }

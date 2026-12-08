@@ -317,10 +317,7 @@ fn records_of(input: &ImportInput, sheet: Option<&str>) -> Result<Vec<Vec<String
         (None, ew_import_catalog::SourceFormat::Xlsx) => reader::sheet_names(bytes, &limits)?
             .into_iter()
             .next()
-            .ok_or_else(|| ImportError::Malformed {
-                message: "the workbook has no sheet".into(),
-                line: None,
-            })?,
+            .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::WorkbookNoSheet, None))?,
         (None, _) => String::new(),
     };
     reader::read_rows(bytes, format, &name, &limits)
@@ -330,12 +327,8 @@ fn records_of(input: &ImportInput, sheet: Option<&str>) -> Result<Vec<Vec<String
 fn report_table(input: &ImportInput, map: &ReportMap) -> Result<ew_import_eplan::ReportTable, ImportError> {
     let records = records_of(input, map.sheet.as_deref())?;
     let wanted: Vec<&str> = map.columns.values().map(String::as_str).collect();
-    ew_import_eplan::ReportTable::from_records(&records, map.header_row, &wanted).ok_or_else(|| {
-        ImportError::Malformed {
-            message: "no header row found in the table".into(),
-            line: None,
-        }
-    })
+    ew_import_eplan::ReportTable::from_records(&records, map.header_row, &wanted)
+        .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::NoHeaderRow, None))
 }
 
 /// The columns of a report spreadsheet as the column mapper shows them, and the 1-based row of the header among the
@@ -353,10 +346,7 @@ pub fn report_columns(input: &ImportInput) -> Result<(Vec<crate::catalog::TableC
         .iter()
         .take(20)
         .position(|r| filled(r) == best && best > 0)
-        .ok_or_else(|| ImportError::Malformed {
-            message: "no header row found in the table".into(),
-            line: None,
-        })?;
+        .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::NoHeaderRow, None))?;
     let columns = records[at]
         .iter()
         .enumerate()

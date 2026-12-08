@@ -570,7 +570,7 @@ fn more_than_65535_terminals_are_refused() {
     .unwrap_err();
     assert!(matches!(
         &err,
-        ImportError::LimitExceeded { what, limit: 65_535 } if what == "terminals per element definition"
+        ImportError::LimitExceeded { say } if say.to_string() == "refused-limit: limit_what=terminals-per-definition, limit=65535"
     ));
     let el = read_element(
         &definition_with_terminals(65_535),

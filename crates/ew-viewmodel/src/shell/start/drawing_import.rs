@@ -442,7 +442,7 @@ fn read_drawing(
             converted: None,
         }),
         Err(ew_api::dxf::DwgError::Cancelled) => Err(DrawingError::Cancelled),
-        Err(e) => Err(DrawingError::Refused(e.to_string())),
+        Err(e) => Err(DrawingError::Refused(e.said(strings::rule_language()))),
     }
 }
 

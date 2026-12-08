@@ -81,6 +81,21 @@ impl Unit {
         })
     }
 
+    /// The word of the program that names the unit in a finding.
+    pub fn word(self) -> ew_interop_api::LengthUnit {
+        use ew_interop_api::LengthUnit as W;
+        match self {
+            Unit::Micrometre => W::Micrometre,
+            Unit::Millimetre => W::Millimetre,
+            Unit::Centimetre => W::Centimetre,
+            Unit::Decimetre => W::Decimetre,
+            Unit::Metre => W::Metre,
+            Unit::Inch => W::Inch,
+            Unit::Foot => W::Foot,
+            Unit::Yard => W::Yard,
+        }
+    }
+
     /// The short name (`mm`, `cm`, `m`, `in`, `ft`, `um`, `dm`, `yd`), as `--units` takes it.
     pub fn name(self) -> &'static str {
         match self {
@@ -236,15 +251,17 @@ pub struct Converted {
     pub entries: Vec<ReportEntry>,
 }
 
-/// Why a drawing cannot be read without a choice of its user.
-pub const NO_UNIT: &str = "the drawing names no unit; choose one";
+/// Whether `e` is the refusal of a drawing that names no unit when none was chosen: its user is asked for one.
+pub fn is_no_unit(e: &ImportError) -> bool {
+    matches!(e, ImportError::Unsupported { say } if say.kind == "refused-dxf-no-unit")
+}
 
 /// The page items of `space` of `bytes` read in `unit` (the header's unit when `None`); `show` names hidden layers
 /// that are imported anyway; `file` names the source in the report.
 ///
 /// # Errors
 ///
-/// [`ImportError::Unsupported`] with [`NO_UNIT`] when neither the header nor `unit` names a unit, or for a layout the
+/// [`ImportError::Unsupported`] with the refusal [`is_no_unit`] tells when neither the header nor `unit` names a unit, or for a layout the
 /// drawing has not; else as [`parse`] and the expansion limits.
 pub fn convert(
     bytes: &[u8],
@@ -256,9 +273,8 @@ pub fn convert(
 ) -> Result<Converted, ImportError> {
     let d = parse(bytes, limits)?;
     let header = d.header_int("INSUNITS").and_then(Unit::from_insunits);
-    let unit = header.or(unit).ok_or_else(|| ImportError::Unsupported {
-        message: NO_UNIT.to_owned(),
-    })?;
+    let unit = header.or(unit).ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
+    ))?;
     let scale = unit.nm();
     let mut conv = Converter::new(&d, TOLERANCE_NM / scale, Some(show));
     let layout;
@@ -299,7 +315,7 @@ pub fn convert(
                 Code::imp(251),
                 Severity::Warning,
                 DxfSay::UnitChosen {
-                    unit: unit.name().into(),
+                    unit: unit.word(),
                 },
             )
             .at(loc(None)),
@@ -416,9 +432,8 @@ fn layout_entities(d: &Drawing, conv: &mut Converter<'_>, name: &str) -> Result<
         .layouts
         .iter()
         .find(|l| l.name.eq_ignore_ascii_case(name))
-        .ok_or_else(|| ImportError::Unsupported {
-            message: format!("the drawing has no layout named {name}"),
-        })?;
+        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoLayout { name: name.into() }
+        ))?;
     let record = layout.record.clone();
     let record_name = record
         .as_ref()

@@ -376,7 +376,7 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
             ItemError(QetSay::ItemAttributeBad {
                 name: name.into(),
                 value: v.into(),
-                why: e.word().into(),
+                why: e.word(),
             })
         })
     };
@@ -827,7 +827,7 @@ mod tests {
             QetSay::ItemAttributeBad {
                 name: "x2".into(),
                 value: "z".into(),
-                why: "syntax".into()
+                why: ew_interop_api::DecimalWhy::Syntax
             }
         );
     }

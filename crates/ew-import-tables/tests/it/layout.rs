@@ -280,7 +280,7 @@ fn a_location_has_one_layout_space() {
     assert!(
         unresolved
             .iter()
-            .any(|m| m == "tables-unknown: what=structure-node, value=+NOWHERE"),
+            .any(|m| m == "tables-unknown: what=structure_node, value=+NOWHERE"),
         "{unresolved:?}"
     );
     let spaces = b

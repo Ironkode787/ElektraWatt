@@ -112,12 +112,18 @@ fn load(name: &str, file: &str, text: &str, findings: &mut Findings) -> Result<O
         )),
         Err(e) => match table_refusal(&e) {
             Err((what, limit)) => Err(ImportError::LimitExceeded {
-                what: format!("{what} of {file}"),
-                limit,
+                say: ew_interop_api::RefuseSay::LimitOf {
+                    limit_what: what,
+                    file: file.into(),
+                    limit: limit.into(),
+                }
+                .into(),
             }),
-            Ok((_, line)) => Err(ImportError::Malformed {
-                message: format!("{file}: {e}"),
+            Ok((say, line)) => Err(ImportError::Said {
+                file: file.to_owned(),
+                row: None,
                 line,
+                say: say.into(),
             }),
         },
     }

@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Uuid;
 use ew_import_catalog::{Build, Member, RowRefusal, RowStatus};
+use ew_interop_api::CatalogSay;
 use ew_schema::{Kind, LibCopy, LibDocument, Manufacturer, Part};
 use serde_json::{Map, Value};
 
@@ -360,14 +361,14 @@ impl Session {
         let host: RefCell<Vec<HostRow>> = RefCell::new(Vec::new());
         let likes_unused: RefCell<Vec<String>> = RefCell::new(Vec::new());
         let refuse = |why: SetRefusal| {
-            let english = match &why {
-                SetRefusal::Field { column, message } => format!("column `{column}`: {}", message.key),
-                SetRefusal::Like(n) => format!("the part `{n}` the Like column names is not known"),
-                SetRefusal::NotHis { number, .. } => format!("`{number}` is not his to change"),
-                SetRefusal::Read(r) => crate::import::said_by_default(&r.say().into()),
+            let say = match &why {
+                SetRefusal::Field { column, .. } => CatalogSay::RejectFieldRefused { column: column.as_str().into() },
+                SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown { part: n.as_str().into() },
+                SetRefusal::NotHis { number, .. } => CatalogSay::RejectNotHis { number: number.as_str().into() },
+                SetRefusal::Read(r) => r.say(),
             };
             host.borrow_mut().push(HostRow::Refused(why));
-            english
+            say
         };
         let build = |texts: &BTreeMap<Member, String>, held: Option<&LibCopy<Part>>| {
             let text = |m: &str| texts.get(&Member::field(m)).map_or("", String::as_str);
@@ -385,7 +386,7 @@ impl Session {
                 if self.row_reads_as(texts, &other, in_project) {
                     host.borrow_mut()
                         .push(HostRow::Same(Box::new(other.item.clone())));
-                    return Err("the same as a part he can read".to_owned());
+                    return Err(CatalogSay::RejectSameAsReadable);
                 }
                 return Err(refuse(SetRefusal::NotHis {
                     number: other.item.part_number.as_str().to_owned(),
@@ -595,7 +596,7 @@ impl Session {
         }
         match json {
             Value::Object(o) => Ok(o),
-            _ => Err(SetRefusal::Read(RowRefusal::Host(String::new()))),
+            _ => Err(SetRefusal::Read(RowRefusal::Host(CatalogSay::RejectFieldRefused { column: String::new().into() }))),
         }
     }
 

@@ -208,7 +208,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(p) => match cx.pages.get(p) {
                 Some(info) => Some(*info),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("page", p));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PAGE, p));
                     continue;
                 }
             },
@@ -255,7 +255,7 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
             PendingKind::Core(key) => match cx.conductors.get(key) {
                 Some(id) => ConnectionKind::Core(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("conductor", key));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::CONDUCTOR, key));
                     continue;
                 }
             },
@@ -606,7 +606,7 @@ pub(crate) fn emit_junctions(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(page_info) = cx.pages.get(page).copied() else {
-            cx.unresolved(row, TablesSay::unknown("page", page));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PAGE, page));
             drop_junction(cx, &mut ix, row.key(), id);
             continue;
         };
@@ -818,7 +818,7 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(k) => match cx.connections.get(k) {
                 Some(c) => Some(c.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in("connection", k, "via"));
+                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::CONNECTION, k, "via"));
                     continue;
                 }
             },

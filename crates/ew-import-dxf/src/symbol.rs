@@ -104,9 +104,8 @@ pub fn symbols(
 ) -> Result<Vec<BlockSymbol>, ImportError> {
     let d = parse(bytes, limits)?;
     let header = d.header_int("INSUNITS").and_then(Unit::from_insunits);
-    let unit = header.or(unit).ok_or_else(|| ImportError::Unsupported {
-        message: crate::NO_UNIT.to_owned(),
-    })?;
+    let unit = header.or(unit).ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
+    ))?;
     let scale = unit.nm();
     let mut out = Vec::new();
     // What the blocks so far cost in the budget: the symbols stand together, so each block starts from it.
@@ -147,7 +146,7 @@ pub fn symbols(
                 Code::imp(251),
                 Severity::Warning,
                 DxfSay::UnitChosen {
-                    unit: unit.name().into(),
+                    unit: unit.word(),
                 },
             ));
         }
@@ -435,9 +434,8 @@ pub fn outline(bytes: &[u8], limits: &Limits, unit: Option<Unit>) -> Result<Vec<
         .header_int("INSUNITS")
         .and_then(Unit::from_insunits)
         .or(unit)
-        .ok_or_else(|| ImportError::Unsupported {
-            message: crate::NO_UNIT.to_owned(),
-        })?;
+        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
+        ))?;
     let scale = unit.nm();
     let mut conv = Converter::new(&d, TOLERANCE_NM / scale, None);
     conv.entities(d.entities.iter().filter(|e| !e.paper()), Affine::IDENTITY, "", 0)?;
@@ -470,10 +468,7 @@ pub fn outline(bytes: &[u8], limits: &Limits, unit: Option<Unit>) -> Result<Vec<
                 ))
             })
             .collect::<Option<_>>()
-            .ok_or_else(|| ImportError::Malformed {
-                message: "an outline coordinate is outside the range of a part".to_owned(),
-                line: None,
-            })?;
+            .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::DxfOutlineRange, None))?;
         if closed {
             if let Some(first) = line.first().copied() {
                 line.push(first);

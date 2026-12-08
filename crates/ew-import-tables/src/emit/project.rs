@@ -64,7 +64,7 @@ fn slot(cx: &Cx<'_>, r: &mut Rd<'_>, col: &str) -> Option<Slot> {
     match cx.structure.get(key) {
         Some(id) => Some(Slot::Node(*id)),
         None => {
-            r.fail(TablesSay::unknown_in("structure-node", key, col));
+            r.fail(TablesSay::unknown_in(ew_interop_api::Thing::STRUCTURE_NODE, key, col));
             None
         }
     }
@@ -138,7 +138,7 @@ pub(crate) fn emit_structure(cx: &mut Cx<'_>, table: Option<&Table>) {
             match index.get(p.as_str()) {
                 Some(j) => parents[i] = Some(*j),
                 None => {
-                    cx.unresolved(*row, TablesSay::unknown("parent", p));
+                    cx.unresolved(*row, TablesSay::unknown(ew_interop_api::Thing::Parent, p));
                     pre[i] = true;
                 }
             }
@@ -146,7 +146,7 @@ pub(crate) fn emit_structure(cx: &mut Cx<'_>, table: Option<&Table>) {
     }
     let fates = parent_fates(&parents, &pre);
     let rows: Vec<Row<'_>> = pending.iter().map(|(row, _, _)| *row).collect();
-    cx.report_fates(&rows, &fates, "structure");
+    cx.report_fates(&rows, &fates, ew_interop_api::TableRows::Structure);
     let ids: Vec<Id<StructureNode>> = pending.iter().map(|(_, _, n)| n.id).collect();
     for (i, (row, _, mut node)) in pending.into_iter().enumerate() {
         if fates[i] != Fate::Kept {
@@ -178,7 +178,7 @@ pub(crate) fn emit_external_refs(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(location) = cx.structure.get(&location).copied() else {
-            cx.unresolved(row, TablesSay::unknown("location", location));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::Location, location));
             continue;
         };
         let id = record_id::<ExternalRef>("external_refs", row.key());
@@ -272,13 +272,13 @@ pub(crate) fn emit_pages(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(s) => match cx.sections.get(&s) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("section", s));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::SECTION, s));
                     continue;
                 }
             },
         };
         let Some(form) = cx.form_id(&form) else {
-            cx.unresolved(row, TablesSay::unknown("form", form));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::FORM, form));
             continue;
         };
         let id = record_id::<Page>("pages", row.key());
@@ -367,7 +367,7 @@ pub(crate) fn emit_surface_views(cx: &mut Cx<'_>, table: Option<&Table>) {
             .iter()
             .any(|x| matches!(x, Record::MountingSurface(s) if s.id == id))
         {
-            cx.unresolved(row, TablesSay::unknown_in("enclosure", &surface, "view_surface"));
+            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, &surface, "view_surface"));
             continue;
         }
         cx.records.push(Record::PageItem(PageItem {
@@ -432,7 +432,7 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(form) = cx.form_id(&form) else {
-            cx.unresolved(row, TablesSay::unknown("form", form));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::FORM, form));
             continue;
         };
         let section = match section {
@@ -440,7 +440,7 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(s) => match cx.sections.get(&s) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("section", s));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::SECTION, s));
                     continue;
                 }
             },
@@ -454,13 +454,13 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(k) = missing {
-            cx.unresolved(row, TablesSay::unknown_in("device", &k, "include"));
+            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, &k, "include"));
             continue;
         }
         let embedded = match (embedded_page, rect) {
             (Some(p), Some(rect)) => {
                 let Some(page) = cx.pages.get(&p).map(|p| p.id) else {
-                    cx.unresolved(row, TablesSay::unknown("page", p));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PAGE, p));
                     continue;
                 };
                 match parse_rect(&rect) {
@@ -657,7 +657,7 @@ pub(crate) fn emit_project(
                         ..Default::default()
                     }),
                     None => {
-                        r.fail(TablesSay::unknown_in("external-reference", k, "supply_origin"));
+                        r.fail(TablesSay::unknown_in(ew_interop_api::Thing::EXTERNAL_REFERENCE, k, "supply_origin"));
                         None
                     }
                 },
@@ -821,7 +821,7 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
             Some(p) => match roles.get(p) {
                 Some(role) => Some(*role),
                 None => {
-                    r.fail(TablesSay::unknown_in("party", p, col));
+                    r.fail(TablesSay::unknown_in(ew_interop_api::Thing::Party, p, col));
                     None
                 }
             },
@@ -845,7 +845,7 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
                     description: MlText::default(),
                     extra: Default::default(),
                 }),
-                None => r.fail(TablesSay::unknown_in("page", page, "changed_pages")),
+                None => r.fail(TablesSay::unknown_in(ew_interop_api::Thing::PAGE, page, "changed_pages")),
             }
         }
         if let Err(e) = r.finish() {

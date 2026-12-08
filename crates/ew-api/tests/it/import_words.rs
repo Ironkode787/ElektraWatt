@@ -160,3 +160,97 @@ fn a_set_of_tables_says_which_rows_it_dropped_in_both_languages() {
         "rij overgeslagen: de keten van bovenliggende items loopt rond (apparaten)",
     );
 }
+
+/// A file an importer refuses as a whole is worded in English and in Dutch from its kind and arguments: a refusal of each
+/// importer and of the host is walked (`refusal_said`), a word of the program (a limit) and a source value (a name) apart.
+fn refused(e: &ew_api::import::ImportError, en: &str, nl: &str) {
+    assert_eq!(ew_api::import::refusal_said(e, "en-GB"), en);
+    assert_eq!(ew_api::import::refusal_said(e, "nl-NL"), nl);
+}
+
+#[test]
+fn the_files_each_importer_refuses_are_refused_in_both_languages() {
+    use ew_api::import::Refusal;
+    // QElectroTech: a file that is no project.
+    let Err(Refusal::Import(e)) = import_qet("x.qet", b"<html/>".to_vec(), &library()) else {
+        panic!("a refusal")
+    };
+    refused(
+        &e,
+        "unsupported input: the root element is <html>, not <project>",
+        "niet-ondersteunde invoer: het hoofdelement is <html>, niet <project>",
+    );
+    // The tables of the `ew` dialect: no project row.
+    let devices = ImportInput::new("devices.csv", b"key,letter,counter\n-1F1,F,1\n".to_vec()).unwrap();
+    let Err(ew_api::import::TablesError::Import(e)) = import_tables(&[devices], &library(), ImportMode::Lenient)
+    else {
+        panic!("a refusal")
+    };
+    refused(
+        &e,
+        "malformed input: project.csv with a project row is required",
+        "onjuiste invoer: project.csv met een projectrij is vereist",
+    );
+    // A DXF file: a group code that is no number.
+    let Err(ew_api::dxf::DxfError::Refused(Refusal::Import(e))) =
+        convert_dxf("plan.dxf", b"x\nSECTION\n", &DxfOptions::default())
+    else {
+        panic!("a refusal")
+    };
+    refused(
+        &e,
+        "malformed input at line 1: a group code is not a number",
+        "onjuiste invoer op regel 1: een groepscode is geen getal",
+    );
+    // An AutomationML file that is none.
+    let e = ew_caex::read_aml(b"<html/>", &ew_api::import::Limits::default()).unwrap_err();
+    refused(
+        &e,
+        "unsupported input: the root element is `html`, not `CAEXFile`: this is no AutomationML file",
+        "niet-ondersteunde invoer: het hoofdelement is `html`, niet `CAEXFile`: dit is geen AutomationML-bestand",
+    );
+    // A workbook that is none, and a limit, whose word is the program's.
+    let broken = ImportInput::new("list.xlsx", b"PK\x03\x04 not a workbook".to_vec()).unwrap();
+    let e = ew_api::catalog::table_columns(&broken, None, &ew_api::catalog::table_limits()).unwrap_err();
+    refused(
+        &e,
+        "malformed input: not a readable XLSX workbook: no ZIP central directory",
+        "onjuiste invoer: geen leesbare XLSX-werkmap: geen centrale ZIP-map",
+    );
+    refused(
+        &ew_api::import::ImportError::limit(ew_api::import::LimitWhat::XmlDepth, 256),
+        "input exceeds the XML depth limit of 256",
+        "de invoer overschrijdt de grens voor XML-diepte: 256",
+    );
+    // The host: a converter that did not finish, a row the set import refuses, a refused file name.
+    let timed_out = ew_api::dxf::DwgError::TimedOut;
+    assert_eq!(timed_out.said("en-GB"), "The ODA File Converter did not finish within 120 seconds and was stopped.");
+    assert_eq!(timed_out.said("nl-NL"), "De ODA File Converter was niet klaar binnen 120 seconden en is gestopt.");
+    let said = |say: ew_interop_api::CatalogSay, lang| ew_api::import::said(&say.into(), lang);
+    let not_his = || ew_interop_api::CatalogSay::RejectNotHis { number: "P-1".into() };
+    assert_eq!(said(not_his(), "en-GB"), "row rejected: `P-1` is not his to change");
+    assert_eq!(said(not_his(), "nl-NL"), "rij geweigerd: `P-1` is niet aan hem om te wijzigen");
+    let e = ew_api::import::ImportError::unsupported(ew_interop_api::Say::from(ew_interop_api::InputNameError::NotAFileName));
+    refused(
+        &e,
+        "unsupported input: not a file name (contains a path separator, ':' or NUL)",
+        "niet-ondersteunde invoer: geen bestandsnaam (bevat een padscheiding, ':' of NUL)",
+    );
+}
+
+/// An EPLAN report whose table lacks a column the map needs is refused in both languages, the column a value of the
+/// source.
+#[test]
+fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages() {
+    let map = eplan::report_presets().remove("terminals-en").expect("a shipped preset");
+    let input = ImportInput::new("terminals.csv", b"Other;Columns\n1;2\n".to_vec()).unwrap();
+    let Err(ew_api::import::Refusal::Import(e)) = eplan::report_batch(&input, &map, "terminals-en") else {
+        panic!("a refusal")
+    };
+    assert_eq!(e.say().kind, "refused-map-column-missing");
+    refused(
+        &e,
+        "malformed input: the map's column `Terminal` (designation) is not in the table",
+        "onjuiste invoer: de kolom `Terminal` (designation) van de koppeling staat niet in de tabel",
+    );
+}

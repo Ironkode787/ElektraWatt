@@ -198,7 +198,7 @@ fn a_part_inside_a_part_refuses_the_file() {
     let nested = br#"<partsmanagement><part P_ARTICLE_PARTNR="A" P_ARTICLE_MANUFACTURER="Acme">
         <part P_ARTICLE_PARTNR="B" P_ARTICLE_MANUFACTURER="Acme"/></part></partsmanagement>"#;
     let e = read("n.xml", nested).unwrap_err();
-    assert!(e.to_string().contains("a part inside a part"), "{e}");
+    assert_eq!(e.say().kind, "refused-eplan-nested-part", "{e}");
 }
 
 /// A free property given twice keeps its last value and says so.

@@ -151,12 +151,12 @@ fn an_unknown_key_or_a_zero_rate_drops_the_row() {
         (
             NETS.0,
             "-201U1#bus,DP,,profibus_dp,slave,tbd,,XX,DP\n",
-            "tables-unknown-in: what=logical-net, value=XX, column=logical_net",
+            "tables-unknown-in: what=logical_net, value=XX, column=logical_net",
         ),
         (
             NETS.0,
             "-201U1#bus,DP,,profibus_dp,slave,tbd,,DP,XX\n",
-            "tables-unknown-in: what=physical-net, value=XX, column=physical_net",
+            "tables-unknown-in: what=physical_net, value=XX, column=physical_net",
         ),
     ] {
         let b = run(lnets, NETS.1, ports);

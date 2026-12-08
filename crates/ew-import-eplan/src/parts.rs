@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use ew_interop_api::ew_ids::v5;
 use ew_interop_api::ew_schema::starter;
 use ew_interop_api::{
-    Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, ReportEntry, Severity, SourceLocation,
+    Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, RefuseSay, ReportEntry, Severity, SourceLocation,
 };
 use ew_mltext::{Ident, LangTag};
 use quick_xml::events::{BytesStart, Event};
@@ -157,18 +157,13 @@ impl Article {
     }
 }
 
+/// A reader's own text as a refusal.
 fn unreadable(why: impl std::fmt::Display) -> ImportError {
-    ImportError::Malformed {
-        message: why.to_string(),
-        line: None,
-    }
+    ImportError::malformed(RefuseSay::XmlReader { reason: why.to_string().into() }, None)
 }
 
-fn limit(what: &str, limit: u64) -> ImportError {
-    ImportError::LimitExceeded {
-        what: what.to_owned(),
-        limit,
-    }
+fn limit(what: ew_interop_api::LimitWhat, limit: u64) -> ImportError {
+    ImportError::limit(what, limit)
 }
 
 /// The attributes of `e` by name, bounded by the per-element and per-document limits.
@@ -180,19 +175,18 @@ fn attributes(
     let mut out = BTreeMap::new();
     for (n, a) in e.attributes().enumerate() {
         if n as u64 >= u64::from(limits.max_xml_attributes_per_element) {
-            return Err(limit(
-                "XML attributes per element",
+            return Err(limit(ew_interop_api::LimitWhat::XmlAttributesPerElement,
                 u64::from(limits.max_xml_attributes_per_element),
             ));
         }
         *total += 1;
         if *total > u64::from(limits.max_xml_attributes) {
-            return Err(limit("XML attributes", u64::from(limits.max_xml_attributes)));
+            return Err(limit(ew_interop_api::LimitWhat::XmlAttributeCount, u64::from(limits.max_xml_attributes)));
         }
         let a = a.map_err(unreadable)?;
         let value = a.normalized_value(XmlVersion::Implicit1_0).map_err(unreadable)?;
         if value.len() > limits.max_attribute_bytes {
-            return Err(limit("XML attribute value", limits.max_attribute_bytes as u64));
+            return Err(limit(ew_interop_api::LimitWhat::XmlAttributeSize, limits.max_attribute_bytes as u64));
         }
         let name = String::from_utf8_lossy(a.key.local_name().as_ref()).into_owned();
         out.insert(name, value.into_owned());
@@ -272,7 +266,7 @@ fn stream(
         let event = reader.read_event().map_err(unreadable)?;
         nodes += 1;
         if nodes > u64::from(limits.max_xml_nodes) {
-            return Err(limit("XML nodes", u64::from(limits.max_xml_nodes)));
+            return Err(limit(ew_interop_api::LimitWhat::XmlNodeCount, u64::from(limits.max_xml_nodes)));
         }
         let pos = usize::try_from(reader.buffer_position())
             .unwrap_or(xml.len())
@@ -285,7 +279,7 @@ fn stream(
             Event::Start(e) => {
                 depth += 1;
                 if depth > limits.max_xml_depth {
-                    return Err(limit("XML depth", u64::from(limits.max_xml_depth)));
+                    return Err(limit(ew_interop_api::LimitWhat::XmlDepth, u64::from(limits.max_xml_depth)));
                 }
                 (e, false)
             }
@@ -312,17 +306,17 @@ fn stream(
             }
             Event::Text(t) => {
                 if t.len() as u64 > u64::from(limits.max_text_bytes) {
-                    return Err(limit("XML text", u64::from(limits.max_text_bytes)));
+                    return Err(limit(ew_interop_api::LimitWhat::XmlTextNode, u64::from(limits.max_text_bytes)));
                 }
                 continue;
             }
             Event::CData(t) => {
                 if t.len() as u64 > u64::from(limits.max_text_bytes) {
-                    return Err(limit("XML text", u64::from(limits.max_text_bytes)));
+                    return Err(limit(ew_interop_api::LimitWhat::XmlTextNode, u64::from(limits.max_text_bytes)));
                 }
                 continue;
             }
-            Event::DocType(_) => return Err(unreadable("the file declares a DOCTYPE, and DTDs are refused")),
+            Event::DocType(_) => return Err(ImportError::malformed(RefuseSay::Doctype, None)),
             Event::Eof => return Ok(()),
             _ => continue,
         };
@@ -336,14 +330,14 @@ fn stream(
             }
             b"part" => {
                 if open.is_some() {
-                    return Err(unreadable(format!(
-                        "line {}: a part inside a part: a part file does not nest its parts",
-                        here.max(1)
-                    )));
+                    return Err(ImportError::malformed(
+                        RefuseSay::EplanNestedPart { line: here.max(1).into() },
+                        None,
+                    ));
                 }
                 parts += 1;
                 if parts > limits.max_table_rows {
-                    return Err(limit("parts", u64::from(limits.max_table_rows)));
+                    return Err(limit(ew_interop_api::LimitWhat::Parts, u64::from(limits.max_table_rows)));
                 }
                 let article = Article {
                     line: here.max(1),
@@ -651,7 +645,7 @@ fn draft(
     let mut body = Map::new();
     let at = Some(article.line);
     let pn = article.attr("P_ARTICLE_PARTNR");
-    let valid = |what: &str, v: &str, notes: &mut Notes| -> Option<Value> {
+    let valid = |what: ew_interop_api::PartIdent, v: &str, notes: &mut Notes| -> Option<Value> {
         if v.is_empty() {
             return None;
         }
@@ -660,7 +654,7 @@ fn draft(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 EplanSay::PartIdentNotValid {
-                    ident: what.into(),
+                    ident: what,
                     value: v.into(),
                     part: pn.into(),
                 },
@@ -671,10 +665,10 @@ fn draft(
         }
         Some(json!(v))
     };
-    if let Some(v) = valid("type-number", article.attr("P_ARTICLE_TYPENR"), notes) {
+    if let Some(v) = valid(ew_interop_api::PartIdent::TypeNumber, article.attr("P_ARTICLE_TYPENR"), notes) {
         body.insert("type_designation".into(), v);
     }
-    if let Some(v) = valid("order-number", article.attr("P_ARTICLE_ORDERNR"), notes) {
+    if let Some(v) = valid(ew_interop_api::PartIdent::OrderNumber, article.attr("P_ARTICLE_ORDERNR"), notes) {
         body.insert("order_number".into(), v);
     }
     // The description: the first and the second line of the article, per language.
@@ -711,9 +705,9 @@ fn draft(
     // The size, in the file's unit.
     let mut mech = Map::new();
     for (attr, member_name) in [
-        ("P_ARTICLE_WIDTH", "width"),
-        ("P_ARTICLE_HEIGHT", "height"),
-        ("P_ARTICLE_DEPTH", "depth"),
+        ("P_ARTICLE_WIDTH", ew_interop_api::Dimension::Width),
+        ("P_ARTICLE_HEIGHT", ew_interop_api::Dimension::Height),
+        ("P_ARTICLE_DEPTH", ew_interop_api::Dimension::Depth),
     ] {
         let v = article.attr(attr);
         if v.is_empty() {
@@ -721,13 +715,13 @@ fn draft(
         }
         match to_nm(v, unit.per_unit) {
             Some(nm) => {
-                mech.insert(member_name.into(), json!(nm));
+                mech.insert(ew_interop_api::Word::stored(member_name).into(), json!(nm));
             }
             None => notes.push(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 EplanSay::PartLengthBad {
-                    dimension: member_name.into(),
+                    dimension: member_name,
                     value: v.into(),
                     part: pn.into(),
                 },
@@ -886,13 +880,11 @@ fn hex(sha: [u8; 32]) -> String {
 /// The error of an archive or a text of the old readers, as the contract's.
 fn refusal(key: &str) -> ImportError {
     match key {
-        "eplan-input-limit" => limit("archive size", crate::MAX_TOTAL),
-        "eplan-archive-method" => ImportError::Unsupported {
-            message: "the archive uses encryption or a compression method this reader does not read".into(),
-        },
-        "eplan-archive-path" => unreadable("the archive names a member by a path it must not use, or twice"),
-        "eplan-binary-unsupported" => unreadable("a part file is not XML text"),
-        _ => unreadable("the archive is damaged"),
+        "eplan-input-limit" => limit(ew_interop_api::LimitWhat::ArchiveSize, crate::MAX_TOTAL),
+        "eplan-archive-method" => ImportError::unsupported(RefuseSay::EplanArchiveMethod),
+        "eplan-archive-path" => ImportError::malformed(RefuseSay::EplanArchivePath, None),
+        "eplan-binary-unsupported" => ImportError::malformed(RefuseSay::EplanBinaryPart, None),
+        _ => ImportError::malformed(RefuseSay::EplanArchiveDamaged, None),
     }
 }
 
@@ -917,7 +909,7 @@ pub fn is_edz(bytes: &[u8]) -> bool {
 pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Result<PartsRead, ImportError> {
     let bytes = input.bytes();
     if bytes.len() as u64 > limits.max_input_bytes {
-        return Err(limit("input size", limits.max_input_bytes));
+        return Err(limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
     }
     let mut notes = Notes {
         file: input.name().to_owned(),
@@ -959,7 +951,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             );
         }
         if files.is_empty() {
-            return Err(unreadable("the EDZ holds no *.part.xml part data"));
+            return Err(ImportError::malformed(RefuseSay::EplanNoPartData, None));
         }
         let mut members = Vec::new();
         for (name, data) in files {
@@ -993,11 +985,8 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             match item {
                 Item::Management(u) => {
                     management = true;
-                    unit.per_unit = unit_nm(&u).ok_or_else(|| ImportError::Unsupported {
-                        message: format!(
-                            "the length unit `{}` is not known (mm, cm, dm, m, um, in, ft)",
-                            u.trim()
-                        ),
+                    unit.per_unit = unit_nm(&u).ok_or_else(|| {
+                        ImportError::unsupported(RefuseSay::EplanUnknownUnit { unit: u.trim().into() })
                     })?;
                     if unit.per_unit != 1_000_000 {
                         notes.push(
@@ -1023,10 +1012,13 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             Ok(())
         })?;
         if drafts.len() == before {
-            return Err(unreadable(match member {
-                Some(m) => format!("{m} holds no part"),
-                None => "the file holds no part".to_owned(),
-            }));
+            return Err(ImportError::malformed(
+                match member {
+                    Some(m) => RefuseSay::EplanMemberNoPart { member: m.into() },
+                    None => RefuseSay::EplanFileNoPart,
+                },
+                None,
+            ));
         }
     }
     let format = if format == "parts-xml" && !management {

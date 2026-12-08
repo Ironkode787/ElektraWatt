@@ -73,15 +73,10 @@ impl TablesImporter {
         if let Some(l) = ctx.lineage
             && l.namespace != ns
         {
-            return Err(ImportError::Unsupported {
-                message: "the CSV bootstrap imports into the fixed lineage Fixed(\"golden\") only".into(),
-            });
+            return Err(ImportError::unsupported(ew_interop_api::RefuseSay::TablesLineageOnly));
         }
         if inputs.len() as u64 > u64::from(ctx.limits.max_input_files) {
-            return Err(ImportError::LimitExceeded {
-                what: "table files".into(),
-                limit: u64::from(ctx.limits.max_input_files),
-            });
+            return Err(ImportError::limit(ew_interop_api::LimitWhat::TableFiles, u64::from(ctx.limits.max_input_files)));
         }
         let max_total = ctx.limits.max_input_bytes;
         let mut total: u64 = 0;
@@ -89,17 +84,14 @@ impl TablesImporter {
         for input in inputs {
             total = total.saturating_add(input.bytes().len() as u64);
             if by_name.insert(input.name(), input).is_some() {
-                return Err(ImportError::Malformed {
-                    message: format!("table file {} given twice", input.name()),
-                    line: None,
-                });
+                return Err(ImportError::malformed(
+                    ew_interop_api::RefuseSay::TablesFileTwice { file: input.name().into() },
+                    None,
+                ));
             }
         }
         if total > max_total {
-            return Err(ImportError::LimitExceeded {
-                what: "input size".into(),
-                limit: max_total,
-            });
+            return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, max_total));
         }
         let limits = TableLimits {
             max_file_bytes: self.limits.max_file_bytes.min(max_total),
@@ -144,8 +136,12 @@ impl TablesImporter {
                 Err(e) => match table_refusal(&e) {
                     Err((what, limit)) => {
                         return Err(ImportError::LimitExceeded {
-                            what: format!("{what} of {name}"),
-                            limit,
+                            say: ew_interop_api::RefuseSay::LimitOf {
+                                limit_what: what,
+                                file: (*name).into(),
+                                limit: limit.into(),
+                            }
+                            .into(),
                         });
                     }
                     Ok((say, line)) => {
@@ -161,20 +157,18 @@ impl TablesImporter {
             .and_then(|t| t.rows().next())
             .map(|r| r.key().to_owned())
             .filter(|k| !k.is_empty())
-            .ok_or_else(|| ImportError::Malformed {
-                message: "project.csv with a project row is required".into(),
-                line: None,
-            })?;
+            .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::TablesNoProject, None))?;
         let project_id = ids::project_id(&project_key);
         let nil = ew_ids::Id::from_uuid(ew_ids::Uuid::nil());
         if ctx.project != nil && ctx.project != project_id {
-            return Err(ImportError::Malformed {
-                message: format!(
-                    "EW-IMP-002: the import context targets project {} but project.csv key `{project_key}` gives project {project_id}; the bootstrap creates its own project",
-                    ctx.project
-                ),
-                line: Some(2),
-            });
+            return Err(ImportError::malformed(
+                ew_interop_api::RefuseSay::TablesProjectMismatch {
+                    context: ctx.project.to_string().into(),
+                    key: project_key.as_str().into(),
+                    project: project_id.to_string().into(),
+                },
+                Some(2),
+            ));
         }
         let mut cx = Cx::new(&self.library, project_id);
         cx.findings = findings;
@@ -225,10 +219,7 @@ impl TablesImporter {
         let profiles = emit::profiles::emit(&mut cx, t("profiles"), t("colour_profile"), t("size_profile"));
         let project = emit::project::emit_project(&mut cx, t("project"), t("parties"), profiles);
         if project.is_none() {
-            return Err(ImportError::Malformed {
-                message: "the project row of project.csv is unusable (see the report)".into(),
-                line: None,
-            });
+            return Err(ImportError::malformed(ew_interop_api::RefuseSay::TablesProjectUnusable, None));
         }
         // The manifest digest: file names and SHA-256 of every input, in name order.
         let mut manifest = String::new();
@@ -301,14 +292,14 @@ impl TablesImporter {
 
 /// What a table that is not one of the dialect says: the finding and its line, or, for a limit the table exceeds, the
 /// limit's name and value (the whole import is refused).
-pub(crate) fn table_refusal(e: &CsvError) -> Result<(TablesSay, Option<u32>), (&'static str, u64)> {
+pub(crate) fn table_refusal(e: &CsvError) -> Result<(TablesSay, Option<u32>), (ew_interop_api::LimitWhat, u64)> {
     let said = |say: TablesSay, line: u32| Ok((say, Some(line)));
     match *e {
-        CsvError::TooLarge { limit } => Err(("file size", limit)),
-        CsvError::TooManyRows { limit } => Err(("row count", limit as u64)),
-        CsvError::TooManyCells { limit } => Err(("cell count", limit as u64)),
-        CsvError::TooManyColumns { limit, .. } => Err(("column count", limit as u64)),
-        CsvError::CellTooLong { limit, .. } => Err(("cell size", limit as u64)),
+        CsvError::TooLarge { limit } => Err((ew_interop_api::LimitWhat::FileSize, limit)),
+        CsvError::TooManyRows { limit } => Err((ew_interop_api::LimitWhat::RowCount, limit as u64)),
+        CsvError::TooManyCells { limit } => Err((ew_interop_api::LimitWhat::CellCount, limit as u64)),
+        CsvError::TooManyColumns { limit, .. } => Err((ew_interop_api::LimitWhat::ColumnCount, limit as u64)),
+        CsvError::CellTooLong { limit, .. } => Err((ew_interop_api::LimitWhat::CellSize, limit as u64)),
         CsvError::Bom => Ok((TablesSay::CsvBom, None)),
         CsvError::Empty => Ok((TablesSay::CsvEmpty, None)),
         CsvError::EmptyColumnName { column } => Ok((

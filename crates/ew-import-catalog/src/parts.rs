@@ -154,8 +154,8 @@ pub enum RowRefusal {
     },
     /// The held version of the part cannot be bumped.
     NoNextVersion(String),
-    /// The host refused the row's part (its own words are its own; here, in English).
-    Host(String),
+    /// The host refused the row's part, saying why as a message kind.
+    Host(CatalogSay),
 }
 
 impl RowRefusal {
@@ -169,9 +169,7 @@ impl RowRefusal {
                 error: error.into(),
             },
             RowRefusal::Value(say) => say.clone(),
-            RowRefusal::Host(reason) => CatalogSay::RejectHost {
-                reason: reason.into(),
-            },
+            RowRefusal::Host(say) => say.clone(),
             RowRefusal::Ambiguous { maker, keys } => CatalogSay::RejectMakerAmbiguous {
                 maker: maker.into(),
                 keys: keys.join(", ").into(),
@@ -656,11 +654,11 @@ fn bind(
 ) -> Result<Vec<(Member, usize)>, ImportError> {
     // Without a host only the plain members are read: any other is refused before a row is.
     if !host && let Some((member, _)) = map.columns().find(|(m, _)| !m.plain()) {
-        return Err(ImportError::Malformed {
-            message: format!(
-                "{file}: the map's member `{member}` is read only where the part's fields are known (the window's Parts)"
-            ),
+        return Err(ImportError::Said {
+            file: file.to_owned(),
+            row: None,
             line: None,
+            say: ew_interop_api::RefuseSay::MapMemberNeedsFields { member: member.to_string().into() }.into(),
         });
     }
     let mut by_header: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -678,15 +676,23 @@ fn bind(
                 used[*i] = true;
             }
             Some(_) => {
-                return Err(ImportError::Malformed {
-                    message: format!("{file}: the column `{header}` appears more than once"),
+                return Err(ImportError::Said {
+                    file: file.to_owned(),
+                    row: None,
                     line: None,
+                    say: ew_interop_api::RefuseSay::ColumnTwice { header: header.into() }.into(),
                 });
             }
             None if member.required() => {
-                return Err(ImportError::Malformed {
-                    message: format!("{file}: the map's column `{header}` ({member}) is not in the table"),
+                return Err(ImportError::Said {
+                    file: file.to_owned(),
+                    row: None,
                     line: None,
+                    say: ew_interop_api::RefuseSay::MapColumnMissing {
+                        header: header.into(),
+                        member: member.to_string().into(),
+                    }
+                    .into(),
                 });
             }
             None => report.push(
@@ -878,10 +884,10 @@ pub fn parse_parts(
 
 /// What builds a row's part where the host knows a part's fields (the window's Parts): from the row's texts by member
 /// and the part the target holds of the row's maker and number (the row's columns lay over it), the part's JSON form,
-/// or why not, in English (the host keeps its own words). It reads every member, [`Member::Like`] and the fields
+/// or why not, as a message kind. It reads every member, [`Member::Like`] and the fields
 /// beyond [`Member::PLAIN`] too.
 pub type Build<'a> =
-    dyn Fn(&BTreeMap<Member, String>, Option<&LibCopy<Part>>) -> Result<Map<String, Value>, String> + 'a;
+    dyn Fn(&BTreeMap<Member, String>, Option<&LibCopy<Part>>) -> Result<Map<String, Value>, CatalogSay> + 'a;
 
 /// [`parse_parts`] with the host's `build`: each row's part is built by it from the row's texts over the held part,
 /// instead of from the plain members alone; the maker, the number, the item ID and what the row is to the target (new,
@@ -901,10 +907,7 @@ pub fn parse_parts_built(
     let bytes = input.bytes();
     let size = bytes.len() as u64;
     if size > target.limits.max_input_bytes {
-        return Err(ImportError::LimitExceeded {
-            what: "input size".into(),
-            limit: target.limits.max_input_bytes,
-        });
+        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, target.limits.max_input_bytes));
     }
     let format = SourceFormat::detect(bytes);
     let sheet = match format {

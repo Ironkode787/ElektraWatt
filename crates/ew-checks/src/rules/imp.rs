@@ -186,12 +186,43 @@ pub fn stored_text(
 fn arg_of(name: &str, arg: &Arg) -> ew_l10n::TextArg {
     match arg {
         Arg::Number(n) => ew_l10n::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)),
+        // A record kind the importer names is worded as the program names it everywhere.
+        Arg::Text(t) if name == <ew_interop_api::Thing as ew_interop_api::Word>::ARG && Kind::from_name(t).is_some() => {
+            let kind = Kind::from_name(t).unwrap_or(Kind::Project);
+            ew_l10n::TextArg::Text(ew_derive::text::record_name(kind))
+        }
         Arg::Text(t) => {
             let word = format!("import-word-{name}-{t}");
             match crate::KEYS.iter().copied().find(|k| *k == word) {
                 Some(key) => ew_l10n::TextArg::Text(keyed(key)),
                 None => t.as_str().into(),
             }
+        }
+    }
+}
+
+/// The words of a refusal of a whole file in the reader's language: what is wrong ([`import_text`]) in the words of
+/// its category (malformed, unsupported, a limit) or with its pointer (a strict import's first finding).
+pub fn refusal_text(e: &ew_interop_api::ImportError) -> Text {
+    use ew_interop_api::ImportError as E;
+    let why = ew_l10n::TextArg::Text(import_text(e.say()));
+    match e {
+        E::LimitExceeded { say } => import_text(say),
+        E::Malformed { line: Some(n), .. } => {
+            keyed(key!("import-refusal-malformed-at")).with("line", ew_l10n::TextArg::Number(i64::from(*n))).with("why", why)
+        }
+        E::Malformed { .. } => keyed(key!("import-refusal-malformed")).with("why", why),
+        E::Unsupported { .. } => keyed(key!("import-refusal-unsupported")).with("why", why),
+        E::Said { file, row, line, .. } => {
+            let row = match row {
+                Some(r) => ew_l10n::TextArg::Text(keyed(key!("import-refusal-said-row")).with("row", r.as_str())),
+                None => "".into(),
+            };
+            let line = match line {
+                Some(n) => ew_l10n::TextArg::Text(keyed(key!("import-refusal-said-line")).with("line", ew_l10n::TextArg::Number(i64::from(*n)))),
+                None => "".into(),
+            };
+            keyed(key!("import-refusal-said")).with("file", file.as_str()).with("row", row).with("line", line).with("why", why)
         }
     }
 }
@@ -383,10 +414,92 @@ mod tests {
                 );
             } else if let Some(kind) = key.strip_prefix("import-")
                 && kind != "unknown"
+                && !kind.starts_with("refusal-")
             {
                 assert!(kinds.contains(kind), "`{key}` names no message kind");
             }
         }
+    }
+
+    /// Every word of the program an importer can hand over as an argument (a value of a type of `ew-interop-api` that
+    /// names it: a limit, a unit, a reason) has its text in both languages, and its argument is declared by a kind; the
+    /// words are walked from their types, so a word added without its text fails here. The names of record kinds are
+    /// the program's own (`ew_derive::text::record_name`), kept nowhere twice.
+    #[test]
+    fn every_word_an_importer_hands_over_has_words_in_both_languages() {
+        let names: std::collections::BTreeSet<&str> = Say::kinds()
+            .flat_map(|(_, names)| names.iter().copied())
+            .collect();
+        let words = ew_interop_api::words();
+        assert!(!words.is_empty());
+        for (arg, word) in words {
+            assert!(names.contains(arg), "no kind declares the argument `{arg}` of the word `{word}`");
+            for lang in crate::messages::LANGUAGES {
+                let language = crate::messages::bundle(lang).expect("a shipped language");
+                let key = format!("import-word-{arg}-{word}");
+                assert!(language.has_message(&key), "{lang}: no text `{key}`");
+            }
+        }
+        for key in [
+            "import-refusal-malformed-at",
+            "import-refusal-malformed",
+            "import-refusal-unsupported",
+            "import-refusal-said",
+            "import-refusal-said-row",
+            "import-refusal-said-line",
+        ] {
+            for lang in crate::messages::LANGUAGES {
+                let language = crate::messages::bundle(lang).expect("a shipped language");
+                assert!(language.has_message(key), "{lang}: no text `{key}`");
+            }
+        }
+    }
+
+    /// A refusal of a whole file is worded in the reader's language as a finding is: a limit by its word, a malformed
+    /// input at its line, a strict import's first finding with its pointer.
+    #[test]
+    fn a_refusal_is_worded_in_both_languages() {
+        use ew_interop_api::{ImportError, LimitWhat, RefuseSay, TablesSay, Thing};
+        let words = |e: &ImportError| {
+            (
+                crate::messages::text(&refusal_text(e), "en-GB"),
+                crate::messages::text(&refusal_text(e), "nl-NL"),
+            )
+        };
+        assert_eq!(
+            words(&ImportError::limit(LimitWhat::RowCount, 5)),
+            (
+                "input exceeds the row count limit of 5".to_owned(),
+                "de invoer overschrijdt de grens voor aantal rijen: 5".to_owned()
+            )
+        );
+        assert_eq!(
+            words(&ImportError::malformed(RefuseSay::NoHeaderRow, Some(3))),
+            (
+                "malformed input at line 3: no header row found in the table".to_owned(),
+                "onjuiste invoer op regel 3: geen kopregel gevonden in de tabel".to_owned()
+            )
+        );
+        assert_eq!(
+            words(&ImportError::unsupported(RefuseSay::DxfNoUnit)),
+            (
+                "unsupported input: the drawing names no unit; choose one".to_owned(),
+                "niet-ondersteunde invoer: de tekening noemt geen eenheid; kies er een".to_owned()
+            )
+        );
+        let said = ImportError::Said {
+            file: "parts.csv".to_owned(),
+            row: Some("B".to_owned()),
+            line: Some(3),
+            say: TablesSay::unknown(Thing::PART, "P1").into(),
+        };
+        assert_eq!(
+            words(&said),
+            (
+                "parts.csv, row `B`, line 3: row dropped: unknown part `P1`".to_owned(),
+                "parts.csv, rij `B`, regel 3: rij overgeslagen: onbekend artikel `P1`".to_owned()
+            )
+        );
     }
 
     /// A stored entry is worded by its kind and arguments; one an older build stored by its sentence as written; a

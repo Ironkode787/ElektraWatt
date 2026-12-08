@@ -20,7 +20,7 @@ use crate::{Session, SessionOptions};
 
 pub use ew_import_qet::migration;
 pub use ew_interop_api::{
-    Code, ImportBatch, ImportError, ImportReport, ReportEntry, Say, Severity, SourceLocation,
+    Code, ImportBatch, ImportError, ImportReport, LimitWhat, ReportEntry, Say, Severity, SourceLocation,
 };
 
 /// What a finding of an import says, in the words of `lang` (`en-GB` or `nl-NL`): the program's text for its kind with
@@ -35,19 +35,15 @@ pub fn said_by_default(say: &Say) -> String {
     said(say, ew_checks::messages::DEFAULT_LANGUAGE)
 }
 
-/// A refusal of a whole file in words: the first finding a strict import made with its pointer (the file, the row's key,
-/// the line), worded in the default language, or the importer's own sentence.
-fn refusal_words(e: &ImportError) -> String {
-    match e {
-        ImportError::Said { file, row, line, say } => {
-            let row = row
-                .as_ref()
-                .map_or_else(String::new, |key| format!(", row `{key}`"));
-            let line = line.map_or_else(String::new, |n| format!(", line {n}"));
-            format!("{file}{row}{line}: {}", said_by_default(say))
-        }
-        other => other.to_string(),
-    }
+/// A refusal of a whole file in the words of `lang`: what is wrong in the words of its category, with the pointer of a
+/// strict import's first finding (the file, the row's key, the line). The window words it in its language.
+pub fn refusal_said(e: &ImportError, lang: &str) -> String {
+    ew_checks::messages::text(&ew_checks::rules::imp::refusal_text(e), lang)
+}
+
+/// A refusal of a whole file in the command line's words (the default language).
+pub fn refusal_said_by_default(e: &ImportError) -> String {
+    refusal_said(e, ew_checks::messages::DEFAULT_LANGUAGE)
 }
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -108,7 +104,7 @@ impl From<ImportError> for Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Refusal::Import(e) => f.write_str(&refusal_words(e)),
+            Refusal::Import(e) => f.write_str(&refusal_said_by_default(e)),
             Refusal::Panicked { file } => write!(
                 f,
                 "The importer stopped on an internal error while reading {file}; nothing was imported."
@@ -163,20 +159,15 @@ pub fn front_door<T: FrontDoorOutput>(
     lineage: Option<&LineageInfo>,
     run: impl FnOnce() -> Result<T, ImportError>,
 ) -> Result<T, Refusal> {
-    let limit = |what: &str, limit: u64| {
-        Refusal::Import(ImportError::LimitExceeded {
-            what: what.to_owned(),
-            limit,
-        })
-    };
+    let limit = |what: ew_interop_api::LimitWhat, limit: u64| Refusal::Import(ImportError::limit(what, limit));
     if sizes.len() as u64 > u64::from(limits.max_input_files) {
-        return Err(limit("input file count", u64::from(limits.max_input_files)));
+        return Err(limit(ew_interop_api::LimitWhat::InputFileCount, u64::from(limits.max_input_files)));
     }
     if sizes.iter().any(|&s| s > limits.max_input_bytes) {
-        return Err(limit("input size", limits.max_input_bytes));
+        return Err(limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
     }
     if sizes.iter().fold(0u64, |a, &s| a.saturating_add(s)) > limits.max_expanded_bytes {
-        return Err(limit("expanded input size", limits.max_expanded_bytes));
+        return Err(limit(ew_interop_api::LimitWhat::ExpandedInputSize, limits.max_expanded_bytes));
     }
     let out =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).map_err(|_| Refusal::Panicked {
@@ -834,9 +825,7 @@ fn qet_batch(
     library: &StarterLibrary,
     ctx: &mut ew_interop_api::ImportContext,
 ) -> Result<ImportBatch, Refusal> {
-    let input = ImportInput::new(name, bytes).map_err(|e| ImportError::Unsupported {
-        message: e.to_string(),
-    })?;
+    let input = ImportInput::new(name, bytes).map_err(|e| ImportError::unsupported(Say::from(e)))?;
     let importer =
         QetProjectImporter::with_library(library.docs.iter().cloned()).with_map(library.map.clone());
     let limits = ctx.limits;
@@ -1271,7 +1260,7 @@ impl std::fmt::Display for PartsReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PartsReadError::Io(name, e) => write!(f, "{name}: {e}"),
-            PartsReadError::Import(e) => f.write_str(&refusal_words(e)),
+            PartsReadError::Import(e) => f.write_str(&refusal_said_by_default(e)),
             PartsReadError::Refused(r) => write!(f, "{r}"),
         }
     }
@@ -1412,8 +1401,12 @@ pub fn read_parts_tables(path: &Path, session: &Session) -> Result<PartsImport, 
             .len();
         if len > limit {
             return Err(PartsReadError::Import(ImportError::LimitExceeded {
-                what: format!("file size of {}", name(p)),
-                limit,
+                say: ew_interop_api::RefuseSay::LimitOf {
+                    limit_what: ew_interop_api::LimitWhat::FileSize,
+                    file: name(p).into(),
+                    limit: limit.into(),
+                }
+                .into(),
             }));
         }
         std::fs::read_to_string(p).map_err(|e| PartsReadError::Io(name(p), e))
@@ -1494,7 +1487,7 @@ impl std::fmt::Display for TablesError {
             ),
             TablesError::Unreadable { file, error } => write!(f, "{file}: {error}; nothing was imported"),
             TablesError::Library(e) => write!(f, "starter content: {e}"),
-            TablesError::Import(e) => f.write_str(&refusal_words(e)),
+            TablesError::Import(e) => f.write_str(&refusal_said_by_default(e)),
             TablesError::Refused(r) => write!(f, "{r}"),
         }
     }
@@ -1551,11 +1544,8 @@ pub fn read_tables(dir: &Path) -> Result<Vec<ImportInput>, TablesError> {
             return Err(TablesError::TooLarge { limit });
         }
         total += read;
-        let input = ImportInput::new(&name, bytes).map_err(|e| {
-            TablesError::Import(ImportError::Unsupported {
-                message: e.to_string(),
-            })
-        })?;
+        let input = ImportInput::new(&name, bytes)
+            .map_err(|e| TablesError::Import(ImportError::unsupported(Say::from(e))))?;
         inputs.push(input);
     }
     Ok(inputs)

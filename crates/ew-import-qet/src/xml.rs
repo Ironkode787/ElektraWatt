@@ -104,17 +104,14 @@ struct Scan {
 }
 
 impl Scan {
-    fn stop(depth: u32, what: &str, limit: u32) -> Scan {
+    fn stop(depth: u32, what: ew_interop_api::LimitWhat, limit: u32) -> Scan {
         Scan::stop_u64(depth, what, u64::from(limit))
     }
 
-    fn stop_u64(depth: u32, what: &str, limit: u64) -> Scan {
+    fn stop_u64(depth: u32, what: ew_interop_api::LimitWhat, limit: u64) -> Scan {
         Scan {
             depth,
-            exceeded: Some(ImportError::LimitExceeded {
-                what: what.into(),
-                limit,
-            }),
+            exceeded: Some(ImportError::limit(what, limit)),
         }
     }
 }
@@ -179,7 +176,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
     let markup_limit = markup_char_limit(limits);
     let markup = b.iter().filter(|&&c| c == b'<' || c == b'=').count() as u64;
     if markup > markup_limit {
-        return Scan::stop_u64(0, "XML markup characters", markup_limit);
+        return Scan::stop_u64(0, ew_interop_api::LimitWhat::XmlMarkupCharacters, markup_limit);
     }
     let (mut i, mut depth, mut max) = (0usize, 0u32, 0u32);
     let mut total_attrs: u64 = 0;
@@ -189,7 +186,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
     let mut count_node = |max: u32| -> Option<Scan> {
         nodes += 1;
         (nodes > u64::from(limits.max_xml_nodes))
-            .then(|| Scan::stop(max, "XML node count", limits.max_xml_nodes))
+            .then(|| Scan::stop(max, ew_interop_api::LimitWhat::XmlNodeCount, limits.max_xml_nodes))
     };
     let skip_to = |from: usize, end: &[u8]| -> usize {
         b[from..]
@@ -206,7 +203,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
             continue;
         }
         if (i - text_start) as u64 > max_text {
-            return Scan::stop(max, "XML text node", limits.max_text_bytes);
+            return Scan::stop(max, ew_interop_api::LimitWhat::XmlTextNode, limits.max_text_bytes);
         }
         let rest = &b[i..];
         if rest.starts_with(b"<!--") {
@@ -223,7 +220,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
                 0
             };
             if ((end - close) - (i + 9)) as u64 > max_text {
-                return Scan::stop(max, "XML text node", limits.max_text_bytes);
+                return Scan::stop(max, ew_interop_api::LimitWhat::XmlTextNode, limits.max_text_bytes);
             }
             i = end;
         } else if rest.starts_with(b"<?") {
@@ -246,7 +243,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
                     (None, b'=') => {
                         attrs = attrs.saturating_add(1);
                         if attrs > max_attrs_per_element {
-                            return Scan::stop(max, "XML attributes per element", max_attrs_per_element);
+                            return Scan::stop(max, ew_interop_api::LimitWhat::XmlAttributesPerElement, max_attrs_per_element);
                         }
                     }
                     _ => {}
@@ -255,11 +252,11 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
             }
             total_attrs += u64::from(attrs);
             if total_attrs > u64::from(limits.max_xml_attributes) {
-                return Scan::stop(max, "XML attribute count", limits.max_xml_attributes);
+                return Scan::stop(max, ew_interop_api::LimitWhat::XmlAttributeCount, limits.max_xml_attributes);
             }
             work = work.saturating_add(u64::from(attrs) * u64::from(attrs));
             if work > limits.max_xml_attribute_work {
-                return Scan::stop_u64(max, "XML attribute work", limits.max_xml_attribute_work);
+                return Scan::stop_u64(max, ew_interop_api::LimitWhat::XmlAttributeWork, limits.max_xml_attribute_work);
             }
             if let Some(stop) = count_node(max) {
                 return stop;
@@ -269,7 +266,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
                 depth += 1;
                 max = max.max(depth);
                 if depth > max_depth {
-                    return Scan::stop(max, "XML depth", max_depth);
+                    return Scan::stop(max, ew_interop_api::LimitWhat::XmlDepth, max_depth);
                 }
             }
             i = j + 1;
@@ -277,7 +274,7 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
         text_start = i;
     }
     if b.len().saturating_sub(text_start) as u64 > max_text {
-        return Scan::stop(max, "XML text node", limits.max_text_bytes);
+        return Scan::stop(max, ew_interop_api::LimitWhat::XmlTextNode, limits.max_text_bytes);
     }
     Scan {
         depth: max,
@@ -301,8 +298,8 @@ pub fn with_parser_stack<T: Send>(
             .name("ew-import-qet-xml".into())
             .stack_size(stack)
             .spawn_scoped(s, f)
-            .map_err(|e| ImportError::Unsupported {
-                message: format!("cannot start the XML parser thread: {e}"),
+            .map_err(|e| {
+                ImportError::unsupported(ew_interop_api::RefuseSay::ParserThread { reason: e.to_string().into() })
             })?;
         handle.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
     })
@@ -320,7 +317,10 @@ mod tests {
             ..Limits::default()
         };
         let what = |r: Result<u32, ImportError>| match r {
-            Err(ImportError::LimitExceeded { what, limit }) => (what, limit),
+            Err(ImportError::LimitExceeded { say }) => match (say.arg("limit_what"), say.arg("limit")) {
+                (Some(ew_interop_api::Arg::Text(w)), Some(ew_interop_api::Arg::Number(n))) => (w.clone(), *n),
+                other => panic!("{other:?}"),
+            },
             other => panic!("{other:?}"),
         };
         // Three per element and five in all pass; '=' inside quotes or outside tags does not count.
@@ -334,14 +334,14 @@ mod tests {
         );
         assert_eq!(
             what(prescan("<a w='1' x='1' y='1' z='1'/>", &limits)),
-            ("XML attributes per element".to_owned(), 3)
+            ("xml-attributes-per-element".to_owned(), 3)
         );
         assert_eq!(
             what(prescan(
                 "<a x='1' y='1'><b x='1' y='1'/><c x='1' y='1'/></a>",
                 &limits
             )),
-            ("XML attribute count".to_owned(), 5)
+            ("xml-attribute-count".to_owned(), 5)
         );
         let shallow = Limits {
             max_xml_depth: 1,
@@ -349,7 +349,7 @@ mod tests {
         };
         assert_eq!(
             what(prescan("<a><b/><c></c></a>", &shallow)),
-            ("XML depth".to_owned(), 1)
+            ("xml-depth".to_owned(), 1)
         );
         assert_eq!(prescan("<a><b/></a>", &shallow).unwrap(), 1);
     }
@@ -428,10 +428,7 @@ mod tests {
         assert!(prescan("<a x='1' y='2' z='3'><b u='1' v='2'/></a>", &limits).is_ok());
         assert_eq!(
             prescan("<a x='1' y='2' z='3'><b u='1' v='2'/><c w='1'/></a>", &limits),
-            Err(ImportError::LimitExceeded {
-                what: "XML attribute work".into(),
-                limit: 13
-            })
+            Err(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeWork, 13))
         );
         assert!(prescan("<a x='1' y='2' z='3' w='4'/>", &limits).is_err());
         // One element at the default per-element cap is exactly the default work.
@@ -449,7 +446,10 @@ mod tests {
             ..Limits::default()
         };
         let what = |r: Result<u32, ImportError>| match r {
-            Err(ImportError::LimitExceeded { what, limit }) => (what, limit),
+            Err(ImportError::LimitExceeded { say }) => match (say.arg("limit_what"), say.arg("limit")) {
+                (Some(ew_interop_api::Arg::Text(w)), Some(ew_interop_api::Arg::Number(n))) => (w.clone(), *n),
+                other => panic!("{other:?}"),
+            },
             other => panic!("{other:?}"),
         };
         let parse = |xml: &str| {
@@ -471,7 +471,7 @@ mod tests {
             "<a><b/><!-- c --><c></c><d/></a>",
             "<a><b/><!-- c --><c></c><!--d--></a>",
         ] {
-            assert_eq!(what(prescan(over, &limits)), ("XML node count".to_owned(), 5));
+            assert_eq!(what(prescan(over, &limits)), ("xml-node-count".to_owned(), 5));
             assert!(matches!(parse(over), Err(roxmltree::Error::NodesLimitReached)));
         }
         // Texts are left to the parser: the scan passes, the parser refuses.
@@ -499,10 +499,7 @@ mod tests {
         ] {
             assert_eq!(
                 prescan(over, &limits),
-                Err(ImportError::LimitExceeded {
-                    what: "XML markup characters".into(),
-                    limit: 10
-                }),
+                Err(ImportError::limit(ew_interop_api::LimitWhat::XmlMarkupCharacters, 10)),
                 "{over}"
             );
         }
@@ -515,9 +512,8 @@ mod tests {
         let depth = prescan(&deep, &Limits::default()).unwrap();
         assert_eq!(depth, 256);
         let n = with_parser_stack(depth, || {
-            let doc = roxmltree::Document::parse(&deep).map_err(|e| ImportError::Malformed {
-                message: e.to_string(),
-                line: None,
+            let doc = roxmltree::Document::parse(&deep).map_err(|e| {
+                ImportError::malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }, None)
             })?;
             Ok(doc.descendants().count())
         })
@@ -532,10 +528,7 @@ mod tests {
         let refused = |xml: &str| {
             assert_eq!(
                 prescan(xml, &limits),
-                Err(ImportError::LimitExceeded {
-                    what: "XML text node".into(),
-                    limit: 1_048_576
-                })
+                Err(ImportError::limit(ew_interop_api::LimitWhat::XmlTextNode, 1_048_576))
             );
         };
         // Exactly 1 MiB passes, one byte more is refused; in an element, before a tag, after a comment.

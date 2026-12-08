@@ -133,10 +133,7 @@ fn hostile_polygon_is_refused_before_parsing() {
     let result = import(&text);
     assert_eq!(
         result.err(),
-        Some(ImportError::LimitExceeded {
-            what: "XML attributes per element".into(),
-            limit: 8_192
-        })
+        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributesPerElement, 8_192))
     );
 }
 
@@ -192,10 +189,7 @@ fn attribute_flood_across_elements_is_refused() {
     let result = read(&text, &Limits::default());
     assert_eq!(
         result.err(),
-        Some(ImportError::LimitExceeded {
-            what: "XML attribute count".into(),
-            limit: 1_048_576
-        })
+        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeCount, 1_048_576))
     );
 }
 
@@ -249,10 +243,7 @@ fn attribute_work_flood_is_refused_before_parsing() {
     let result = read(&text, &Limits::default());
     assert_eq!(
         result.err(),
-        Some(ImportError::LimitExceeded {
-            what: "XML attribute work".into(),
-            limit: 67_108_864
-        })
+        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeWork, 67_108_864))
     );
 }
 
@@ -303,10 +294,7 @@ fn nodes_just_under_the_default_import() {
 #[test]
 fn node_flood_is_refused_by_the_prescan() {
     let text = node_flood_text(1_000_001);
-    let expected = ImportError::LimitExceeded {
-        what: "XML node count".into(),
-        limit: 1_000_000,
-    };
+    let expected = ImportError::limit(ew_interop_api::LimitWhat::XmlNodeCount, 1_000_000);
     assert_eq!(prescan(&text, &Limits::default()), Err(expected.clone()));
     let result = read(&text, &Limits::default());
     assert_eq!(result.err(), Some(expected));
@@ -316,10 +304,7 @@ fn node_flood_is_refused_by_the_prescan() {
 #[test]
 fn element_preset_refuses_node_flood() {
     let text = node_flood_text(262_144);
-    let expected = ImportError::LimitExceeded {
-        what: "XML node count".into(),
-        limit: 262_144,
-    };
+    let expected = ImportError::limit(ew_interop_api::LimitWhat::XmlNodeCount, 262_144);
     assert_eq!(
         prescan(&text, &Limits::element_definition()),
         Err(expected.clone())
@@ -344,14 +329,8 @@ fn worst_case_text_primitives_under_the_preset_import() {
 /// The pre-scan refuses such an input before the parser allocates anything.
 #[test]
 fn markup_character_flood_is_refused_before_parsing() {
-    let expected = ImportError::LimitExceeded {
-        what: "XML markup characters".into(),
-        limit: 3_048_576,
-    };
-    let preset = ImportError::LimitExceeded {
-        what: "XML markup characters".into(),
-        limit: 655_360,
-    };
+    let expected = ImportError::limit(ew_interop_api::LimitWhat::XmlMarkupCharacters, 3_048_576);
+    let preset = ImportError::limit(ew_interop_api::LimitWhat::XmlMarkupCharacters, 655_360);
     let flood = 16_000_000;
     for (name, body) in [
         ("comment", format!("<!--{}-->", "<".repeat(flood))),
@@ -488,10 +467,7 @@ fn oversized_text_runs_are_refused_by_the_input_preset() {
         let err = refusal(bytes);
         assert_eq!(
             err,
-            ImportError::LimitExceeded {
-                what: "input size".into(),
-                limit: 16 * 1024 * 1024
-            },
+            ImportError::limit(ew_interop_api::LimitWhat::InputSize, 16 * 1024 * 1024),
             "{mib} MiB"
         );
     }
@@ -509,9 +485,6 @@ fn big_name_is_refused_by_the_text_node_limit() {
     let err = refusal(bytes);
     assert_eq!(
         err,
-        ImportError::LimitExceeded {
-            what: "XML text node".into(),
-            limit: 1_048_576
-        }
+        ImportError::limit(ew_interop_api::LimitWhat::XmlTextNode, 1_048_576)
     );
 }

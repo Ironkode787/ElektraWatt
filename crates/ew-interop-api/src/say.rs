@@ -92,32 +92,424 @@ impl Say {
 }
 
 impl TablesSay {
-    /// A reference to a record of kind `what` (its stored word, `part`) that does not exist.
-    pub fn unknown(what: &str, value: impl AsRef<str>) -> TablesSay {
+    /// A reference to a record of kind `what` that does not exist.
+    pub fn unknown(what: Thing, value: impl AsRef<str>) -> TablesSay {
         TablesSay::Unknown {
-            what: what.into(),
+            what,
             value: value.as_ref().into(),
         }
     }
 
     /// As [`TablesSay::unknown`], for a value in column `column`.
-    pub fn unknown_in(what: &str, value: impl AsRef<str>, column: &str) -> TablesSay {
+    pub fn unknown_in(what: Thing, value: impl AsRef<str>, column: &str) -> TablesSay {
         TablesSay::UnknownIn {
-            what: what.into(),
+            what,
             value: value.as_ref().into(),
             column: column.into(),
         }
     }
 }
 
+/// A word of the program an importer hands over as the value of an argument: a value of an enum whose every variant has
+/// its text in both languages (`import-word-<argument>-<word>`), so that a word without its words cannot be said. The
+/// argument names the type; the program words the stored name in the reader's language.
+pub trait Word: Copy + 'static {
+    /// The name of the argument this type is the value of.
+    const ARG: &'static str;
+    /// Every word of the type that has a text of its own.
+    const ALL: &'static [Self];
+    /// The name a run stores for the word.
+    fn stored(self) -> &'static str;
+}
+
+/// Whether two names are the same (`==` on `&str` is no `const fn`).
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Declares the words of the program an importer names by an argument: per enum the argument it is the value of and
+/// the stored name of each variant; [`words`] lists them all.
+macro_rules! words {
+    ($(
+        $(#[$meta:meta])*
+        pub enum $name:ident ($arg:literal) {
+            $( $(#[$vmeta:meta])* $variant:ident = $stored:literal, )+
+        }
+    )+) => {
+        $(
+            $(#[$meta])*
+            #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+            pub enum $name { $( $(#[$vmeta])* $variant ),+ }
+
+            impl Word for $name {
+                const ARG: &'static str = $arg;
+                const ALL: &'static [$name] = &[ $($name::$variant),+ ];
+                fn stored(self) -> &'static str {
+                    match self { $( $name::$variant => $stored ),+ }
+                }
+            }
+
+            impl From<$name> for Arg {
+                fn from(word: $name) -> Arg {
+                    Arg::Text(word.stored().to_owned())
+                }
+            }
+        )+
+
+        /// Every word of the program an importer hands over, as (argument, stored name): the words a text must have in
+        /// both languages. A record kind named by [`Thing::Record`] has its name in the program's record words.
+        pub fn words() -> Vec<(&'static str, &'static str)> {
+            let mut all: Vec<(&'static str, &'static str)> = Vec::new();
+            $( all.extend(<$name as Word>::ALL.iter().map(|w| (<$name as Word>::ARG, w.stored()))); )+
+            all.extend(<Thing as Word>::ALL.iter().map(|w| (<Thing as Word>::ARG, w.stored())));
+            all
+        }
+    };
+}
+
+/// What a finding or a refusal names a record or a thing of the source as: a kind of record of the format, which the
+/// program names as it names it everywhere, or one of the few things that are no record.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Thing {
+    /// A kind of record.
+    Record(ew_schema::Kind),
+    /// A parent row.
+    Parent,
+    /// A terminal of a strip.
+    Terminal,
+    /// An interruption point.
+    InterruptionPoint,
+    /// A location.
+    Location,
+    /// A party.
+    Party,
+}
+
+impl Thing {
+    /// A device.
+    pub const DEVICE: Thing = Thing::Record(ew_schema::Kind::Device);
+    /// A part.
+    pub const PART: Thing = Thing::Record(ew_schema::Kind::Part);
+    /// A function.
+    pub const FUNCTION: Thing = Thing::Record(ew_schema::Kind::Function);
+    /// A page.
+    pub const PAGE: Thing = Thing::Record(ew_schema::Kind::Page);
+    /// A symbol.
+    pub const SYMBOL: Thing = Thing::Record(ew_schema::Kind::Symbol);
+    /// A conductor.
+    pub const CONDUCTOR: Thing = Thing::Record(ew_schema::Kind::Conductor);
+    /// A connection.
+    pub const CONNECTION: Thing = Thing::Record(ew_schema::Kind::Connection);
+    /// A function definition.
+    pub const FNDEF: Thing = Thing::Record(ew_schema::Kind::Fndef);
+    /// An enclosure.
+    pub const ENCLOSURE: Thing = Thing::Record(ew_schema::Kind::Enclosure);
+    /// A carrier.
+    pub const CARRIER: Thing = Thing::Record(ew_schema::Kind::Carrier);
+    /// A junction.
+    pub const JUNCTION: Thing = Thing::Record(ew_schema::Kind::Junction);
+    /// A section.
+    pub const SECTION: Thing = Thing::Record(ew_schema::Kind::Section);
+    /// A form.
+    pub const FORM: Thing = Thing::Record(ew_schema::Kind::Form);
+    /// A structure node.
+    pub const STRUCTURE_NODE: Thing = Thing::Record(ew_schema::Kind::StructureNode);
+    /// A layout space.
+    pub const LAYOUT_SPACE: Thing = Thing::Record(ew_schema::Kind::LayoutSpace);
+    /// A logical net.
+    pub const LOGICAL_NET: Thing = Thing::Record(ew_schema::Kind::LogicalNet);
+    /// A physical net.
+    pub const PHYSICAL_NET: Thing = Thing::Record(ew_schema::Kind::PhysicalNet);
+    /// A PLC configuration project.
+    pub const CONFIGURATION_PROJECT: Thing = Thing::Record(ew_schema::Kind::PlcConfigProject);
+    /// An external reference.
+    pub const EXTERNAL_REFERENCE: Thing = Thing::Record(ew_schema::Kind::ExternalRef);
+}
+
+impl Word for Thing {
+    const ARG: &'static str = "what";
+    /// The things that are no record: a record's name is the program's own ([`ew_schema::Kind`]).
+    const ALL: &'static [Thing] = &[
+        Thing::Parent,
+        Thing::Terminal,
+        Thing::InterruptionPoint,
+        Thing::Location,
+        Thing::Party,
+    ];
+    fn stored(self) -> &'static str {
+        match self {
+            Thing::Record(kind) => kind.name(),
+            Thing::Parent => "parent",
+            Thing::Terminal => "terminal",
+            Thing::InterruptionPoint => "interruption-point",
+            Thing::Location => "location",
+            Thing::Party => "party",
+        }
+    }
+}
+
+impl From<Thing> for Arg {
+    fn from(thing: Thing) -> Arg {
+        Arg::Text(thing.stored().to_owned())
+    }
+}
+
+words! {
+    /// Why the name of an archive entry is refused.
+    pub enum ArchiveNameWhy("name_why") {
+        /// The name is empty.
+        Empty = "empty",
+        /// The name leads out of the archive.
+        ParentSegment = "parent-segment",
+        /// The name is an absolute path.
+        Absolute = "absolute",
+        /// The name contains a backslash.
+        Backslash = "backslash",
+        /// The name contains a colon.
+        Colon = "colon",
+        /// The name contains a control character.
+        Control = "control",
+    }
+    /// A length unit a drawing is read in.
+    pub enum LengthUnit("unit") {
+        /// Micrometres.
+        Micrometre = "um",
+        /// Millimetres.
+        Millimetre = "mm",
+        /// Centimetres.
+        Centimetre = "cm",
+        /// Decimetres.
+        Decimetre = "dm",
+        /// Metres.
+        Metre = "m",
+        /// Inches.
+        Inch = "in",
+        /// Feet.
+        Foot = "ft",
+        /// Yards.
+        Yard = "yd",
+    }
+    /// Why a decimal value of a QET attribute is out of use.
+    pub enum DecimalWhy("why") {
+        /// Not a decimal number.
+        Syntax = "syntax",
+        /// More significant digits than are read.
+        TooLong = "too-long",
+        /// Outside the range of the format.
+        OutOfRange = "out-of-range",
+    }
+    /// Why a conductor's wire is left without its route.
+    pub enum RouteReason("route_reason") {
+        /// An end has no position on the page.
+        NoPosition = "no-position",
+        /// The direction of a terminal is unknown.
+        DirectionUnknown = "direction-unknown",
+        /// A coordinate is out of range.
+        OutOfRange = "out-of-range",
+        /// A segment is neither horizontal nor vertical.
+        Slanted = "slanted",
+        /// A corner is off the grid.
+        OffGrid = "off-grid",
+        /// A segment runs over another.
+        Overlap = "overlap",
+    }
+    /// Why an end of a conductor does not resolve.
+    pub enum EndReason("end_reason") {
+        /// The terminal maps to no connection point.
+        NoCp = "no-cp",
+        /// The element was not imported.
+        NotImported = "not-imported",
+        /// The terminal was not found.
+        TerminalNotFound = "terminal-not-found",
+        /// The terminal is not specified.
+        TerminalNotSpecified = "terminal-not-specified",
+        /// The element was not found.
+        ElementNotFound = "element-not-found",
+        /// The terminal id was not found.
+        TerminalIdNotFound = "terminal-id-not-found",
+        /// The terminal id does not belong to the element.
+        TerminalIdNotOfElement = "terminal-id-not-of-element",
+        /// Neither an element nor a terminal id is named.
+        NothingNamed = "nothing-named",
+    }
+    /// Why an element is dropped.
+    pub enum DropReason("drop_reason") {
+        /// The definition references a built-in function definition.
+        BuiltinFndef = "builtin-fndef",
+        /// Its cable or its function definition was not imported.
+        CableOrFndef = "cable-or-fndef",
+        /// Its master or its function definition was not imported.
+        MasterOrFndef = "master-or-fndef",
+        /// A folio report needs the built-in interruption point.
+        IpFndef = "ip-fndef",
+        /// The terminal definition references a built-in function definition.
+        TerminalBuiltinFndef = "terminal-builtin-fndef",
+    }
+    /// Why a title-block logo is not imported.
+    pub enum LogoReason("logo_reason") {
+        /// The template has no such logo.
+        NoLogo = "no-logo",
+        /// A logo stored in a way that is not read.
+        Storage = "storage",
+        /// The file is larger than the limit.
+        TooLarge = "too-large",
+        /// The file is no image that is read.
+        Refused = "refused",
+        /// The image has no size of its own.
+        NoSize = "no-size",
+        /// The logo does not fit its cell.
+        Geometry = "geometry",
+    }
+    /// A dimension of a part.
+    pub enum Dimension("dimension") {
+        /// Width.
+        Width = "width",
+        /// Height.
+        Height = "height",
+        /// Depth.
+        Depth = "depth",
+    }
+    /// An identifier of a part.
+    pub enum PartIdent("ident") {
+        /// The type number.
+        TypeNumber = "type-number",
+        /// The order number.
+        OrderNumber = "order-number",
+    }
+    /// The role of a function in its device.
+    pub enum Role("role") {
+        /// The main function.
+        Main = "main",
+        /// An auxiliary function.
+        Aux = "aux",
+    }
+    /// The direction of an interruption point.
+    pub enum Direction("direction") {
+        /// The target.
+        Target = "target",
+        /// The source.
+        Source = "source",
+    }
+    /// The arrow an interruption point is drawn with.
+    pub enum Arrow("arrow") {
+        /// Incoming.
+        Incoming = "incoming",
+        /// Outgoing.
+        Outgoing = "outgoing",
+    }
+    /// The rows of a table a parent chain runs through.
+    pub enum TableRows("rows") {
+        /// The devices.
+        Devices = "devices",
+        /// The structure.
+        Structure = "structure",
+    }
+    /// What a limit of an import bounds.
+    pub enum LimitWhat("limit_what") {
+        /// The size of the input.
+        InputSize = "input-size",
+        /// The depth of the XML.
+        XmlDepth = "xml-depth",
+        /// The number of XML nodes.
+        XmlNodeCount = "xml-node-count",
+        /// The size of an XML attribute value.
+        XmlAttributeSize = "xml-attribute-size",
+        /// The attributes of one XML element.
+        XmlAttributesPerElement = "xml-attributes-per-element",
+        /// The number of XML attributes.
+        XmlAttributeCount = "xml-attribute-count",
+        /// The work the XML attributes cost.
+        XmlAttributeWork = "xml-attribute-work",
+        /// The size of an XML text node.
+        XmlTextNode = "xml-text-node",
+        /// The markup characters of the XML.
+        XmlMarkupCharacters = "xml-markup-characters",
+        /// The terminals of an element definition.
+        TerminalsPerDefinition = "terminals-per-definition",
+        /// The length of a string of a DXF file.
+        DxfStringLength = "dxf-string-length",
+        /// The memory budget of a DXF file.
+        DxfMemoryBudget = "dxf-memory-budget",
+        /// The length of a line of a DXF file.
+        DxfLineLength = "dxf-line-length",
+        /// The shapes the blocks of a DXF file expand to.
+        DxfBlockExpansion = "dxf-block-expansion",
+        /// The table files of an import.
+        TableFiles = "table-files",
+        /// The expanded size of an archive.
+        ExpandedArchiveSize = "expanded-archive-size",
+        /// The entries of an archive.
+        ArchiveEntryCount = "archive-entry-count",
+        /// The size of an archive entry.
+        ArchiveEntrySize = "archive-entry-size",
+        /// The expansion ratio of an archive entry.
+        ArchiveEntryExpansionRatio = "archive-entry-expansion-ratio",
+        /// The unpacked size of a workbook.
+        UnpackedWorkbookSize = "unpacked-workbook-size",
+        /// The number of shared strings of a workbook.
+        SharedStringCount = "shared-string-count",
+        /// The size of the shared strings of a workbook.
+        SharedStringsSize = "shared-strings-size",
+        /// The size of one shared string.
+        SharedStringSize = "shared-string-size",
+        /// The size of the text of a cell.
+        CellTextSize = "cell-text-size",
+        /// The rows of a table.
+        RowCount = "row-count",
+        /// The columns of a table.
+        ColumnCount = "column-count",
+        /// The cells of a table.
+        CellCount = "cell-count",
+        /// The size of a cell.
+        CellSize = "cell-size",
+        /// The size of a file.
+        FileSize = "file-size",
+        /// The unpacked size of an archive entry.
+        UnpackedSize = "unpacked-size",
+        /// The parts of a part file.
+        Parts = "parts",
+        /// The input files of an import.
+        InputFileCount = "input-file-count",
+        /// The expanded size of the input.
+        ExpandedInputSize = "expanded-input-size",
+        /// The size of an archive.
+        ArchiveSize = "archive-size",
+        /// The size of a collection.
+        CollectionSize = "collection-size",
+        /// The files of a collection.
+        CollectionFiles = "collection-files",
+    }
+}
+
+/// The type of an argument: [`Arg`] for a value of the source file or a number, else the word type that names it.
+macro_rules! argty {
+    () => {
+        Arg
+    };
+    ($ty:ty) => {
+        $ty
+    };
+}
+
 /// Declares the message kinds of the importers: per enum one variant for each kind, with its kind name after `=` and
-/// the names of its arguments in braces (each an [`Arg`]); the enum converts into [`Say`], and `KINDS` lists every
-/// kind with the names of its arguments.
+/// the names of its arguments in braces (each an [`Arg`], or a word of the program by `name: Type`); the enum converts
+/// into [`Say`], and `KINDS` lists every kind with the names of its arguments.
 macro_rules! says {
     ($(
         $(#[$enum_meta:meta])*
         pub enum $name:ident {
-            $( $(#[$meta:meta])* $variant:ident $({ $($arg:ident),+ $(,)? })? = $kind:literal, )+
+            $( $(#[$meta:meta])* $variant:ident $({ $($arg:ident $(: $ty:ty)?),+ $(,)? })? = $kind:literal, )+
         }
     )+) => {
         $(
@@ -128,7 +520,7 @@ macro_rules! says {
                     $(#[$meta])*
                     $variant $({ $(
                         #[doc = concat!("The `", stringify!($arg), "` of the finding.")]
-                        $arg: Arg
+                        $arg: argty!($($ty)?)
                     ),+ })?
                 ),+
             }
@@ -138,11 +530,19 @@ macro_rules! says {
                     match say {
                         $( $name::$variant $({ $($arg),+ })? => Say {
                             kind: $kind,
-                            args: vec![ $($((stringify!($arg), $arg)),+)? ],
+                            args: vec![ $($((stringify!($arg), Arg::from($arg))),+)? ],
                         } ),+
                     }
                 }
             }
+
+            // A word of the program is the value of the argument its type names.
+            $( $( $( $(
+                const _: () = assert!(
+                    same(stringify!($arg), <$ty as Word>::ARG),
+                    "an argument that is a word of the program is named by its type"
+                );
+            )? )+ )? )+
         )+
 
         /// Every kind with the names of its arguments.
@@ -236,11 +636,11 @@ says! {
         FixUseColours { codes } = "tables-fix-use-colours",
         /// A reference to a record that does not exist (`what` is the record's kind by its stored name: `part`,
         /// `device`, `interruption-point`, `fndef` ...).
-        Unknown { what, value } = "tables-unknown",
+        Unknown { what: Thing, value } = "tables-unknown",
         /// As [`TablesSay::Unknown`], in a column.
-        UnknownIn { what, value, column } = "tables-unknown-in",
+        UnknownIn { what: Thing, value, column } = "tables-unknown-in",
         /// A row's parent chain is a cycle (`rows` names the table's rows).
-        ParentCycle { rows } = "tables-parent-cycle",
+        ParentCycle { rows: TableRows } = "tables-parent-cycle",
         /// A row's parent was dropped.
         ParentDropped { parent } = "tables-parent-dropped",
         /// An endpoint names a function that is no interruption point.
@@ -328,7 +728,7 @@ says! {
         /// A terminal's strip is no strip.
         NotStrip { value } = "tables-not-strip",
         /// A function's part is not the one that first declares the FnDef (`role` is `main` or `aux`).
-        TemplateOrigin { part, template, fndef, role } = "tables-template-origin",
+        TemplateOrigin { part, template, fndef, role: Role } = "tables-template-origin",
         /// An interruption point has no device.
         InterruptionPointHasNoDevice = "tables-interruption-point-has-no-device",
         /// A function other than an interruption point needs a device.
@@ -355,7 +755,7 @@ says! {
         InterruptionPointDrawnTwice { value } = "tables-interruption-point-drawn-twice",
         /// An interruption point is drawn with the arrow of the other direction (`direction`: `source` or `target`,
         /// `arrow`: `outgoing` or `incoming`).
-        InterruptionPointWrongArrow { direction, arrow, symbol } = "tables-interruption-point-wrong-arrow",
+        InterruptionPointWrongArrow { direction: Direction, arrow: Arrow, symbol } = "tables-interruption-point-wrong-arrow",
         /// A symbol has no such arrangement.
         SymbolNoArrangement { symbol, arrangement } = "tables-symbol-no-arrangement",
         /// A symbol has no such text slot.
@@ -517,9 +917,9 @@ says! {
         /// An attribute is missing.
         ItemAttributeMissing { name } = "qet-item-attribute-missing",
         /// An attribute's value does not read (`why`: `syntax`, `too-long` or `out-of-range`).
-        ItemAttributeBad { name, value, why } = "qet-item-attribute-bad",
+        ItemAttributeBad { name, value, why: DecimalWhy } = "qet-item-attribute-bad",
         /// A value is out of its range or does not read (`attribute` is the QET attribute, `why` as above).
-        ItemValueBad { attribute, why } = "qet-item-value-bad",
+        ItemValueBad { attribute, why: DecimalWhy } = "qet-item-value-bad",
         /// A marker's coordinate is out of range.
         ItemMarkerCoordinate = "qet-item-marker-coordinate",
         /// A line's length is out of range.
@@ -581,7 +981,7 @@ says! {
         /// A shape is skipped: its type is not understood.
         ShapeTypeUnknown { value } = "qet-shape-type-unknown",
         /// A shape is skipped: a coordinate is out of range (`why`: `syntax`, `too-long` or `out-of-range`).
-        ShapeOutOfRange { why } = "qet-shape-out-of-range",
+        ShapeOutOfRange { why: DecimalWhy } = "qet-shape-out-of-range",
         /// A dash-dot-dot pen is drawn dash-dot.
         ShapeDashDotDot = "qet-shape-dash-dot-dot",
         /// A pen style is drawn solid.
@@ -599,7 +999,7 @@ says! {
         /// An image is skipped: bad position.
         ImageBadPosition = "qet-image-bad-position",
         /// An image is skipped: its corner is out of range.
-        ImageOutOfRange { why } = "qet-image-out-of-range",
+        ImageOutOfRange { why: DecimalWhy } = "qet-image-out-of-range",
         /// An image's rotation is dropped.
         ImageRotationDropped = "qet-image-rotation-dropped",
         // The project file.
@@ -683,10 +1083,10 @@ says! {
         TitleBlockCellOutside { template } = "qet-title-block-cell-outside",
         /// A title-block logo is not imported (`logo_reason`: `no-logo`, `storage`, `too-large`, `refused`, `no-size` or
         /// `geometry`).
-        LogoNotImported { logo, logo_reason } = "qet-logo-not-imported",
+        LogoNotImported { logo, logo_reason: LogoReason } = "qet-logo-not-imported",
         /// An element is dropped, with the reason (`drop_reason`: `builtin-fndef`, `cable-or-fndef`, `master-or-fndef`, `ip-fndef` or
         /// `terminal-builtin-fndef`).
-        ElementDropped { drop_reason } = "qet-element-dropped",
+        ElementDropped { drop_reason: DropReason } = "qet-element-dropped",
         /// The names of the two ends of a folio-report pair differ.
         FolioReportNamesDiffer { source, target, pair } = "qet-folio-report-names-differ",
         /// A folio report linked to no other report shares its name with others.
@@ -700,7 +1100,7 @@ says! {
         /// A conductor is dropped: an end does not resolve (`which` is 1 or 2; `end_reason`: `no-cp`, `not-imported`,
         /// `terminal-not-found`, `terminal-not-specified`, `element-not-found`, `terminal-id-not-found` or
         /// `nothing-named`).
-        ConductorDropped { which, end_reason } = "qet-conductor-dropped",
+        ConductorDropped { which, end_reason: EndReason } = "qet-conductor-dropped",
         /// A conductor is dropped: both ends resolve to the same connection point.
         ConductorSameCp = "qet-conductor-same-cp",
         /// A conductor end names an element UUID repeated on its folio: bound to the first copy.
@@ -713,10 +1113,10 @@ says! {
         JunctionStar = "qet-junction-star",
         /// A wire is left unrouted (`route_reason`: `no-position`, `direction-unknown`, `out-of-range`, `slanted`,
         /// `off-grid` or `overlap`).
-        WireUnrouted { route_reason } = "qet-wire-unrouted",
+        WireUnrouted { route_reason: RouteReason } = "qet-wire-unrouted",
         /// A conductor's stored path is not kept: QET's automatic path is used (`route_reason` as for
         /// [`QetSay::WireUnrouted`]).
-        WireStoredPathNotKept { route_reason } = "qet-wire-stored-path-not-kept",
+        WireStoredPathNotKept { route_reason: RouteReason } = "qet-wire-stored-path-not-kept",
         /// A folder of an element collection is below the deepest folder read (`path` inside the collection).
         CollectionTooDeep { path, depth } = "qet-collection-too-deep",
         /// A file of an element collection is larger than an element definition may be.
@@ -747,11 +1147,11 @@ says! {
         /// A part has more pins than one part or one file may have.
         PartPinsLimit { part, skipped } = "eplan-part-pins-limit",
         /// A part's identifier (`ident`: `type-number` or `order-number`) is not valid and is left out.
-        PartIdentNotValid { ident, value, part } = "eplan-part-ident-not-valid",
+        PartIdentNotValid { ident: PartIdent, value, part } = "eplan-part-ident-not-valid",
         /// A language of a part's description is not a language and a text.
         PartDescriptionLanguage { value, part } = "eplan-part-description-language",
         /// A part's length (`dimension`: `width`, `height` ...) is not a length and is left out.
-        PartLengthBad { dimension, value, part } = "eplan-part-length-bad",
+        PartLengthBad { dimension: Dimension, value, part } = "eplan-part-length-bad",
         /// A free property of a part has no usable name.
         PartFreePropertyName { name, part } = "eplan-part-free-property-name",
         /// A free property of a part is given twice.
@@ -818,8 +1218,14 @@ says! {
         RejectRepeats { line } = "catalog-reject-repeats",
         /// The held version of the part cannot be bumped.
         RejectNoNextVersion { version } = "catalog-reject-no-next-version",
-        /// The host refused the row's part, in its own words (`reason`).
-        RejectHost { reason } = "catalog-reject-host",
+        /// The host refuses a row: its column holds a value it refuses.
+        RejectFieldRefused { column } = "catalog-reject-field-refused",
+        /// The host refuses a row: the part the Like column names is not known.
+        RejectLikeUnknown { part } = "catalog-reject-like-unknown",
+        /// The host refuses a row: the part is not his to change.
+        RejectNotHis { number } = "catalog-reject-not-his",
+        /// The host refuses a row: it is the same as a part he can read.
+        RejectSameAsReadable = "catalog-reject-same-as-readable",
         /// A part kind cell names no kind.
         RejectKindUnknown { column, kind } = "catalog-reject-kind-unknown",
         /// An order unit cell names no order unit.
@@ -839,7 +1245,7 @@ says! {
     /// The findings of the DXF and DWG imports (EW-IMP-251 to 257) and of the symbol wizard.
     pub enum DxfSay {
         /// The drawing names no unit; it was read in the unit chosen (`unit` is the unit's short name, `mm`).
-        UnitChosen { unit } = "dxf-unit-chosen",
+        UnitChosen { unit: LengthUnit } = "dxf-unit-chosen",
         /// An item has a coordinate that is not a number.
         ItemNotNumber = "dxf-item-not-number",
         /// An item lies outside the coordinate range of a page.
@@ -866,5 +1272,193 @@ says! {
         PinsSnapped { block, moved } = "dxf-pins-snapped",
         /// As [`DxfSay::PinsSnapped`], with the factor that puts their spacing on the grid.
         PinsSnappedScalable { block, moved, factor } = "dxf-pins-snapped-scalable",
+    }
+
+    /// What an importer or the host refuses a whole file for (an [`crate::ImportError`]): a limit, a file that is no
+    /// well-formed document of its format, a drawing, a table or an archive that is not read. A reader's own text (a
+    /// parser's, a library's) is an argument as it stands; the rest is the program's words.
+    pub enum RefuseSay {
+        /// The input exceeds a limit (`limit_what`, the limit).
+        Limit { limit_what: LimitWhat, limit } = "refused-limit",
+        /// A file's input exceeds a limit (a table, an entry of an archive: `file` names it).
+        LimitOf { limit_what: LimitWhat, file, limit } = "refused-limit-of",
+        /// A cell of a table is larger than a cell may be (the `line` of the table).
+        LimitCell { line, limit } = "refused-limit-cell",
+        /// A reader's own text.
+        ReaderText { reason } = "refused-reader-text",
+        /// An XML reader's own text.
+        XmlReader { reason } = "refused-xml-reader",
+        /// The file declares a DOCTYPE, which is refused.
+        Doctype = "refused-doctype",
+        /// The file is no UTF-8 text, from `byte` on.
+        NotUtf8At { byte } = "refused-not-utf8-at",
+        /// The file is no UTF-8 text.
+        NotUtf8 = "refused-not-utf8",
+        /// The XML reader's thread cannot be started.
+        ParserThread { reason } = "refused-parser-thread",
+        /// An XML entity is not known.
+        UnknownEntity { entity } = "refused-unknown-entity",
+        /// The name of a file is empty.
+        InputNameEmpty = "refused-input-name-empty",
+        /// The name of a file is a path.
+        InputNameNotAFileName = "refused-input-name-path",
+        /// The root of a QElectroTech definition is not a definition.
+        QetRootNotDefinition { root } = "refused-qet-root-not-definition",
+        /// The root of a QElectroTech file is not a project.
+        QetRootNotProject { root } = "refused-qet-root-not-project",
+        /// The function definition made for an element has connection points twice.
+        QetFnDefDuplicateCps { reason } = "refused-qet-fndef-duplicate-cps",
+        /// The symbol made for an element has connection points twice.
+        QetSymbolDuplicateCps { reason } = "refused-qet-symbol-duplicate-cps",
+        /// A line of the symbol map does not read (`reason` is the map reader's own text).
+        QetMapLine { line, reason } = "refused-qet-map-line",
+        /// An archive uses encryption or a compression method that is not read.
+        EplanArchiveMethod = "refused-eplan-archive-method",
+        /// An archive names a member by a path it must not use, or twice.
+        EplanArchivePath = "refused-eplan-archive-path",
+        /// A part file is no XML text.
+        EplanBinaryPart = "refused-eplan-binary-part",
+        /// An archive is damaged.
+        EplanArchiveDamaged = "refused-eplan-archive-damaged",
+        /// The EDZ holds no part data.
+        EplanNoPartData = "refused-eplan-no-part-data",
+        /// The length unit of a part file is not known.
+        EplanUnknownUnit { unit } = "refused-eplan-unknown-unit",
+        /// A part inside a part (the `line`).
+        EplanNestedPart { line } = "refused-eplan-nested-part",
+        /// A member of the EDZ holds no part.
+        EplanMemberNoPart { member } = "refused-eplan-member-no-part",
+        /// The file holds no part.
+        EplanFileNoPart = "refused-eplan-file-no-part",
+        /// A column of the map is not in the table.
+        MapColumnMissing { header, member } = "refused-map-column-missing",
+        /// A function definition the map names is missing.
+        EplanFnDefMissing { key } = "refused-eplan-fndef-missing",
+        /// The key of a map is no name.
+        MapKeyNotName = "refused-map-key-not-name",
+        /// A workbook has no sheet.
+        WorkbookNoSheet = "refused-workbook-no-sheet",
+        /// A table has no header row.
+        NoHeaderRow = "refused-no-header-row",
+        /// The drawing names no unit and none was chosen.
+        DxfNoUnit = "refused-dxf-no-unit",
+        /// The drawing has no layout of this name.
+        DxfNoLayout { name } = "refused-dxf-no-layout",
+        /// The file has no DXF section.
+        DxfNoSection = "refused-dxf-no-section",
+        /// A coordinate of an outline is outside the range of a part.
+        DxfOutlineRange = "refused-dxf-outline-range",
+        /// A group code is no number.
+        DxfGroupCodeNotNumber = "refused-dxf-group-code-not-number",
+        /// The file ends after a group code.
+        DxfEndsAfterGroupCode = "refused-dxf-ends-after-group-code",
+        /// A group code is not known.
+        DxfUnknownGroupCode { code } = "refused-dxf-unknown-group-code",
+        /// The value of a group code is no number.
+        DxfValueNotNumber { code } = "refused-dxf-value-not-number",
+        /// The value of a group code is no integer.
+        DxfValueNotInteger { code } = "refused-dxf-value-not-integer",
+        /// The binary file ends inside a value.
+        DxfBinaryEndsInValue = "refused-dxf-binary-ends-in-value",
+        /// The binary file ends inside a string.
+        DxfBinaryEndsInString = "refused-dxf-binary-ends-in-string",
+        /// No DWG converter is configured.
+        DwgNoConverter = "refused-dwg-no-converter",
+        /// The DWG converter failed (`why` is the converter's or the system's own text).
+        DwgFailed { why } = "refused-dwg-failed",
+        /// The DWG converter ran longer than it may.
+        DwgTimedOut { seconds } = "refused-dwg-timed-out",
+        /// The DWG converter wrote no DXF.
+        DwgNoOutput = "refused-dwg-no-output",
+        /// The DWG conversion was cancelled.
+        DwgCancelled = "refused-dwg-cancelled",
+        /// The tables are imported into the fixed lineage only.
+        TablesLineageOnly = "refused-tables-lineage-only",
+        /// A table file is given twice.
+        TablesFileTwice { file } = "refused-tables-file-twice",
+        /// The project table has no project row.
+        TablesNoProject = "refused-tables-no-project",
+        /// The project the import targets is not the project the table names.
+        TablesProjectMismatch { context, key, project } = "refused-tables-project-mismatch",
+        /// The project row is unusable.
+        TablesProjectUnusable = "refused-tables-project-unusable",
+        /// A table has an empty header row.
+        HeaderRowEmpty = "refused-header-row-empty",
+        /// A table is no UTF-8 text.
+        TableNotUtf8 = "refused-table-not-utf8",
+        /// A quoted field is not closed.
+        QuoteNotClosed = "refused-quote-not-closed",
+        /// Text follows the closing quote of a field.
+        TextAfterQuote { text } = "refused-text-after-quote",
+        /// A column of a table appears twice.
+        ColumnTwice { header } = "refused-column-twice",
+        /// A member of the map is read only where the part's fields are known.
+        MapMemberNeedsFields { member } = "refused-map-member-needs-fields",
+        /// The workbook has no sheet of this name.
+        WorkbookNoSheetNamed { name } = "refused-workbook-no-sheet-named",
+        /// A ZIP archive has no central directory.
+        ZipNoCentralDirectory = "refused-zip-no-central-directory",
+        /// A ZIP archive's central directory is broken.
+        ZipBrokenCentralDirectory = "refused-zip-broken-central-directory",
+        /// A ZIP64 workbook is not read.
+        Zip64 = "refused-zip64",
+        /// An encrypted workbook is not read.
+        ZipEncrypted = "refused-zip-encrypted",
+        /// The name of an entry of an archive is refused (`reason` is the rule's own text).
+        ZipEntryName { name_why: ArchiveNameWhy, name } = "refused-zip-entry-name",
+        /// An entry of an archive is listed twice.
+        ZipEntryTwice { name } = "refused-zip-entry-twice",
+        /// An entry of an archive is broken.
+        ZipEntryBroken { name } = "refused-zip-entry-broken",
+        /// An entry of an archive cannot be inflated.
+        ZipEntryInflate { name } = "refused-zip-entry-inflate",
+        /// An entry uses a compression method that is not read.
+        ZipCompression { method, name } = "refused-zip-compression",
+        /// An entry unpacks to another size than its directory states.
+        ZipEntrySize { name, actual, stated } = "refused-zip-entry-size",
+        /// An entry of an archive is no UTF-8 text.
+        ZipEntryNotUtf8 { name } = "refused-zip-entry-not-utf8",
+        /// A part of a workbook declares a DOCTYPE.
+        XlsxDoctype = "refused-xlsx-doctype",
+        /// A target of a relationship leaves the archive.
+        XlsxTargetLeaves { target } = "refused-xlsx-target-leaves",
+        /// A shared-string index is no number.
+        XlsxSharedIndex { value } = "refused-xlsx-shared-index",
+        /// A shared string does not exist.
+        XlsxSharedMissing { index } = "refused-xlsx-shared-missing",
+        /// The workbook part is missing.
+        XlsxNoWorkbookPart { part } = "refused-xlsx-no-workbook-part",
+        /// A sheet relationship is missing.
+        XlsxSheetRelationship { rid } = "refused-xlsx-sheet-relationship",
+        /// The part of a sheet is missing.
+        XlsxNoSheetPart { path } = "refused-xlsx-no-sheet-part",
+        /// A row number is no number.
+        XlsxRowNumber { value } = "refused-xlsx-row-number",
+        /// A cell reference does not read.
+        XlsxCellReference { value } = "refused-xlsx-cell-reference",
+        /// The root of an AutomationML file is not `CAEXFile`.
+        CaexRoot { root } = "refused-caex-root",
+        /// The CAEX version is not read.
+        CaexVersion { version } = "refused-caex-version",
+        /// The file holds no AutomationML project.
+        CaexNoProject = "refused-caex-no-project",
+        /// An attribute of an AutomationML element is no whole number.
+        CaexAttributeNotNumber { name, element, value } = "refused-caex-attribute-not-number",
+        /// The file ends inside an element.
+        FileEndsInElement = "refused-file-ends-in-element",
+        /// The file holds no element.
+        FileNoElement = "refused-file-no-element",
+        /// The file holds more than one root element.
+        FileManyRoots = "refused-file-many-roots",
+    }
+}
+
+/// A file name that is no file name, as a refusal says it.
+impl From<crate::InputNameError> for Say {
+    fn from(e: crate::InputNameError) -> Say {
+        match e {
+            crate::InputNameError::Empty => RefuseSay::InputNameEmpty.into(),
+            crate::InputNameError::NotAFileName => RefuseSay::InputNameNotAFileName.into(),
+        }
     }
 }

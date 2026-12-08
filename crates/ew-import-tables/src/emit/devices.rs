@@ -63,7 +63,7 @@ fn part_uses(cx: &Cx<'_>, r: &mut Rd<'_>) -> (Vec<PartUse>, Vec<String>) {
                 });
                 keys.push(key.to_owned());
             }
-            None => r.fail(TablesSay::unknown_in("part", key, "parts")),
+            None => r.fail(TablesSay::unknown_in(ew_interop_api::Thing::PART, key, "parts")),
         }
     }
     (out, keys)
@@ -204,7 +204,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
                 None => {
                     cx.unresolved(
                         row,
-                        TablesSay::unknown_in("configuration-project", key, "plc_station"),
+                        TablesSay::unknown_in(ew_interop_api::Thing::CONFIGURATION_PROJECT, key, "plc_station"),
                     );
                     continue;
                 }
@@ -281,7 +281,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             match index.get(p.as_str()) {
                 Some(j) => parents[i] = Some(*j),
                 None => {
-                    cx.unresolved(*row, TablesSay::unknown("parent", p));
+                    cx.unresolved(*row, TablesSay::unknown(ew_interop_api::Thing::Parent, p));
                     pre[i] = true;
                 }
             }
@@ -289,7 +289,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
     }
     let fates = parent_fates(&parents, &pre);
     let rows: Vec<Row<'_>> = pending.iter().map(|(row, _, _)| *row).collect();
-    cx.report_fates(&rows, &fates, "devices");
+    cx.report_fates(&rows, &fates, ew_interop_api::TableRows::Devices);
     let ids: Vec<Id<Device>> = pending.iter().map(|(_, _, d)| d.id).collect();
     for (i, (row, _, mut device)) in pending.into_iter().enumerate() {
         if fates[i] != Fate::Kept {
@@ -436,14 +436,14 @@ fn function_cps(
     if let Some(part) = named {
         let n = template.unwrap_or(0);
         if !cx.parts.contains_key(part) {
-            r.fail(TablesSay::unknown_in("part", part, "part"));
+            r.fail(TablesSay::unknown_in(ew_interop_api::Thing::PART, part, "part"));
         } else if origin.is_none_or(|(k, m, _, _)| k != part || m != n) {
-            let role = if *role == FnRole::Main { "main" } else { "aux" };
+            let role = if *role == FnRole::Main { ew_interop_api::Role::Main } else { ew_interop_api::Role::Aux };
             r.fail(TablesSay::TemplateOrigin {
                 part: part.into(),
                 template: n.into(),
                 fndef: fndef.into(),
-                role: role.into(),
+                role,
             });
         }
     } else if template.is_some() {
@@ -547,7 +547,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                 Some(k) => match cx.external_refs.get(k) {
                     Some(id) => Some(*id),
                     None => {
-                        r.fail(TablesSay::unknown_in("external-reference", k, "ip_external"));
+                        r.fail(TablesSay::unknown_in(ew_interop_api::Thing::EXTERNAL_REFERENCE, k, "ip_external"));
                         None
                     }
                 },
@@ -614,7 +614,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         }
         let Some(def) = cx.fndef_id(&fndef) else {
-            cx.unresolved(row, TablesSay::unknown("fndef", fndef));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::FNDEF, fndef));
             continue;
         };
         let device_id = match &device {
@@ -622,7 +622,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(d) => match cx.devices.get(d) {
                 Some(info) => Some(info.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown("device", d));
+                    cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::DEVICE, d));
                     continue;
                 }
             },
@@ -812,7 +812,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut ip_fn = None;
         for f in &functions {
             match cx.functions.get(f) {
-                None => problem = Some(TablesSay::unknown("function", f)),
+                None => problem = Some(TablesSay::unknown(ew_interop_api::Thing::FUNCTION, f)),
                 Some(info) => {
                     if info.ip {
                         if functions.len() > 1 {
@@ -852,11 +852,11 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             _ => None,
         };
         let Some(page_info) = cx.pages.get(&page).copied() else {
-            cx.unresolved(row, TablesSay::unknown("page", page));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::PAGE, page));
             continue;
         };
         let Some(sym) = cx.lib.symbol(&symbol) else {
-            cx.unresolved(row, TablesSay::unknown("symbol", symbol));
+            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::SYMBOL, symbol));
             continue;
         };
         // EW's arrow forms are their direction's (`ew.gen.ip` the source's outgoing arrow,
@@ -874,15 +874,15 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             && form != wants
         {
             let (direction, arrow) = if wants {
-                ("target", "incoming")
+                (ew_interop_api::Direction::Target, ew_interop_api::Arrow::Incoming)
             } else {
-                ("source", "outgoing")
+                (ew_interop_api::Direction::Source, ew_interop_api::Arrow::Outgoing)
             };
             cx.malformed(
                 row,
                 TablesSay::InterruptionPointWrongArrow {
-                    direction: direction.into(),
-                    arrow: arrow.into(),
+                    direction,
+                    arrow,
                     symbol: (&symbol).into(),
                 },
             );

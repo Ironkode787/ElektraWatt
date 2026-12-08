@@ -493,9 +493,7 @@ fn a_drawing_without_a_unit_asks_for_one_and_reports_the_choice() {
     .unwrap_err();
     assert_eq!(
         e,
-        ImportError::Unsupported {
-            message: ew_import_dxf::NO_UNIT.to_owned()
-        }
+        ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit)
     );
     assert_eq!(probe(&d, &Limits::default()).unwrap().unit, None);
     let options = DxfOptions {

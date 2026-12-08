@@ -120,27 +120,19 @@ fn report_builders() {
     assert_eq!(plain.location, None);
 }
 
+/// A refusal is a message kind with its arguments, in the line a log prints; the program words it elsewhere
+/// (`ew_checks::rules::imp::refusal_text`).
 #[test]
 fn import_error_display() {
-    let e = ImportError::LimitExceeded {
-        what: "XML depth".into(),
-        limit: 256,
-    };
-    assert_eq!(e.to_string(), "input exceeds the XML depth limit of 256");
-    let e = ImportError::Malformed {
-        message: "unclosed tag".into(),
-        line: Some(7),
-    };
-    assert_eq!(e.to_string(), "malformed input at line 7: unclosed tag");
-    let e = ImportError::Malformed {
-        message: "no root".into(),
-        line: None,
-    };
-    assert_eq!(e.to_string(), "malformed input: no root");
-    let e = ImportError::Unsupported {
-        message: "version 9".into(),
-    };
-    assert_eq!(e.to_string(), "unsupported input: version 9");
+    use ew_interop_api::{LimitWhat, RefuseSay};
+    let e = ImportError::limit(LimitWhat::XmlDepth, 256);
+    assert_eq!(e.to_string(), "refused-limit: limit_what=xml-depth, limit=256");
+    let e = ImportError::malformed(RefuseSay::XmlReader { reason: "unclosed tag".into() }, Some(7));
+    assert_eq!(e.to_string(), "line 7: refused-xml-reader: reason=unclosed tag");
+    let e = ImportError::malformed(RefuseSay::FileNoElement, None);
+    assert_eq!(e.to_string(), "refused-file-no-element");
+    let e = ImportError::unsupported(RefuseSay::CaexVersion { version: "9".into() });
+    assert_eq!(e.to_string(), "refused-caex-version: version=9");
 }
 
 #[test]

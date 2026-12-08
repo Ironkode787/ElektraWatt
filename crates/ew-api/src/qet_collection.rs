@@ -54,11 +54,8 @@ pub struct Collection {
 pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
     let limits = Limits::default();
     let io = |p: &Path, e: std::io::Error| CatalogError::Io(p.display().to_string(), e);
-    let too_many = |what: &str, limit: u64| {
-        CatalogError::Import(crate::catalog::ImportError::LimitExceeded {
-            what: what.to_owned(),
-            limit,
-        })
+    let too_many = |what: ew_interop_api::LimitWhat, limit: u64| {
+        CatalogError::Import(crate::catalog::ImportError::limit(what, limit))
     };
     let mut found: Vec<(String, std::path::PathBuf)> = Vec::new();
     let mut too_deep: Vec<(String, Say)> = Vec::new();
@@ -83,8 +80,7 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
                 too_deep.push((path, say.into()));
             } else if meta.is_file() && name.to_ascii_lowercase().ends_with(".elmt") {
                 if found.len() as u64 >= u64::from(limits.max_archive_entries) {
-                    return Err(too_many(
-                        "collection files",
+                    return Err(too_many(ew_interop_api::LimitWhat::CollectionFiles,
                         u64::from(limits.max_archive_entries),
                     ));
                 }
@@ -108,7 +104,7 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
         }
         total += len;
         if total > limits.max_input_bytes {
-            return Err(too_many("collection size", limits.max_input_bytes));
+            return Err(too_many(ew_interop_api::LimitWhat::CollectionSize, limits.max_input_bytes));
         }
         elements.push((path, std::fs::read(&file).map_err(|e| io(&file, e))?));
     }

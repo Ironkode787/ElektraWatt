@@ -25,7 +25,10 @@ fn read(d: &Dxf) -> Result<ew_import_dxf::Converted, ImportError> {
 /// The refusal's subject.
 fn refused(d: &Dxf) -> String {
     match read(d) {
-        Err(ImportError::LimitExceeded { what, .. }) => what,
+        Err(ImportError::LimitExceeded { say }) => match say.arg("limit_what") {
+            Some(ew_interop_api::Arg::Text(t)) => t.clone(),
+            other => panic!("no limit word: {other:?}"),
+        },
         other => panic!("expected a limit, got {:?}", other.map(|c| c.items.len())),
     }
 }
@@ -62,7 +65,7 @@ fn a_block_that_inserts_itself_twice_is_refused_by_the_budget() {
         &[("A", &body)],
         &[(0, "INSERT"), (8, "0"), (2, "A"), (10, "0"), (20, "0")],
     );
-    assert_eq!(refused(&d), "DXF memory budget");
+    assert_eq!(refused(&d), "dxf-memory-budget");
 }
 
 #[test]
@@ -84,7 +87,7 @@ fn nested_arrays_of_inserts_are_refused_by_the_budget() {
     };
     let inner = array("EMPTY");
     let d = drawing(&[("EMPTY", &[]), ("CELL", &inner)], &array("CELL"));
-    assert_eq!(refused(&d), "DXF memory budget");
+    assert_eq!(refused(&d), "dxf-memory-budget");
 }
 
 #[test]
@@ -96,7 +99,7 @@ fn more_pairs_than_the_budget_holds_are_refused_before_they_are_held() {
         d.p(0, "POINT");
     }
     d.end();
-    assert_eq!(refused(&d), "DXF memory budget");
+    assert_eq!(refused(&d), "dxf-memory-budget");
 }
 
 #[test]

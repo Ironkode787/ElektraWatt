@@ -80,14 +80,14 @@ struct Resolved<'a> {
 
 /// An unresolved conductor end: the reason and the placed element when one was found.
 struct Unresolved<'a> {
-    reason: &'static str,
+    reason: ew_interop_api::EndReason,
     placed: Option<&'a Placed>,
 }
 
 /// One candidate binding of a conductor end.
 type EndResult<'a> = Result<Resolved<'a>, Unresolved<'a>>;
 
-fn unresolved<'a>(reason: &'static str, placed: Option<&'a Placed>) -> Unresolved<'a> {
+fn unresolved<'a>(reason: ew_interop_api::EndReason, placed: Option<&'a Placed>) -> Unresolved<'a> {
     Unresolved { reason, placed }
 }
 
@@ -121,11 +121,11 @@ fn bind(placed: &Placed, index: usize) -> EndResult<'_> {
         Target::Function { function, cps } => match cps.get(index) {
             Some(Some(idx)) => Endpoint::Cp(*function, *idx),
             _ => {
-                return Err(unresolved("no-cp", Some(placed)));
+                return Err(unresolved(ew_interop_api::EndReason::NoCp, Some(placed)));
             }
         },
         Target::Junction { id, .. } => Endpoint::Junction(*id),
-        Target::Dropped => return Err(unresolved("not-imported", Some(placed))),
+        Target::Dropped => return Err(unresolved(ew_interop_api::EndReason::NotImported, Some(placed))),
     };
     Ok(Resolved {
         index,
@@ -141,25 +141,25 @@ fn resolve_at<'a>(terminal: &TerminalRef, lk: &Lookup<'_>, key: &str, placed: &'
             .terminals
             .iter()
             .position(|p| p.uuid.as_deref() == Some(t.as_str()))
-            .ok_or_else(|| unresolved("terminal-not-found", Some(placed)))?,
+            .ok_or_else(|| unresolved(ew_interop_api::EndReason::TerminalNotFound, Some(placed)))?,
         TerminalRef::Id(id) => {
             let inst = match lk.tids.get(id.trim()) {
                 Some((k, inst)) if k == key => *inst,
                 _ => {
                     return Err(unresolved(
-                        "terminal id does not belong to the element",
+                        ew_interop_api::EndReason::TerminalIdNotOfElement,
                         Some(placed),
                     ));
                 }
             };
             index_of_id(lk, placed, key, inst)
-                .ok_or_else(|| unresolved("terminal-not-found", Some(placed)))?
+                .ok_or_else(|| unresolved(ew_interop_api::EndReason::TerminalNotFound, Some(placed)))?
         }
         TerminalRef::Missing | TerminalRef::Other(_) => {
             if placed.terminals.len() == 1 {
                 0
             } else {
-                return Err(unresolved("terminal-not-specified", Some(placed)));
+                return Err(unresolved(ew_interop_api::EndReason::TerminalNotSpecified, Some(placed)));
             }
         }
     };
@@ -257,22 +257,22 @@ fn resolve_end<'a>(end: &End, lk: &Lookup<'_>, reg: &'a Registry, ix: &CopyIndex
             }
             match reg.get(&(lk.diagram.index, u.clone())) {
                 Some(placed) => Cand::One(resolve_at(terminal, lk, u, placed)),
-                None => Cand::One(Err(unresolved("element-not-found", None))),
+                None => Cand::One(Err(unresolved(ew_interop_api::EndReason::ElementNotFound, None))),
             }
         }
         (None, TerminalRef::Id(id)) => {
             let Some((key, inst)) = lk.tids.get(id.trim()) else {
-                return Cand::One(Err(unresolved("terminal-id-not-found", None)));
+                return Cand::One(Err(unresolved(ew_interop_api::EndReason::TerminalIdNotFound, None)));
             };
             let Some(placed) = reg.get(&(lk.diagram.index, key.clone())) else {
-                return Cand::One(Err(unresolved("element-not-found", None)));
+                return Cand::One(Err(unresolved(ew_interop_api::EndReason::ElementNotFound, None)));
             };
             let Some(index) = index_of_id(lk, placed, key, *inst) else {
-                return Cand::One(Err(unresolved("terminal-not-found", Some(placed))));
+                return Cand::One(Err(unresolved(ew_interop_api::EndReason::TerminalNotFound, Some(placed))));
             };
             Cand::One(bind(placed, index))
         }
-        (None, _) => Cand::One(Err(unresolved("nothing-named", None))),
+        (None, _) => Cand::One(Err(unresolved(ew_interop_api::EndReason::NothingNamed, None))),
     }
 }
 
@@ -419,13 +419,13 @@ fn tidy(points: impl IntoIterator<Item = Pt2>) -> Vec<Pt2> {
 /// (`ew_commands::geometry::require_route`), in words, and is not drawn right-angled; `None` when it is one: every
 /// segment horizontal or vertical (within [`ROUNDING`]), every coordinate on the half grid (5 px) or equal to that
 /// coordinate of an end, and no segment running over another.
-fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
+fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<ew_interop_api::RouteReason> {
     let level = |u: Nm, v: Nm| (i128::from(u.0) - i128::from(v.0)).abs() <= i128::from(ROUNDING);
     if route
         .windows(2)
         .any(|s| !level(s[0].x, s[1].x) && !level(s[0].y, s[1].y))
     {
-        return Some("slanted");
+        return Some(ew_interop_api::RouteReason::Slanted);
     }
     let g = half_grid();
     let fits = |v: Nm, ends: [Nm; 2]| ends.contains(&v) || g.snap_point(v) == Some(v);
@@ -433,7 +433,7 @@ fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
         .iter()
         .all(|p| fits(p.x, [a.x, b.x]) && fits(p.y, [a.y, b.y]))
     {
-        return Some("off-grid");
+        return Some(ew_interop_api::RouteReason::OffGrid);
     }
     // Per line (horizontal or not, its constant coordinate at the whole px), the segments' intervals in order: one
     // that starts before the furthest end so far runs over an earlier one.
@@ -451,7 +451,7 @@ fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
         let mut reach = i64::MIN;
         for (lo, hi) in spans.iter() {
             if *lo < reach {
-                return Some("overlap");
+                return Some(ew_interop_api::RouteReason::Overlap);
             }
             reach = reach.max(*hi);
         }
@@ -593,16 +593,16 @@ fn wire_route(
     b: Option<(Pt2, Option<Dir4>)>,
     segments: &[Segment],
 ) -> (Vec<Pt2>, Option<QetSay>) {
-    let unrouted = |why: &str| {
+    let unrouted = |why: ew_interop_api::RouteReason| {
         (
             Vec::new(),
             Some(QetSay::WireUnrouted {
-                route_reason: why.into(),
+                route_reason: why,
             }),
         )
     };
     let (Some((pa, da)), Some((pb, db))) = (a, b) else {
-        return unrouted("no-position");
+        return unrouted(ew_interop_api::RouteReason::NoPosition);
     };
     if whole(pa) == whole(pb) {
         // Two terminals that touch: the one segment between their [`ROUNDING`] apart points, or nothing at one point
@@ -620,17 +620,17 @@ fn wire_route(
         }
     }
     let (Some(da), Some(db)) = (da, db) else {
-        return unrouted(set_aside.unwrap_or("direction-unknown"));
+        return unrouted(set_aside.unwrap_or(ew_interop_api::RouteReason::DirectionUnknown));
     };
     let Some(route) = auto_route(pa, &da, pb, &db) else {
-        return unrouted(set_aside.unwrap_or("out-of-range"));
+        return unrouted(set_aside.unwrap_or(ew_interop_api::RouteReason::OutOfRange));
     };
     match (route_problem(&route, pa, pb), set_aside) {
         (None, None) => (route, None),
         (None, Some(why)) => (
             route,
             Some(QetSay::WireStoredPathNotKept {
-                route_reason: why.into(),
+                route_reason: why,
             }),
         ),
         (Some(why), _) => unrouted(set_aside.unwrap_or(why)),
@@ -665,11 +665,11 @@ fn copy_at<'a>(
     ix: &CopyIndex,
 ) -> EndResult<'a> {
     let Some(key) = ix.copies.get(u).and_then(|c| c.get(n)) else {
-        return Err(unresolved("element-not-found", None));
+        return Err(unresolved(ew_interop_api::EndReason::ElementNotFound, None));
     };
     match reg.get(&(lk.diagram.index, key.clone())) {
         Some(placed) => resolve_at(terminal, lk, key, placed),
-        None => Err(unresolved("element-not-found", None)),
+        None => Err(unresolved(ew_interop_api::EndReason::ElementNotFound, None)),
     }
 }
 
@@ -867,7 +867,7 @@ fn map_conductors_counted(
                     loc,
                     QetSay::ConductorDropped {
                         which: which.into(),
-                        end_reason: e.reason.into(),
+                        end_reason: e.reason,
                     },
                 );
                 out.lost += 1;
@@ -1407,11 +1407,11 @@ mod tests {
     #[test]
     fn route_problems_are_named() {
         let (a, b) = (at(0, 0), at(100, 50));
-        assert_eq!(route_problem(&[a, b], a, b), Some("slanted"));
+        assert_eq!(route_problem(&[a, b], a, b), Some(ew_interop_api::RouteReason::Slanted));
         // A corner on the half grid (5 px) is one `connection.route` takes; one between its lines is not.
         assert_eq!(route_problem(&[a, at(55, 0), at(55, 50), b], a, b), None);
         let off = [a, at(53, 0), at(53, 50), b];
-        assert_eq!(route_problem(&off, a, b), Some("off-grid"));
+        assert_eq!(route_problem(&off, a, b), Some(ew_interop_api::RouteReason::OffGrid));
         // Out along y = 0, down, back along y = 50 past the start, up, and over the first segment again.
         let around = [
             at(0, 0),
@@ -1421,7 +1421,7 @@ mod tests {
             at(-50, 0),
             at(50, 0),
         ];
-        assert_eq!(route_problem(&around, at(0, 0), at(50, 0)), Some("overlap"));
+        assert_eq!(route_problem(&around, at(0, 0), at(50, 0)), Some(ew_interop_api::RouteReason::Overlap));
         assert_eq!(route_problem(&[a, at(100, 0), b], a, b), None);
     }
 

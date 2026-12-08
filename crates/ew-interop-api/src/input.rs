@@ -148,3 +148,18 @@ impl ImportInput {
         self.sha256
     }
 }
+
+impl ArchiveNameError {
+    /// The reason as the word of the program that names it in a refusal.
+    pub fn word(self) -> crate::ArchiveNameWhy {
+        use crate::ArchiveNameWhy as W;
+        match self {
+            ArchiveNameError::Empty => W::Empty,
+            ArchiveNameError::ParentSegment => W::ParentSegment,
+            ArchiveNameError::Absolute => W::Absolute,
+            ArchiveNameError::Backslash => W::Backslash,
+            ArchiveNameError::Colon => W::Colon,
+            ArchiveNameError::Control => W::Control,
+        }
+    }
+}

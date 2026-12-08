@@ -50,13 +50,24 @@ pub enum CatalogError {
     NeedsBump(Vec<String>),
 }
 
+impl CatalogError {
+    /// The error in the words of `lang` (`en-GB` or `nl-NL`): a refusal of the file as a finding is worded, the rest as
+    /// it is ([`std::fmt::Display`], the command line's words).
+    pub fn said(&self, lang: &str) -> String {
+        match self {
+            CatalogError::Import(e) => crate::import::refusal_said(e, lang),
+            other => other.to_string(),
+        }
+    }
+}
+
 impl std::fmt::Display for CatalogError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CatalogError::Io(name, e) => write!(f, "{name}: {e}"),
             CatalogError::SourceKey(m) => f.write_str(m),
             CatalogError::Map(e) => write!(f, "{e}"),
-            CatalogError::Import(e) => write!(f, "{e}"),
+            CatalogError::Import(e) => f.write_str(&crate::import::refusal_said_by_default(e)),
             CatalogError::Refused(r) => write!(f, "{r}"),
             CatalogError::Library(e) => write!(f, "{e}"),
             CatalogError::NeedsBump(rows) => write!(
@@ -192,8 +203,12 @@ pub fn read_input(path: &Path, limits: &Limits) -> Result<ImportInput, CatalogEr
         .len();
     if len > limits.max_input_bytes {
         return Err(CatalogError::Import(ImportError::LimitExceeded {
-            what: format!("file size of {name}"),
-            limit: limits.max_input_bytes,
+            say: ew_interop_api::RefuseSay::LimitOf {
+                limit_what: ew_interop_api::LimitWhat::FileSize,
+                file: name.as_str().into(),
+                limit: limits.max_input_bytes.into(),
+            }
+            .into(),
         }));
     }
     let bytes = std::fs::read(path).map_err(|e| CatalogError::Io(name.clone(), e))?;

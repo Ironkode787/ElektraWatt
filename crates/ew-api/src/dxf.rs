@@ -13,7 +13,7 @@ use ew_interop_api::{ImportContext, ImportInput, ImportMode};
 use ew_schema::{GraphicShape, ImportLineage, LineageAnchor, Page, PageItemKind, Record};
 use ew_units::{Grid, Nm, Pt2};
 
-pub use ew_import_dxf::{Converted, DxfOptions, NO_UNIT, Probe, Space, Unit};
+pub use ew_import_dxf::{Converted, DxfOptions, Probe, Space, Unit};
 
 use crate::Session;
 use crate::import::{ApplyError, ImportBatch, ImportError, Limits, Refusal, front_door};
@@ -58,7 +58,7 @@ impl std::error::Error for DxfError {}
 impl From<Refusal> for DxfError {
     fn from(r: Refusal) -> DxfError {
         match r {
-            Refusal::Import(ImportError::Unsupported { message }) if message == NO_UNIT => DxfError::NoUnit,
+            Refusal::Import(ref e) if ew_import_dxf::is_no_unit(e) => DxfError::NoUnit,
             other => DxfError::Refused(other),
         }
     }
@@ -200,9 +200,7 @@ impl Session {
         converted: Option<Converted>,
     ) -> Result<ImportBatch, DxfError> {
         let input = ImportInput::new(name, bytes).map_err(|e| {
-            DxfError::Refused(Refusal::Import(ImportError::Unsupported {
-                message: e.to_string(),
-            }))
+            DxfError::Refused(Refusal::Import(ImportError::unsupported(ew_interop_api::Say::from(e))))
         })?;
         let sha = input.sha256();
         let copy = self.import_copy(
@@ -419,15 +417,11 @@ impl crate::import::FrontDoorOutput for Outline {}
 /// How long the converter may run: 120 s (doc 14 §11).
 pub const DWG_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
-/// The words of EW-IMP-257 when no converter is configured: what it is and how to give it.
-pub const DWG_HOW_TO: &str = "DWG files are read through the ODA File Converter, which ElektraWatt does not include. \
-     Install it from the Open Design Alliance, then give its program: with --converter, or in the window when it asks \
-     for it.";
 
 /// Why a DWG was not converted; nothing was imported.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum DwgError {
-    /// No converter is configured (EW-IMP-257's explanation, [`DWG_HOW_TO`]).
+    /// No converter is configured (EW-IMP-257's explanation: what the converter is and how to give it).
     NoConverter,
     /// The converter could not be started or ended with an error, in words.
     Failed(String),
@@ -439,19 +433,29 @@ pub enum DwgError {
     Cancelled,
 }
 
+impl DwgError {
+    /// What went wrong as a message kind with arguments, which the program words in the reader's language.
+    pub fn say(&self) -> ew_interop_api::Say {
+        use ew_interop_api::RefuseSay as R;
+        match self {
+            DwgError::NoConverter => R::DwgNoConverter,
+            DwgError::Failed(why) => R::DwgFailed { why: why.as_str().into() },
+            DwgError::TimedOut => R::DwgTimedOut { seconds: DWG_TIMEOUT.as_secs().into() },
+            DwgError::NoOutput => R::DwgNoOutput,
+            DwgError::Cancelled => R::DwgCancelled,
+        }
+        .into()
+    }
+
+    /// The words of the error in `lang` (`en-GB` or `nl-NL`).
+    pub fn said(&self, lang: &str) -> String {
+        crate::import::said(&self.say(), lang)
+    }
+}
+
 impl std::fmt::Display for DwgError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            DwgError::NoConverter => f.write_str(DWG_HOW_TO),
-            DwgError::Failed(why) => write!(f, "The ODA File Converter failed: {why}."),
-            DwgError::TimedOut => write!(
-                f,
-                "The ODA File Converter did not finish within {} seconds and was stopped.",
-                DWG_TIMEOUT.as_secs()
-            ),
-            DwgError::NoOutput => f.write_str("The ODA File Converter wrote no DXF for the drawing."),
-            DwgError::Cancelled => f.write_str("The conversion was cancelled."),
-        }
+        f.write_str(&self.said(ew_checks::messages::DEFAULT_LANGUAGE))
     }
 }
 

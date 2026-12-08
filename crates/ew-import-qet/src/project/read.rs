@@ -52,12 +52,9 @@ pub fn read_project(xml: &str, findings: &mut Findings, limits: &Limits) -> Resu
     let doc = parse_xml(xml, limits)?;
     let root = doc.root_element();
     if root.tag_name().name() != "project" {
-        return Err(ImportError::Unsupported {
-            message: format!(
-                "the root element is <{}>, not <project>",
-                clip(root.tag_name().name())
-            ),
-        });
+        return Err(ImportError::unsupported(ew_interop_api::RefuseSay::QetRootNotProject {
+            root: clip(root.tag_name().name()).into(),
+        }));
     }
     let lines = LineIndex::new(xml);
     let rd = Reader { xml, lines: &lines };

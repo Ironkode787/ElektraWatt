@@ -179,7 +179,10 @@ pub(crate) fn refusal_text(file: &str, refusal: &Refusal) -> String {
             };
             strings::format(key!("error-import-refused"), &[file, strings::text(reason)])
         }
-        Refusal::Import(e) => strings::format(key!("error-import"), &[file, &e.to_string()]),
+        Refusal::Import(e) => strings::format(
+            key!("error-import"),
+            &[file, &ew_api::import::refusal_said(e, strings::rule_language())],
+        ),
     }
 }
 

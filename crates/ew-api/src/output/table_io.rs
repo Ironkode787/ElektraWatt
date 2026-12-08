@@ -158,7 +158,7 @@ pub struct ImportTableOptions {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TableImportError {
     /// The reader refused the bytes.
-    Read(String),
+    Read(ImportError),
     /// A CSV without `--table`.
     CsvNoTable,
     /// A workbook whose `_ew` names no table, without `--table`.
@@ -180,7 +180,9 @@ pub enum TableImportError {
 impl fmt::Display for TableImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TableImportError::Read(why) => write!(f, "the file cannot be read: {why}"),
+            TableImportError::Read(why) => {
+                write!(f, "the file cannot be read: {}", crate::import::refusal_said_by_default(why))
+            }
             TableImportError::CsvNoTable => f.write_str("a CSV names no table: give `--table <key>`"),
             TableImportError::NoTable => f.write_str("the workbook names no table: give `--table <key>`"),
             TableImportError::Format(format) => write!(
@@ -565,13 +567,10 @@ impl Session {
         options: &ImportTableOptions,
     ) -> Result<TableImport, TableImportError> {
         let limits = ew_import_catalog::table_limits();
-        let read = |e: ImportError| TableImportError::Read(e.to_string());
+        let read = TableImportError::Read;
         // The reader's size bound first, before any other refusal reads the bytes.
         if bytes.len() as u64 > limits.max_input_bytes {
-            return Err(read(ImportError::LimitExceeded {
-                what: "input size".into(),
-                limit: limits.max_input_bytes,
-            }));
+            return Err(read(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes)));
         }
         let format = SourceFormat::detect(bytes);
         let mut notices = Vec::new();

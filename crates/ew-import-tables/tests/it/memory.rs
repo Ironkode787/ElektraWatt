@@ -87,9 +87,8 @@ fn the_importer_refuses_a_table_above_the_cell_budget() {
     let inputs = common::inputs(&[("project.csv", "key,derivation_profile\nJ-E-2416,2027.1\n")]);
     let r = importer.import(&inputs, &common::context());
     match r {
-        Err(ImportError::LimitExceeded { what, limit }) => {
-            assert!(what.contains("cell count"), "{what}");
-            assert_eq!(limit, 3);
+        Err(ImportError::LimitExceeded { say }) => {
+            assert_eq!(say.to_string(), "refused-limit-of: limit_what=cell-count, file=project.csv, limit=3");
         }
         other => panic!("{other:?}"),
     }
@@ -123,19 +122,16 @@ fn ctx_project_must_be_nil_or_the_derived_id() {
     let other = Id::from_uuid(ew_ids::Uuid::from_u128(0x1234));
     assert_ne!(other, derived);
     match import_into(other) {
-        Err(ImportError::Malformed { message, line }) => {
+        Err(ImportError::Malformed { say, line }) => {
             assert_eq!(line, Some(2));
-            assert!(
-                message.starts_with("EW-IMP-002: the import context targets project "),
-                "{message}"
-            );
-            assert!(message.contains(&other.to_string()), "{message}");
-            assert!(message.contains(&derived.to_string()), "{message}");
-            assert!(message.contains("`J-E-2416`"), "{message}");
-            assert!(
-                message.ends_with("the bootstrap creates its own project"),
-                "{message}"
-            );
+            assert_eq!(say.kind, "refused-tables-project-mismatch");
+            let arg = |name: &str| match say.arg(name) {
+                Some(ew_interop_api::Arg::Text(t)) => t.clone(),
+                other => panic!("{name}: {other:?}"),
+            };
+            assert_eq!(arg("context"), other.to_string());
+            assert_eq!(arg("project"), derived.to_string());
+            assert_eq!(arg("key"), "J-E-2416");
         }
         r => panic!("{r:?}"),
     }

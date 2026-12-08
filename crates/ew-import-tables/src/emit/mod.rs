@@ -250,11 +250,11 @@ impl<'l> Cx<'l> {
 
     /// Reports the rows of a parent column dropped by [`parent_fates`]: EW-IMP-002 for a row on a cycle,
     /// EW-IMP-003 for a row whose parent was dropped. `rows[i]` and `fates[i]` belong together.
-    pub(crate) fn report_fates(&mut self, rows: &[Row<'_>], fates: &[Fate], what: &str) {
+    pub(crate) fn report_fates(&mut self, rows: &[Row<'_>], fates: &[Fate], what: ew_interop_api::TableRows) {
         for (row, fate) in rows.iter().zip(fates) {
             match fate {
                 Fate::Kept | Fate::Dropped => {}
-                Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { rows: what.into() }),
+                Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { rows: what }),
                 Fate::Orphaned(p) => {
                     let parent = rows.get(*p).map_or("", |r| r.key());
                     self.unresolved(
@@ -296,13 +296,13 @@ impl<'l> Cx<'l> {
                 .junctions
                 .get(j)
                 .map(|id| Endpoint::Junction(*id))
-                .ok_or_else(|| TablesSay::unknown("junction", j));
+                .ok_or_else(|| TablesSay::unknown(ew_interop_api::Thing::JUNCTION, j));
         }
         if let Some(f) = text.strip_prefix("ip:") {
             let info = self
                 .functions
                 .get(f)
-                .ok_or_else(|| TablesSay::unknown("interruption-point", f))?;
+                .ok_or_else(|| TablesSay::unknown(ew_interop_api::Thing::InterruptionPoint, f))?;
             if !info.ip {
                 return Err(TablesSay::NotInterruptionPoint { value: f.into() });
             }
@@ -318,14 +318,14 @@ impl<'l> Cx<'l> {
         let device = self
             .devices
             .get(owner)
-            .ok_or_else(|| TablesSay::unknown("device", owner))?;
+            .ok_or_else(|| TablesSay::unknown(ew_interop_api::Thing::DEVICE, owner))?;
         if let Some(field_side) = &device.strip_field_side {
             let (designation, sel) = rest
                 .split_once('/')
                 .ok_or_else(|| TablesSay::TerminalCpNeedsSelector { value: value() })?;
             let terminal = format!("{owner}:{designation}");
             if !self.devices.contains_key(&terminal) {
-                return Err(TablesSay::unknown("terminal", &terminal));
+                return Err(TablesSay::unknown(ew_interop_api::Thing::Terminal, &terminal));
             }
             return self.terminal_cp(&terminal, sel, field_side);
         }

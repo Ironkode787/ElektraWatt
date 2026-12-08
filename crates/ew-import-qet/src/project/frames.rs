@@ -614,7 +614,7 @@ fn title_block(
                     Ok(image) => logos.push(image),
                     Err(reason) => report(QetSay::LogoNotImported {
                         logo: logo.into(),
-                        logo_reason: reason.into(),
+                        logo_reason: reason,
                     }),
                 }
                 String::new()
@@ -663,18 +663,18 @@ fn logo_image(
     name: &str,
     (x0, y0, x1, y1): (i64, i64, i64, i64),
     assets: &mut ItemsOut,
-) -> Result<Primitive, &'static str> {
-    let (_, storage, data) = t.logos.iter().find(|(n, _, _)| n == name).ok_or("no-logo")?;
+) -> Result<Primitive, ew_interop_api::LogoReason> {
+    let (_, storage, data) = t.logos.iter().find(|(n, _, _)| n == name).ok_or(ew_interop_api::LogoReason::NoLogo)?;
     let bytes = match storage.as_str() {
-        "base64" => ew_schema::base64_decode(data).map_err(|_| "refused")?,
+        "base64" => ew_schema::base64_decode(data).map_err(|_| ew_interop_api::LogoReason::Refused)?,
         "xml" => data.as_bytes().to_vec(),
-        _ => return Err("storage"),
+        _ => return Err(ew_interop_api::LogoReason::Storage),
     };
     let (asset, size) = assets.store_image(bytes).map_err(|say| match say {
-        QetSay::ImageTooLarge { .. } => "too-large",
-        _ => "refused",
+        QetSay::ImageTooLarge { .. } => ew_interop_api::LogoReason::TooLarge,
+        _ => ew_interop_api::LogoReason::Refused,
     })?;
-    let (w, h) = size.ok_or("no-size")?;
+    let (w, h) = size.ok_or(ew_interop_api::LogoReason::NoSize)?;
     let (w, h) = (i128::from(w.max(1)), i128::from(h.max(1)));
     // The cell in nm, and the picture scaled to fit it.
     let (cx0, cy0, cx1, cy1) = (px(x0).0, px(y0).0, px(x1).0, px(y1).0);
@@ -685,12 +685,12 @@ fn logo_image(
         (ch * w / h, ch)
     };
     let (dw, dh) = (
-        i64::try_from(dw).map_err(|_| "geometry")?,
-        i64::try_from(dh).map_err(|_| "geometry")?,
+        i64::try_from(dw).map_err(|_| ew_interop_api::LogoReason::Geometry)?,
+        i64::try_from(dh).map_err(|_| ew_interop_api::LogoReason::Geometry)?,
     );
     let (ox, oy) = (cx0 + (cx1 - cx0 - dw) / 2, cy0 + (cy1 - cy0 - dh) / 2);
     let rect =
-        Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh))).map_err(|_| "geometry")?;
+        Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh))).map_err(|_| ew_interop_api::LogoReason::Geometry)?;
     Ok(Primitive::Image(ImagePrim {
         rect,
         asset,

@@ -303,13 +303,19 @@ entries (`ReportEntry`, each with its `SourceLocation`, never a filesystem path,
 kind with named arguments, never as a sentence** (`ew_interop_api::Say`, `crates/ew-interop-api/src/say.rs`): an
 importer names the kind by a variant of its own enum (`QetSay`, `EplanSay`, `DxfSay`, `TablesSay`, `CatalogSay`) whose
 fields are the arguments. An argument is a number, a value of the source file as it is (a name, a path inside the source,
-a value as typed) or the stored name of a word of the program (a unit, the kind of a record, a reason): the program
-words the kind in the reader's language from the texts `import-<kind>` of `ew-checks`, a word of the program by its
-text `import-word-<argument>-<word>`, a value of the source as it is. The importer crates are permissive and hold no
-text. The window words an entry in its language (the Messages pane, the symbol editor's import notes), the command line
-in English; its JSON carries `kind`, `args` and the English `message` worded from them. Every kind is declared once, in
-`say.rs`; a test walks the kinds and proves each has both texts and fills every argument. The proposals beyond a quick
-fix are specified; not built:
+a value as typed) or a word of the program (a unit, a limit, the kind of a record, a reason): a value of an enum of
+`say.rs` that implements `Word` (a record by `ew_schema::Kind`, whose name is the program's own `record-<kind>-name`),
+never a string, so that a word without its text cannot be said. The program words the kind in the reader's language
+from the texts `import-<kind>` of `ew-checks`, a word of the program by its text `import-word-<argument>-<word>`, a
+value of the source as it is. The importer crates are permissive and hold no text. The same holds for the refusal of a
+whole file (`ImportError`: a limit, malformed, unsupported, a strict import's first finding): it carries a `Say`
+(`RefuseSay`), and the host's own reasons (`DwgError`, a row the parts set refuses) are kinds as well. The one function
+that words them for every reader is `ew_checks::rules::imp::import_text` (a finding) and `refusal_text` (a refusal):
+the Messages pane, the migration report, the symbol draft's details, the dialogs' banners and the command line all
+call it, the window with its language, the command line with the English. A reader's own text (a parser's, a library's)
+is an argument as it stands. Its JSON carries `kind`, `args` and the English `message` worded from them. Every kind and
+word is declared once, in `say.rs`; tests walk them and prove each has both texts and fills every argument. The
+proposals beyond a quick fix are specified; not built:
 
 ```rust
 pub enum Proposal { MergeStructure{from, into}, SetFields{target, fields}, BindText{text, target, field, value, confidence},
