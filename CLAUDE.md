@@ -23,10 +23,11 @@ cargo xtask gen                                 # regenerate generated files aft
 cargo xtask rules                               # the repository rules alone
 ```
 
-- Run `check` on the crates you changed and the crates that show the change. The whole workspace (`check` without
-  `-p`, about seven minutes) runs at the start and the end of a milestone and before a release, not per change.
-  The deep run (`check --deep`: the slow tests as well, about five minutes more; CONTRIBUTING.md, "Tests") runs at
-  the same moments.
+- Run `check` on the crates you changed and the crates that show the change, on the build machine where one
+  answers. The whole workspace (`check` without `-p`: about 17 minutes on the PC, about 6 on the build machine)
+  runs on the build machine at a package's gate, and on the PC at the start and the end of a milestone and before
+  a release, not per change: code for Windows alone is compiled only there. The deep run (`check --deep`: the slow
+  tests as well, about five minutes more; CONTRIBUTING.md, "Tests") runs on the PC at the same moments.
 - `check` also replays the persona briefs on the built programs when the change touches `tools/blind/`, `content/`
   or `xtask/`, and always for the whole workspace. A check that passes writes down its tree; on the same tree it
   says so and runs nothing.
