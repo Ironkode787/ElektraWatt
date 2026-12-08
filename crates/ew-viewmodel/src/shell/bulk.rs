@@ -501,7 +501,10 @@ impl ShellModel {
                     .iter()
                     .filter(|c| c.key.0.name() == "channel")
                     .count();
-                let cfg = command.parse::<FreezeAddresses>()?.config_project.as_uuid();
+                let Ok(Some(freeze)) = command.parse::<FreezeAddresses>() else {
+                    return None;
+                };
+                let cfg = freeze.config_project.as_uuid();
                 let name = self
                     .project_session()?
                     .plc_config_projects()

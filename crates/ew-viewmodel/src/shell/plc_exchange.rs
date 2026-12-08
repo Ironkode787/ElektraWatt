@@ -12,6 +12,7 @@
 //!
 //! Not here: the Export… form's fields are in `shell/creation.rs`; the station view in `shell/station.rs`.
 
+use ew_api::commands::{ApplyExchange, Resolution};
 use serde_json::{Map, Value, json};
 
 use super::{Outcome, ShellModel, failed, string_param};
@@ -434,7 +435,24 @@ impl ShellModel {
             return Outcome::refused(key!("reason-plc-import-closed"));
         };
         let mut apply = (*card.apply.0).clone();
-        apply.params["resolutions"] = json!(card.choices);
+        // The choices are `ours`, `theirs` or `create` (`act_plc_import_choose` refuses any other word).
+        if let Ok(Some(mut exchange)) = apply.parse::<ApplyExchange>() {
+            exchange.resolutions = (card.choices.iter())
+                .filter_map(|(id, word)| {
+                    let resolution = match word.as_str() {
+                        "ours" => Resolution::Ours,
+                        "theirs" => Resolution::Theirs,
+                        "create" => Resolution::Create,
+                        _ => return None,
+                    };
+                    Some((id.clone(), resolution))
+                })
+                .collect();
+            match ew_api::AnyCommand::of(&exchange) {
+                Ok(made) => apply = made,
+                Err(e) => return super::tools::command_failed(&e, &Value::Null),
+            }
+        }
         let out = self.run_commit(&apply);
         if out == Outcome::Done {
             self.dialog = None;

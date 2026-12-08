@@ -10,7 +10,7 @@ use crate::common;
 
 use common::{Tmp, done, new_project, refused, state, strip_at, strip_cursor, strip_row, strip_texts, toast};
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::tools::PickerMode;
 use serde_json::json;
 
@@ -160,6 +160,32 @@ fn add_accessory_before_the_first_terminal_in_table_mode() {
     strip_at(&mut s, &k5);
     done(&mut s, "strip.add_accessory", json!({}));
     assert_eq!(toast(&s), "Added end bracket after terminal 5 of -X1021.");
+    s.shutdown();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A designation the command reader refuses
+
+/// A designation the reader of `terminal.insert` refuses (a leading space, typed in a script or the palette) is
+/// refused in words by the commit; the shell reads the command back before it commits and must not stop there.
+#[test]
+fn a_designation_the_reader_refuses_is_refused_in_words() {
+    let tmp = Tmp::new("s207p2-69");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "strip.edit", json!({"strip": "-X1011"}));
+    let last = strip_row(&s, "Terminal", "PE");
+    strip_at(&mut s, &last);
+    let out = s.dispatch("strip.insert", &json!({"designation": " 9"}));
+    assert!(
+        matches!(&out, Outcome::Failed { message } if !message.is_empty()),
+        "{out:?}"
+    );
+    assert!(
+        !s.shown_rows(NavKind::Strips)
+            .iter()
+            .any(|r| r.key.ends_with(":9") || r.label == "9"),
+        "no terminal was inserted"
+    );
     s.shutdown();
 }
 

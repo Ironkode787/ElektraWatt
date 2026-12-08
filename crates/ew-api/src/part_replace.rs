@@ -234,12 +234,13 @@ impl Session {
             return None;
         };
         let mut command = self.part_pick_command(target, pick).ok()?;
-        if unplace && let Some(assign) = command.parse::<AssignPart>() {
+        // A command that cannot be written with `unplace` cannot be planned.
+        if unplace && let Ok(Some(assign)) = command.parse::<AssignPart>() {
             command = AnyCommand::of(&AssignPart {
                 on_rail: OnRail::Unplace,
                 ..assign
             })
-            .unwrap_or(command);
+            .ok()?;
         }
         let q = self.query();
         let mut engine = ew_commands::Engine::new(

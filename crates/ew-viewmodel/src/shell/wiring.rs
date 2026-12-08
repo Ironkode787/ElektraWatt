@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::ApplyLayout;
+use ew_api::commands::{ApplyLayout, Command as _};
 use ew_api::output::PageRow;
 use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
@@ -25,6 +25,26 @@ use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireTool, selection_kinds};
+
+/// The routes of a Route card's `layout.apply`, by connection, as points in page nm (the card's ghost). A plan the
+/// reader refuses (it was written by the session) has none.
+fn route_ghost(params: &Value) -> Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)> {
+    let command = ew_api::AnyCommand {
+        name: ApplyLayout::NAME.to_owned(),
+        params: params.clone(),
+    };
+    let Ok(Some(plan)) = command.parse::<ApplyLayout>() else {
+        return Vec::new();
+    };
+    (plan.routes.iter())
+        .map(|r| {
+            (
+                r.connection.as_uuid(),
+                r.route.iter().map(|p| (p.x.0, p.y.0)).collect(),
+            )
+        })
+        .collect()
+}
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
@@ -908,6 +928,7 @@ impl ShellModel {
                 key!("route-preview-lead"),
                 &[&page, &changed.len().to_string(), &his],
             );
+            let ghost = route_ghost(&params);
             return self.preview_host_card_as(
                 "layout.apply",
                 params,
@@ -917,6 +938,7 @@ impl ShellModel {
                     rows,
                     page,
                     routed: changed.len(),
+                    ghost,
                 },
             );
         }
@@ -971,6 +993,7 @@ impl ShellModel {
         let routed = plan.changed().len();
         let page = strings::format(key!("route-folio"), &[&folio]);
         let lead = strings::format_counted(crate::count_key!("route-preview-lead-his"), routed, &[&page]);
+        let ghost = route_ghost(&params);
         self.preview_host_card_as(
             "layout.apply",
             params,
@@ -980,6 +1003,7 @@ impl ShellModel {
                 rows,
                 page,
                 routed,
+                ghost,
             },
         )
     }
@@ -1000,12 +1024,15 @@ impl ShellModel {
     /// The routes an open Route card plans on the page of canvas `group`, in sheet nm, while the card is current: the
     /// canvas draws them as the preview's ghost until Apply or Cancel.
     pub fn route_preview(&self, group: usize) -> Vec<Vec<(i64, i64)>> {
-        let Some(card) = self
+        let Some(ghost) = self
             .props
             .card
             .as_ref()
-            .filter(|c| matches!(c.origin, crate::properties::CardOrigin::Route { .. }))
             .filter(|c| self.revision() == Some(c.preview.base_rev))
+            .and_then(|c| match &c.origin {
+                crate::properties::CardOrigin::Route { ghost, .. } => Some(ghost),
+                _ => None,
+            })
         else {
             return Vec::new();
         };
@@ -1013,23 +1040,10 @@ impl ShellModel {
             return Vec::new();
         };
         let page = canvas.page();
-        let Some(plan) = card.edit.command.parse::<ApplyLayout>() else {
-            return Vec::new();
-        };
-        plan.routes
+        ghost
             .iter()
-            .filter(|r| {
-                page.tables
-                    .connections
-                    .iter()
-                    .any(|t| t.id == r.connection.as_uuid())
-            })
-            .map(|r| {
-                r.route
-                    .iter()
-                    .map(|p| page.snapper.page_to_sheet((p.x.0, p.y.0)))
-                    .collect()
-            })
+            .filter(|(connection, _)| page.tables.connections.iter().any(|t| t.id == *connection))
+            .map(|(_, route)| route.iter().map(|p| page.snapper.page_to_sheet(*p)).collect())
             .collect()
     }
 

@@ -16,15 +16,15 @@
 
 use std::collections::BTreeSet;
 
-use ew_api::AnyCommand;
 use ew_api::commands::{EndpointParam, HintCp, MoveHint, MoveReps, RouteConnection};
 use ew_api::output::{Id, PageTables, TableEnd};
+use ew_api::{AnyCommand, CmdError};
 use ew_dl::EntityRef;
 use ew_units::arith::div_round_ties_toward_zero;
 use ew_units::{Nm, Pt2, Rect};
 use serde_json::json;
 
-use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, clamp64};
+use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, ToolOutput, clamp64};
 use crate::canvas::mm3;
 use crate::key;
 use crate::strings;
@@ -262,10 +262,10 @@ pub fn release_command(
     moved: &[EntityRef],
     steps: (i64, i64),
     connect: bool,
-) -> Box<AnyCommand> {
+) -> Result<Box<AnyCommand>, CmdError> {
     let cmd = move_command(&cx.page.tables, moved, steps);
-    let Some(mut moves) = cmd.parse::<MoveReps>() else {
-        return cmd;
+    let Some(mut moves) = cmd.parse::<MoveReps>()? else {
+        return Ok(cmd);
     };
     moves.routes = resolved_routes(cx, moved, steps);
     if connect {
@@ -294,8 +294,15 @@ pub fn release_command(
             })
             .collect();
     }
-    // A move past what a command's JSON holds has no typed form: it goes without them, as `move_command` made it.
-    AnyCommand::of(&moves).map_or(cmd, Box::new)
+    AnyCommand::of(&moves).map(Box::new)
+}
+
+/// What a tool answers when [`release_command`] cannot write the move: the command error in words, nothing committed.
+pub fn release_refused(e: &CmdError) -> ToolOutput {
+    ToolOutput::RefusedWith(
+        key!("error-command"),
+        crate::shell::tools::command_error_message(e, &serde_json::Value::Null),
+    )
 }
 
 /// The re-solved routes of a move of `moved` by `steps`, as `rep.move`'s `routes` entries (docs/design/06a-drafting.md

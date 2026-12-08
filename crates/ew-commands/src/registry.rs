@@ -240,34 +240,26 @@ impl AnyCommand {
         })
     }
 
-    /// The typed command `C` read back from a kept command (a preview's, a pending edit's, a history step's), read as
-    /// the registry reads it: `None` when this is another command; under `C`'s name or an alias (the parameters as
-    /// [`Command::alias_params`] gives them) `Some(_)`.
+    /// The typed command `C` read back from a command held as an `AnyCommand` (a preview's, a pending edit's, a history
+    /// step's), read as the registry reads it: `Ok(None)` when this is another command; under `C`'s name or an alias
+    /// (the parameters as [`Command::alias_params`] gives them) `Ok(Some(_))`, or the refusal
+    /// [`CommandRegistry::resolve`] gives parameters `C` does not read.
     ///
-    /// A command that is kept was read by the registry or written by a typed command ([`AnyCommand::of`]), so its
-    /// parameters read as `C`; the one that does not is a fault of the program, `debug_assert!`ed here and read as
-    /// "another command" in a release build, as the code before this read-back did. Nothing stored enters here: the
-    /// history is in memory only, and a command log, a script or a macro is resolved by the engine before a preview
-    /// keeps it. Use it for a kept command, never to check an untyped one ([`CommandRegistry::resolve`] does that).
-    pub fn parse<C: Command>(&self) -> Option<C> {
+    /// An `AnyCommand` is the untyped command: it is validated when an engine admits it, and the type does not say
+    /// whether that happened. A command the engine kept (a preview's, a history step's) was read; one the shell built
+    /// and has not committed yet may carry a person's input the reader refuses. The caller decides what a misread
+    /// means at its place: `let Ok(Some(x)) = kept.parse::<C>() else { … }` for a kept command.
+    pub fn parse<C: Command>(&self) -> Result<Option<C>, CmdError> {
         let params = if self.name == C::NAME {
             self.params.clone()
         } else if C::meta().aliases.contains(&self.name.as_str()) {
             C::alias_params(&self.name, self.params.clone())
         } else {
-            return None;
+            return Ok(None);
         };
-        match ew_schema::from_value_tracked(&params) {
-            Ok(cmd) => Some(cmd),
-            Err(e) => {
-                debug_assert!(
-                    false,
-                    "the kept command `{}` does not read as its struct: {e}",
-                    self.name
-                );
-                None
-            }
-        }
+        ew_schema::from_value_tracked(&params)
+            .map(Some)
+            .map_err(|e| crate::error::params_error(C::NAME, "", &e))
     }
 
     fn resolved(&self) -> Result<Box<dyn DynCommand>, CmdError> {

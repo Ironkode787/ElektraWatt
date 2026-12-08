@@ -1044,12 +1044,12 @@ impl ShellModel {
                 n += 1;
                 // A fix that is itself several (a valve's open ports plugged) joins as its parts.
                 match cmd.parse::<FixAll>() {
-                    Some(all) => fixes.extend(
+                    Ok(Some(all)) => fixes.extend(
                         all.fixes
                             .iter()
                             .map(|f| serde_json::json!({ "cmd": f.cmd, "params": f.params })),
                     ),
-                    None => fixes.push(serde_json::json!({ "cmd": fix.command, "params": cmd.params })),
+                    _ => fixes.push(serde_json::json!({ "cmd": fix.command, "params": cmd.params })),
                 }
             }
         }

@@ -14,3 +14,5 @@ When a release branch is cut, `docs/release-notes/<X.Y.Z>.md` is written from th
 (`## In short`, at most 30 one-line bullets for a draughtsman: docs/release/README.md, section 3), and the lines go
 from this file on both branches. From then on a fix to a candidate writes its line in `<X.Y.Z>.md`, and every other
 change here.
+
+- `behaviour-change`: a command log recorded with `--record` writes each command in its struct's form (docs/design/17-commands-cli.md §2.1): a move by drag or arrow keys records `"delta":[0,0]`, a usual medium `"discipline":"pneumatic"`; the log replays as before.

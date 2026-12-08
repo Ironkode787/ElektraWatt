@@ -66,7 +66,9 @@ use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Pt2, Rect};
 
 use super::black_box;
-use super::move_keys::{move_command, move_overlay, moved_set, readout, release_command, steps_between};
+use super::move_keys::{
+    move_command, move_overlay, moved_set, readout, release_command, release_refused, steps_between,
+};
 use super::route_edit::{RoutePart, moved_part, part_at, part_overlay, part_steps, route_command};
 use super::transform::{selected_movable, selected_reps, transform_command};
 use super::wire::PageGridMap;
@@ -1573,7 +1575,10 @@ impl SelectTool {
                 } else {
                     // The re-solved routes, and the proposals unless Alt is held at the release.
                     let connect = cx.connect_on_move && !(held.alt || mods.alt);
-                    ToolOutput::Commit(release_command(cx, &moved, steps, connect))
+                    match release_command(cx, &moved, steps, connect) {
+                        Ok(cmd) => ToolOutput::Commit(cmd),
+                        Err(e) => release_refused(&e),
+                    }
                 }
             }
             moving @ State::Moving { .. } => {
@@ -1807,7 +1812,10 @@ impl Tool for SelectTool {
                     return if steps == (0, 0) {
                         ToolOutput::Cancel
                     } else {
-                        ToolOutput::Commit(release_command(cx, &moved, steps, cx.connect_on_move))
+                        match release_command(cx, &moved, steps, cx.connect_on_move) {
+                            Ok(cmd) => ToolOutput::Commit(cmd),
+                            Err(e) => release_refused(&e),
+                        }
                     };
                 }
                 let Some(at) = self.cursor else {

@@ -292,16 +292,15 @@ impl ShellModel {
             designation,
         };
         let cmd = or_return!(self.strip_command(&edit));
-        let names: Vec<String> = cmd
-            .parse::<InsertTerminals>()
-            .map(|insert| {
-                insert
-                    .terminals
-                    .iter()
-                    .map(|t| t.designation.to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
+        // A designation the reader refuses (a person's input) leaves no names: the commit below refuses it in words.
+        let names: Vec<String> = match cmd.parse::<InsertTerminals>() {
+            Ok(Some(insert)) => insert
+                .terminals
+                .iter()
+                .map(|t| t.designation.to_string())
+                .collect(),
+            _ => Vec::new(),
+        };
         let out = self.run_commit(&cmd);
         if out != Outcome::Done {
             return out;

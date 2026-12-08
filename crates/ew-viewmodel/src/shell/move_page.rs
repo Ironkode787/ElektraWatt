@@ -162,7 +162,10 @@ impl ShellModel {
         let command = &card.edit.command;
         match command.name.as_str() {
             MoveReps::NAME => {
-                let page = command.parse::<MoveReps>()?.page?;
+                let Ok(Some(moved)) = command.parse::<MoveReps>() else {
+                    return None;
+                };
+                let page = moved.page?;
                 self.page_rows()
                     .iter()
                     .find(|r| r.id == page.as_uuid())

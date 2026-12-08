@@ -1143,14 +1143,19 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(e) => return api_refusal(e),
         };
-        if c.unplace
-            && let Some(assign) = cmd.parse::<AssignPart>()
-        {
-            cmd = AnyCommand::of(&AssignPart {
-                on_rail: OnRail::Unplace,
-                ..assign
-            })
-            .unwrap_or(cmd);
+        if c.unplace {
+            // A command that cannot be written with `unplace` is refused, never committed without it.
+            match cmd.parse::<AssignPart>() {
+                Ok(Some(assign)) => match AnyCommand::of(&AssignPart {
+                    on_rail: OnRail::Unplace,
+                    ..assign
+                }) {
+                    Ok(made) => cmd = made,
+                    Err(e) => return super::tools::command_failed(&e, &cmd.params),
+                },
+                Ok(None) => {}
+                Err(e) => return super::tools::command_failed(&e, &cmd.params),
+            }
         }
         // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
         let stays = if adds {

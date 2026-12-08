@@ -1583,7 +1583,9 @@ impl Session {
             .map(|c| (**c).clone())
             .ok_or(PartDraftError::Refused(key!("reason-part-edit-target")))?;
         let mut edited = held.clone();
-        let edit = (command.parse::<EditPartCopy>()).expect("the draft's command reads as its struct");
+        let Ok(Some(edit)) = command.parse::<EditPartCopy>() else {
+            unreachable!("`part_edit_command` wrote a part.edit_copy");
+        };
         edited.item = serde_json::from_value(edit.part).expect("the draft's part");
         let diff = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited));
         let devices: BTreeSet<Id<Device>> = q

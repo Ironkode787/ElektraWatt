@@ -404,8 +404,9 @@ impl ShellModel {
             }
         };
         // The usual medium is made and defined at those ports in one step (`fluid.medium.edit {set, at}`).
+        // A define the reader refuses (a person's medium ID) goes on to the commit, which refuses it in words.
         let cmd = match (preset, cmd.parse::<DefineMedium>()) {
-            (Some(word), Some(define)) => {
+            (Some(word), Ok(Some(define))) => {
                 let Some(set) = crate::shell::creation::medium_preset_set(word)
                     .and_then(|set| serde_json::from_value::<MediumParam>(set).ok())
                 else {
@@ -422,17 +423,16 @@ impl ShellModel {
                 };
                 match AnyCommand::of(&edit) {
                     Ok(made) => made,
-                    Err(_) => return failed(key!("error-bad-param"), &["preset"]),
+                    Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
                 }
             }
             _ => cmd,
         };
         // A valve's position typed that another valve holds: the window offers to swap the two.
         if row.path == "derived.position"
-            && let Some((parent, Some(position))) = cmd.parse::<AttachChildren>().map(|attach| {
-                let first = attach.children.first().and_then(|c| c.position);
-                (attach.parent.as_uuid(), first.map(u64::from))
-            })
+            && let Ok(Some(attach)) = cmd.parse::<AttachChildren>()
+            && let parent = attach.parent.as_uuid()
+            && let Some(position) = attach.children.first().and_then(|c| c.position).map(u64::from)
             && let Some(holder) = project
                 .session
                 .valve_at(parent, position)
@@ -470,7 +470,10 @@ impl ShellModel {
         // A position typed for a placement on a rail goes to the nearest place that fits: what it became is said.
         let typed = (row.path == "derived.position")
             .then(|| {
-                let s = cmd.parse::<MovePlacement>()?.pose.t[0].0;
+                let Ok(Some(moved)) = cmd.parse::<MovePlacement>() else {
+                    return None;
+                };
+                let s = moved.pose.t[0].0;
                 let panel = self.panel_tables()?;
                 let before = panel.placement(target)?.clone();
                 before.carrier?;
@@ -812,7 +815,9 @@ impl ShellModel {
             return None;
         }
         let base_rev = self.revision()?;
-        let set = edit.command.parse::<SetFields>()?;
+        let Ok(Some(set)) = edit.command.parse::<SetFields>() else {
+            return None;
+        };
         let letter = match set.path.as_str() {
             "tag.letter" => set.value,
             "tag" => set.value.get("letter")?.clone(),
@@ -907,7 +912,7 @@ impl ShellModel {
             self.props.edit = None;
             self.props.error = None;
             self.props.tag_proposal = None;
-            let toast = if let Some(join) = proposal.command.parse::<JoinDevice>() {
+            let toast = if let Ok(Some(join)) = proposal.command.parse::<JoinDevice>() {
                 self.joined_toast(join.rep.as_uuid(), &notices)
             } else {
                 Some(strings::format(

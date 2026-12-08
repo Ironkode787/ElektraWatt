@@ -1276,7 +1276,9 @@ impl Session {
     /// change (one row of the wire list each) and the wire markers that change with them, as `(in scope, changed,
     /// markers)`; `None` for a preview of another command.
     pub fn renumber_wires_counts(&self, preview: &Preview) -> Option<(usize, usize, usize)> {
-        let cmd = preview.command().parse::<commands::RenumberWires>()?;
+        let Ok(Some(cmd)) = preview.command().parse::<commands::RenumberWires>() else {
+            return None;
+        };
         let (before, after) = (self.query(), self.query_over(preview.candidate()));
         let changed = self.derived_diff(preview).wires;
         let (rb, ra) = (
@@ -1319,7 +1321,7 @@ impl Session {
     /// The preview of `project.assets.purge` runs the purge ([`Session::purge_assets`] with the listed hashes) and
     /// commits the command's marker line only when the files are removed.
     pub fn commit(&mut self, preview: Preview) -> Result<Receipt, CmdError> {
-        if let Some(purge) = preview.command().parse::<PurgeAssets>() {
+        if let Some(purge) = preview.command().parse::<PurgeAssets>()? {
             return self.commit_purge(preview, &purge);
         }
         let before = self.engine.model().clone();

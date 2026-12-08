@@ -945,9 +945,9 @@ impl Session {
                         .iter()
                         .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
                         .collect();
-                    cmd = if let Some(set) = cmd.parse::<SetFields>() {
+                    cmd = if let Some(set) = cmd.parse::<SetFields>().map_err(ApiError::Cmd)? {
                         AnyCommand::of(&SetFields { copies, ..set })
-                    } else if let Some(many) = cmd.parse::<SetManyFields>() {
+                    } else if let Some(many) = cmd.parse::<SetManyFields>().map_err(ApiError::Cmd)? {
                         AnyCommand::of(&SetManyFields { copies, ..many })
                     } else {
                         Ok(cmd)

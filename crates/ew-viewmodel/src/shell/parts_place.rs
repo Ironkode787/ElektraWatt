@@ -1822,7 +1822,10 @@ impl ShellModel {
         let out = self.run_commit(&kept.command);
         if out == Outcome::Done {
             self.libraries_changed();
-            let to = kept.command.parse::<KeepPart>().map(|keep| keep.to.as_uuid());
+            let to = match kept.command.parse::<KeepPart>() {
+                Ok(Some(keep)) => Some(keep.to.as_uuid()),
+                _ => None,
+            };
             if let (Some(session), Some(to)) = (self.parts_session(), to)
                 && let Ok(sheet) = session.part_draft(to)
             {

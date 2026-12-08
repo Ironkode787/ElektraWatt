@@ -11,7 +11,7 @@
 //! `script <base name>` for a replayed command log, `external change`, `import`, else `Origin::label`. The shell's own
 //! annotations (`quick fix <rule>`) are view state and stay in the shell.
 
-use ew_commands::{History, Origin};
+use ew_commands::{History, HistoryEntry, Origin};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_ids::Id;
 use ew_model::Model;
@@ -98,6 +98,20 @@ fn settings_step(set: &SetProjectSettings) -> String {
     }
 }
 
+/// The label of the history entry `e` (see [`HistoryRow::label`]): the engine kept its command, so it reads as its struct.
+fn label_of(e: &HistoryEntry) -> String {
+    let command = e.command();
+    if let Ok(Some(apply)) = command.parse::<ApplyLayout>()
+        && !apply.parts.is_empty()
+    {
+        return ARRANGE_STEP.to_owned();
+    }
+    if let Ok(Some(set)) = command.parse::<SetProjectSettings>() {
+        return settings_step(&set);
+    }
+    e.label().to_owned()
+}
+
 /// The folios of `pages` in page order, every one: a view that has no room for all of them shortens the list itself.
 fn folios(q: &Q, pages: &[Id<Page>]) -> Vec<String> {
     q.get::<PageOrder>(())
@@ -117,17 +131,7 @@ pub(super) fn view_of(history: &History, model: &Model, q: &Q) -> HistoryView {
         .enumerate()
         .map(|(index, e)| HistoryRow {
             index,
-            label: if e
-                .command()
-                .parse::<ApplyLayout>()
-                .is_some_and(|a| !a.parts.is_empty())
-            {
-                ARRANGE_STEP.to_owned()
-            } else if let Some(set) = e.command().parse::<SetProjectSettings>() {
-                settings_step(&set)
-            } else {
-                e.label().to_owned()
-            },
+            label: label_of(e),
             origin: origin_text(e.origin()),
             step: e.is_step(),
             barrier: e.is_barrier(),

@@ -2043,7 +2043,7 @@ pub(super) fn command_failed(e: &CmdError, params: &Value) -> Outcome {
 
 /// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview
 /// of a command shows ([`PreviewRefusal::words`]).
-fn command_error_message(e: &CmdError, params: &Value) -> String {
+pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
     match e {
         // The reason in the window's language.
         CmdError::InvalidParams { command, path, text } => strings::format(

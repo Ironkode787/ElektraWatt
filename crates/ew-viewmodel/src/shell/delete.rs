@@ -12,8 +12,9 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::output::PageTables;
+use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::ThingKind;
+use ew_api::output::{Id, PageTables};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
@@ -181,24 +182,21 @@ impl ShellModel {
         let wires = wires_at(&page.tables, &reps, &drawn);
         let mut cmd = transform::delete_command(&drawn, &page);
         if !unused.is_empty() || !wires.is_empty() {
-            let mut list: Vec<Value> = cmd
-                .as_ref()
-                .and_then(|c| c.params["targets"].as_array().cloned())
-                .unwrap_or_default();
-            list.extend(
-                unused
-                    .iter()
-                    .map(|e| json!({"kind": "device", "id": e.0.to_string()})),
-            );
-            list.extend(
-                wires
-                    .iter()
-                    .map(|w| json!({"kind": "connection", "id": w.0.to_string()})),
-            );
-            cmd = Some(Box::new(AnyCommand {
-                name: "edit.delete".into(),
-                params: json!({ "targets": list }),
-            }));
+            let mut targets = match cmd.as_ref().map(|c| c.parse::<DeleteSelection>()) {
+                Some(Ok(Some(delete))) => delete.targets,
+                Some(Err(e)) => return super::tools::command_failed(&e, &Value::Null),
+                _ => Vec::new(),
+            };
+            let target = |kind, id| TargetRef {
+                kind,
+                id: Id::from_uuid(id),
+            };
+            targets.extend(unused.iter().map(|e| target(KindName::Device, e.0)));
+            targets.extend(wires.iter().map(|w| target(KindName::Connection, w.0)));
+            match AnyCommand::of(&DeleteSelection { targets }) {
+                Ok(made) => cmd = Some(Box::new(made)),
+                Err(e) => return super::tools::command_failed(&e, &Value::Null),
+            }
         }
         let Some(cmd) = cmd else {
             return Outcome::refused(if elsewhere {

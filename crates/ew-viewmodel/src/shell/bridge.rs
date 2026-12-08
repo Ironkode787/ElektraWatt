@@ -35,7 +35,7 @@
 //! undo step.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Connect, ConnectMany, EndpointParam};
+use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam};
 use ew_api::output::Uuid;
 use serde_json::{Value, json};
 
@@ -285,9 +285,11 @@ impl ShellModel {
         match self.bridge_command() {
             Ok(cmd) => {
                 // The bridges and the terminals they join, counted from the command.
-                let connections: Vec<Connect> = match cmd.parse::<ConnectMany>() {
-                    Some(many) => many.connections,
-                    None => cmd.parse::<Connect>().into_iter().collect(),
+                // Parameters the reader refuses leave none: the commit below refuses them in words.
+                let connections: Vec<Connect> = match (cmd.parse::<ConnectMany>(), cmd.parse::<Connect>()) {
+                    (Ok(Some(many)), _) => many.connections,
+                    (_, Ok(Some(one))) => vec![one],
+                    _ => Vec::new(),
                 };
                 let function_of = |end: &EndpointParam| match end {
                     EndpointParam::Cp { function, .. } => Some(function.as_uuid()),
@@ -635,16 +637,15 @@ impl ShellModel {
         };
         let n = self.selected_terminals().map_or(0, |t| t.len());
         // The parts of the bridges the removal takes (the group's part is on its carrier, doc 08 §6.5).
-        let gone: Vec<&str> = commands[0].params["targets"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|t| t["id"].as_str())
-            .collect();
+        let gone: Vec<String> = match commands[0].parse::<DeleteSelection>() {
+            Ok(Some(delete)) => delete.targets.iter().map(|t| t.id.to_string()).collect(),
+            // Parameters the reader refuses take no part: the commit below refuses them in words.
+            _ => Vec::new(),
+        };
         let parts: Vec<((Option<String>, u16), Value)> = self
             .project_bridges()
             .into_iter()
-            .filter(|b| gone.contains(&b.id.as_str()))
+            .filter(|b| gone.contains(&b.id))
             .filter_map(|b| Some(((b.strip, b.group), b.part?)))
             .collect();
         let rev = self.revision();

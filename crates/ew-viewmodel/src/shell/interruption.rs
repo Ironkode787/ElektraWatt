@@ -880,14 +880,18 @@ impl ShellModel {
             Err(reason) => return Outcome::refused(reason),
         };
         let cmd = reshape_command(&rep, &b.outline, None);
-        let centred = (cmd.parse::<ReshapeBox>()).and_then(|reshape| {
-            ew_api::AnyCommand::of(&ReshapeBox {
+        // A command that cannot be written with `centre` is refused, never committed without it.
+        match cmd.parse::<ReshapeBox>() {
+            Ok(Some(reshape)) => match ew_api::AnyCommand::of(&ReshapeBox {
                 centre: true,
                 ..reshape
-            })
-            .ok()
-        });
-        self.commit_from_host(centred.as_ref().unwrap_or(&cmd))
+            }) {
+                Ok(centred) => self.commit_from_host(&centred),
+                Err(e) => super::tools::command_failed(&e, &cmd.params),
+            },
+            Ok(None) => self.commit_from_host(cmd.as_ref()),
+            Err(e) => super::tools::command_failed(&e, &cmd.params),
+        }
     }
 
     /// The grips of a selected black box and the handles of a selected connection's line: while Select is idle

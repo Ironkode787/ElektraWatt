@@ -854,11 +854,14 @@ impl ShellModel {
         };
         let new = match &edit.leaf {
             Some(leaf) => compose(&member, &edit.path, now.as_ref(), leaf),
-            None => edit
-                .command
-                .parse::<SetFields>()
-                .map(|set| set.value)
-                .or_else(|| edit.command.parse::<SetProjectSettings>().map(|set| set.value)),
+            None => match (
+                edit.command.parse::<SetFields>(),
+                edit.command.parse::<SetProjectSettings>(),
+            ) {
+                (Ok(Some(set)), _) => Some(set.value),
+                (_, Ok(Some(set))) => Some(set.value),
+                _ => None,
+            },
         };
         let Some(new) = new else {
             return failed(key!("error-no-row"), &[&edit.row]);

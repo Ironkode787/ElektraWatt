@@ -130,6 +130,9 @@ pub enum CardOrigin {
         page: String,
         /// How many wires the plan routes.
         routed: usize,
+        /// The routes the plan lays, by connection, as points in page nm: what the canvas draws as the card's ghost,
+        /// read once from the plan's `layout.apply` where the card is made.
+        ghost: Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)>,
     },
     /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
     /// commits its one `layout.route`.
