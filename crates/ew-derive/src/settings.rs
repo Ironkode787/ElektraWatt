@@ -97,8 +97,9 @@ impl Member {
 ///   `{letter}` and `{counter}`);
 /// - `xref_format`: the `XrefFormat` shape, its `structure` and `same_page` values, and only known tokens in
 ///   `ip`, `aux_to_main` and `main_to_aux`;
-/// - `colour_profile`: every colour code an IEC 60757 code or a company code that the profile's `codes`
-///   declare on an IEC 60757 base; `size_profile`: every cross-section a positive number (mm², AWG or kcmil);
+/// - `colour_profile` and `size_profile`: their `rows` there (a profile without them would be read as empty);
+///   every colour code an IEC 60757 code or a company code that the profile's `codes` declare on an IEC 60757 base;
+///   every cross-section a positive number (mm², AWG or kcmil);
 /// - `wire_default` and `ip_pairing`: their shapes;
 /// - `text_styles`: [`ew_schema::check_text_styles`] (identifier keys, sizes of 0.5 … 50 mm, known weights);
 /// - `process_tag_scheme`: a text that compiles as a regular expression ([`crate::plc::process_tag_scheme`]).

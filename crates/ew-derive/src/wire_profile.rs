@@ -259,13 +259,23 @@ pub(crate) fn check_member(member: crate::Member, value: &Value) -> Result<(), c
     fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, crate::SettingsIssue> {
         serde_json::from_value::<T>(value.clone()).map_err(I::Serde)
     }
+    // A profile is its rows: one without them (`{"a": 1}`) would be read as an empty profile and every wire would lose
+    // its colour or its size. Its other members are its own notes (`basis`, `bond_rule`), stored as they are.
+    let has_rows = || match value.get("rows") {
+        Some(_) => Ok(()),
+        None => Err(I::Serde(<serde_json::Error as serde::de::Error>::missing_field(
+            "rows",
+        ))),
+    };
     match member {
         crate::Member::ColourProfile => {
             parse::<ColourProfileRaw>(value)?;
+            has_rows()?;
             check_colour_codes(value)
         }
         crate::Member::SizeProfile => {
             let profile: SizeProfileRaw = parse(value)?;
+            has_rows()?;
             for (i, row) in profile.rows.iter().enumerate() {
                 let positive = match &row.csa {
                     ew_schema::Csa::Mm2(d) | ew_schema::Csa::Kcmil(d) => d.0 > 0,

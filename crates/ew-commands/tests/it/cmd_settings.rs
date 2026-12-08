@@ -143,6 +143,32 @@ fn settings_set_refuses_invalid_values() {
     assert_eq!(e.world().rev.0, 0, "nothing committed");
 }
 
+/// A profile without rows (`{"a": 1}`) would be read as an empty one, and every wire would lose its colour or its
+/// size: it is refused in words, and the stored profile stays as it was.
+#[test]
+fn settings_set_refuses_a_profile_without_rows_and_keeps_the_stored_one() {
+    let mut e = engine(mini_model());
+    let profiles = [
+        (
+            "colour_profile",
+            json!({"key": "k", "rows": [{"colour": ["BU"]}]}),
+        ),
+        (
+            "size_profile",
+            json!({"key": "s", "rows": [{"class": "control", "csa": "0.75"}]}),
+        ),
+    ];
+    for (member, profile) in profiles {
+        commit(&mut e, &set(member, profile.clone()));
+        let rev = e.world().rev.0;
+        let (path, message) = invalid(&mut e, &set(member, json!({"a": 1})));
+        assert_eq!(path, "/value", "{member}");
+        assert!(message.contains("missing field `rows`"), "{member}: {message}");
+        assert_eq!(stored(&e, member), Some(profile), "{member}");
+        assert_eq!(e.world().rev.0, rev, "{member}: nothing committed");
+    }
+}
+
 #[test]
 fn settings_set_null_removes_and_equal_values_change_nothing() {
     let mut e = engine(mini_model());
