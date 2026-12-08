@@ -53,7 +53,7 @@ fn message_of(rule: &str) -> Option<&'static str> {
 /// The language of a shipped tag, built once from this crate's text files and `ew-derive`'s: its patterns may call
 /// `NUMBER(…, type: "ordinal")` (a pin's position) and `DECIMAL`. A resource that does not parse is a defect of this
 /// crate, caught by the message tests; the entries that parse are still served.
-fn bundle(lang: &str) -> Option<&'static Language> {
+pub(crate) fn bundle(lang: &str) -> Option<&'static Language> {
     bundle_with(lang, None)
 }
 

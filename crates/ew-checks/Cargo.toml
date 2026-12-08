@@ -33,6 +33,8 @@ toml.workspace = true
 ew-l10n = { path = "../ew-l10n" }
 ew-hack = { version = "0.4.5", path = "../ew-hack" }
 ew-ids = { path = "../ew-ids" }
+# What an import finding says (`Say`): the EW-IMP rules word the findings an import run stores in the reader's language.
+ew-interop-api = { path = "../ew-interop-api" }
 ew-mltext = { path = "../ew-mltext" }
 # The endpoint key of the stitch graph's nodes; the unit tests' model snapshots (no `raw-read`).
 ew-model = { path = "../ew-model" }

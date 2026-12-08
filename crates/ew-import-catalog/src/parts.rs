@@ -568,7 +568,7 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
                 return Err(CatalogSay::RejectTechUnit {
                     column: column.into(),
                     value: cell.into(),
-                    unit: unit.into(),
+                    symbol: unit.into(),
                 });
             };
             json!({"value": n, "unit": u.spelling()})
@@ -631,7 +631,7 @@ fn unit(column: &str, cell: &str) -> Result<Option<&'static str>, CatalogSay> {
         _ => {
             return Err(CatalogSay::RejectUnitUnknown {
                 column: column.into(),
-                unit: cell.into(),
+                order_unit: cell.into(),
             });
         }
     })

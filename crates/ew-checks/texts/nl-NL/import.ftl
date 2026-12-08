@@ -1,0 +1,452 @@
+# SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Wat een bevinding van een import zegt (`ew_interop_api::Say`, doc 14 §2.4): één tekst `import-<soort>` voor elke
+# soort bevinding die een importer kent, met de argumenten onder de namen die de soort vastlegt. Een waarde uit het
+# bronbestand (een naam, een pad, een waarde zoals getypt) staat zoals ze is; een woord van het programma dat een
+# importer bij naam bewaart (een eenheid, een soort record, een reden) staat hier in een term. Het migratierapport (de
+# EW-IMP-regels) en het rapport van de import zelf lezen deze teksten.
+
+## De woorden die een importer bij naam bewaart: `import-word-<argument>-<waarde>`, waardoor het argument van die naam wordt vervangen
+
+-dropped = Rij overgeslagen:
+
+import-word-unit-um = micrometer
+import-word-unit-mm = millimeter
+import-word-unit-cm = centimeter
+import-word-unit-dm = decimeter
+import-word-unit-m = meter
+import-word-unit-in = inch
+import-word-unit-ft = voet
+import-word-unit-yd = yard
+
+import-word-what-device = apparaat
+import-word-what-part = artikel
+import-word-what-function = functie
+import-word-what-page = pagina
+import-word-what-symbol = symbool
+import-word-what-conductor = ader
+import-word-what-connection = verbinding
+import-word-what-parent = bovenliggend item
+import-word-what-fndef = functiedefinitie
+import-word-what-enclosure = kast
+import-word-what-carrier = drager
+import-word-what-junction = aftakking
+import-word-what-interruption-point = onderbrekingspunt
+import-word-what-terminal = klem
+import-word-what-location = locatie
+import-word-what-section = sectie
+import-word-what-form = formulier
+import-word-what-structure-node = structuurknooppunt
+import-word-what-layout-space = layoutruimte
+import-word-what-logical-net = logisch net
+import-word-what-physical-net = fysiek net
+import-word-what-configuration-project = configuratieproject
+import-word-what-external-reference = externe verwijzing
+import-word-what-party = partij
+
+import-word-why-syntax = geen decimaal getal
+import-word-why-too-long = te veel significante cijfers
+import-word-why-out-of-range = waarde buiten het bereik
+
+import-word-route_reason-no-position = een uiteinde heeft geen plaats op de pagina
+import-word-route_reason-direction-unknown = de richting van een klem is onbekend
+import-word-route_reason-out-of-range = een coördinaat ligt buiten het bereik
+import-word-route_reason-slanted = een segment loopt niet horizontaal of verticaal
+import-word-route_reason-off-grid = een hoek ligt niet op het raster van 5 px
+import-word-route_reason-overlap = een segment loopt over een ander
+
+import-word-end_reason-no-cp = de klem hoort bij geen aansluitpunt
+import-word-end_reason-not-imported = het element is niet geïmporteerd
+import-word-end_reason-terminal-not-found = klem niet gevonden
+import-word-end_reason-terminal-not-specified = klem niet opgegeven
+import-word-end_reason-element-not-found = element niet gevonden
+import-word-end_reason-terminal-id-not-found = klem-ID niet gevonden
+import-word-end_reason-nothing-named = geen element en geen klem-ID
+
+import-word-drop_reason-builtin-fndef = de definitie verwijst naar een ingebouwde functiedefinitie
+import-word-drop_reason-cable-or-fndef = de kabel of de functiedefinitie is niet geïmporteerd
+import-word-drop_reason-master-or-fndef = de master of de functiedefinitie is niet geïmporteerd
+import-word-drop_reason-ip-fndef = een foliorapport heeft het ingebouwde onderbrekingspunt `ew.fn.ip` nodig, dat er niet is
+import-word-drop_reason-terminal-builtin-fndef = de klemdefinitie verwijst naar een ingebouwde functiedefinitie
+
+import-word-logo_reason-no-logo = het sjabloon heeft zo'n logo niet
+import-word-logo_reason-storage = een logo dat op een manier is bewaard die niet wordt gelezen
+import-word-logo_reason-too-large = het bestand is groter dan de grens
+import-word-logo_reason-refused = het bestand is geen afbeelding die wordt gelezen
+import-word-logo_reason-no-size = de afbeelding heeft geen eigen afmeting
+import-word-logo_reason-geometry = het logo past niet in zijn cel
+
+import-word-dimension-width = breedte
+import-word-dimension-height = hoogte
+import-word-dimension-depth = diepte
+
+import-word-ident-type-number = typenummer
+import-word-ident-order-number = bestelnummer
+
+import-word-role-main = hoofd
+import-word-role-aux = hulp
+
+import-word-direction-target = doel
+import-word-direction-source = bron
+
+import-word-arrow-incoming = binnenkomende
+import-word-arrow-outgoing = uitgaande
+
+## Een import die geen eigen soort vond
+
+import-unknown = Een bevinding van een nieuwere versie van ElektraWatt die deze versie niet kan verwoorden.
+
+## Tabellen van het `ew`-dialect
+
+import-tables-column-unknown = onbekende kolom `{ $column }` genegeerd
+import-tables-columns-missing = tabel geweigerd: verplichte kolom(men) ontbreken: { $columns }
+import-tables-row-key-not-nfc = { -dropped } de sleutel staat niet in Unicode NFC (sleutels worden byte voor byte gehasht)
+import-tables-row-key-empty = { -dropped } lege sleutel
+import-tables-row-key-duplicate = { -dropped } dubbele sleutel
+import-tables-findings-capped = { $count } verdere bevindingen zijn niet vermeld (hoogstens { $limit } per import)
+import-tables-file-not-csv = geen .csv-bestand; genegeerd
+import-tables-table-unknown = onbekende tabel; genegeerd
+import-tables-csv-bom = tabel geweigerd: het bestand begint met een byteordemarkering
+import-tables-csv-not-utf8 = tabel geweigerd: regel { $line }: geen geldige UTF-8
+import-tables-csv-empty = tabel geweigerd: het bestand heeft geen kopregel
+import-tables-csv-empty-column-name = tabel geweigerd: kolom { $column } heeft een lege naam
+import-tables-csv-duplicate-column = tabel geweigerd: kolomnaam "{ $name }" komt dubbel voor
+import-tables-csv-empty-line = tabel geweigerd: regel { $line }: lege regel
+import-tables-csv-stray-quote = tabel geweigerd: regel { $line }, kolom { $column }: een aanhalingsteken op een verkeerde plaats
+import-tables-csv-stray-cr = tabel geweigerd: regel { $line }, kolom { $column }: een wagenterugloop op een verkeerde plaats
+import-tables-csv-unterminated-quote = tabel geweigerd: regel { $line }, kolom { $column }: een veld tussen aanhalingstekens wordt niet gesloten
+import-tables-csv-ragged-row = tabel geweigerd: regel { $line }: { $expected } velden verwacht, { $found } gevonden
+import-tables-cell-empty = { -dropped } kolom `{ $column }` is leeg
+import-tables-cell-not-ident = { -dropped } kolom `{ $column }`: `{ $value }` is geen identificatie: { $reason }
+import-tables-cell-not-uint = { -dropped } kolom `{ $column }`: `{ $value }` is geen geheel getal zonder teken
+import-tables-cell-out-of-range = { -dropped } kolom `{ $column }`: `{ $value }` ligt buiten het bereik
+import-tables-cell-not-int = { -dropped } kolom `{ $column }`: `{ $value }` is geen geheel getal
+import-tables-cell-not-dec = { -dropped } kolom `{ $column }`: `{ $value }` is geen decimaal getal: { $reason }
+import-tables-cell-not-bool = { -dropped } kolom `{ $column }`: `{ $value }` is niet true of false
+import-tables-cell-not-date = { -dropped } kolom `{ $column }`: `{ $value }`: { $reason }
+import-tables-cell-list-malformed = { -dropped } kolom `{ $column }`: onjuiste lijst `{ $value }`
+import-tables-cell-not-one-of = { -dropped } kolom `{ $column }`: `{ $value }` is niet een van { $names }
+import-tables-cell-length-count = { -dropped } kolom `{ $column }`: { $expected } lengten in mm, niet { $found }
+import-tables-cell-not-point = { -dropped } kolom `{ $column }`: `{ $value }` is geen punt `u v`
+import-tables-cell-tech-malformed = { -dropped } kolom `{ $column }`: `{ $value }` is niet <sleutel>=<waarde>
+import-tables-cell-tech-unit = { -dropped } kolom `{ $column }`: `{ $symbol }` is geen eenheid: { $reason }
+import-tables-cell-tech-unit-unknown = { -dropped } kolom `{ $column }`: `{ $symbol }` is geen eenheid van het formaat
+import-tables-cell-key-repeated = { -dropped } kolom `{ $column }`: een sleutel komt dubbel voor
+import-tables-cell-colour-invalid = { -dropped } kolom `{ $column }`: `{ $value }`: { $reason }
+import-tables-colour-foreign = kolom `{ $column }`: `{ $alias }` bewaard als vreemde kleurcode (IEC 60757: { $code })
+import-tables-colour-foreign-many = kolom `{ $column }`: { $pairs } bewaard als vreemde kleurcodes (IEC 60757)
+import-tables-colour-foreign-refused = { -dropped } kolom `{ $column }`: `{ $alias }` is een vreemde kleurcode (IEC 60757: { $code }); een strenge import bewaart geen vreemde code (EW-CORE-031)
+import-tables-colour-foreign-many-refused = { -dropped } kolom `{ $column }`: { $pairs } zijn vreemde kleurcodes (IEC 60757); een strenge import bewaart geen vreemde code (EW-CORE-031)
+import-tables-unknown = { -dropped } onbekend { $what } `{ $value }`
+import-tables-unknown-in = { -dropped } onbekend { $what } `{ $value }` in kolom `{ $column }`
+import-tables-parent-cycle = { -dropped } de keten van bovenliggende items loopt rond ({ $rows })
+import-tables-parent-dropped = { -dropped } het bovenliggende item `{ $parent }` is overgeslagen
+import-tables-not-interruption-point = { -dropped } `{ $value }` is geen onderbrekingspunt
+import-tables-interruption-point-no-cp = { -dropped } `{ $value }` heeft geen aansluitpunt
+import-tables-not-endpoint = { -dropped } `{ $value }` is geen eindpunt (`<apparaat>:<aansluitpunt>`, `ip:<punt>` of `@<aftakking>`)
+import-tables-terminal-cp-needs-selector = { -dropped } `{ $value }`: het aansluitpunt van een klem heeft een kiezer nodig (`/a`, `/s1`, `/field` …)
+import-tables-occurrence-bad = { -dropped } `{ $value }`: onjuist volgnummer
+import-tables-occurrence-from-one = { -dropped } `{ $value }`: volgnummers tellen vanaf 1
+import-tables-device-no-cp = { -dropped } apparaat `{ $device }` heeft geen aansluitpunt `{ $designation }`
+import-tables-endpoint-ambiguous = { -dropped } `{ $value }` is dubbelzinnig ({ $count } aansluitpunten `{ $designation }`; voeg `#<n>` toe)
+import-tables-occurrence-of = { -dropped } `{ $value }`: volgnummer { $index } van { $count }
+import-tables-terminal-no-cp = { -dropped } klem `{ $terminal }` heeft geen aansluitpunt `/{ $selector }`
+import-tables-terminal-cp-ambiguous = { -dropped } klem `{ $terminal }`: `/{ $selector }` is dubbelzinnig ({ $count } aansluitpunten)
+import-tables-frame-row-range = { -dropped } cel `{ $cell }`: de rij moet A–H zijn
+import-tables-frame-column-range = { -dropped } cel `{ $cell }`: de kolom moet 0–16 zijn
+import-tables-place-off-grid = { -dropped } plaats buiten het paginaraster (plaatsen worden nooit uitgelijnd)
+import-tables-place-unreachable = { -dropped } geen rasterplaats legt het ankerpunt van het symbool precies op deze celplaats (anker op een halve rasterstap)
+import-tables-place-out-of-range = { -dropped } plaats buiten het bereik
+import-tables-column-needs = { -dropped } kolom `{ $column }` heeft kolom `{ $other }` nodig
+import-tables-columns-need = { -dropped } kolommen { $columns } hebben kolom `{ $other }` nodig
+import-tables-column-required-with = { -dropped } kolom `{ $column }` is leeg (verplicht bij `{ $other }`)
+import-tables-not-cable-device = { -dropped } `{ $value }` is geen kabelapparaat
+import-tables-not-cable-device-in = { -dropped } `{ $value }` in kolom `{ $column }` is geen kabelapparaat
+import-tables-route-needs-page = { -dropped } kolom `route` heeft een pagina nodig
+import-tables-kind-unsupported = { -dropped } kolom `kind`: `{ $value }` wordt niet ondersteund (wire, core, bridge of bus)
+import-tables-cable-only-for-bus = { -dropped } kolom `cable` wordt alleen gelezen bij soort `bus`
+import-tables-endpoints-same = { -dropped } beide eindpunten zijn hetzelfde
+import-tables-route-end-not-drawn = { -dropped } kolom `route`: `{ $value }` is geen aansluitpunt dat een symbool of een zwarte doos tekent, en geen aftakking, op de pagina van de verbinding
+import-tables-route-corner-out-of-range = { -dropped } kolom `route`: een hoek ligt buiten het bereik
+import-tables-route-end-off-grid = { -dropped } kolom `route`: het punt van een uiteinde ligt buiten het paginaraster (plaatsen worden nooit uitgelijnd)
+import-tables-route-corner-off-grid = { -dropped } kolom `route`: een hoek ligt buiten het paginaraster (plaatsen worden nooit uitgelijnd)
+import-tables-route-item-bad = { -dropped } kolom `route`: `{ $value }` is niet `<cel>` of `<cel> <dx> <dy>`
+import-tables-route-px-bad = { -dropped } `{ $value }` is geen geheel aantal px
+import-tables-junction-dropped = { -dropped } de aftakking `{ $value }` is overgeslagen
+import-tables-sequence-unknown-connection = { -dropped } de volgorde noemt de onbekende verbinding `{ $value }`
+import-tables-sequence-not-at-junction = { -dropped } verbinding `{ $connection }` eindigt niet bij aftakking `{ $junction }`
+import-tables-sequence-listed-twice = { -dropped } verbinding `{ $connection }` staat dubbel in de lijst
+import-tables-sequence-missing = { -dropped } verbinding `{ $connection }` eindigt bij aftakking `{ $junction }` maar ontbreekt in zijn volgorde
+import-tables-scheme-invalid = { -dropped } kolom `scheme`: `{ $value }` is niet default, child of named:<naam>
+import-tables-strip-group-bad = { -dropped } kolom `strip_groups`: `{ $value }` is niet <van>-<tot>:<opschrift>
+import-tables-cable-length-bad = { -dropped } kolom `cable_length`: `{ $value }` is niet missing, from_part of een lengte in mm
+import-tables-strip-and-cable = { -dropped } een apparaat is een klemmenstrook of een kabel, niet allebei
+import-tables-key-must-be = { -dropped } de sleutel moet `{ $key }` zijn
+import-tables-not-strip = { -dropped } `{ $value }` is geen klemmenstrook
+import-tables-template-origin =
+    { -dropped } kolom `part`: het apparaat heeft geen artikel `{ $part }` waarvan sjabloon { $template } als eerste functiedefinitie `{ $fndef }` met rol { $role } noemt (regel van de sjabloonherkomst)
+import-tables-interruption-point-has-no-device = { -dropped } een onderbrekingspunt heeft geen apparaat
+import-tables-device-empty = { -dropped } kolom `device` is leeg (alleen onderbrekingspunten hebben geen apparaat)
+import-tables-cp-alias-bad = { -dropped } kolom `cp_aliases`: `{ $value }` is niet <aanduiding>=<alias>
+import-tables-cp-alias-no-single-cp = { -dropped } kolom `cp_aliases`: `{ $value }` noemt niet precies één aansluitpunt
+import-tables-main-function-repeats = { -dropped } apparaat `{ $device }` heeft al een hoofdfunctie
+import-tables-cp-alias-repeats = { -dropped } twee aliassen voor één aansluitpunt
+import-tables-no-main-function = { -dropped } apparaat `{ $device }` heeft geen hoofdfunctie
+import-tables-slot-pos-bad = { -dropped } kolom `slot_pos`: `{ $value }` is niet `<plaats> <x> <y>`
+import-tables-orient-bad = { -dropped } kolom `orient`: `{ $value }` is geen letter A tot H
+import-tables-interruption-point-drawn-alone = { -dropped } een onderbrekingspunt wordt alleen getekend
+import-tables-functions-of-different-devices = { -dropped } de functies horen bij verschillende apparaten
+import-tables-interruption-point-drawn-twice = { -dropped } onderbrekingspunt `{ $value }` heeft al een weergave
+import-tables-interruption-point-wrong-arrow =
+    { -dropped } een { $direction }-onderbrekingspunt wordt getekend met de { $arrow } pijl; symbool `{ $symbol }` hoort bij de andere richting
+import-tables-symbol-no-arrangement = { -dropped } symbool `{ $symbol }` heeft geen opstelling `{ $arrangement }`
+import-tables-symbol-no-text-slot = { -dropped } symbool `{ $symbol }` heeft geen tekstplaats { $slot }
+import-tables-slot-moved-twice = { -dropped } kolom `slot_pos` verplaatst tekstplaats { $slot } twee keer
+import-tables-black-box-off-grid = { -dropped } de vorm van de zwarte doos ligt buiten het paginaraster
+import-tables-interruption-point-undrawn = { -dropped } onderbrekingspunt zonder weergave
+import-tables-order-code-repeats = { -dropped } `{ $assembly }` heeft al een bestelcode met n = { $n }
+import-tables-covers-listed-twice = { -dropped } kolom `covers`: `{ $key }` staat dubbel in de lijst
+import-tables-covers-not-descendant = { -dropped } kolom `covers`: `{ $key }` is niet `{ $assembly }` en geen onderdeel ervan
+import-tables-rate-zero = { -dropped } kolom `rate`: een datasnelheid van 0 bit/s
+import-tables-address-invalid = { -dropped } kolom `address`: `{ $value }` is niet tbd, not_applicable of een PROFIBUS-stationsadres van een profibus_dp-poort
+import-tables-function-dropped = { -dropped } de functie `{ $value }` is overgeslagen
+import-tables-path-rail-points = { -dropped } kolom `path`: een rail is twee punten, niet { $count }
+import-tables-path-duct-points = { -dropped } kolom `path`: een kabelgoot is minstens twee punten, niet { $count }
+import-tables-path-no-length = { -dropped } kolom `path`: segment { $index } heeft geen lengte
+import-tables-path-slanted = { -dropped } kolom `path`: segment { $index } loopt niet horizontaal of verticaal
+import-tables-location-has-space = { -dropped } de locatie heeft al layoutruimte `{ $first }`; een locatie heeft één layoutruimte
+import-tables-plate-frame-one-point = { -dropped } kolom `plate_frame`: één punt `u v`
+import-tables-space-has-enclosure = { -dropped } de layoutruimte heeft al kast `{ $first }`; een layoutruimte heeft één kast
+import-tables-rail-profile-bad = { -dropped } kolom `profile`: het profiel van een rail is ts35x7_5, ts35x15, ts32 of ts15
+import-tables-duct-size-bad = { -dropped } kolommen `width` en `height`: de maat van een kabelgoot is twee lengten groter dan 0
+import-tables-rail-position-negative = { -dropped } kolom `s`: een plaats op een rail is niet negatief
+import-tables-device-not-using-part = { -dropped } apparaat `{ $device }` gebruikt artikel `{ $part }` niet
+import-tables-carrier-is-duct = { -dropped } drager `{ $carrier }` is een kabelgoot; een kabelgoot draagt geen plaatsingen
+import-tables-device-already-placed = { -dropped } apparaat `{ $device }` is met dit artikel al geplaatst door `{ $first }`
+import-tables-clamp-bad = { -dropped } kolom `{ $column }`: `{ $value }` is geen klem (a–z, s<n>, rail)
+import-tables-pattern-index-repeats = { -dropped } patroonindex { $index } komt dubbel voor
+import-tables-template-cps-empty = { -dropped } kolom `cps` is leeg (een sjabloonfunctie noemt de indexen van haar patroon)
+import-tables-template-cp-not-in-pattern = { -dropped } kolom `cps`: `{ $value }` is geen index van het aansluitpatroon van het artikel
+import-tables-pattern-indexes-repeat = { -dropped } de indexen van het aansluitpatroon komen dubbel voor
+import-tables-station-dropped = het configuratieproject `{ $value }` is overgeslagen: het stationsaspect is verwijderd
+import-tables-solenoid-bad = { -dropped } kolom `position_map`: `{ $value }` is niet <spoel>:<kanaaluitdrukking> (`14:2p`)
+import-tables-io-bad = { -dropped } kolom `io`: `{ $value }` is niet <in|out>:<bits>[:<digital|analog>]
+import-tables-channel-repeats = { -dropped } dubbel kanaal: `{ $module }` heeft al kanaal { $number }
+import-tables-binding-is-junction = { -dropped } kolom `binding` moet een aansluitpunt zijn, geen aftakking
+import-tables-ends-same-device = { -dropped } beide uiteinden zijn hetzelfde apparaat
+import-tables-profile-row-missing = tabel genegeerd: profiles.csv heeft geen rij `{ $kind }` ervoor
+import-tables-profile-repeats = { -dropped } een tweede profiel `{ $kind }`
+import-tables-dbu-code-bad = { -dropped } kolom `dbu_code`: `{ $value }` is niet <code>:<basis>:<tint>
+import-tables-cell-not-json = { -dropped } kolom `{ $column }`: geen JSON: { $reason }
+import-tables-size-differs = { -dropped } kolom `{ $class }`: de maat `{ $size }` verschilt van `{ $first }` van een eerdere rij
+import-tables-folio-range-reversed = { -dropped } folio_from ligt boven folio_to
+import-tables-grid-bad = { -dropped } kolom `grid`: `{ $value }` is niet qet10 of mm4
+import-tables-view-columns-go-together = { -dropped } view_surface en view_datum horen bij elkaar
+import-tables-view-datum-one-point = { -dropped } kolom `view_datum`: één punt `x y` in mm
+import-tables-surface-view-needs-panel-layout = { -dropped } een vlakweergave hoort op een panel_layout-pagina
+import-tables-embedded-columns-go-together = { -dropped } embedded_page en embedded_rect horen bij elkaar
+import-tables-block-needs-first-folio = { -dropped } een paginagericht blok heeft first_folio nodig
+import-tables-rect-bad = { -dropped } kolom `embedded_rect`: `{ $value }` is niet x0;y0;x1;y1
+import-tables-format-product-sign = { -dropped } kolom `{ $column }`: een formaat bevat nooit het productteken `-`
+import-tables-format-unclosed = { -dropped } kolom `{ $column }`: onafgesloten `{"{"}` in `{ $format }`
+import-tables-format-unknown-token = { -dropped } kolom `{ $column }`: onbekend teken `{"{"}{ $token }{"}"}` in `{ $format }`
+import-tables-format-stray-brace = { -dropped } kolom `{ $column }`: losse `{"}"}` in `{ $format }`
+import-tables-numbering-format-required = { -dropped } kolom `numbering_format` is verplicht bij de andere nummeringskolommen
+import-tables-project-one-row = { -dropped } project.csv bevat precies één rij
+import-tables-supply-needs-values = { -dropped } een voeding heeft supply_u_nom en supply_frequency nodig
+import-tables-checker-is-author = { -dropped } kolommen `author` en `checker`: dezelfde partij; de controleur is een andere partij
+import-tables-second-open-revision = { -dropped } kolom `state`: een tweede open revisie; er is hoogstens één open
+import-tables-changed-page-twice = { -dropped } kolom `changed_pages`: pagina `{ $value }` staat dubbel in de lijst
+import-tables-revision-label-bad = { -dropped } kolom `key`: geen revisielabel
+
+## QElectroTech
+
+import-qet-style-unsupported = stijl { $name }:{ $value } wordt niet ondersteund
+import-qet-style-pairs-dropped = { $count } verdere niet-ondersteunde stijlparen overgeslagen
+import-qet-style-pairs-not-parsed = { $count } verdere stijlparen niet gelezen: per primitief worden er hoogstens { $limit } gelezen
+import-qet-style-pairs-over-budget = { $count } niet-ondersteunde stijlparen overgeslagen: per definitie worden er hoogstens { $limit } bewaard
+import-qet-findings-over-cap = { $count } verdere bevindingen in deze definitie zijn niet vermeld: per definitie worden er hoogstens { $limit } gemeld
+import-qet-line-end-unsupported = lijneinde { $value } wordt niet ondersteund, getekend zonder markering
+import-qet-arc-fill-unsupported = het vullen van een boog wordt niet ondersteund, getekend zonder vulling
+import-qet-terminal-type-unsupported = klemsoort { $value } wordt niet ondersteund
+import-qet-alignment-unsupported = { $attribute } { $value } wordt niet ondersteund, { $used } gebruikt
+import-qet-font-not-understood = lettertype "{ $value }" niet begrepen, de standaardstijl gebruikt
+import-qet-size-not-understood = grootte "{ $value }" niet begrepen, de standaardstijl gebruikt
+import-qet-font-substituted = lettertypefamilie "{ $family }" vervangen door { $by }
+import-qet-font-substituted-no-table = lettertypefamilie "{ $family }" vervangen door { $by } (niet in de lettertypetabel)
+import-qet-text-colour-dropped = tekstkleur { $value } weggelaten
+import-qet-element-unsupported = niet-ondersteund element <{ $name }> weggelaten
+import-qet-name-language-dropped = naam met taal "{ $value }" weggelaten: geen taalcode
+import-qet-item-attribute-missing = item overgeslagen: attribuut { $name } ontbreekt
+import-qet-item-attribute-bad = item overgeslagen: attribuut { $name }="{ $value }": { $why }
+import-qet-item-value-bad = item overgeslagen: { $attribute }: { $why }
+import-qet-item-marker-coordinate = item overgeslagen: een coördinaat van een markering ligt buiten het bereik
+import-qet-item-line-length = item overgeslagen: de lengte van een lijn ligt buiten het bereik
+import-qet-item-marker-radius = item overgeslagen: de straal van een markering ligt buiten het bereik
+import-qet-item-polygon-points = item overgeslagen: de veelhoek heeft { $count } punt(en), minstens 2 nodig
+import-qet-item-terminal-orientation = item overgeslagen: klemrichting "{ $value }" niet begrepen
+import-qet-item-user-property-empty = item overgeslagen: lege naam voor een eigen eigenschap
+import-qet-item-user-property-bad = item overgeslagen: eigen eigenschap { $name }: { $reason }
+import-qet-item-text-lines = item overgeslagen: tekst: te veel regels
+import-qet-item-text-line-range = item overgeslagen: tekst: een regel ligt buiten het bereik
+import-qet-item-text-from-bad = item overgeslagen: text_from "{ $value }" niet begrepen
+import-qet-item-composite-bad = item overgeslagen: qet.composite: { $reason }
+import-qet-label-shared = label `{ $label }` hoort bij meer elementen; bewaard als vaste tag, zodat elk het laat zien zoals QET
+import-qet-label-off-rule = label `{ $label }` past niet bij de paginaregel {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; bewaard als vaste tag
+import-qet-label-not-ident = label `{ $label }` is geen identificatie; bewaard als tekst, tag niet genummerd
+import-qet-slave-without-master = slave-element zonder gekoppelde master: eigen apparaat, functie tot hoofdfunctie gemaakt
+import-qet-elements-unlabelled =
+    { $count ->
+        [one] 1 element zonder label: de apparaattag draagt de voorvoegsel-letter van het element (anders `{ $letter }`) en wordt bij de import genummerd; de pagina toont er geen tag voor, zoals QET
+       *[other] { $count } elementen zonder label: de apparaattags dragen de voorvoegsel-letter van het element (anders `{ $letter }`) en worden bij de import genummerd; de pagina toont er geen tag voor, zoals QET
+    }
+import-qet-element-info-kept = elementinformatie `{ $name }` bewaard als tekst bij { $count } elementen (niet overgebracht naar artikel-, gegevens- of structuurvelden)
+import-qet-element-text-bad-position = tekst { $number } van het element overgeslagen: onjuiste x/y
+import-qet-element-dropped-position = element weggelaten: plaats buiten het bereik
+import-qet-element-dropped-definition = element weggelaten: elementdefinitie `{ $path }` niet gevonden of geweigerd
+import-qet-element-uuid-shared = element-UUID gedeeld met een eerder element (kopiëren en plakken); onderscheiden door folio en volgnummer
+import-qet-thumbnail-graphic = miniatuurelement is een afbeelding; niet geïmporteerd (nog geen pagina-itemrecords)
+import-qet-black-box = element zonder functiebetekenis: algemene zwarte doos
+import-qet-pass-through-terminals = { $count } klemmen waar een doorgangspaar wordt verwacht: geen interne koppelingen gemaakt
+import-qet-project-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per project): { $per_code }
+import-qet-free-text-bad-position = vrije tekst overgeslagen: onjuiste x/y
+import-qet-shape-point-no-xy = vorm overgeslagen: een punt zonder x/y
+import-qet-shape-few-points = vorm overgeslagen: minder dan twee punten
+import-qet-shape-type-unknown = vorm overgeslagen: vormsoort "{ $value }" niet begrepen
+import-qet-shape-out-of-range = vorm overgeslagen: { $why }
+import-qet-shape-dash-dot-dot = streep-punt-punt-lijn getekend als streep-punt
+import-qet-shape-pen-style = pennenstijl { $value } getekend als doorgetrokken
+import-qet-shape-pen-colour = penkleur { $value } getekend in zwart
+import-qet-shape-brush = penseel { $value } getekend als gevuld
+import-qet-image-too-large = afbeelding overgeslagen: het afbeeldingsbestand is { $size } bytes, meer dan de grens van { $limit }
+import-qet-image-refused = afbeelding overgeslagen: { $reason }
+import-qet-image-no-size = afbeelding overgeslagen: de afbeelding heeft geen eigen afmeting
+import-qet-image-bad-position = afbeelding overgeslagen: onjuiste x/y
+import-qet-image-out-of-range = afbeelding overgeslagen: { $why }
+import-qet-image-rotation-dropped = draaiing van een afbeelding weggelaten: een afbeelding wordt niet gedraaid
+import-qet-collection-path-twice = collectiepad twee keer gegeven; de eerste definitie wordt gebruikt
+import-qet-definition-refused = elementdefinitie geweigerd: { $reason }
+import-qet-symbol-map-bound = { $file }, regel { $line }: { $count } elementen gekoppeld aan `{ $key }`
+import-qet-symbol-map-unused = { $file }, regel { $line }: geen element van deze set gebruikt de definitie die ze noemt
+import-qet-per-folio-value-differs = { $member } waarde `{ $name }` per folio verschilt ({ $distinct } verschillende waarden), per pagina bewaard: { $list }
+import-qet-folio-kept-as-found = folio `{ $folio }` wordt door een eerder schema gebruikt; bewaard zoals gevonden
+import-qet-default-folio-label = { $count } folio's gebruiken het standaard foliolabel van QET `%id/%total` (afgedrukt { $example } …); EW drukt het folionummer af
+import-qet-saved-file-path-dropped = projecteigenschap `savedfilepath` weggelaten (een lokaal bestandspad)
+import-qet-top-level-not-imported = <{ $name }> ({ $count }) niet geïmporteerd
+import-qet-xref-own-formulas = masters van soort `{ $kind }` gebruiken eigen kruisverwijzingsformules `{ $own_master }` en `{ $own_slave }`; ze drukken af met `{ $master }` en `{ $slave }`, wat de meeste soorten gebruiken
+import-qet-xref-display-cross = masters van soort `{ $kind }` tonen hun contacten in QET als een kruis; ze drukken af als een lijst van posities
+import-qet-xref-snap-bottom = masters van soort `{ $kind }` drukken hun kruisverwijzing in QET onderaan de folio af; ze staat onder het label
+import-qet-xref-slave-position = slaves van masters van soort `{ $kind }` drukken de positie van hun master in QET naast het label af; ze staat onder het label
+import-qet-xref-prefix-not-printed = masters van soort `{ $kind }`: het voorvoegsel `{ $text }` van het { $contact }-contact wordt niet afgedrukt
+import-qet-xref-masters-format = masters tonen hun contacten in QET met `{ $master }`; ze drukken af met het foliorapportformaat `{ $report }`
+import-qet-xref-folio-index = kruisverwijzingen gebruiken de foliovariabele `%f` van QET (`{ $value }`)
+import-qet-element-bad-position = element overgeslagen: onjuiste x/y
+import-qet-orientation-invalid = ongeldige richting { $value }; 0 gebruikt
+import-qet-segment-bad-length = segment weggelaten: onjuiste lengte
+import-qet-collection-category-path-long = collectiecategorie overgeslagen: pad te lang
+import-qet-collection-element-path-long = collectie-element overgeslagen: pad te lang
+import-qet-collection-element-no-definition = collectie-element zonder definitie
+import-qet-terminals-continue-strip = { $count } klemelementen zonder stripkop op deze folio zetten strip { $strip } van de vorige folio voort
+import-qet-terminals-inferred-strip = { $count } klemelementen zonder stripkop of labelvoorvoegsel zijn afgeleid als strip X?{ $folio }
+import-qet-strip-segments = strip in { $count } stukken getekend met één aanduiding; samengevoegd tot één strip
+import-qet-terminals-numbered-by-sequence = { $count } klemmen van deze strip zonder bruikbare aanduiding: genummerd op volgorde
+import-qet-table-own-query = een tabel met een eigen query wordt niet geïmporteerd
+import-qet-tables-as-report-blocks = de tabellen van QET worden geïmporteerd als rapportblokken: ze tonen de kolommen van ElektraWatt in de tabelstijl van ElektraWatt
+import-qet-table-no-position = een tabel zonder bruikbare plaats en maat wordt niet geïmporteerd
+import-qet-table-continues = deze tabel zet de tabel op folio { $folio } voort; alleen die wordt getekend
+import-qet-table-orphan = een tabel die geen tabel van het project voortzet wordt niet geïmporteerd
+import-qet-border-defaults = een rand met een aantal of maat dat de importer niet overneemt houdt de standaard van QET: 17 kolommen van 60 px en 8 rijen van 80 px
+import-qet-title-block-below = een titelblok dat QET rechts van de rand tekent, wordt eronder getekend
+import-qet-title-block-template-missing = het titelbloksjabloon `{ $name }` zit niet in het project; het standaardtitelblok van QET wordt getekend
+import-qet-border-headers-shown = een rand die alleen zijn kolomkop of alleen zijn rijkop verbergt, toont beide
+import-qet-title-block-path-variable = de titelblokvariabele `%{ $name }` noemt een lokaal bestandspad en drukt niets af
+import-qet-title-block-grid-bad = het raster van titelbloksjabloon `{ $template }` is niet begrepen; het standaardtitelblok van QET wordt niet in zijn plaats getekend
+import-qet-title-block-cell-outside = een cel buiten het raster van titelbloksjabloon `{ $template }` wordt niet getekend
+import-qet-logo-not-imported = het titelbloklogo `{ $logo }` is niet geïmporteerd ({ $logo_reason }); zijn cel blijft leeg
+import-qet-element-dropped = element weggelaten: { $drop_reason }
+import-qet-folio-report-names-differ = namen van een foliorapportpaar verschillen: bron `{ $source }`, doel `{ $target }`; het paar heet `{ $pair }`
+import-qet-folio-report-shares-name = foliorapport `{ $name }` is in QET aan geen ander rapport gekoppeld maar deelt zijn naam met andere rapporten; genoemd `{ $named }` zodat het ongekoppeld blijft
+import-qet-ip-name-explicit-pairs = naam `{ $name }` van een onderbrekingspunt heeft { $count } uitdrukkelijke QET-paren: kettingvolgorde gezet (sort 2i, 2i + 1) en de paren van het project in kettingstand
+import-qet-folio-report-terminals = foliorapport met { $count } klemmen; alleen de eerste is het aansluitpunt van het onderbrekingspunt
+import-qet-folio-report-names-synthesised = { $count } foliorapportnamen bedacht als IP-{ $folio }-<n> (geen label of tekst aan een van beide uiteinden)
+import-qet-conductor-dropped = geleider weggelaten: uiteinde { $which }: { $end_reason }
+import-qet-conductor-same-cp = geleider weggelaten: beide uiteinden komen uit op hetzelfde aansluitpunt
+import-qet-conductor-end-repeated = uiteinde { $which } van de geleider: element-UUID komt op deze folio dubbel voor; gebonden aan de eerste kopie (de tekening beslist niet)
+import-qet-wire-number-kept = draadnummer "{ $value }" bewaard als tekst
+import-qet-conductor-field-kept = geleider-{ $name } bewaard als tekst bij { $count } geleiders ({ $distinct } verschillende waarden); niet overgebracht naar draadeigenschappen
+import-qet-junction-star = aftakkingsbedrading als ster aangenomen bij een QET-aftakkingselement
+import-qet-wire-unrouted = draad zonder route gelaten: { $route_reason }
+import-qet-wire-stored-path-not-kept = bewaard pad niet overgenomen ({ $route_reason }); het automatische pad van QET gebruikt
+
+## EPLAN
+
+import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
+import-eplan-fndef-not-mapped = de functiedefinitie `{ $definition }` van artikel `{ $part }` staat niet in de functiedefinitietabel: de pinnen zijn algemeen
+import-eplan-edz-is-zip = de EDZ is een ZIP-archief, geen 7-Zip-archief
+import-eplan-edz-models-ignored = { $count } 3D-modelbestanden (.e3d) genegeerd: het STEP-model van het artikel wordt gebruikt
+import-eplan-edz-members-ignored = { $count } andere onderdelen van de EDZ worden niet gelezen (afbeeldingen en dergelijke)
+import-eplan-length-unit-converted = lengten in `{ $file_unit }` worden omgerekend naar nanometers
+import-eplan-part-pins-limit = artikel `{ $part }` heeft meer pinnen dan één artikel of één bestand mag hebben: { $skipped } pinnen weggelaten
+import-eplan-part-ident-not-valid = het { $ident } `{ $value }` van artikel `{ $part }` is geen geldige identificatie: weggelaten
+import-eplan-part-description-language = `{ $value }` in de omschrijving van artikel `{ $part }` is geen taal en tekst: weggelaten
+import-eplan-part-length-bad = de { $dimension } `{ $value }` van artikel `{ $part }` is geen lengte: weggelaten
+import-eplan-part-free-property-name = de vrije eigenschap `{ $name }` van artikel `{ $part }` heeft geen bruikbare naam: weggelaten
+import-eplan-part-free-property-twice = de vrije eigenschap `{ $name }` van artikel `{ $part }` is twee keer gegeven: de laatste waarde blijft
+import-eplan-part-variants = artikel `{ $part }` heeft { $count } varianten: de eerste geeft de pinnen, de andere blijven als tekst onder `eplan.variants`
+import-eplan-part-drilling = artikel `{ $part }` heeft { $count } boorposities: nog niet geïmporteerd (een artikel heeft geen boorpatroon vóór het paneelwerk)
+import-eplan-part-picture = de afbeelding van artikel `{ $part }` is niet geïmporteerd: een artikel heeft nog geen afbeelding
+import-eplan-level-not-number = het niveau `{ $level }` van `{ $end }` is geen getal: als 1 genomen
+import-eplan-report-column-missing = de kolom `{ $header }` ({ $member }) staat niet in de tabel: de waarden worden niet geïmporteerd
+import-eplan-report-column-unmapped = de kolom `{ $header }` is niet gekoppeld: de waarden worden niet geïmporteerd
+import-eplan-not-designation = `{ $value }` is geen aanduiding: rij overgeslagen
+import-eplan-listed-twice = `{ $value }` staat dubbel in de lijst: eenmaal bewaard
+import-eplan-not-strip-and-terminal = `{ $value }` is geen klemmenstrook met klem: rij overgeslagen
+import-eplan-level-folded = `{ $terminal }` niveau { $level } samengevoegd tot één meerlaagse klem
+import-eplan-multi-level-terminal = `{ $terminal }` is één meerlaagse klem met de niveaus { $levels }
+import-eplan-connection-end-not-terminal = `{ $from }` naar `{ $to }`: een uiteinde is geen klem van deze lijst (de aansluitpunten van een apparaat hebben zijn artikel nodig): verbinding weggelaten
+import-eplan-connection-to-itself = `{ $value }` naar zichzelf: weggelaten
+import-eplan-connection-sides-assumed = een verbinding verbindt de eerste kant van zijn eerste klem met de tweede kant van zijn andere: de kanten staan niet in de lijst
+
+## Artikelen uit een tabel
+
+import-catalog-maker-aliased = fabrikant `{ $maker }` gekoppeld aan { $name } ({ $key }) via zijn aliassen
+import-catalog-maker-new = fabrikant `{ $name }` staat niet in de hoofdlijst: vastgelegd als nieuwe fabrikant `{ $key }`; nakijken
+import-catalog-map-column-missing = de kolom `{ $header }` ({ $member }) van de koppeling staat niet in de tabel
+import-catalog-column-unmapped = de kolom `{ $header }` is niet gekoppeld: de waarden worden niet geïmporteerd
+import-catalog-rows-beyond-header = { $count } rijen hebben waarden voorbij de laatste kop: ze worden niet geïmporteerd
+import-catalog-part-number-split = het artikelnummer `{ $number }` noemt { $count } artikelen: geïmporteerd als de kandidaten { $candidates }; nakijken
+import-catalog-row-repeats = rij herhaalt regel { $line } (zelfde fabrikant en artikelnummer): overgeslagen
+import-catalog-reject-no-part-number = rij geweigerd: geen artikelnummer
+import-catalog-reject-no-manufacturer = rij geweigerd: geen fabrikant
+import-catalog-reject-error-cell = rij geweigerd: kolom `{ $column }`: de cel bevat de fout { $error }
+import-catalog-reject-maker-ambiguous = rij geweigerd: de fabrikant `{ $maker }` is dubbelzinnig: hij noemt { $keys }
+import-catalog-reject-maker-no-letters = rij geweigerd: de fabrikant `{ $maker }` heeft geen letters of cijfers
+import-catalog-reject-number-no-letters = rij geweigerd: het artikelnummer `{ $number }` heeft geen letters of cijfers
+import-catalog-reject-repeats = rij geweigerd: zelfde fabrikant en artikelnummer als regel { $line }, met andere inhoud
+import-catalog-reject-no-next-version = rij geweigerd: de bewaarde versie `{ $version }` kan niet worden opgehoogd
+import-catalog-reject-host = rij geweigerd: { $reason }
+import-catalog-reject-kind-unknown = rij geweigerd: kolom `{ $column }`: onbekende soort `{ $kind }`
+import-catalog-reject-unit-unknown = rij geweigerd: kolom `{ $column }`: onbekende bestel-eenheid `{ $order_unit }` (piece, m, set)
+import-catalog-reject-gtin = rij geweigerd: kolom `{ $column }`: `{ $value }` is geen GTIN (8, 12, 13 of 14 cijfers)
+import-catalog-reject-tech-unit = rij geweigerd: kolom `{ $column }`: `{ $value }`: `{ $symbol }` is geen eenheid van het formaat
+import-catalog-reject-tech-value = rij geweigerd: kolom `{ $column }`: `{ $value }` is geen technische waarde: { $reason }
+import-catalog-reject-maker-unrecordable = rij geweigerd: de fabrikant `{ $maker }` kan niet worden vastgelegd: { $reason }
+import-catalog-reject-value-unparsed = rij geweigerd: een waarde wordt niet gelezen: { $reason }
+
+## DXF en DWG
+
+import-dxf-unit-chosen = De tekening noemt geen eenheid; ze is gelezen in { $unit }, zoals gekozen.
+import-dxf-item-not-number = Een item heeft een coördinaat die geen getal is en is niet geïmporteerd.
+import-dxf-item-out-of-range = Een item ligt buiten het coördinatenbereik van een pagina en is niet geïmporteerd.
+import-dxf-spline-too-large = Een item is niet geïmporteerd: de spline heeft meer dan { $limit } stuurpunten.
+import-dxf-block-too-deep = Een item is niet geïmporteerd: het blok { $block } is dieper genest dan { $limit } niveaus.
+import-dxf-layer-hidden = { $count } items op de laag { $layer }, die uit of bevroren is, zijn niet geïmporteerd.
+import-dxf-shx-substituted = Teksten in het SHX-lettertype { $font } worden in { $family } getekend; hun breedtes kunnen verschillen.
+import-dxf-entities-unsupported = { $count } objecten van het type { $entity } zijn niet geïmporteerd.
+import-dxf-external-file = Het externe bestand { $name } is niet geopend; een kader staat in zijn plaats.
+import-dxf-hatch-pattern = { $count } arceringen met het patroon { $pattern } zijn teruggebracht tot hun omtrek.
+import-dxf-dwg-converted = { $name } is voor de import door de ODA File Converter naar DXF omgezet.
+import-dxf-block-no-pins = Het blok { $block } noemt geen aansluitpunten; zet ze met het aansluitpuntgereedschap.
+import-dxf-pins-snapped = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven.
+import-dxf-pins-snapped-scalable = Aansluitpunten van het blok { $block } zijn tot { DECIMAL($moved) } mm op het aansluitraster verschoven. De tekening schalen met { DECIMAL($factor) } zou hun onderlinge afstand op het raster leggen.

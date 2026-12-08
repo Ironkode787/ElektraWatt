@@ -227,7 +227,7 @@ impl<'a> PrimCtx<'a> {
             ItemError(QetSay::ItemAttributeBad {
                 name: name.into(),
                 value: s.into(),
-                reason: e.word().into(),
+                why: e.word().into(),
             })
         })
     }
@@ -304,8 +304,8 @@ impl<'a> PrimCtx<'a> {
 /// The item error of the value `what` (a QET attribute) that `error` refuses.
 pub fn value_bad(what: &str, error: crate::decimal::DecimalError) -> ItemError {
     ItemError(QetSay::ItemValueBad {
-        what: what.into(),
-        reason: error.word().into(),
+        attribute: what.into(),
+        why: error.word().into(),
     })
 }
 

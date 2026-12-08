@@ -660,7 +660,7 @@ fn draft(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 EplanSay::PartIdentNotValid {
-                    what: what.into(),
+                    ident: what.into(),
                     value: v.into(),
                     part: pn.into(),
                 },
@@ -727,7 +727,7 @@ fn draft(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 EplanSay::PartLengthBad {
-                    member: member_name.into(),
+                    dimension: member_name.into(),
                     value: v.into(),
                     part: pn.into(),
                 },
@@ -1009,7 +1009,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                         notes.push(
                             Code::imp(205),
                             Severity::Info,
-                            EplanSay::LengthUnitConverted { unit: u.trim().into() },
+                            EplanSay::LengthUnitConverted { file_unit: u.trim().into() },
                             member,
                             None,
                         );

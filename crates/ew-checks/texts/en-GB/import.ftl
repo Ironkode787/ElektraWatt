@@ -1,0 +1,451 @@
+# SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# What an import finding says (`ew_interop_api::Say`, doc 14 §2.4): one message `import-<kind>` for each message kind an
+# importer declares, its arguments by the names the kind declares. A value of the source file (a name, a path, a value as
+# typed) stands as it is; a word of the program an importer stores by name (a unit, a kind of record, a reason) is
+# worded here by a term. The migration report (the EW-IMP rules) and the import's own report read these texts.
+
+## The words an importer stores by name: `import-word-<argument>-<value>`, which the argument of that name is replaced by
+
+-dropped = Row dropped:
+
+import-word-unit-um = micrometres
+import-word-unit-mm = millimetres
+import-word-unit-cm = centimetres
+import-word-unit-dm = decimetres
+import-word-unit-m = metres
+import-word-unit-in = inches
+import-word-unit-ft = feet
+import-word-unit-yd = yards
+
+import-word-what-device = device
+import-word-what-part = part
+import-word-what-function = function
+import-word-what-page = page
+import-word-what-symbol = symbol
+import-word-what-conductor = conductor
+import-word-what-connection = connection
+import-word-what-parent = parent
+import-word-what-fndef = function definition
+import-word-what-enclosure = enclosure
+import-word-what-carrier = carrier
+import-word-what-junction = junction
+import-word-what-interruption-point = interruption point
+import-word-what-terminal = terminal
+import-word-what-location = location
+import-word-what-section = section
+import-word-what-form = form
+import-word-what-structure-node = structure node
+import-word-what-layout-space = layout space
+import-word-what-logical-net = logical net
+import-word-what-physical-net = physical net
+import-word-what-configuration-project = configuration project
+import-word-what-external-reference = external reference
+import-word-what-party = party
+
+import-word-why-syntax = not a decimal number
+import-word-why-too-long = too many significant digits
+import-word-why-out-of-range = value out of range
+
+import-word-route_reason-no-position = an end has no position on the page
+import-word-route_reason-direction-unknown = the direction of a terminal is unknown
+import-word-route_reason-out-of-range = a coordinate is out of range
+import-word-route_reason-slanted = a segment is neither horizontal nor vertical
+import-word-route_reason-off-grid = a corner is off the 5 px grid
+import-word-route_reason-overlap = a segment runs over another
+
+import-word-end_reason-no-cp = terminal maps to no connection point
+import-word-end_reason-not-imported = element was not imported
+import-word-end_reason-terminal-not-found = terminal not found
+import-word-end_reason-terminal-not-specified = terminal not specified
+import-word-end_reason-element-not-found = element not found
+import-word-end_reason-terminal-id-not-found = terminal id not found
+import-word-end_reason-nothing-named = no element and no terminal id
+
+import-word-drop_reason-builtin-fndef = the definition references a built-in function definition
+import-word-drop_reason-cable-or-fndef = its cable or its function definition was not imported
+import-word-drop_reason-master-or-fndef = its master or its function definition was not imported
+import-word-drop_reason-ip-fndef = folio report needs the built-in interruption point `ew.fn.ip`, which is not available
+import-word-drop_reason-terminal-builtin-fndef = the terminal definition references a built-in function definition
+
+import-word-logo_reason-no-logo = the template has no such logo
+import-word-logo_reason-storage = a logo stored in a way that is not read
+import-word-logo_reason-too-large = the file is larger than the limit
+import-word-logo_reason-refused = the file is no image that is read
+import-word-logo_reason-no-size = the image has no size of its own
+import-word-logo_reason-geometry = the logo does not fit its cell
+
+import-word-dimension-width = width
+import-word-dimension-height = height
+import-word-dimension-depth = depth
+
+import-word-ident-type-number = type number
+import-word-ident-order-number = order number
+
+import-word-role-main = main
+import-word-role-aux = aux
+
+import-word-direction-target = target
+import-word-direction-source = source
+
+import-word-arrow-incoming = incoming
+import-word-arrow-outgoing = outgoing
+
+## An import that found no kind of its own
+
+import-unknown = A finding of a newer version of ElektraWatt that this version cannot word.
+
+## Tables of the `ew` dialect
+
+import-tables-column-unknown = unknown column `{ $column }` ignored
+import-tables-columns-missing = table refused: required column(s) missing: { $columns }
+import-tables-row-key-not-nfc = { -dropped } the key is not in Unicode NFC (keys are hashed byte for byte)
+import-tables-row-key-empty = { -dropped } empty key
+import-tables-row-key-duplicate = { -dropped } duplicate key
+import-tables-findings-capped = { $count } further findings were not listed (at most { $limit } per import)
+import-tables-file-not-csv = not a .csv file; ignored
+import-tables-table-unknown = unknown table; ignored
+import-tables-csv-bom = table refused: file starts with a byte order mark
+import-tables-csv-not-utf8 = table refused: line { $line }: not valid UTF-8
+import-tables-csv-empty = table refused: file has no header record
+import-tables-csv-empty-column-name = table refused: column { $column } has an empty name
+import-tables-csv-duplicate-column = table refused: duplicate column name "{ $name }"
+import-tables-csv-empty-line = table refused: line { $line }: empty line
+import-tables-csv-stray-quote = table refused: line { $line }, column { $column }: stray quote
+import-tables-csv-stray-cr = table refused: line { $line }, column { $column }: stray carriage return
+import-tables-csv-unterminated-quote = table refused: line { $line }, column { $column }: quoted field is not terminated
+import-tables-csv-ragged-row = table refused: line { $line }: expected { $expected } fields, found { $found }
+import-tables-cell-empty = { -dropped } column `{ $column }` is empty
+import-tables-cell-not-ident = { -dropped } column `{ $column }`: `{ $value }` is not an identifier: { $reason }
+import-tables-cell-not-uint = { -dropped } column `{ $column }`: `{ $value }` is not an unsigned integer
+import-tables-cell-out-of-range = { -dropped } column `{ $column }`: `{ $value }` is out of range
+import-tables-cell-not-int = { -dropped } column `{ $column }`: `{ $value }` is not an integer
+import-tables-cell-not-dec = { -dropped } column `{ $column }`: `{ $value }` is not a decimal: { $reason }
+import-tables-cell-not-bool = { -dropped } column `{ $column }`: `{ $value }` is not true or false
+import-tables-cell-not-date = { -dropped } column `{ $column }`: `{ $value }`: { $reason }
+import-tables-cell-list-malformed = { -dropped } column `{ $column }`: malformed list `{ $value }`
+import-tables-cell-not-one-of = { -dropped } column `{ $column }`: `{ $value }` is not one of { $names }
+import-tables-cell-length-count = { -dropped } column `{ $column }`: { $expected } lengths in mm, not { $found }
+import-tables-cell-not-point = { -dropped } column `{ $column }`: `{ $value }` is not a point `u v`
+import-tables-cell-tech-malformed = { -dropped } column `{ $column }`: `{ $value }` is not <key>=<value>
+import-tables-cell-tech-unit = { -dropped } column `{ $column }`: `{ $symbol }` is not a unit: { $reason }
+import-tables-cell-tech-unit-unknown = { -dropped } column `{ $column }`: `{ $symbol }` is not a unit of the format
+import-tables-cell-key-repeated = { -dropped } column `{ $column }`: a key is repeated
+import-tables-cell-colour-invalid = { -dropped } column `{ $column }`: `{ $value }`: { $reason }
+import-tables-colour-foreign = column `{ $column }`: `{ $alias }` kept as a foreign colour code (IEC 60757: { $code })
+import-tables-colour-foreign-many = column `{ $column }`: { $pairs } kept as foreign colour codes (IEC 60757)
+import-tables-colour-foreign-refused = { -dropped } column `{ $column }`: `{ $alias }` is a foreign colour code (IEC 60757: { $code }); a strict import stores no foreign code (EW-CORE-031)
+import-tables-colour-foreign-many-refused = { -dropped } column `{ $column }`: { $pairs } are foreign colour codes (IEC 60757); a strict import stores no foreign code (EW-CORE-031)
+import-tables-unknown = { -dropped } unknown { $what } `{ $value }`
+import-tables-unknown-in = { -dropped } unknown { $what } `{ $value }` in column `{ $column }`
+import-tables-parent-cycle = { -dropped } parent chain is a cycle ({ $rows })
+import-tables-parent-dropped = { -dropped } its parent `{ $parent }` was dropped
+import-tables-not-interruption-point = { -dropped } `{ $value }` is not an interruption point
+import-tables-interruption-point-no-cp = { -dropped } `{ $value }` has no CP
+import-tables-not-endpoint = { -dropped } `{ $value }` is not an endpoint (`<device>:<cp>`, `ip:<point>` or `@<junction>`)
+import-tables-terminal-cp-needs-selector = { -dropped } `{ $value }`: a terminal CP needs a selector (`/a`, `/s1`, `/field` …)
+import-tables-occurrence-bad = { -dropped } `{ $value }`: bad occurrence
+import-tables-occurrence-from-one = { -dropped } `{ $value }`: occurrences count from 1
+import-tables-device-no-cp = { -dropped } device `{ $device }` has no CP `{ $designation }`
+import-tables-endpoint-ambiguous = { -dropped } `{ $value }` is ambiguous ({ $count } CPs `{ $designation }`; add `#<n>`)
+import-tables-occurrence-of = { -dropped } `{ $value }`: occurrence { $index } of { $count }
+import-tables-terminal-no-cp = { -dropped } terminal `{ $terminal }` has no CP `/{ $selector }`
+import-tables-terminal-cp-ambiguous = { -dropped } terminal `{ $terminal }`: `/{ $selector }` is ambiguous ({ $count } CPs)
+import-tables-frame-row-range = { -dropped } cell `{ $cell }`: row must be A–H
+import-tables-frame-column-range = { -dropped } cell `{ $cell }`: column must be 0–16
+import-tables-place-off-grid = { -dropped } position off the page grid (positions are never snapped)
+import-tables-place-unreachable = { -dropped } no grid position puts the symbol's anchor exactly on this cell position (anchor at a half-grid tie)
+import-tables-place-out-of-range = { -dropped } position out of range
+import-tables-column-needs = { -dropped } column `{ $column }` needs column `{ $other }`
+import-tables-columns-need = { -dropped } columns { $columns } need column `{ $other }`
+import-tables-column-required-with = { -dropped } column `{ $column }` is empty (required with `{ $other }`)
+import-tables-not-cable-device = { -dropped } `{ $value }` is not a cable device
+import-tables-not-cable-device-in = { -dropped } `{ $value }` in column `{ $column }` is not a cable device
+import-tables-route-needs-page = { -dropped } column `route` needs a page
+import-tables-kind-unsupported = { -dropped } column `kind`: `{ $value }` is not supported (wire, core, bridge or bus)
+import-tables-cable-only-for-bus = { -dropped } column `cable` is only read for kind `bus`
+import-tables-endpoints-same = { -dropped } both endpoints are the same
+import-tables-route-end-not-drawn = { -dropped } column `route`: `{ $value }` is not a CP drawn by a symbol or a black box, nor a junction, on the connection's page
+import-tables-route-corner-out-of-range = { -dropped } column `route`: a corner is out of range
+import-tables-route-end-off-grid = { -dropped } column `route`: an end's point is off the page grid (positions are never snapped)
+import-tables-route-corner-off-grid = { -dropped } column `route`: a corner is off the page grid (positions are never snapped)
+import-tables-route-item-bad = { -dropped } column `route`: `{ $value }` is not `<cell>` or `<cell> <dx> <dy>`
+import-tables-route-px-bad = { -dropped } `{ $value }` is not a whole number of px
+import-tables-junction-dropped = { -dropped } its junction `{ $value }` was dropped
+import-tables-sequence-unknown-connection = { -dropped } sequence names unknown connection `{ $value }`
+import-tables-sequence-not-at-junction = { -dropped } connection `{ $connection }` does not end at junction `{ $junction }`
+import-tables-sequence-listed-twice = { -dropped } connection `{ $connection }` is listed twice
+import-tables-sequence-missing = { -dropped } connection `{ $connection }` ends at junction `{ $junction }` but is missing from its sequence
+import-tables-scheme-invalid = { -dropped } column `scheme`: `{ $value }` is not default, child or named:<name>
+import-tables-strip-group-bad = { -dropped } column `strip_groups`: `{ $value }` is not <from>-<to>:<caption>
+import-tables-cable-length-bad = { -dropped } column `cable_length`: `{ $value }` is not missing, from_part or a length in mm
+import-tables-strip-and-cable = { -dropped } a device is a strip or a cable, not both
+import-tables-key-must-be = { -dropped } the key must be `{ $key }`
+import-tables-not-strip = { -dropped } `{ $value }` is not a strip
+import-tables-template-origin =
+    { -dropped } column `part`: the device carries no part `{ $part }` whose template { $template } is the first to declare FnDef `{ $fndef }` with role { $role } (template-origin rule)
+import-tables-interruption-point-has-no-device = { -dropped } an interruption point has no device
+import-tables-device-empty = { -dropped } column `device` is empty (only interruption points have no device)
+import-tables-cp-alias-bad = { -dropped } column `cp_aliases`: `{ $value }` is not <designation>=<alias>
+import-tables-cp-alias-no-single-cp = { -dropped } column `cp_aliases`: `{ $value }` names no single CP
+import-tables-main-function-repeats = { -dropped } device `{ $device }` already has a main function
+import-tables-cp-alias-repeats = { -dropped } two aliases for one CP
+import-tables-no-main-function = { -dropped } device `{ $device }` has no main function
+import-tables-slot-pos-bad = { -dropped } column `slot_pos`: `{ $value }` is not `<slot> <x> <y>`
+import-tables-orient-bad = { -dropped } column `orient`: `{ $value }` is not a letter A to H
+import-tables-interruption-point-drawn-alone = { -dropped } an interruption point is drawn alone
+import-tables-functions-of-different-devices = { -dropped } the functions belong to different devices
+import-tables-interruption-point-drawn-twice = { -dropped } interruption point `{ $value }` already has a representation
+import-tables-interruption-point-wrong-arrow =
+    { -dropped } a { $direction } interruption point is drawn with the { $arrow } arrow; symbol `{ $symbol }` is the other direction's
+import-tables-symbol-no-arrangement = { -dropped } symbol `{ $symbol }` has no arrangement `{ $arrangement }`
+import-tables-symbol-no-text-slot = { -dropped } symbol `{ $symbol }` has no text slot { $slot }
+import-tables-slot-moved-twice = { -dropped } column `slot_pos` moves slot { $slot } twice
+import-tables-black-box-off-grid = { -dropped } black-box geometry is off the page grid
+import-tables-interruption-point-undrawn = { -dropped } interruption point without a representation
+import-tables-order-code-repeats = { -dropped } `{ $assembly }` already has an order code with n = { $n }
+import-tables-covers-listed-twice = { -dropped } column `covers`: `{ $key }` is listed twice
+import-tables-covers-not-descendant = { -dropped } column `covers`: `{ $key }` is neither `{ $assembly }` nor one of its descendants
+import-tables-rate-zero = { -dropped } column `rate`: a data rate of 0 bit/s
+import-tables-address-invalid = { -dropped } column `address`: `{ $value }` is not tbd, not_applicable or a PROFIBUS station address of a profibus_dp port
+import-tables-function-dropped = { -dropped } the function `{ $value }` was dropped
+import-tables-path-rail-points = { -dropped } column `path`: a rail is two points, not { $count }
+import-tables-path-duct-points = { -dropped } column `path`: a duct is at least two points, not { $count }
+import-tables-path-no-length = { -dropped } column `path`: segment { $index } has no length
+import-tables-path-slanted = { -dropped } column `path`: segment { $index } is neither horizontal nor vertical
+import-tables-location-has-space = { -dropped } the location already has layout space `{ $first }`; a location has one layout space
+import-tables-plate-frame-one-point = { -dropped } column `plate_frame`: one point `u v`
+import-tables-space-has-enclosure = { -dropped } the layout space already has enclosure `{ $first }`; a layout space has one enclosure
+import-tables-rail-profile-bad = { -dropped } column `profile`: a rail's profile is ts35x7_5, ts35x15, ts32 or ts15
+import-tables-duct-size-bad = { -dropped } columns `width` and `height`: a duct's size is two lengths greater than 0
+import-tables-rail-position-negative = { -dropped } column `s`: a position on a rail is not negative
+import-tables-device-not-using-part = { -dropped } device `{ $device }` does not use part `{ $part }`
+import-tables-carrier-is-duct = { -dropped } carrier `{ $carrier }` is a duct; a duct carries no placements
+import-tables-device-already-placed = { -dropped } device `{ $device }` is already placed with this part by `{ $first }`
+import-tables-clamp-bad = { -dropped } column `{ $column }`: `{ $value }` is not a clamp (a–z, s<n>, rail)
+import-tables-pattern-index-repeats = { -dropped } pattern index { $index } repeated
+import-tables-template-cps-empty = { -dropped } column `cps` is empty (a template function lists its pattern indexes)
+import-tables-template-cp-not-in-pattern = { -dropped } column `cps`: `{ $value }` is not an index of the part's CP pattern
+import-tables-pattern-indexes-repeat = { -dropped } CP pattern indexes repeat
+import-tables-station-dropped = its configuration project `{ $value }` was dropped: the station aspect is removed
+import-tables-solenoid-bad = { -dropped } column `position_map`: `{ $value }` is not <solenoid>:<channel expression> (`14:2p`)
+import-tables-io-bad = { -dropped } column `io`: `{ $value }` is not <in|out>:<bits>[:<digital|analog>]
+import-tables-channel-repeats = { -dropped } duplicate channel: `{ $module }` already has channel { $number }
+import-tables-binding-is-junction = { -dropped } column `binding` must be a CP, not a junction
+import-tables-ends-same-device = { -dropped } both ends are the same device
+import-tables-profile-row-missing = table ignored: profiles.csv has no `{ $kind }` row for it
+import-tables-profile-repeats = { -dropped } a second `{ $kind }` profile
+import-tables-dbu-code-bad = { -dropped } column `dbu_code`: `{ $value }` is not <code>:<base>:<shade>
+import-tables-cell-not-json = { -dropped } column `{ $column }`: not JSON: { $reason }
+import-tables-size-differs = { -dropped } column `{ $class }`: the size `{ $size }` differs from `{ $first }` of an earlier row
+import-tables-folio-range-reversed = { -dropped } folio_from is above folio_to
+import-tables-grid-bad = { -dropped } column `grid`: `{ $value }` is not qet10 or mm4
+import-tables-view-columns-go-together = { -dropped } view_surface and view_datum go together
+import-tables-view-datum-one-point = { -dropped } column `view_datum`: one point `x y` in mm
+import-tables-surface-view-needs-panel-layout = { -dropped } a surface view goes on a panel_layout page
+import-tables-embedded-columns-go-together = { -dropped } embedded_page and embedded_rect go together
+import-tables-block-needs-first-folio = { -dropped } a page-oriented block needs first_folio
+import-tables-rect-bad = { -dropped } column `embedded_rect`: `{ $value }` is not x0;y0;x1;y1
+import-tables-format-product-sign = { -dropped } column `{ $column }`: a format never contains the product sign `-`
+import-tables-format-unclosed = { -dropped } column `{ $column }`: unclosed `{"{"}` in `{ $format }`
+import-tables-format-unknown-token = { -dropped } column `{ $column }`: unknown token `{"{"}{ $token }{"}"}` in `{ $format }`
+import-tables-format-stray-brace = { -dropped } column `{ $column }`: stray `{"}"}` in `{ $format }`
+import-tables-numbering-format-required = { -dropped } column `numbering_format` is required with the other numbering columns
+import-tables-project-one-row = { -dropped } project.csv holds exactly one row
+import-tables-supply-needs-values = { -dropped } a supply needs supply_u_nom and supply_frequency
+import-tables-checker-is-author = { -dropped } columns `author` and `checker`: the same party; the checker is another party
+import-tables-second-open-revision = { -dropped } column `state`: a second open revision; at most one is open
+import-tables-changed-page-twice = { -dropped } column `changed_pages`: page `{ $value }` listed twice
+import-tables-revision-label-bad = { -dropped } column `key`: not a revision label
+
+## QElectroTech
+
+import-qet-style-unsupported = style { $name }:{ $value } not supported
+import-qet-style-pairs-dropped = { $count } further unsupported style pairs dropped
+import-qet-style-pairs-not-parsed = { $count } further style pairs not parsed: at most { $limit } are read per primitive
+import-qet-style-pairs-over-budget = { $count } unsupported style pairs dropped: at most { $limit } are kept per definition
+import-qet-findings-over-cap = { $count } further findings in this definition not listed: at most { $limit } are reported per definition
+import-qet-line-end-unsupported = line end { $value } not supported, drawn without marker
+import-qet-arc-fill-unsupported = arc filling not supported, drawn unfilled
+import-qet-terminal-type-unsupported = terminal type { $value } not supported
+import-qet-alignment-unsupported = { $attribute } { $value } not supported, { $used } used
+import-qet-font-not-understood = font "{ $value }" not understood, default style used
+import-qet-size-not-understood = size "{ $value }" not understood, default style used
+import-qet-font-substituted = font family "{ $family }" substituted by { $by }
+import-qet-font-substituted-no-table = font family "{ $family }" substituted by { $by } (not in the font table)
+import-qet-text-colour-dropped = text colour { $value } dropped
+import-qet-element-unsupported = unsupported element <{ $name }> dropped
+import-qet-name-language-dropped = name with language "{ $value }" dropped: not a language tag
+import-qet-item-attribute-missing = item skipped: missing attribute { $name }
+import-qet-item-attribute-bad = item skipped: attribute { $name }="{ $value }": { $why }
+import-qet-item-value-bad = item skipped: { $attribute }: { $why }
+import-qet-item-marker-coordinate = item skipped: marker coordinate out of range
+import-qet-item-line-length = item skipped: line length out of range
+import-qet-item-marker-radius = item skipped: marker radius out of range
+import-qet-item-polygon-points = item skipped: polygon has { $count } point(s), at least 2 needed
+import-qet-item-terminal-orientation = item skipped: terminal orientation "{ $value }" not understood
+import-qet-item-user-property-empty = item skipped: empty name for a user property
+import-qet-item-user-property-bad = item skipped: user property { $name }: { $reason }
+import-qet-item-text-lines = item skipped: text: too many lines
+import-qet-item-text-line-range = item skipped: text: line out of range
+import-qet-item-text-from-bad = item skipped: text_from "{ $value }" not understood
+import-qet-item-composite-bad = item skipped: qet.composite: { $reason }
+import-qet-label-shared = label `{ $label }` is carried by several elements; kept as frozen tag, so that each prints it as QET does
+import-qet-label-off-rule = label `{ $label }` does not fit the page rule {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; kept as frozen tag
+import-qet-label-not-ident = label `{ $label }` is not an identifier; kept as text, tag not numbered
+import-qet-slave-without-master = slave element without a linked master: own device, function promoted to main
+import-qet-elements-unlabelled =
+    { $count ->
+        [one] 1 element without label: its device tag carries the element prefix letter (else `{ $letter }`) and is numbered on import; the page prints no tag for it, as QET prints none
+       *[other] { $count } elements without label: device tags carry the element prefix letter (else `{ $letter }`) and are numbered on import; the page prints no tag for them, as QET prints none
+    }
+import-qet-element-info-kept = element information `{ $name }` kept as text on { $count } elements (not mapped to part, data or structure fields)
+import-qet-element-text-bad-position = element text { $number } skipped: bad x/y
+import-qet-element-dropped-position = element dropped: position out of range
+import-qet-element-dropped-definition = element dropped: element definition `{ $path }` not found or refused
+import-qet-element-uuid-shared = element UUID shared with an earlier element (copy-paste); disambiguated by folio and occurrence
+import-qet-thumbnail-graphic = thumbnail element is a graphic; not imported (no page-item records yet)
+import-qet-black-box = element without function semantics: generic black box
+import-qet-pass-through-terminals = { $count } terminals where a pass-through pair is expected: internal links not generated
+import-qet-project-findings-capped = { $count } further findings not listed (at most { $limit } per project): { $per_code }
+import-qet-free-text-bad-position = free text skipped: bad x/y
+import-qet-shape-point-no-xy = shape skipped: a point without x/y
+import-qet-shape-few-points = shape skipped: fewer than two points
+import-qet-shape-type-unknown = shape skipped: shape type "{ $value }" not understood
+import-qet-shape-out-of-range = shape skipped: { $why }
+import-qet-shape-dash-dot-dot = dash-dot-dot line drawn dash-dot
+import-qet-shape-pen-style = pen style { $value } drawn solid
+import-qet-shape-pen-colour = pen colour { $value } drawn black
+import-qet-shape-brush = brush { $value } drawn solid
+import-qet-image-too-large = image skipped: the image file has { $size } bytes, more than the limit of { $limit }
+import-qet-image-refused = image skipped: { $reason }
+import-qet-image-no-size = image skipped: the image has no size of its own
+import-qet-image-bad-position = image skipped: bad x/y
+import-qet-image-out-of-range = image skipped: { $why }
+import-qet-image-rotation-dropped = image rotation dropped: an image item is not turned
+import-qet-collection-path-twice = collection path given twice; the first definition is used
+import-qet-definition-refused = element definition refused: { $reason }
+import-qet-symbol-map-bound = { $file }, line { $line }: { $count } elements bound to `{ $key }`
+import-qet-symbol-map-unused = { $file }, line { $line }: no element of this set uses the definition it names
+import-qet-per-folio-value-differs = per-folio { $member } value `{ $name }` differs ({ $distinct } distinct values), kept per page: { $list }
+import-qet-folio-kept-as-found = folio `{ $folio }` is used by an earlier diagram; kept as found
+import-qet-default-folio-label = { $count } folios use QET's default folio label `%id/%total` (printed { $example } …); EW prints the folio index
+import-qet-saved-file-path-dropped = project property `savedfilepath` dropped (a local file path)
+import-qet-top-level-not-imported = <{ $name }> ({ $count }) not imported
+import-qet-xref-own-formulas = masters of type `{ $kind }` use their own cross-reference formulas `{ $own_master }` and `{ $own_slave }`; they print with `{ $master }` and `{ $slave }`, which most types use
+import-qet-xref-display-cross = masters of type `{ $kind }` show their contacts as a cross in QET; they print as a list of positions
+import-qet-xref-snap-bottom = masters of type `{ $kind }` print their cross-reference at the folio's bottom in QET; it prints under the label
+import-qet-xref-slave-position = slaves of masters of type `{ $kind }` print their master's position beside the label in QET; it prints under the label
+import-qet-xref-prefix-not-printed = masters of type `{ $kind }`: the { $contact }-contact prefix `{ $text }` is not printed
+import-qet-xref-masters-format = masters list their contacts with `{ $master }` in QET; they print with the folio-report format `{ $report }`
+import-qet-xref-folio-index = cross-references use QET's folio-index variable `%f` (`{ $value }`)
+import-qet-element-bad-position = element skipped: bad x/y
+import-qet-orientation-invalid = invalid orientation { $value }; 0 used
+import-qet-segment-bad-length = segment dropped: bad length
+import-qet-collection-category-path-long = collection category skipped: path too long
+import-qet-collection-element-path-long = collection element skipped: path too long
+import-qet-collection-element-no-definition = collection element without definition
+import-qet-terminals-continue-strip = { $count } terminal elements without a strip header on this folio continue strip { $strip } of the folio before
+import-qet-terminals-inferred-strip = { $count } terminal elements without strip header or label prefix inferred as strip X?{ $folio }
+import-qet-strip-segments = strip drawn in { $count } segments with one designation; merged into one strip
+import-qet-terminals-numbered-by-sequence = { $count } terminals of this strip without a usable designation: numbered by sequence
+import-qet-table-own-query = a table with its own query is not imported
+import-qet-tables-as-report-blocks = QET's tables are imported as report blocks: they list ElektraWatt's columns in ElektraWatt's table style
+import-qet-table-no-position = a table without a usable position and size is not imported
+import-qet-table-continues = this table continues the table on folio { $folio }; only that one is drawn
+import-qet-table-orphan = a table that continues no table of the project is not imported
+import-qet-border-defaults = a border with a count or size the importer does not take keeps QET's default of 17 columns of 60 px and 8 rows of 80 px
+import-qet-title-block-below = a title block QET draws at the right of the border is drawn below it
+import-qet-title-block-template-missing = the title-block template `{ $name }` is not in the project; QET's default title block is drawn
+import-qet-border-headers-shown = a border that hides only its column or only its row header shows both
+import-qet-title-block-path-variable = the title-block variable `%{ $name }` names a local file path and prints nothing
+import-qet-title-block-grid-bad = the grid of title-block template `{ $template }` is not understood; QET's default title block is not drawn in its place
+import-qet-title-block-cell-outside = a cell outside the grid of title-block template `{ $template }` is not drawn
+import-qet-logo-not-imported = the title-block logo `{ $logo }` is not imported ({ $logo_reason }); its cell stays empty
+import-qet-element-dropped = element dropped: { $drop_reason }
+import-qet-folio-report-names-differ = folio-report pair names differ: source `{ $source }`, target `{ $target }`; the pair is named `{ $pair }`
+import-qet-folio-report-shares-name = folio report `{ $name }` is linked to no other report in QET but shares its name with other reports; named `{ $named }` so that it stays unpaired
+import-qet-ip-name-explicit-pairs = interruption-point name `{ $name }` has { $count } explicit QET pairs: chain order set (sort 2i, 2i + 1) and the project pairs in chain mode
+import-qet-folio-report-terminals = folio report with { $count } terminals; only the first is the interruption point's connection point
+import-qet-folio-report-names-synthesised = { $count } folio-report names synthesised as IP-{ $folio }-<n> (no label or text on either end)
+import-qet-conductor-dropped = conductor dropped: end { $which }: { $end_reason }
+import-qet-conductor-same-cp = conductor dropped: both ends resolve to the same connection point
+import-qet-conductor-end-repeated = conductor end { $which }: element UUID repeated on this folio; bound to the first copy (geometry does not decide)
+import-qet-wire-number-kept = wire number "{ $value }" kept as text
+import-qet-conductor-field-kept = conductor { $name } kept as text on { $count } conductors ({ $distinct } distinct values); not mapped to wire properties
+import-qet-junction-star = junction wiring assumed (star) at a QET junction element
+import-qet-wire-unrouted = wire left unrouted: { $route_reason }
+import-qet-wire-stored-path-not-kept = stored path not kept ({ $route_reason }); QET's automatic path used
+
+## EPLAN
+
+import-eplan-terms-notice-shown = the EPLAN Data Portal terms notice was shown before this EDZ import
+import-eplan-fndef-not-mapped = the function definition `{ $definition }` of part `{ $part }` is not in the function-definition table: its pins are generic
+import-eplan-edz-is-zip = the EDZ is a ZIP archive, not a 7-Zip archive
+import-eplan-edz-models-ignored = { $count } 3D model files (.e3d) are ignored: the STEP model of the part is used
+import-eplan-edz-members-ignored = { $count } other members of the EDZ are not read (pictures and the like)
+import-eplan-length-unit-converted = lengths in `{ $file_unit }` are converted to nanometres
+import-eplan-part-pins-limit = part `{ $part }` has more pins than one part or one file may have: { $skipped } pins left out
+import-eplan-part-ident-not-valid = the { $ident } `{ $value }` of part `{ $part }` is not a valid identifier: left out
+import-eplan-part-description-language = `{ $value }` in the description of part `{ $part }` is not a language and a text: left out
+import-eplan-part-length-bad = the { $dimension } `{ $value }` of part `{ $part }` is not a length: left out
+import-eplan-part-free-property-name = the free property `{ $name }` of part `{ $part }` has no usable name: left out
+import-eplan-part-free-property-twice = the free property `{ $name }` of part `{ $part }` is given twice: the last value is kept
+import-eplan-part-variants = part `{ $part }` has { $count } variants: the first gives the pins, the others are kept as text under `eplan.variants`
+import-eplan-part-drilling = part `{ $part }` has { $count } drilling positions: not imported yet (a part has no drilling pattern before the panel work)
+import-eplan-part-picture = the picture of part `{ $part }` is not imported: a part holds no picture yet
+import-eplan-level-not-number = the level `{ $level }` of `{ $end }` is no number: taken as 1
+import-eplan-report-column-missing = the column `{ $header }` ({ $member }) is not in the table: its values are not imported
+import-eplan-report-column-unmapped = the column `{ $header }` is not mapped: its values are not imported
+import-eplan-not-designation = `{ $value }` is not a designation: row dropped
+import-eplan-listed-twice = `{ $value }` is listed twice: kept once
+import-eplan-not-strip-and-terminal = `{ $value }` is not a strip and a terminal: row dropped
+import-eplan-level-folded = `{ $terminal }` level { $level } folded into one multi-level terminal
+import-eplan-multi-level-terminal = `{ $terminal }` is one multi-level terminal of the levels { $levels }
+import-eplan-connection-end-not-terminal = `{ $from }` to `{ $to }`: an end is no terminal of this list (a device's connection points need its part): connection dropped
+import-eplan-connection-to-itself = `{ $value }` to itself: dropped
+import-eplan-connection-sides-assumed = a connection joins the first side of its first terminal and the second side of its other: the sides are not in the list
+
+## Parts from a table
+
+import-catalog-maker-aliased = manufacturer `{ $maker }` mapped to { $name } ({ $key }) through its aliases
+import-catalog-maker-new = manufacturer `{ $name }` is not in the master list: recorded as a new manufacturer `{ $key }`; review
+import-catalog-map-column-missing = the map's column `{ $header }` ({ $member }) is not in the table
+import-catalog-column-unmapped = the column `{ $header }` is not mapped: its values are not imported
+import-catalog-rows-beyond-header = { $count } rows have values beyond the last header: they are not imported
+import-catalog-part-number-split = the part number `{ $number }` names { $count } parts: imported as the candidates { $candidates }; review
+import-catalog-row-repeats = row repeats line { $line } (same manufacturer and part number): skipped
+import-catalog-reject-no-part-number = row rejected: no part number
+import-catalog-reject-no-manufacturer = row rejected: no manufacturer
+import-catalog-reject-error-cell = row rejected: column `{ $column }`: the cell holds the error { $error }
+import-catalog-reject-maker-ambiguous = row rejected: the manufacturer `{ $maker }` is ambiguous: it names { $keys }
+import-catalog-reject-maker-no-letters = row rejected: the manufacturer `{ $maker }` has no letters or digits
+import-catalog-reject-number-no-letters = row rejected: the part number `{ $number }` has no letters or digits
+import-catalog-reject-repeats = row rejected: same manufacturer and part number as line { $line }, with other content
+import-catalog-reject-no-next-version = row rejected: the held version `{ $version }` cannot be bumped
+import-catalog-reject-host = row rejected: { $reason }
+import-catalog-reject-kind-unknown = row rejected: column `{ $column }`: unknown kind `{ $kind }`
+import-catalog-reject-unit-unknown = row rejected: column `{ $column }`: unknown order unit `{ $order_unit }` (piece, m, set)
+import-catalog-reject-gtin = row rejected: column `{ $column }`: `{ $value }` is not a GTIN (8, 12, 13 or 14 digits)
+import-catalog-reject-tech-unit = row rejected: column `{ $column }`: `{ $value }`: `{ $symbol }` is not a unit of the format
+import-catalog-reject-tech-value = row rejected: column `{ $column }`: `{ $value }` is not a technical value: { $reason }
+import-catalog-reject-maker-unrecordable = row rejected: the manufacturer `{ $maker }` cannot be recorded: { $reason }
+import-catalog-reject-value-unparsed = row rejected: a value does not parse: { $reason }
+
+## DXF and DWG
+
+import-dxf-unit-chosen = The drawing names no unit; it was read in { $unit } as chosen.
+import-dxf-item-not-number = An item has a coordinate that is not a number and was not imported.
+import-dxf-item-out-of-range = An item lies outside the coordinate range of a page and was not imported.
+import-dxf-spline-too-large = An item was not imported: the spline has more than { $limit } control points.
+import-dxf-block-too-deep = An item was not imported: the block { $block } is nested deeper than { $limit } levels.
+import-dxf-layer-hidden = { $count } items on the layer { $layer }, which is off or frozen, were not imported.
+import-dxf-shx-substituted = Texts in the SHX font { $font } are drawn in { $family }; their widths may differ.
+import-dxf-entities-unsupported = { $count } entities of the type { $entity } were not imported.
+import-dxf-external-file = The external file { $name } was not opened; a frame stands in for it.
+import-dxf-hatch-pattern = { $count } hatches in the pattern { $pattern } were reduced to their outline.
+import-dxf-dwg-converted = { $name } was converted to DXF by the ODA File Converter before the import.
+import-dxf-block-no-pins = The block { $block } names no connection points; place them with the connection-point tool.
+import-dxf-pins-snapped = Connection points of the block { $block } moved by up to { DECIMAL($moved) } mm onto the connection grid.
+import-dxf-pins-snapped-scalable = Connection points of the block { $block } moved by up to { DECIMAL($moved) } mm onto the connection grid. Scaling the drawing by { DECIMAL($factor) } would put their spacing on the grid.

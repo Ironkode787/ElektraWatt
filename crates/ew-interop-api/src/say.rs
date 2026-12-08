@@ -209,9 +209,9 @@ says! {
         /// An item of technical data is no `key=value`.
         CellTechMalformed { column, value } = "tables-cell-tech-malformed",
         /// The unit of a technical value does not read (`reason` is the unit rule's own text).
-        CellTechUnit { column, unit, reason } = "tables-cell-tech-unit",
+        CellTechUnit { column, symbol, reason } = "tables-cell-tech-unit",
         /// The unit of a technical value is not a unit of the format.
-        CellTechUnitUnknown { column, unit } = "tables-cell-tech-unit-unknown",
+        CellTechUnitUnknown { column, symbol } = "tables-cell-tech-unit-unknown",
         /// A key of a keyed cell is repeated.
         CellKeyRepeated { column } = "tables-cell-key-repeated",
         /// A colour cell does not read (`reason` is the colour rule's own text).
@@ -230,7 +230,7 @@ says! {
         /// As [`TablesSay::Unknown`], in a column.
         UnknownIn { what, value, column } = "tables-unknown-in",
         /// A row's parent chain is a cycle (`what` names the table's rows by their stored word).
-        ParentCycle { what } = "tables-parent-cycle",
+        ParentCycle { rows } = "tables-parent-cycle",
         /// A row's parent was dropped.
         ParentDropped { parent } = "tables-parent-dropped",
         /// An endpoint names a function that is no interruption point.
@@ -507,9 +507,9 @@ says! {
         /// An attribute is missing.
         ItemAttributeMissing { name } = "qet-item-attribute-missing",
         /// An attribute's value does not read (`reason`: `syntax`, `too-long` or `out-of-range`).
-        ItemAttributeBad { name, value, reason } = "qet-item-attribute-bad",
+        ItemAttributeBad { name, value, why } = "qet-item-attribute-bad",
         /// A value is out of its range or does not read (`what` is the QET attribute, `reason` as above).
-        ItemValueBad { what, reason } = "qet-item-value-bad",
+        ItemValueBad { attribute, why } = "qet-item-value-bad",
         /// A marker's coordinate is out of range.
         ItemMarkerCoordinate = "qet-item-marker-coordinate",
         /// A line's length is out of range.
@@ -571,7 +571,7 @@ says! {
         /// A shape is skipped: its type is not understood.
         ShapeTypeUnknown { value } = "qet-shape-type-unknown",
         /// A shape is skipped: a coordinate is out of range (`reason`: `syntax`, `too-long` or `out-of-range`).
-        ShapeOutOfRange { reason } = "qet-shape-out-of-range",
+        ShapeOutOfRange { why } = "qet-shape-out-of-range",
         /// A dash-dot-dot pen is drawn dash-dot.
         ShapeDashDotDot = "qet-shape-dash-dot-dot",
         /// A pen style is drawn solid.
@@ -589,7 +589,7 @@ says! {
         /// An image is skipped: bad position.
         ImageBadPosition = "qet-image-bad-position",
         /// An image is skipped: its corner is out of range.
-        ImageOutOfRange { reason } = "qet-image-out-of-range",
+        ImageOutOfRange { why } = "qet-image-out-of-range",
         /// An image's rotation is dropped.
         ImageRotationDropped = "qet-image-rotation-dropped",
         // The project file.
@@ -673,10 +673,10 @@ says! {
         TitleBlockCellOutside { template } = "qet-title-block-cell-outside",
         /// A title-block logo is not imported (`reason`: `no-logo`, `storage`, `too-large`, `refused`, `no-size` or
         /// `geometry`).
-        LogoNotImported { logo, reason } = "qet-logo-not-imported",
+        LogoNotImported { logo, logo_reason } = "qet-logo-not-imported",
         /// An element is dropped, with the reason (`builtin-fndef`, `cable-or-fndef`, `master-or-fndef`, `ip-fndef` or
         /// `terminal-builtin-fndef`).
-        ElementDropped { reason } = "qet-element-dropped",
+        ElementDropped { drop_reason } = "qet-element-dropped",
         /// The names of the two ends of a folio-report pair differ.
         FolioReportNamesDiffer { source, target, pair } = "qet-folio-report-names-differ",
         /// A folio report linked to no other report shares its name with others.
@@ -690,7 +690,7 @@ says! {
         /// A conductor is dropped: an end does not resolve (`which` is 1 or 2; `reason`: `no-cp`, `not-imported`,
         /// `terminal-not-found`, `terminal-not-specified`, `element-not-found`, `terminal-id-not-found` or
         /// `nothing-named`).
-        ConductorDropped { which, reason } = "qet-conductor-dropped",
+        ConductorDropped { which, end_reason } = "qet-conductor-dropped",
         /// A conductor is dropped: both ends resolve to the same connection point.
         ConductorSameCp = "qet-conductor-same-cp",
         /// A conductor end names an element UUID repeated on its folio: bound to the first copy.
@@ -703,10 +703,10 @@ says! {
         JunctionStar = "qet-junction-star",
         /// A wire is left unrouted (`reason`: `no-position`, `direction-unknown`, `out-of-range`, `slanted`,
         /// `off-grid` or `overlap`).
-        WireUnrouted { reason } = "qet-wire-unrouted",
+        WireUnrouted { route_reason } = "qet-wire-unrouted",
         /// A conductor's stored path is not kept: QET's automatic path is used (`reason` as for
         /// [`QetSay::WireUnrouted`]).
-        WireStoredPathNotKept { reason } = "qet-wire-stored-path-not-kept",
+        WireStoredPathNotKept { route_reason } = "qet-wire-stored-path-not-kept",
         // Findings still to be said as kinds follow.
     }
 
@@ -724,15 +724,15 @@ says! {
         /// Other members of an EDZ are not read.
         EdzMembersIgnored { count } = "eplan-edz-members-ignored",
         /// Lengths in another unit are converted to nanometres.
-        LengthUnitConverted { unit } = "eplan-length-unit-converted",
+        LengthUnitConverted { file_unit } = "eplan-length-unit-converted",
         /// A part has more pins than one part or one file may have.
         PartPinsLimit { part, skipped } = "eplan-part-pins-limit",
         /// A part's identifier (`what`: `type-number` or `order-number`) is not valid and is left out.
-        PartIdentNotValid { what, value, part } = "eplan-part-ident-not-valid",
+        PartIdentNotValid { ident, value, part } = "eplan-part-ident-not-valid",
         /// A language of a part's description is not a language and a text.
         PartDescriptionLanguage { value, part } = "eplan-part-description-language",
         /// A part's length (`member`: `width`, `height` ...) is not a length and is left out.
-        PartLengthBad { member, value, part } = "eplan-part-length-bad",
+        PartLengthBad { dimension, value, part } = "eplan-part-length-bad",
         /// A free property of a part has no usable name.
         PartFreePropertyName { name, part } = "eplan-part-free-property-name",
         /// A free property of a part is given twice.
@@ -804,11 +804,11 @@ says! {
         /// A part kind cell names no kind.
         RejectKindUnknown { column, kind } = "catalog-reject-kind-unknown",
         /// An order unit cell names no order unit.
-        RejectUnitUnknown { column, unit } = "catalog-reject-unit-unknown",
+        RejectUnitUnknown { column, order_unit } = "catalog-reject-unit-unknown",
         /// A GTIN cell is not 8, 12, 13 or 14 digits.
         RejectGtin { column, value } = "catalog-reject-gtin",
         /// A technical value has a unit the format does not know.
-        RejectTechUnit { column, value, unit } = "catalog-reject-tech-unit",
+        RejectTechUnit { column, value, symbol } = "catalog-reject-tech-unit",
         /// A technical value cell does not read (`reason` is the reader's own text).
         RejectTechValue { column, value, reason } = "catalog-reject-tech-value",
         /// A manufacturer cannot be recorded (`reason` is the reader's own text).

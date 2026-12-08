@@ -1406,6 +1406,7 @@ dependencies = [
  "ew-derive",
  "ew-hack",
  "ew-ids",
+ "ew-interop-api",
  "ew-l10n",
  "ew-mltext",
  "ew-model",

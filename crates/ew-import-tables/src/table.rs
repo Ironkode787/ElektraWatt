@@ -590,14 +590,14 @@ fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
             let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned())).map_err(|e| {
                 TablesSay::CellTechUnit {
                     column: col.into(),
-                    unit: unit.into(),
+                    symbol: unit.into(),
                     reason: e.to_string().into(),
                 }
             })?;
             if matches!(parsed, Unit::Unknown(_)) {
                 return Err(TablesSay::CellTechUnitUnknown {
                     column: col.into(),
-                    unit: unit.into(),
+                    symbol: unit.into(),
                 });
             }
             TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))

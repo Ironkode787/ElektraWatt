@@ -98,8 +98,8 @@ fn rotation(node: Node<'_, '_>, ctx: &PrimCtx<'_>) -> Result<Angle2, ItemError> 
         .map_err(|e| value_bad("rotation", e))?;
     a.0.checked_neg().map(Angle2).ok_or_else(|| {
         ItemError(QetSay::ItemValueBad {
-            what: "rotation".into(),
-            reason: "out-of-range".into(),
+            attribute: "rotation".into(),
+            why: "out-of-range".into(),
         })
     })
 }

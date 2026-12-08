@@ -1023,7 +1023,7 @@ impl Mx<'_, '_> {
             e,
             Code::UNRESOLVED_REFERENCE,
             Severity::Error,
-            QetSay::ElementDropped { reason: why.into() },
+            QetSay::ElementDropped { drop_reason: why.into() },
         );
         self.out.dropped += 1;
         let page = self.inp.pages.pages[e.diagram].id;

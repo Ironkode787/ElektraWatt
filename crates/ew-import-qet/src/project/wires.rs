@@ -593,7 +593,7 @@ fn wire_route(
     b: Option<(Pt2, Option<Dir4>)>,
     segments: &[Segment],
 ) -> (Vec<Pt2>, Option<QetSay>) {
-    let unrouted = |why: &str| (Vec::new(), Some(QetSay::WireUnrouted { reason: why.into() }));
+    let unrouted = |why: &str| (Vec::new(), Some(QetSay::WireUnrouted { route_reason: why.into() }));
     let (Some((pa, da)), Some((pb, db))) = (a, b) else {
         return unrouted("no-position");
     };
@@ -620,7 +620,7 @@ fn wire_route(
     };
     match (route_problem(&route, pa, pb), set_aside) {
         (None, None) => (route, None),
-        (None, Some(why)) => (route, Some(QetSay::WireStoredPathNotKept { reason: why.into() })),
+        (None, Some(why)) => (route, Some(QetSay::WireStoredPathNotKept { route_reason: why.into() })),
         (Some(why), _) => unrouted(set_aside.unwrap_or(why)),
     }
 }
@@ -855,7 +855,7 @@ fn map_conductors_counted(
                     loc,
                     QetSay::ConductorDropped {
                         which: which.into(),
-                        reason: e.reason.into(),
+                        end_reason: e.reason.into(),
                     },
                 );
                 out.lost += 1;

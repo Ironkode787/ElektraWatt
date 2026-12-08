@@ -12,6 +12,8 @@
 //! carries the import code as its origin (and the entry's fix when it has none).
 
 use ew_derive::Q;
+use ew_interop_api::{Arg, Say};
+use ew_l10n::Text;
 use ew_schema::{ImportLineage, ImportRun, Kind, RunSeverity};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
@@ -128,19 +130,61 @@ fn place(location: Option<&ew_schema::RunLocation>) -> ew_l10n::TextArg {
     }
 }
 
-/// The English message of a re-import's entry of `code` (EW-IMP-010, a record removed in the source, or EW-IMP-011, a
-/// record changed in both) for `record` from `file`: the rule's pattern, which the re-import stores in its run and
-/// [`ImportEntries`] words again in the reader's language. `None` for another code.
-pub fn reimport_message(code: &str, record: &str, file: &str) -> Option<String> {
-    let meta = IMP
-        .iter()
-        .find(|m| m.id == code && matches!(code, "EW-IMP-010" | "EW-IMP-011"))?;
-    Some(reimport_args(Finding::new(meta, [], "", ""), record, file).message())
-}
-
-/// `f` worded by its re-import pattern's arguments: the record and the source file.
+/// `f` worded by its re-import pattern's arguments: the record and the source file (EW-IMP-010, a record removed in
+/// the source, and EW-IMP-011, a record changed in both: the entries of a re-import, which store neither a message
+/// kind nor a sentence).
 fn reimport_args(f: Finding, record: &str, file: &str) -> Finding {
     f.arg("record", record.to_owned()).arg("file", file.to_owned())
+}
+
+/// The words of an import finding in the reader's language: the text of the key `import-<kind>` with the finding's
+/// arguments, each a number, a value of the source file as it is, or a word of the program the importer stored by
+/// name (the text `import-word-<argument>-<word>`). A kind this build does not know (a run a newer build stored)
+/// reads as the text `import-unknown`.
+pub fn import_text(say: &Say) -> Text {
+    let Some(key) = crate::KEYS
+        .iter()
+        .copied()
+        .find(|k| k.strip_prefix("import-") == Some(say.kind))
+    else {
+        return text!("import-unknown");
+    };
+    say.args
+        .iter()
+        .fold(keyed(key), |text, (name, arg)| text.with(*name, arg_of(name, arg)))
+}
+
+/// The text of a key of this crate's catalogue.
+fn keyed(key: &'static str) -> Text {
+    Text::checked_by_macro(key, crate::text_english(key).unwrap_or(key), Some(crate::catalogue), Vec::new())
+}
+
+/// The finding of a stored entry in words: the kind and arguments it stores, else the sentence an older build stored
+/// as written, else nothing (the entries of a re-import, which the rule words from their record and file).
+fn stored_text(e: &ew_schema::RunEntry) -> Option<Text> {
+    match (&e.kind, &e.message) {
+        (Some(kind), _) => Some(match Say::from_stored(kind, &e.args) {
+            Some(say) => import_text(&say),
+            None => text!("import-unknown"),
+        }),
+        (None, Some(message)) => Some(text!("words-as-written", message.clone())),
+        (None, None) => None,
+    }
+}
+
+/// An argument `name` of an import finding as an argument of a text: a number as a number (a pattern may select on
+/// it), a word of the program as the text of that word in the reader's language, a value of the source as it is.
+fn arg_of(name: &str, arg: &Arg) -> ew_l10n::TextArg {
+    match arg {
+        Arg::Number(n) => ew_l10n::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)),
+        Arg::Text(t) => {
+            let word = format!("import-word-{name}-{t}");
+            match crate::KEYS.iter().copied().find(|k| *k == word) {
+                Some(key) => ew_l10n::TextArg::Text(keyed(key)),
+                None => t.as_str().into(),
+            }
+        }
+    }
 }
 
 impl Rule for ImportEntries {
@@ -178,11 +222,14 @@ impl Rule for ImportEntries {
                     place(e.location.as_ref()),
                 );
                 // A re-import's entry is worded by its rule's pattern from the record and the file it names; every
-                // other entry as the importer wrote it.
+                // other entry by the message kind it stores, an older run's by the sentence it stored.
                 let reimport = matches!(e.code.as_str(), "EW-IMP-010" | "EW-IMP-011");
                 let mut f = match e.location.as_ref().map(|l| (l.item.as_deref(), l.file.as_str())) {
                     Some((Some(record), file)) if reimport => reimport_args(f, record, file),
-                    _ => f.written(e.message.clone()),
+                    _ => match stored_text(e) {
+                        Some(text) => f.worded(text),
+                        None => f.written(String::new()),
+                    },
                 }
                 .with_severity(severity);
                 if let Some(fix) = &e.fix {
@@ -275,6 +322,105 @@ mod tests {
 
     fn meta(id: &str) -> &'static RuleMeta {
         IMP.iter().find(|m| m.id == id).expect("a registered code")
+    }
+
+    /// A finding of the kind `kind` with every argument its kind declares, each the text `<name>` in angle brackets.
+    fn probe(kind: &str, names: &[&str]) -> Say {
+        let args = names
+            .iter()
+            .map(|n| ((*n).to_owned(), Arg::Text(format!("<{n}>"))))
+            .collect();
+        Say::from_stored(kind, &args).expect("a declared kind")
+    }
+
+    /// Every message kind an importer can say has its words in both languages, and the words fill every argument the
+    /// kind declares (a placeholder left unfilled would show as `{$name}`); the kinds are walked, no list is kept.
+    #[test]
+    fn every_import_message_kind_has_words_in_both_languages() {
+        for (kind, names) in Say::kinds() {
+            let say = probe(kind, names);
+            for lang in crate::messages::LANGUAGES {
+                let language = crate::messages::bundle(lang).expect("a shipped language");
+                let key = format!("import-{kind}");
+                assert!(language.has_message(&key), "{lang}: no text `{key}`");
+                let said = language
+                    .text(&import_text(&say), ew_l10n::render::OnError::Miss)
+                    .unwrap_or_else(|| panic!("{lang}: `{key}` does not resolve with the arguments {names:?}"));
+                assert!(!said.contains("{$") && !said.contains("{ $"), "{lang} {key}: {said}");
+            }
+        }
+    }
+
+    /// A text of the import findings that no declared kind has is dead: it is removed with its kind; a word of the
+    /// program is dead when no kind declares the argument it is the value of.
+    #[test]
+    fn no_import_text_stands_without_its_kind() {
+        let kinds: std::collections::BTreeSet<&str> = Say::kinds().map(|(k, _)| k).collect();
+        let names: std::collections::BTreeSet<&str> = Say::kinds().flat_map(|(_, names)| names.iter().copied()).collect();
+        for key in crate::KEYS {
+            if let Some(word) = key.strip_prefix("import-word-") {
+                let name = word.split('-').next().unwrap_or_default();
+                assert!(names.contains(name), "`{key}` is the value of no argument of a message kind");
+            } else if let Some(kind) = key.strip_prefix("import-")
+                && kind != "unknown"
+            {
+                assert!(kinds.contains(kind), "`{key}` names no message kind");
+            }
+        }
+    }
+
+    /// A stored entry is worded by its kind and arguments; one an older build stored by its sentence as written; a
+    /// kind this build does not know by the text of a newer version.
+    #[test]
+    fn a_stored_entry_is_worded_by_its_kind_or_its_old_sentence() {
+        let entry = |kind: Option<&str>, message: Option<&str>| ew_schema::RunEntry {
+            code: "EW-IMP-004".to_owned(),
+            severity: RunSeverity::Info,
+            defect: None,
+            message: message.map(str::to_owned),
+            kind: kind.map(str::to_owned),
+            args: [("name".to_owned(), Arg::Text("wibble".to_owned()))].into(),
+            location: None,
+            targets: Vec::new(),
+            fix: None,
+            extra: Default::default(),
+        };
+        let nl = |e| crate::messages::text(&stored_text(&e).expect("worded"), "nl-NL");
+        assert_eq!(
+            nl(entry(Some("qet-element-unsupported"), None)),
+            "niet-ondersteund element <wibble> weggelaten"
+        );
+        assert_eq!(
+            nl(entry(None, Some("element <wibble> dropped"))),
+            "element <wibble> dropped",
+            "an older run's sentence stays as it was stored"
+        );
+        assert_eq!(
+            nl(entry(Some("a-kind-of-a-newer-version"), None)),
+            "Een bevinding van een nieuwere versie van ElektraWatt die deze versie niet kan verwoorden."
+        );
+        assert!(stored_text(&entry(None, None)).is_none());
+    }
+
+    /// A word of the program an importer stored by name is worded in the reader's language, a value of the source is
+    /// shown as it is.
+    #[test]
+    fn a_stored_word_is_worded_and_a_source_value_is_not() {
+        let said = |kind: &str, name: &str, value: &str| {
+            let args = [(name.to_owned(), Arg::Text(value.to_owned()))].into();
+            import_text(&Say::from_stored(kind, &args).expect("a declared kind"))
+        };
+        let slanted = said("qet-wire-unrouted", "route_reason", "slanted");
+        assert_eq!(
+            crate::messages::text(&slanted, "en-GB"),
+            "wire left unrouted: a segment is neither horizontal nor vertical"
+        );
+        assert_eq!(
+            crate::messages::text(&slanted, "nl-NL"),
+            "draad zonder route gelaten: een segment loopt niet horizontaal of verticaal"
+        );
+        let own = said("qet-element-unsupported", "name", "slanted");
+        assert_eq!(crate::messages::text(&own, "nl-NL"), "niet-ondersteund element <slanted> weggelaten");
     }
 
     /// An EW-IMP-114 entry and an EW-CORE-063 finding on the same page make one row, under EW-CORE-063

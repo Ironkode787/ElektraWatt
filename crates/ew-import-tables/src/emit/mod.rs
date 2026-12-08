@@ -254,7 +254,7 @@ impl<'l> Cx<'l> {
         for (row, fate) in rows.iter().zip(fates) {
             match fate {
                 Fate::Kept | Fate::Dropped => {}
-                Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { what: what.into() }),
+                Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { rows: what.into() }),
                 Fate::Orphaned(p) => {
                     let parent = rows.get(*p).map_or("", |r| r.key());
                     self.unresolved(*row, TablesSay::ParentDropped { parent: parent.into() });

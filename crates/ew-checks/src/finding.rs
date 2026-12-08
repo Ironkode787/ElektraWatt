@@ -253,6 +253,14 @@ impl Finding {
         self
     }
 
+    /// The same finding worded by `text`, which another part of the program wrote by key (an import finding's
+    /// words, [`crate::rules::imp::import_text`]).
+    #[must_use]
+    pub fn worded(mut self, text: Text) -> Finding {
+        self.text = text;
+        self
+    }
+
     /// The same finding at `severity` at a release, whatever its rule's release severity.
     #[must_use]
     pub fn at_release(mut self, severity: Severity) -> Finding {

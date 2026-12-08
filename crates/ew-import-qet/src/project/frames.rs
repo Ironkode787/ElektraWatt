@@ -614,7 +614,7 @@ fn title_block(
                     Ok(image) => logos.push(image),
                     Err(reason) => report(QetSay::LogoNotImported {
                         logo: logo.into(),
-                        reason: reason.into(),
+                        logo_reason: reason.into(),
                     }),
                 }
                 String::new()

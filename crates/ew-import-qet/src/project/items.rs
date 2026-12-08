@@ -369,7 +369,7 @@ pub(crate) fn map(
 
 /// A px decimal in nm.
 fn nm(d: Decimal) -> Result<Nm, QetSay> {
-    d.px_to_nm().map_err(|e| QetSay::ShapeOutOfRange { reason: e.word().into() })
+    d.px_to_nm().map_err(|e| QetSay::ShapeOutOfRange { why: e.word().into() })
 }
 
 /// The graphic of a shape and what it could not carry, said.
@@ -574,7 +574,7 @@ fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
     let (sha, size) = out.store_image(bytes)?;
     let (w, h) = size.ok_or(QetSay::ImageNoSize)?;
     let scale = i.scale.unwrap_or(Decimal::from_int(1));
-    let range = |e: crate::decimal::DecimalError| QetSay::ImageOutOfRange { reason: e.word().into() };
+    let range = |e: crate::decimal::DecimalError| QetSay::ImageOutOfRange { why: e.word().into() };
     let corner = |pos: Decimal, len: u32, sign: i64| -> Result<Nm, QetSay> {
         let half = Decimal::from_int(i64::from(len)).half().map_err(range)?;
         let reach = half
@@ -585,7 +585,7 @@ fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
             .checked_add(half)
             .and_then(|c| c.checked_add(reach))
             .map_err(range)?)
-        .map_err(|_| QetSay::ImageOutOfRange { reason: "out-of-range".into() })
+        .map_err(|_| QetSay::ImageOutOfRange { why: "out-of-range".into() })
     };
     let a = Pt2::new(corner(x, w, -1)?, corner(y, h, -1)?);
     let b = Pt2::new(corner(x, w, 1)?, corner(y, h, 1)?);
