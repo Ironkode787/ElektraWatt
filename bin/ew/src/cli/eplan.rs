@@ -334,9 +334,9 @@ fn update_session(
         for c in &plan.copies {
             let fields: Vec<&str> = c.fields.iter().map(|f| f.member.as_str()).collect();
             let class = match c.class {
-                ew_api::ChangeClass::Patch => "data only",
-                ew_api::ChangeClass::Minor => "every connection point kept",
-                ew_api::ChangeClass::Major => "connection points changed",
+                ew_api::commands::ChangeClass::Patch => "data only",
+                ew_api::commands::ChangeClass::Minor => "every connection point kept",
+                ew_api::commands::ChangeClass::Major => "connection points changed",
             };
             outln!(
                 io,

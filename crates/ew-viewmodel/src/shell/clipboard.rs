@@ -286,10 +286,10 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let class_word = |c: ew_api::ChangeClass| match c {
-            ew_api::ChangeClass::Patch => "patch",
-            ew_api::ChangeClass::Minor => "minor",
-            ew_api::ChangeClass::Major => "major",
+        let class_word = |c: ew_api::commands::ChangeClass| match c {
+            ew_api::commands::ChangeClass::Patch => "patch",
+            ew_api::commands::ChangeClass::Minor => "minor",
+            ew_api::commands::ChangeClass::Major => "major",
         };
         let choice = PasteChoice {
             text,
@@ -306,7 +306,7 @@ impl ShellModel {
                 .collect(),
             adapt: conflicts
                 .iter()
-                .any(|c| c.class == ew_api::ChangeClass::Major)
+                .any(|c| c.class == ew_api::commands::ChangeClass::Major)
                 .then_some(key!("reason-paste-adapt-major")),
             update: conflicts
                 .iter()

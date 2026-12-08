@@ -1288,7 +1288,7 @@ impl ShellModel {
 /// them, unlisted); any other member by its label. `session` words a reference to a part by its number.
 pub(super) fn card_fields(
     session: Option<&ew_api::Session>,
-    fields: &[ew_api::FieldChange],
+    fields: &[ew_api::commands::FieldChange],
 ) -> Vec<(String, String, String)> {
     let text = |v: &Option<Value>| v.as_ref().map(|v| value_words(session, v)).unwrap_or_default();
     let pins = fields.iter().any(|f| f.member == "cp_pattern");

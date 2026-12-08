@@ -1246,7 +1246,7 @@ impl ShellModel {
         let (axis, part) = member.split_once('.').unwrap_or((member, ""));
         match (axis, part) {
             (_, "count") => match text.parse::<u16>() {
-                Ok(n) if (1..=ew_api::MAX_AXIS).contains(&n) => params[axis]["count"] = json!(n),
+                Ok(n) if (1..=ew_api::commands::MAX_AXIS).contains(&n) => params[axis]["count"] = json!(n),
                 _ => return Some(refuse(self, key!("error-frame-count"))),
             },
             (_, "counting") => params[axis]["counting"] = json!(text),
@@ -1267,7 +1267,7 @@ impl ShellModel {
                 } else {
                     text.parse::<u16>().ok()
                 };
-                match index.filter(|i| *i <= ew_api::MAX_FIRST) {
+                match index.filter(|i| *i <= ew_api::commands::MAX_FIRST) {
                     Some(i) => params[axis]["first"] = json!(i),
                     None if letters => return Some(refuse(self, key!("error-frame-first-letter"))),
                     None => return Some(refuse(self, key!("error-frame-first-number"))),
@@ -1278,7 +1278,7 @@ impl ShellModel {
             }
             ("both", "drawn") => params["drawn"] = json!(value.as_bool().unwrap_or(text == "true")),
             ("both", "block_height") => match ew_api::output::parse_mm(&text) {
-                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
+                Some(nm) if nm >= i128::from(ew_api::commands::MIN_CELL.0) => {
                     params["title_block_height"] = json!(nm);
                 }
                 _ => return Some(refuse(self, key!("error-frame-block-height"))),

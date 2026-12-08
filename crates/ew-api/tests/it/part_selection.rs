@@ -868,7 +868,7 @@ fn the_paste_choice_below_the_shell() {
     assert_eq!(c.copy, copy);
     assert_eq!(c.title, "FX-MCB-1PN (Fixture)");
     assert_eq!((c.held.as_str(), c.pasted.as_str()), ("1.1.0", "1.0.0"));
-    assert_eq!(c.class, ew_api::ChangeClass::Patch);
+    assert_eq!(c.class, ew_api::commands::ChangeClass::Patch);
     assert!(!c.newer);
     assert!(
         p1.paste_versions(&from_p1).is_empty(),
@@ -930,7 +930,7 @@ fn the_paste_choice_below_the_shell() {
     publish(&t, lib, mcb_version(lib, "1.2.0", "MCB 1P C10", &["1", "2"]));
     let mut p3 = holding_mcb(&t, lib);
     let conflicts = p3.paste_versions(&from_p1);
-    assert_eq!(conflicts[0].class, ew_api::ChangeClass::Major, "{conflicts:?}");
+    assert_eq!(conflicts[0].class, ew_api::commands::ChangeClass::Major, "{conflicts:?}");
     let cmd = paste_cmd(&p3, &from_p1, &[copy]);
     match p3.preview(&cmd) {
         Err(e) => assert!(e.to_string().contains("/adapt/0"), "{e}"),

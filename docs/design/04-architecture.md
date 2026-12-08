@@ -215,6 +215,7 @@ home is too high: the thing moves down. A function that exists is made public be
 | A page in ticks: sides, roles, rectangles, rounding to the grid, grouping; the numbers of the layout, a drawn mark's sizes and the commands' drawing distances; where a mark crosses its wires, in ticks and in nm | `ew-drafting` (`model`, `consts`, `marks`) |
 | Where a thing is on a drawn page, the page-to-sheet map, the pens, how a marker is drawn | `ew-scene` |
 | A list's rows, its cells and their constructors | `ew-reports` |
+| A command built inside the program, and one read back from a preview or a pending edit | its struct in `ew_api::commands`, handed to the session as it is or kept as `AnyCommand::of(&struct)`, and read back with `AnyCommand::parse::<C>()`; every command passes the engine's size limits whichever way it enters |
 | A deciding number (a distance, a pitch, a clearance, a tolerance, a limit) | the `consts` module of the crate whose concern it is, named, with its unit and the section that sets it. A number used once stays beside its use, with its reason |
 | A pointer tolerance; a default of a form | `ew_viewmodel::pointer`; the form's declaration |
 | A size, a colour, a stroke, a share of the window | the tokens of `ew-ui` (`theme`) |

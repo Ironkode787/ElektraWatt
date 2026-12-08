@@ -163,10 +163,9 @@ use ew_schema::{LibDocument, Project, Record};
 use ew_store::{Changes, LockState, SaveReport, Store};
 
 pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
-pub use ew_commands::commands::{
-    BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,
-    next_in_series,
-};
+/// The command structs, the form in which the program builds a command (`AnyCommand::of(&commands::SetFields { … })`)
+/// and reads a kept one back (`AnyCommand::parse::<commands::SetFields>()`), with their limits and helpers.
+pub use ew_commands::commands;
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds
 /// by them; and the sentence of what gives a list of the kind its rows, the kind's hint, which an empty list's page
 /// shows after "No rows yet.".

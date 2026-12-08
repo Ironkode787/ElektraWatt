@@ -31,7 +31,7 @@ use std::sync::Arc;
 use ew_api::output::{PlaceCatalogue, Uuid};
 use serde_json::{Map, Value};
 
-use ew_api::JoinWay;
+use ew_api::commands::JoinWay;
 
 use super::{Outcome, ShellModel, failed};
 use crate::key;
