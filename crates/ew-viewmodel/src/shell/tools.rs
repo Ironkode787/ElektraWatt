@@ -2170,7 +2170,7 @@ impl PreviewRefusal {
         name: &dyn Fn(&str) -> Option<String>,
     ) -> PreviewRefusal {
         let named = std::cell::RefCell::new(Vec::new());
-        super::properties::replace_uuids(&on_records_sentence(&error, on.as_ref()), &|id| {
+        super::properties::properties::replace_uuids(&on_records_sentence(&error, on.as_ref()), &|id| {
             named.borrow_mut().push((id.to_owned(), name(id)));
             String::new()
         });
@@ -2197,15 +2197,16 @@ impl PreviewRefusal {
     pub(crate) fn sentence(&self, params: &Value) -> String {
         match &self.0 {
             Refusal::Command { error, .. } => command_error_message(error, params),
-            Refusal::OnRecords { error, on, records } => {
-                super::properties::replace_uuids(&on_records_sentence(error, on.as_ref()), &|id| {
+            Refusal::OnRecords { error, on, records } => super::properties::properties::replace_uuids(
+                &on_records_sentence(error, on.as_ref()),
+                &|id| {
                     records
                         .iter()
                         .find(|(r, _)| r == id)
                         .and_then(|(_, words)| words.clone())
                         .unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
-                })
-            }
+                },
+            ),
             Refusal::Shell(text) => strings::render(text),
         }
     }

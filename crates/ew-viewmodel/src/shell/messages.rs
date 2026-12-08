@@ -1412,7 +1412,7 @@ mod tests {
         let base = ew_testdir::Tmp::new("ew-check-findings");
         let dir = base.join("g.ew");
         let sample = std::path::Path::new(ew_testdir::SAMPLE);
-        crate::shell::properties::tests::copy_dir(sample, &dir);
+        crate::shell::properties::properties::tests::copy_dir(sample, &dir);
         let run = |shell: &mut ShellModel, action: &str, p: serde_json::Value| {
             assert_eq!(shell.dispatch(action, &p), Outcome::Done, "{action}");
         };
@@ -1466,7 +1466,7 @@ mod tests {
         let base = ew_testdir::Tmp::new("ew-check-scheme");
         let dir = base.join("g.ew");
         let sample = std::path::Path::new(ew_testdir::SAMPLE);
-        crate::shell::properties::tests::copy_dir(sample, &dir);
+        crate::shell::properties::properties::tests::copy_dir(sample, &dir);
         let run = |shell: &mut ShellModel, action: &str, p: serde_json::Value| {
             assert_eq!(shell.dispatch(action, &p), Outcome::Done, "{action}");
         };

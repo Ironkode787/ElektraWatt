@@ -8,9 +8,9 @@
 use ew_api::AnyCommand;
 use serde_json::{Map, Value, json};
 
-use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::properties::{EditRoute, FieldType, PropRow, PropertySheet, RowAction, RowLabel, RowValue};
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 
 /// The row path of a field of the project's own: `own.<key>`.
@@ -46,7 +46,7 @@ impl ShellModel {
     /// The project's sheet gets a row per field of the whole project with its value, and the row New field of your
     /// own…; a page's sheet a row per field of each page with the page's value (the value of several pages when it is
     /// the same, else that they differ). Both stand in the group Fields of your own.
-    pub(super) fn own_fields_in_rows(&self, sheet: &mut PropertySheet) {
+    pub(in crate::shell) fn own_fields_in_rows(&self, sheet: &mut PropertySheet) {
         let Some(project) = self.project.as_ref() else {
             return;
         };
@@ -127,7 +127,7 @@ impl ShellModel {
     /// A value typed into a field's row, in the window's language: its project's or pages' value lists written whole
     /// (`fields.set_many` of `user_props`, `ew_api::output::typed_own_values`), an empty text removing the value; the row New field of your own… opens its form. `None` for
     /// another row.
-    pub(super) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
+    pub(in crate::shell) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
         if key == OWN_NEW_ROW {
             self.props.edit = None;
             return Some(self.act_field_new(&Map::new()));
@@ -296,7 +296,7 @@ fn text_field(name: &'static str, label_key: crate::strings::Key<'static>, value
         label: None,
         name: name.into(),
         label_key,
-        choices: &super::choices::NONE,
+        choices: &crate::shell::choices::NONE,
         options: Vec::new(),
         value,
     }
@@ -304,7 +304,7 @@ fn text_field(name: &'static str, label_key: crate::strings::Key<'static>, value
 
 /// New field of your own…'s form: its name, whether it has one value for the whole project or one for each page, and its
 /// value now.
-pub(super) fn new_field_form() -> FormDialog {
+pub(in crate::shell) fn new_field_form() -> FormDialog {
     FormDialog {
         action: FIELD_NEW,
         title_key: key!("form-field-new-title"),
@@ -312,7 +312,7 @@ pub(super) fn new_field_form() -> FormDialog {
         fields: vec![
             text_field("name", key!("form-field-name"), String::new()),
             FormField {
-                choices: &super::choices::FIELD_SCOPES,
+                choices: &crate::shell::choices::FIELD_SCOPES,
                 ..text_field("for", key!("form-field-for"), "whole_project".to_owned())
             },
             text_field("value", key!("form-field-value"), String::new()),

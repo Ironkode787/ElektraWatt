@@ -131,10 +131,10 @@ pub use templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
 };
 mod properties;
+// The public paths of the areas' modules, kept for the crate's users.
+pub use properties::own_fields;
 mod table_file;
 mod title_block;
-// The fields of the project's own: their Properties rows, New field of your own…, Rename… and Remove (doc 09 §2.10).
-pub mod own_fields;
 // Edit frame: the frame and its title block changed on the page (doc 09 §3.9).
 pub mod frame_edit;
 // List columns… and Rows of your own… of the list on show (doc 09 §3.8).
