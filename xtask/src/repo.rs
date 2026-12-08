@@ -64,6 +64,62 @@ pub(crate) fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
     Ok(output.stdout)
 }
 
+/// A test's scratch repository at a fresh temporary directory (removed on drop), run without the user's git
+/// configuration.
+#[cfg(test)]
+pub(crate) struct Scratch {
+    pub(crate) dir: ew_testdir::Tmp,
+}
+
+#[cfg(test)]
+impl Scratch {
+    /// A new repository, without a remote.
+    pub(crate) fn new(name: &str) -> Scratch {
+        let dir = ew_testdir::Tmp::new(&format!("ew-xtask-{name}"));
+        let s = Scratch { dir };
+        s.git(&["init", "-q"]);
+        s
+    }
+
+    /// Runs git without the user's configuration; its trimmed output.
+    pub(crate) fn git(&self, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .args([
+                "-c",
+                "user.name=xtask",
+                "-c",
+                "user.email=xtask",
+                "-c",
+                "core.autocrlf=false",
+            ])
+            .args(args)
+            .current_dir(&self.dir)
+            .env("GIT_CONFIG_GLOBAL", self.dir.join("no-global-config"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    pub(crate) fn write(&self, rel: &str, text: &str) {
+        let path = self.dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// Commits every file and returns the commit.
+    pub(crate) fn commit(&self, message: &str) -> String {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "-m", message]);
+        self.git(&["rev-parse", "HEAD"])
+    }
+}
+
 /// The paths of git's `-z` output (NUL-terminated, verbatim).
 pub(crate) fn nul_paths(stdout: &[u8]) -> Vec<String> {
     stdout

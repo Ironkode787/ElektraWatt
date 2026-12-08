@@ -854,50 +854,9 @@ mod tests {
         );
     }
 
-    /// A scratch repository at a fresh temporary directory, removed on drop.
-    struct Scratch {
-        dir: ew_testdir::Tmp,
-    }
+    use crate::repo::Scratch;
 
     impl Scratch {
-        fn new(name: &str) -> Scratch {
-            let dir = ew_testdir::Tmp::new(&format!("ew-xtask-api-guard-{name}"));
-            let s = Scratch { dir };
-            s.git(&["init", "-q"]);
-            s
-        }
-
-        /// Runs git without the user's configuration.
-        fn git(&self, args: &[&str]) -> String {
-            let out = Command::new("git")
-                .args([
-                    "-c",
-                    "user.name=xtask",
-                    "-c",
-                    "user.email=xtask",
-                    "-c",
-                    "core.autocrlf=false",
-                ])
-                .args(args)
-                .current_dir(&self.dir)
-                .env("GIT_CONFIG_GLOBAL", self.dir.join("no-global-config"))
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .output()
-                .unwrap();
-            assert!(
-                out.status.success(),
-                "git {args:?}: {}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            String::from_utf8_lossy(&out.stdout).trim().to_owned()
-        }
-
-        fn write(&self, rel: &str, text: &str) {
-            let path = self.dir.join(rel);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        }
-
         fn write_json(&self, rel: &str, value: &Value) {
             self.write(
                 rel,
@@ -907,13 +866,6 @@ mod tests {
 
         fn remove_file(&self, rel: &str) {
             std::fs::remove_file(self.dir.join(rel)).unwrap();
-        }
-
-        /// Commits every file and returns the commit.
-        fn commit(&self, message: &str) -> String {
-            self.git(&["add", "-A"]);
-            self.git(&["commit", "-q", "-m", message]);
-            self.git(&["rev-parse", "HEAD"])
         }
     }
 

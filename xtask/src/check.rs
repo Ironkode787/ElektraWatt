@@ -679,6 +679,8 @@ fn skipped_modules(parent: &str, text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use crate::repo::Scratch;
+
     use super::{
         Passed, asks_for_briefs, covers, nextest_filter, parse, resolve_base, skipped_modules, touched_paths,
     };
@@ -757,47 +759,10 @@ mod tests {
         );
     }
 
-    /// A repository of the test's own, in a fresh temporary folder, with no remote.
-    struct Repo(ew_testdir::Tmp);
-
-    impl Repo {
-        fn git(&self, args: &[&str]) -> String {
-            let out = std::process::Command::new("git")
-                .args([
-                    "-c",
-                    "user.name=xtask",
-                    "-c",
-                    "user.email=xtask",
-                    "-c",
-                    "commit.gpgsign=false",
-                ])
-                .args(args)
-                .current_dir(&self.0)
-                .env("GIT_CONFIG_GLOBAL", self.0.join("no-global-config"))
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .output()
-                .unwrap();
-            assert!(
-                out.status.success(),
-                "git {args:?}: {}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            String::from_utf8_lossy(&out.stdout).trim().to_owned()
-        }
-
-        /// Writes the file, commits it alone, returns the commit.
-        fn commit(&self, rel: &str) -> String {
-            self.write(rel);
-            self.git(&["add", "-A"]);
-            self.git(&["commit", "-q", "-m", rel]);
-            self.git(&["rev-parse", "HEAD"])
-        }
-
-        fn write(&self, rel: &str) {
-            let path = self.0.join(rel);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, rel).unwrap();
-        }
+    /// Writes the file and commits it alone; the commit.
+    fn add(repo: &Scratch, rel: &str) -> String {
+        repo.write(rel, rel);
+        repo.commit(rel)
     }
 
     /// The change a check looks at: a named base gives the paths between it and `HEAD` and the uncommitted ones; with
@@ -806,13 +771,12 @@ mod tests {
     /// for the whole history, or a change under `xtask/` escapes the replay.
     #[test]
     fn the_change_is_what_the_caller_names_or_the_last_commit() {
-        let repo = Repo(ew_testdir::Tmp::new("ew-xtask-check-since"));
-        repo.git(&["init", "-q"]);
-        let first = repo.commit("xtask/old.rs");
-        let second = repo.commit("crates/a.rs");
-        repo.commit("crates/b.rs");
-        repo.write("content/new.txt");
-        let paths = |base: Option<&str>| touched_paths(&repo.0, base).unwrap();
+        let repo = Scratch::new("check-since");
+        let first = add(&repo, "xtask/old.rs");
+        let second = add(&repo, "crates/a.rs");
+        add(&repo, "crates/b.rs");
+        repo.write("content/new.txt", "");
+        let paths = |base: Option<&str>| touched_paths(&repo.dir, base).unwrap();
 
         assert_eq!(
             paths(Some(&first)),
@@ -822,36 +786,35 @@ mod tests {
         assert_eq!(paths(None), ["content/new.txt", "crates/b.rs"]);
         assert!(paths(None).iter().any(|p| asks_for_briefs(p)));
         repo.git(&["checkout", "-q", "--", "."]);
-        std::fs::remove_file(repo.0.join("content/new.txt")).unwrap();
+        std::fs::remove_file(repo.dir.join("content/new.txt")).unwrap();
         assert!(paths(Some(&second)).iter().all(|p| !asks_for_briefs(p)));
 
-        assert_eq!(resolve_base(&repo.0, &first).unwrap(), first);
-        let error = resolve_base(&repo.0, "no-such-commit").unwrap_err().to_string();
+        assert_eq!(resolve_base(&repo.dir, &first).unwrap(), first);
+        let error = resolve_base(&repo.dir, "no-such-commit").unwrap_err().to_string();
         assert!(error.contains("`no-such-commit`"), "{error}");
-        assert!(resolve_base(&repo.0, "--bogus").is_err());
-        assert!(resolve_base(&repo.0, "").is_err());
+        assert!(resolve_base(&repo.dir, "--bogus").is_err());
+        assert!(resolve_base(&repo.dir, "").is_err());
     }
 
     /// A path of the change is read as it is: a file moved out of `xtask/` by its old path too, a name git would quote,
     /// and what a merge as the last commit brings in. Without this each of them escapes the replay.
     #[test]
     fn the_paths_of_a_change_are_read_verbatim() {
-        let repo = Repo(ew_testdir::Tmp::new("ew-xtask-check-verbatim"));
-        repo.git(&["init", "-q"]);
-        repo.commit("xtask/a.rs");
-        let paths = || touched_paths(&repo.0, None).unwrap();
+        let repo = Scratch::new("check-verbatim");
+        add(&repo, "xtask/a.rs");
+        let paths = || touched_paths(&repo.dir, None).unwrap();
         repo.git(&["mv", "xtask/a.rs", "a.rs"]);
         assert!(paths().contains(&"xtask/a.rs".to_owned()));
         repo.git(&["commit", "-q", "-m", "move"]);
         assert!(paths().contains(&"xtask/a.rs".to_owned()));
 
         let quoted = "content/\u{fc} b.txt".to_owned();
-        repo.write(&quoted);
+        repo.write(&quoted, "");
         assert!(paths().contains(&quoted));
         repo.git(&["checkout", "-q", "-b", "side"]);
-        repo.commit(&quoted);
+        add(&repo, &quoted);
         repo.git(&["checkout", "-q", "-"]);
-        repo.commit("b.rs");
+        add(&repo, "b.rs");
         repo.git(&["merge", "-q", "--no-edit", "side"]);
         assert!(paths().contains(&quoted));
     }
