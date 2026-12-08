@@ -23,6 +23,7 @@ use crate::key;
 use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdit};
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
+use ew_api::commands::Command as _;
 use ew_api::commands::PasteFragment;
 use ew_api::output::Uuid;
 use ew_api::{AnyCommand, DerivedDiff};
@@ -329,7 +330,7 @@ impl ShellModel {
             preview: PreviewState {
                 base_rev: rev,
                 command: Value::Null,
-                name: "edit.paste".to_owned(),
+                name: PasteFragment::NAME.to_owned(),
                 result: Err(PreviewRefusal::shell(message)),
                 derived: DerivedDiff::default(),
             },

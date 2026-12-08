@@ -16,6 +16,7 @@ use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
+use ew_api::commands::SetStart;
 use ew_api::commands::{
     AttachChildren, CentreThings, Command as _, DefineMedium, EditMedium, JoinDevice, KindName, MediumParam,
     MovePlacement, SetFields, SetManyFields, SetProjectSettings,
@@ -620,7 +621,7 @@ impl ShellModel {
         };
         let (name, params) = match (section.kind.as_str(), start_dir, &leaf) {
             ("device", Some(dir), Value::String(spec)) => (
-                "plc.set_start".to_owned(),
+                SetStart::NAME.to_owned(),
                 json!({ "modules": targets, "dir": dir, "spec": spec }),
             ),
             _ => (name, params),
@@ -1200,7 +1201,7 @@ impl ShellModel {
         // New medium… opens its form; the medium it makes is set on the row's tubes.
         if value.is_null()
             && self.props_find(&choices.row).is_some_and(|(_, r)| {
-                matches!(&r.route, crate::properties::EditRoute::Command { command } if command == "fluid.medium.define")
+                matches!(&r.route, crate::properties::EditRoute::Command { command } if command == DefineMedium::NAME)
             })
         {
             self.props.edit = None;

@@ -26,6 +26,7 @@ use crate::wizard::{
     CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
     run_commands,
 };
+use ew_api::commands::Command as _;
 use ew_api::commands::SetCheckSchemes;
 
 /// The first-run flow, the start-up offer and the company-standard wizard of the shell.
@@ -853,7 +854,7 @@ impl ShellModel {
                     key!("wizard-error-command"),
                     // In the window's language.
                     &[
-                        "project.checks.set",
+                        SetCheckSchemes::NAME,
                         &crate::shell::tools::command_error_words(&e),
                     ],
                 )

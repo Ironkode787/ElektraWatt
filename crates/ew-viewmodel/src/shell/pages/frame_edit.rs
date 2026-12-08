@@ -556,7 +556,7 @@ impl ShellModel {
             },
             route: if editable {
                 EditRoute::Command {
-                    command: "form.edit".to_owned(),
+                    command: EditForm::NAME.to_owned(),
                 }
             } else {
                 EditRoute::ReadOnly(FieldReadOnly::NoCommand)

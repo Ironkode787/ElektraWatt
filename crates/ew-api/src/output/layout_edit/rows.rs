@@ -5,6 +5,9 @@
 //! gland, an enclosure, a layout space) and the panel page's Surface view rows, each with the command that edits it.
 
 use super::*;
+use crate::commands::{
+    CentreThings, EditEnclosure, EditFeature, EditLayoutSpace, MovePlacement, SetSurfaceView,
+};
 use crate::commands::{Command as _, EditCarrier, EditSurface, HoleChoiceEdit, LayoutRoute, LockPlacement};
 
 /// One row (`<kind>/derived.<name>`) of the placement category, edited by `command` where it has one.
@@ -125,7 +128,7 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
                 text!("field-word-position"),
                 format!("{text} mm"),
                 Provenance::Authored,
-                Some("layout.enclosure.edit"),
+                Some(EditEnclosure::NAME),
             )]
         }
         Kind::LayoutSpace => {
@@ -139,7 +142,7 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
                 FieldType::Text,
                 (json, name.unwrap_or_default()),
                 Provenance::Authored,
-                Some("layout.space.edit"),
+                Some(EditLayoutSpace::NAME),
             )]
         }
         _ => return None,
@@ -201,7 +204,7 @@ pub fn hinge_choice_words(option: &str) -> Option<crate::Text> {
 fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     let s = q.table::<MountingSurface>().get(id)?;
     let k = "mounting_surface";
-    let cmd = Some("layout.surface.edit");
+    let cmd = Some(EditSurface::NAME);
     let mm = |n: ew_units::Nm| mm_with_unit(i128::from(n.0), comma(q));
     let mut rows = Vec::new();
     if let Some((w, h)) = ew_derive::layout::sheet_size(s) {
@@ -297,7 +300,7 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
     let f = q.table::<ew_schema::SurfaceFeature>().get(id)?;
     let s = q.table::<MountingSurface>().get(f.surface)?;
     let k = "surface_feature";
-    let cmd = Some("layout.feature.edit");
+    let cmd = Some(EditFeature::NAME);
     let kinds = ew_schema::HoleKind::ALL
         .iter()
         .map(|k| k.word().to_owned())
@@ -407,7 +410,7 @@ fn place_rows(
             label,
             mm_with_unit(v, comma(q)),
             Provenance::Authored,
-            Some("layout.centre"),
+            Some(CentreThings::NAME),
         );
         r.category = Category::Place;
         r
@@ -450,7 +453,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                 text!("field-word-position"),
                 mm_with_unit(s, comma(q)),
                 Provenance::Authored,
-                Some("layout.move"),
+                Some(MovePlacement::NAME),
             );
             r.category = Category::Place;
             r.note = ew_derive::layout::rail_assembly(q, *c).and_then(|a| {
@@ -505,7 +508,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         text!("field-word-realised-part"),
         current,
         options,
-        Some("layout.move"),
+        Some(MovePlacement::NAME),
     );
     // Its source is the primary part only where it names no part and realises a use; the device's own place without a
     // part has none.
@@ -634,7 +637,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         text!("field-word-rotation"),
         rotation,
         options,
-        Some("layout.move"),
+        Some(MovePlacement::NAME),
     ));
     rows.push(bool_row(
         k,
@@ -802,7 +805,7 @@ fn hole_rows(
         HoleOwner::Placement(p) => ew_derive::layout::part_holes(q, p),
         HoleOwner::Carrier(_) => Vec::new(),
     };
-    let cmd = Some("layout.hole_choice");
+    let cmd = Some(HoleChoiceEdit::NAME);
     let mut rows = Vec::new();
     for (i, (at, _)) in pattern.iter().enumerate() {
         let Ok(index) = u16::try_from(i) else { break };
@@ -982,7 +985,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         text!("field-word-part"),
         current,
         options,
-        Some("layout.carrier.edit"),
+        Some(EditCarrier::NAME),
     )];
     let length = path_length(&c.path);
     let surface = q.table::<MountingSurface>().get(c.surface);
@@ -1007,7 +1010,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 label,
                 mm_with_unit(v, comma(q)),
                 Provenance::Authored,
-                Some("layout.carrier.edit"),
+                Some(EditCarrier::NAME),
             ));
         }
         rows.push(text_row(
@@ -1020,7 +1023,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             } else {
                 derived_of(text!("via-path"))
             },
-            length_editable.then_some("layout.carrier.edit"),
+            length_editable.then_some(EditCarrier::NAME),
         ));
         rows.push(text_row(
             k,
@@ -1071,7 +1074,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 text!("field-word-width"),
                 mm_with_unit(i128::from(d.width.0), comma(q)),
                 Provenance::Authored,
-                Some("layout.carrier.edit"),
+                Some(EditCarrier::NAME),
             ));
             rows.push(text_row(
                 k,
@@ -1079,7 +1082,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 text!("field-word-height"),
                 mm_with_unit(i128::from(d.height.0), comma(q)),
                 Provenance::Authored,
-                Some("layout.carrier.edit"),
+                Some(EditCarrier::NAME),
             ));
             if let Some(a) = axis {
                 push_straight_coords(&mut rows, a, true);
@@ -1092,7 +1095,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                         text!("field-word-start-x"),
                         mm_with_unit(sx, comma(q)),
                         Provenance::Authored,
-                        Some("layout.carrier.edit"),
+                        Some(EditCarrier::NAME),
                     ));
                     let mut start_y = text_row(
                         k,
@@ -1100,7 +1103,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                         text!("field-word-start-y"),
                         mm_with_unit(sy, comma(q)),
                         Provenance::Authored,
-                        Some("layout.carrier.edit"),
+                        Some(EditCarrier::NAME),
                     );
                     start_y.note = surface.as_ref().map(|s| place_note(q, s, None));
                     rows.push(start_y);
@@ -1327,7 +1330,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
         text!("field-word-surface"),
         String::new(),
         options,
-        Some("page.surface_view.set"),
+        Some(SetSurfaceView::NAME),
     );
     // The value is the surface (its ID), the text its words: a choice resolves by its value.
     surface.value = match current {
@@ -1349,7 +1352,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
             text!("field-word-label-mode"),
             mode.to_owned(),
             vec!["Abbreviated".to_owned(), "Full".to_owned()],
-            Some("page.surface_view.set"),
+            Some(SetSurfaceView::NAME),
         ));
         rows.push(choice_row(
             k,
@@ -1357,7 +1360,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
             text!("field-word-labels"),
             labels_word(v.show).to_owned(),
             LABELS.iter().map(|(_, w)| (*w).to_owned()).collect(),
-            Some("page.surface_view.set"),
+            Some(SetSurfaceView::NAME),
         ));
         let d = v.projection.datum;
         rows.push(text_row(
@@ -1371,7 +1374,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
                 mm_text(q, i128::from(d.y.0))
             ),
             Provenance::Authored,
-            Some("page.surface_view.set"),
+            Some(SetSurfaceView::NAME),
         ));
     }
     // The rows sit under their own heading, Surface view, not Placement.

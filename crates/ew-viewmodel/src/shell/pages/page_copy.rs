@@ -14,6 +14,7 @@ use crate::properties::{Card, CardOrigin};
 use crate::shell::forms::{FormDialog, FormField, FormTable};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
+use ew_api::commands::{Command as _, CopyPages};
 
 /// The action of Copy pages… (its form dispatches it).
 pub(in crate::shell) const ACTION: &str = "pages.copy";
@@ -53,7 +54,7 @@ fn rename_param(p: &Map<String, Value>) -> Result<Vec<(String, String)>, Outcome
 /// A refusal of the copy says that it is the copy's ("Copy pages: …"), as a refusal of its parameters already does.
 fn copy_refused(out: Outcome) -> Outcome {
     match out {
-        Outcome::Failed { message } if !message.starts_with(strings::command_title("page.copy")) => {
+        Outcome::Failed { message } if !message.starts_with(strings::command_title(CopyPages::NAME)) => {
             Outcome::Failed {
                 message: strings::format(key!("page-copy-refused"), &[&message]),
             }

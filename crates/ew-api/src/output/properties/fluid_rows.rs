@@ -17,6 +17,7 @@ use super::context::SheetCx;
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, rep_location};
 use crate::Session;
+use crate::commands::{Command as _, DefineMedium};
 use crate::output::fields::{Category, EditRoute, FieldType};
 
 /// A fluid line's derived rows (doc 11 §7):
@@ -142,7 +143,7 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
         partner: Some((
             "derived.medium",
             EditRoute::Command {
-                command: "fluid.medium.define".to_owned(),
+                command: DefineMedium::NAME.to_owned(),
             },
             false,
         )),
@@ -250,7 +251,7 @@ pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> 
         partner: Some((
             "derived.medium",
             EditRoute::Command {
-                command: "fluid.medium.define".to_owned(),
+                command: DefineMedium::NAME.to_owned(),
             },
             false,
         )),

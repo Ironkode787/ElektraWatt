@@ -5,6 +5,7 @@
 //! header in words and its one section, Place.
 
 use super::*;
+use crate::commands::{CentreThings, Command as _};
 
 /// The things of one face a selection holds (doc 12-3d §12.6): their surface and records, when every ID names a
 /// device, a hole or gland, a rail or a duct of that one face; `None` for any other selection.
@@ -125,7 +126,7 @@ pub(crate) fn things_section(
                 label,
                 texts.first().cloned().unwrap_or_default(),
                 Provenance::Authored,
-                Some("layout.centre"),
+                Some(CentreThings::NAME),
             );
             if texts.len() > 1 {
                 r.value = RowValue::Varies {

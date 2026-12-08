@@ -23,6 +23,7 @@ use super::{
     Provenance, RowAction, RowLabel, RowValue, device_tag_text, folio_of, main_location, tag_provenance,
 };
 use crate::Session;
+use crate::commands::AttachChildren;
 use crate::commands::{KindName, SetFields};
 use crate::output::fields::{Category, EditRoute, FieldType};
 use crate::part_editor::tech_text;
@@ -608,7 +609,7 @@ impl Session {
                 partner: Some((
                     "derived.position",
                     EditRoute::Command {
-                        command: "assembly.attach".to_owned(),
+                        command: AttachChildren::NAME.to_owned(),
                     },
                     false,
                 )),

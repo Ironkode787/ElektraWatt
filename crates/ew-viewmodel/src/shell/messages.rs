@@ -29,6 +29,7 @@ use crate::properties::{Card, CardOrigin, PendingEdit};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
+use ew_api::commands::SetFields;
 use ew_api::commands::UnwaiveFinding;
 use ew_api::commands::WaiveFinding;
 
@@ -1151,8 +1152,8 @@ fn merge_list_fixes(fixes: Vec<Value>) -> Vec<Value> {
     for f in fixes {
         let p = &f["params"];
         let same = |o: &Value| {
-            o["cmd"] == "fields.set"
-                && f["cmd"] == "fields.set"
+            o["cmd"] == SetFields::NAME
+                && f["cmd"] == SetFields::NAME
                 && o["params"]["kind"] == p["kind"]
                 && o["params"]["targets"] == p["targets"]
                 && o["params"]["path"] == p["path"]

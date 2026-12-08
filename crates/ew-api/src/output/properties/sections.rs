@@ -26,6 +26,7 @@ use super::{
 };
 use crate::Session;
 use crate::commands::SetFields;
+use crate::commands::{MarkSupplyIn, SetProjectSettings, SetWorkshopStock};
 use crate::output::fields::{
     Category, EditRoute, FIXED_SETTINGS, FieldReadOnly, FieldSpec, FieldType, absent_place,
     another_kind_of_thing, field_catalogue, format_with, made_by_a_member, route_of, segment,
@@ -239,9 +240,9 @@ impl SectionCx<'_, '_> {
             && let Some(place) = absent_place(self.kind, &spec.path)
         {
             let command = match &route {
-                EditRoute::FieldsSet { .. } => "fields.set".to_owned(),
+                EditRoute::FieldsSet { .. } => SetFields::NAME.to_owned(),
                 EditRoute::Command { command } => command.clone(),
-                _ => "project.settings.set".to_owned(),
+                _ => SetProjectSettings::NAME.to_owned(),
             };
             route = EditRoute::ReadOnly(FieldReadOnly::Command {
                 command,
@@ -542,7 +543,7 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
             });
             // Read-only, Parts ▸ Workshop stock in its reason.
             b.row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
-                command: "workshop.stock".to_owned(),
+                command: SetWorkshopStock::NAME.to_owned(),
                 action: Some(text!("where-edited-stock")),
             });
             b.row
@@ -1285,7 +1286,7 @@ impl Session {
                             ),
                         ] {
                             let route = EditRoute::Command {
-                                command: "ip.supply_in".to_owned(),
+                                command: MarkSupplyIn::NAME.to_owned(),
                             };
                             out.push(derived(DerivedRow {
                                 kind: "function",

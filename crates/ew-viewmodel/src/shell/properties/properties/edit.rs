@@ -13,6 +13,7 @@ use crate::shell::navigation::{Focus, bump};
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use ew_api::commands::SetProjectSettings;
+use ew_api::commands::{Command as _, DefineMedium, SetProfile};
 use serde_json::{Map, Value, json};
 
 impl ShellModel {
@@ -246,7 +247,7 @@ impl ShellModel {
             }
             // An address profile by its name, its reference as the secondary line; choosing one commits the
             // reference.
-            (crate::properties::EditRoute::Command { command }, _) if command == "plc.set_profile" => {
+            (crate::properties::EditRoute::Command { command }, _) if command == SetProfile::NAME => {
                 let f = filter.to_lowercase();
                 let (items, refs): (Vec<_>, Vec<_>) = p
                     .session
@@ -261,7 +262,7 @@ impl ShellModel {
             // A tube's medium by its name; choosing one commits the medium's ID. While the project has none, the usual
             // media of New medium… (a list with one entry, New medium…, offered no ready medium), each made and
             // set in one step. New medium… stands last.
-            (crate::properties::EditRoute::Command { command }, _) if command == "fluid.medium.define" => {
+            (crate::properties::EditRoute::Command { command }, _) if command == DefineMedium::NAME => {
                 let f = filter.to_lowercase();
                 let media = p.session.media();
                 let usual = media

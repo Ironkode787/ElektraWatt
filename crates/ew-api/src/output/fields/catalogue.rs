@@ -839,7 +839,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             SetCompany::NAME,
             None,
             EditRoute::Command {
-                command: "project.company.set".to_owned(),
+                command: SetCompany::NAME.to_owned(),
             },
         );
     }

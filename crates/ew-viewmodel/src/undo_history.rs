@@ -28,6 +28,7 @@ use ew_dl::EntityRef;
 
 use crate::canvas::{PageId, Viewport};
 use crate::shell::HistoryMarker;
+use ew_api::commands::{Command as _, SetProjectSettings};
 
 /// The most contexts the shell keeps.
 pub const MAX_CONTEXTS: usize = 500;
@@ -245,7 +246,7 @@ fn setting_words(member: &str) -> String {
         "frames" => text(crate::key!("step-settings-frames")).to_owned(),
         "languages" => text(crate::key!("step-settings-languages")).to_owned(),
         "supply" => text(crate::key!("step-settings-supply")).to_owned(),
-        _ => crate::strings::command_title("project.settings.set").to_owned(),
+        _ => crate::strings::command_title(SetProjectSettings::NAME).to_owned(),
     }
 }
 

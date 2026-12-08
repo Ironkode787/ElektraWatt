@@ -26,6 +26,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireTool, selection_kinds};
 use ew_api::commands::BindChannel;
+use ew_api::commands::Command as _;
 use ew_api::commands::EditJunction;
 use ew_api::commands::SetProjectSettings;
 
@@ -541,7 +542,7 @@ impl ShellModel {
                 },
                 actions: vec![RowAction::Edit],
                 route: crate::properties::EditRoute::Command {
-                    command: "project.settings.set".to_owned(),
+                    command: SetProjectSettings::NAME.to_owned(),
                 },
                 identifier: false,
                 source: None,

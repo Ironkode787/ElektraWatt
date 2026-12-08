@@ -51,6 +51,7 @@ mod page_rows;
 mod sections;
 mod selection;
 mod signal_rows;
+use crate::commands::{Command as _, SetProfile};
 pub(crate) use bus_rows::port_words;
 use connection_rows::{ip_ends, potential_defs_at, prop_via};
 pub(crate) use context::SheetCx;
@@ -1002,7 +1003,7 @@ fn profile_chooser(q: &Q, built: &mut [Built]) {
             text.clone_from(&p.label);
         }
         b.row.route = EditRoute::Command {
-            command: "plc.set_profile".to_owned(),
+            command: SetProfile::NAME.to_owned(),
         };
         b.row.ty = FieldType::Enum {
             options: options.clone(),
