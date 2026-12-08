@@ -807,7 +807,7 @@ impl ShellModel {
         };
         self.tools.put_down = true;
         self.tools.drew_existing = follows.drew_existing;
-        let (retag, moved_back) = self.tags_before_commit(cmd, any.as_ref(), &follows);
+        let (retag, moved_back) = self.tags_before_commit(any.as_ref(), &follows);
         // The online report is memoised per revision.
         let errors_before = if follows.wire_errors {
             self.open_errors()
@@ -973,11 +973,9 @@ impl ShellModel {
     /// back what a cut left unplaced compares with the tags before the cut, once, and names the devices it brings back.
     fn tags_before_commit(
         &mut self,
-        cmd: &dyn DynCommand,
         any: Option<&AnyCommand>,
         follows: &Follows,
     ) -> (Vec<(ew_api::output::Uuid, String)>, Vec<ew_api::output::Uuid>) {
-        let _ = cmd;
         let mut retag = match any {
             Some(a) if follows.retag => self.redrawn_tags(a),
             _ => Vec::new(),
