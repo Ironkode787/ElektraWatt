@@ -169,7 +169,11 @@ impl Device {
                 };
                 if let Some(i) = want.filter(free) {
                     taken.push((i, pl.function));
-                    out[k] = if i == place { Realised::Place } else { Realised::Use(i) };
+                    out[k] = if i == place {
+                        Realised::Place
+                    } else {
+                        Realised::Use(i)
+                    };
                 }
             }
         }
@@ -194,7 +198,8 @@ impl Device {
         // The uses without a number first: an own part chosen after the added parts (its own part cleared, then
         // chosen again) is still the device's primary part.
         let ordered = || {
-            (self.parts.iter().filter(|u| u.added.is_none())).chain(self.parts.iter().filter(|u| u.added.is_some()))
+            (self.parts.iter().filter(|u| u.added.is_none()))
+                .chain(self.parts.iter().filter(|u| u.added.is_some()))
         };
         ordered()
             .find(|u| mount_kind(&u.part).is_some_and(|k| mounts(&k)))

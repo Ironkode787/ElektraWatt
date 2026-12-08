@@ -180,7 +180,10 @@ pub fn realisation(q: &Q, device: &Device, pl: &Placement) -> Realised {
     rows.push(pl);
     let primary =
         primary_use(q, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
-    device.realised_uses(&rows, primary).pop().unwrap_or(Realised::Nothing)
+    device
+        .realised_uses(&rows, primary)
+        .pop()
+        .unwrap_or(Realised::Nothing)
 }
 
 /// Whether the placement `pl` of `device` realises nothing ([`Realised::Nothing`]): it names a part use the device does
@@ -465,7 +468,9 @@ impl Query for Unplaced {
                 .placements_of_device(d)
                 .filter_map(|p| placements.get(p))
                 .map(|p| match realisation(q, device, p) {
-                    Realised::Use(i) if further.contains(&use_key(&device.parts[i])) => Some(use_key(&device.parts[i])),
+                    Realised::Use(i) if further.contains(&use_key(&device.parts[i])) => {
+                        Some(use_key(&device.parts[i]))
+                    }
                     Realised::Use(_) => primary,
                     Realised::Place | Realised::Nothing => None,
                 })

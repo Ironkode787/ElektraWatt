@@ -495,8 +495,9 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     let kinds: Vec<ew_schema::Realised> = (mine.iter())
         .map(|p| ew_derive::layout::realisation(&q, &dev, p))
         .collect();
-    let realised: Vec<(Id<Placement>, Option<usize>)> =
-        (mine.iter().zip(&kinds)).map(|(p, k)| (p.id, k.index())).collect();
+    let realised: Vec<(Id<Placement>, Option<usize>)> = (mine.iter().zip(&kinds))
+        .map(|(p, k)| (p.id, k.index()))
+        .collect();
     let mut used: Vec<usize> = realised.iter().filter_map(|(_, i)| *i).collect();
     used.sort_unstable();
     assert!(
@@ -734,7 +735,11 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
             !said.iter().any(|s| s.contains("out of the cabinet layout")),
             "nothing left the layout: {said:?}"
         );
-        assert_eq!(named(&b, b.own), (None, None), "the own placement stays, without a part");
+        assert_eq!(
+            named(&b, b.own),
+            (None, None),
+            "the own placement stays, without a part"
+        );
         assert_eq!(named(&b, block), (Some(part), Some(n1)), "Remove part");
         assert!(sound(&b.s, b.device, "Remove part").is_empty());
         let own_place = |b: &Blocks| {
@@ -742,7 +747,11 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
             let dev = q.devices().get(b.device).expect("-102F1").clone();
             ew_derive::layout::realisation(&q, &dev, &b.placement(b.own).expect("placed"))
         };
-        assert_eq!(own_place(&b), ew_schema::Realised::Place, "the device's place, no block's");
+        assert_eq!(
+            own_place(&b),
+            ew_schema::Realised::Place,
+            "the device's place, no block's"
+        );
         {
             let q = b.s.query();
             for f in b.functions(None) {
@@ -765,7 +774,11 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
                 "it realises the part chosen"
             );
         }
-        assert_eq!(named(&b, b.own), (None, None), "it stays the device's place without a part");
+        assert_eq!(
+            named(&b, b.own),
+            (None, None),
+            "it stays the device's place without a part"
+        );
         assert!(sound(&b.s, b.device, "a part chosen again").is_empty());
         b.s.undo(&Origin::Gui).expect("undo the choice");
         assert_eq!(own_place(&b), ew_schema::Realised::Place);
