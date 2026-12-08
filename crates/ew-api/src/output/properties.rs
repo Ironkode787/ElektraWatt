@@ -230,12 +230,13 @@ pub struct PropRow {
 /// A row's label: what the row is called, worded where the row is drawn, in the window's language, so a language switch
 /// needs no new row.
 ///
-/// **What the type guarantees.** Its insides are private, and there are three ways in, so no label is made from a
-/// `String` anywhere else: the label of a field of the catalogue (made in `properties/sections.rs` alone, where the
-/// catalogue's walker makes its rows: the shell words it from the text the field's kind and path name, `field-<kind>-<path>`,
-/// and a missing text shows as every missing text does), a keyed text (`From<Text>`, [`RowLabel::numbered`]), and [`RowLabel::stored`] (a name that data holds). A
-/// text that carries no key (`Text::bare`) given to the keyed way is not worded: it becomes the stored form, which
-/// the check below sees. The type cannot tell the two apart by its own type, since `Text` is one type; it tells by
+/// **What the type guarantees.** Its insides are private to `output::properties` and the modules under it; outside
+/// them a label is made only from a keyed text (`From<Text>`, [`RowLabel::numbered`]) or by [`RowLabel::stored`] (a
+/// name that data holds), never from a `String`. Inside them the catalogue's walker in `properties/sections.rs` makes
+/// the third form, the label of a field of the catalogue: the shell words it from the text the field's kind and path
+/// name, `field-<kind>-<path>`, and a missing text shows as every missing text does. A text that carries no key
+/// (`Text::bare`) given to the keyed way is not worded: it becomes the stored form, which the walk below sees. The
+/// type cannot tell the two apart by its own type, since `Text` is one type; it tells by
 /// [`Text::is_bare`](crate::Text::is_bare) when the label is made.
 ///
 /// **What a test guarantees.** That a field of the catalogue has its label text in both languages (the walk over every

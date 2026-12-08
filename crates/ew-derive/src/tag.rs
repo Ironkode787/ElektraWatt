@@ -541,8 +541,8 @@ fn rule_format<'s>(scheme: &'s NumberingScheme, dev: &Device) -> &'s str {
         .map_or(scheme.format.as_str(), |r| r.format.as_str())
 }
 
-/// Whether a device has the named aspect. Typed aspects are checked by field; aspects that this format
-/// version keeps in `extra` (`assembly`, `plc_station`, …) by member presence.
+/// Whether a device has the named aspect, one a numbering rule selects by (`strip`, `terminal`, `cable`: the names
+/// `RuleSelect::aspect` allows); another name by a member the device keeps unread in `extra`.
 fn has_aspect(dev: &Device, name: &str) -> bool {
     match name {
         "strip" => dev.aspects.strip.is_some(),
