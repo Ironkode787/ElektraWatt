@@ -347,6 +347,50 @@ fn a_part_of_a_tagged_value_is_a_row_that_writes_the_whole_value() {
     shell.shutdown();
 }
 
+/// A plug taken off keeps its heading on the sheet, read-only: the row a person cleared does not vanish, and Enter on
+/// it says where a plug is put on, the Plugs row. Enter on a plug that is there goes to its first member row.
+#[test]
+fn a_plug_taken_off_keeps_its_heading_naming_the_plugs_row() {
+    let tmp = Tmp::new("tagged-plug-off");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "105");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"ids": [BUS_LINE]}));
+    done(
+        &mut shell,
+        "props.category",
+        json!({"category": "more", "expanded": true}),
+    );
+    let (plug_a, plug_b) = ("connection/kind.bus.plug_a", "connection/kind.bus.plug_b");
+    done(&mut shell, "props.row", json!({"to": plug_b}));
+    done(&mut shell, "props.edit", json!({}));
+    assert_eq!(
+        shell.properties_row().as_deref(),
+        Some("connection/kind.bus.plug_b.part")
+    );
+    done(&mut shell, "props.action", json!({"row": plug_a, "action": "clear"}));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (_, row) = find_row(sheet, plug_a).expect("the plug's heading stays");
+    assert!(
+        row.value == RowValue::Absent && row.actions.is_empty(),
+        "{row:?}"
+    );
+    assert!(find_row(sheet, &format!("{plug_a}.termination")).is_none());
+    for (language, place) in [
+        ("en", "the Plugs row, which opens the bus line's cable form"),
+        ("nl", "de rij Stekkers, die het kabelformulier van de busleiding opent"),
+    ] {
+        done(&mut shell, "view.language", json!({ "value": language }));
+        done(&mut shell, "props.row", json!({"to": plug_a}));
+        match shell.dispatch("props.edit", &json!({})) {
+            Outcome::Failed { message } => assert!(message.contains(place), "{language}: {message}"),
+            other => panic!("{language}: {other:?}"),
+        }
+    }
+    assert!(strings::set_locale("en"));
+    shell.shutdown();
+}
+
 /// A map under free keys is edited by its cells: an added row's cell is a row of its own, the map a heading.
 #[test]
 fn the_cells_of_a_map_are_rows_of_their_own() {
@@ -384,8 +428,8 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
 
 /// No editor opens on JSON text anywhere, and Edit is offered exactly where the editor opens: every row of every sheet of
 /// the sample (the project's, each page's, each thing a person can select on its drawn and panel pages) that offers Edit
-/// opens on words, and a row that does not offer it (a heading, a value that only the grid's other places set) refuses
-/// to be opened, so the menu's entry and the editor are one decision.
+/// opens on words, and a row that does not offer it (a heading, a value that only the grid's other places set) opens no
+/// editor (it says why, or a heading moves to its first member row), so the menu's entry and the editor are one decision.
 #[test]
 fn no_editor_opens_on_json_text() {
     use ew_viewmodel::properties::RowAction;
@@ -423,8 +467,9 @@ fn no_editor_opens_on_json_text() {
             }
             let outcome = shell.dispatch("props.edit", &json!({ "row": key }));
             if !offered {
+                // Enter on a heading moves to its first member row: no editor opens.
                 assert!(
-                    !matches!(outcome, Outcome::Done),
+                    !matches!(outcome, Outcome::Done) || shell.properties().edit().is_none(),
                     "{key} offers no Edit but opens"
                 );
                 refused += 1;

@@ -39,7 +39,29 @@ impl ShellModel {
         if overrides {
             return self.row_action(&key, RowAction::Override);
         }
+        // A heading is no value of its own: Enter or F2 goes to its first member row on show.
+        if let Some(first) = self.first_member_row(&key) {
+            self.props.row = Some(first);
+            self.props.popup = None;
+            return Outcome::Done;
+        }
         self.begin_edit(&key, RowAction::Edit, None)
+    }
+
+    /// The first row on show below the heading `key` that offers no Edit of its own (`plug_a` over its termination).
+    fn first_member_row(&self, key: &str) -> Option<String> {
+        let rows = self.properties_rows();
+        let heading = rows.iter().find(|r| r.row.key == key)?;
+        if heading.row.actions.contains(&RowAction::Edit) {
+            return None;
+        }
+        let below = |path: &str| {
+            path.strip_prefix(heading.row.path.as_str())
+                .is_some_and(|rest| rest.starts_with(['.', '[']))
+        };
+        rows.iter()
+            .find(|r| std::ptr::eq(r.section, heading.section) && below(&r.row.path))
+            .map(|r| r.row.key.clone())
     }
 
     /// Opens the editor of `key` for `action` (Edit or Override) with `buffer`, else the value's text.
