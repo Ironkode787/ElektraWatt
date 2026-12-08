@@ -1113,7 +1113,7 @@ impl ShellModel {
             self.note_status(strings::text(key!("status-handle-cannot-move")).to_owned());
             return Outcome::Done;
         };
-        let out = self.commit_from_host(route_command(wire, &moved).as_ref());
+        let out = self.commit_from_host(&route_command(wire, &moved));
         // A route the page refuses (an end off its point, a corner no longer square) moves nothing and says why.
         if let Outcome::Failed { message } = &out {
             let note = strings::format(key!("status-handle-refused"), &[message]);

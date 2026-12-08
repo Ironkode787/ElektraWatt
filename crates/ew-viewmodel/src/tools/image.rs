@@ -35,21 +35,21 @@
 //! point; an unfinished rectangle is dropped.
 
 use crate::key;
-use ew_api::AnyCommand;
-use ew_api::commands::PlaceItem;
-use serde_json::json;
+use ew_api::Sha256;
+use ew_api::commands::{ImageParam, ItemKindParam, PlaceItem};
+use ew_api::output::Id;
 
 use super::{
     Button, CanvasEvent, FineKind, Ghost, MarkerKind, Overlay, OverlayItem, Style, Token, Tool, ToolCx,
-    ToolOutput, rect_of,
+    ToolOutput, pt2, rect_of,
 };
 
-/// The asset the tool places: its hash (`sha256:<64 hex>`) and, when known, its intrinsic width and height (any
-/// common unit; only the ratio is used).
+/// The asset the tool places: its hash and, when known, its intrinsic width and height (any common unit; only the
+/// ratio is used).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ImageAsset {
-    /// The hash text, as `item.place` takes it.
-    pub hash: String,
+    /// The hash, as `item.place` takes it.
+    pub hash: Sha256,
     /// The intrinsic size, `None` when the asset does not say.
     pub size: Option<(u32, u32)>,
     /// The file's bytes in base64 while the project does not hold the asset yet (a file the window picked or
@@ -161,19 +161,29 @@ impl ImageTool {
 
     /// The `item.place` of the image in the box from the first corner to the current point; `None` before the first
     /// corner, without an asset or for a box without area.
-    fn command(&self, cx: &ToolCx<'_>) -> Option<Box<AnyCommand>> {
+    fn command(&self, cx: &ToolCx<'_>) -> Option<Box<PlaceItem>> {
         let State::Placing { corner, at } = &self.state else {
             return None;
         };
         let asset = self.asset.as_ref()?;
         let (min, max) = fit_rect(*corner, *at, asset.size)?;
-        Some(Box::new(AnyCommand::named::<PlaceItem>(json!({
-            "page": cx.page.tables.page.to_string(),
-            "kind": {"image": match &asset.data {
-                Some(data) => json!({"data": data, "rect": [[min.0, min.1], [max.0, max.1]]}),
-                None => json!({"asset": asset.hash, "rect": [[min.0, min.1], [max.0, max.1]]}),
-            }},
-        }))))
+        let rect = (pt2(min), pt2(max));
+        let image = match &asset.data {
+            Some(data) => ImageParam {
+                asset: None,
+                data: Some(data.clone()),
+                rect,
+            },
+            None => ImageParam {
+                asset: Some(asset.hash),
+                data: None,
+                rect,
+            },
+        };
+        Some(Box::new(PlaceItem {
+            page: Id::from_uuid(cx.page.tables.page),
+            kind: ItemKindParam::Image(image),
+        }))
     }
 
     /// A click at the current point.
@@ -271,7 +281,7 @@ impl Tool for ImageTool {
 
     fn ghost(&self) -> Option<Ghost> {
         Some(Ghost::Image {
-            asset: self.asset.as_ref().map(|a| a.hash.clone()),
+            asset: self.asset.as_ref().map(|a| a.hash.to_string()),
         })
     }
 

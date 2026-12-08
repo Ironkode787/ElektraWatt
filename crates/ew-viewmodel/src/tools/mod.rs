@@ -1064,10 +1064,14 @@ pub(crate) fn distinct(points: &[(i64, i64)]) -> usize {
     points.iter().collect::<std::collections::BTreeSet<_>>().len()
 }
 
+/// The point `p` of a sheet or a page, as a command takes it.
+pub(crate) fn pt2(p: (i64, i64)) -> ew_units::Pt2 {
+    ew_units::Pt2::new(Nm(p.0), Nm(p.1))
+}
+
 /// The rectangle with corners `a` and `b` (any order).
 pub fn rect_of(a: (i64, i64), b: (i64, i64)) -> Rect {
-    use ew_units::Pt2;
-    Rect::from_points(Pt2::new(Nm(a.0), Nm(a.1)), Pt2::new(Nm(b.0), Nm(b.1)))
+    Rect::from_points(pt2(a), pt2(b))
 }
 
 /// The squared distance from `p` to the segment `a`–`b`, rounded up to a whole nm² (exact comparison: the

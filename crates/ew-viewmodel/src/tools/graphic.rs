@@ -33,13 +33,13 @@
 //! while the tool's toggle (D) is set or Shift is held on the end press; the tool strip and the ghost say which.
 
 use crate::key;
-use ew_api::AnyCommand;
-use ew_api::commands::PlaceItem;
-use serde_json::{Value, json};
+use ew_api::commands::{DashParam, GraphicParam, ItemKindParam, PlaceItem, ShapeParam};
+use ew_api::output::Id;
+use ew_units::{Angle2, Nm};
 
 use super::{
     Button, CanvasEvent, FineKind, Ghost, MarkerKind, Overlay, OverlayItem, Style, Token, Tool, ToolCx,
-    ToolKey, ToolOutput, distinct, rect_of,
+    ToolKey, ToolOutput, distinct, pt2, rect_of,
 };
 
 /// The six shapes of the Graphic tool, in the Insert ▸ Graphic order.
@@ -245,30 +245,51 @@ impl GraphicTool {
         Overlay::new(items)
     }
 
-    /// The `item.place` of `shape` (the `ShapeParam` object).
-    fn command(&self, cx: &ToolCx<'_>, shape: Value) -> Box<AnyCommand> {
-        Box::new(AnyCommand::named::<PlaceItem>(json!({
-            "page": cx.page.tables.page.to_string(),
-            "kind": {"graphic": {"shape": shape}},
-        })))
+    /// The `item.place` of `shape`.
+    fn command(&self, cx: &ToolCx<'_>, shape: ShapeParam) -> Box<PlaceItem> {
+        Box::new(PlaceItem {
+            page: Id::from_uuid(cx.page.tables.page),
+            kind: ItemKindParam::Graphic(GraphicParam {
+                shape,
+                stroke: None,
+                dash: DashParam::Solid,
+                fill: false,
+            }),
+        })
+    }
+
+    /// The shape of the tool's own kind through `points` (a polyline or a polygon); `None` for any other shape.
+    fn through(&self, points: &[(i64, i64)]) -> Option<ShapeParam> {
+        let points = points.iter().map(|p| pt2(*p)).collect();
+        match self.shape {
+            GraphicShape::Polyline => Some(ShapeParam::Polyline { points }),
+            GraphicShape::Polygon => Some(ShapeParam::Polygon { points }),
+            _ => None,
+        }
     }
 
     /// The command a click at the current point would commit now.
-    fn click_command(&self) -> Option<Value> {
+    fn click_command(&self) -> Option<ShapeParam> {
         let State::Drawing { points, at } = &self.state else {
             return None;
         };
         let at = *at;
         let p0 = points[0];
         match self.shape {
-            GraphicShape::Line if at != p0 => Some(json!({"line": {
-                "a": [p0.0, p0.1], "b": [at.0, at.1]}})),
-            GraphicShape::Rect if at.0 != p0.0 && at.1 != p0.1 => {
-                Some(json!({"rect": {"min": [p0.0, p0.1], "max": [at.0, at.1]}}))
-            }
+            GraphicShape::Line if at != p0 => Some(ShapeParam::Line {
+                a: pt2(p0),
+                b: pt2(at),
+            }),
+            GraphicShape::Rect if at.0 != p0.0 && at.1 != p0.1 => Some(ShapeParam::Rect {
+                min: pt2(p0),
+                max: pt2(at),
+            }),
             GraphicShape::Circle => {
                 let r = round_distance(p0, at);
-                (r > 0).then(|| json!({"circle": {"centre": [p0.0, p0.1], "r": r}}))
+                (r > 0).then(|| ShapeParam::Circle {
+                    centre: pt2(p0),
+                    r: Nm(r),
+                })
             }
             GraphicShape::Arc if points.len() == 1 => None,
             GraphicShape::Arc => {
@@ -281,7 +302,12 @@ impl GraphicTool {
                     return None;
                 }
                 let sweep = if self.anticlockwise { ccw } else { ccw - 360_000 };
-                Some(json!({"arc": {"centre": [p0.0, p0.1], "r": r, "start": a0, "sweep": sweep}}))
+                Some(ShapeParam::Arc {
+                    centre: pt2(p0),
+                    r: Nm(r),
+                    start: Angle2(a0),
+                    sweep: Angle2(sweep),
+                })
             }
             GraphicShape::Polyline | GraphicShape::Polygon => {
                 let mut with_at = points.clone();
@@ -296,10 +322,7 @@ impl GraphicTool {
                 if !enough {
                     return None;
                 }
-                let pts: Vec<Value> = with_at.iter().map(|p| json!([p.0, p.1])).collect();
-                let mut shape = serde_json::Map::new();
-                shape.insert(self.shape.word().to_owned(), json!({"points": pts}));
-                Some(Value::Object(shape))
+                self.through(&with_at)
             }
             _ => None,
         }
@@ -319,18 +342,33 @@ impl GraphicTool {
         };
         let p0 = points[0];
         match self.shape {
-            GraphicShape::Line if at != p0 => {
-                self.commit(cx, json!({"line": {"a": [p0.0, p0.1], "b": [at.0, at.1]}}), at)
-            }
+            GraphicShape::Line if at != p0 => self.commit(
+                cx,
+                ShapeParam::Line {
+                    a: pt2(p0),
+                    b: pt2(at),
+                },
+                at,
+            ),
             GraphicShape::Rect if at.0 != p0.0 && at.1 != p0.1 => self.commit(
                 cx,
-                json!({"rect": {"min": [p0.0, p0.1], "max": [at.0, at.1]}}),
+                ShapeParam::Rect {
+                    min: pt2(p0),
+                    max: pt2(at),
+                },
                 at,
             ),
             GraphicShape::Circle => {
                 let r = round_distance(p0, at);
                 if r > 0 {
-                    self.commit(cx, json!({"circle": {"centre": [p0.0, p0.1], "r": r}}), at)
+                    self.commit(
+                        cx,
+                        ShapeParam::Circle {
+                            centre: pt2(p0),
+                            r: Nm(r),
+                        },
+                        at,
+                    )
                 } else {
                     ToolOutput::None
                 }
@@ -361,7 +399,12 @@ impl GraphicTool {
                 };
                 self.commit(
                     cx,
-                    json!({"arc": {"centre": [p0.0, p0.1], "r": r, "start": a0, "sweep": sweep}}),
+                    ShapeParam::Arc {
+                        centre: pt2(p0),
+                        r: Nm(r),
+                        start: Angle2(a0),
+                        sweep: Angle2(sweep),
+                    },
                     at,
                 )
             }
@@ -379,7 +422,7 @@ impl GraphicTool {
     }
 
     /// Commits the shape and goes armed at `at`.
-    fn commit(&mut self, cx: &ToolCx<'_>, shape: Value, at: (i64, i64)) -> ToolOutput {
+    fn commit(&mut self, cx: &ToolCx<'_>, shape: ShapeParam, at: (i64, i64)) -> ToolOutput {
         self.state = State::Armed { at: Some(at) };
         self.anticlockwise = false;
         ToolOutput::Commit(self.command(cx, shape))
@@ -396,13 +439,10 @@ impl GraphicTool {
             GraphicShape::Polygon => n >= 3,
             _ => false,
         };
-        if !enough {
-            return ToolOutput::None;
+        match self.through(&points).filter(|_| enough) {
+            Some(shape) => self.commit(cx, shape, at),
+            None => ToolOutput::None,
         }
-        let pts: Vec<Value> = points.iter().map(|p| json!([p.0, p.1])).collect();
-        let mut shape = serde_json::Map::new();
-        shape.insert(self.shape.word().to_owned(), json!({"points": pts}));
-        self.commit(cx, Value::Object(shape), at)
     }
 
     /// The dwell: the command a click at the current point would commit now.

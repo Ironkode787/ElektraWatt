@@ -27,14 +27,15 @@
 //! commit nothing (the first finishes the edit). A dwell previews a changed, non-blank text.
 
 use crate::key;
-use ew_api::AnyCommand;
-use ew_api::commands::PlaceItem;
-use ew_api::commands::SetFields;
-use serde_json::json;
+use ew_api::commands::{AnchorParam, FreeTextParam, ItemKindParam, KindName, PlaceItem, SetFields};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::{Ident, MlText};
+use ew_units::Angle2;
+use serde_json::Value;
 
 use super::{
     Anchor, Button, CanvasEvent, FineKind, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey,
-    ToolOutput,
+    ToolOutput, pt2,
 };
 
 /// The six bindable names of a free text, in this order.
@@ -60,7 +61,7 @@ enum State {
 #[derive(Clone, Debug)]
 pub struct TextTool {
     state: State,
-    bind: Option<String>,
+    bind: Option<Ident>,
 }
 
 impl TextTool {
@@ -74,11 +75,11 @@ impl TextTool {
 
     /// The chosen binding, while one is set.
     pub fn bind(&self) -> Option<&str> {
-        self.bind.as_deref()
+        self.bind.as_ref().map(Ident::as_str)
     }
 
     /// Sets or clears the binding; the host checks the name against [`BINDABLE`].
-    pub fn set_bind(&mut self, bind: Option<String>) {
+    pub fn set_bind(&mut self, bind: Option<Ident>) {
         self.bind = bind;
     }
 
@@ -120,19 +121,25 @@ impl TextTool {
     }
 
     /// The `item.place` of the text or the binding clicked at `at` (page nm), where [`beside`] sets it.
-    fn command(&self, cx: &ToolCx<'_>, at: (i64, i64), text: &str) -> Box<AnyCommand> {
+    fn command(&self, cx: &ToolCx<'_>, at: (i64, i64), text: &str) -> Box<PlaceItem> {
         let (at, on_baseline) = beside(cx, at);
-        let mut free = match &self.bind {
-            Some(b) => json!({"bind": b, "at": [at.0, at.1]}),
-            None => json!({"text": text, "at": [at.0, at.1]}),
+        let (text, bind) = match &self.bind {
+            Some(b) => (MlText::new(), Some(b.clone())),
+            None => (MlText::neutral(text), None),
         };
-        if on_baseline {
-            free["anchor"] = json!("baseline");
-        }
-        Box::new(AnyCommand::named::<PlaceItem>(json!({
-            "page": cx.page.tables.page.to_string(),
-            "kind": {"free_text": free},
-        })))
+        Box::new(PlaceItem {
+            page: Id::from_uuid(cx.page.tables.page),
+            kind: ItemKindParam::FreeText(FreeTextParam {
+                text,
+                bind,
+                of: None,
+                at: pt2(at),
+                angle: Angle2::ZERO,
+                style: None,
+                align: None,
+                anchor: on_baseline.then_some(AnchorParam::Baseline),
+            }),
+        })
     }
 
     /// A move: fine-snap the point and refresh the marker (typing ignores moves).
@@ -150,9 +157,9 @@ impl TextTool {
         let State::Armed { at: Some(at) } = self.state else {
             return ToolOutput::None;
         };
-        if let Some(bind) = self.bind.clone() {
+        if self.bind.is_some() {
             // A bound text has nothing to type: the click places it.
-            return ToolOutput::Commit(self.command(cx, at, &bind));
+            return ToolOutput::Commit(self.command(cx, at, ""));
         }
         self.state = State::Typing {
             at,
@@ -273,7 +280,7 @@ impl Tool for TextTool {
         Some(Ghost::Text {
             at_nm: self.point(),
             text: self.text().to_owned(),
-            bind: self.bind.clone(),
+            bind: self.bind().map(str::to_owned),
         })
     }
 
@@ -285,8 +292,8 @@ impl Tool for TextTool {
 /// Text edit (F2, or a double click on a selected free text): changes a free text's own text in one `fields.set`.
 #[derive(Clone, Debug)]
 pub struct TextEditTool {
-    /// The item's UUID text (`fields.set` takes it as a target).
-    item: String,
+    /// The item (`fields.set` takes it as a target).
+    item: Uuid,
     /// The label's point on the page (the item's bounds' top-left corner), nm.
     at: (i64, i64),
     original: String,
@@ -296,7 +303,7 @@ pub struct TextEditTool {
 
 impl TextEditTool {
     /// The tool editing `item`'s text, which starts as `text`.
-    pub fn new(item: String, at: (i64, i64), text: String) -> TextEditTool {
+    pub fn new(item: Uuid, at: (i64, i64), text: String) -> TextEditTool {
         TextEditTool {
             item,
             at,
@@ -312,16 +319,17 @@ impl TextEditTool {
     }
 
     /// The `fields.set` of the typed text, when it is changed and not blank.
-    fn command(&self) -> Option<Box<AnyCommand>> {
+    fn command(&self) -> Option<Box<SetFields>> {
         if self.text == self.original || self.text.trim().is_empty() {
             return None;
         }
-        Some(Box::new(AnyCommand::named::<SetFields>(json!({
-            "kind": "page_item",
-            "targets": [self.item.as_str()],
-            "path": "kind.free_text.text",
-            "value": self.text.as_str(),
-        }))))
+        Some(Box::new(SetFields {
+            kind: KindName::PageItem,
+            targets: vec![Id::from_uuid(self.item)],
+            path: "kind.free_text.text".to_owned(),
+            value: Value::String(self.text.clone()),
+            copies: Vec::new(),
+        }))
     }
 
     /// Enter or `tool.finish`.

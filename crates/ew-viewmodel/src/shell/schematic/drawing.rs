@@ -15,6 +15,7 @@
 use std::io::Read as _;
 
 use ew_api::AnyCommand;
+use ew_api::symbols::Ident;
 use serde_json::{Map, Value, json};
 
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
@@ -74,7 +75,7 @@ impl ShellModel {
 
     /// The free text `text.edit` would open: its UUID text, its label point (the bounds' top-left corner, page nm) and
     /// its text. Errors: `reason-text-bound` for a bound text, `reason-select-one-text` for anything else.
-    pub(crate) fn text_edit_target(&self) -> Result<(String, (i64, i64), String), Key<'static>> {
+    pub(crate) fn text_edit_target(&self) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
         let Some(c) = self.canvas() else {
             return Err(key!("reason-select-one-text"));
         };
@@ -90,7 +91,7 @@ impl ShellModel {
             return Err(key!("reason-text-bound"));
         }
         Ok((
-            item.id.to_string(),
+            item.id,
             (item.bounds[0], item.bounds[1]),
             item.text.clone().unwrap_or_default(),
         ))
@@ -114,7 +115,10 @@ impl ShellModel {
             None => return failed(key!("error-missing-param"), &["bind"]),
             Some(Value::Null) => None,
             Some(Value::String(s)) if s.is_empty() => None,
-            Some(Value::String(s)) if BINDABLE.contains(&s.as_str()) => Some(s.clone()),
+            Some(Value::String(s)) if BINDABLE.contains(&s.as_str()) => match Ident::from_input(s) {
+                Ok(name) => Some(name),
+                Err(_) => return failed(key!("error-bad-param"), &["bind"]),
+            },
             Some(_) => return failed(key!("error-bad-param"), &["bind"]),
         };
         let overlay = self
@@ -396,7 +400,7 @@ impl ShellModel {
         let project = or_return!(crate::shell::gated(&self.project));
         let held = project.session.asset(&reference.sha256).is_some();
         let asset = ImageAsset {
-            hash: reference.sha256.to_string(),
+            hash: reference.sha256,
             size: reference.size,
             data: (!held).then(|| ew_api::base64_encode(&bytes)),
         };
@@ -460,7 +464,7 @@ impl ShellModel {
             };
         }
         let asset = ImageAsset {
-            hash: sha256.to_string(),
+            hash: sha256,
             size: reference.size,
             data: None,
         };

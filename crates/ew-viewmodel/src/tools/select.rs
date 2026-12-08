@@ -1605,7 +1605,7 @@ impl SelectTool {
                 let steps = part_steps(cx, &line, part, from, at);
                 let grid = PageGridMap::new(cx.page.tables.grid);
                 match moved_part(&line, part, steps, grid).filter(|_| steps != (0, 0)) {
-                    Some(route) => ToolOutput::Commit(route_command(connection, &route)),
+                    Some(route) => ToolOutput::Commit(Box::new(route_command(connection, &route))),
                     // A press that did not move is a click where it was pressed, on what a click there picks: a
                     // junction on the wire, the next wire of an overlap (the overlap walk), else the wire itself.
                     None => {
@@ -1847,7 +1847,7 @@ impl Tool for SelectTool {
                 } if *steps != (0, 0) => {
                     let grid = PageGridMap::new(cx.page.tables.grid);
                     match moved_part(line, *part, *steps, grid) {
-                        Some(route) => ToolOutput::Preview(route_command(*connection, &route)),
+                        Some(route) => ToolOutput::Preview(Box::new(route_command(*connection, &route))),
                         None => ToolOutput::None,
                     }
                 }
