@@ -177,6 +177,15 @@ pub(crate) fn rows_of_sheet(sheet: &ew_viewmodel::properties::PropertySheet, out
     }
 }
 
+/// The rows a walk reached that have no explanation in both shipped languages, as `<kind> <path> (<label>)`.
+pub(crate) fn unexplained(rows: &Rows) -> Vec<String> {
+    rows.all
+        .iter()
+        .filter(|(kind, path, _)| strings::field_helps(kind, path).len() != 2)
+        .map(|(kind, path, label)| format!("{kind} {path} ({label})"))
+        .collect()
+}
+
 /// The project's sheet, every page's, and the sheet of everything a person can select on the sample's
 /// drawn pages (its symbols, wires, junctions, texts and boxes) and of its panel pages' records (surface, rails and
 /// ducts, placements, holes) have an explanation for every row, in en-GB and in nl-NL, and every row's label is a
@@ -232,14 +241,8 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
             rows_on_show(&s, &mut rows);
         }
     }
-    let missing: Vec<String> = rows
-        .all
-        .iter()
-        .filter(|(kind, path, _)| strings::field_helps(kind, path).len() != 2)
-        .map(|(kind, path, label)| format!("{kind} {path} ({label})"))
-        .collect();
     assert_eq!(
-        missing,
+        unexplained(&rows),
         Vec::<String>::new(),
         "every row has an explanation in both languages"
     );

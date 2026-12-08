@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use crate::common::Tmp;
-use crate::props_explain::{Rows, rows_of_sheet};
+use crate::props_explain::{Rows, rows_of_sheet, unexplained};
 use crate::shell_on_temp_dirs::{STEM, ShellTmp, done, path};
 use ew_viewmodel::ew_api::catalog::ImportInput;
 use ew_viewmodel::ew_api::{eplan, import};
@@ -152,9 +152,18 @@ fn the_company_member_is_rows_of_its_parts_and_no_row_of_its_own() {
     };
     let (notice, logo) = (row("[ew.company].notice"), row("[ew.company].logo"));
     assert_eq!(ew_viewmodel::properties::value_text(logo), "SVG");
-    for (language, words) in [
-        ("en", ["Notice", "Company logo"]),
-        ("nl", ["Mededeling", "Bedrijfslogo"]),
+    // The logo is read-only and says where a person chooses it; it stands with the company's name and notice.
+    for (language, words, reason) in [
+        (
+            "en",
+            ["Notice", "Company logo"],
+            "changed with New company standard… (Project)",
+        ),
+        (
+            "nl",
+            ["Mededeling", "Bedrijfslogo"],
+            "gewijzigd met Nieuwe bedrijfsstandaard… (Project)",
+        ),
     ] {
         assert!(strings::set_locale(language));
         assert_eq!(
@@ -162,11 +171,22 @@ fn the_company_member_is_rows_of_its_parts_and_no_row_of_its_own() {
             words,
             "{language}"
         );
+        assert_eq!(
+            ew_viewmodel::properties::read_only_reason(&sheet, section, logo).as_deref(),
+            Some(reason),
+            "{language}"
+        );
     }
     assert!(strings::set_locale("en"));
+    assert_eq!(
+        ew_viewmodel::properties::plan::place_of(&sheet, "project/[ew.company].logo"),
+        Some(ew_viewmodel::properties::plan::Place::Key),
+        "beside the company's name and notice, not under More"
+    );
     let mut rows = Rows::default();
     rows_of_sheet(&sheet, &mut rows);
     assert_eq!(rows.unworded, std::collections::BTreeSet::new());
+    assert_eq!(unexplained(&rows), Vec::<String>::new());
 }
 
 /// The project's default for wires, which the derivation reads and no setting of the window changes: a project file that

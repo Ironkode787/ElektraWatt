@@ -506,6 +506,7 @@ pub static PROJECT: Face = Face {
         Line::key(At::Only("project/master.object_id")),
         Line::key(At::Only("project/master.description")),
         Line::key(At::Only("project/[ew.company].notice")),
+        Line::key(At::Only("project/[ew.company].logo")),
         // The author first, the person a title block names most.
         Line::summary("people", At::Only("project/people.author")),
         Line::topic("people", At::Row("project/people")),

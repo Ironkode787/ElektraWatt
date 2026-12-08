@@ -918,6 +918,14 @@ pub(super) fn walk_kind(
             Category::Texts,
             exposure,
         ));
+        // The logo beside it: read-only, the company standard's wizard chooses it (the company member's route).
+        out.push(spec(
+            name,
+            "[ew.company].logo",
+            FieldType::Text,
+            Category::Texts,
+            exposure,
+        ));
     }
     if name == "page" || name == "report_block" {
         // The form a page or a block prints on is one of the project's forms, chosen by its name (doc 09 §3.8).

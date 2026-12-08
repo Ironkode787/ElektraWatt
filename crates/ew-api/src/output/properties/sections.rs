@@ -760,8 +760,9 @@ fn company_notice_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
     });
 }
 
-/// The Company logo row (`project/[ew.company].logo`), read-only: the format of the image the project holds, which the
-/// new-project wizard chose. A project without a logo shows no row. It is the member's last part that was no row.
+/// The Company logo row (`project/[ew.company].logo`), read-only: the format of the image the project holds, chosen in
+/// the company standard's wizard, whose place its reason names (its field's route). A project without a logo shows no
+/// row. It is the member's last part that was no row.
 fn company_logo_row(q: &Q, built: &mut Vec<Built>) {
     const PATH: &str = "[ew.company].logo";
     let Some(logo) = ew_schema::company_logo(&q.project().extra, |_| None) else {
@@ -779,11 +780,11 @@ fn company_logo_row(q: &Q, built: &mut Vec<Built>) {
             value: RowValue::One { json, text },
             provenance: Provenance::Authored,
             actions: Vec::new(),
-            route: EditRoute::ReadOnly(FieldReadOnly::NoCommand),
+            route: Session::editable(Kind::Project, PATH),
             identifier: false,
             source: None,
             named_reference: false,
-            label: text!("member-company-logo").into(),
+            label: text!("field-word-logo").into(),
             link: None,
             note: None,
             words: Vec::new(),

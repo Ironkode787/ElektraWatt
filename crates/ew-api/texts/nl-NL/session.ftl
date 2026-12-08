@@ -1360,6 +1360,6 @@ member-qet-color = QET-aderkleur
 member-qet-section = QET-doorsnede
 member-eplan-part = EPLAN-artikel
 member-eplan-structure = EPLAN-structuur
-member-company-logo = Bedrijfslogo
+field-word-logo = Bedrijfslogo
 field-project-settings-wire-default = Standaard draadeigenschappen
 field-word-params = Parameters

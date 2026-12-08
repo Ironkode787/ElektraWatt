@@ -1379,6 +1379,6 @@ member-qet-color = QET colour
 member-qet-section = QET cross-section
 member-eplan-part = EPLAN part
 member-eplan-structure = EPLAN structure
-member-company-logo = Company logo
+field-word-logo = Company logo
 field-project-settings-wire-default = Wire default
 field-word-params = Parameters
