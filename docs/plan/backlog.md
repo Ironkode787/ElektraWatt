@@ -20,6 +20,10 @@ added here.
 - FT-2517 `ew-ui`: The rows of the Parts stock view (Parts ▸ Workshop stock) carry no accessible name, so a screen reader and the test harness cannot name them.
 - FT-2518 `ew-api, ew-viewmodel`: The Find pane shows a hit's matched text as the stored `key=value` pair where the hit is a member that has a label and a worded value in Properties. A hit worded as Properties words that member.
 - FT-2519 `ew-viewmodel`: A macro card's conflict rows (`MacroInsert::conflicts`) are sentences made when the card opens, so an open card keeps them in the old language after a language switch, while its lead and its refusal follow. The rows kept as keyed texts and worded when drawn, as a refused preview is.
+- FT-2520 `ew-viewmodel`: The status line of a paste whose records use another version of a library copy shows its placeholder unfilled ("…another version of {$p0}; choose…"): the card's message is given the copies' names, the outcome is refused by the key alone (`reason-paste-versions`). The outcome carries the text the card carries.
+- FT-2521 `ew-api`: The Libraries navigator's group of the project's own copies reads "In this project" in a Dutch window: the label is a literal of the session (`IN_PROJECT`), used for the group and for a macro's detail. A keyed text, as the tiers beside it are.
+- FT-2522 `ew-viewmodel, ew-ui`: Replace all in the find pane brings the Preview tab to the front, against [16-panels](../design/16-panels.md) §7.6: a find and replace shows its card inside the find pane and does not open the dockable tab.
+- FT-2523 `ew-viewmodel, ew-ui`: The Update library card counts records where a person counts copies: its summary says "3 items", "Changes 3" and "3 changes wait for Apply" for one copy, while its list holds one copy, the button says "Update 1 item…" and the sentence after Apply says "1 library copy updated." One meaning of "item" on the card: the copies (`ew_api::copies_updated` counts them).
 
 #### The page's drawing
 
