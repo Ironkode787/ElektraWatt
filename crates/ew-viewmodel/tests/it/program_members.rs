@@ -43,7 +43,7 @@ fn walk_every_record(s: &mut ShellModel, rows: &mut Rows) {
 }
 
 /// What the QElectroTech importer keeps of the repository's example (its title block, in the project's own row), read in
-/// words, and the project's sheet and every other record's.
+/// words, and the project's sheet and every other record's, each row with its explanation.
 #[test]
 fn what_the_qet_importer_keeps_reads_in_words() {
     let tmp = Tmp::new(STEM);
@@ -77,10 +77,12 @@ fn what_the_qet_importer_keeps_reads_in_words() {
         std::collections::BTreeSet::new(),
         "every label is a text"
     );
+    assert_eq!(unexplained(&rows), Vec::<String>::new(), "every row has an explanation");
     shell.shutdown();
 }
 
-/// What the EPLAN report import keeps on a device (its part and its structure), read in words, in both languages.
+/// What the EPLAN report import keeps on a device (its part and its structure), read in words, in both languages, each row
+/// with its explanation.
 #[test]
 fn what_the_eplan_importer_keeps_reads_in_words() {
     let map = eplan::report_presets()
@@ -115,6 +117,7 @@ fn what_the_eplan_importer_keeps_reads_in_words() {
         std::collections::BTreeSet::new(),
         "every label is a text"
     );
+    assert_eq!(unexplained(&rows), Vec::<String>::new(), "every row has an explanation");
 }
 
 /// The company's notice and logo are rows of the project's sheet, each by its words; the member that holds them is no

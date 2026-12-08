@@ -74,19 +74,21 @@ fn said(p: &Provenance) -> Option<&Text> {
     }
 }
 
-/// The path with its list indices as `[]`, as the catalogue and the texts name a field.
+/// The path with its list indices as `[]`, as the catalogue and the texts name a field; a member name in brackets
+/// (`[qet.titleblock]`) stays as it is.
 fn generic(path: &str) -> String {
-    let mut g = String::new();
-    let mut skip = false;
-    for c in path.chars() {
-        match c {
-            '[' => {
-                skip = true;
-                g.push_str("[]");
+    let mut g = String::with_capacity(path.len());
+    let mut chars = path.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '[' && chars.peek().is_some_and(char::is_ascii_digit) {
+            for d in chars.by_ref() {
+                if d == ']' {
+                    break;
+                }
             }
-            ']' => skip = false,
-            _ if skip => {}
-            _ => g.push(c),
+            g.push_str("[]");
+        } else {
+            g.push(c);
         }
     }
     g

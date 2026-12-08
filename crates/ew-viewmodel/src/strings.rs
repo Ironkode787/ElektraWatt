@@ -655,8 +655,20 @@ fn last_member(generic: &str) -> &str {
 
 /// The keys of the explanation of the field `path` of `kind` (list indices allowed), in the order they are tried: the
 /// field's own `field-help-<kind>-<path>` (formed as [`field_label`]'s own key), then its last member's
-/// `field-help-word-<member>`, which every field of that name shares.
+/// `field-help-word-<member>`, which every field of that name shares. What an importer keeps of its source shares one
+/// per source, `field-help-member-<source>`.
 fn field_help_keys(kind: &str, path: &str) -> [String; 2] {
+    // What an importer keeps of its source (`[qet.label]`, `terminal.[eplan.part]`), on any record: one explanation per
+    // source; its label names the member.
+    let member = path.strip_suffix(']').and_then(|p| p.rsplit_once('[')).map(|(_, m)| m);
+    if let Some(source) = member.and_then(|m| {
+        ["qet", "eplan"]
+            .into_iter()
+            .find(|s| m.strip_prefix(s).is_some_and(|rest| rest.starts_with('.')))
+    }) {
+        let key = format!("field-help-member-{source}");
+        return [key.clone(), key];
+    }
     // A field of the project's own is one row of every name (`own.<key>`), and the row that makes one is `own.new`;
     // a strip's accessory rows share one explanation, which names no kind (their labels do).
     let generic = match path.strip_prefix(crate::shell::own_fields::OWN) {
