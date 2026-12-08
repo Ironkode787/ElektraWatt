@@ -28,6 +28,9 @@ added here.
 - FT-2526 `ew-ui`: The Properties label column moves when a topic opens (the project's More: from 234 to 309 px at 1920 × 1080), because its width is decided over the rows on show. Decided over every row of the sheet, the closed project sheet no longer fits at 1920 × 1080 and a label is cut at 1280 × 800; a width that holds while a topic opens without that cost.
 - FT-2527 `ew-viewmodel`: Three row actions are offered and then refused with "That action does not apply to this row; its menu shows the ones that do": Go to source on a row without a source, Next free address when none is free, and Insert on a list row without Edit. An action offered only where it applies, or a refusal that says why.
 - FT-2528 `ew-viewmodel`: `props.set` words a value that is not JSON twice: "not strict JSON: not valid JSON at line 1 column 1". One wording.
+- FT-2529 `ew-api, ew-commands`: The project setting `wire_default` is read (the connection rows, the Standards topic) but nothing sets it: every command refuses it, and Properties shows it read-only with "the program has no setting for it yet". A setting in the window and its command, or the member and its readers deleted.
+- FT-2530 `ew-viewmodel`: Clicking a macro in the Macros navigator makes Properties read "0 items · Object no longer exists": the selection names something Properties cannot show. Properties shows the macro's sheet, or keeps what it showed.
+- FT-2531 `ew-api, ew-viewmodel`: Two words left by the label package: a placement's footprint of an unknown size reads the literal "unknown" in a Dutch window (`output/layout_edit/rows.rs`), and the Dutch heading of a device's covered devices reads "Afdekkingen" (`field-word-covers`) where its item reads "Opgenomen apparaat". A keyed text; "Opgenomen apparaten".
 
 #### The page's drawing
 
