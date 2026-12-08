@@ -159,7 +159,13 @@ pub(super) fn run_import_eplan_report(a: &ImportEplanReportArgs, io: &mut Io<'_>
             .as_ref()
             .and_then(|l| l.line)
             .map_or_else(String::new, |n| format!("line {n}: "));
-        outln!(io, "{} {:?}: {at}{}", e.code, e.severity, ew_api::import::said_by_default(&e.say));
+        outln!(
+            io,
+            "{} {:?}: {at}{}",
+            e.code,
+            e.severity,
+            ew_api::import::said_by_default(&e.say)
+        );
     }
     match ew_api::import::create_project(&batch, &a.out, io.env.store(env!("CARGO_PKG_VERSION"))) {
         Ok(unstable) => {

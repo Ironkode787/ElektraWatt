@@ -414,7 +414,11 @@ fn batch_of(diagram: &str) -> ew_api::import::ImportBatch {
 fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
     use ew_schema::Record;
     let messages = |b: &ew_api::import::ImportBatch| -> Vec<String> {
-        b.report.entries.iter().map(|e| ew_api::import::said_by_default(&e.say)).collect()
+        b.report
+            .entries
+            .iter()
+            .map(|e| ew_api::import::said_by_default(&e.say))
+            .collect()
     };
     let diagram = "Terminal strip;Terminal;Level;Part number\n-X1;1;1;P-1\n-X1;2;x;\n-X1;1;1;P-1\n";
     let batch = report("terminals.csv", diagram, "terminals-en");

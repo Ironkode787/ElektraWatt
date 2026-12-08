@@ -272,7 +272,7 @@ pub struct Generated {
     /// The potential role of every CP, if any.
     pub potential_role: Option<PotentialType>,
     /// A finding to report: code, severity, message.
-    pub finding: Option<(Code, Severity, QetSay)>,
+    pub finding: Option<Box<(Code, Severity, QetSay)>>,
 }
 
 /// Resolves the function semantics of a definition with `link_type`, its `kindInformations` entries
@@ -340,7 +340,7 @@ pub fn resolve(
         None,
         terminals,
     );
-    g.finding = Some((Code::BLACK_BOX, Severity::Warning, QetSay::BlackBox));
+    g.finding = Some(Box::new((Code::BLACK_BOX, Severity::Warning, QetSay::BlackBox)));
     Resolution::Generated(g)
 }
 
@@ -492,13 +492,13 @@ fn generated_key(
             )]
         }
         InternalRule::PassThroughPair { .. } => {
-            finding = Some((
+            finding = Some(Box::new((
                 Code::BLACK_BOX,
                 Severity::Warning,
                 QetSay::PassThroughTerminals {
                     count: terminals.into(),
                 },
-            ));
+            )));
             Vec::new()
         }
         InternalRule::ShortChain => (1..terminals.min(usize::from(u16::MAX)))

@@ -202,7 +202,10 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.plc_projects.get(key) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in("configuration-project", key, "plc_station"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in("configuration-project", key, "plc_station"),
+                    );
                     continue;
                 }
             },
@@ -736,9 +739,7 @@ fn slot_pos(r: &mut Rd<'_>) -> Vec<(u16, Pt2)> {
     let mut out = Vec::new();
     for item in r.list("slot_pos") {
         let px = |v: &str| -> Result<Nm, TablesSay> {
-            let n: i64 = v
-                .parse()
-                .map_err(|_| TablesSay::RoutePxBad { value: v.into() })?;
+            let n: i64 = v.parse().map_err(|_| TablesSay::RoutePxBad { value: v.into() })?;
             Grid::QET_1PX.at(n).ok_or_else(|| TablesSay::CellOutOfRange {
                 column: "slot_pos".into(),
                 value: v.into(),

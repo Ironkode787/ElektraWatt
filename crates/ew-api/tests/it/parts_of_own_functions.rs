@@ -93,5 +93,9 @@ fn a_key_no_function_definition_has_stays_refused() {
     let read = read_parts_tables(&dir.join("parts.csv"), &s);
     std::fs::remove_dir_all(&dir).expect("the folder goes");
     let e = read.expect_err("an unknown FnDef");
-    assert!(e.to_string().contains("unknown function definition `own.fn.nowhere`"), "{e}");
+    assert!(
+        e.to_string()
+            .contains("unknown function definition `own.fn.nowhere`"),
+        "{e}"
+    );
 }

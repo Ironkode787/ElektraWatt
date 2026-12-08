@@ -108,7 +108,10 @@ fn the_report_is_capped() {
     assert_eq!(b.report.entries.len(), MAX_REPORT_ENTRIES + 1);
     let last = b.report.entries.last().unwrap();
     assert_eq!(last.code, Code::imp(1));
-    assert_eq!(last.say.to_string(), "tables-findings-capped: count=500, limit=1000");
+    assert_eq!(
+        last.say.to_string(),
+        "tables-findings-capped: count=500, limit=1000"
+    );
     assert_eq!(b.report.with_code(Code::imp(1)).count(), 1);
 }
 

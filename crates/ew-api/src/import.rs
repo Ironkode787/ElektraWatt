@@ -40,7 +40,9 @@ pub fn said_by_default(say: &Say) -> String {
 fn refusal_words(e: &ImportError) -> String {
     match e {
         ImportError::Said { file, row, line, say } => {
-            let row = row.as_ref().map_or_else(String::new, |key| format!(", row `{key}`"));
+            let row = row
+                .as_ref()
+                .map_or_else(String::new, |key| format!(", row `{key}`"));
             let line = line.map_or_else(String::new, |n| format!(", line {n}"));
             format!("{file}{row}{line}: {}", said_by_default(say))
         }

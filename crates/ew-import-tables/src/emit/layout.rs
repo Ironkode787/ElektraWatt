@@ -42,10 +42,14 @@ pub(crate) struct LayoutKeys {
 pub fn path_problem(kind: &CarrierKind, path: &[Pt2]) -> Option<TablesSay> {
     match kind {
         CarrierKind::Rail if path.len() != 2 => {
-            return Some(TablesSay::PathRailPoints { count: path.len().into() });
+            return Some(TablesSay::PathRailPoints {
+                count: path.len().into(),
+            });
         }
         CarrierKind::Duct if path.len() < 2 => {
-            return Some(TablesSay::PathDuctPoints { count: path.len().into() });
+            return Some(TablesSay::PathDuctPoints {
+                count: path.len().into(),
+            });
         }
         _ => {}
     }
@@ -329,7 +333,12 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             continue;
         };
         if !rail {
-            cx.malformed(row, TablesSay::CarrierIsDuct { carrier: carrier.into() });
+            cx.malformed(
+                row,
+                TablesSay::CarrierIsDuct {
+                    carrier: carrier.into(),
+                },
+            );
             continue;
         }
         let identity = (device.to_owned(), row.get("part").map(str::to_owned));

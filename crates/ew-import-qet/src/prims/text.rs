@@ -465,7 +465,9 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
     let angle = rotation(node, ctx)?;
     let text_from = node.attribute("text_from").unwrap_or("UserText");
     if !matches!(text_from, "UserText" | "ElementInfo" | "CompositeText") {
-        return Err(ItemError(QetSay::ItemTextFromBad { value: text_from.into() }));
+        return Err(ItemError(QetSay::ItemTextFromBad {
+            value: text_from.into(),
+        }));
     }
     let align = alignment(node, ctx);
     let style = node.attribute("font").and_then(|f| font_style(node, f, ctx));
@@ -496,13 +498,11 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
         slot_kind_for_info(name)?
     } else {
         put(&mut extra, "qet.format", child_text(node, "composite_text"));
-        SlotKind::UserProp(
-            Ident::from_input("qet.composite").map_err(|e| {
-                ItemError(QetSay::ItemCompositeBad {
-                    reason: e.to_string().into(),
-                })
-            })?,
-        )
+        SlotKind::UserProp(Ident::from_input("qet.composite").map_err(|e| {
+            ItemError(QetSay::ItemCompositeBad {
+                reason: e.to_string().into(),
+            })
+        })?)
     };
     if let Some(style) = &style {
         put(&mut extra, "qet.style", style.as_str());
@@ -834,7 +834,9 @@ mod tests {
         assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
         assert_eq!(
             entries[0].say,
-            Say::from(QetSay::FontNotUnderstood { value: "garbage".into() })
+            Say::from(QetSay::FontNotUnderstood {
+                value: "garbage".into()
+            })
         );
         assert_eq!(text_of(&out).extra["qet.font"], s("garbage"));
     }
@@ -857,7 +859,10 @@ mod tests {
         r.unwrap();
         assert_eq!(text_of(&out).extra["qet.color"], s("red"));
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].say, Say::from(QetSay::TextColourDropped { value: "red".into() }));
+        assert_eq!(
+            entries[0].say,
+            Say::from(QetSay::TextColourDropped { value: "red".into() })
+        );
         let (r, out, entries) = run(r#"<text x="0" y="0" text="a" color="black"/>"#, static_text);
         r.unwrap();
         assert!(entries.is_empty());
@@ -962,7 +967,12 @@ mod tests {
     #[test]
     fn dynamic_unknown_text_from_is_item_error() {
         let (r, out, _) = run(r#"<dynamic_text x="0" y="0" text_from="Magic"/>"#, dynamic_text);
-        assert_eq!(r.unwrap_err().0, QetSay::ItemTextFromBad { value: "Magic".into() });
+        assert_eq!(
+            r.unwrap_err().0,
+            QetSay::ItemTextFromBad {
+                value: "Magic".into()
+            }
+        );
         assert!(out.graphics.is_empty() && out.slots.is_empty());
     }
 

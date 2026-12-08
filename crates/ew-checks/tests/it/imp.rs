@@ -102,8 +102,14 @@ fn an_entry_is_worded_by_its_kind_and_an_older_one_shows_its_sentence() {
         let found = release_findings_of(&m, code);
         ew_checks::messages::render(&found[0], lang)
     };
-    assert_eq!(said("EW-IMP-004", "en-GB"), "unsupported element <wibble> dropped");
-    assert_eq!(said("EW-IMP-004", "nl-NL"), "niet-ondersteund element <wibble> weggelaten");
+    assert_eq!(
+        said("EW-IMP-004", "en-GB"),
+        "unsupported element <wibble> dropped"
+    );
+    assert_eq!(
+        said("EW-IMP-004", "nl-NL"),
+        "niet-ondersteund element <wibble> weggelaten"
+    );
     for lang in ["en-GB", "nl-NL"] {
         assert_eq!(said("EW-IMP-006", lang), "font substituted", "{lang}");
     }

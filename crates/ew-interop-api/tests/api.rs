@@ -5,8 +5,8 @@
 
 use ew_ids::Uuid;
 use ew_interop_api::{
-    Code, DefectClass, DxfSay, ImportError, ImportInput, ImportReport, InputNameError, Limits, RecordKey, Say,
-    ReportEntry, Severity, SourceInfo, SourceLocation, check_archive_name, check_file_name,
+    Code, DefectClass, DxfSay, ImportError, ImportInput, ImportReport, InputNameError, Limits, RecordKey,
+    ReportEntry, Say, Severity, SourceInfo, SourceLocation, check_archive_name, check_file_name,
 };
 
 fn hex(bytes: &[u8]) -> String {
@@ -91,7 +91,11 @@ fn report_builders() {
     assert_eq!(report.source.name, "x.elmt");
     assert!(report.entries.is_empty());
 
-    report.push(ReportEntry::new(Code::BLACK_BOX, Severity::Info, DxfSay::ItemNotNumber));
+    report.push(ReportEntry::new(
+        Code::BLACK_BOX,
+        Severity::Info,
+        DxfSay::ItemNotNumber,
+    ));
     assert!(!report.has_errors());
 
     let loc = SourceLocation {
@@ -233,7 +237,8 @@ fn archive_names_outside_the_archive_are_refused() {
 #[test]
 fn report_entries_name_their_targets() {
     let id = Uuid::from_u128(7);
-    let e = ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(ew_schema::Kind::Device, id);
+    let e =
+        ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(ew_schema::Kind::Device, id);
     assert_eq!(
         e.targets,
         vec![RecordKey {

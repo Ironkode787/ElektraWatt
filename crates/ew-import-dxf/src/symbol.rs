@@ -146,7 +146,9 @@ pub fn symbols(
             entries.push(ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                DxfSay::UnitChosen { unit: unit.name().into() },
+                DxfSay::UnitChosen {
+                    unit: unit.name().into(),
+                },
             ));
         }
         // Steps 2 and 3: the attribute definitions.

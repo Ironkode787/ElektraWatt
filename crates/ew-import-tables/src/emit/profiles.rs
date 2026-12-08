@@ -186,7 +186,12 @@ fn colour_profile(cx: &mut Cx<'_>, table: &Table, header: Header) -> Option<Valu
             continue;
         }
         let Some(colour) = colour else {
-            cx.malformed(row, TablesSay::CellEmpty { column: "code".into() });
+            cx.malformed(
+                row,
+                TablesSay::CellEmpty {
+                    column: "code".into(),
+                },
+            );
             continue;
         };
         // No command edits the colour profile yet: the finding carries no quick fix.

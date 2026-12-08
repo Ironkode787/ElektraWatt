@@ -508,14 +508,7 @@ impl Mx<'_, '_> {
     }
 
     /// A finding at element `e` about the device `device` it emits (the entry's target).
-    fn at_device(
-        &mut self,
-        e: &Elem<'_>,
-        device: Id<Device>,
-        code: Code,
-        severity: Severity,
-        say: QetSay,
-    ) {
+    fn at_device(&mut self, e: &Elem<'_>, device: Id<Device>, code: Code, severity: Severity, say: QetSay) {
         let folio = self.folio(e.diagram).to_owned();
         let loc = self
             .findings
@@ -664,14 +657,18 @@ impl Mx<'_, '_> {
                 device_id,
                 Code::imp(103),
                 Severity::Info,
-                QetSay::LabelShared { label: label.trim().into() },
+                QetSay::LabelShared {
+                    label: label.trim().into(),
+                },
             ),
             TagOutcome::Frozen => self.at_device(
                 e,
                 device_id,
                 Code::imp(103),
                 Severity::Info,
-                QetSay::LabelOffRule { label: label.trim().into() },
+                QetSay::LabelOffRule {
+                    label: label.trim().into(),
+                },
             ),
             TagOutcome::Unlabeled => *unlabeled.entry(e.diagram).or_default() += 1,
             TagOutcome::Invalid => {
@@ -681,7 +678,9 @@ impl Mx<'_, '_> {
                     device_id,
                     Code::FOREIGN_VALUE,
                     Severity::Warning,
-                    QetSay::LabelNotIdent { label: label.trim().into() },
+                    QetSay::LabelNotIdent {
+                        label: label.trim().into(),
+                    },
                 );
             }
         }
@@ -1023,7 +1022,9 @@ impl Mx<'_, '_> {
             e,
             Code::UNRESOLVED_REFERENCE,
             Severity::Error,
-            QetSay::ElementDropped { drop_reason: why.into() },
+            QetSay::ElementDropped {
+                drop_reason: why.into(),
+            },
         );
         self.out.dropped += 1;
         let page = self.inp.pages.pages[e.diagram].id;
@@ -1125,12 +1126,8 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
                     let ek = format!("{u}#{folio_key}#{n}");
                     let folio = mx.folio(d.index).to_owned();
                     let loc = mx.findings.loc(Some(&folio), Some(ek.clone()), Some(el.line));
-                    mx.findings.push(
-                        Code::imp(120),
-                        Severity::Info,
-                        loc,
-                        QetSay::ElementUuidShared,
-                    );
+                    mx.findings
+                        .push(Code::imp(120), Severity::Info, loc, QetSay::ElementUuidShared);
                     ek
                 }
             };
@@ -1526,10 +1523,7 @@ fn map_reports(
     }
     let Some(ip) = mx.inp.builtins.fndef(ew_schema::starter::FN_IP).map(|c| c.id) else {
         for (i, _) in reports {
-            mx.drop_element(
-                &elems[i],
-                "ip-fndef",
-            );
+            mx.drop_element(&elems[i], "ip-fndef");
         }
         return;
     };

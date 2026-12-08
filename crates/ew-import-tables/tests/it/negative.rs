@@ -324,14 +324,8 @@ fn slot_pos_moves_a_text_slot() {
             "9 0 0",
             "tables-symbol-no-text-slot: symbol=ew.iec.mcb-1pn@qet10, slot=9",
         ),
-        (
-            "1 0 0;1 10 10",
-            "tables-slot-moved-twice: slot=1",
-        ),
-        (
-            "1 0",
-            "tables-slot-pos-bad: value=1 0",
-        ),
+        ("1 0 0;1 10 10", "tables-slot-moved-twice: slot=1"),
+        ("1 0", "tables-slot-pos-bad: value=1 0"),
     ] {
         let b = run(&[("representations.csv", &table(cell))]);
         let got: Vec<String> = errors(&b, 2).iter().map(|e| e.say.to_string()).collect();
@@ -754,7 +748,10 @@ fn a_profile_table_without_its_profiles_row_is_ignored() {
     let b = run(&[("colour_profile.csv", colours)]);
     let unresolved = errors(&b, 3);
     assert_eq!(unresolved.len(), 1, "{:#?}", b.report.entries);
-    assert_eq!(unresolved[0].say.to_string(), "tables-profile-row-missing: kind=colour");
+    assert_eq!(
+        unresolved[0].say.to_string(),
+        "tables-profile-row-missing: kind=colour"
+    );
     let project = b
         .records
         .iter()
@@ -1006,7 +1003,13 @@ fn a_device_link_needs_two_distinct_known_devices() {
          same,-1U3,-1U3,drives\n\
          odd,-1U3,-1F1,pushes\n",
     )]);
-    expect_error(&b, 3, "device_links.csv", "unknown", "what=device, value=-9Z9, column=to");
+    expect_error(
+        &b,
+        3,
+        "device_links.csv",
+        "unknown",
+        "what=device, value=-9Z9, column=to",
+    );
     expect_error(&b, 2, "device_links.csv", "same", "tables-ends-same-device");
     expect_error(&b, 2, "device_links.csv", "odd", "kind");
     let links: Vec<_> = b

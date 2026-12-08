@@ -1565,7 +1565,12 @@ fn with_a_part_without_size() -> (Session, Uuid) {
 fn an_unknown_footprint_is_a_word_of_the_program_in_both_languages() {
     let (mut s, copy) = with_a_part_without_size();
     let f1 = placement_of(&s, "-102F1");
-    let device = s.query().table::<Placement>().get(Id::from_uuid(f1)).unwrap().device;
+    let device = s
+        .query()
+        .table::<Placement>()
+        .get(Id::from_uuid(f1))
+        .unwrap()
+        .device;
     let mut uses = serde_json::to_value(&s.query().devices().get(device).unwrap().parts).unwrap();
     uses.as_array_mut()
         .unwrap()
@@ -1577,7 +1582,11 @@ fn an_unknown_footprint_is_a_word_of_the_program_in_both_languages() {
             params: json!({"kind": "device", "targets": [device.as_uuid().to_string()], "path": "parts", "value": uses}),
         },
     );
-    assert_ne!(text_of(&s, f1, "placement/derived.footprint"), "unknown", "the sample's part has a size");
+    assert_ne!(
+        text_of(&s, f1, "placement/derived.footprint"),
+        "unknown",
+        "the sample's part has a size"
+    );
     let choose = edit(&s, "placement", f1, "realised_part", "NOSIZE-1").expect("the part is chosen");
     run(&mut s, &choose);
     assert_eq!(text_of(&s, f1, "placement/derived.footprint"), "unknown");
@@ -1592,5 +1601,8 @@ fn an_unknown_footprint_is_a_word_of_the_program_in_both_languages() {
         panic!("one phrase: {:?}", row.words)
     };
     let said = |tag: &str| words.home().expect("a keyed text").text_or_english(words, tag);
-    assert_eq!((said("en-GB"), said("nl-NL")), ("unknown".to_owned(), "onbekend".to_owned()));
+    assert_eq!(
+        (said("en-GB"), said("nl-NL")),
+        ("unknown".to_owned(), "onbekend".to_owned())
+    );
 }

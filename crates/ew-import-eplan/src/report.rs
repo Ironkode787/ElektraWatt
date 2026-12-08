@@ -28,8 +28,8 @@ use ew_interop_api::ew_schema::{
     Project, Record, Side, Strip, TagSpec, Terminal, WireOverrides, starter,
 };
 use ew_interop_api::{
-    Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo, SourceLocation,
-    SourceRef,
+    Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo,
+    SourceLocation, SourceRef,
 };
 use ew_mltext::{Ident, MlText};
 use serde::{Deserialize, Serialize};
@@ -375,7 +375,9 @@ pub fn read_report(
                         Code::MALFORMED_ITEM,
                         Severity::Error,
                         line,
-                        EplanSay::NotDesignation { value: designation.into() },
+                        EplanSay::NotDesignation {
+                            value: designation.into(),
+                        },
                     );
                     dropped += 1;
                     continue;

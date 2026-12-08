@@ -225,7 +225,12 @@ pub(crate) fn emit_bus_ports(
             Record::Function(f) if f.id == function => Some(f),
             _ => None,
         }) else {
-            cx.unresolved(row, TablesSay::FunctionDropped { value: row.key().into() });
+            cx.unresolved(
+                row,
+                TablesSay::FunctionDropped {
+                    value: row.key().into(),
+                },
+            );
             continue;
         };
         seen.insert(row.key().to_owned(), ());

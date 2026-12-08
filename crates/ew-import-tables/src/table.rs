@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use ew_interop_api::{Code, ImportMode, QuickFixProposal, ReportEntry, Say, Severity, SourceLocation, TablesSay};
+use ew_interop_api::{
+    Code, ImportMode, QuickFixProposal, ReportEntry, Say, Severity, SourceLocation, TablesSay,
+};
 use ew_mltext::{Ident, MlText, is_nfc, to_nfc};
 use ew_schema::{
     ColourCode, ColourSpec, Csa, Date, IecColour, KeyedList, Quantity, TechVal, TechValue, Unit,
@@ -585,25 +587,25 @@ fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
         value: item.into(),
     })?;
     let key = parse_ident(col, key)?;
-    let value = match value.split_once(' ') {
-        Some((number, unit)) => {
-            let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned())).map_err(|e| {
-                TablesSay::CellTechUnit {
-                    column: col.into(),
-                    symbol: unit.into(),
-                    reason: e.to_string().into(),
+    let value =
+        match value.split_once(' ') {
+            Some((number, unit)) => {
+                let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned()))
+                    .map_err(|e| TablesSay::CellTechUnit {
+                        column: col.into(),
+                        symbol: unit.into(),
+                        reason: e.to_string().into(),
+                    })?;
+                if matches!(parsed, Unit::Unknown(_)) {
+                    return Err(TablesSay::CellTechUnitUnknown {
+                        column: col.into(),
+                        symbol: unit.into(),
+                    });
                 }
-            })?;
-            if matches!(parsed, Unit::Unknown(_)) {
-                return Err(TablesSay::CellTechUnitUnknown {
-                    column: col.into(),
-                    symbol: unit.into(),
-                });
+                TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))
             }
-            TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))
-        }
-        None => TechVal::Ident(parse_ident(col, value)?),
-    };
+            None => TechVal::Ident(parse_ident(col, value)?),
+        };
     Ok(TechValue {
         key,
         value,
@@ -624,10 +626,12 @@ pub(crate) fn parse_dec3(col: &str, s: &str) -> Result<Dec3, TablesSay> {
 /// is 1000 nm).
 pub(crate) fn parse_mm(col: &str, s: &str) -> Result<Nm, TablesSay> {
     let d = parse_dec3(col, s)?;
-    d.0.checked_mul(1_000).map(Nm).ok_or_else(|| TablesSay::CellOutOfRange {
-        column: col.into(),
-        value: s.into(),
-    })
+    d.0.checked_mul(1_000)
+        .map(Nm)
+        .ok_or_else(|| TablesSay::CellOutOfRange {
+            column: col.into(),
+            value: s.into(),
+        })
 }
 
 /// The foreign colour notations of doc 14 §4.12 and the IEC 60757 codes they stand for (`BR` for `BN`, D-17).
@@ -775,7 +779,10 @@ impl Findings {
             if let (Some(fix), Ok(value)) = (&fix, serde_json::to_value(&colour.mapped)) {
                 let codes: Vec<&str> = colour.aliases.iter().map(|(_, c)| c.as_str()).collect();
                 entry = entry.with_fix(QuickFixProposal {
-                    label: TablesSay::FixUseColours { codes: codes.join(", ").into() }.into(),
+                    label: TablesSay::FixUseColours {
+                        codes: codes.join(", ").into(),
+                    }
+                    .into(),
                     command: "fields.set".to_owned(),
                     params: serde_json::json!({
                         "kind": fix.kind,

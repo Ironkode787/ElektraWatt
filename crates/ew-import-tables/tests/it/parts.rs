@@ -172,10 +172,7 @@ fn a_missing_column_is_refused_naming_it() {
         panic!("{e}")
     };
     assert_eq!((file.as_str(), *line), ("parts.csv", Some(1)));
-    assert_eq!(
-        say.to_string(),
-        "tables-columns-missing: columns=manufacturer"
-    );
+    assert_eq!(say.to_string(), "tables-columns-missing: columns=manufacturer");
 }
 
 #[test]
@@ -200,7 +197,10 @@ fn a_bad_row_refuses_the_whole_import_with_its_pointer() {
     let ImportError::Said { file, row, line, say } = &e else {
         panic!("{e}")
     };
-    assert_eq!((file.as_str(), row.as_deref(), *line), ("parts.csv", Some("B"), Some(3)));
+    assert_eq!(
+        (file.as_str(), row.as_deref(), *line),
+        ("parts.csv", Some("B"), Some(3))
+    );
     assert_eq!(say.kind, "tables-cell-not-one-of");
     assert_eq!(say.arg("value"), Some(&"gizmo".into()));
 }
@@ -213,7 +213,10 @@ fn a_key_that_is_not_an_identifier_is_refused_with_its_pointer() {
     let ImportError::Said { file, row, line, say } = &e else {
         panic!("{e}")
     };
-    assert_eq!((file.as_str(), row.as_deref(), *line), ("parts.csv", Some("B\tC"), Some(3)));
+    assert_eq!(
+        (file.as_str(), row.as_deref(), *line),
+        ("parts.csv", Some("B\tC"), Some(3))
+    );
     assert_eq!(say.kind, "tables-cell-not-ident");
     assert_eq!(say.arg("column"), Some(&"key".into()));
 }
@@ -230,6 +233,9 @@ fn a_child_row_of_an_unknown_part_is_refused() {
     let ImportError::Said { file, row, line, say } = &e else {
         panic!("{e}")
     };
-    assert_eq!((file.as_str(), row.as_deref(), *line), ("part_cps.csv", Some("X:0"), Some(2)));
+    assert_eq!(
+        (file.as_str(), row.as_deref(), *line),
+        ("part_cps.csv", Some("X:0"), Some(2))
+    );
     assert_eq!(say.to_string(), "tables-unknown: what=part, value=X");
 }

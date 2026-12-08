@@ -561,7 +561,12 @@ impl SymbolEditor {
             }
         }
         let mut import_notes: Vec<String> = self.draft.import_notes.iter().map(|n| label(n)).collect();
-        import_notes.extend(self.draft.import_details.iter().map(|d| d.words(strings::rule_language())));
+        import_notes.extend(
+            self.draft
+                .import_details
+                .iter()
+                .map(|d| d.words(strings::rule_language())),
+        );
         Outline {
             title: name_words(&s.name),
             what: strings::format(

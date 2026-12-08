@@ -171,9 +171,7 @@ fn a_junction_missing_a_connection_is_dropped_with_its_connections() {
     let dropped: Vec<_> = batch
         .report
         .with_code(Code::imp(3))
-        .filter(|e| {
-            e.say.to_string() == "tables-junction-dropped: value=J1"
-        })
+        .filter(|e| e.say.to_string() == "tables-junction-dropped: value=J1")
         .collect();
     assert_eq!(dropped.len(), 3);
     assert!(dropped.iter().all(|e| e.severity == Severity::Error));
@@ -217,10 +215,15 @@ fn a_junction_on_an_unknown_page_is_reported_and_connections_to_it_fail() {
     assert!(connection(&batch, "W1").is_none());
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("tables-unknown: what=junction, value=J1")),
+        msgs.iter()
+            .any(|m| m.contains("tables-unknown: what=junction, value=J1")),
         "{msgs:?}"
     );
-    assert!(msgs.iter().any(|m| m.contains("tables-unknown: what=page, value=999")), "{msgs:?}");
+    assert!(
+        msgs.iter()
+            .any(|m| m.contains("tables-unknown: what=page, value=999")),
+        "{msgs:?}"
+    );
 }
 
 #[test]
@@ -257,11 +260,19 @@ fn unknown_device_unknown_cp_and_ambiguous_cp_are_unresolved() {
     assert!(connection(&batch, "W4").is_some());
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("tables-unknown: what=device, value=-9F1")),
+        msgs.iter()
+            .any(|m| m.contains("tables-unknown: what=device, value=-9F1")),
         "{msgs:?}"
     );
-    assert!(msgs.iter().any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9")), "{msgs:?}");
-    assert!(msgs.iter().any(|m| m.contains("tables-endpoint-ambiguous")), "{msgs:?}");
+    assert!(
+        msgs.iter()
+            .any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9")),
+        "{msgs:?}"
+    );
+    assert!(
+        msgs.iter().any(|m| m.contains("tables-endpoint-ambiguous")),
+        "{msgs:?}"
+    );
 }
 
 #[test]
@@ -295,8 +306,7 @@ fn an_unsupported_kind_and_an_unknown_page_are_refused() {
     assert!(connection(&batch, "W2").is_none());
     let msgs = messages(&batch, 2);
     assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-kind-unsupported")),
+        msgs.iter().any(|m| m.contains("tables-kind-unsupported")),
         "{msgs:?}"
     );
     assert!(
@@ -348,11 +358,13 @@ fn a_bus_cable_that_does_not_resolve_is_unresolved() {
     assert_eq!(count(&batch, 3, Severity::Error), 2);
     let msgs = messages(&batch, 3);
     assert!(
-        msgs.iter().any(|m| m.contains("tables-not-cable-device-in: value=-9W1, column=cable")),
+        msgs.iter()
+            .any(|m| m.contains("tables-not-cable-device-in: value=-9W1, column=cable")),
         "{msgs:?}"
     );
     assert!(
-        msgs.iter().any(|m| m.contains("tables-not-cable-device-in: value=-1F1, column=cable")),
+        msgs.iter()
+            .any(|m| m.contains("tables-not-cable-device-in: value=-1F1, column=cable")),
         "{msgs:?}"
     );
 }
@@ -599,10 +611,7 @@ fn a_route_runs_from_cp_to_cp_through_its_corners() {
 #[test]
 fn a_bad_route_drops_the_row() {
     let cases = [
-        (
-            "W1,101,-1F1:2,-2F1:1,B2 -5 40",
-            "tables-route-corner-off-grid",
-        ),
+        ("W1,101,-1F1:2,-2F1:1,B2 -5 40", "tables-route-corner-off-grid"),
         ("W1,,-1F1:2,-2F1:1,B2 -10 40", "tables-route-needs-page"),
         (
             "W1,101,-1F1:2,-3F1:1,B2 -10 40",

@@ -314,10 +314,7 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                 }
             };
             let Some(def) = e.def() else {
-                mx.drop_element(
-                    e,
-                    "terminal-builtin-fndef",
-                );
+                mx.drop_element(e, "terminal-builtin-fndef");
                 continue;
             };
             // Its number text prints the terminal's number from now on, as the terminal's tag.

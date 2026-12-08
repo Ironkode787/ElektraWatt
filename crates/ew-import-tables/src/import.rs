@@ -148,7 +148,9 @@ impl TablesImporter {
                             limit,
                         });
                     }
-                    Ok((say, line)) => findings.at(Code::MALFORMED_ITEM, Severity::Error, name, None, line, say),
+                    Ok((say, line)) => {
+                        findings.at(Code::MALFORMED_ITEM, Severity::Error, name, None, line, say)
+                    }
                 },
             }
         }
@@ -283,7 +285,9 @@ impl TablesImporter {
         // A row dropped is an error that names the row's key; the findings about a whole table name none.
         report.stats.dropped = entries
             .iter()
-            .filter(|e| e.severity == Severity::Error && e.location.as_ref().is_some_and(|l| l.item.is_some()))
+            .filter(|e| {
+                e.severity == Severity::Error && e.location.as_ref().is_some_and(|l| l.item.is_some())
+            })
             .count() as u32;
         report.entries = entries;
         Ok(ImportBatch {
@@ -313,7 +317,9 @@ pub(crate) fn table_refusal(e: &CsvError) -> Result<(TablesSay, Option<u32>), (&
             },
             None,
         )),
-        CsvError::DuplicateColumn { ref name } => Ok((TablesSay::CsvDuplicateColumn { name: name.into() }, None)),
+        CsvError::DuplicateColumn { ref name } => {
+            Ok((TablesSay::CsvDuplicateColumn { name: name.into() }, None))
+        }
         CsvError::NotUtf8 { line } => said(TablesSay::CsvNotUtf8 { line: line.into() }, line),
         CsvError::EmptyLine { line } => said(TablesSay::CsvEmptyLine { line: line.into() }, line),
         CsvError::StrayQuote { line, column } => said(

@@ -257,7 +257,12 @@ impl<'l> Cx<'l> {
                 Fate::Cycle => self.malformed(*row, TablesSay::ParentCycle { rows: what.into() }),
                 Fate::Orphaned(p) => {
                     let parent = rows.get(*p).map_or("", |r| r.key());
-                    self.unresolved(*row, TablesSay::ParentDropped { parent: parent.into() });
+                    self.unresolved(
+                        *row,
+                        TablesSay::ParentDropped {
+                            parent: parent.into(),
+                        },
+                    );
                 }
             }
         }

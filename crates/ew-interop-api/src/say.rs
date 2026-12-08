@@ -65,7 +65,10 @@ impl Say {
     pub fn stored(&self) -> (String, BTreeMap<String, Arg>) {
         (
             self.kind.to_owned(),
-            self.args.iter().map(|(n, a)| ((*n).to_owned(), a.clone())).collect(),
+            self.args
+                .iter()
+                .map(|(n, a)| ((*n).to_owned(), a.clone()))
+                .collect(),
         )
     }
 
@@ -77,7 +80,12 @@ impl Say {
             kind,
             args: names
                 .iter()
-                .map(|n| (*n, args.get(*n).cloned().unwrap_or_else(|| Arg::Text(String::new()))))
+                .map(|n| {
+                    (
+                        *n,
+                        args.get(*n).cloned().unwrap_or_else(|| Arg::Text(String::new())),
+                    )
+                })
                 .collect(),
         })
     }

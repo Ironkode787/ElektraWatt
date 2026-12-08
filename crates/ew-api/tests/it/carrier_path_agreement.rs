@@ -51,7 +51,10 @@ fn the_importers_carrier_check_is_the_rules() {
             if let (Some(copy), Some(rule)) = (copy, rule) {
                 let (kind_name, number) = said_for(&rule);
                 assert_eq!(
-                    (copy.kind, copy.args.iter().map(|(_, a)| a.clone()).collect::<Vec<_>>()),
+                    (
+                        copy.kind,
+                        copy.args.iter().map(|(_, a)| a.clone()).collect::<Vec<_>>()
+                    ),
                     (kind_name, vec![Arg::Number(number)]),
                     "{kind:?} {points:?}: {copy:?} against {rule:?}"
                 );

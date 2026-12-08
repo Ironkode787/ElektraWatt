@@ -165,7 +165,12 @@ fn by_part<'t>(
         match row.get("part") {
             Some(p) if parts.contains_key(p) => out.entry(p.to_owned()).or_default().push(row),
             Some(p) => cx.unresolved(row, TablesSay::unknown("part", p)),
-            None => cx.malformed(row, TablesSay::CellEmpty { column: "part".into() }),
+            None => cx.malformed(
+                row,
+                TablesSay::CellEmpty {
+                    column: "part".into(),
+                },
+            ),
         }
     }
     out

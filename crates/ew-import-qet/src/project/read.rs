@@ -202,7 +202,9 @@ impl Reader<'_> {
                             Code::DROPPED_BY_DESIGN,
                             Severity::Info,
                             loc,
-                            QetSay::ElementUnsupported { name: clip(other).into() },
+                            QetSay::ElementUnsupported {
+                                name: clip(other).into(),
+                            },
                         );
                     }
                 }
@@ -332,7 +334,9 @@ impl Reader<'_> {
                         Code::MALFORMED_ITEM,
                         Severity::Warning,
                         loc,
-                        QetSay::OrientationInvalid { value: clip(v).into() },
+                        QetSay::OrientationInvalid {
+                            value: clip(v).into(),
+                        },
                     );
                     0
                 }

@@ -122,18 +122,10 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
         (3, "A9P52620", "new"),
         (4, "3209510", "new"),
         (6, "3209510", "duplicate of 4"),
-        (
-            7,
-            "3209510",
-            "rejected: catalog-reject-repeats",
-        ),
+        (7, "3209510", "rejected: catalog-reject-repeats"),
         (8, "GP-100", "rejected: catalog-reject-kind-unknown"),
         (9, "", "rejected: catalog-reject-no-part-number"),
-        (
-            10,
-            "2904602",
-            "rejected: catalog-reject-tech-unit",
-        ),
+        (10, "2904602", "rejected: catalog-reject-tech-unit"),
         (11, "EW-1x1,5", "new"),
     ];
     let got: Vec<(u32, &str, &str)> = rows
@@ -147,11 +139,7 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     // "A / B" is two parts, each flagged, and the report says so; never one number.
     let split: Vec<_> = i.rows.iter().filter(|r| r.candidate).collect();
     assert_eq!(split.len(), 2);
-    let flagged: Vec<_> = i
-        .report
-        .with_code(Code::imp(5))
-        .map(|e| e.say.clone())
-        .collect();
+    let flagged: Vec<_> = i.report.with_code(Code::imp(5)).map(|e| e.say.clone()).collect();
     let want = Say::from(CatalogSay::PartNumberSplit {
         number: "A9P52616 / A9P52620".into(),
         count: 2usize.into(),
@@ -198,8 +186,10 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     assert_eq!(new.library_id.as_uuid(), TARGET);
     assert_eq!(by_pn["EW-1x1,5"].item.manufacturer.item, new.item_id);
     assert!(
-        i.report.with_code(Code::imp(5)).any(|e| e.say.kind == "catalog-maker-new"
-            && e.say.arg("name") == Some(&Arg::Text("Example Wire Co".into()))),
+        i.report
+            .with_code(Code::imp(5))
+            .any(|e| e.say.kind == "catalog-maker-new"
+                && e.say.arg("name") == Some(&Arg::Text("Example Wire Co".into()))),
         "the new manufacturer is reported"
     );
 
@@ -925,14 +915,12 @@ fn a_map_that_does_not_fit_the_table() {
     .unwrap();
     let i = parse_parts(&input, &m, &master(), &target()).unwrap();
     assert_eq!(i.counts().new, 1);
-    assert!(
-        i.report.entries.iter().any(|e| e.severity == Severity::Warning
-            && e.say
-                == Say::from(CatalogSay::MapColumnMissing {
-                    header: "EAN".into(),
-                    member: "gtin".into(),
-                }))
-    );
+    assert!(i.report.entries.iter().any(|e| e.severity == Severity::Warning
+        && e.say
+            == Say::from(CatalogSay::MapColumnMissing {
+                header: "EAN".into(),
+                member: "gtin".into(),
+            })));
 }
 
 /// The same bytes give the same result.

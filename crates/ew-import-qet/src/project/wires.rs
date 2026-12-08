@@ -593,7 +593,14 @@ fn wire_route(
     b: Option<(Pt2, Option<Dir4>)>,
     segments: &[Segment],
 ) -> (Vec<Pt2>, Option<QetSay>) {
-    let unrouted = |why: &str| (Vec::new(), Some(QetSay::WireUnrouted { route_reason: why.into() }));
+    let unrouted = |why: &str| {
+        (
+            Vec::new(),
+            Some(QetSay::WireUnrouted {
+                route_reason: why.into(),
+            }),
+        )
+    };
     let (Some((pa, da)), Some((pb, db))) = (a, b) else {
         return unrouted("no-position");
     };
@@ -620,7 +627,12 @@ fn wire_route(
     };
     match (route_problem(&route, pa, pb), set_aside) {
         (None, None) => (route, None),
-        (None, Some(why)) => (route, Some(QetSay::WireStoredPathNotKept { route_reason: why.into() })),
+        (None, Some(why)) => (
+            route,
+            Some(QetSay::WireStoredPathNotKept {
+                route_reason: why.into(),
+            }),
+        ),
         (Some(why), _) => unrouted(set_aside.unwrap_or(why)),
     }
 }
@@ -884,7 +896,9 @@ fn map_conductors_counted(
                         Code::imp(120),
                         Severity::Warning,
                         loc,
-                        QetSay::ConductorEndRepeated { which: (i + 1).into() },
+                        QetSay::ConductorEndRepeated {
+                            which: (i + 1).into(),
+                        },
                     );
                 }
             }
@@ -991,12 +1005,7 @@ fn map_conductors_counted(
             extra: BTreeMap::new(),
         });
         let loc = findings.loc(Some(&placed.folio), Some(key.clone()), None);
-        findings.push(
-            Code::imp(118),
-            Severity::Info,
-            loc,
-            QetSay::JunctionStar,
-        );
+        findings.push(Code::imp(118), Severity::Info, loc, QetSay::JunctionStar);
     }
     (out, comparisons)
 }
@@ -1260,7 +1269,10 @@ mod tests {
             (e.code, e.severity),
             (Code::UNRESOLVED_REFERENCE, Severity::Error)
         );
-        assert_eq!(e.say.to_string(), "qet-conductor-dropped: which=2, end_reason=element-not-found");
+        assert_eq!(
+            e.say.to_string(),
+            "qet-conductor-dropped: which=2, end_reason=element-not-found"
+        );
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.folio.as_deref(), Some("F1"));
         assert_eq!(loc.item.as_deref(), Some("conductor 0"));
@@ -1296,10 +1308,7 @@ mod tests {
         let (out, f) = run(&project(vec![d]), &reg);
         assert_eq!(out.lost, 1);
         assert!(out.connections.is_empty());
-        assert_eq!(
-            f.entries()[0].say.to_string(),
-            "qet-conductor-same-cp"
-        );
+        assert_eq!(f.entries()[0].say.to_string(), "qet-conductor-same-cp");
     }
 
     #[test]
@@ -1398,10 +1407,7 @@ mod tests {
     #[test]
     fn route_problems_are_named() {
         let (a, b) = (at(0, 0), at(100, 50));
-        assert_eq!(
-            route_problem(&[a, b], a, b),
-            Some("slanted")
-        );
+        assert_eq!(route_problem(&[a, b], a, b), Some("slanted"));
         // A corner on the half grid (5 px) is one `connection.route` takes; one between its lines is not.
         assert_eq!(route_problem(&[a, at(55, 0), at(55, 50), b], a, b), None);
         let off = [a, at(53, 0), at(53, 50), b];
@@ -1415,10 +1421,7 @@ mod tests {
             at(-50, 0),
             at(50, 0),
         ];
-        assert_eq!(
-            route_problem(&around, at(0, 0), at(50, 0)),
-            Some("overlap")
-        );
+        assert_eq!(route_problem(&around, at(0, 0), at(50, 0)), Some("overlap"));
         assert_eq!(route_problem(&[a, at(100, 0), b], a, b), None);
     }
 
@@ -1610,10 +1613,7 @@ mod tests {
         );
         let e = f.entries().last().unwrap();
         assert_eq!((e.code, e.severity), (Code::imp(118), Severity::Info));
-        assert_eq!(
-            e.say.to_string(),
-            "qet-junction-star"
-        );
+        assert_eq!(e.say.to_string(), "qet-junction-star");
         assert_eq!(
             e.location.as_ref().unwrap().item.as_deref(),
             Some(format!("qet:junction:{j}").as_str())
@@ -1857,10 +1857,7 @@ mod tests {
             ]
         );
         let e = &f.entries()[0];
-        assert_eq!(
-            e.say.to_string(),
-            "qet-conductor-end-repeated: which=1"
-        );
+        assert_eq!(e.say.to_string(), "qet-conductor-end-repeated: which=1");
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.folio.as_deref(), Some("F1"));
         assert_eq!(loc.item.as_deref(), Some("conductor 0"));

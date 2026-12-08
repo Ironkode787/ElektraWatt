@@ -169,7 +169,9 @@ impl RowRefusal {
                 error: error.into(),
             },
             RowRefusal::Value(say) => say.clone(),
-            RowRefusal::Host(reason) => CatalogSay::RejectHost { reason: reason.into() },
+            RowRefusal::Host(reason) => CatalogSay::RejectHost {
+                reason: reason.into(),
+            },
             RowRefusal::Ambiguous { maker, keys } => CatalogSay::RejectMakerAmbiguous {
                 maker: maker.into(),
                 keys: keys.join(", ").into(),
@@ -773,8 +775,10 @@ fn body(
     let col = |m: &Member| headers.get(m).cloned().unwrap_or_else(|| m.name());
     let get = |f: &str| v.get(&Member::field(f));
     let mut out = Map::new();
-    if let Some(k) = kind(&col(&Member::field("kind")), get("kind").map_or("", String::as_str))?
-        && k != "device"
+    if let Some(k) = kind(
+        &col(&Member::field("kind")),
+        get("kind").map_or("", String::as_str),
+    )? && k != "device"
     {
         out.insert("kind".into(), json!(k));
     }
@@ -819,8 +823,10 @@ fn body(
     if !free.is_empty() {
         out.insert("free_props".into(), Value::Array(free));
     }
-    if let Some(u) = unit(&col(&Member::field("unit")), get("unit").map_or("", String::as_str))?
-        && u != "piece"
+    if let Some(u) = unit(
+        &col(&Member::field("unit")),
+        get("unit").map_or("", String::as_str),
+    )? && u != "piece"
     {
         out.insert("unit".into(), json!(u));
     }
@@ -1303,7 +1309,10 @@ mod tests {
             json!({"value": "2.5", "unit": "mm2"})
         );
         assert_eq!(tech_value("", "curve", "C").unwrap()["value"], json!("C"));
-        assert!(matches!(tech_value("", "i_n", "40 Amp"), Err(CatalogSay::RejectTechUnit { .. })));
+        assert!(matches!(
+            tech_value("", "i_n", "40 Amp"),
+            Err(CatalogSay::RejectTechUnit { .. })
+        ));
         // Every unit of the format, by its spelling or its symbol (`mm`, `piece` and `set` were refused).
         assert_eq!(
             tech_value("", "d_outer", "8.5 mm").unwrap()["value"],

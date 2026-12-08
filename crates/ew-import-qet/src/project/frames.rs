@@ -28,7 +28,7 @@
 //!   applies.
 //! - Forms are content-addressed: equal forms are one copy.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_interop_api::{Code, QetSay, Say, Severity};
@@ -194,7 +194,7 @@ pub fn build(
 ) -> Frames {
     let mut out = Frames::default();
     let mut seen: BTreeSet<Id<FormDef>> = BTreeSet::new();
-    let mut reported: HashSet<Say> = HashSet::new();
+    let mut reported: BTreeSet<Say> = BTreeSet::new();
     let mut report_once = |findings: &mut Findings, say: QetSay| {
         if reported.insert(Say::from(say.clone())) {
             findings.file_level(Code::DROPPED_BY_DESIGN, Severity::Info, say);
@@ -664,11 +664,7 @@ fn logo_image(
     (x0, y0, x1, y1): (i64, i64, i64, i64),
     assets: &mut ItemsOut,
 ) -> Result<Primitive, &'static str> {
-    let (_, storage, data) = t
-        .logos
-        .iter()
-        .find(|(n, _, _)| n == name)
-        .ok_or("no-logo")?;
+    let (_, storage, data) = t.logos.iter().find(|(n, _, _)| n == name).ok_or("no-logo")?;
     let bytes = match storage.as_str() {
         "base64" => ew_schema::base64_decode(data).map_err(|_| "refused")?,
         "xml" => data.as_bytes().to_vec(),
@@ -693,8 +689,8 @@ fn logo_image(
         i64::try_from(dh).map_err(|_| "geometry")?,
     );
     let (ox, oy) = (cx0 + (cx1 - cx0 - dw) / 2, cy0 + (cy1 - cy0 - dh) / 2);
-    let rect = Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh)))
-        .map_err(|_| "geometry")?;
+    let rect =
+        Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh))).map_err(|_| "geometry")?;
     Ok(Primitive::Image(ImagePrim {
         rect,
         asset,

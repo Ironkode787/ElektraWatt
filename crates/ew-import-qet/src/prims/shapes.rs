@@ -70,7 +70,12 @@ fn style(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, extra: &mut Extra) -> StyleS
     }
     let over_cap = s.unsupported.len() - kept;
     if over_cap > 0 {
-        ctx.unsupported(node, QetSay::StylePairsDropped { count: over_cap.into() });
+        ctx.unsupported(
+            node,
+            QetSay::StylePairsDropped {
+                count: over_cap.into(),
+            },
+        );
     }
     if s.dropped_pairs > 0 {
         ctx.unsupported(
@@ -382,12 +387,18 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
             break;
         };
         let x = ctx.rel_x(value(format!("x{k}"), x)?)?;
-        let y = y.ok_or_else(|| ItemError(QetSay::ItemAttributeMissing { name: format!("y{k}").into() }))?;
+        let y = y.ok_or_else(|| {
+            ItemError(QetSay::ItemAttributeMissing {
+                name: format!("y{k}").into(),
+            })
+        })?;
         let y = ctx.rel_y(value(format!("y{k}"), y)?)?;
         points.push(Pt2::new(x, y));
     }
     if points.len() < 2 {
-        return Err(ItemError(QetSay::ItemPolygonPoints { count: points.len().into() }));
+        return Err(ItemError(QetSay::ItemPolygonPoints {
+            count: points.len().into(),
+        }));
     }
     let closed = node.attribute("closed") != Some("false");
     let mut extra = Extra::new();
@@ -469,7 +480,10 @@ mod tests {
     #[test]
     fn missing_attribute_is_item_error() {
         let (r, out, _) = run(r#"<line x1="0" y1="0" x2="1"/>"#, line);
-        assert_eq!(r.unwrap_err().0, QetSay::ItemAttributeMissing { name: "y2".into() });
+        assert_eq!(
+            r.unwrap_err().0,
+            QetSay::ItemAttributeMissing { name: "y2".into() }
+        );
         assert!(out.graphics.is_empty());
         let (r, ..) = run(r#"<line x1="abc" y1="0" x2="1" y2="1"/>"#, line);
         assert!(r.is_err());
@@ -652,7 +666,9 @@ mod tests {
         assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
         assert_eq!(
             entries[0].say,
-            Say::from(QetSay::LineEndUnsupported { value: "square".into() })
+            Say::from(QetSay::LineEndUnsupported {
+                value: "square".into()
+            })
         );
     }
 
@@ -782,7 +798,10 @@ mod tests {
         assert!(r.is_err());
         assert!(out.graphics.is_empty());
         let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="1"/>"#, polygon);
-        assert_eq!(r.unwrap_err().0, QetSay::ItemAttributeMissing { name: "y2".into() });
+        assert_eq!(
+            r.unwrap_err().0,
+            QetSay::ItemAttributeMissing { name: "y2".into() }
+        );
         let (r, out, _) = run(r#"<polygon x1="0" y1="0" x2="1" y2="1" x4="5" y4="5"/>"#, polygon);
         r.unwrap();
         let Primitive::Polygon(g) = only_prim(&out) else {
@@ -852,7 +871,12 @@ mod tests {
         assert_eq!(entries.len(), MAX_UNSUPPORTED_STYLE_PAIRS_KEPT + 1);
         let last = entries.last().unwrap();
         assert_eq!(last.code, Code::DROPPED_BY_DESIGN);
-        assert_eq!(last.say, Say::from(QetSay::StylePairsDropped { count: 12usize.into() }));
+        assert_eq!(
+            last.say,
+            Say::from(QetSay::StylePairsDropped {
+                count: 12usize.into()
+            })
+        );
     }
 
     #[test]

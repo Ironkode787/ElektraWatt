@@ -82,8 +82,14 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
         .unwrap();
     // The draft keeps what the finding says, not a sentence: the reader's language words it.
     assert!(finding.message.is_empty());
-    assert_eq!(finding.words("en-GB"), "line end square not supported, drawn without marker");
-    assert_eq!(finding.words("nl-NL"), "lijneinde square wordt niet ondersteund, getekend zonder markering");
+    assert_eq!(
+        finding.words("en-GB"),
+        "line end square not supported, drawn without marker"
+    );
+    assert_eq!(
+        finding.words("nl-NL"),
+        "lijneinde square wordt niet ondersteund, getekend zonder markering"
+    );
     assert!(finding.line.is_some());
     let reopened = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()).unwrap();
     assert_eq!(reopened.import_details, draft.import_details);
@@ -103,7 +109,10 @@ fn an_older_drafts_sentence_is_shown_as_saved() {
     let detail = &older.import_details[0];
     assert!(detail.kind.is_none() && detail.args.is_empty());
     for lang in ["en-GB", "nl-NL"] {
-        assert_eq!(detail.words(lang), "line end square not supported, drawn without marker");
+        assert_eq!(
+            detail.words(lang),
+            "line end square not supported, drawn without marker"
+        );
     }
     let saved = serde_json::to_value(&older).unwrap();
     assert_eq!(saved["import_details"], json["import_details"]);
@@ -478,12 +487,16 @@ fn twelve_slots() -> serde_json::Value {
         json!({"cp_designation": 1}),
         json!({"cp_designation": 2}),
     ];
-    d["symbol"]["text_slots"] = json!(kinds
-        .iter()
-        .enumerate()
-        .map(|(i, kind)| json!({"kind": kind, "pos": [0, -4_000_000 - 3_000_000 * i as i64],
-            "align": "top_left", "visible": true}))
-        .collect::<Vec<_>>());
+    d["symbol"]["text_slots"] = json!(
+        kinds
+            .iter()
+            .enumerate()
+            .map(
+                |(i, kind)| json!({"kind": kind, "pos": [0, -4_000_000 - 3_000_000 * i as i64],
+            "align": "top_left", "visible": true})
+            )
+            .collect::<Vec<_>>()
+    );
     d["symbol"]["arrangements"] = json!([
         {"name": "full", "slots": [0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9]},
         {"name": "some", "slots": [10, 2]},
@@ -504,7 +517,10 @@ fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
         json!([0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9]),
         "the stored order is the JSON text's"
     );
-    assert_eq!(SymbolDraft::parse(&serde_json::to_vec(&saved).unwrap()).unwrap(), d);
+    assert_eq!(
+        SymbolDraft::parse(&serde_json::to_vec(&saved).unwrap()).unwrap(),
+        d
+    );
     // A representation that names an arrangement shows the slots it lists, by index and not by their place in the set.
     let shown = |arrangement: &str| -> Vec<u16> {
         let rep = ew_schema::Representation {

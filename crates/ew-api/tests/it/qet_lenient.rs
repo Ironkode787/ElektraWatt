@@ -329,7 +329,14 @@ fn all_entries(imported: &Imported) -> String {
         .report
         .entries
         .iter()
-        .map(|e| format!("{} {:?}: {}", e.code, e.severity, ew_api::import::said_by_default(&e.say)))
+        .map(|e| {
+            format!(
+                "{} {:?}: {}",
+                e.code,
+                e.severity,
+                ew_api::import::said_by_default(&e.say)
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }

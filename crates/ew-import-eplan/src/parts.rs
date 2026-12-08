@@ -932,13 +932,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             archive::read_matching(bytes, &|n| n.to_ascii_lowercase().ends_with(".part.xml"))
                 .map_err(|k| refusal(&k))?;
         if zip {
-            notes.push(
-                Code::imp(203),
-                Severity::Info,
-                EplanSay::EdzIsZip,
-                None,
-                None,
-            );
+            notes.push(Code::imp(203), Severity::Info, EplanSay::EdzIsZip, None, None);
         }
         let models = skipped
             .iter()
@@ -1009,7 +1003,9 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                         notes.push(
                             Code::imp(205),
                             Severity::Info,
-                            EplanSay::LengthUnitConverted { file_unit: u.trim().into() },
+                            EplanSay::LengthUnitConverted {
+                                file_unit: u.trim().into(),
+                            },
                             member,
                             None,
                         );

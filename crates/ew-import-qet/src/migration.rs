@@ -394,7 +394,6 @@ fn csv_row(out: &mut String, fields: &[&str]) {
     out.push('\n');
 }
 
-
 #[cfg(test)]
 mod tests {
     use ew_interop_api::{DefectClass, QetSay, SourceInfo, SourceLocation};

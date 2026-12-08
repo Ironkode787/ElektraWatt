@@ -172,15 +172,11 @@ fn item_garbage_becomes_findings() {
         "{malformed:?}"
     );
     assert!(
-        malformed
-            .iter()
-            .any(|e| e.say.kind == "qet-orientation-invalid"),
+        malformed.iter().any(|e| e.say.kind == "qet-orientation-invalid"),
         "{malformed:?}"
     );
     assert!(
-        malformed
-            .iter()
-            .any(|e| e.say.kind == "qet-segment-bad-length"),
+        malformed.iter().any(|e| e.say.kind == "qet-segment-bad-length"),
         "{malformed:?}"
     );
     let dropped = with_code(&batch, Code::DROPPED_BY_DESIGN);
@@ -250,8 +246,5 @@ fn a_thumbnail_element_is_dropped_in_words() {
         .map(|e| e.say.to_string())
         .filter(|m| m == "qet-thumbnail-graphic")
         .collect();
-    assert_eq!(
-        dropped,
-        ["qet-thumbnail-graphic"]
-    );
+    assert_eq!(dropped, ["qet-thumbnail-graphic"]);
 }

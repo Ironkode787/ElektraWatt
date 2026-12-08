@@ -232,12 +232,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
         if !placed.contains(&k) {
             let folio = facts.get(di).map_or("?", |f| f.folio.as_str());
             let loc = findings.loc(Some(folio), None, Some(t.line));
-            findings.push(
-                Code::DROPPED_BY_DESIGN,
-                Severity::Info,
-                loc,
-                QetSay::TableOrphan,
-            );
+            findings.push(Code::DROPPED_BY_DESIGN, Severity::Info, loc, QetSay::TableOrphan);
         }
     }
     out

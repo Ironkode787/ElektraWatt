@@ -730,6 +730,7 @@ field-word-xref-format = Kruisverwijzingsnotatie
 # The members of the import run's property sheet, and its mode and severity choices.
 field-word-as-of = Peildatum
 field-word-entries = Bevindingen
+field-word-args = Argumenten
 field-word-defect = Defectklasse
 field-word-fix = Snelle oplossing
 field-word-command = Opdracht

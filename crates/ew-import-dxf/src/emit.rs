@@ -298,7 +298,9 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                DxfSay::UnitChosen { unit: unit.name().into() },
+                DxfSay::UnitChosen {
+                    unit: unit.name().into(),
+                },
             )
             .at(loc(None)),
         );

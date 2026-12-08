@@ -211,7 +211,12 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
         })
     );
     let fix = found[1].fix.as_ref().expect("a fix");
-    assert_eq!(fix.label, Say::from(TablesSay::FixUseColours { codes: "WH, BN".into() }));
+    assert_eq!(
+        fix.label,
+        Say::from(TablesSay::FixUseColours {
+            codes: "WH, BN".into()
+        })
+    );
     assert_eq!(fix.params["value"], json!(["WH", "BN"]));
     assert!(errors(&b).is_empty());
     // Strict drops both rows.

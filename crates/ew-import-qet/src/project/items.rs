@@ -369,7 +369,8 @@ pub(crate) fn map(
 
 /// A px decimal in nm.
 fn nm(d: Decimal) -> Result<Nm, QetSay> {
-    d.px_to_nm().map_err(|e| QetSay::ShapeOutOfRange { why: e.word().into() })
+    d.px_to_nm()
+        .map_err(|e| QetSay::ShapeOutOfRange { why: e.word().into() })
 }
 
 /// The graphic of a shape and what it could not carry, said.
@@ -548,7 +549,9 @@ impl ItemsOut {
                 limit: ew_schema::MAX_LOGO_BYTES.into(),
             });
         }
-        let refused = |e: &dyn std::fmt::Display| QetSay::ImageRefused { reason: e.to_string().into() };
+        let refused = |e: &dyn std::fmt::Display| QetSay::ImageRefused {
+            reason: e.to_string().into(),
+        };
         let (format, size) = ew_schema::sniff(&bytes).map_err(|e| refused(&e))?;
         ew_schema::pixel_limit(format, size).map_err(|e| refused(&e))?;
         let sha = Sha256(sha2::Sha256::digest(&bytes).into());
@@ -585,7 +588,9 @@ fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
             .checked_add(half)
             .and_then(|c| c.checked_add(reach))
             .map_err(range)?)
-        .map_err(|_| QetSay::ImageOutOfRange { why: "out-of-range".into() })
+        .map_err(|_| QetSay::ImageOutOfRange {
+            why: "out-of-range".into(),
+        })
     };
     let a = Pt2::new(corner(x, w, -1)?, corner(y, h, -1)?);
     let b = Pt2::new(corner(x, w, 1)?, corner(y, h, 1)?);

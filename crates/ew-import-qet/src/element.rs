@@ -321,7 +321,7 @@ pub(crate) fn read_on_stack(
             (r, None)
         }
         Resolution::Generated(g) => {
-            if let Some((code, severity, message)) = g.finding {
+            if let Some((code, severity, message)) = g.finding.map(|f| *f) {
                 ctx.report(root, code, severity, message);
             }
             let cps = parsed

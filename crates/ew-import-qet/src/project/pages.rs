@@ -683,7 +683,11 @@ fn xref_format(project: &QetProject, findings: &mut Findings) -> Option<Value> {
         });
     }
     if let Some(f) = [&ip, &slave].into_iter().find(|f| f.contains("%f")) {
-        findings.file_level(Code::imp(117), Severity::Info, QetSay::XrefFolioIndex { value: f.into() });
+        findings.file_level(
+            Code::imp(117),
+            Severity::Info,
+            QetSay::XrefFolioIndex { value: f.into() },
+        );
     }
     Some(serde_json::json!({
         "name": "QElectroTech",

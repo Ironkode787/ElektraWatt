@@ -254,7 +254,12 @@ pub(super) fn print_catalog_rows(report: &ew_api::catalog::ImportReport, io: &mu
             Some(l) if !l.file.is_empty() => format!("{}: ", l.file),
             _ => String::new(),
         };
-        outln!(io, "{} {severity}: {at}{}", e.code, ew_api::import::said_by_default(&e.say));
+        outln!(
+            io,
+            "{} {severity}: {at}{}",
+            e.code,
+            ew_api::import::said_by_default(&e.say)
+        );
     }
 }
 
@@ -510,7 +515,10 @@ fn run_import_qet_batch(a: &ImportQetArgs, dir: &Path, library: &StarterLibrary,
             report.lost_connections,
         ));
         let report_file = out.join(format!("{stem}.report.md"));
-        if let Err(e) = write_report(&report_file, &report.render(ReportFormat::Markdown, &ew_api::import::said_by_default)) {
+        if let Err(e) = write_report(
+            &report_file,
+            &report.render(ReportFormat::Markdown, &ew_api::import::said_by_default),
+        ) {
             io.error(format_args!("{}: {e}", report_file.display()));
             write_failed = true;
             refused += 1;

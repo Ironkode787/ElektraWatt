@@ -61,16 +61,26 @@ fn a_qet_project_says_what_it_left_out_in_both_languages() {
         r#"version="0.100""#,
         &[folio("1", "A", vec![el(SIMPLE, uuid(1), 100, 100)])],
     );
-    let imported = import_qet("walk.qet", text.as_bytes().to_vec(), &library()).expect("an importable project");
+    let imported =
+        import_qet("walk.qet", text.as_bytes().to_vec(), &library()).expect("an importable project");
     let entries = &imported.batch.report.entries;
     let own = stored_words(entries, "en-GB");
     let nl = stored_words(entries, "nl-NL");
-    let (_, en122) = own.iter().find(|(c, _)| c == "EW-IMP-122").expect("the element without a label");
-    let (_, nl122) = nl.iter().find(|(c, _)| c == "EW-IMP-122").expect("the element without a label");
+    let (_, en122) = own
+        .iter()
+        .find(|(c, _)| c == "EW-IMP-122")
+        .expect("the element without a label");
+    let (_, nl122) = nl
+        .iter()
+        .find(|(c, _)| c == "EW-IMP-122")
+        .expect("the element without a label");
     assert!(en122.starts_with("1 element without label: "), "{en122}");
     assert!(nl122.starts_with("1 element zonder label: "), "{nl122}");
     for (_, words) in own.iter().chain(&nl) {
-        assert!(!words.starts_with("qet-") && !words.contains("{$"), "a kind or a placeholder shows: {words}");
+        assert!(
+            !words.starts_with("qet-") && !words.contains("{$"),
+            "a kind or a placeholder shows: {words}"
+        );
     }
     // The window reads the same entry from the project: the Messages words it in the language asked for.
     let session = imported.session.as_ref().expect("the project opens");
@@ -92,7 +102,9 @@ fn a_qet_project_says_what_it_left_out_in_both_languages() {
 #[test]
 fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     let diagram = "Terminal strip;Terminal;Level;Part number\n-X1;1;1;P-1\n-X1;2;x;\n-X1;1;1;P-1\n";
-    let map = eplan::report_presets().remove("terminals-en").expect("a shipped preset");
+    let map = eplan::report_presets()
+        .remove("terminals-en")
+        .expect("a shipped preset");
     let input = ImportInput::new("terminals.csv", diagram.as_bytes().to_vec()).unwrap();
     let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
     let entries = &batch.report.entries;
@@ -108,7 +120,8 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
 /// not.
 #[test]
 fn a_dxf_drawing_says_which_unit_it_was_read_in_in_both_languages() {
-    let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0\n0\nENDSEC\n0\nEOF\n";
+    let dxf =
+        "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0\n0\nENDSEC\n0\nEOF\n";
     let options = DxfOptions {
         unit: Some(Unit::Millimetre),
         ..DxfOptions::default()

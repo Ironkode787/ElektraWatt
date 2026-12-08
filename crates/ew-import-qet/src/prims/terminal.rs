@@ -127,7 +127,9 @@ mod tests {
         assert_eq!(ctx.entries[0].code, Code::DROPPED_BY_DESIGN);
         assert_eq!(
             ctx.entries[0].say,
-            Say::from(QetSay::TerminalTypeUnsupported { value: "Weird".into() })
+            Say::from(QetSay::TerminalTypeUnsupported {
+                value: "Weird".into()
+            })
         );
     }
 }

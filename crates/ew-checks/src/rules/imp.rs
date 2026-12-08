@@ -149,14 +149,19 @@ pub fn import_text(say: &Say) -> Text {
     else {
         return text!("import-unknown");
     };
-    say.args
-        .iter()
-        .fold(keyed(key), |text, (name, arg)| text.with(*name, arg_of(name, arg)))
+    say.args.iter().fold(keyed(key), |text, (name, arg)| {
+        text.with(*name, arg_of(name, arg))
+    })
 }
 
 /// The text of a key of this crate's catalogue.
 fn keyed(key: &'static str) -> Text {
-    Text::checked_by_macro(key, crate::text_english(key).unwrap_or(key), Some(crate::catalogue), Vec::new())
+    Text::checked_by_macro(
+        key,
+        crate::text_english(key).unwrap_or(key),
+        Some(crate::catalogue),
+        Vec::new(),
+    )
 }
 
 /// The finding a run or a draft stored in words: the `kind` and `args` it stores, else the `message` an older build
@@ -350,8 +355,13 @@ mod tests {
                 assert!(language.has_message(&key), "{lang}: no text `{key}`");
                 let said = language
                     .text(&import_text(&say), ew_l10n::render::OnError::Miss)
-                    .unwrap_or_else(|| panic!("{lang}: `{key}` does not resolve with the arguments {names:?}"));
-                assert!(!said.contains("{$") && !said.contains("{ $"), "{lang} {key}: {said}");
+                    .unwrap_or_else(|| {
+                        panic!("{lang}: `{key}` does not resolve with the arguments {names:?}")
+                    });
+                assert!(
+                    !said.contains("{$") && !said.contains("{ $"),
+                    "{lang} {key}: {said}"
+                );
             }
         }
     }
@@ -361,11 +371,16 @@ mod tests {
     #[test]
     fn no_import_text_stands_without_its_kind() {
         let kinds: std::collections::BTreeSet<&str> = Say::kinds().map(|(k, _)| k).collect();
-        let names: std::collections::BTreeSet<&str> = Say::kinds().flat_map(|(_, names)| names.iter().copied()).collect();
+        let names: std::collections::BTreeSet<&str> = Say::kinds()
+            .flat_map(|(_, names)| names.iter().copied())
+            .collect();
         for key in crate::KEYS {
             if let Some(word) = key.strip_prefix("import-word-") {
                 let name = word.split('-').next().unwrap_or_default();
-                assert!(names.contains(name), "`{key}` is the value of no argument of a message kind");
+                assert!(
+                    names.contains(name),
+                    "`{key}` is the value of no argument of a message kind"
+                );
             } else if let Some(kind) = key.strip_prefix("import-")
                 && kind != "unknown"
             {
@@ -426,7 +441,10 @@ mod tests {
             "draad zonder route gelaten: een segment loopt niet horizontaal of verticaal"
         );
         let own = said("qet-element-unsupported", "name", "slanted");
-        assert_eq!(crate::messages::text(&own, "nl-NL"), "niet-ondersteund element <slanted> weggelaten");
+        assert_eq!(
+            crate::messages::text(&own, "nl-NL"),
+            "niet-ondersteund element <slanted> weggelaten"
+        );
     }
 
     /// An EW-IMP-114 entry and an EW-CORE-063 finding on the same page make one row, under EW-CORE-063

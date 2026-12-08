@@ -738,6 +738,7 @@ field-word-xref-format = Xref format
 # The members of the import run's property sheet, and its mode and severity choices.
 field-word-as-of = As of
 field-word-entries = Findings
+field-word-args = Arguments
 field-word-defect = Defect class
 field-word-fix = Quick fix
 field-word-command = Command

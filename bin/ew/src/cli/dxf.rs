@@ -184,7 +184,12 @@ fn refused(e: &DxfError) -> String {
 pub(super) fn print_findings(entries: &[ew_api::import::ReportEntry], io: &mut Io<'_>) {
     for e in entries {
         let severity = ew_api::cli_results::ReportSeverity::from(e.severity).word();
-        outln!(io, "{} {severity}: {}", e.code, ew_api::import::said_by_default(&e.say));
+        outln!(
+            io,
+            "{} {severity}: {}",
+            e.code,
+            ew_api::import::said_by_default(&e.say)
+        );
     }
 }
 
