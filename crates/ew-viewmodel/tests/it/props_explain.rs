@@ -92,14 +92,23 @@ fn generic(path: &str) -> String {
     g
 }
 
+/// Whether the path `path` runs through a member under one of the program's own prefixes (`ew.`, `qet.`, `eplan.`: the
+/// company's, an importer's), at any depth (`[qet.titleblock]`, `terminal.[qet.designation]`): a member name with a dot
+/// is written in brackets.
+fn program_member(path: &str) -> bool {
+    path.split('[')
+        .skip(1)
+        .filter_map(|rest| rest.split_once(']').map(|(name, _)| name))
+        .any(|name| ["ew.", "qet.", "eplan."].iter().any(|p| name.starts_with(p)))
+}
+
 /// Whether a row may be named by a name that data holds ([`RowLabel::stored`]), by what it is: a field of the project's
 /// own, a technical value, a list item named by what it holds, or a member of free data that nobody in the program names.
 /// A member the program names is no open set: one under its own prefixes (`ew.`, `qet.`, `eplan.`: the company's, an
 /// importer's), one the schema does not list but the catalogue does, one a text of the program words. Every other row is a
 /// field or a row the program names, whose label is a keyed text.
 pub(crate) fn open_set(section: &SheetSection, row: &PropRow) -> bool {
-    let member = row.path.trim_start_matches('[');
-    if ["ew.", "qet.", "eplan."].iter().any(|p| member.starts_with(p)) {
+    if program_member(&row.path) {
         return false;
     }
     if row.path.ends_with(']') || row.path.starts_with("own.") {
@@ -274,6 +283,23 @@ fn a_stored_key_or_an_identifier_is_seen_by_what_it_is() {
         "",
     ] {
         assert!(!stored_key(word), "{word}");
+    }
+}
+
+/// A member under the program's own prefixes is one at any depth of a row's path, so a stored name there is never an open
+/// set; a list's index and a member of free data are not.
+#[test]
+fn a_program_member_is_one_at_any_depth() {
+    for path in [
+        "[qet.titleblock]",
+        "terminal.[qet.designation]",
+        "[eplan.part]",
+        "[ew.company].notice",
+    ] {
+        assert!(program_member(path), "{path}");
+    }
+    for path in ["parties[3]", "own.[my.field]", "settings.wire_default", "[plugin.note]"] {
+        assert!(!program_member(path), "{path}");
     }
 }
 
