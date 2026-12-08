@@ -285,6 +285,16 @@ fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
         }
     }
     done(&mut shell, "view.language", json!({ "value": "en" }));
+    // A terminal's point is typed as the row shows it, with its clamp.
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "logical_net/master", "value": "-X1011:L1/a"}),
+    );
+    assert_eq!(
+        shown(&shell, "logical_net/master").map(|(t, _)| t).as_deref(),
+        Some("-X1011:L1/a")
+    );
     done(
         &mut shell,
         "props.set",

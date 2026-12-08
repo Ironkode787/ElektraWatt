@@ -507,7 +507,11 @@ impl Session {
                 .flat_map(|f| {
                     q.get::<FunctionCps>(f)
                         .iter()
-                        .filter(|c| c.designation == designation)
+                        // A terminal's point is printed by its level's clamp, a repeated designation with its `#n`.
+                        .filter(|c| {
+                            c.designation == designation
+                                || ew_derive::cp_label(&q, ew_derive::CpRef::new(f, c.idx)) == t
+                        })
                         .map(|c| (f, c.idx))
                         .collect::<Vec<_>>()
                 })
