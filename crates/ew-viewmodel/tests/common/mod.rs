@@ -18,7 +18,6 @@ use serde_json::{Value, json};
 pub use ew_testdir::{SAMPLE, copy_dir};
 
 // The temporary shells of the shell tests: two programs (start and properties) need the same helpers.
-#[allow(dead_code)]
 pub mod shell_tmp;
 
 /// A fresh temporary directory ([`ew_testdir::Tmp`], removed on drop), with the shells of the tests.
@@ -229,7 +228,6 @@ pub const ACCESSORY_PARTS: &str = "BRIDGE-1,Generic,BRIDGE-1,accessory,,Plug-in 
 
 /// A headless shell with a writable copy of the sample on folio 103 and a second strip made there, -X1032, of one
 /// terminal (1) in the page's empty lower right: the sample draws one strip per page.
-#[allow(dead_code)]
 pub fn with_a_second_strip_on_103(tmp: &Tmp) -> ShellModel {
     let mut s = tmp.sample_in(Mode::Headless, true, "103");
     done(&mut s, "strip.new", json!({"letter": "X"}));
@@ -378,7 +376,6 @@ type PathOf<'a> = dyn Fn((i64, i64), (i64, i64)) -> Vec<(i64, i64)> + 'a;
 /// -101F1:3 one grid step right, then up to their other ends), and the wire of the power supply's bottom pin
 /// -101G1:+2 runs straight up into -101G1's body before it turns to its other end. Returns the sheet point in
 /// the middle of the overlap.
-#[allow(dead_code)]
 pub fn provisional_overlap_on_101(shell: &mut ShellModel) -> (i64, i64) {
     let (routes, over) = {
         let page = shell.canvas().expect("a page").page();
@@ -692,7 +689,6 @@ pub fn save_asked(s: &mut ShellModel) -> Vec<String> {
 /// Gives the selected device the part numbered `number` as the window does (doc 07 §5.11): the part dialog for its
 /// first part use, else a new one (`part.choose`), the part chosen by its number (`part.pick`). A device's part is
 /// never typed into Properties.
-#[allow(dead_code)]
 pub fn give_part(s: &mut ShellModel, number: &str) {
     done(s, "part.choose", json!({}));
     done(s, "part.pick", json!({ "part": number }));
@@ -700,7 +696,6 @@ pub fn give_part(s: &mut ShellModel, number: &str) {
 
 /// The keys of the rows on show of topic `topic` (its key, `<face>/<topic>`: `project/people`), or of the Key rows with
 /// `None`, as the Properties pane lays out its sheet; empty for a closed topic.
-#[allow(dead_code)]
 pub fn topic_keys(s: &ShellModel, topic: Option<&str>) -> Vec<String> {
     s.properties_layout()
         .into_iter()
@@ -716,7 +711,6 @@ pub fn topic_keys(s: &ShellModel, topic: Option<&str>) -> Vec<String> {
 }
 
 /// `sheet` laid out by its face with every topic open, Advanced `advanced`.
-#[allow(dead_code)]
 pub fn every_topic_open(
     sheet: &ew_viewmodel::properties::PropertySheet,
     advanced: bool,
@@ -735,7 +729,6 @@ pub fn every_topic_open(
 
 /// The rows of the sheet on show laid out with every topic at its face's default and Advanced `advanced`, under the
 /// filter `filter`: (label, value) pairs.
-#[allow(dead_code)]
 pub fn rows_shown(s: &ShellModel, advanced: bool, filter: &str) -> Vec<(String, String)> {
     use ew_viewmodel::properties::{face_of, lay_out, row_label, rows_on_show, value_text};
     let sheet = s.properties().sheet().expect("a Properties sheet");
