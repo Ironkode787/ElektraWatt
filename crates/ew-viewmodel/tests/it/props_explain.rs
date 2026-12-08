@@ -61,17 +61,6 @@ fn stored_keys(text: &Text, out: &mut Vec<String>) {
     }
 }
 
-/// Whether `text`, or a text inside it, is the chip of a profile's class rule ("size profile, class control"): its class
-/// is still the stored key, which the reviewer's pass words; the walk leaves these two chips out until then, and
-/// [`stored_key`] is proved on the key itself below.
-fn is_a_profile_class_chip(text: &Text) -> bool {
-    ["prop-via-size-profile", "prop-via-colour-profile"].contains(&text.key())
-        || text
-            .args()
-            .iter()
-            .any(|a| matches!(a, TextArg::Text(inner) if is_a_profile_class_chip(inner)))
-}
-
 /// The text a provenance chip says its source by, if it has one.
 fn said(p: &Provenance) -> Option<&Text> {
     match p {
@@ -168,7 +157,7 @@ pub(crate) fn rows_of_sheet(sheet: &ew_viewmodel::properties::PropertySheet, out
                 out.raw.insert(format!("{} {generic} = {text}", section.kind));
             }
             let mut keys = Vec::new();
-            if let Some(t) = said(&row.provenance).filter(|t| !is_a_profile_class_chip(t)) {
+            if let Some(t) = said(&row.provenance) {
                 stored_keys(t, &mut keys);
             }
             for key in keys {

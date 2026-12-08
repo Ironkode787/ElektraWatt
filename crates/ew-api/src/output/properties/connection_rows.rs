@@ -992,18 +992,12 @@ pub(super) fn prop_via(
             profile,
             class: row_class,
             ..
-        } => {
-            let class = serde_json::to_value(class.unwrap_or(row_class))
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_owned))
-                .unwrap_or_default();
-            ew_derive::text!(
-                "prop-via-size-profile",
-                potential,
-                profile_name(q, "size_profile", profile, src.as_deref()),
-                class
-            )
-        }
+        } => ew_derive::text!(
+            "prop-via-size-profile",
+            potential,
+            profile_name(q, "size_profile", profile, src.as_deref()),
+            ew_derive::text::circuit_class(class.unwrap_or(row_class))
+        ),
         PropSource::ProjectDefault => ew_derive::text!("prop-source-project"),
         PropSource::BuiltIn { .. } => ew_derive::text!("prop-via-built-in"),
         PropSource::Override(_) => ew_derive::text!("prop-via-override"),
