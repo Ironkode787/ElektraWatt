@@ -1576,7 +1576,7 @@ impl SelectTool {
                     let connect = cx.connect_on_move && !(held.alt || mods.alt);
                     match release_command(cx, &moved, steps, connect) {
                         Ok(cmd) => ToolOutput::Commit(cmd),
-                        Err(e) => super::command_refused(&e),
+                        Err(e) => ToolOutput::CommandFailed(e),
                     }
                 }
             }
@@ -1813,7 +1813,7 @@ impl Tool for SelectTool {
                     } else {
                         match release_command(cx, &moved, steps, cx.connect_on_move) {
                             Ok(cmd) => ToolOutput::Commit(cmd),
-                            Err(e) => super::command_refused(&e),
+                            Err(e) => ToolOutput::CommandFailed(e),
                         }
                     };
                 }

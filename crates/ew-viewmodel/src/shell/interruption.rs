@@ -16,8 +16,9 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use ew_api::commands::{DrawToIp, IpDirection, ReshapeBox};
+use ew_api::commands::{DrawToIp, ReshapeBox};
 use ew_api::output::{SymbolShape, TableRep};
+use ew_api::symbols::schema::IpDirection;
 use serde_json::{Map, Value, json};
 
 use super::canvas_actions::point_mm;
@@ -292,16 +293,18 @@ impl ShellModel {
                 // The IP symbol the project lacks travels in the wire's command (one undo step).
                 let out = match out {
                     ToolOutput::Commit(cmd) if !copies.is_empty() => {
-                        // The wire's command carries them; a command that cannot be written so is refused.
-                        let written =
-                            ew_api::AnyCommand::of(&*cmd).and_then(|any| match any.parse::<DrawToIp>() {
-                                Ok(Some(draw)) => ew_api::AnyCommand::of(&DrawToIp { copies, ..draw }),
-                                Ok(None) => Ok(any),
-                                Err(e) => Err(e),
-                            });
-                        match written {
-                            Ok(any) => ToolOutput::Commit(Box::new(any)),
-                            Err(e) => crate::tools::command_refused(&e),
+                        // The wire's command carries them. One the reader refuses or that has no JSON form goes on as
+                        // it was built (the commit refuses it in words); one that cannot be written with them is
+                        // refused.
+                        let draw = ew_api::AnyCommand::of(&*cmd)
+                            .ok()
+                            .and_then(|any| any.parse::<DrawToIp>().ok().flatten());
+                        match draw {
+                            Some(draw) => match ew_api::AnyCommand::of(&DrawToIp { copies, ..draw }) {
+                                Ok(any) => ToolOutput::Commit(Box::new(any)),
+                                Err(e) => ToolOutput::CommandFailed(e),
+                            },
+                            None => ToolOutput::Commit(cmd),
                         }
                     }
                     other => other,

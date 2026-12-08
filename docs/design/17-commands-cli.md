@@ -133,7 +133,9 @@ untyped command (scripts, command logs, plugins, MCP, and the commands the shell
 validates it when it admits it (`resolve`, once, with the size limits), and the type does not say whether that has
 happened. A command the engine kept (a preview's, a history step's) was read and its `parse` cannot refuse; one built
 by hand and not yet committed may hold a person's input the reader refuses, and the site that reads it back goes on to
-the commit, where the engine refuses in words. A command's canonical form is what its struct writes: a member
+the commit, where the engine refuses in words. A site that rewrites a command it has read goes on with the command as it
+was built when `parse` refuses, and refuses with the error of `AnyCommand::of` (worded as every refused command is) only
+when the rewritten command cannot be written. A command's canonical form is what its struct writes: a member
 the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
 its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
 records them as written until it builds the struct. Aliases resolve to one command: the

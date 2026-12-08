@@ -458,15 +458,9 @@ pub enum ToolOutput {
     Follow(Destination),
     /// A step only the host can take, because it reads what a tool may not (the libraries): no command.
     Host(HostStep),
-}
-
-/// What a tool answers when its command cannot be written (a value past what a command's JSON holds, or parameters the
-/// reader refuses): the command error in words, nothing committed.
-pub fn command_refused(e: &ew_api::CmdError) -> ToolOutput {
-    ToolOutput::RefusedWith(
-        crate::key!("error-command"),
-        crate::shell::tools::command_error_message(e, &serde_json::Value::Null),
-    )
+    /// The command could not be written (a value past what a command's JSON holds): the host words the error as every
+    /// refused command is worded, clears the overlay and the preview, and commits nothing.
+    CommandFailed(ew_api::CmdError),
 }
 
 /// A step a tool asks of the host ([`ToolOutput::Host`]).
@@ -620,6 +614,7 @@ impl std::fmt::Debug for ToolOutput {
             ToolOutput::Preview(c) => f.debug_tuple("Preview").field(&c.name()).finish(),
             ToolOutput::Commit(c) => f.debug_tuple("Commit").field(&c.name()).finish(),
             ToolOutput::Cancel => f.write_str("Cancel"),
+            ToolOutput::CommandFailed(e) => f.debug_tuple("CommandFailed").field(e).finish(),
             ToolOutput::Refused(key) => f.debug_tuple("Refused").field(key).finish(),
             ToolOutput::RefusedWith(key, text) => {
                 f.debug_tuple("RefusedWith").field(key).field(text).finish()

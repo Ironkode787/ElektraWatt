@@ -184,7 +184,9 @@ use ew_store::{Changes, LockState, SaveReport, Store};
 pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
 /// The commands a caller outside the session may build, their parameter types and the `Command` trait: the form in
 /// which the program builds a command (`AnyCommand::of(&commands::SetFields { … })`) and reads a kept one back
-/// (`AnyCommand::parse::<commands::SetFields>()`). The `Internal` commands are not among them.
+/// (`AnyCommand::parse::<commands::SetFields>()`). The `Internal` commands are not among them. It holds what
+/// `ew-commands` itself defines: a member type of the schema (`Counting`, `IpDirection`, `Discipline`, `ColourSpec`,
+/// `PartUse`, `LevelSpec`) has its one path in [`symbols::schema`].
 pub use ew_commands::commands::outside as commands;
 pub use ew_commands::commands::{
     BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,

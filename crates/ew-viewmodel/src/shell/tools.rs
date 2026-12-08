@@ -688,7 +688,7 @@ impl ShellModel {
                         self.run_preview(cmd.as_ref());
                         Outcome::Done
                     }
-                    Err(e) => self.apply_tool_step(crate::tools::command_refused(&e)),
+                    Err(e) => self.apply_tool_step(ToolOutput::CommandFailed(e)),
                 }
             }
             // The macro tool's click is a host step, no command.
@@ -721,13 +721,18 @@ impl ShellModel {
                         let follows = self.tools.tool.follows(cmd.as_ref());
                         self.commit_tool(cmd.as_ref(), follows)
                     }
-                    Err(e) => self.apply_tool_step(crate::tools::command_refused(&e)),
+                    Err(e) => self.apply_tool_step(ToolOutput::CommandFailed(e)),
                 }
             }
             ToolOutput::Cancel => {
                 self.tools.overlay = Overlay::default();
                 self.tools.preview = None;
                 Outcome::Done
+            }
+            ToolOutput::CommandFailed(e) => {
+                self.tools.overlay = Overlay::default();
+                self.tools.preview = None;
+                command_failed(&e, &Value::Null)
             }
             ToolOutput::RefusedWith(reason_key, text) => {
                 self.tools.overlay = Overlay::default();
@@ -1239,20 +1244,23 @@ impl ShellModel {
     /// A placement (`device.place`, `box.black`, `ip.place`, `connection.draw_to_ip`) or an exchange
     /// (`rep.exchange_symbol`) with the `copies` its tool armed with, less those the project holds now: the first
     /// placement embeds them, a later one carries none, and one after an undo of the first carries them again. Any
-    /// other command is returned as it is; one that cannot be written again is refused.
+    /// other command is returned as it is, and so is one the reader refuses or that has no JSON form (the preview or the
+    /// commit refuses it in words); one that was rewritten and cannot be written again is refused.
     fn without_held_copies(&self, cmd: Box<dyn DynCommand>) -> Result<Box<dyn DynCommand>, CmdError> {
         let Some(project) = self.project.as_ref() else {
             return Ok(cmd);
         };
-        let any = AnyCommand::of(&*cmd)?;
+        let Ok(any) = AnyCommand::of(&*cmd) else {
+            return Ok(cmd);
+        };
         let missing = |copies: &[Value]| {
             let missing = project.session.missing_copies(copies);
             (missing.len() != copies.len()).then_some(missing)
         };
         macro_rules! held {
             ($ty:ty) => {
-                match any.parse::<$ty>()? {
-                    Some(mut command) => {
+                match any.parse::<$ty>() {
+                    Ok(Some(mut command)) => {
                         return match missing(&command.copies) {
                             Some(copies) => {
                                 command.copies = copies;
@@ -1261,7 +1269,8 @@ impl ShellModel {
                             None => Ok(cmd),
                         };
                     }
-                    None => {}
+                    Ok(None) => {}
+                    Err(_) => return Ok(cmd),
                 }
             };
         }
@@ -1284,11 +1293,19 @@ impl ShellModel {
         let Some(tables) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
             return Ok(cmd);
         };
-        let any = AnyCommand::of(&*cmd)?;
-        let mut place = any.parse::<PlaceSymbol>()?;
+        let Ok(any) = AnyCommand::of(&*cmd) else {
+            return Ok(cmd);
+        };
+        // A command the reader refuses goes on as it was built: the preview or the commit refuses it in words.
+        let Ok(mut place) = any.parse::<PlaceSymbol>() else {
+            return Ok(cmd);
+        };
         let mut moves = match place {
             Some(_) => None,
-            None => any.parse::<MoveReps>()?,
+            None => match any.parse::<MoveReps>() {
+                Ok(moves) => moves,
+                Err(_) => return Ok(cmd),
+            },
         };
         let (point, moved) = if let Some(place) = &place {
             (Some((place.pos.x.0, place.pos.y.0)), None)

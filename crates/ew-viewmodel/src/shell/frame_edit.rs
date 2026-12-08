@@ -10,8 +10,9 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, Counting, GridAxis, SetFrameGrid};
+use ew_api::commands::{Command as _, GridAxis, SetFrameGrid};
 use ew_api::output::{FrameFacts, Id};
+use ew_api::symbols::schema::Counting;
 use serde_json::{Map, Value, json};
 
 use super::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
@@ -1337,7 +1338,7 @@ impl ShellModel {
             }
             ("both", "drawn") => grid.drawn = Some(value.as_bool().unwrap_or(text == "true")),
             ("both", "block_height") => match ew_api::output::parse_mm(&text) {
-                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) && i64::try_from(nm).is_ok() => {
+                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
                     grid.title_block_height = i64::try_from(nm).ok().map(ew_units::Nm);
                 }
                 _ => return Some(refuse(self, key!("error-frame-block-height"))),
