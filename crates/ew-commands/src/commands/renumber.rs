@@ -15,7 +15,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::command::{Command, Outcome};
-use crate::commands::common::yes;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::numbering::{self, CounterScope};
@@ -48,16 +47,16 @@ pub enum NumberingScheme {
 
 /// Options of `numbering.renumber` (FR-NUM-009).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct RenumberOptions {
     /// Renumber only devices without a counter or whose counter collides in their scope.
     #[serde(default)]
     pub only_nonconforming: bool,
     /// Close counter gaps: counters become 1, 2, 3 … in order; otherwise a conforming counter is kept.
-    #[serde(default = "yes")]
     pub close_gaps: bool,
 }
 
+/// What options left out read as, and the value of every member they leave out (`serde(default)` on the struct).
 impl Default for RenumberOptions {
     fn default() -> RenumberOptions {
         RenumberOptions {

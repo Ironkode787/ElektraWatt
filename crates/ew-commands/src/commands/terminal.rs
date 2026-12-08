@@ -724,10 +724,6 @@ pub struct ConductorSpec {
     pub wires: Vec<Id<Connection>>,
 }
 
-fn w() -> Ident {
-    Ident::from_input("W").unwrap_or_else(|_| unreachable!("`W` is an identifier"))
-}
-
 /// `cable.create`: a cable device with its conductors (doc 03 §12).
 ///
 /// Creates `Device {tag: {letter, counter, frozen}, parts, function_text, structure, cable}` (no function) and one
@@ -737,10 +733,9 @@ fn w() -> Ident {
 /// Rejected: two specs with the same core; a listed connection that is neither a wire nor a core, or listed twice.
 /// Outcome: the cable device.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct CreateCable {
     /// The letter code; default "W".
-    #[serde(default = "w")]
     #[schemars(with = "IdentS")]
     pub letter: Ident,
     /// An explicit counter.
@@ -771,11 +766,12 @@ pub struct CreateCable {
     pub frozen_tag: Option<FrozenTag>,
 }
 
-/// What a submission with no parameters reads as: letter "W", nothing else.
+/// What a submission with no parameters reads as, and the value of every member it leaves out (`serde(default)` on
+/// the struct): letter "W", nothing else.
 impl Default for CreateCable {
     fn default() -> CreateCable {
         CreateCable {
-            letter: w(),
+            letter: Ident::from_input("W").unwrap_or_else(|_| unreachable!("`W` is an identifier")),
             counter: None,
             parts: Vec::new(),
             function_text: MlText::default(),

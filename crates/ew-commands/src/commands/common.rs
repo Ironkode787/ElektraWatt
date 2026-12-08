@@ -185,11 +185,6 @@ impl TargetRef {
     }
 }
 
-/// Serde default helper: `true`.
-pub(crate) fn yes() -> bool {
-    true
-}
-
 /// Serde default helper: `1`.
 pub(crate) fn one() -> u32 {
     1

@@ -26,14 +26,6 @@ use crate::proxy::{GridS, IdentS, MlTextS, Pt2S, UuidS};
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
 
-fn multi_line() -> PageType {
-    PageType::MultiLine
-}
-
-fn qet_grid() -> Grid {
-    Grid::QET_10PX
-}
-
 /// `page.create`: a new drawn page (FR-PAG-005, doc 06 §5.6).
 ///
 /// The folio is `{section, number, label}` when `number` is given. Otherwise `after` names the page to
@@ -51,7 +43,7 @@ fn qet_grid() -> Grid {
 /// first folio; with sub-page continuation also `<first>.<k>`). The section and form must exist; `new_section`
 /// needs an explicit `number` and no `section`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct CreatePage {
     /// The section of an explicit folio.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -69,7 +61,6 @@ pub struct CreatePage {
     #[schemars(with = "Option<UuidS>")]
     pub after: Option<Id<Page>>,
     /// The page type; default multi-line.
-    #[serde(default = "multi_line")]
     pub kind: PageType,
     /// The page title.
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
@@ -83,7 +74,6 @@ pub struct CreatePage {
     #[schemars(with = "Option<UuidS>")]
     pub form: Option<Id<FormDef>>,
     /// The wiring grid; default the QET 10 px grid.
-    #[serde(default = "qet_grid")]
     #[schemars(with = "GridS")]
     pub grid: Grid,
     /// A section made for the page in the same step, as `section.create` makes it, which holds the explicit folio;
@@ -92,7 +82,8 @@ pub struct CreatePage {
     pub new_section: Option<super::CreateSection>,
 }
 
-/// What a submission with no parameters reads as: a multi-line page on the QET 10 px grid, nothing else.
+/// What a submission with no parameters reads as, and the value of every member it leaves out (`serde(default)` on
+/// the struct): a multi-line page on the QET 10 px grid, nothing else.
 impl Default for CreatePage {
     fn default() -> CreatePage {
         CreatePage {
@@ -100,11 +91,11 @@ impl Default for CreatePage {
             number: None,
             label: None,
             after: None,
-            kind: multi_line(),
+            kind: PageType::MultiLine,
             title: MlText::default(),
             structure: StructureAssignment::default(),
             form: None,
-            grid: qet_grid(),
+            grid: Grid::QET_10PX,
             new_section: None,
         }
     }
