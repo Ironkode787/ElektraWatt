@@ -1786,11 +1786,13 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
     assert!(!bordered(&mut h, "Page"), "a read-only value has none");
 }
 
-/// A member row's label reads whole at 1920 × 1080 in both languages: for every field the catalogues have, at the deepest
-/// indent a row gets (six levels), the indent and the label's widest word fit in the label column the window lays out
-/// (`label_column`, the function the rows use, in the width a row of the pane really has).
+/// No word of a label is cut where no identifier takes the room, at 1920 × 1080 in both languages: for every field the
+/// catalogues have, at the deepest indent a row gets (six levels), the indent and the label's widest word fit in the
+/// label column the window lays out with no value beside it (`label_column`, the function the rows use, in the width a
+/// row of the pane really has; its cap is half the row). Beside an identifier the labels give way and a word may be
+/// cut, its whole label in the tooltip (doc 16a §6.8).
 #[test]
-fn every_member_label_reads_whole_in_the_properties_column() {
+fn every_label_word_fits_the_column_at_the_deepest_indent() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
@@ -1823,7 +1825,8 @@ fn every_member_label_reads_whole_in_the_properties_column() {
                         .x
                     });
                     worst = worst.max(width);
-                    // The sheet's widest label is this one at the deepest indent: that is the column's need.
+                    // The sheet's widest label is this one at the deepest indent: that is the column's need; no
+                    // value stands beside it.
                     let column = ew_ui::properties::label_column(&t, row, indent + width, &[]);
                     assert!(
                         indent + width <= column,
@@ -1865,31 +1868,38 @@ fn value_edges(h: &Harness<'_, App>) -> Vec<(f32, String)> {
 }
 
 /// Every value on a sheet starts at one x, however deep its row is indented: the label column is the sheet's, decided
-/// once, and a member row's indent comes out of it (doc 16a §6.8).
+/// once, and a member row's indent comes out of it (doc 16a §6.8). The sheets with a value beside a deep label are
+/// here: a bus line's plugs and -201K1's Dutch rows.
 #[test]
 fn every_value_on_a_sheet_starts_at_one_x() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    let bus_line = json!({ "ids": ["019b76da-a97d-7000-8000-00000000017d"] });
     for language in ["en", "nl"] {
         dispatch(&mut h, "view.language", json!({ "value": language }));
-        for refs in [json!(["-101Q1"]), json!(["-102S1", "-102S2"])] {
-            dispatch(&mut h, "select.set", json!({ "refs": refs }));
+        for (selection, kind) in [
+            (json!({ "refs": ["-101Q1"] }), "device"),
+            (json!({ "refs": ["-102S1", "-102S2"] }), "device"),
+            (json!({ "refs": ["-201K1"] }), "device"),
+            (bus_line.clone(), "connection"),
+        ] {
+            dispatch(&mut h, "select.set", selection.clone());
             dispatch(
                 &mut h,
                 "props.category",
-                json!({"category": "more", "kind": "device", "expanded": true}),
+                json!({"category": "more", "kind": kind, "expanded": true}),
             );
             dispatch(&mut h, "props.show_advanced", json!({"on": true}));
             settle(&mut h);
             settle(&mut h);
             let edges = value_edges(&h);
-            assert!(edges.len() > 3, "{language} {refs}: rows with values: {edges:?}");
+            assert!(edges.len() > 3, "{language} {selection}: rows with values: {edges:?}");
             let first = edges[0].0;
             for (x, name) in &edges {
                 assert!(
                     (x - first).abs() < 0.5,
-                    "{language} {refs}: `{name}` has its value at {x}, others at {first}"
+                    "{language} {selection}: `{name}` has its value at {x}, others at {first}"
                 );
             }
         }
