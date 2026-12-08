@@ -17,6 +17,7 @@ use ew_api::{MacroScope, MacroSpec, Recovery, Session, SessionOptions, StoreOpti
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::properties::{CardOrigin, MacroInsert};
 use ew_viewmodel::shell::{Dialog, FormDialog, Mode, Outcome, ShellConfig, ShellModel};
+use ew_viewmodel::strings;
 use serde_json::json;
 
 /// A window shell with the tiers `t` on a writable copy `copy` of the sample, on `folio`.
@@ -171,7 +172,7 @@ fn a_typed_value_wins_over_the_value_set_and_the_default() {
     );
     let m = card(&shell);
     assert_eq!(
-        (m.fields[0].value.as_str(), m.fields[0].error.as_ref()),
+        (m.fields[0].value.as_str(), m.fields[0].reason()),
         ("PSU-X", None)
     );
     let c = shell.properties().card().unwrap();
@@ -213,10 +214,18 @@ fn a_value_that_does_not_coerce_is_refused_under_its_field() {
     done(&mut shell, "macros.value", json!({"name": "n", "value": "abc"}));
     let m = card(&shell);
     let n = m.fields.iter().find(|f| f.name == "n").unwrap();
-    let error = n.error.as_deref().expect("the refusal under the field");
+    let error = n.reason().expect("the refusal under the field");
     // The whole text: the refusal in words, without the variable's name (part 3, finding 2).
     assert_eq!(error, "\"abc\" is not a tag counter (an integer from 1)");
-    assert!(m.fields.iter().find(|f| f.name == "pt").unwrap().error.is_none());
+    // Worded when the field is drawn: a switch to Dutch words it again, with no new preview.
+    assert!(strings::set_locale("nl"));
+    let dutch = n.reason();
+    assert!(strings::set_locale("en"));
+    assert_eq!(
+        dutch.as_deref(),
+        Some("\"abc\" is geen kenmerkteller (een geheel getal vanaf 1)")
+    );
+    assert!(m.fields.iter().find(|f| f.name == "pt").unwrap().reason().is_none());
     assert!(shell.properties().card().unwrap().preview.result.is_err());
     // The card leads in words naming the variable, not with the command's pointer.
     let lead = shell
@@ -239,7 +248,7 @@ fn a_value_that_does_not_coerce_is_refused_under_its_field() {
     let c = shell.properties().card().unwrap();
     assert!(c.preview.result.is_ok(), "{:?}", c.preview.result.as_ref().err());
     assert_eq!(c.preview.command["values"]["n"], 7);
-    assert!(card(&shell).fields.iter().all(|f| f.error.is_none()));
+    assert!(card(&shell).fields.iter().all(|f| f.reason().is_none()));
 }
 
 /// The Save as macro… dialog, open.

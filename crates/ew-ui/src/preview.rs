@@ -722,7 +722,7 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
                 }
             }
         });
-        if let Some(error) = &f.error {
+        if let Some(error) = f.reason() {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 ui.add_space(label_width + t.space_3);

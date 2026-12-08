@@ -689,12 +689,10 @@ impl ShellModel {
             && let Some(name) = path.strip_prefix("/values/")
             && let Some(f) = fields.iter_mut().find(|f| f.name == name)
         {
-            // The reason in the window's language, without the `refusal-macro-variable` lead.
+            // The reason by key, worded when the field is drawn, without the `refusal-macro-variable` lead.
             f.error = Some(match (text.key(), text.args()) {
-                ("refusal-macro-variable", [_, ew_api::TextArg::Text(why)]) => {
-                    super::tools::rejected_words("", Some(why))
-                }
-                _ => super::tools::rejected_words("", Some(&**text)),
+                ("refusal-macro-variable", [_, ew_api::TextArg::Text(why)]) => why.clone(),
+                _ => (**text).clone(),
             });
         }
         // The refusal as the session made it, its words led by a prevent rule's code, which the card's lead line

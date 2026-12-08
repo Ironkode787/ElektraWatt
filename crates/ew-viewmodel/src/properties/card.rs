@@ -465,8 +465,18 @@ pub struct MacroField {
     pub placeholder: String,
     /// The typed value, empty for none.
     pub value: String,
-    /// The command's refusal of the typed value, in words; `None` when it is taken.
-    pub error: Option<String>,
+    /// The command's refusal of the typed value, by key ([`MacroField::reason`] words it); `None` when it is taken.
+    pub(crate) error: Option<ew_api::Text>,
+}
+
+impl MacroField {
+    /// The command's refusal of the typed value in the window's language, worded when the field is drawn, so an open
+    /// card follows a language switch; `None` when the value is taken.
+    pub fn reason(&self) -> Option<String> {
+        self.error
+            .as_ref()
+            .map(|t| crate::shell::tools::rejected_words("", Some(t)))
+    }
 }
 
 impl CardOrigin {
