@@ -175,17 +175,15 @@ fn a_designation_the_reader_refuses_is_refused_in_words() {
     done(&mut s, "strip.edit", json!({"strip": "-X1011"}));
     let last = strip_row(&s, "Terminal", "PE");
     strip_at(&mut s, &last);
+    let (terminals, steps) = (strip_texts(&s, "Terminal"), s.recorded_commands().len());
     let out = s.dispatch("strip.insert", &json!({"designation": " 9"}));
     assert!(
         matches!(&out, Outcome::Failed { message } if !message.is_empty()),
         "{out:?}"
     );
-    assert!(
-        !s.shown_rows(NavKind::Strips)
-            .iter()
-            .any(|r| r.key.ends_with(":9") || r.label == "9"),
-        "no terminal was inserted"
-    );
+    // Nothing inserted, nothing committed.
+    assert_eq!(strip_texts(&s, "Terminal"), terminals);
+    assert_eq!(s.recorded_commands().len(), steps);
     s.shutdown();
 }
 
