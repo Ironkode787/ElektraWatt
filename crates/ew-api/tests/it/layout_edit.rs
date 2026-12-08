@@ -1531,3 +1531,66 @@ fn a_glands_sheet_names_its_gland_part_as_its_cables_does() {
     assert_eq!(text_of(&s, gland, "surface_feature/derived.gland"), "OWN-GLD-M20");
     assert_eq!(said(&on_gland), None, "chosen, not proposed");
 }
+
+/// The sample with a held copy of a part that has no size, NOSIZE-1, which -102F1 uses and its placement realises.
+fn with_a_part_without_size() -> (Session, Uuid) {
+    let (project, records, mut lib) = common::sample_records();
+    let maker = lib
+        .iter()
+        .find_map(|d| match d {
+            ew_schema::LibDocument::Part(p) if p.item.part_number.as_str() == "EW-GEN-MCB-1" => {
+                Some(serde_json::to_value(&p.item.manufacturer).unwrap())
+            }
+            _ => None,
+        })
+        .expect("the generic maker");
+    let item = Uuid::from_u128(0x5151);
+    let copy = ew_ids::v5::lib_copy_id::<()>(STARTER.parse().unwrap(), item).as_uuid();
+    let mut doc = json!({
+        "$k": "part", "id": copy.to_string(), "library_id": STARTER, "item_id": item.to_string(),
+        "version": "1.0.0",
+        "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "manufacturer": maker, "part_number": "NOSIZE-1", "description": "A part without a size"
+    });
+    let hash =
+        ew_format::library_copy_hash(&ew_schema::LibDocument::from_value(doc.clone()).unwrap()).unwrap();
+    doc["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+    lib.push(ew_schema::LibDocument::from_value(doc).unwrap());
+    (common::session_of(project, records, lib), copy)
+}
+
+/// A placement whose realised part has no size has no size to show: the Footprint row says "unknown", a word of the
+/// program that the window renders in its language (a text of its own, not a literal).
+#[test]
+fn an_unknown_footprint_is_a_word_of_the_program_in_both_languages() {
+    let (mut s, copy) = with_a_part_without_size();
+    let f1 = placement_of(&s, "-102F1");
+    let device = s.query().table::<Placement>().get(Id::from_uuid(f1)).unwrap().device;
+    let mut uses = serde_json::to_value(&s.query().devices().get(device).unwrap().parts).unwrap();
+    uses.as_array_mut()
+        .unwrap()
+        .push(json!({"part": {"copy": copy.to_string()}, "qty": "1"}));
+    run(
+        &mut s,
+        &AnyCommand {
+            name: "fields.set".into(),
+            params: json!({"kind": "device", "targets": [device.as_uuid().to_string()], "path": "parts", "value": uses}),
+        },
+    );
+    assert_ne!(text_of(&s, f1, "placement/derived.footprint"), "unknown", "the sample's part has a size");
+    let choose = edit(&s, "placement", f1, "realised_part", "NOSIZE-1").expect("the part is chosen");
+    run(&mut s, &choose);
+    assert_eq!(text_of(&s, f1, "placement/derived.footprint"), "unknown");
+    let sheet = s.property_sheet(&[f1]);
+    let row = sheet
+        .sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .find(|r| r.key == "placement/derived.footprint")
+        .expect("the footprint row");
+    let [words] = row.words.as_slice() else {
+        panic!("one phrase: {:?}", row.words)
+    };
+    let said = |tag: &str| words.home().expect("a keyed text").text_or_english(words, tag);
+    assert_eq!((said("en-GB"), said("nl-NL")), ("unknown".to_owned(), "onbekend".to_owned()));
+}

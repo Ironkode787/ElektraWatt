@@ -1221,6 +1221,7 @@ narrowed-file-only = the project file holds it; no setting of the window changes
 human-only-step = its own confirmed step
 clearance-none = none
 clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in front { $p4 } mm
+footprint-unknown = unknown
 refusal-input-pin-form = `{ $p0 }` is no connection point: type its device's tag and the point's designation, as -104A1:A
 refusal-input-pin-none = { $p0 } has no connection point { $p1 }; its points are { $p2 }
 refusal-input-pin-many = { $p0 } has more than one connection point { $p1 }: name the point of one device

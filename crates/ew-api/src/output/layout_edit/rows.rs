@@ -658,19 +658,26 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     if let Some(g) = &geom {
         let w = i128::from(g.footprint.max().x.0) - i128::from(g.footprint.min().x.0);
         let h = i128::from(g.footprint.max().y.0) - i128::from(g.footprint.min().y.0);
-        let text = if g.unknown {
-            "unknown".to_owned()
+        let footprint = if g.unknown {
+            // A part without a size: a word of the program, which the window renders in its language.
+            phrase_row(
+                k,
+                "footprint",
+                text!("field-word-footprint"),
+                vec![text!("footprint-unknown")],
+                derived_of(text!("via-part")),
+            )
         } else {
-            format!("{} \u{d7} {} mm", mm_text(q, w), mm_text(q, h))
+            text_row(
+                k,
+                "footprint",
+                text!("field-word-footprint"),
+                format!("{} \u{d7} {} mm", mm_text(q, w), mm_text(q, h)),
+                derived_of(text!("via-part")),
+                None,
+            )
         };
-        rows.push(text_row(
-            k,
-            "footprint",
-            text!("field-word-footprint"),
-            text,
-            derived_of(text!("via-part")),
-            None,
-        ));
+        rows.push(footprint);
         let clearance = g
             .part
             .as_ref()
