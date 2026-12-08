@@ -389,17 +389,24 @@ impl Engine {
 
     /// The door of every submission: the typed command and its JSON form, which the preview and the history keep. An
     /// [`AnyCommand`] is validated once against **this** engine's registry and deserialised (F6, F17); a typed
-    /// command is used as it is, and its JSON form is held to the same size limits with the same refusal.
-    fn admit<'c>(&self, cmd: &'c dyn DynCommand) -> Result<(Typed<'c>, AnyCommand), CmdError> {
+    /// command is used as it is, and its JSON form is held to the same size limits with the same refusal. A command
+    /// with no JSON form (a coordinate beyond ±(2⁵³ − 1)) is not refused here: the caller runs it first, so that the
+    /// command refuses the value in words, and the missing form is the error only when the command does not.
+    fn admit<'c>(
+        &self,
+        cmd: &'c dyn DynCommand,
+    ) -> Result<(Typed<'c>, Result<AnyCommand, CmdError>), CmdError> {
         match cmd.as_any_command() {
             Some(any) => {
                 let typed = self.registry.resolve(any)?;
-                let command = AnyCommand::of(typed.as_ref())?;
+                let command = AnyCommand::of(typed.as_ref());
                 Ok((Typed::Owned(typed), command))
             }
             None => {
-                let command = AnyCommand::of(cmd)?;
-                crate::limits::refuse_over_limits(cmd.name(), &command.params)?;
+                let command = AnyCommand::of(cmd);
+                if let Ok(json) = &command {
+                    crate::limits::refuse_over_limits(cmd.name(), &json.params)?;
+                }
                 Ok((Typed::Borrowed(cmd), command))
             }
         }
@@ -566,7 +573,7 @@ impl Engine {
             });
         }
         let prepared = self.prepare(cmd, &submit)?;
-        Ok(self.finalize(prepared, command, cmd.meta(), submit))
+        Ok(self.finalize(prepared, command?, cmd.meta(), submit))
     }
 
     /// Prepares a command on a fork of the current snapshot from the default origin (synchronously in v0).
@@ -590,7 +597,7 @@ impl Engine {
             diff,
             affected_pages: affected,
             base,
-            command,
+            command: command?,
             meta: cmd.meta(),
             submit,
             outcome: prepared.outcome,
