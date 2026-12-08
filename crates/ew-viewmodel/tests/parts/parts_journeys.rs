@@ -9,7 +9,7 @@ use crate::common::{Tmp, cursor, done, form, grid_point, tables};
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;
-use ew_viewmodel::shell::parts_place::Asking;
+use ew_viewmodel::shell::parts::parts_place::Asking;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 

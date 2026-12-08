@@ -11,7 +11,7 @@ use crate::common;
 use common::{Tmp, done, refused};
 use ew_viewmodel::shell::Dialog;
 use ew_viewmodel::shell::Mode;
-use ew_viewmodel::shell::package::PackageDialog;
+use ew_viewmodel::shell::outputs::package::PackageDialog;
 use serde_json::json;
 
 fn package(s: &ew_viewmodel::shell::ShellModel) -> &PackageDialog {

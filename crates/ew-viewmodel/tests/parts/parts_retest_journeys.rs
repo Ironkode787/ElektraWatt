@@ -166,7 +166,7 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
             assert!(
                 matches!(
                     s.open_stock_place(),
-                    Some(ew_viewmodel::shell::stock::StockPlace::Out { .. })
+                    Some(ew_viewmodel::shell::parts::stock::StockPlace::Out { .. })
                 ),
                 "{number} is not in the stock yet"
             );
@@ -310,7 +310,7 @@ fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
         "his end plate first: {brought:?}"
     );
     assert!(
-        ew_viewmodel::shell::parts_place::group_note(
+        ew_viewmodel::shell::parts::parts_place::group_note(
             ew_viewmodel::ew_api::part_fields::Group::Technical,
             &open.sheet
         )
@@ -367,7 +367,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
         .iter()
         .find(|r| r.number == "FER-1.5-BK")
         .expect("the row");
-    let said = ew_viewmodel::shell::row_sentence(row).expect("What was read names the row");
+    let said = ew_viewmodel::shell::parts::row_sentence(row).expect("What was read names the row");
     assert!(
         said.contains("A ferrule without the cross-sections it takes is chosen for no wire end."),
         "{said}"
@@ -425,7 +425,7 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
     // Among the starter's accessories, his end plate is left out of their rows and counted at their heading.
     done(&mut s, "parts.find", json!({"scope": "all"}));
     let place = s.parts_place().expect("Parts");
-    let group = ew_viewmodel::shell::parts_place::ListGroup::Kind("accessory".to_owned());
+    let group = ew_viewmodel::shell::parts::parts_place::ListGroup::Kind("accessory".to_owned());
     let (_, rows, _) = (place.list_groups().into_iter())
         .find(|(g, _, _)| *g == group)
         .expect("the accessories");

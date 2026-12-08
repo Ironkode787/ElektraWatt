@@ -687,7 +687,7 @@ fn the_file_menu_names_save_symbol_and_keeps_save_project_while_the_drawing_show
 #[test]
 fn the_symbol_file_picker_offers_every_extension_an_importer_reads() {
     use ew_api::symbols;
-    use ew_viewmodel::shell::symbol_editor::FILE_EXTENSIONS;
+    use ew_viewmodel::shell::parts::symbol_editor::FILE_EXTENSIONS;
     let tmp = Tmp::new("symbol-extensions");
     let refusal = |ext: &str| {
         let path = tmp.0.join(format!("probe.{ext}"));
@@ -962,7 +962,7 @@ fn place_on_a_new_page_places_the_saved_symbol_only_while_the_drawing_is_as_save
 /// text of the drawing, then in the style chosen last; a text may hold a line break; a style is named in words.
 #[test]
 fn a_new_text_is_centred_in_the_style_chosen_last() {
-    use ew_viewmodel::shell::symbol_editor::text_style_words;
+    use ew_viewmodel::shell::parts::symbol_editor::text_style_words;
     use ew_viewmodel::strings;
     let tmp = Tmp::new("symbol-text-style");
     let mut shell = tmp.empty_shell(Mode::Headless);
@@ -1239,7 +1239,7 @@ fn new_symbol_over_unsaved_changes_asks_save_discard_or_cancel() {
     let tmp = Tmp::new("symbol-ask");
     let mut shell = tmp.empty_shell(Mode::Gui);
     let name = |shell: &ShellModel| {
-        ew_viewmodel::shell::symbol_editor::display_name(&shell.symbol_editor().unwrap().draft)
+        ew_viewmodel::shell::parts::symbol_editor::display_name(&shell.symbol_editor().unwrap().draft)
     };
     drawn(&mut shell, "Ask block");
     done(&mut shell, "parts.new_symbol", json!({}));
@@ -1441,7 +1441,7 @@ fn a_connection_point_is_deleted_and_copied_with_its_pin() {
 /// one edge.
 #[test]
 fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
-    use ew_viewmodel::shell::symbol_editor::RowValue;
+    use ew_viewmodel::shell::parts::symbol_editor::RowValue;
     let tmp = Tmp::new("symbol-sheet");
     let mut shell = with_things(&tmp);
     done(&mut shell, "symbol.cp", json!({"x":0,"y":8,"direction":"left"}));

@@ -7,7 +7,7 @@
 use crate::support::{Tmp, dispatch, on_sample, settle};
 
 use egui_kittest::kittest::Queryable;
-use ew_viewmodel::shell::station::TodoFix;
+use ew_viewmodel::shell::plc::station::TodoFix;
 use serde_json::json;
 
 /// The sample's valve terminal in its view, its To do with two steps (its electrical side, its overview page), and a

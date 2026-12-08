@@ -1576,11 +1576,11 @@ fn a_technical_value_reads_by_its_name_in_both_languages() {
     ] {
         strings::set_locale(locale);
         for k in &keys {
-            let named = ew_viewmodel::shell::part_dialog::field_label(&format!("tech:{k}"));
+            let named = ew_viewmodel::shell::parts::part_dialog::field_label(&format!("tech:{k}"));
             assert!(named != *k && !named.contains('_'), "{locale}: {k} reads {named}");
         }
         assert_eq!(
-            ew_viewmodel::shell::part_dialog::field_label("tech:max_temp"),
+            ew_viewmodel::shell::parts::part_dialog::field_label("tech:max_temp"),
             "max_temp"
         );
         let rows = ew_viewmodel::part_card::card_words(&card).rows;

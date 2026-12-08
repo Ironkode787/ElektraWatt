@@ -7,7 +7,7 @@
 //! [`crate::parts_place`] is made of them.
 
 use egui::{Align, Layout, RichText, Sense, TextEdit, Ui, vec2};
-use ew_viewmodel::shell::parts_place::{Says, SaysKind};
+use ew_viewmodel::shell::parts::parts_place::{Says, SaysKind};
 use serde_json::json;
 
 use crate::app::Event;

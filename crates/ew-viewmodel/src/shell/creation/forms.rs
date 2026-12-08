@@ -57,11 +57,11 @@ impl ShellModel {
             if self.mode == Mode::Gui && !self.in_form_of(PLC_EXPORT.action) {
                 let mut dialog = PLC_EXPORT.dialog(p);
                 if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "format") {
-                    f.options = crate::shell::plc_exchange::PLC_FORMATS
+                    f.options = crate::shell::plc::plc_exchange::PLC_FORMATS
                         .iter()
                         .map(|(w, name)| ((*w).to_owned(), (*name).to_owned()))
                         .collect();
-                    crate::shell::plc_exchange::PLC_FORMATS[0]
+                    crate::shell::plc::plc_exchange::PLC_FORMATS[0]
                         .0
                         .clone_into(&mut f.value);
                 }

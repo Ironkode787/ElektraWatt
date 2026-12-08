@@ -209,14 +209,14 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // Labels…: which labels, the label file's profile, each file with its tick and count, or why there is none.
         Dialog::Labels(d) => {
             let which = match &d.which {
-                crate::shell::labels::Which::All => "all".to_owned(),
-                crate::shell::labels::Which::Release(i) => {
+                crate::shell::outputs::labels::Which::All => "all".to_owned(),
+                crate::shell::outputs::labels::Which::Release(i) => {
                     format!(
                         "since \"{}\"",
                         d.releases.get(*i).map(|(r, _)| r.label.as_str()).unwrap_or("")
                     )
                 }
-                crate::shell::labels::Which::File(_) => "since archive file".to_owned(),
+                crate::shell::outputs::labels::Which::File(_) => "since archive file".to_owned(),
             };
             lines.push(format!("  labels {which}"));
             if let Some(note) = &d.since_note {
@@ -269,7 +269,7 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The lines of the PLC import's card.
 fn plc_import_dialog_lines(
-    card: &crate::shell::plc_exchange::PlcImportCard,
+    card: &crate::shell::plc::plc_exchange::PlcImportCard,
     spec: &crate::dialogs::DialogSpec,
     lines: &mut Vec<String>,
 ) {
@@ -449,8 +449,8 @@ fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<Str
 }
 
 /// The lines of the Rework list… dialog.
-fn rework_dialog_lines(d: &crate::shell::rework::ReworkDialog, lines: &mut Vec<String>) {
-    use crate::shell::rework::Against;
+fn rework_dialog_lines(d: &crate::shell::outputs::rework::ReworkDialog, lines: &mut Vec<String>) {
+    use crate::shell::outputs::rework::Against;
     let against = match &d.against {
         Against::Nothing => String::new(),
         Against::Release(i) => d.releases.get(*i).map(|(_, w)| user(w)).unwrap_or_default(),
@@ -492,7 +492,7 @@ fn rework_dialog_lines(d: &crate::shell::rework::ReworkDialog, lines: &mut Vec<S
 /// The lines of the Text styles dialog.
 fn text_styles_dialog_lines(
     model: &ShellModel,
-    d: &crate::shell::text_styles::TextStylesDialog,
+    d: &crate::shell::pages::text_styles::TextStylesDialog,
     lines: &mut Vec<String>,
 ) {
     for row in model.text_style_rows() {
@@ -504,9 +504,9 @@ fn text_styles_dialog_lines(
             } else {
                 ""
             },
-            crate::shell::text_styles::group_words(row.group),
+            crate::shell::pages::text_styles::group_words(row.group),
             row.height,
-            crate::shell::text_styles::face_words(&row.face),
+            crate::shell::pages::text_styles::face_words(&row.face),
             if row.bold { ", bold" } else { "" },
             row.small.as_ref().map(|s| format!(" ({s})")).unwrap_or_default(),
         ));
@@ -531,7 +531,7 @@ pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
         lines.push(format!(
             "  project {} \"{}\" path \"{}\"",
             i + 1,
-            user(&crate::shell::startup::StartupOffer::project_row(p)),
+            user(&crate::shell::start::startup::StartupOffer::project_row(p)),
             user(&p.path.to_string_lossy())
         ));
     }
@@ -545,8 +545,8 @@ pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The lines of a choice of pages (Print…'s and Export PDF's): `range`, the selected pages, the section rows or the
 /// Pages field with its refusal.
-fn choice_lines(c: &crate::shell::print::PageChoice, lines: &mut Vec<String>) {
-    use crate::shell::print::PrintRange;
+fn choice_lines(c: &crate::shell::outputs::print::PageChoice, lines: &mut Vec<String>) {
+    use crate::shell::outputs::print::PrintRange;
     lines.push(format!(
         "  field \"{}\": \"{}\"",
         strings::text(key!("print-range")),
@@ -574,8 +574,8 @@ fn choice_lines(c: &crate::shell::print::PageChoice, lines: &mut Vec<String>) {
 }
 
 /// The print pre-dialog's lines: its choice of pages, `paper`, the two check boxes, then the preview.
-fn print_lines(model: &ShellModel, d: &crate::shell::print::PrintDialog, lines: &mut Vec<String>) {
-    use crate::shell::print::{PrintBuild, PrintDialog};
+fn print_lines(model: &ShellModel, d: &crate::shell::outputs::print::PrintDialog, lines: &mut Vec<String>) {
+    use crate::shell::outputs::print::{PrintBuild, PrintDialog};
     choice_lines(&d.choice, lines);
     lines.push(format!(
         "  field \"{}\": \"{}\"",

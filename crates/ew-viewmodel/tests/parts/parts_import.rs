@@ -365,7 +365,7 @@ Example;CY-7x1.5;cable;Control cable, 7 cores 1.5 mm2;7
 /// A description's column names its language in the window's language.
 #[test]
 fn a_description_s_language_is_named_in_the_window_s_language() {
-    use ew_viewmodel::shell::PartsMap;
+    use ew_viewmodel::shell::parts::PartsMap;
     assert_eq!(
         PartsMap::member_text("description.nl", "Text NL"),
         "Identity \u{25b8} Description, Dutch"

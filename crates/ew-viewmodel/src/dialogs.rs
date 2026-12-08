@@ -403,7 +403,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> D
                 .kept_symbol_editor()
                 .map(|e| match e.device_box().filter(|b| b.dirty()) {
                     Some(b) => b.title(),
-                    None => crate::shell::symbol_editor::name_words(&e.draft.symbol.name),
+                    None => crate::shell::parts::symbol_editor::name_words(&e.draft.symbol.name),
                 })
                 .unwrap_or_default()],
         ),
@@ -496,7 +496,7 @@ fn text_styles_spec(model: &ShellModel) -> DialogSpec {
 
 /// Rework list…: Export… (greyed while there is no list) and Close; what it compares with, the work and the rows are
 /// the dialog's own.
-fn rework_spec(d: &crate::shell::rework::ReworkDialog) -> DialogSpec {
+fn rework_spec(d: &crate::shell::outputs::rework::ReworkDialog) -> DialogSpec {
     let export = DialogButton {
         disabled: d.list.as_ref().err().cloned(),
         ..DialogButton::new(
@@ -512,7 +512,7 @@ fn rework_spec(d: &crate::shell::rework::ReworkDialog) -> DialogSpec {
 }
 
 /// Labels…: Export the ticked files (greyed without one, with why), and Close.
-fn labels_spec(d: &crate::shell::labels::LabelsDialog) -> DialogSpec {
+fn labels_spec(d: &crate::shell::outputs::labels::LabelsDialog) -> DialogSpec {
     let none = !d.files.as_ref().is_ok_and(|f| f.iter().any(|f| f.on));
     let export = DialogButton {
         disabled: match &d.files {
@@ -534,7 +534,7 @@ fn labels_spec(d: &crate::shell::labels::LabelsDialog) -> DialogSpec {
 
 /// Package…: Write draft package (a draft) or Write package (a release), greyed with why while an error of the release
 /// check stands in a released revision; Replace once the file exists; Cancel. The panes are the dialog's own.
-fn package_spec(d: &crate::shell::package::PackageDialog) -> DialogSpec {
+fn package_spec(d: &crate::shell::outputs::package::PackageDialog) -> DialogSpec {
     let (label, params) = if d.asks_replace {
         (key!("package-replace"), d.export_params(true))
     } else if d.draft {
@@ -912,7 +912,7 @@ fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
 
 /// Choose part: a form with Choose (Replace where a part is replaced, Add where one is added), disabled while the list is
 /// empty, and Cancel.
-fn part_choose_spec(c: &crate::shell::part_dialog::PartChooser) -> DialogSpec {
+fn part_choose_spec(c: &crate::shell::parts::part_dialog::PartChooser) -> DialogSpec {
     let label = if c.adds() {
         key!("dialog-part-add-button")
     } else if c.another || c.replacing.is_some() {
@@ -1240,9 +1240,9 @@ fn print_spec(model: &ShellModel) -> DialogSpec {
     }
 }
 
-/// Export PDF: the choice of pages ([`crate::shell::print::PageChoice`]), with Export… (the export of the pages
-/// chosen, which asks for the file; disabled while none is) and Cancel.
-fn export_pdf_spec(c: &crate::shell::print::PageChoice) -> DialogSpec {
+/// Export PDF: the choice of pages ([`crate::shell::outputs::print::PageChoice`]), with Export… (the export of the
+/// pages chosen, which asks for the file; disabled while none is) and Cancel.
+fn export_pdf_spec(c: &crate::shell::outputs::print::PageChoice) -> DialogSpec {
     let mut export = DialogButton::new(
         key!("export-pdf-button"),
         DialogAnswer::Action("file.export_pdf", c.params()),

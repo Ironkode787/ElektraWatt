@@ -132,7 +132,7 @@ impl ShellModel {
             out.push(RowMenuItem::NextFreeAddress);
         }
         // A field of the project's own: Rename… and Remove.
-        if writable && crate::shell::own_fields::own_key(&row.key).is_some() {
+        if writable && crate::shell::properties::own_fields::own_key(&row.key).is_some() {
             out.push(RowMenuItem::RenameField);
             out.push(RowMenuItem::RemoveField);
         }
@@ -491,15 +491,17 @@ impl ShellModel {
         self.props.row = Some(key.to_owned());
         match action {
             // The row New field of your own… opens its form.
-            RowAction::Edit if key == crate::shell::own_fields::OWN_NEW_ROW => {
+            RowAction::Edit if key == crate::shell::properties::own_fields::OWN_NEW_ROW => {
                 self.act_field_new(&Map::new())
             }
             // The frame's Columns and rows: a click chooses the rulers.
-            RowAction::Edit if key == crate::shell::frame_edit::RULERS_ROW => {
+            RowAction::Edit if key == crate::shell::pages::frame_edit::RULERS_ROW => {
                 self.frame_choose(crate::tools::frame::FrameChoice::Rulers)
             }
-            RowAction::Edit if key == crate::shell::frame_edit::OWN_FRAME_ROW => self.act_frame_own_page(),
-            RowAction::Edit if key == crate::shell::frame_edit::ADOPT_ROW => {
+            RowAction::Edit if key == crate::shell::pages::frame_edit::OWN_FRAME_ROW => {
+                self.act_frame_own_page()
+            }
+            RowAction::Edit if key == crate::shell::pages::frame_edit::ADOPT_ROW => {
                 self.act_frame_adopt(&Map::new())
             }
             RowAction::Edit => self.begin_edit(key, RowAction::Edit, None),

@@ -664,9 +664,9 @@ impl ShellModel {
     // The PDF export
 
     /// `file.export_pdf {path?, range?, sections?, pages?, replace?, wait?}`: the export as a job writing `path` through
-    /// its hidden sibling, of the pages the range chooses (Print…'s Range, [`super::print::PageChoice`]; absent: the
-    /// whole project). In the window, without a path and a range, it asks which pages first ([`Dialog::ExportPdf`]),
-    /// whose Export… asks for the file. Refused in words: no page chosen.
+    /// its hidden sibling, of the pages the range chooses (Print…'s Range, [`super::outputs::print::PageChoice`];
+    /// absent: the whole project). In the window, without a path and a range, it asks which pages first
+    /// ([`Dialog::ExportPdf`]), whose Export… asks for the file. Refused in words: no page chosen.
     pub(crate) fn act_export_pdf(&mut self, p: &Map<String, Value>) -> Outcome {
         // The pages: the open dialog's choice, else a new one, with what the step says of them.
         let from_dialog = matches!(self.dialog, Some(Dialog::ExportPdf(_)));

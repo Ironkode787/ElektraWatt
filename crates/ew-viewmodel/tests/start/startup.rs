@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done};
-use ew_viewmodel::shell::startup::{CRASH_DIR, ENDED_LINE, StartupOffer};
+use ew_viewmodel::shell::start::startup::{CRASH_DIR, ENDED_LINE, StartupOffer};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use serde_json::json;
 

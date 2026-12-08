@@ -870,7 +870,7 @@ impl ShellModel {
             && let Some(lack) = finding.part_lack
         {
             let page = finding.page.and_then(|p| self.page_words(p.as_uuid()));
-            return self.open_at_lack(lack, Some(super::parts_place::Origin::Finding { page }));
+            return self.open_at_lack(lack, Some(super::parts::parts_place::Origin::Finding { page }));
         }
         let Some(fix) = finding.fix.clone() else {
             return Outcome::refused(key!("reason-no-fix"));

@@ -172,7 +172,7 @@ fn journey_5_the_tenth_symbol_is_drawn_as_the_last_one_was_left() {
     );
     let editor = s.symbol_editor().unwrap();
     assert_eq!(
-        ew_viewmodel::shell::symbol_editor::display_name(&editor.draft),
+        ew_viewmodel::shell::parts::symbol_editor::display_name(&editor.draft),
         "Valve coil"
     );
     assert!(editor.draft.identity.is_none(), "a new symbol");
@@ -387,7 +387,7 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
         .expect("Name");
     assert_eq!(
         name.value,
-        ew_viewmodel::shell::symbol_editor::RowValue::Text(Some(String::new())),
+        ew_viewmodel::shell::parts::symbol_editor::RowValue::Text(Some(String::new())),
         "Name shows empty"
     );
     let todo = editor.outline().todo;
@@ -436,7 +436,7 @@ fn a_piece_s_symbol_is_named_by_its_part_and_is_used_for_every_part_with_the_pie
     own_contactor(&mut s, "MY-CON-9");
     done(&mut s, "parts.draw", json!({"piece": 0, "from": "new"}));
     let editor = s.symbol_editor().expect("the drawing");
-    let name = ew_viewmodel::shell::symbol_editor::display_name(&editor.draft);
+    let name = ew_viewmodel::shell::parts::symbol_editor::display_name(&editor.draft);
     // The pins stand apart from what the piece is, whose words may hold a comma of their own.
     assert!(name.ends_with(" (pins A1, A2) of MY-CON-9"), "{name}");
     assert!(
@@ -749,7 +749,7 @@ fn his_own_symbol_of_the_supply_s_function_is_offered_beside_the_starter_s() {
         .into_iter()
         .find(|r| r.key == "what")
         .expect("What it is");
-    let ew_viewmodel::shell::symbol_editor::RowValue::Choice { options, .. } = what.value else {
+    let ew_viewmodel::shell::parts::symbol_editor::RowValue::Choice { options, .. } = what.value else {
         panic!("a choice: {:?}", what.value);
     };
     for key in [
@@ -860,7 +860,7 @@ fn his_own_symbol_of_a_function_no_starter_symbol_draws_here_draws_the_part() {
 /// cross-reference point at the drawing's centre.
 #[test]
 fn a_symbol_s_version_licence_source_and_centre_are_kept() {
-    use ew_viewmodel::shell::symbol_editor::RowValue;
+    use ew_viewmodel::shell::parts::symbol_editor::RowValue;
     let tmp = Tmp::new("symbol-terms");
     let mut s = project(&tmp);
     let row = |s: &ShellModel, key: &str| {
@@ -1039,7 +1039,7 @@ fn open_in_parts_opens_the_library_s_current_version_of_a_placed_symbol() {
 /// again (with its Licence and Source), and a symbol not saved yet reads the version Save gives it.
 #[test]
 fn the_version_row_reads_the_library_s_version() {
-    use ew_viewmodel::shell::symbol_editor::RowValue;
+    use ew_viewmodel::shell::parts::symbol_editor::RowValue;
     let tmp = Tmp::new("symbol-version-row");
     let mut s = project(&tmp);
     let row = |s: &ShellModel, key: &str| {

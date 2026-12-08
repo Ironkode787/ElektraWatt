@@ -10,7 +10,7 @@ use crate::common::{Tmp, done, failed, job_wakes, poll_until, refused};
 use ew_api::ew_jobs::Gate;
 use ew_viewmodel::jobs::JobKind;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::print::{PrintEnd, PrintVia};
+use ew_viewmodel::shell::outputs::print::{PrintEnd, PrintVia};
 use serde_json::json;
 
 /// The preview's lines of the describe text, and the dialog's own lines before them.
@@ -202,7 +202,7 @@ fn the_pages_field_shows_the_parsers_and_the_page_orders_refusal() {
     );
     assert_eq!(
         s.print_dialog().map(|d| d.build.clone()),
-        Some(ew_viewmodel::shell::print::PrintBuild::Empty)
+        Some(ew_viewmodel::shell::outputs::print::PrintBuild::Empty)
     );
     // Print… says why in words; the refusal is told by its kind.
     assert_eq!(

@@ -43,7 +43,7 @@ use ew_ui::headless::{self, HeadlessArgs, ScriptSource};
 use ew_ui::visual::Geometry;
 use ew_ui::window_memory::{Display, FirstFrameStep};
 use ew_viewmodel::key;
-use ew_viewmodel::shell::print::{PrintEnd, PrintRequest, PrintVia};
+use ew_viewmodel::shell::outputs::print::{PrintEnd, PrintRequest, PrintVia};
 use ew_viewmodel::shell::{Mode, PickKind, Prompt, Resources, ShellConfig, ShellModel};
 use ew_viewmodel::strings;
 use ew_viewmodel::window::{MonitorArea, WindowGeometry};
@@ -451,7 +451,7 @@ fn crash_dir(config: &ShellConfig) -> Option<PathBuf> {
         .state_dir
         .clone()
         .or_else(|| ew_viewmodel::ew_api::StoreOptions::new(VERSION).state_dir)
-        .map(|state| state.join(ew_viewmodel::shell::startup::CRASH_DIR))
+        .map(|state| state.join(ew_viewmodel::shell::start::startup::CRASH_DIR))
 }
 
 /// The eframe application: the shell frame of `ew-ui`, and whether the window has been placed on a monitor.
@@ -748,7 +748,7 @@ mod tests {
         assert_eq!(lines[0], format!("ElektraWatt {VERSION} crash log"));
         assert_eq!(lines[5], "Message: a rule run panicked");
         assert!(text.ends_with("\n\n"), "{text}");
-        assert!(!text.contains(ew_viewmodel::shell::startup::ENDED_LINE));
+        assert!(!text.contains(ew_viewmodel::shell::start::startup::ENDED_LINE));
         let mut shell = ShellModel::new(Mode::Headless, config);
         shell.start_up();
         assert_eq!(shell.startup_offer(), None);

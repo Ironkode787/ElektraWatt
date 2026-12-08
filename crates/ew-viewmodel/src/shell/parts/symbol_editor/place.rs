@@ -12,7 +12,7 @@
 
 use super::sheet::{BOX, what_kinds};
 use super::{SymbolEditor, name_words, symbol_error, words};
-use crate::shell::parts_place::Origin;
+use crate::shell::parts::parts_place::Origin;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
 use ew_api::output::Uuid;

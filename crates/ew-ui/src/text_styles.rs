@@ -11,7 +11,7 @@ use egui::{RichText, TextEdit, Ui};
 use ew_viewmodel::ew_api::Typeface;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::text_styles::{
+use ew_viewmodel::shell::pages::text_styles::{
     GROUPS, STANDARD_HEIGHTS, TextStyleRow, TextStylesDialog, TypefaceLine, faces, group_words,
 };
 use ew_viewmodel::strings;

@@ -13,7 +13,7 @@ use crate::icons::IconId;
 use crate::theme;
 use egui::{Align, Layout, Rect, Sense, Ui, Vec2};
 use ew_viewmodel::key;
-use ew_viewmodel::shell::symbol_editor::{RowValue, SheetRow};
+use ew_viewmodel::shell::parts::symbol_editor::{RowValue, SheetRow};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 

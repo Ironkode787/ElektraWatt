@@ -8,7 +8,7 @@
 
 use egui::Ui;
 use ew_viewmodel::key;
-use ew_viewmodel::shell::rework::{Against, ReworkDialog};
+use ew_viewmodel::shell::outputs::rework::{Against, ReworkDialog};
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -165,7 +165,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
 mod tests {
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable as _;
-    use ew_viewmodel::shell::rework::{ReworkList, ReworkRow};
+    use ew_viewmodel::shell::outputs::rework::{ReworkList, ReworkRow};
 
     use super::*;
 

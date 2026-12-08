@@ -19,7 +19,7 @@ use ew_viewmodel::actions::Context;
 use ew_viewmodel::key;
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::shell::Screen;
-use ew_viewmodel::shell::print::{PrintEnd, PrintRequest};
+use ew_viewmodel::shell::outputs::print::{PrintEnd, PrintRequest};
 use ew_viewmodel::shell::{ConfirmAnswer, Focus, Outcome, Prompt, PromptRequest, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};

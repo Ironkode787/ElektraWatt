@@ -5,7 +5,7 @@
 //! cells by their value types, a row made in passing where the table names parts (New part… of Comes with).
 
 use egui::{RichText, TextEdit, Ui, vec2};
-use ew_viewmodel::shell::parts_place::table_add_word;
+use ew_viewmodel::shell::parts::parts_place::table_add_word;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
 
@@ -139,7 +139,7 @@ pub(super) fn table_cell_scaled(
 /// The head of column `member` of table `path`: its word, with the unit its numbers are given in (`Takes from (mm²)`).
 pub(super) fn column_head(path: &str, member: &str) -> String {
     let field = format!("{path}[].{member}");
-    let word = ew_viewmodel::shell::part_dialog::field_label(&field);
+    let word = ew_viewmodel::shell::parts::part_dialog::field_label(&field);
     match ew_viewmodel::ew_api::unit_of(&field) {
         Some(unit) => strings::format(key!("parts-column-unit"), &[&word, unit]),
         None => word,
@@ -151,7 +151,7 @@ pub(super) fn column_head(path: &str, member: &str) -> String {
 /// button per row and the Add button where rows are added here, and the table's first message under it.
 pub(super) fn declared_table(
     ui: &mut Ui,
-    open: &ew_viewmodel::shell::parts_place::OpenSheet,
+    open: &ew_viewmodel::shell::parts::parts_place::OpenSheet,
     table: &ew_viewmodel::ew_api::DraftTable,
     editable: bool,
     events: &mut Vec<Event>,

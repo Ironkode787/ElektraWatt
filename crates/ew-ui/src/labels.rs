@@ -8,7 +8,7 @@
 
 use egui::Ui;
 use ew_viewmodel::key;
-use ew_viewmodel::shell::labels::{LabelsDialog, Which};
+use ew_viewmodel::shell::outputs::labels::{LabelsDialog, Which};
 use ew_viewmodel::strings;
 use serde_json::json;
 

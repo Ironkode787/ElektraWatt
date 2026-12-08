@@ -13,7 +13,7 @@ use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts_place::{
+use ew_viewmodel::shell::parts::parts_place::{
     Asking, LIST_ROWS, OpenSheet, PartsPlace, group_hint, group_line, lives_words, table_hint,
 };
 use ew_viewmodel::{count_key, key, strings};
@@ -511,13 +511,13 @@ impl PlaceView {
                                     }
                                     // The foot keeps its line, empty or not, so that a message moves no field.
                                     ui.add_space(t.space_3);
-                                    let foot =
-                                        open.foot_message()
-                                            .map(|m| ew_viewmodel::shell::parts_place::Says {
-                                                kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
-                                                line: m.clone(),
-                                                whole: m,
-                                            });
+                                    let foot = open.foot_message().map(|m| {
+                                        ew_viewmodel::shell::parts::parts_place::Says {
+                                            kind: ew_viewmodel::shell::parts::parts_place::SaysKind::Error,
+                                            line: m.clone(),
+                                            whole: m,
+                                        }
+                                    });
                                     crate::parts_sheet::message_line(ui, foot.as_ref());
                                     // Breathing room past the foot message, or runway so a late Contents link can align to the top.
                                     let pad = anchored_top.map_or(min_pad, |top| {
@@ -770,7 +770,7 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
     let t = theme::current(ui.ctx());
     let (line, tip) = (group_line(group), group_hint(group));
     crate::parts_sheet::group_heading(ui, strings::text(strings::Key::run_time(group.word())), line, tip);
-    if let Some(note) = ew_viewmodel::shell::parts_place::group_note(group, &open.sheet) {
+    if let Some(note) = ew_viewmodel::shell::parts::parts_place::group_note(group, &open.sheet) {
         ui.add(egui::Label::new(components::small_secondary(&t, note)).wrap());
     }
     let editable = open.editable() && open.sheet.section_editable(group);
@@ -865,7 +865,7 @@ fn plate_buttons(ui: &mut Ui, open: &OpenSheet, events: &mut Vec<Event>) {
     // Wrapped, as the front's outline line: New plate… goes under Choose a plate… rather than past the card's edge.
     ui.horizontal_wrapped(|ui| {
         ui.add_space(crate::parts_sheet::LABEL + t.space_3);
-        let word = ew_viewmodel::shell::part_dialog::field_label(PLATE);
+        let word = ew_viewmodel::shell::parts::part_dialog::field_label(PLATE);
         part_picker(
             ui,
             open,
@@ -1049,7 +1049,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
             ui.horizontal_wrapped(|ui| {
                 let kind = place.kind.as_deref().map_or_else(
                     || strings::text(key!("parts-filter-kind")).to_owned(),
-                    ew_viewmodel::shell::part_dialog::part_kind_word,
+                    ew_viewmodel::shell::parts::part_dialog::part_kind_word,
                 );
                 let mut picked = None;
                 let name = strings::text(key!("parts-filter-kind"));
@@ -1066,8 +1066,8 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                         {
                             picked = Some("all".to_owned());
                         }
-                        for k in ew_viewmodel::shell::part_dialog::part_kinds() {
-                            let word = ew_viewmodel::shell::part_dialog::part_kind_word(&k);
+                        for k in ew_viewmodel::shell::parts::part_dialog::part_kinds() {
+                            let word = ew_viewmodel::shell::parts::part_dialog::part_kind_word(&k);
                             if crate::components::choice_row(
                                 ui,
                                 place.kind.as_deref() == Some(k.as_str()),
@@ -1162,11 +1162,11 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for (group, rows, shut) in place.list_groups() {
                         let word = match &group {
-                            ew_viewmodel::shell::parts_place::ListGroup::Recent => {
+                            ew_viewmodel::shell::parts::parts_place::ListGroup::Recent => {
                                 strings::text(key!("parts-group-recent")).to_owned()
                             }
-                            ew_viewmodel::shell::parts_place::ListGroup::Kind(k) => {
-                                ew_viewmodel::shell::part_dialog::part_kind_plural(k)
+                            ew_viewmodel::shell::parts::parts_place::ListGroup::Kind(k) => {
+                                ew_viewmodel::shell::parts::part_dialog::part_kind_plural(k)
                             }
                         };
                         let count = place.group_count(&group, rows.len());
@@ -1321,7 +1321,9 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
         let over = egui::Rect::from_center_size(dot, vec2(t.size_row, t.size_row));
         if r.hover_pos().is_some_and(|p| over.contains(p)) {
             let mut said: Vec<String> = row.lacks.iter().map(|l| strings::render(&l.text())).collect();
-            said.extend(ew_viewmodel::shell::parts_place::missing_words(&row.missing));
+            said.extend(ew_viewmodel::shell::parts::parts_place::missing_words(
+                &row.missing,
+            ));
             r = r.on_hover_text(said.join(
                 "
 ",
@@ -1354,7 +1356,7 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
 /// The sheet's Kind: a choice that shows the kind's word ("Device") and offers every part kind by its word; picking one
 /// sends its value (`parts.field {field: "kind", value: "end_bracket"}`).
 fn kind_field(ui: &mut Ui, label_text: &str, value: &str, editable: bool, events: &mut Vec<Event>) {
-    use ew_viewmodel::shell::part_dialog::{part_kind_word, part_kinds};
+    use ew_viewmodel::shell::parts::part_dialog::{part_kind_word, part_kinds};
     let v = crate::parts_sheet::Value {
         field: "part-edit-kind",
         label: label_text,
@@ -1513,7 +1515,7 @@ fn identity_label(e: &OpenSheet, field: &str) -> String {
     if e.bus_part.is_some() && field == "type_designation" {
         strings::text(key!("part-bus-part-name")).to_owned()
     } else {
-        ew_viewmodel::shell::part_dialog::draft_label(field)
+        ew_viewmodel::shell::parts::part_dialog::draft_label(field)
     }
 }
 
@@ -1539,13 +1541,13 @@ fn tech_cell<'a>(
     k: &str,
     (v, hint): (&'a str, Option<&'a str>),
     editable: bool,
-    says: Option<ew_viewmodel::shell::parts_place::Says>,
+    says: Option<ew_viewmodel::shell::parts::parts_place::Says>,
 ) -> crate::parts_sheet::Cell<'a> {
     use crate::parts_sheet::{Value, text_value};
     {
         let field = format!("tech:{k}");
         // The key in words ("rated_current" reads "Rated current"); the field keeps the raw key.
-        let label = ew_viewmodel::shell::part_dialog::field_label(&field);
+        let label = ew_viewmodel::shell::parts::part_dialog::field_label(&field);
         // The unit the field writes after it stands there once: a value in that unit (16 A) shows its number before
         // it, a bare number or an empty value the unit after it, and one in another unit (500 mA) its own words with
         // none after them.
@@ -1656,7 +1658,7 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                 |ui| {
                     ui.label(RichText::new(strings::text(word)).color(t.text_tertiary.color32()));
                     ui.add_space(t.space_2);
-                    let name = ew_viewmodel::shell::part_dialog::field_label(row.path);
+                    let name = ew_viewmodel::shell::parts::part_dialog::field_label(row.path);
                     let mut text = row.text.clone();
                     if !editable {
                         let shown = if text.is_empty() {
@@ -1720,7 +1722,7 @@ fn row_cell<'a>(
     help: Option<&'static str>,
 ) -> crate::parts_sheet::Cell<'a> {
     use ew_viewmodel::ew_api::output::FieldType;
-    let label = ew_viewmodel::shell::part_dialog::field_label(row.path);
+    let label = ew_viewmodel::shell::parts::part_dialog::field_label(row.path);
     let field = row.path;
     let cell: crate::parts_sheet::Cell<'a> = match row.ty.inner() {
         FieldType::Enum { options } => {

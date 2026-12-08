@@ -888,7 +888,7 @@ fn parts_map_lines(model: &ShellModel, lines: &mut Vec<String>) {
     if map.saved {
         head.push_str(" saved");
     }
-    if let crate::shell::MapKind::Report(target) = map.kind {
+    if let crate::shell::parts::MapKind::Report(target) = map.kind {
         head.push_str(match target {
             ew_api::eplan::ReportTarget::Devices => " report devices",
             ew_api::eplan::ReportTarget::Terminals => " report terminals",
@@ -2007,7 +2007,7 @@ fn on_off(b: bool) -> &'static str {
 }
 
 /// The part dialog's lines.
-fn part_choose_lines(c: &crate::shell::part_dialog::PartChooser, lines: &mut Vec<String>) {
+fn part_choose_lines(c: &crate::shell::parts::part_dialog::PartChooser, lines: &mut Vec<String>) {
     let q = &c.query;
     lines.push(format!(
         "  query \"{}\" kind {} category {} fits {} view {} inactive {}",
@@ -2018,7 +2018,7 @@ fn part_choose_lines(c: &crate::shell::part_dialog::PartChooser, lines: &mut Vec
         q.view.word(),
         on_off(q.include_inactive)
     ));
-    let shown = c.shown().min(crate::shell::part_dialog::PART_ROWS);
+    let shown = c.shown().min(crate::shell::parts::part_dialog::PART_ROWS);
     lines.push(format!("  results showing {} to {shown}", usize::from(shown > 0)));
     for (i, o) in c.offers.iter().take(shown).enumerate() {
         let source = if o.held {
@@ -2060,7 +2060,7 @@ fn part_choose_lines(c: &crate::shell::part_dialog::PartChooser, lines: &mut Vec
 /// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its
 /// first value and the field it goes to, the map's refusal), each row with its chip and the sentence of What was read,
 /// and the shown row's fields.
-fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
+fn set_lines(shown: &crate::shell::parts::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
     let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
     lines.push(format!(
         "  set \"{}\" new {new} changed {changed} same {same} refused {refused}",
@@ -2092,11 +2092,11 @@ fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: 
             "  set-row \"{}\" \"{}\" {}{}{}",
             user(&r.number),
             user(&r.maker),
-            user(crate::shell::row_chip(&r.status)),
+            user(crate::shell::parts::row_chip(&r.status)),
             if r.lacks() { " lacks" } else { "" },
             if shown.row == Some(i) { " shown" } else { "" }
         ));
-        if let Some(s) = crate::shell::row_sentence(r) {
+        if let Some(s) = crate::shell::parts::row_sentence(r) {
             lines.push(format!("    \"{}\"", user(&s)));
         }
     }
@@ -2107,7 +2107,7 @@ fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: 
 
 /// The lines of Parts: its list's query and rows, then the open part's where it lives, its fields, its tables and
 /// forms.
-fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<String>) {
+fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut Vec<String>) {
     lines.push(format!(
         "parts \"{}\" scope {}",
         user(&place.query),
@@ -2121,7 +2121,10 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
             "  row \"{}\" \"{}\" {}{}",
             user(&row.offer.part_number),
             user(&row.offer.manufacturer),
-            user(&crate::shell::parts_place::lives_words(&row.lives, row.mine_too)),
+            user(&crate::shell::parts::parts_place::lives_words(
+                &row.lives,
+                row.mine_too
+            )),
             if row.lacks_something() { " lacks" } else { "" }
         ));
     }
@@ -2153,7 +2156,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     let Some(open) = &place.sheet else {
         // New part…'s question: each card by its start's name and title, or the part to start from.
         match place.asking {
-            Some(crate::shell::parts_place::Asking::WhatIsIt) => {
+            Some(crate::shell::parts::parts_place::Asking::WhatIsIt) => {
                 for s in ew_api::parts::STARTS {
                     if let Some(card) = s.card {
                         lines.push(format!(
@@ -2164,7 +2167,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
                     }
                 }
             }
-            Some(crate::shell::parts_place::Asking::LikeWhich) => {
+            Some(crate::shell::parts::parts_place::Asking::LikeWhich) => {
                 lines.push(format!("  asks \"{}\"", strings::text(key!("parts-like-which"))));
             }
             None => {}
@@ -2174,7 +2177,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     lines.push(format!(
         "  open \"{}\" {}{}",
         user(&open.title()),
-        user(&crate::shell::parts_place::lives_words(
+        user(&crate::shell::parts::parts_place::lives_words(
             &open.lives,
             open.mine_too
         )),
@@ -2190,7 +2193,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     for f in ew_api::identity_fields() {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::part_dialog::field_label(f),
+            crate::shell::parts::part_dialog::field_label(f),
             user(d.text(f))
         ));
     }
@@ -2201,7 +2204,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     for row in d.rows.iter().filter(|r| listed.contains(&r.group)) {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::part_dialog::field_label(row.path),
+            crate::shell::parts::part_dialog::field_label(row.path),
             user(&row.text)
         ));
     }
@@ -2292,11 +2295,11 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
         on_off(d.fork)
     ));
     for m in &d.messages {
-        let label = crate::shell::part_dialog::field_label(&m.field);
+        let label = crate::shell::parts::part_dialog::field_label(&m.field);
         lines.push(format!(
             "  invalid \"{}\" \"{}\"",
             user(&label),
-            user(&crate::shell::part_dialog::message_text(
+            user(&crate::shell::parts::part_dialog::message_text(
                 Key::run_time(m.key),
                 &m.args
             ))
@@ -2330,10 +2333,10 @@ pub fn describe(model: &ShellModel) -> String {
         parts_lines(place, &mut lines);
         // Where the open part stands in the project's workshop stock.
         match model.open_stock_place() {
-            Some(crate::shell::stock::StockPlace::In { place, of }) => {
+            Some(crate::shell::parts::stock::StockPlace::In { place, of }) => {
                 lines.push(format!("  stock {place} of {of}"))
             }
-            Some(crate::shell::stock::StockPlace::Out { .. }) => lines.push("  stock out".to_owned()),
+            Some(crate::shell::parts::stock::StockPlace::Out { .. }) => lines.push("  stock out".to_owned()),
             None => {}
         }
         // The card of what Save changes stands beside the sheet.
@@ -2344,7 +2347,7 @@ pub fn describe(model: &ShellModel) -> String {
         lines.push(format!(
             "  field \"{}\": \"{}\"",
             strings::text(key!("symbol-name")),
-            crate::shell::symbol_editor::display_name(&editor.draft)
+            crate::shell::parts::symbol_editor::display_name(&editor.draft)
         ));
         for issue in editor.draft.validate() {
             lines.push(format!(

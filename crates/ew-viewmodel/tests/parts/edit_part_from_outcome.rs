@@ -9,7 +9,7 @@ use crate::common::{Tmp, done, form};
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::shell::parts_place::Origin;
+use ew_viewmodel::shell::parts::parts_place::Origin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 

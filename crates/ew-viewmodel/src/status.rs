@@ -525,7 +525,7 @@ pub fn bar(model: &ShellModel, hide_job: bool) -> Vec<StatusField> {
             _ => strings::format(
                 crate::key!("status-drawing"),
                 &[
-                    &crate::shell::symbol_editor::display_name(&editor.draft),
+                    &crate::shell::parts::symbol_editor::display_name(&editor.draft),
                     strings::text(editor.state_key()),
                 ],
             ),

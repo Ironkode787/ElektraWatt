@@ -17,7 +17,7 @@ use crate::theme;
 pub(crate) fn drawing_strip(
     ui: &mut Ui,
     rect: egui::Rect,
-    editor: &ew_viewmodel::shell::symbol_editor::SymbolEditor,
+    editor: &ew_viewmodel::shell::parts::symbol_editor::SymbolEditor,
     events: &mut Vec<Event>,
 ) -> f32 {
     let Some(sentence) = editor.strip() else {
@@ -25,7 +25,7 @@ pub(crate) fn drawing_strip(
     };
     let piece = matches!(
         editor.purpose,
-        ew_viewmodel::shell::symbol_editor::Drawing::Piece(_)
+        ew_viewmodel::shell::parts::symbol_editor::Drawing::Piece(_)
     ) && editor.device_box().is_none();
     ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         if piece {

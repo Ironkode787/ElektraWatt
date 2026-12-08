@@ -6,7 +6,7 @@
 //! selected, each with where it lives.
 
 use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
-use ew_viewmodel::shell::parts_many::ManySheet;
+use ew_viewmodel::shell::parts::parts_many::ManySheet;
 use ew_viewmodel::{key, strings};
 
 use crate::app::Event;
@@ -124,7 +124,7 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
                     let Some(f) = ew_viewmodel::ew_api::identity_fields().find(|i| *i == f.as_str()) else {
                         continue;
                     };
-                    let label = ew_viewmodel::shell::part_dialog::draft_label(f);
+                    let label = ew_viewmodel::shell::parts::part_dialog::draft_label(f);
                     let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
                     cells.push(super::identity_cell(text, None, f, label, editable, false));
                 }
@@ -133,7 +133,7 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
                 for (f, text) in &many.fields {
                     if let Some(k) = f.strip_prefix("tech:") {
                         let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
-                        let says = ew_viewmodel::shell::parts_place::Says::refused(first, f);
+                        let says = ew_viewmodel::shell::parts::parts_place::Says::refused(first, f);
                         cells.push(super::tech_cell(k, text, editable, says));
                     }
                 }
@@ -150,7 +150,7 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
         if cells.is_empty() && table.is_none() {
             continue;
         }
-        let line = ew_viewmodel::shell::parts_place::group_line(group);
+        let line = ew_viewmodel::shell::parts::parts_place::group_line(group);
         crate::parts_sheet::group_heading(
             ui,
             strings::text(strings::Key::run_time(group.word())),

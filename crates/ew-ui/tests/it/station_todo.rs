@@ -13,7 +13,7 @@ use crate::support::Tmp;
 use ew_ui::visual::{Driver, Input};
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::shell::Outcome;
-use ew_viewmodel::shell::station::TodoFix;
+use ew_viewmodel::shell::plc::station::TodoFix;
 use serde_json::json;
 
 /// A click at `at` after the pointer rested there, so that a tool's ghost follows it first.

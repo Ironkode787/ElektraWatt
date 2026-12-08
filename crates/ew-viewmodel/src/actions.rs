@@ -252,7 +252,8 @@ pub enum Context {
     /// While the supply marks' Potential panel is open over the canvas, before the focus's own keys.
     SupplyPanel,
     /// While the symbol editor shows: its drawing takes the canvas's keys of its tools and of what acts on its
-    /// selection ([`crate::shell::symbol_editor::TOOL_KEYS`], [`crate::shell::symbol_editor::EDIT_KEYS`]).
+    /// selection ([`crate::shell::parts::symbol_editor::TOOL_KEYS`],
+    /// [`crate::shell::parts::symbol_editor::EDIT_KEYS`]).
     SymbolEditor,
 }
 

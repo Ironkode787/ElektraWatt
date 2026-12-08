@@ -21,7 +21,7 @@ use ew_viewmodel::ew_api::output::DrawingFonts;
 use ew_viewmodel::ew_api::output::print::{Paper, PrintSet};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::print::{PageChoice, PrintBuild, PrintDialog, PrintRange};
+use ew_viewmodel::shell::outputs::print::{PageChoice, PrintBuild, PrintDialog, PrintRange};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 

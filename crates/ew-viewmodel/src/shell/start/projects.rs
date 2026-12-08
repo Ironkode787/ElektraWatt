@@ -29,10 +29,10 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::pages::revision;
+use crate::shell::parts::symbol_editor;
 use crate::shell::{
     AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
-    damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, symbol_editor,
-    tools,
+    damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
 };
 use crate::strings;
 use crate::strings::Key;

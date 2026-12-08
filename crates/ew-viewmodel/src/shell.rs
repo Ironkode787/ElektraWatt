@@ -37,10 +37,7 @@ mod creation;
 mod forms;
 mod getters;
 
-mod plc;
-// The public paths of the areas' modules, kept for the crate's users.
-pub use plc::plc_exchange;
-pub use plc::station;
+pub mod plc;
 
 mod fluid;
 
@@ -51,18 +48,10 @@ mod clipboard;
 mod context_menu;
 mod schematic;
 // The Draw tab's Supply: what comes in from the mains, as supply marks.
-mod parts;
-// The public paths of the areas' modules, kept for the crate's users.
-pub use parts::part_dialog;
-pub use parts::parts_many;
-pub use parts::parts_place;
-pub use parts::stock;
-pub use parts::symbol_editor;
-mod start;
-// The public paths of the areas' modules, kept for the crate's users.
+pub mod parts;
+pub mod start;
 pub use start::drawing_import::DrawingKind;
 pub use start::eplan_import::{EplanKind, EplanStep};
-pub use start::startup;
 // The imports whose reading runs as a job.
 mod read_jobs;
 pub(crate) use start::external::collision_count;
@@ -72,10 +61,7 @@ mod bulk;
 // Copy pages… (doc 06 §3.6).
 mod delete;
 mod find;
-mod pages;
-// The public paths of the areas' modules, kept for the crate's users.
-pub use pages::frame_edit;
-pub use pages::text_styles;
+pub mod pages;
 pub(crate) use schematic::interruption::natural_cmp;
 // The export job, the notifications, the recovery dialog.
 mod jobs;
@@ -101,9 +87,7 @@ pub mod what_picker;
 pub use start::templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
 };
-mod properties;
-// The public paths of the areas' modules, kept for the crate's users.
-pub use properties::own_fields;
+pub mod properties;
 mod table_file;
 pub(crate) mod tools;
 // Where the outcome of an act of the window is said.
@@ -113,14 +97,9 @@ mod selected;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.
-mod outputs;
+pub mod outputs;
 mod wiring;
 mod workspaces;
-// The public paths of the areas' modules, kept for the crate's users.
-pub use outputs::labels;
-pub use outputs::package;
-pub use outputs::print;
-pub use outputs::rework;
 // The user's keymap and the keymap editor.
 mod keymaps;
 // The one-time tips, the glossary pane and the wire-colour view.
@@ -132,7 +111,6 @@ mod prompts;
 pub use glossary::GlossaryRow;
 pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, PromptSpec};
-pub use station::{rack_position_text, rack_positions_text, rack_slot_text};
 pub use tips::Tip;
 
 pub use bulk::PURGE_LISTED;
@@ -141,7 +119,6 @@ pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
 pub use pages::revision::RevisionStep;
-pub use parts::parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
 pub use row_ops::NavRename;
 pub use schematic::bond::BOND_KINDS;
 pub use schematic::drawing::TextPopup;
@@ -375,16 +352,16 @@ pub enum Dialog {
     Templates(Box<TemplatesDialog>),
     /// Project ▸ Text styles… (`text_styles.open`): the project's text styles by what they print, each with its height,
     /// typeface, bold and a sample; Standard sizes, Reset all, Close.
-    TextStyles(Box<text_styles::TextStylesDialog>),
+    TextStyles(Box<pages::text_styles::TextStylesDialog>),
     /// Output ▸ Workshop ▸ Rework list… (`rework.show`): what it compares with, the work in one line, the rows;
     /// Export… and Close.
-    Rework(Box<rework::ReworkDialog>),
+    Rework(Box<outputs::rework::ReworkDialog>),
     /// Output ▸ Workshop ▸ Labels… (`labels.show`): which labels, the files with their ticks, the label file's profile
     /// with Change…, the labels that do not fit; Export and Close.
-    Labels(Box<labels::LabelsDialog>),
+    Labels(Box<outputs::labels::LabelsDialog>),
     /// Output ▸ Workshop ▸ Package… (`package.export`): what goes in, what stood in the release check, the revision,
     /// Without personal data and the file; Write (draft) package and Cancel.
-    Package(Box<package::PackageDialog>),
+    Package(Box<outputs::package::PackageDialog>),
     /// View, Workspace, Save layout as: a name typed by the user.
     SaveWorkspace {
         /// The text of the field.
@@ -447,13 +424,13 @@ pub enum Dialog {
     },
     /// Choose part…: the part selection dialog, a 640-px form with the search, the filters, the result list
     /// and Choose.
-    PartChoose(Box<part_dialog::PartChooser>),
+    PartChoose(Box<parts::part_dialog::PartChooser>),
     /// Output ▸ Print…: the print pre-dialog, its options beside the preview of the print
     /// set, which builds as a job; Print… and Open in PDF viewer hand the built set to the window's platform.
-    Print(Box<print::PrintDialog>),
-    /// Output ▸ Export PDF…: which pages, the Range of Print… ([`print::PageChoice`]), with Export…, which asks for the
-    /// file.
-    ExportPdf(Box<print::PageChoice>),
+    Print(Box<outputs::print::PrintDialog>),
+    /// Output ▸ Export PDF…: which pages, the Range of Print… ([`outputs::print::PageChoice`]), with Export…, which
+    /// asks for the file.
+    ExportPdf(Box<outputs::print::PageChoice>),
     /// The project changed on disk and the change collides with unsaved edits: each colliding field with its record
     /// in words, its base, mine and theirs, and the side chosen; Apply (the choices), All mine, All theirs, and Decide
     /// later (Escape: saves stay held, the banner says why).
@@ -548,7 +525,7 @@ pub enum Dialog {
     /// The PLC import's preview (doc 10 §4.4, §6): the changes, conflicts, removed and parked objects of an exchange
     /// file against a configuration project, by tab, with the choices of its conflicts and parked objects; Apply or
     /// Cancel.
-    PlcImport(Box<crate::shell::plc_exchange::PlcImportCard>),
+    PlcImport(Box<crate::shell::plc::plc_exchange::PlcImportCard>),
     /// File ▸ Open .ewz…: Extract and open (into a new folder beside it), Open read-only, or Cancel.
     OpenEwz {
         /// The `.ewz` (never printed).
@@ -733,9 +710,9 @@ const TERMINAL_PICK_STEPS: u32 = 2;
 
 /// All state of the application shell.
 pub struct ShellModel {
-    symbol_editor: Option<symbol_editor::SymbolEditor>,
+    symbol_editor: Option<parts::symbol_editor::SymbolEditor>,
     /// Parts, the one place for parts, while it is shown.
-    parts: Option<Box<parts_place::PartsPlace>>,
+    parts: Option<Box<parts::parts_place::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
     /// session is the project's ([`ShellModel::parts_session`]).
     parts_alone: Option<Box<Session>>,
@@ -743,7 +720,7 @@ pub struct ShellModel {
     parts_opened: u64,
     symbol_editor_generation: u64,
     /// What the symbol editor's Copy and Cut hold, from one draft to the next.
-    symbol_clipboard: symbol_editor::Clipboard,
+    symbol_clipboard: parts::symbol_editor::Clipboard,
     mode: Mode,
     config: ShellConfig,
     settings: Settings,
@@ -809,7 +786,7 @@ pub struct ShellModel {
     /// The tree row whose label is being renamed.
     rename: Option<NavRename>,
     /// The column mapping step of the parts import.
-    parts_map: Option<PartsMap>,
+    parts_map: Option<parts::PartsMap>,
     /// The chips of the line "Not on this page" (doc 16a §6.24), and the (selection generation, page) they were made for.
     chips: Vec<navigators::Chip>,
     chips_for: Option<(u64, Option<crate::canvas::PageId>)>,
@@ -854,7 +831,7 @@ pub struct ShellModel {
     /// The look for the recent projects' folders and what it found (the start page's Not found line).
     recent_look: start::recent::RecentLook,
     /// The print pre-dialog's build, its built set and the print request for the window.
-    print: print::PrintState,
+    print: outputs::print::PrintState,
     /// The visible toasts and the notifications log.
     notes: crate::notifications::NotificationLog,
     /// The history's marker lines of the open project session (exports, recoveries), by revision.
@@ -904,20 +881,30 @@ pub struct ShellModel {
         u64,
         std::collections::BTreeMap<ew_api::output::Uuid, Option<ew_api::output::RackView>>,
     )>,
-    /// What the station views on show draw ([`station::StationShown`]), kept for the state each was made for: one
+    /// What the station views on show draw ([`plc::station::StationShown`]), kept for the state each was made for: one
     /// per group of tabs.
     #[allow(clippy::type_complexity)]
-    station_cache: std::cell::RefCell<Vec<(station::StationKey, std::sync::Arc<station::StationShown>)>>,
+    station_cache: std::cell::RefCell<
+        Vec<(
+            plc::station::StationKey,
+            std::sync::Arc<plc::station::StationShown>,
+        )>,
+    >,
     /// The package dialog a fix of one of its findings left for the fix's card, with the project epoch it was opened
     /// on, which opens again once that card is gone ([`ShellModel::return_to_package`]).
-    package_after_fix: Option<(u64, package::PackageDialog)>,
+    package_after_fix: Option<(u64, outputs::package::PackageDialog)>,
     /// The project's settings rows the command search finds by their words, kept for the project session and the
     /// revision they were read for ([`palette::SettingRow`]): read once per change, not once per frame.
     #[allow(clippy::type_complexity)]
     settings_cache: std::cell::RefCell<Option<((u64, u64), std::sync::Arc<Vec<palette::SettingRow>>)>>,
     /// What the selection shows on a panel page (the ways of its wires, a duct's fullest piece), kept for the revision,
     /// the page and the selection it was worked out for: once per change, not once per frame.
-    marks_cache: std::cell::RefCell<Option<(cabinet::MarksKey, std::sync::Arc<cabinet::SelectionMarks>)>>,
+    marks_cache: std::cell::RefCell<
+        Option<(
+            cabinet::cabinet::MarksKey,
+            std::sync::Arc<cabinet::cabinet::SelectionMarks>,
+        )>,
+    >,
     /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs.
     #[allow(clippy::type_complexity)]
     report_previews: std::cell::RefCell<(
@@ -1369,7 +1356,7 @@ impl ShellModel {
             today: None,
             jobs: crate::jobs::JobsState::default(),
             recent_look: start::recent::RecentLook::default(),
-            print: print::PrintState::default(),
+            print: outputs::print::PrintState::default(),
             notes: crate::notifications::NotificationLog::default(),
             markers: Vec::new(),
             recovery_stash: None,
@@ -1387,7 +1374,7 @@ impl ShellModel {
             parts_alone: None,
             parts_opened: 0,
             symbol_editor_generation: 0,
-            symbol_clipboard: symbol_editor::Clipboard::default(),
+            symbol_clipboard: parts::symbol_editor::Clipboard::default(),
             dispatch_log: None,
             person: mode == Mode::Gui,
             revision: pages::revision::RevisionState::default(),

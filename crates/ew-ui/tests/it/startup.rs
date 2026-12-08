@@ -8,7 +8,7 @@ use crate::support;
 
 use egui::Key;
 use egui_kittest::kittest::Queryable;
-use ew_viewmodel::shell::startup::{CRASH_DIR, ENDED_LINE};
+use ew_viewmodel::shell::start::startup::{CRASH_DIR, ENDED_LINE};
 use ew_viewmodel::shell::{Mode, ShellConfig, ShellModel};
 use support::{Scripted, Tmp, harness_with, settle};
 

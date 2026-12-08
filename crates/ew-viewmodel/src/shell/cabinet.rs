@@ -15,5 +15,5 @@ pub(in crate::shell) mod drilling;
 pub(in crate::shell) mod arrange;
 // Route on a panel page: the card of a cabinet's plan (doc 12 §12.5)
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/cabinet/cabinet.rs
-pub mod cabinet;
-pub use cabinet::*;
+pub(in crate::shell) mod cabinet;
+pub use cabinet::{CabinetCard, CabinetMarks, DuctPieceMark};

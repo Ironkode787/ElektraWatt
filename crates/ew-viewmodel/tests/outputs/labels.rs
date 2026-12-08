@@ -10,7 +10,7 @@ use crate::common;
 
 use common::{Tmp, copy_dir, done, refused};
 use ew_viewmodel::shell::Dialog;
-use ew_viewmodel::shell::labels::LabelsDialog;
+use ew_viewmodel::shell::outputs::labels::LabelsDialog;
 use serde_json::json;
 
 fn labels(s: &ew_viewmodel::shell::ShellModel) -> &LabelsDialog {

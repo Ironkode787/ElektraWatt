@@ -1410,7 +1410,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         })),
     ),
     // What a person does with the drawing's selection, as on a page: the page's own keys run these while the
-    // editor shows ([`crate::shell::symbol_editor::EDIT_KEYS`]).
+    // editor shows ([`crate::shell::parts::symbol_editor::EDIT_KEYS`]).
     with_params(
         "items:json, mode?:enum(replace|add|toggle)",
         hidden(act(

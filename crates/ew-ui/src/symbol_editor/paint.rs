@@ -22,7 +22,7 @@ const ANCHOR_ARM_PT: f32 = 9.0;
 /// How far the named anchor's word stands from the anchor, along each axis, in points.
 const ANCHOR_NAME_PT: f32 = 8.0;
 use ew_viewmodel::ew_api::symbols::{self, SymbolDraft};
-use ew_viewmodel::shell::symbol_editor::Item;
+use ew_viewmodel::shell::parts::symbol_editor::Item;
 use ew_viewmodel::strings;
 
 fn label(key: strings::Key<'_>) -> &'static str {

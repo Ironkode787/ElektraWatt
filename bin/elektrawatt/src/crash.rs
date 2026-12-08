@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ew_viewmodel::settings::{user_only_dir, user_only_file, user_only_options};
-use ew_viewmodel::shell::startup::ENDED_LINE;
+use ew_viewmodel::shell::start::startup::ENDED_LINE;
 
 /// The start of the process, read once by [`install`].
 static START: OnceLock<SystemTime> = OnceLock::new();

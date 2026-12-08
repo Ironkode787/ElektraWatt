@@ -784,7 +784,7 @@ fn jobs_wait_chooses_the_newest_job_no_step_waited_for_whatever_the_polls_took()
 #[test]
 fn export_pdf_asks_which_pages() {
     use ew_viewmodel::shell::Dialog;
-    use ew_viewmodel::shell::print::PrintRange;
+    use ew_viewmodel::shell::outputs::print::PrintRange;
     let tmp = Tmp::new("export-pages");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     done(&mut s, "navigator.show", json!({"kind": "pages"}));

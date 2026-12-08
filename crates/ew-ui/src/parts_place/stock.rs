@@ -10,8 +10,8 @@
 use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts::{PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts_place::PartsPlace;
-use ew_viewmodel::shell::stock::{StockPlace, stock_rule};
+use ew_viewmodel::shell::parts::parts_place::PartsPlace;
+use ew_viewmodel::shell::parts::stock::{StockPlace, stock_rule};
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::{Value, json};
 
@@ -68,7 +68,7 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                 let word = strings::format(
                     key!("parts-stock-group"),
                     &[
-                        &ew_viewmodel::shell::part_dialog::part_kind_plural(kind),
+                        &ew_viewmodel::shell::parts::part_dialog::part_kind_plural(kind),
                         stock_rule(kind).unwrap_or_default(),
                     ],
                 );
@@ -202,7 +202,7 @@ fn offers(ui: &mut Ui, shell: &ShellModel, kind: &str, picked: &mut Option<Strin
             "{} {} \u{b7} {}",
             o.offer.part_number,
             o.offer.manufacturer,
-            ew_viewmodel::shell::parts_place::lives_word(&o.lives)
+            ew_viewmodel::shell::parts::parts_place::lives_word(&o.lives)
         );
         if crate::components::choice_row(ui, false, words).clicked() {
             *picked = Some(o.param());

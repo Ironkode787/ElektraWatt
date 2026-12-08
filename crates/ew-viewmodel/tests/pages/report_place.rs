@@ -408,7 +408,7 @@ fn the_page_choice_says_that_a_place_does_not_print() {
     assert!(
         !choice
             .ranges()
-            .contains(&ew_viewmodel::shell::print::PrintRange::Current),
+            .contains(&ew_viewmodel::shell::outputs::print::PrintRange::Current),
         "{:?}",
         choice.ranges()
     );

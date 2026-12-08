@@ -1182,7 +1182,7 @@ impl ShellModel {
                 }
                 RowMenuItem::RenameField | RowMenuItem::RemoveField => {
                     let mut params = Map::new();
-                    let key = crate::shell::own_fields::own_key(&row).unwrap_or_default();
+                    let key = crate::shell::properties::own_fields::own_key(&row).unwrap_or_default();
                     params.insert("key".to_owned(), Value::String(key.to_owned()));
                     if item == RowMenuItem::RenameField {
                         self.act_field_rename(&params)

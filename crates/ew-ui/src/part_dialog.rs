@@ -14,7 +14,7 @@
 
 use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::part_dialog::{PART_ROWS, PartChooser};
+use ew_viewmodel::shell::parts::part_dialog::{PART_ROWS, PartChooser};
 use ew_viewmodel::strings;
 use ew_viewmodel::{count_key, key};
 use serde_json::json;
@@ -567,7 +567,7 @@ fn what_follows(
     (act, height): (Option<usize>, f32),
     events: &mut Vec<Event>,
 ) {
-    use ew_viewmodel::shell::part_dialog::ReplaceWords;
+    use ew_viewmodel::shell::parts::part_dialog::ReplaceWords;
     let t = theme::current(ui.ctx());
     egui::Frame::NONE
         .fill(t.surface_sunken.color32())

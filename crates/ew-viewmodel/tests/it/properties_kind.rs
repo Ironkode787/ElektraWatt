@@ -248,7 +248,7 @@ fn an_air_supplys_menu_offers_its_medium_and_no_potential() {
 #[test]
 fn a_symbol_drawn_as_pneumatic_gives_a_pneumatic_device() {
     use ew_api::symbols::schema::Discipline;
-    use ew_viewmodel::shell::symbol_editor::function_kinds;
+    use ew_viewmodel::shell::parts::symbol_editor::function_kinds;
     let tmp = Tmp::new("props-kind-symbol");
     let mut s = tmp.empty_shell(Mode::Headless);
     crate::common::make_project(&mut s, &tmp.0.join("project"), &[]);

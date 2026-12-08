@@ -10,7 +10,7 @@
 use egui::Ui;
 use ew_viewmodel::ew_api::PackageMember;
 use ew_viewmodel::key;
-use ew_viewmodel::shell::package::{PackageDialog, PackageFinding};
+use ew_viewmodel::shell::outputs::package::{PackageDialog, PackageFinding};
 use ew_viewmodel::strings;
 use serde_json::json;
 

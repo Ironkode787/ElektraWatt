@@ -92,7 +92,7 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
 fn show_frame_cell(
     ctx: &egui::Context,
     shell: &ShellModel,
-    cell: &ew_viewmodel::shell::frame_edit::FrameCellEditor,
+    cell: &ew_viewmodel::shell::pages::frame_edit::FrameCellEditor,
     buffer: &mut Option<String>,
     events: &mut Vec<Event>,
 ) {

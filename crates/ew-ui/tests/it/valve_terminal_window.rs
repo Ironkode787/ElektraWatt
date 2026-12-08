@@ -433,7 +433,7 @@ fn profinet_terminal(d: &mut Driver, valves: usize) -> Uuid {
 
 /// Whether the To do list of the station view on show still asks for the terminal on a fluid page.
 fn asks_for_fluid_page(d: &mut Driver) -> bool {
-    use ew_viewmodel::shell::station::TodoFix;
+    use ew_viewmodel::shell::plc::station::TodoFix;
     d.shell_mut()
         .station_todo()
         .iter()

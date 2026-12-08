@@ -11,7 +11,7 @@
 use egui::{Id, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::startup::StartupOffer;
+use ew_viewmodel::shell::start::startup::StartupOffer;
 use serde_json::json;
 
 use crate::app::Event;
