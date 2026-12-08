@@ -438,6 +438,16 @@
       "minimum": 0,
       "type": "integer"
     },
+    "added": {
+      "description": "The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one\ndevice (two auxiliary blocks) are two placements; absent: the device's own use of `part`\n([`Device::placed_use`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member\nwithout cascade semantics (ADR-0011); an older project reads as it did.",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "carrier": {
       "$ref": "#/$defs/CarrierRef",
       "description": "The carrier or surface it sits on (delete policy forbid)."

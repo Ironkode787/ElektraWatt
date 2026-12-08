@@ -355,10 +355,8 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
             let part = match &pl.part {
                 Some(r) => Some(
                     device
-                        .parts
-                        .iter()
-                        .find(|u| u.part.copy == r.copy)
-                        .map_or_else(|| r.clone(), |u| u.part.clone()),
+                        .placed_use(r, pl.added)
+                        .map_or_else(|| r.clone(), |i| device.parts[i].part.clone()),
                 ),
                 None => primary_part(q, device),
             };

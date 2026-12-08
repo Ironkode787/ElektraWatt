@@ -13,7 +13,7 @@ use ew_derive::layout::{
     CarrierGeometry, Exempt, MountAs, Mountability, Mountable, PlacementGeometry, RailOccupancy, Unplaced,
 };
 use ew_ids::Id;
-use ew_schema::{Device, PartRef};
+use ew_schema::{Device, PartRef, PartUse};
 use ew_units::{Nm, Pt2, Rect};
 use serde_json::{Value, json};
 
@@ -211,8 +211,8 @@ fn the_mountable_predicate_case_by_case() {
     let of = |d: u128| q.get::<Mountable>(id(d)).as_ref().clone();
     let mountable = |how, primary: Option<u128>| Mountability::Mountable {
         how,
-        primary: primary.map(|p| PartRef::new(id(p))),
-        uses: primary.map(|p| PartRef::new(id(p))).into_iter().collect(),
+        primary: primary.map(|p| part_use(p, None)),
+        uses: primary.map(|p| part_use(p, None)).into_iter().collect(),
     };
     assert_eq!(of(D_ELSEWHERE), Mountability::NotConsidered, "case 1");
     assert_eq!(of(D_ENCLOSURE), Mountability::Exempt(Exempt::Layout), "case 2");
@@ -238,12 +238,12 @@ fn the_mountable_predicate_case_by_case() {
 fn unplaced_lists_the_mountable_devices_without_a_placement_in_tag_order() {
     let m = fixture(false).build();
     let q = Q::new(&m);
-    let list: Vec<(Id<Device>, Option<PartRef>)> = q.get::<Unplaced>(id(SPACE)).as_ref().clone();
+    let list: Vec<(Id<Device>, Option<PartUse>)> = q.get::<Unplaced>(id(SPACE)).as_ref().clone();
     // D_ELSEWHERE is of location B; the placed devices, the exempt ones and the enclosure are out. A device is listed
     // with its part use to place, a device without parts without one.
     assert_eq!(
         list,
-        vec![(id(D_BARE), Some(PartRef::new(id(P_BARE)))), (id(D_NOPART), None)]
+        vec![(id(D_BARE), Some(part_use(P_BARE, None))), (id(D_NOPART), None)]
     );
     assert!(
         q.get::<Unplaced>(id(0x9999)).is_empty(),
@@ -279,8 +279,18 @@ fn listed_of_two(placements: &[Option<u128>]) -> Vec<Option<PartRef>> {
     q.get::<Unplaced>(id(SPACE))
         .iter()
         .filter(|(d, _)| *d == id(D_TWO))
-        .map(|(_, p)| p.clone())
+        .map(|(_, u)| u.as_ref().map(|u| u.part.clone()))
         .collect()
+}
+
+/// A part use of the copy `p` with the added-part number `added`, quantity 1.
+fn part_use(p: u128, added: Option<u16>) -> PartUse {
+    PartUse {
+        part: PartRef::new(id(p)),
+        qty: ew_units::Dec3::ONE,
+        added,
+        extra: Default::default(),
+    }
 }
 
 /// A placement that names no part, as every placement of a project made before part uses were told apart, places the

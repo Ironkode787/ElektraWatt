@@ -22,7 +22,8 @@ use std::sync::Arc;
 use ew_derive::layout::{
     CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile,
     Quarter, RailAxis, RailExtent, RailItem, ThingRecord, Unplaced, brackets, carrier_labels, free_length,
-    location_text, member_order, member_slot, primary_part, rail_extent, rail_items, runs,
+    location_text, member_order, member_slot, primary_part, primary_use, rail_extent, rail_items, runs,
+    use_key,
 };
 use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
@@ -790,7 +791,7 @@ pub struct UnplacedDevice {
     pub device: Uuid,
     /// The part copy to place; `None` for a strip and a device without parts.
     pub part: Option<Uuid>,
-    /// Whether it is a part use beside the primary one (a door coupling handle).
+    /// Whether it is a part use beside the primary one (a door coupling handle, an added block).
     pub second: bool,
     /// Its tag as a sentence names it (`F55`, `-201U9`).
     pub label: String,
@@ -1180,11 +1181,11 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
         let Some(dev) = devices.get(d) else {
             continue;
         };
-        let primary = primary_part(q, dev);
-        let part = use_part.clone().or_else(|| primary.clone());
+        let primary = primary_use(q, dev);
+        let part = use_part.as_ref().or(primary.as_ref()).map(|u| u.part.clone());
         let second = use_part
             .as_ref()
-            .is_some_and(|u| primary.as_ref().is_none_or(|p| p.copy != u.copy));
+            .is_some_and(|u| primary.as_ref().is_none_or(|p| use_key(p) != use_key(u)));
         let mech = part
             .as_ref()
             .and_then(|p| parts.get(p.copy))
@@ -1239,7 +1240,7 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
         }
         out.push(UnplacedDevice {
             device: d.as_uuid(),
-            part: use_part.as_ref().map(|p| p.copy.as_uuid()),
+            part: use_part.as_ref().map(|u| u.part.copy.as_uuid()),
             second,
             label: device_tag(q, d),
             part_number: part
@@ -1643,7 +1644,7 @@ impl crate::Session {
         let (space, use_part) = q.table::<LayoutSpace>().iter().find_map(|(space, _)| {
             let unplaced = q.get::<Unplaced>(space);
             let (_, part) = unplaced.iter().find(|(x, _)| *x == d)?;
-            Some((space, part.clone()))
+            Some((space, part.as_ref().map(|u| u.part.clone())))
         })?;
         let part = use_part.or_else(|| primary_part(&q, q.devices().get(d)?));
         let cutout = part

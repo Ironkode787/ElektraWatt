@@ -95,7 +95,7 @@ says its members; what they mean:
 | `Enclosure` | `space`, `device` (-UC1, which carries the enclosure part), `pose` | the enclosure is a device, so its part reaches the parts list by the one path |
 | `MountingSurface` | `enclosure`, `kind: plate \| door \| left \| right \| top \| bottom`, `device?` (a surface part of its own: the plate -UC1-U1), `frame`, `usable` (the sheet's outline in its frame), `edge_margin?` (the strip along a door's or a wall's edge where nothing is cut), `hinge?: left \| right` (a door), `datum?: bottom_left \| bottom_right \| top_left \| top_right` (absent: the project's, `WorkshopSettings.datum`, bottom left when that is absent too), `pe_bond` | one per face of the cabinet (§2.8); the plate is made with the enclosure, every other face the first time a page shows it (§3.1) |
 | `Carrier` | `surface`, `kind: rail \| duct`, `part?`, `path` (surface frame), `params` (§2.4), `pe_bond`, `hole_choices` | a layout-only part, counted in the parts list by length; `hole_choices`: its fixing holes moved or left out ([12](12-surface-features.md) §10.4) |
-| `Placement` | `device`, `function?`, `part?`, `carrier: carrier \| surface`, `pose`, `locked`, `label_at?`, `hole_choices` | §2.3 |
+| `Placement` | `device`, `function?`, `part?`, `added?`, `carrier: carrier \| surface`, `pose`, `locked`, `label_at?`, `hole_choices` | §2.3 |
 | `SurfaceFeature` | `surface`, `at` (its centre in the surface frame), `hole` (§2.5), `purpose?` (what it is for, in the person's words: "Earth stud"), `cable?` (the cable whose gland it holds, §3.9; delete policy unlink), `for_cable` (made for a cable: true stays when the cable is gone) | a hole a person added: by hand, or a cable's gland he placed; every other hole is derived ([12](12-surface-features.md) §10) |
 | `RouteOverride` | none: rank 55 stays reserved | A way is not pinned by hand ([12-3d](12-3d-routing-thermal.md) §8.7). A length typed by hand is `WireOverrides.length` of the wire's carrier connection ([03](03-domain-model.md) §9, [13](13-manufacturing-outputs.md) §3.3), so that it also exists without a layout space |
 | `committed_route` | `space`, `wire`, `ends`, `way`, `run` ([12-3d](12-3d-routing-thermal.md) §8.5) | Written only by Route; ID `v5(wire, "route")`; the length is made from `run` and rounded once, when the `WireRecord` is built ([12-3d](12-3d-routing-thermal.md) §9) |
@@ -132,7 +132,8 @@ the bottom-left corner of its front: -102S1 at (255, 465) mm is `"carrier":{"sur
 |---|---|---|
 | `device` | the placed device | cascade with the device |
 | `function?` | one function placed on its own | must belong to `device` |
-| `part?` | which part use of the device the placement realises; absent: the primary part (the first part use whose part has a mount kind). A device with a part in the door and a part on the plate has a placement for each: -101Q1's switch on rail 1 and its door coupling handle in the door | EW-LAY-003 if it names no part use of the device |
+| `part?` | the part copy of the part use the placement realises; absent: the primary part (the first part use whose part has a mount kind). A device with a part in the door and a part on the plate has a placement for each: -101Q1's switch on rail 1 and its door coupling handle in the door | EW-LAY-003 if it names no part use of the device |
+| `added?` | with `part`, the added-part number of the use it realises (`PartUse.added`, [07-behaviour-libraries](07-behaviour-libraries.md) rule 6), so that two identical auxiliary blocks of one device are two placements; absent: the device's own use of `part`, else its first use of `part` (as a placement made before the member reads) | EW-LAY-003 if the device has no use of `part` with that number |
 | `carrier` | a rail, or a surface itself (`{"surface": id}`): the plate, a door, a wall | delete policy forbid (§3.6) |
 | `pose` | relative to the carrier | per carrier kind (below) |
 | `locked` | left alone by push, swap and auto-fill | — |
@@ -248,10 +249,12 @@ EW-LAY-001 and the unplaced list need one definition of "a device that must appe
 2. The device of an enclosure or of a surface is exempt: they are the layout (-UC1, -UC1-U1).
 3. A strip with terminals is mountable as one placement without a part (-X1011, -X1021, -X1031).
 4. A terminal of a strip, a cable and a device without functions are exempt (-X1011:1, -101W1).
-5. **The primary part is to be placed, and each further part use whose part goes in a cut-out**: the primary part is
-   the first part use whose mount kind is other than `none` and `on_parent`; -101Q1 with its switch (TS 35) and its
-   door coupling handle (in a cut-out) is listed twice until both are placed. A further part use on a rail or on
-   screws is placed with its device, as projects made before hold it (an accessory listed as a part use of its own).
+5. **The primary part is to be placed, each further part use whose part goes in a cut-out, and each added part that
+   mounts by itself**: the primary part is the first part use whose mount kind is other than `none` and `on_parent`;
+   -101Q1 with its switch (TS 35) and its door coupling handle (in a cut-out) is listed twice until both are placed,
+   and a main switch with two identical auxiliary blocks on the rail three times, once per block. A further part use
+   of the device's own on a rail or on screws is placed with its device, as projects made before hold it (an accessory
+   listed as a part use of its own).
 6. Part uses that are all `on_parent` or `none` are exempt (-201K1-Q1, mounted on its valve terminal).
 7. Part uses without a mount kind are mountable with an unknown footprint.
 8. A device without parts whose functions are all of the PE point's FnDef category is exempt as an integral PE
@@ -492,7 +495,10 @@ The command reference lists every `layout.*` command with its parameters; what t
   or when it lies off the sheet. The general delete removes a feature.
 - `layout.hole_choice {placement | carrier, index, offset?, omit?}` moves a derived hole or leaves it out; neither
   given puts it back. Refused: an index the owner has no hole at.
-- `layout.place` and `layout.move` accept a surface of every kind, with the fit of §2.5.
+- `layout.place` and `layout.move` accept a surface of every kind, with the fit of §2.5. A placement records the part
+  use it realises as `part` and `added` (§2.3): `layout.place {part}` takes the first use of that copy that no
+  placement realises yet, so two identical auxiliary blocks are placed one after the other and a third placement is
+  refused as one placed already; `layout.move {part}` keeps the use the placement realises where it is of that copy.
 - `layout.shift {things, by}` moves the things named (placements, holes by hand and carriers of one surface) by one
   amount in the surface's frame, all of them or none; `layout.centre {things, x?, y?}` gives every free thing named
   the centre `x`, `y` from its surface's datum, one measure for all ([12-3d](12-3d-routing-thermal.md) §12.6). The
@@ -618,7 +624,7 @@ show their revision stamp.
 |---|---|---|---|---|---|---|
 | EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
 | EW-LAY-002 | Placement without device | structural (cascade) | prevent | MVP | invariant; on lenient import an unmatched QET rectangle becomes a layout graphic, never a placement | — |
-| EW-LAY-003 | Placement's part use is not on the device (FR-LAY-059) | error | online | MVP | `Placement.part` ∉ `device.parts` | realise primary part |
+| EW-LAY-003 | Placement's part use is not on the device (FR-LAY-059) | error | online | MVP | (`Placement.part`, `Placement.added`) ∉ `device.parts` | realise primary part |
 | EW-LAY-004 | Device location ≠ layout space location | warning | online | MVP | structure query | remove / move placement |
 | EW-LAY-005 | CP3D pattern does not cover the device's physical schematic CPs (after the macro mapping table) | error (blocks routing of affected wires) | online | 1.0 | designation multiset per function | open macro editor; add mapping entry |
 | EW-LAY-006 | Overlap or collision: 2D footprints per surface (MVP); the closed door, by number ([12-3d](12-3d-routing-thermal.md) §7, 1.0); solids with the 3D view | error | online, release | MVP / 1.0 | §7 | — |

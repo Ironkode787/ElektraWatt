@@ -17,7 +17,7 @@ use ew_derive::layout::{
     Fit, Mountable, PathError, PlacementGeometry, PoseError, PoseOn, Profile, Quarter, RailAxis, RailExtent,
     RailItem, Resolution, SnapError, SnapMode, Unplaced, carrier_label, cascade, cascade_mirrored,
     check_path, check_pose, clip_offset, fits_rail, member_order, member_slot, min_gap, next_fit,
-    plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size,
+    plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size, use_key,
 };
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
 use ew_derive::{
@@ -208,17 +208,22 @@ fn is_strip_with_terminals(tx: &TxBuilder<'_>, device: &Device) -> bool {
 /// footprint). `None` for a strip with terminals, a device without parts and one whose parts all mount on their
 /// parent or not at all.
 fn primary_part(tx: &TxBuilder<'_>, device: &Device) -> Option<PartRef> {
+    primary_use(tx, device).map(|u| u.part)
+}
+
+/// The part use of [`primary_part`], with its added-part number.
+fn primary_use(tx: &TxBuilder<'_>, device: &Device) -> Option<PartUse> {
     if is_strip_with_terminals(tx, device) {
         return None;
     }
-    let kind_of = |u: &ew_schema::PartUse| mech_of(tx, u.part.copy).and_then(|m| m.mount_kind);
+    let kind_of = |u: &PartUse| mech_of(tx, u.part.copy).and_then(|m| m.mount_kind);
     let mounts = device
         .parts
         .iter()
         .find(|u| kind_of(u).is_some_and(|k| !matches!(k, MountKind::None | MountKind::OnParent)));
     mounts
         .or_else(|| device.parts.iter().find(|u| kind_of(u).is_none()))
-        .map(|u| u.part.clone())
+        .cloned()
 }
 
 /// The part a placement realises for the checks: its own, else the device's primary part (an imported `None` still
@@ -1386,13 +1391,14 @@ fn move_neighbours(tx: &mut TxBuilder<'_>, neighbours: Vec<(Id<Placement>, Pose3
 /// "Pushing would move S51 past the rail end by 20 mm.").
 ///
 /// The placement always records the part use it realises: the given `part` (a copy the device uses; its use's
-/// reference is copied, variant included), else the device's primary mountable part at this moment (the first part
-/// use whose part mounts, else the first without a mount kind); a strip with terminals and a device without a part
-/// record none. `function` places one function of the device separately.
+/// reference is copied, variant included, and its added-part number as `added`; of several uses of that copy, two
+/// identical auxiliary blocks, the first that is not placed yet), else the device's primary mountable part at this
+/// moment (the first part use whose part mounts, else the first without a mount kind); a strip with terminals and a
+/// device without a part record none. `function` places one function of the device separately.
 ///
 /// Rejected: a device, carrier or surface that does not exist (`/device`, `/carrier`); a function that does not exist
 /// or is not the device's (`/function`); a part the device does not use (`/part`); a second placement of one (device,
-/// part, function); a part whose mount kind does not fit the rail's profile (the table of `ew_derive::layout`); a pose
+/// part use, function); a part whose mount kind does not fit the rail's profile (the table of `ew_derive::layout`); a pose
 /// outside the carrier kind's degrees of freedom (a rail: `t = (s, 0, 0)` turned 0° or 180°; a surface: `t = (u, v,
 /// 0)` turned `k · 90°`; a duct carries none) or off the rail (`s ∉ [0, L]`). Interactive. Outcome: the placement.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -1419,15 +1425,56 @@ pub struct PlaceDevice {
     pub mode: Option<PlaceMode>,
 }
 
-/// The identity of a placement for the duplicate check: (device, part copy and variant, function).
-type PlacementKey = (
-    Id<Device>,
-    Option<(Id<Part>, Option<Ident>)>,
-    Option<Id<Function>>,
-);
+/// The identity of a placement of one device for the duplicate check: the part use it realises (its copy and added-part
+/// number, `ew_derive::layout::use_key`) and its function.
+type PlacementKey = (Option<(Id<Part>, Option<u16>)>, Option<Id<Function>>);
 
-fn placement_key(device: Id<Device>, part: Option<&PartRef>, function: Option<Id<Function>>) -> PlacementKey {
-    (device, part.map(|p| (p.copy, p.variant.clone())), function)
+/// The [`PlacementKey`] of the placement `pl` of `device`: the use it names ([`Device::placed_use`]), else the primary
+/// one; a placement whose use left the device by what it names.
+fn placement_key(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> PlacementKey {
+    let used = match &pl.part {
+        Some(r) => Some(
+            device
+                .placed_use(r, pl.added)
+                .map_or((r.copy, pl.added), |i| use_key(&device.parts[i])),
+        ),
+        None => primary_use(tx, device).map(|u| use_key(&u)),
+    };
+    (used, pl.function)
+}
+
+/// The keys of the placements of `device` other than `except`.
+fn placed_keys(tx: &TxBuilder<'_>, device: &Device, except: Option<Id<Placement>>) -> BTreeSet<PlacementKey> {
+    tx.placements_of_device(device.id)
+        .into_iter()
+        .filter(|p| Some(*p) != except)
+        .filter_map(|p| tx.get::<Placement>(p))
+        .map(|p| placement_key(tx, device, &p))
+        .collect()
+}
+
+/// The part use of `device` that a placement of `function` realising the copy `copy` takes: `mine` where it is a use of
+/// that copy, else the first use of that copy that no placement in `placed` realises (two identical added parts are
+/// placed one after the other), else the first of that copy (refused as placed already). `None`: the device does not
+/// use the copy.
+fn use_of_copy(
+    device: &Device,
+    copy: Id<Part>,
+    function: Option<Id<Function>>,
+    placed: &BTreeSet<PlacementKey>,
+    mine: Option<(Id<Part>, Option<u16>)>,
+) -> Option<PartUse> {
+    let of_copy: Vec<&PartUse> = device.parts.iter().filter(|u| u.part.copy == copy).collect();
+    of_copy
+        .iter()
+        .find(|u| Some(use_key(u)) == mine)
+        .or_else(|| {
+            of_copy
+                .iter()
+                .find(|u| !placed.contains(&(Some(use_key(u)), function)))
+        })
+        .or_else(|| of_copy.first())
+        .map(|u| (*u).clone())
 }
 
 impl Command for PlaceDevice {
@@ -1460,9 +1507,10 @@ impl Command for PlaceDevice {
                 ));
             }
         }
-        let part = match self.part {
-            Some(copy) => match device.parts.iter().find(|u| u.part.copy == copy) {
-                Some(u) => Some(u.part.clone()),
+        let placed = placed_keys(tx, &device, None);
+        let used = match self.part {
+            Some(copy) => match use_of_copy(&device, copy, self.function, &placed, None) {
+                Some(u) => Some(u),
                 None => {
                     return Err(CmdError::invalid_params(
                         name,
@@ -1471,15 +1519,11 @@ impl Command for PlaceDevice {
                     ));
                 }
             },
-            None => primary_part(tx, &device),
+            None => primary_use(tx, &device),
         };
-        let key = placement_key(self.device, part.as_ref(), self.function);
-        let placed: BTreeSet<PlacementKey> = tx
-            .placements_of_device(self.device)
-            .into_iter()
-            .filter_map(|p| tx.get::<Placement>(p))
-            .map(|p| placement_key(p.device, p.part.as_ref(), p.function))
-            .collect();
+        let key = (used.as_ref().map(use_key), self.function);
+        let added = used.as_ref().and_then(|u| u.added);
+        let part = used.map(|u| u.part);
         if placed.contains(&key) {
             return tx.reject(text!("refusal-layout-already-placed", tag(tx, self.device)));
         }
@@ -1513,6 +1557,7 @@ impl Command for PlaceDevice {
             device: self.device,
             function: self.function,
             part,
+            added,
             carrier,
             pose,
             locked: false,
@@ -1533,11 +1578,12 @@ impl Command for PlaceDevice {
 /// under its centre on the same rail, the segment between them re-laid with every gap kept where it still meets the
 /// new minimum gap. Push and swap of a locked placement are refused ("Unlock F55 to push or swap it."), and never move
 /// another locked placement. With `part` the placement realises that part use of its device instead
-/// (EW-LAY-003's quick fix "Realise the primary part"): checked as `layout.place` checks a part, its fit to a rail's
-/// profile checked when the part changes, and with `mode` the resolver reads the new part's extent; without `part`
-/// the realised part is unchanged. Rejected: a placement, carrier or surface that does not exist (`/placement`,
-/// `/carrier`); a part the device does not use (`/part`); a part that would give the device a second placement of one
-/// (device, part, function); an unfit part; a pose outside the carrier kind's degrees of freedom or off the rail; the
+/// (EW-LAY-003's quick fix "Realise the primary part"): checked as `layout.place` checks a part (its own use where it
+/// is one of that copy, else the first use of that copy not placed yet, with its added-part number), its fit to a
+/// rail's profile checked when the part changes, and with `mode` the resolver reads the new part's extent; without
+/// `part` the realised part use is unchanged. Rejected: a placement, carrier or surface that does not exist
+/// (`/placement`, `/carrier`); a part the device does not use (`/part`); a part that would give the device a second
+/// placement of one (device, part use, function); an unfit part; a pose outside the carrier kind's degrees of freedom or off the rail; the
 /// refusals of the mode. Interactive. Outcome: the placement.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1581,30 +1627,27 @@ impl Command for MovePlacement {
             .map_or_else(|| current.carrier.clone(), PlaceOnParam::to_ref);
         let target = target(tx, name, "/carrier", carrier.clone())?;
         // Another part use of the device, checked as `layout.place` checks it.
-        let new_part = match self.part {
+        let new_use = match self.part {
             None => None,
             Some(copy) => {
                 let device = tx.require::<Device>(current.device)?;
-                let Some(u) = device.parts.iter().find(|u| u.part.copy == copy) else {
+                let taken = placed_keys(tx, &device, Some(self.placement));
+                let mine = placement_key(tx, &device, &current).0;
+                let Some(u) = use_of_copy(&device, copy, current.function, &taken, mine) else {
                     return Err(CmdError::invalid_params(
                         name,
                         "/part",
                         text!("refusal-layout-part-unused", tag(tx, current.device)),
                     ));
                 };
-                let key = placement_key(current.device, Some(&u.part), current.function);
-                let taken = tx
-                    .placements_of_device(current.device)
-                    .into_iter()
-                    .filter(|p| *p != self.placement)
-                    .filter_map(|p| tx.get::<Placement>(p))
-                    .any(|p| placement_key(p.device, p.part.as_ref(), p.function) == key);
-                if taken {
+                if taken.contains(&(Some(use_key(&u)), current.function)) {
                     return tx.reject(text!("refusal-layout-already-placed", tag(tx, current.device)));
                 }
-                Some(u.part.clone())
+                Some(u)
             }
         };
+        let new_added = new_use.as_ref().map(|u| u.added);
+        let new_part = new_use.map(|u| u.part);
         let part_changes = new_part.is_some() && new_part != current.part;
         let part = new_part.clone().or_else(|| current.part.clone());
         if carrier != current.carrier || part_changes {
@@ -1638,8 +1681,9 @@ impl Command for MovePlacement {
         tx.update::<Placement>(self.placement, |p| {
             p.carrier = carrier;
             p.pose = pose;
-            if let Some(part) = new_part {
+            if let (Some(part), Some(added)) = (new_part, new_added) {
                 p.part = Some(part);
+                p.added = added;
             }
         })?;
         Ok(Outcome::primary((Kind::Placement, self.placement.cast())))

@@ -352,6 +352,7 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             device: device_id,
             function: None,
             part,
+            added: None,
             carrier: CarrierRef::Carrier(carrier_id),
             pose: Pose3 {
                 t: [s, Nm::ZERO, Nm::ZERO],

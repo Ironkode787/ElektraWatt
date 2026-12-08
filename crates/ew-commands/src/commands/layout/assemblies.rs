@@ -25,6 +25,7 @@ const BARE: RailItem = RailItem {
 struct Member {
     device: std::sync::Arc<Device>,
     part: Option<PartRef>,
+    added: Option<u16>,
     id: Id<Placement>,
     item: RailItem,
     ext: RailExtent,
@@ -35,17 +36,22 @@ struct Member {
 struct Measured {
     device: std::sync::Arc<Device>,
     part: Option<PartRef>,
+    added: Option<u16>,
     item: RailItem,
     ext: RailExtent,
 }
 
-/// Builds a device's item (turned 0°, unlocked; the part as `layout.place` records it), without minting its placement.
+/// Builds a device's item (turned 0°, unlocked; the part use as `layout.place` records it), without minting its
+/// placement.
 fn measure(tx: &TxBuilder<'_>, q: &Q, device: std::sync::Arc<Device>) -> Measured {
-    let part = primary_part(tx, &device);
+    let used = primary_use(tx, &device);
+    let added = used.as_ref().and_then(|u| u.added);
+    let part = used.map(|u| u.part);
     let (item, ext) = drop_item(q, &device, part.as_ref(), false, false, None);
     Measured {
         device,
         part,
+        added,
         item,
         ext,
     }
@@ -57,6 +63,7 @@ fn mint_member(tx: &mut TxBuilder<'_>, m: Measured) -> Member {
     Member {
         device: m.device,
         part: m.part,
+        added: m.added,
         id,
         item: RailItem {
             placement: Some(id),
@@ -371,6 +378,7 @@ impl Command for PlaceAssembly {
                 device: m.device.id,
                 function: None,
                 part: m.part,
+                added: m.added,
                 carrier: CarrierRef::Carrier(rail),
                 pose,
                 locked: false,
@@ -552,13 +560,13 @@ fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
     let primary = |d: Id<Device>| {
         devices
             .get(d)
-            .and_then(|dev| ew_derive::layout::primary_part(q, dev))
-            .map(|p| p.copy)
+            .and_then(|dev| ew_derive::layout::primary_use(q, dev))
+            .map(|u| use_key(&u))
     };
-    // A device's primary part is a fill's; a second part use (a door coupling handle) is not.
+    // A device's primary part is a fill's; a second part use (a door coupling handle, an added block) is not.
     q.get::<Unplaced>(space)
         .iter()
-        .filter(|(d, part)| part.as_ref().is_none_or(|p| Some(p.copy) == primary(*d)))
+        .filter(|(d, part)| part.as_ref().is_none_or(|u| Some(use_key(u)) == primary(*d)))
         .map(|(d, _)| *d)
         .filter(|d| {
             let Some(profile) = &profile else {
@@ -734,6 +742,7 @@ impl Command for AutoFill {
                 device: m.device.id,
                 function: None,
                 part: m.part,
+                added: m.added,
                 carrier: CarrierRef::Carrier(carrier),
                 pose,
                 locked: false,
@@ -750,14 +759,14 @@ impl Command for AutoFill {
     }
 }
 
-/// Whether a device's primary part use is placed: a placement that names no part or its primary part. A second part use
-/// placed in a door (a door coupling handle) leaves the device's rail part to a fill.
-fn primary_placed(tx: &TxBuilder<'_>, q: &Q, device: &Device) -> bool {
-    let primary = ew_derive::layout::primary_part(q, device).map(|p| p.copy);
+/// Whether a device's primary part use is placed: a placement that names no part or its primary part use. A second part
+/// use placed by itself (a door coupling handle in a door, an added block) leaves the device's rail part to a fill.
+fn primary_placed(tx: &TxBuilder<'_>, device: &Device) -> bool {
+    let primary = primary_use(tx, device).map(|u| use_key(&u));
     tx.placements_of_device(device.id)
         .into_iter()
         .filter_map(|p| tx.get::<Placement>(p))
-        .any(|p| p.part.as_ref().is_none_or(|r| Some(r.copy) == primary))
+        .any(|p| p.part.is_none() || placement_key(tx, device, &p).0 == primary)
 }
 
 /// Why `layout.auto_fill` does not place a listed device, after the tag and a colon: placed already, of
@@ -769,7 +778,7 @@ fn fill_refusal(
     space: Option<&LayoutSpace>,
     profile: Option<&MountKind>,
 ) -> Option<Text> {
-    if primary_placed(tx, q, device) {
+    if primary_placed(tx, device) {
         return Some(text!("refusal-layout-fill-placed"));
     }
     let location = q

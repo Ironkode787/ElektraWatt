@@ -36,7 +36,7 @@ use ew_derive::StructureOf;
 use ew_derive::layout::{
     Bracket, BracketRole, CarrierGeometry, Fit, GroupAccessories, PlacementGeometry, PoseError, PoseOn,
     Profile, RailAxis, RailOccupancy, Unplaced, carrier_label, check_pose, fits_rail, fits_surface,
-    member_order, primary_part, surface_pages,
+    member_order, primary_part, primary_use, surface_pages, use_key,
 };
 use ew_derive::part_confidence;
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
@@ -270,13 +270,17 @@ impl Rule for UnplacedDevice {
             let location = location_text(q, space.location);
             for (device, part) in q.get::<Unplaced>(space_id).iter() {
                 let name = device_name(q, *device);
-                // A part use beside the primary one (a door coupling handle) is reported for itself.
-                let primary = q.devices().get(*device).and_then(|d| primary_part(q, d));
+                // A part use beside the primary one (a door coupling handle, an added block) is reported for itself;
+                // an added part by its copy and number, so that two identical blocks are two findings.
+                let primary = q.devices().get(*device).and_then(|d| primary_use(q, d));
                 let second = part
                     .as_ref()
-                    .filter(|p| Some(p.copy) != primary.as_ref().map(|r| r.copy));
+                    .filter(|u| Some(use_key(u)) != primary.as_ref().map(use_key));
                 let (discriminator, form) = match second {
-                    Some(p) => (format!("unplaced:{}", p.copy.as_uuid()), "part"),
+                    Some(u) => match u.added {
+                        Some(n) => (format!("unplaced:{}:{n}", u.part.copy.as_uuid()), "part"),
+                        None => (format!("unplaced:{}", u.part.copy.as_uuid()), "part"),
+                    },
                     None => ("unplaced".to_owned(), "device"),
                 };
                 let mut f = Finding::new(
@@ -290,8 +294,8 @@ impl Rule for UnplacedDevice {
                 .arg("location", location.clone());
                 // A further part is a warning in release too: a project made before a door could hold it (its
                 // device placed once) releases as it did. A device with no placement keeps its release error.
-                if let Some(p) = second {
-                    f = f.arg("part", part_name(q, p)).at_release(Severity::Warning);
+                if let Some(u) = second {
+                    f = f.arg("part", part_name(q, &u.part)).at_release(Severity::Warning);
                 }
                 out.push(f);
             }
@@ -318,10 +322,11 @@ pub const PART_NOT_ON_DEVICE: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-LAY-003: a placement whose `part` is not a part use of its device (the copy is compared; `layout.place` writes `part` at
-/// placement, `part.assign` makes a replaced part follow, so a removed part leaves the placement naming a copy the device no
-/// longer uses). A placement without `part` realises the primary part and is never reported. Targets the device and
-/// the placement, discriminator `part`.
+/// EW-LAY-003: a placement whose `part` is not a part use of its device (the copy is compared, and for a placement of an
+/// added part its number, `Device::placed_use`; `layout.place` writes `part` and `added` at placement, `part.assign`
+/// makes a replaced part follow, so a removed part, one of two identical blocks too, leaves the placement naming a use
+/// the device no longer has). A placement without `part` realises the primary part and is never reported. Targets the
+/// device and the placement, discriminator `part`.
 #[derive(Clone, Copy, Debug)]
 pub struct PartNotOnDevice;
 
@@ -343,7 +348,7 @@ impl Rule for PartNotOnDevice {
             let Some(device) = devices.get(pl.device) else {
                 continue;
             };
-            if device.parts.iter().any(|u| u.part.copy == part.copy) {
+            if device.placed_use(part, pl.added).is_some() {
                 continue;
             }
             let name = device_name(q, pl.device);

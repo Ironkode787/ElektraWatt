@@ -408,6 +408,13 @@ pub struct Placement {
     /// by EW-LAY-003, never changed silently.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<PartRef>,
+    /// The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one
+    /// device (two auxiliary blocks) are two placements; absent: the device's own use of `part`
+    /// ([`Device::placed_use`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member
+    /// without cascade semantics (ADR-0011); an older project reads as it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub added: Option<u16>,
     /// The carrier or surface it sits on (delete policy forbid).
     pub carrier: CarrierRef,
     /// The pose relative to the carrier: on a rail `t = (s, 0, 0)` with `q` identity or 180° about `w`; on a

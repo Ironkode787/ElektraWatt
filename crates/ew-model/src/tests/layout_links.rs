@@ -52,6 +52,7 @@ fn placement(id: Id<Placement>, device: Id<ew_schema::Device>, carrier: CarrierR
         device,
         function: None,
         part: None,
+        added: None,
         carrier,
         pose: Pose3::IDENTITY,
         locked: false,

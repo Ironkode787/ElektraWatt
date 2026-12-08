@@ -30,7 +30,7 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
             mm_text(q, nm)
         }
     };
-    use ew_derive::layout::{Unplaced, primary_part, rail_extent};
+    use ew_derive::layout::{Unplaced, primary_use, rail_extent, use_key};
     let devices = q.devices();
     let parts = q.table::<ew_schema::LibCopy<ew_schema::Part>>();
     for (sid, space) in q.table::<ew_schema::LayoutSpace>().iter() {
@@ -56,12 +56,13 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
             let Some(dev) = devices.get(d) else {
                 continue;
             };
-            let primary = primary_part(q, dev);
-            let part = use_part.clone().or_else(|| primary.clone());
-            // A part use beside the primary one (a door coupling handle) is a row of its own, keyed by its part.
+            let primary = primary_use(q, dev);
+            let part = use_part.as_ref().or(primary.as_ref()).map(|u| u.part.clone());
+            // A part use beside the primary one (a door coupling handle, an added block) is a row of its own, keyed by
+            // its part and, for an added part, its number (two identical blocks are two rows).
             let second = use_part
                 .as_ref()
-                .filter(|u| primary.as_ref().is_none_or(|p| p.copy != u.copy));
+                .filter(|u| primary.as_ref().is_none_or(|p| use_key(p) != use_key(u)));
             let copy = part.as_ref().and_then(|p| parts.get(p.copy));
             let mech = copy.and_then(|c| c.item.mech.clone());
             let size = mech
@@ -101,9 +102,12 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
             // stated kinds keep the row's selection to the device (Properties shows the device, never the part copy).
             let (key, words, records) = match second {
                 Some(u) => (
-                    format!("device:{}:{}", d.as_uuid(), u.copy.as_uuid()),
-                    format!("{label} \u{b7} {}", ew_derive::printed_number(q, u)),
-                    vec![d.as_uuid(), u.copy.as_uuid()],
+                    match u.added {
+                        Some(n) => format!("device:{}:{}:{n}", d.as_uuid(), u.part.copy.as_uuid()),
+                        None => format!("device:{}:{}", d.as_uuid(), u.part.copy.as_uuid()),
+                    },
+                    format!("{label} \u{b7} {}", ew_derive::printed_number(q, &u.part)),
+                    vec![d.as_uuid(), u.part.copy.as_uuid()],
                 ),
                 None => (format!("device:{}", d.as_uuid()), label, vec![d.as_uuid()]),
             };

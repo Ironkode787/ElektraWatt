@@ -657,14 +657,21 @@ impl JoinDevice {
         for (n, functions) in &groups {
             added_part::adopt(tx, self.device, functions, Some(*n))?;
         }
-        // The source's placements realise its parts on the target now; one of its own part says so.
+        // The source's placements realise its parts on the target now, each the added part its use became (its number);
+        // one of its own part says so.
         let own_part = source_device.own_part().map(|u| u.part.clone());
         for p in tx.placements_of_device(source_device.id) {
+            let Some(row) = tx.get::<ew_schema::Placement>(p) else {
+                continue;
+            };
+            let part = row.part.clone().or_else(|| own_part.clone());
+            let added = (part.as_ref())
+                .and_then(|r| source_device.placed_use(r, row.added))
+                .map(|i| numbers[i]);
             tx.update::<ew_schema::Placement>(p, |pl| {
                 pl.device = self.device;
-                if pl.part.is_none() {
-                    pl.part = own_part.clone();
-                }
+                pl.part = part;
+                pl.added = added;
             })?;
         }
         let mut outcome = Outcome::primary((Kind::Representation, self.rep.cast()));

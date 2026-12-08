@@ -18,7 +18,7 @@ use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, LayoutSpace, LibCopy,
-    MechData, MountKind, MountingSurface, Page, Part, PartRef, Placement, StructureNode,
+    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, StructureNode,
 };
 use ew_units::{Nm, Pt2, Rect};
 
@@ -114,6 +114,11 @@ fn is_strip_with_terminals(q: &Q, device: &Device) -> bool {
 /// part mounts, else the first whose part has no mount kind; `None` for a strip with terminals, a device without parts
 /// and one whose parts all mount on their parent or not at all.
 pub fn primary_part(q: &Q, device: &Device) -> Option<PartRef> {
+    primary_use(q, device).map(|u| u.part)
+}
+
+/// The part use of [`primary_part`], with its added-part number: what a placement that names no part realises.
+pub fn primary_use(q: &Q, device: &Device) -> Option<PartUse> {
     if is_strip_with_terminals(q, device) {
         return None;
     }
@@ -122,7 +127,23 @@ pub fn primary_part(q: &Q, device: &Device) -> Option<PartRef> {
         .iter()
         .find(|u| mount_kind_of(q, &u.part).is_some_and(|k| mounts(&k)))
         .or_else(|| device.parts.iter().find(|u| mount_kind_of(q, &u.part).is_none()))
-        .map(|u| u.part.clone())
+        .cloned()
+}
+
+/// What identifies a part use of a device among its others: its copy and its added-part number (two identical
+/// auxiliary blocks are two uses).
+pub fn use_key(u: &PartUse) -> (Id<Part>, Option<u16>) {
+    (u.part.copy, u.added)
+}
+
+/// The part use the placement `pl` of `device` realises (doc 12 §2.3): the one it names
+/// ([`Device::placed_use`]), else, naming none, the primary one ([`primary_use`]). `None` for a strip, a device
+/// without a part, and a placement whose part use left the device (EW-LAY-003).
+pub fn realised_use(q: &Q, device: &Device, pl: &Placement) -> Option<PartUse> {
+    match &pl.part {
+        Some(p) => device.placed_use(p, pl.added).map(|i| device.parts[i].clone()),
+        None => primary_use(q, device),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -171,12 +192,12 @@ pub enum Mountability {
     Mountable {
         /// How it is placed.
         how: MountAs,
-        /// The primary part (cases 5 and 7); `None` for a strip and a device without parts.
-        primary: Option<PartRef>,
-        /// Each part use to place, in the device's order (case 5: the primary part and every other part use that goes
-        /// in a cut-out, so -101Q1's switch and its door coupling handle; case 7: the primary alone); empty for a
-        /// strip and a device without parts.
-        uses: Vec<PartRef>,
+        /// The primary part use (cases 5 and 7); `None` for a strip and a device without parts.
+        primary: Option<PartUse>,
+        /// Each part use to place, in the device's order (case 5: the primary part, every other part use that goes
+        /// in a cut-out, so -101Q1's switch and its door coupling handle, and every added part that mounts by itself;
+        /// case 7: the primary alone); empty for a strip and a device without parts.
+        uses: Vec<PartUse>,
     },
 }
 
@@ -195,7 +216,8 @@ impl Mountability {
 /// 3. a strip with terminals: mountable, placed as a strip;
 /// 4. a terminal of a strip, a cable, a device without functions (EW-CORE-041's predicates): exempt;
 /// 5. a part use whose part has a mount kind other than `none` and `on_parent`: mountable, the first such use is the
-///    primary part, and every other part use that goes in a cut-out is to be placed as well (a door coupling handle);
+///    primary part, and every other part use that goes in a cut-out (a door coupling handle) and every added part that
+///    mounts by itself (an auxiliary block on the rail) is to be placed as well;
 /// 6. part uses that are all `on_parent` or `none`: exempt;
 /// 7. part uses without a mount kind: mountable, unknown footprint;
 /// 8. an earth connection (no part use and every function an earth point, [`is_earth_connection`]): exempt;
@@ -286,19 +308,24 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
         // 5
         if let Some(i) = kinds.iter().position(|k| k.as_ref().is_some_and(mounts)) {
             // The primary part, and beside it each part use that goes in a cut-out (a door coupling handle beside
-            // its switch). A further rail or screwed part use is not one to place: an existing project with two
-            // such parts on one device reads as before (the owner's to decide, doc 12 §2.7 rule 5).
+            // its switch) and each added part that mounts by itself (an auxiliary block on the rail). A further rail
+            // or screwed part use of the device's own is not one to place: an existing project with two such parts on
+            // one device reads as before (the owner's to decide, doc 12 §2.7 rule 5).
             let uses = device
                 .parts
                 .iter()
                 .zip(&kinds)
                 .enumerate()
-                .filter(|(j, (_, k))| *j == i || *k == &Some(MountKind::DoorCutout))
-                .map(|(_, (u, _))| u.part.clone())
+                .filter(|(j, (u, k))| {
+                    *j == i
+                        || *k == &Some(MountKind::DoorCutout)
+                        || (u.added.is_some() && k.as_ref().is_some_and(mounts))
+                })
+                .map(|(_, (u, _))| u.clone())
                 .collect();
             return Mountability::Mountable {
                 how: MountAs::Part,
-                primary: Some(device.parts[i].part.clone()),
+                primary: Some(device.parts[i].clone()),
                 uses,
             };
         }
@@ -308,7 +335,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
         }
         // 7
         let first = kinds.iter().position(Option::is_none).unwrap_or(0);
-        let primary = device.parts[first].part.clone();
+        let primary = device.parts[first].clone();
         return Mountability::Mountable {
             how: MountAs::PartWithoutMountKind,
             primary: Some(primary.clone()),
@@ -330,26 +357,27 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
 // ---------------------------------------------------------------------------------------------------------
 // unplaced(space)
 
-/// `unplaced(space)`: each part use to place of the space's location without a placement, as `(device, part)`, in
+/// `unplaced(space)`: each part use to place of the space's location without a placement, as `(device, use)`, in
 /// natural order of the device's full tag (then ID), then the part use's order (FR-LAY-001, FR-LAY-013; doc 12 §2.6,
-/// §2.7 rule 5). A strip and a device without parts are one entry without a part.
+/// §2.7 rule 5). A strip and a device without parts are one entry without a part use.
 ///
 /// A device belongs to the space when its own location node is the space's location and the space is that location's
 /// layout space ([`space_of_location`]); a device of another location is never listed. Each placement of the device,
 /// wherever it sits (a placement in another location's space is EW-LAY-004's), places one part use: the further part
-/// use to place it names (a main switch's door handle), else the primary one, that is a placement that names no part
-/// (every placement made before part uses were told apart), the primary part or a part that is none of the device's
-/// further uses to place. So placing the handle first leaves the switch listed. A missing space lists nothing.
+/// use to place it names by its part and added-part number ([`Device::placed_use`]: a main switch's door handle, one
+/// of two identical auxiliary blocks), else the primary one, that is a placement that names no part (every placement
+/// made before part uses were told apart), the primary part or a part that is none of the device's further uses to
+/// place. So placing the handle first leaves the switch listed. A missing space lists nothing.
 #[derive(Debug)]
 pub struct Unplaced;
 
 impl Query for Unplaced {
     type Key = Id<LayoutSpace>;
-    type Value = Vec<(Id<Device>, Option<PartRef>)>;
+    type Value = Vec<(Id<Device>, Option<PartUse>)>;
     const FAMILY: &'static str = "unplaced";
     const POLICY: Policy = Policy::Memo;
 
-    fn run(q: &Q, key: &Self::Key) -> Arc<Vec<(Id<Device>, Option<PartRef>)>> {
+    fn run(q: &Q, key: &Self::Key) -> Arc<Vec<(Id<Device>, Option<PartUse>)>> {
         let Some(space) = q.table::<LayoutSpace>().get(*key).cloned() else {
             return Arc::new(Vec::new());
         };
@@ -378,20 +406,25 @@ impl Query for Unplaced {
             let Mountability::Mountable { primary, uses, .. } = m.as_ref() else {
                 continue;
             };
-            let primary = primary.as_ref().map(|p| p.copy);
-            let further: Vec<Id<Part>> = uses
-                .iter()
-                .map(|u| u.copy)
-                .filter(|c| Some(*c) != primary)
-                .collect();
+            let Some(device) = q.devices().get(d) else {
+                continue;
+            };
+            let primary = primary.as_ref().map(use_key);
+            let further: Vec<(Id<Part>, Option<u16>)> =
+                uses.iter().map(use_key).filter(|k| Some(*k) != primary).collect();
             // The part use each placement places.
-            let placed: Vec<Option<Id<Part>>> = q
+            let placed: Vec<Option<(Id<Part>, Option<u16>)>> = q
                 .idx()
                 .placements_of_device(d)
                 .filter_map(|p| placements.get(p))
-                .map(|p| match p.part.as_ref().map(|r| r.copy) {
-                    Some(c) if further.contains(&c) => Some(c),
-                    _ => primary,
+                .map(|p| {
+                    let named = (p.part.as_ref())
+                        .and_then(|r| device.placed_use(r, p.added))
+                        .map(|i| use_key(&device.parts[i]));
+                    match named {
+                        Some(k) if further.contains(&k) => Some(k),
+                        _ => primary,
+                    }
                 })
                 .collect();
             if uses.is_empty() {
@@ -402,7 +435,7 @@ impl Query for Unplaced {
             }
             out.extend(
                 uses.iter()
-                    .filter(|u| !placed.contains(&Some(u.copy)))
+                    .filter(|u| !placed.contains(&Some(use_key(u))))
                     .map(|u| (d, Some(u.clone()))),
             );
         }
@@ -554,16 +587,17 @@ pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)>
         });
         !field && !behind_terminals(q, d)
     };
-    // A device is offered for its primary part: a second part use (a door coupling handle) is not a fill's.
+    // A device is offered for its primary part: a second part use (a door coupling handle, an added block) is not a
+    // fill's.
     let primary = |d: Id<Device>| {
         devices
             .get(d)
-            .and_then(|dev| primary_part(q, dev))
-            .map(|p| p.copy)
+            .and_then(|dev| primary_use(q, dev))
+            .map(|u| use_key(&u))
     };
     located
         .iter()
-        .filter(|(d, part)| part.as_ref().is_none_or(|p| Some(p.copy) == primary(*d)))
+        .filter(|(d, part)| part.as_ref().is_none_or(|u| Some(use_key(u)) == primary(*d)))
         .map(|(d, _)| (*d, guess(*d, true)))
         .chain(unlocated(q).into_iter().map(|d| (d, guess(d, false))))
         .collect()

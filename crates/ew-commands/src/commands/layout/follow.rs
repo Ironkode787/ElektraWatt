@@ -9,7 +9,8 @@ use super::*;
 /// When a change of `device`'s parts adds the one copy `new` (the part not used before) while a copy leaves, the
 /// placements of the device whose part copy left the device follow `new`, in the same transaction, whichever command
 /// changed the parts ([`follow_device_parts`]). A placement without a part (the primary) and one whose copy the device
-/// still uses stay. `before` is the device's part copies in its part-use order before the change. Whether one followed.
+/// still uses stay; one of an added part follows its number instead ([`follow_added_parts`]). `before` is the device's
+/// part copies in its part-use order before the change. Whether one followed.
 ///
 /// When the change replaced two or more placed part uses with the one copy `new` (`replace_all`), only the placements
 /// of the first replaced part use (in `before`'s order) follow; the others keep their part, which EW-LAY-003 then
@@ -28,7 +29,8 @@ pub(crate) fn follow_part_change(
         let Some(row) = tx.get::<Placement>(p) else {
             continue;
         };
-        let Some(old) = row.part.as_ref() else {
+        // A placement of an added part follows its number ([`follow_added_parts`]).
+        let (Some(old), None) = (row.part.as_ref(), row.added) else {
             continue;
         };
         if old.copy == new {
@@ -43,7 +45,7 @@ pub(crate) fn follow_part_change(
     // transaction places it, so that a later pass of the normaliser takes no second one.
     let base_model = tx.base_model().clone();
     let placed_before: Vec<Id<Part>> = (Q::new(&base_model).table::<Placement>().iter())
-        .filter(|(_, p)| p.device == device)
+        .filter(|(_, p)| p.device == device && p.added.is_none())
         .filter_map(|(_, p)| p.part.as_ref().map(|r| r.copy))
         .filter(|c| !dev.parts.iter().any(|u| u.part.copy == *c))
         .collect();
@@ -61,13 +63,39 @@ pub(crate) fn follow_part_change(
     Ok(followed)
 }
 
+/// The placements of `device` that name an added part (`Placement.added`) follow the part use of that number: where
+/// the use now holds another part (a block replaced, its number kept), the placement names that part, in the same
+/// transaction. One whose number no use carries any more (the block removed) stays, and EW-LAY-003 reports it.
+/// Whether one followed.
+fn follow_added_parts(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
+    let dev = tx.require::<Device>(device)?;
+    let mut followed = false;
+    for p in tx.placements_of_device(device) {
+        let Some(row) = tx.get::<Placement>(p) else {
+            continue;
+        };
+        let (Some(old), Some(n)) = (row.part.as_ref(), row.added) else {
+            continue;
+        };
+        let Some(u) = dev.parts.iter().find(|u| u.added == Some(n)) else {
+            continue;
+        };
+        if u.part.copy != old.copy {
+            let part = u.part.clone();
+            tx.update::<Placement>(p, |pl| pl.part = Some(part))?;
+            followed = true;
+        }
+    }
+    Ok(followed)
+}
+
 /// A placement whose extent along its rail a part change changed: its extent before and now.
 type Changed = (Id<Placement>, RailExtent, RailExtent);
 
 /// After the part uses of the devices `changed` changed in the transaction (each with its part copies before, in
 /// order), whichever command changed them (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): where one copy left and one
-/// joined, its placements follow the new copy ([`follow_part_change`]); a removal with nothing in its place keeps
-/// EW-LAY-003. On a rail, a placement whose part its rail no longer takes (a cut-out part for a rail device) is
+/// joined, its placements follow the new copy ([`follow_part_change`]), and a placement of an added part follows the
+/// part its number now holds ([`follow_added_parts`]); a removal with nothing in its place keeps EW-LAY-003. On a rail, a placement whose part its rail no longer takes (a cut-out part for a rail device) is
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
 /// rail's end the positions are written all the same (EW-LAY-010 says so), and a notice says by how much it grew and
@@ -94,6 +122,7 @@ pub(crate) fn follow_device_parts(
         if before.iter().any(|c| !now.contains(c)) && joined.len() == 1 {
             changed_any |= follow_part_change(tx, *device, joined[0], before)?;
         }
+        changed_any |= follow_added_parts(tx, *device)?;
     }
     let base_model = tx.base_model().clone();
     let qb = Q::new(&base_model);

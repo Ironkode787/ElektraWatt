@@ -126,6 +126,20 @@ impl Device {
     pub fn own_part(&self) -> Option<&PartUse> {
         self.parts.iter().find(|u| u.added.is_none())
     }
+
+    /// The part use a placement that names the part `part` and the added-part number `added` realises (doc 12 §2.3),
+    /// as its index in `parts`: the use of that copy with that number; for a placement without a number, the device's
+    /// own use of that copy, else its first use of that copy (a placement written before placements carried the
+    /// number). `None` where no such use is on the device (EW-LAY-003).
+    #[must_use]
+    pub fn placed_use(&self, part: &PartRef, added: Option<u16>) -> Option<usize> {
+        let of_copy = |u: &PartUse| u.part.copy == part.copy;
+        let numbered = |n: Option<u16>| self.parts.iter().position(|u| of_copy(u) && u.added == n);
+        match added {
+            Some(_) => numbered(added),
+            None => numbered(None).or_else(|| self.parts.iter().position(of_copy)),
+        }
+    }
 }
 
 impl DeviceAspects {

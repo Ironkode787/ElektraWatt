@@ -15,7 +15,7 @@
 //!
 //! A placement carries the pins of the part it places ([`placement_functions`]): the device's own part's placement
 //! those of the functions of its own parts, an added part's placement of its own (an auxiliary block placed by
-//! itself, `PartUse.added`) those of that part's functions. The functions of an added part without a placement of its
+//! itself, `PartUse.added`, named by `Placement.added`) those of that part's functions. The functions of an added part without a placement of its
 //! own stand at the centre of the own part's placement, with no way out of an edge, so that adding a part to a device
 //! moves none of its pins.
 
@@ -29,7 +29,9 @@ use ew_schema::{
 use ew_units::{Nm, Pt2, Rect};
 
 use super::Profile;
-use super::queries::{PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_part};
+use super::queries::{
+    PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_use, realised_use, use_key,
+};
 use crate::query::{Policy, Query};
 use crate::{Cp, DrawnPageOrder, FunctionCps, PageRef, Q, cp_end};
 
@@ -159,49 +161,45 @@ struct Pin {
 }
 
 /// The functions whose pins placement `pl` of `device` carries, as (those that share its edges, those that stand at its
-/// centre): the one function it places alone; else, where the part it realises (`realised`) is an added part of the
-/// device placed by itself, that part's functions; else the functions of the device's own parts, and at the centre
-/// those of an added part without a placement of its own.
-fn placement_functions(
-    q: &Q,
-    pl: &Placement,
-    device: &Device,
-    realised: Option<&PartRef>,
-) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
+/// centre): the one function it places alone; else, where the part use it realises ([`realised_use`]) is an added
+/// part of the device placed by itself, that part's functions; else the functions of the device's own parts (with
+/// those of the added part it realises where that is the device's primary part), and at the centre those of an added
+/// part without a placement of its own. Two identical added parts are told apart by their numbers.
+fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
     if let Some(f) = pl.function {
         return (vec![f], Vec::new());
     }
-    let own: Vec<Id<ew_schema::Part>> = (device.parts.iter())
-        .filter(|u| u.added.is_none())
-        .map(|u| u.part.copy)
-        .collect();
-    // An added part stands by itself where a placement of the device realises its part, a part none of the device's own.
-    let placed_alone = |copy: Id<ew_schema::Part>| {
-        !own.contains(&copy)
-            && q.idx().placements_of_device(device.id).any(|p| {
-                q.table::<Placement>()
-                    .get(p)
-                    .is_some_and(|x| x.function.is_none() && x.part.as_ref().is_some_and(|r| r.copy == copy))
-            })
+    // The added part a placement of the whole device realises; `None` for one of the device's own parts.
+    let realised_added = |p: &Placement| {
+        p.function
+            .is_none()
+            .then(|| realised_use(q, device, p).and_then(|u| u.added))
+            .flatten()
     };
-    // The added part use a function belongs to (`Function.added`); `None` for a function of the device's own parts.
-    let use_of = |f: Id<Function>| {
+    let alone: Vec<u16> = (q.idx().placements_of_device(device.id))
+        .filter_map(|p| q.table::<Placement>().get(p).and_then(|x| realised_added(x)))
+        .collect();
+    // The added part a function belongs to (`Function.added`); `None` for a function of the device's own parts.
+    let added_of = |f: Id<Function>| {
         let n = q.functions().get(f)?.added?;
-        device.parts.iter().find(|u| u.added == Some(n))
+        device.parts.iter().any(|u| u.added == Some(n)).then_some(n)
     };
     let functions: Vec<Id<Function>> = q.idx().functions_of_device(device.id).collect();
-    if let Some(copy) = realised.map(|r| r.copy).filter(|c| placed_alone(*c)) {
+    let mine = realised_added(pl);
+    let primary = primary_use(q, device).and_then(|u| u.added);
+    if let Some(n) = mine.filter(|n| Some(*n) != primary) {
         let alone = functions
             .into_iter()
-            .filter(|f| use_of(*f).is_some_and(|u| u.part.copy == copy))
+            .filter(|f| added_of(*f) == Some(n))
             .collect();
         return (alone, Vec::new());
     }
     let (mut edges, mut centre) = (Vec::new(), Vec::new());
     for f in functions {
-        match use_of(f) {
+        match added_of(f) {
             None => edges.push(f),
-            Some(u) if placed_alone(u.part.copy) => {}
+            Some(n) if Some(n) == mine => edges.push(f),
+            Some(n) if alone.contains(&n) => {}
             Some(_) => centre.push(f),
         }
     }
@@ -286,7 +284,7 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
     let (w, h) = if turn.k() % 2 == 1 { (fh, fw) } else { (fw, fh) };
     let rail = rail_height(q, &pl);
     // A pin in a door stands at its device's centre, half what the device reaches behind the door (doc 12 §8.1).
-    let (functions, at_centre) = placement_functions(q, &pl, &device, geom.part.as_ref());
+    let (functions, at_centre) = placement_functions(q, &pl, &device);
     let centre = Pt2::new(
         Nm(fp.min().x.0 + fp.width().0 / 2),
         Nm(fp.min().y.0 + fp.height().0 / 2),
@@ -402,26 +400,22 @@ pub fn in_door(q: &Q, function: Id<Function>) -> bool {
 
 /// The placement that stands for the device of the function `function` on the layout: a placement of that function
 /// on its own, else one of the added part it belongs to placed by itself (an auxiliary block, [`placement_functions`]),
-/// else one of its whole device; among them that of its primary part first ([`primary_part`]: a main switch's on the
+/// else one of its whole device; among them that of its primary part first ([`primary_use`]: a main switch's on the
 /// plate, not its door coupling handle's in the door), then one without a part, then the others in the order of the
-/// device's part uses. No two placements of a device share a part and a function (`layout.place` refuses
+/// device's part uses. No two placements of a device share a part use and a function (`layout.place` refuses
 /// it), so no ID decides; the ID orders only records the commands never write. Else, for a terminal, its strip's.
 pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placement>> {
     let device = q.functions().get(function)?.device?;
     let placements = q.table::<Placement>();
     let of = |d: Id<Device>| {
         let dev = q.devices().get(d)?;
-        let primary = primary_part(q, dev).map(|r| r.copy);
-        let rank = |p: &Placement| match &p.part {
-            Some(r) if Some(r.copy) == primary => (0, 0),
-            None => (1, 0),
-            Some(r) => (
-                2,
-                dev.parts
-                    .iter()
-                    .position(|u| u.part.copy == r.copy)
-                    .unwrap_or(usize::MAX),
-            ),
+        let primary = primary_use(q, dev).map(|u| use_key(&u));
+        // The index of the part use a placement names, if it is on the device.
+        let named = |p: &Placement| p.part.as_ref().and_then(|r| dev.placed_use(r, p.added));
+        let rank = |p: &Placement| match named(p) {
+            Some(i) if Some(use_key(&dev.parts[i])) == primary => (0, 0),
+            _ if p.part.is_none() => (1, 0),
+            i => (2, i.unwrap_or(usize::MAX)),
         };
         let mut own: Vec<(Id<Placement>, &Placement)> = q
             .idx()
@@ -429,20 +423,14 @@ pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placeme
             .filter_map(|p| placements.get(p).map(|pl| (p, &**pl)))
             .collect();
         own.sort_by_key(|(id, pl)| (rank(pl), *id));
-        // The part of the added part use the function belongs to, where that part is none of the device's own.
-        let added = q
-            .functions()
-            .get(function)
-            .and_then(|f| f.added)
-            .and_then(|n| dev.parts.iter().find(|u| u.added == Some(n)))
-            .map(|u| u.part.copy)
-            .filter(|c| !dev.parts.iter().any(|u| u.added.is_none() && u.part.copy == *c));
+        // The added part use the function belongs to (`Function.added`).
+        let added = q.functions().get(function).and_then(|f| f.added);
         own.iter()
             .find(|(_, pl)| pl.function == Some(function))
             .or_else(|| {
-                added.and_then(|c| {
+                added.and_then(|n| {
                     own.iter().find(|(_, pl)| {
-                        pl.function.is_none() && pl.part.as_ref().is_some_and(|r| r.copy == c)
+                        pl.function.is_none() && named(pl).is_some_and(|i| dev.parts[i].added == Some(n))
                     })
                 })
             })

@@ -614,15 +614,18 @@ pub fn device_places(q: &Q, device: Id<Device>) -> Vec<DevicePlace> {
 /// main switch, not its door handle, whose door cut-out carries the device's plate), else its first place; `None` for a
 /// device without a place.
 pub fn label_place(q: &Q, device: Id<Device>) -> Option<DevicePlace> {
-    let primary = q
-        .devices()
-        .get(device)
-        .and_then(|d| super::queries::primary_part(q, d));
+    let dev = q.devices().get(device);
+    let primary = dev.and_then(|d| super::queries::primary_use(q, d));
     let placements = q.table::<Placement>();
     let mut ids: Vec<Id<Placement>> = q.idx().placements_of_device(device).collect();
     ids.sort();
     ids.iter()
-        .find(|p| primary.is_some() && placements.get(**p).and_then(|r| r.part.clone()) == primary)
+        .find(|p| {
+            let named = (placements.get(**p))
+                .filter(|r| r.part.is_some())
+                .and_then(|r| super::queries::realised_use(q, dev?, r));
+            primary.is_some() && named == primary
+        })
         .and_then(|p| place_of(q, *p))
         .or_else(|| device_places(q, device).into_iter().next())
 }

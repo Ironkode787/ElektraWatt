@@ -15,6 +15,8 @@ When a release branch is cut, `docs/release-notes/<X.Y.Z>.md` is written from th
 from this file on both branches. From then on a fix to a candidate writes its line in `<X.Y.Z>.md`, and every other
 change here.
 
+- `behaviour-change`: two identical auxiliary blocks added to one device both stand in the cabinet: an added part that mounts by itself waits in Unplaced devices on a row of its own, Place puts the blocks one after the other, and each block's contacts take their pins at its own placement. A placement records the block's number in the new optional member `added` of `placement`; a project saved before reads as it did.
+
 - `text-change`: every row the layout makes of a placement, a rail or duct, a mounting surface and a hole has its explanation in the tooltip of its label, the heading over one item of a list is its own name or the list's singular with its number ("Party 5" for "Parties 5"), the numbering scheme and the Libraries group "In this project" read in the window's language, and a row's label follows a language switch.
 - `text-change`: what an importer keeps of its source reads in words that name it ("QET title block", "EPLAN part") in Properties, the project's drawing and frame settings and default for wires read in words, and the company's logo is a row of its own beside its notice; none reads by its stored name.
 - `text-change`: a value's chip names the library copy it comes from by its part number and version, not by two identifiers, and a generated page's block by its title ("untitled" without one).

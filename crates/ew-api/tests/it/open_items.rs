@@ -436,7 +436,8 @@ fn the_open_items_block_paginates_inside_the_page_order() {
     assert_eq!(row_keys(&kind_rows(&s.query())), keys_before);
     assert_eq!(row_keys(&kind_rows(&s.query())), checked_keys(&s));
 
-    // -101G1 given a new placeholder part: one more "TBD value" row, the block's pages follow.
+    // -101G1 given a new placeholder part: one more "TBD value" row, and the added power supply, which mounts by
+    // itself, is one more unplaced part use; the block's pages follow.
     let rows_before = assert_paginates(&s, "917");
     let copy = new_placeholder(&s.query(), "Power supply 24 V");
     let g1 = s.resolve_reference("-101G1").expect("the power supply");
@@ -450,22 +451,31 @@ fn the_open_items_block_paginates_inside_the_page_order() {
     let added: Vec<&Vec<String>> = rows_after.iter().filter(|r| !rows_before.contains(r)).collect();
     assert_eq!(
         added,
-        [&row([
-            "TBD value",
-            "TBD Power supply 24 V",
-            "placeholder part \"Power supply 24 V\" (part number TBD) is used by +CAB-101G1; choose the part before \
-             release",
-            "EW-CORE-043",
-            "error",
-            "",
-        ])]
+        [
+            &row([
+                "TBD value",
+                "TBD Power supply 24 V",
+                "placeholder part \"Power supply 24 V\" (part number TBD) is used by +CAB-101G1; choose the part \
+                 before release",
+                "EW-CORE-043",
+                "error",
+                "",
+            ]),
+            &row([
+                "Unplaced device",
+                "+CAB-101G1",
+                "+CAB-101G1 with its part TBD is not placed in the layout of +CAB; place it on its surface",
+                "EW-LAY-001",
+                "warning",
+                "",
+            ]),
+        ]
     );
     // Ruling 8's order: in its category, by the natural order of the item ("+CAB-201K1:DP" < "TBD Power supply
     // 24 V"); every other row stays as it was.
     assert_eq!(rows_after[1][1], "TBD Power supply 24 V");
-    let mut rest = rows_after.clone();
-    rest.remove(1);
-    assert_eq!(rest, rows_before);
+    let rest: Vec<&Vec<String>> = rows_after.iter().filter(|r| !added.contains(r)).collect();
+    assert_eq!(rest, rows_before.iter().collect::<Vec<_>>());
 }
 
 /// A project without open items gives no rows, and the block with `empty` "No entries"

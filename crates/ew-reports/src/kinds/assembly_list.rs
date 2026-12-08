@@ -798,7 +798,8 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
             id(RowKey::Name("unplaced".to_owned())),
             &words,
         ));
-        for (n, (device, part)) in unplaced.iter().enumerate() {
+        for (n, (device, used)) in unplaced.iter().enumerate() {
+            let part = used.as_ref().map(|u| u.part.clone());
             let mut cells = vec![Cell::Empty; columns.len()];
             put(&columns, &mut cells, "item", words_cell(&text!("cell-device")));
             put(
