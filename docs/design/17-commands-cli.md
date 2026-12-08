@@ -145,10 +145,15 @@ command gives its struct, or the type of the member it gives a value for.
 command is made with `AnyCommand::named::<C>(members)`: named by its type, so that a reference search for `C` finds the
 site and a misspelt name does not compile, its members JSON that no site reads, so that the engine alone refuses them,
 on the route of the form that sent them, in its words and at the field. Every other site writes the struct and
-`AnyCommand::of`. The rule `command-names` of `cargo xtask rules` keeps a command's name from being written as text in
-`ew-api`, `bin/ew` and the view model: no `AnyCommand { … }` written by hand, no name as a literal beside JSON, no
-constant that holds one; the exceptions are the functions `ci/dep-rules.toml` lists (the command log's reader, the
-palette's `command.run`, the card of a row's edit, a check's fix, and the window's action table), each with its reason.
+`AnyCommand::of`: a member whose value the program holds is carried to the site as its type (an ID as `Id<_>`, a point as
+`Pt2`, a word as the enum the action reads it into and refuses in words), so a struct is written with nothing to parse.
+The rule `command-names` of `cargo xtask rules` keeps a command's name from being written as text in `ew-api`, `bin/ew`
+and the view model: no `AnyCommand { … }` written by hand, no name as a literal beside JSON, no constant that holds one,
+and no `AnyCommand::named::<C>` outside the files `ci/dep-rules.toml` lists as the bridge for a person's text, each with
+the text it hands on. The other exceptions are the functions it lists (the command log's reader, the palette's
+`command.run`, the card of a row's edit, a check's fix, and the top-level constants of the window's actions), each with its
+reason; an action's ID among the arguments of the calls the policy names (`act`, `aimed`, `menu_item`, …) is no command made
+from text.
 
 A command's canonical form is what its struct writes: a member the struct skips at its default is left out, one it
 always writes is written, and a reader takes a missing member as its default. The journal and the history keep this

@@ -275,6 +275,10 @@ reason = "Q::typeface_bytes, the font file of the project's typeface (doc 09 §4
 scope = ["crates/ew-api/src", "bin/ew/src", "crates/ew-viewmodel/src"]
 names_in = ["crates/ew-commands/src"]
 
+# The functions whose argument is the ID of a window action (often a command's name): the action table's `act`, a button,
+# a menu entry, a dialog's answer, an offer's steps. An ID among their arguments is no command made from text.
+action_calls = ["act", "button", "aimed", "menu_item", "in_form_of", "dispatch", "Action", "session_offer", "notify_offer"]
+
 # The outer edge: the functions that make a command from text on purpose. An entry that finds nothing fails.
 
 [[command_names.edge]]
@@ -296,51 +300,205 @@ path = "crates/ew-viewmodel/src/shell/messages.rs"
 function = "fix_command"
 reason = "a check's fix names its command as text: `ew-checks` stands below the commands, a fix is data kept and run later"
 
-# The window's actions are named by an ID that is often a command's name, and take JSON parameters (the action table,
-# the offers' steps, a dialog's answers, the menu's aimed entries): the outer edge by another name, until the areas are
-# converted (C8).
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/actions/table/controls.rs"
-reason = "the action table: an action is named by its ID, often a command's name"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/actions/table/draw.rs"
-reason = "the action table: an action is named by its ID, often a command's name"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/actions/table/file.rs"
-reason = "the action table: an action is named by its ID, often a command's name"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/actions/table/window.rs"
-reason = "the action table: an action is named by its ID, often a command's name"
+# The window's actions are named by an ID that is often a command's name: the calls in `action_calls` above take it. What
+# the rule cannot tell from a command named as text is a constant at the top of a file that holds action IDs.
 
 [[command_names.edge]]
 path = "crates/ew-viewmodel/src/command_bar.rs"
-reason = "the command bar names an action by its ID, often a command's name, with its parameters"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/dialogs.rs"
-reason = "a dialog's answers name an action by its ID, often a command's name, with its parameters"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/shell/context_menu.rs"
-reason = "the menu's aimed entries name an action by its ID, often a command's name, with its parameters"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/shell/cabinet/layout.rs"
-function = "say_stale_ways"
-reason = "an offer's step names an action by its ID, often a command's name, with its parameters"
-
-[[command_names.edge]]
-path = "crates/ew-viewmodel/src/shell/jobs.rs"
-function = "notify_unlisted"
-reason = "an offer's step names an action by its ID, often a command's name, with its parameters"
+function = "<top level>"
+reason = "`SPLITS`: the split buttons' lists of action IDs, often a command's name"
 
 [[command_names.edge]]
 path = "crates/ew-viewmodel/src/shell/pages/revision.rs"
-reason = "the revision dialogs' actions: named by an ID equal to their command's name, which the form tests read from the source"
+function = "<top level>"
+reason = "the revision dialogs' actions, named by an ID equal to their command's name; the form tests read the constants from the source"
 
 [[command_names.edge]]
 path = "crates/ew-viewmodel/src/shell/schematic/supply_in.rs"
-reason = "the supply form's action: named by an ID equal to its command's name, which the form tests read from the source"
+function = "<top level>"
+reason = "the supply form's action, named by an ID equal to its command's name; the form tests read the constant from the source"
+
+# The bridge for a person's text: the files that call `AnyCommand::named::<C>(members)`, each with the text that reaches its
+# command as members. A person's text is read and refused by the engine, never parsed at the site; where the values are
+# the program's the command is written as its struct. A file that calls it no more fails here, so the list shrinks with the
+# code. Every other file of `scope` writing `AnyCommand::named::<` is a finding.
+
+[[command_names.bridge]]
+path = "bin/ew/src/cli/checks.rs"
+reason = "the scheme names typed on the command line (`--active`, `--release`): identifiers the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/output/layout_edit.rs"
+reason = "a layout row's typed place, device and space name: identifiers the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/output/strip_edit.rs"
+reason = "the designation typed for new terminals: an identifier the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/output/table_edit.rs"
+reason = "a table cell's typed value, with the row's record kind and field as the text the row's route holds"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/output/table_io.rs"
+reason = "a table file's cells as one `fields.set_many`: each cell's command is held as an `AnyCommand` (`Compiled`)"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/plc_exchange.rs"
+reason = "the exchange's resolutions, words a person gave (`--resolve`, the preview's choices)"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/window/bus_cable.rs"
+reason = "the bus cable form's typed tag, parsed as a field"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/window/cable_form.rs"
+reason = "the Cable forms' typed tag and cores"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/cabinet/layout.rs"
+reason = "the legend's report block: its form, columns and title are JSON the report helpers (`shipped_form_id`, `legend_columns`, `list_form`) return"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/cabinet/layout/setup.rs"
+reason = "the new location's code typed in the set-up form: an identifier the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/cabinet/surfaces.rs"
+reason = "a face chosen from the offers, held as the text `<enclosure>/<kind>[:<door>]`"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/clipboard.rs"
+reason = "a card that holds the choice and not yet the paste: the command's name stands in until Apply"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/creation/forms.rs"
+reason = "the creation forms' typed names, tags and report columns (the report helpers return JSON)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/creation/pages.rs"
+reason = "the page, section and structure forms' typed numbers, labels and codes, the structure nodes held as ID text"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/fluid/fluid.rs"
+reason = "a valve's device letter, an identifier read from its row (a text)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/messages.rs"
+reason = "a waiver's typed rule, reason and author; the waiver's ID text `ew-checks` gives"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/pages/frame_edit.rs"
+reason = "the frame editor's typed field of your own and picture, with the edited form as JSON"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/pages/structure.rs"
+reason = "structure nodes named by a designation a person typed, resolved to ID text (`structure_node`)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/pages/title_block.rs"
+reason = "the title block form's typed revision label and company notice"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/parts/symbol_editor.rs"
+reason = "the new page's grid as the numerator and denominator the picker's rows hold"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/plc/plc_exchange.rs"
+reason = "`plc.preview {cmd, params}`: a script's step names its command and its members as text"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/plc/station/rack.rs"
+reason = "the New station form's typed tag, parsed as a field"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/properties/own_fields.rs"
+reason = "a field of your own: its key and label typed"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/properties/properties/rows.rs"
+reason = "a Properties row's edit: its record kind and path are the text its route holds"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/row_ops.rs"
+reason = "a table row's cell: its record kind and path are the text its route holds"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/bond.rs"
+reason = "the potential's name typed in its form: an identifier the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/drawing.rs"
+reason = "the name a bound text prints (`device.function_text`, `strip.tag`): an identifier no constant can be"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/supply_in.rs"
+reason = "the supply form's typed place and device: identifiers the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/supply_place.rs"
+reason = "the supply points' typed names, places and devices: identifiers the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/supply_potential.rs"
+reason = "the supply panel's typed potential names, types and voltages"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/schematic/terminals.rs"
+reason = "the New strip form's typed tag and letter"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/start/onboarding.rs"
+reason = "the check scheme a person chose: an identifier the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/start/templates.rs"
+reason = "the check schemes a person chose: identifiers the engine reads"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/table.rs"
+reason = "the table gesture's cell commands merged into one `fields.set_many` (`Compiled` holds them as `AnyCommand`)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/table_file.rs"
+reason = "a table file's cells as one `fields.set_many` (the cells' command as `AnyCommand`)"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/tools.rs"
+reason = "the card's boxes after the first, as the Black box tool made them: JSON with the pin names a person typed"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/black_box.rs"
+reason = "the black box's pin names and the device letter typed in its card"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/black_box/grips.rs"
+reason = "a reshaped black box keeps the pin names a person typed"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/ip.rs"
+reason = "an interruption point's name, typed in the IP tool's field"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/marker.rs"
+reason = "the marker's cross-section and colours typed in the tool's fields"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/paste.rs"
+reason = "the fragment's text a person pasted, read by the engine"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/place.rs"
+reason = "the placement's device letter and terminal designation, typed, with the parts' IDs held as text"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/structure_box.rs"
+reason = "the structure box's location held as ID text, and the caption typed"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/tools/wire.rs"
+reason = "the name of the interruption point a wire ends in, typed in the IP tool's field"
+
+[[command_names.bridge]]
+path = "crates/ew-viewmodel/src/wizard.rs"
+reason = "the new-project dialog's typed names, labels, codes and sections"
