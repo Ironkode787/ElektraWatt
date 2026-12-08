@@ -18,7 +18,7 @@ use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, LayoutSpace, LibCopy,
-    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, StructureNode,
+    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realised, StructureNode,
 };
 use ew_units::{Nm, Pt2, Rect};
 
@@ -157,14 +157,21 @@ pub fn use_key(u: &PartUse) -> (Id<Part>, Option<u16>) {
 
 /// The part use the placement `pl` of `device` realises (doc 12 §2.3): its share of the one assignment of the device's
 /// placements to its part uses ([`Device::realised_uses`]; `pl` as given, beside the device's other placements), the
-/// one answer every reader takes, so that no two placements stand for one part use. `None` for a strip, a device
-/// without a part, and a placement left without a use ([`realises_nothing`]).
+/// one answer every reader takes, so that no two placements stand for one part use. `None` for the device's own place
+/// without a part (a strip, a device without a part, one whose own part was cleared) and a placement left without a
+/// use ([`realises_nothing`]).
 pub fn realised_use(q: &Q, device: &Device, pl: &Placement) -> Option<PartUse> {
     realised_index(q, device, pl).map(|i| device.parts[i].clone())
 }
 
 /// [`realised_use`] as the index of the use in the device's `parts`.
 pub fn realised_index(q: &Q, device: &Device, pl: &Placement) -> Option<usize> {
+    realisation(q, device, pl).index()
+}
+
+/// What the placement `pl` of `device` realises: its share of the one assignment ([`Device::realised_uses`]; `pl` as
+/// given, beside the device's other placements).
+pub fn realisation(q: &Q, device: &Device, pl: &Placement) -> Realised {
     let table = q.table::<Placement>();
     let mut rows: Vec<&Placement> = (q.idx().placements_of_device(device.id))
         .filter(|p| *p != pl.id)
@@ -173,14 +180,14 @@ pub fn realised_index(q: &Q, device: &Device, pl: &Placement) -> Option<usize> {
     rows.push(pl);
     let primary =
         primary_use(q, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
-    device.realised_uses(&rows, primary).pop().flatten()
+    device.realised_uses(&rows, primary).pop().unwrap_or(Realised::Nothing)
 }
 
-/// Whether the placement `pl` of `device` realises none of its part uses although it stands for one: it names a part
-/// use the device does not have, or one another placement realises ([`realised_use`]; EW-LAY-003). Such a placement
-/// carries no pins and places nothing in Unplaced devices.
+/// Whether the placement `pl` of `device` realises nothing ([`Realised::Nothing`]): it names a part use the device does
+/// not have, or stands for one another placement realises (EW-LAY-003). Such a placement carries no pins and places
+/// nothing in Unplaced devices.
 pub fn realises_nothing(q: &Q, device: &Device, pl: &Placement) -> bool {
-    (pl.part.is_some() || primary_use(q, device).is_some()) && realised_use(q, device, pl).is_none()
+    realisation(q, device, pl) == Realised::Nothing
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -404,7 +411,8 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
 /// use to place it realises ([`realised_use`]: a main switch's door handle, one of two identical auxiliary blocks),
 /// else the primary one, that is a placement that names no part (every placement made before part uses were told
 /// apart), the primary part or a part that is none of the device's further uses to place. A placement left without a
-/// use ([`realises_nothing`]: EW-LAY-003) places none. So placing the handle first
+/// use ([`realises_nothing`]: EW-LAY-003) places none, and so does the device's own place without a part where its
+/// primary part is an added part's (its own part cleared): that block waits. So placing the handle first
 /// leaves the switch listed. A missing space lists nothing.
 #[derive(Debug)]
 pub struct Unplaced;
@@ -450,15 +458,16 @@ impl Query for Unplaced {
             let primary = primary.as_ref().map(use_key);
             let further: Vec<(Id<Part>, Option<u16>)> =
                 uses.iter().map(use_key).filter(|k| Some(*k) != primary).collect();
-            // The part use each placement places ([`realised_use`]); one left without a use places none.
+            // The part use each placement places ([`realisation`]); one left without a use, and the device's own place
+            // without a part (its own part cleared, its primary part an added part's), place none.
             let placed: Vec<Option<(Id<Part>, Option<u16>)>> = q
                 .idx()
                 .placements_of_device(d)
                 .filter_map(|p| placements.get(p))
-                .map(|p| match realised_use(q, device, p).map(|u| use_key(&u)) {
-                    Some(k) if further.contains(&k) => Some(k),
-                    _ if realises_nothing(q, device, p) => None,
-                    _ => primary,
+                .map(|p| match realisation(q, device, p) {
+                    Realised::Use(i) if further.contains(&use_key(&device.parts[i])) => Some(use_key(&device.parts[i])),
+                    Realised::Use(_) => primary,
+                    Realised::Place | Realised::Nothing => None,
                 })
                 .collect();
             if uses.is_empty() {

@@ -502,7 +502,7 @@
           "type": "null"
         }
       ],
-      "description": "The part use of the device this placement realises; absent: the primary mountable part. `layout.place`\nalways writes it. A placement follows its part use: a replaced part carries it to the new part, and a part use\nthat leaves its device by a command takes its placement along in the same step, with a notice (the normaliser\n`part_placements`). Which use a placement realises is one assignment over the device's placements\n([`Device::realised_uses`]), so that no two stand for one use; a placement left without one (a file edited by\nhand) is reported by EW-LAY-003 and realises nothing: it carries no pins, and the use it names waits as\nunplaced."
+      "description": "The part use of the device this placement realises; absent: the primary mountable part where it has no\nadded-part number, else the device's place without a part. `layout.place` always writes it. A placement follows\nits part use: a replaced part carries it to the new part, an added part that leaves its device by a command\ntakes its placement along in the same step, with a notice, and the own part cleared leaves its placement, the\ndevice's place, without a part (the normaliser `part_placements`). Which use a placement realises is one\nassignment over the device's placements ([`Device::realised_uses`]), so that no two stand for one use; a\nplacement left without one (a file edited by hand) is reported by EW-LAY-003 and realises nothing: it carries no\npins, and the use it names waits as unplaced."
     },
     "pose": {
       "$ref": "#/$defs/Pose3",

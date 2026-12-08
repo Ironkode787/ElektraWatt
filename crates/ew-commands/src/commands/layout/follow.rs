@@ -11,10 +11,12 @@ use super::*;
 /// command changed the device's part uses (Choose part, Remove part, `part.assign` in every mode, `fields.set` of
 /// `parts`, a table import): the use in the same place now (the device's own use, the first without an added-part
 /// number, and the further ones without a number by their order; an added part by its number) holding another part,
-/// the placement names that part (one naming no part stays as it is); that place empty, the placement goes with its
-/// use in the same step, with a notice, so that no placement is left standing for a use the device no longer has nor
-/// takes over another. A placement the step made, one of another device before it, and one that realised nothing
-/// before stay as they are. Whether one changed.
+/// the placement names that part (one naming no part stays as it is, and realises the own part chosen again). The
+/// device's own use gone (its own part cleared), its placement stays, the device's place in the cabinet, and names no
+/// part. Another use gone (an added part, a further use without a number), its placement goes with it in the same
+/// step, with a notice, so that no placement is left standing for a use the device no longer has nor takes over
+/// another. A placement the step made, one of another device before it, and one that realised no use before stay as
+/// they are. Whether one changed.
 fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
     let Some(dev) = tx.get::<Device>(device) else {
         return Ok(false);
@@ -52,6 +54,17 @@ fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdEr
                     changed = true;
                 }
             }
+            // The device's own part cleared: its placement is the device's place, not the part's, and stays without a
+            // part (it then realises the device's primary part where that has no added-part number).
+            None if at == (None, 0) => {
+                if row.part.is_some() || row.added.is_some() {
+                    tx.update::<Placement>(p, |pl| {
+                        pl.part = None;
+                        pl.added = None;
+                    })?;
+                    changed = true;
+                }
+            }
             None => {
                 let gone = &was.parts[i];
                 let name = ew_derive::layout::use_name(&qb, &was, &gone.part, gone.added);
@@ -73,7 +86,8 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 
 /// After the part uses of the devices `changed` changed in the transaction, whichever command changed them (doc 07
 /// §3.3, §5.11; doc 12 §3.5; FR-LAY-007): each placement follows the part use it realised, to the part now in its
-/// place, and goes with it, with a notice, where it left ([`follow_uses`]). On a rail, a placement whose part its
+/// place, and goes with it, with a notice, where it left, the own part's placement excepted, which stays without a
+/// part ([`follow_uses`]). On a rail, a placement whose part its
 /// rail no longer takes (a cut-out part for a rail device) is
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the

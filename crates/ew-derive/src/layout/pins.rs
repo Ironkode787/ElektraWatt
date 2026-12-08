@@ -24,14 +24,14 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_schema::{
     Carrier, CarrierParams, CarrierRef, Device, Dir4, Function, MountingSurface, PartRef, PartUse, PinFace,
-    Placement, SurfaceKind,
+    Placement, Realised, SurfaceKind,
 };
 use ew_units::{Nm, Pt2, Rect};
 
 use super::Profile;
 use super::queries::{
-    PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_use, realised_use, realises_nothing,
-    use_key,
+    PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_use, realisation, realised_use,
+    realises_nothing, use_key,
 };
 use crate::query::{Policy, Query};
 use crate::{Cp, DrawnPageOrder, FunctionCps, PageRef, Q, cp_end};
@@ -161,11 +161,22 @@ struct Pin {
     order: (u16, Id<Function>, u16),
 }
 
+/// Whether `device` has a placement of the whole device without a part use ([`Realised::Place`]: its own part cleared,
+/// its primary part an added part's): that placement is the device's place, and an added part that is its primary part
+/// stands by itself.
+fn has_own_place(q: &Q, device: &Device) -> bool {
+    let table = q.table::<Placement>();
+    (q.idx().placements_of_device(device.id))
+        .filter_map(|p| table.get(p))
+        .any(|x| x.function.is_none() && realisation(q, device, x) == Realised::Place)
+}
+
 /// The functions whose pins placement `pl` of `device` carries, as (those that share its edges, those that stand at its
 /// centre): the one function it places alone; else, where the part use it realises ([`realised_use`]) is an added
 /// part of the device placed by itself, that part's functions; else the functions of the device's own parts (with
-/// those of the added part it realises where that is the device's primary part), and at the centre those of an added
-/// part without a placement of its own. Two identical added parts are told apart by their numbers.
+/// those of the added part it realises where that is the device's primary part and the device has no own place,
+/// [`has_own_place`]), and at the centre those of an added part without a placement of its own. Two identical added
+/// parts are told apart by their numbers.
 fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
     // A placement left without a part use (EW-LAY-003: one the device does not have, or one another placement
     // realises) stands for no part of it: no pins.
@@ -192,7 +203,9 @@ fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Functi
     };
     let functions: Vec<Id<Function>> = q.idx().functions_of_device(device.id).collect();
     let mine = realised_added(pl);
-    let primary = primary_use(q, device).and_then(|u| u.added);
+    let primary = primary_use(q, device)
+        .and_then(|u| u.added)
+        .filter(|_| !has_own_place(q, device));
     if let Some(n) = mine.filter(|n| Some(*n) != primary) {
         let alone = functions
             .into_iter()
@@ -415,7 +428,10 @@ pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placeme
     let placements = q.table::<Placement>();
     let of = |d: Id<Device>| {
         let dev = q.devices().get(d)?;
-        let primary = primary_use(q, dev).map(|u| use_key(&u));
+        // An added part that is the primary part stands by itself where the device has its own place.
+        let primary = primary_use(q, dev)
+            .map(|u| use_key(&u))
+            .filter(|(_, n)| n.is_none() || !has_own_place(q, dev));
         // Each placement with the part use it realises ([`realised_use`]); one left without a use (EW-LAY-003) stands
         // for none of its functions.
         let mut own: Vec<(Id<Placement>, &Placement, Option<PartUse>)> = q

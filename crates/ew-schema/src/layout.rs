@@ -403,13 +403,14 @@ pub struct Placement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub function: Option<Id<Function>>,
-    /// The part use of the device this placement realises; absent: the primary mountable part. `layout.place`
-    /// always writes it. A placement follows its part use: a replaced part carries it to the new part, and a part use
-    /// that leaves its device by a command takes its placement along in the same step, with a notice (the normaliser
-    /// `part_placements`). Which use a placement realises is one assignment over the device's placements
-    /// ([`Device::realised_uses`]), so that no two stand for one use; a placement left without one (a file edited by
-    /// hand) is reported by EW-LAY-003 and realises nothing: it carries no pins, and the use it names waits as
-    /// unplaced.
+    /// The part use of the device this placement realises; absent: the primary mountable part where it has no
+    /// added-part number, else the device's place without a part. `layout.place` always writes it. A placement follows
+    /// its part use: a replaced part carries it to the new part, an added part that leaves its device by a command
+    /// takes its placement along in the same step, with a notice, and the own part cleared leaves its placement, the
+    /// device's place, without a part (the normaliser `part_placements`). Which use a placement realises is one
+    /// assignment over the device's placements ([`Device::realised_uses`]), so that no two stand for one use; a
+    /// placement left without one (a file edited by hand) is reported by EW-LAY-003 and realises nothing: it carries no
+    /// pins, and the use it names waits as unplaced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<PartRef>,
     /// The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one

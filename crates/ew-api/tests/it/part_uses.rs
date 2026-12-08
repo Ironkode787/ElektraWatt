@@ -492,9 +492,11 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
         .filter(|(_, p)| p.device == device)
         .map(|(_, p)| Placement::clone(p))
         .collect();
-    let realised: Vec<(Id<Placement>, Option<usize>)> = (mine.iter())
-        .map(|p| (p.id, ew_derive::layout::realised_index(&q, &dev, p)))
+    let kinds: Vec<ew_schema::Realised> = (mine.iter())
+        .map(|p| ew_derive::layout::realisation(&q, &dev, p))
         .collect();
+    let realised: Vec<(Id<Placement>, Option<usize>)> =
+        (mine.iter().zip(&kinds)).map(|(p, k)| (p.id, k.index())).collect();
     let mut used: Vec<usize> = realised.iter().filter_map(|(_, i)| *i).collect();
     used.sort_unstable();
     assert!(
@@ -503,11 +505,11 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     );
     for (p, (_, i)) in mine.iter().zip(&realised) {
         if let Some(i) = i {
-            assert_eq!(
-                Some(dev.parts[*i].part.copy),
-                p.part.as_ref().map(|r| r.copy),
-                "{case}"
-            );
+            // A placement naming no part realises a use without a number (the device's primary).
+            match &p.part {
+                Some(r) => assert_eq!(dev.parts[*i].part.copy, r.copy, "{case}"),
+                None => assert_eq!(dev.parts[*i].added, None, "{case}"),
+            }
             assert!(p.added.is_none_or(|n| dev.parts[*i].added == Some(n)), "{case}");
         }
     }
@@ -523,10 +525,9 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
             "{case}: use {i} placed or waiting"
         );
     }
-    let lost: Vec<Id<Placement>> = realised
-        .iter()
-        .filter(|(_, i)| i.is_none())
-        .map(|(p, _)| *p)
+    let lost: Vec<Id<Placement>> = (mine.iter().zip(&kinds))
+        .filter(|(_, k)| **k == ew_schema::Realised::Nothing)
+        .map(|(p, _)| p.id)
         .collect();
     let mut named: Vec<ew_ids::Uuid> = (ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
         .findings)
@@ -540,17 +541,22 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     let mut expected: Vec<ew_ids::Uuid> = lost.iter().map(|p| p.as_uuid()).collect();
     expected.sort();
     assert_eq!(named, expected, "{case}: EW-LAY-003");
-    // The added part that stands for the device where its own part mounts not (its primary part), whose placement
-    // carries the device's other pins.
-    let primary = ew_derive::layout::primary_use(&q, &dev).and_then(|u| u.added);
+    // The added part that stands for the device where its own part mounts not (its primary part) and the device has
+    // no own place without a part, whose placement carries the device's other pins.
+    let own_place = kinds.contains(&ew_schema::Realised::Place);
+    let primary = ew_derive::layout::primary_use(&q, &dev)
+        .and_then(|u| u.added)
+        .filter(|_| !own_place);
     for n in dev.parts.iter().filter_map(|u| u.added) {
         let of = |i: &Option<usize>, pred: &dyn Fn(Option<u16>) -> bool| {
             i.is_some_and(|i| pred(dev.parts[i].added))
         };
         let at = (realised.iter().find(|(_, i)| of(i, &|a| a == Some(n)))).map(|(p, _)| *p);
-        let elsewhere: Vec<Id<Placement>> = (realised.iter())
-            .filter(|(_, i)| i.is_none() || of(i, &|a| a.is_some_and(|m| m != n) && a != primary))
-            .map(|(p, _)| *p)
+        let elsewhere: Vec<Id<Placement>> = (realised.iter().zip(&kinds))
+            .filter(|((_, i), k)| {
+                **k == ew_schema::Realised::Nothing || of(i, &|a| a.is_some_and(|m| m != n) && a != primary)
+            })
+            .map(|((p, _), _)| *p)
             .collect();
         for (f, _) in q
             .functions()
@@ -667,11 +673,12 @@ fn every_part_use_has_at_most_one_placement_and_the_readers_agree() {
 /// The reviewer's walk, with the starter breaker and a breaker of the person's own: -102F1 given the part as its own
 /// part and twice as an added part, block 1 placed. Choose part on the own part carries the own placement to the new
 /// part and leaves block 1's placement its block; replacing the part every use of it holds carries both, each by its
-/// use; removing the own part takes the own placement with it, which the notice says, and leaves block 1's; undo brings
-/// both back. In every state no use has two placements, nothing is reported, and the blocks' pins stand at their own
+/// use; clearing the own part leaves the own placement, the device's place, without a part and without a notice (it
+/// takes no block, and carries the device's own pins), and choosing a part again it carries that part; undo at each
+/// step. In every state no use has two placements, nothing is reported, and the blocks' pins stand at their own
 /// placements ([`sound`]).
 #[test]
-fn the_own_part_changed_or_removed_carries_its_placement_and_never_takes_a_block() {
+fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block() {
     for (part, copies) in the_parts() {
         let mut b = blocks(part, &copies);
         let [n1, _] = b.numbers;
@@ -712,7 +719,6 @@ fn the_own_part_changed_or_removed_carries_its_placement_and_never_takes_a_block
         assert!(sound(&b.s, b.device, "replace from").is_empty());
         b.s.undo(&Origin::Gui).expect("undo the replacement");
 
-        let number = b.number();
         let mut uses = serde_json::to_value(&b.s.query().devices().get(b.device).expect("-102F1").parts)
             .expect("the uses");
         uses.as_array_mut()
@@ -724,15 +730,45 @@ fn the_own_part_changed_or_removed_carries_its_placement_and_never_takes_a_block
             json!({"kind": "device", "targets": [id_json(b.device)], "path": "parts", "value": uses}),
         );
         let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
-        let gone =
-            format!("{number} is taken off -102F1, and its placement out of the cabinet layout with it");
-        assert!(said.contains(&gone), "{said:?}");
         assert!(
-            b.placement(b.own).is_none(),
-            "the own placement went with the own part"
+            !said.iter().any(|s| s.contains("out of the cabinet layout")),
+            "nothing left the layout: {said:?}"
         );
+        assert_eq!(named(&b, b.own), (None, None), "the own placement stays, without a part");
         assert_eq!(named(&b, block), (Some(part), Some(n1)), "Remove part");
         assert!(sound(&b.s, b.device, "Remove part").is_empty());
+        let own_place = |b: &Blocks| {
+            let q = b.s.query();
+            let dev = q.devices().get(b.device).expect("-102F1").clone();
+            ew_derive::layout::realisation(&q, &dev, &b.placement(b.own).expect("placed"))
+        };
+        assert_eq!(own_place(&b), ew_schema::Realised::Place, "the device's place, no block's");
+        {
+            let q = b.s.query();
+            for f in b.functions(None) {
+                assert_eq!(placement_of_function(&q, f), Some(b.own), "the device's own pins");
+            }
+        }
+
+        // Choosing a part again: the placement carries it.
+        assign(
+            &mut b,
+            json!({"devices": [&device], "part": id_json(mcb1), "mode": "replace"}),
+        );
+        {
+            let q = b.s.query();
+            let dev = q.devices().get(b.device).expect("-102F1").clone();
+            let held = ew_derive::layout::realised_use(&q, &dev, &b.placement(b.own).expect("placed"));
+            assert_eq!(
+                held.map(|u| (u.part.copy, u.added)),
+                Some((mcb1, None)),
+                "it realises the part chosen"
+            );
+        }
+        assert_eq!(named(&b, b.own), (None, None), "it stays the device's place without a part");
+        assert!(sound(&b.s, b.device, "a part chosen again").is_empty());
+        b.s.undo(&Origin::Gui).expect("undo the choice");
+        assert_eq!(own_place(&b), ew_schema::Realised::Place);
         b.s.undo(&Origin::Gui).expect("undo the removal");
         assert_eq!(named(&b, b.own), (Some(part), None), "back");
         assert!(sound(&b.s, b.device, "undone").is_empty());

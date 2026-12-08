@@ -127,29 +127,30 @@ impl Device {
         self.parts.iter().find(|u| u.added.is_none())
     }
 
-    /// The part use each of `placements` (the device's placements) realises (doc 12 §2.3), as its index in `parts`, in
-    /// the order of `placements`; `primary` is the index of the use a placement naming no part realises (its primary
-    /// part). One assignment for the whole device, so that a part use is realised by at most one placement (of the
-    /// whole device, or of one function placed on its own) and a placement realises at most one use, whatever the data.
-    /// Each step goes over the placements by ID and takes no use an earlier one took:
+    /// What each of `placements` (the device's placements) realises (doc 12 §2.3), in the order of `placements`;
+    /// `primary` is the index of the device's primary part use. One assignment for the whole device, so that a part use
+    /// is realised by at most one placement (of the whole device, or of one function placed on its own) and a placement
+    /// realises at most one use, whatever the data. Each step goes over the placements by ID and takes nothing an
+    /// earlier one took:
     /// 1. a placement with an added-part number takes the use of that number where its copy is the placement's part;
     /// 2. a placement without a number takes the device's own use ([`Device::own_part`]) where its copy is the
     ///    placement's part;
-    /// 3. a placement naming no part takes the primary use;
+    /// 3. a placement naming no part is the device's own place: it takes the primary use where that is a use without
+    ///    a number, else none ([`Realised::Place`]: a device without a part, a strip, one whose own part was cleared),
+    ///    never an added part's use;
     /// 4. a placement without a number naming a copy other than the own part's (written before placements carried the
     ///    number) takes the first use of that copy not taken yet;
-    /// 5. a placement left without a use realises none (`None`): EW-LAY-003, no pins.
+    /// 5. a placement left without a use realises nothing ([`Realised::Nothing`]): EW-LAY-003, no pins.
     #[must_use]
-    pub fn realised_uses(
-        &self,
-        placements: &[&crate::Placement],
-        primary: Option<usize>,
-    ) -> Vec<Option<usize>> {
+    pub fn realised_uses(&self, placements: &[&crate::Placement], primary: Option<usize>) -> Vec<Realised> {
         let mut order: Vec<usize> = (0..placements.len()).collect();
         order.sort_by_key(|k| placements[*k].id);
         let own = self.parts.iter().position(|u| u.added.is_none());
         let of_copy = |i: usize, part: &PartRef| self.parts[i].part.copy == part.copy;
-        let mut out = vec![None; placements.len()];
+        // The device's own place without a part use, as one more thing to take.
+        let place = self.parts.len();
+        let primary = primary.filter(|i| self.parts.get(*i).is_some_and(|u| u.added.is_none()));
+        let mut out = vec![Realised::Nothing; placements.len()];
         let mut taken: Vec<(usize, Option<Id<Function>>)> = Vec::new();
         for step in 1..=4 {
             for &k in &order {
@@ -160,7 +161,7 @@ impl Device {
                         (0..self.parts.len()).find(|i| self.parts[*i].added == Some(n) && of_copy(*i, part))
                     }
                     (2, Some(part), None) => own.filter(|i| of_copy(*i, part)),
-                    (3, None, _) => primary,
+                    (3, None, _) => Some(primary.unwrap_or(place)),
                     (4, Some(part), None) if own.is_none_or(|i| !of_copy(i, part)) => {
                         (0..self.parts.len()).find(|i| of_copy(*i, part) && free(i))
                     }
@@ -168,16 +169,17 @@ impl Device {
                 };
                 if let Some(i) = want.filter(free) {
                     taken.push((i, pl.function));
-                    out[k] = Some(i);
+                    out[k] = if i == place { Realised::Place } else { Realised::Use(i) };
                 }
             }
         }
         out
     }
 
-    /// The part use a placement that names no part realises, its primary part (doc 12 §2.7 rules 5 and 7): the first
-    /// use whose part mounts in its own right (a mount kind other than `none` and `on_parent`), else the first whose
-    /// part has no mount kind (an unknown footprint). `None` for a strip with terminals (`strip`), a device without
+    /// The device's primary part use, which a placement that names no part realises where it has no added-part number
+    /// (doc 12 §2.7 rules 5 and 7), the uses without an added-part number before the others: the first use whose part
+    /// mounts in its own right (a mount kind other than `none` and `on_parent`), else the first whose part has no mount
+    /// kind (an unknown footprint). `None` for a strip with terminals (`strip`), a device without
     /// parts and one whose parts all mount on their parent or not at all. `mount_kind` reads a part's mount kind
     /// (`None`: the part gives none).
     pub fn primary_use(
@@ -189,9 +191,37 @@ impl Device {
             return None;
         }
         let mounts = |k: &crate::MountKind| !matches!(k, crate::MountKind::None | crate::MountKind::OnParent);
-        (self.parts.iter())
+        // The uses without a number first: an own part chosen after the added parts (its own part cleared, then
+        // chosen again) is still the device's primary part.
+        let ordered = || {
+            (self.parts.iter().filter(|u| u.added.is_none())).chain(self.parts.iter().filter(|u| u.added.is_some()))
+        };
+        ordered()
             .find(|u| mount_kind(&u.part).is_some_and(|k| mounts(&k)))
-            .or_else(|| self.parts.iter().find(|u| mount_kind(&u.part).is_none()))
+            .or_else(|| ordered().find(|u| mount_kind(&u.part).is_none()))
+    }
+}
+
+/// What one placement of a device realises ([`Device::realised_uses`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Realised {
+    /// The part use of this index in the device's `parts`.
+    Use(usize),
+    /// No part use: the device's own place without a part (a device without parts, a strip, one whose own part was
+    /// cleared). It carries the device's own pins.
+    Place,
+    /// Nothing: it names a use the device does not have, or one another placement realises (EW-LAY-003, no pins).
+    Nothing,
+}
+
+impl Realised {
+    /// The index of the part use, where it realises one.
+    #[must_use]
+    pub fn index(self) -> Option<usize> {
+        match self {
+            Realised::Use(i) => Some(i),
+            Realised::Place | Realised::Nothing => None,
+        }
     }
 }
 

@@ -7,8 +7,9 @@
 //!
 //! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot.
 //! - **Effect.** [`crate::commands::layout::follow_device_parts`]: each placement follows the part use it realised,
-//!   naming the part now in its place, and goes with it, with a notice, where the use left; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps
-//!   its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
+//!   naming the part now in its place, and goes with it, with a notice, where the use left (the own part's placement
+//!   stays without a part: it is the device's place); on a rail a part the rail no longer takes is unplaced, a changed
+//!   footprint keeps its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
 //!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
 //!
 //! Idempotent: a changed placement's pose is computed from the base snapshot, the others' from where the transaction

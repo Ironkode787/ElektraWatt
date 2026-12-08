@@ -1451,7 +1451,7 @@ pub(crate) fn realised_in_tx(tx: &TxBuilder<'_>, device: &Device, pl: &Placement
     rows.push(pl);
     let primary =
         primary_use(tx, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
-    device.realised_uses(&rows, primary).pop().flatten()
+    device.realised_uses(&rows, primary).pop().and_then(ew_schema::Realised::index)
 }
 
 /// The keys of the placements of `device` other than `except`.

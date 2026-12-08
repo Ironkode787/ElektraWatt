@@ -130,7 +130,7 @@ pub use connect::{
 pub use device::{
     AccessoryChoice, AccessoryKind, Assembly, AssemblyConfig, BomBasis, Cable, ClosureKind, CoreIdMode,
     CpOverride, Device, DeviceAspects, DeviceKind, DeviceState, FnRole, FrozenTag, Function, FunctionKind,
-    IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure, Strip, StripAccessory,
+    IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure, Realised, Strip, StripAccessory,
     TagPrint, TagScheme, TagSign, TagSpec, Terminal, TerminalGroup,
 };
 pub use error::{MalformedVariant, SchemaError};
