@@ -22,8 +22,7 @@
 
 use std::path::PathBuf;
 
-use ew_api::AnyCommand;
-use ew_api::output::{CsvOptions, ListFormat, ListLook, Preset, RowExport, RowsOutput, list_output};
+use ew_api::output::{CsvOptions, Id, ListFormat, ListLook, Preset, RowExport, RowsOutput, Uuid, list_output};
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -33,7 +32,7 @@ use crate::shell::{
     string_param,
 };
 use crate::strings::{self, Key};
-use ew_api::commands::SetFields;
+use ew_api::commands::{KindName, SetFields};
 use ew_api::commands::SetManyFields;
 
 /// List columns…'s action.
@@ -97,8 +96,14 @@ fn text_field(name: &'static str, label_key: Key<'static>, value: String) -> For
 }
 
 /// One edit of `fields.set_many` on the block `block`.
-fn edit(block: &str, path: &str, value: Value) -> Value {
-    json!({"kind": "report_block", "targets": [block], "path": path, "value": value})
+fn edit(block: Uuid, path: &str, value: Value) -> SetFields {
+    SetFields {
+        kind: KindName::ReportBlock,
+        targets: vec![Id::from_uuid(block)],
+        path: path.to_owned(),
+        value,
+        copies: Vec::new(),
+    }
 }
 
 /// A text member's value: the text, or `null` (none) when it is empty.
@@ -176,9 +181,12 @@ impl ShellModel {
     }
 
     /// `edits` in one `fields.set_many`, then `toast`; a failure stays in the form of `action`.
-    fn commit_look(&mut self, action: &str, edits: Vec<Value>, toast: String) -> Outcome {
+    fn commit_look(&mut self, action: &str, edits: Vec<SetFields>, toast: String) -> Outcome {
         if !edits.is_empty() {
-            let cmd = AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
+            let cmd = SetManyFields {
+                edits,
+                copies: Vec::new(),
+            };
             match self.run_commit(&cmd) {
                 Outcome::Done => self.notify(toast, true),
                 Outcome::Failed { message } => return self.form_failed(action, message),
@@ -357,13 +365,13 @@ impl ShellModel {
             _ => String::new(),
         };
         let (caption, legend_line) = (text("caption", &look.caption), text("legend", &look.legend));
-        let block = look.block.to_string();
+        let block = look.block;
         let mut edits = Vec::new();
         if caption != look.caption {
-            edits.push(edit(&block, "caption", text_or_null(&caption)));
+            edits.push(edit(block, "caption", text_or_null(&caption)));
         }
         if legend_line != look.legend {
-            edits.push(edit(&block, "legend", text_or_null(&legend_line)));
+            edits.push(edit(block, "legend", text_or_null(&legend_line)));
         }
         let toast_key = if legend {
             key!("toast-legend-columns")
@@ -446,7 +454,7 @@ impl ShellModel {
             })
             .collect();
         if columns != now {
-            edits.push(edit(&block, "columns", Value::Array(columns)));
+            edits.push(edit(block, "columns", Value::Array(columns)));
         }
         self.commit_look(COLUMNS, edits, toast)
     }
@@ -557,7 +565,7 @@ impl ShellModel {
         let edits = if same {
             Vec::new()
         } else {
-            vec![edit(&look.block.to_string(), "added_rows", value)]
+            vec![edit(look.block, "added_rows", value)]
         };
         let folio = self.current_folio().unwrap_or_default().to_owned();
         let toast = match n {
@@ -699,10 +707,13 @@ impl ShellModel {
         if key != LISTS_FRAME_ROW {
             return None;
         }
-        let targets: Vec<String> = self.list_blocks().iter().map(|(b, _)| b.to_string()).collect();
-        let cmd = AnyCommand::named::<SetFields>(
-            json!({"kind": "report_block", "targets": targets, "path": "form", "value": value}),
-        );
+        let cmd = SetFields {
+            kind: KindName::ReportBlock,
+            targets: self.list_blocks().iter().map(|(b, _)| Id::from_uuid(*b)).collect(),
+            path: "form".to_owned(),
+            value: value.clone(),
+            copies: Vec::new(),
+        };
         let out = self.run_commit(&cmd);
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),

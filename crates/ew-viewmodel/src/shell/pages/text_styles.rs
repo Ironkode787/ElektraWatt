@@ -20,7 +20,7 @@
 //! each.
 
 use ew_api::{
-    AnyCommand, EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES,
+    EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES,
     TextStyleGroup, TextWeight, Typeface, cap_height, em_for_cap, standard_text_style, text_style_entry,
     text_style_group,
 };
@@ -389,14 +389,20 @@ impl ShellModel {
             .step_by(part)
             .map(|at| &text[at..(at + part).min(text.len())])
             .collect();
-        let cmd = AnyCommand::named::<SetTypeface>(serde_json::json!({ "file": parts, "name": name }));
+        let cmd = SetTypeface {
+            file: parts.into_iter().map(str::to_owned).collect(),
+            name: Some(name),
+        };
         self.commit_noted(&cmd, None)
     }
 
     /// `text_styles.typeface_clear` (Text styles ▸ Use Noto Sans): the Standard typeface back to the bundled Noto Sans,
     /// in one step; the page's line says so.
     pub(crate) fn act_text_styles_typeface_clear(&mut self) -> Outcome {
-        let cmd = AnyCommand::named::<SetTypeface>(serde_json::json!({ "file": [] }));
+        let cmd = SetTypeface {
+            file: Vec::new(),
+            name: None,
+        };
         self.commit_noted(&cmd, None)
     }
 

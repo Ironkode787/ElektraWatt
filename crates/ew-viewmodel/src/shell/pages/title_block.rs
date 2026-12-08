@@ -14,12 +14,15 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
-use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, string_param};
+use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, failed, string_param};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::schema::PartyRole;
+use ew_api::DynCommand;
 use crate::strings::{self, Key};
 use ew_api::commands::Command as _;
 use ew_api::commands::CreateRevision;
 use ew_api::commands::SetCompany;
-use ew_api::commands::SetFields;
+use ew_api::commands::{KindName, SetFields};
 use ew_api::commands::SetManyFields;
 use ew_api::commands::SetRevisionAuthor;
 
@@ -311,15 +314,12 @@ impl ShellModel {
         let project = self.project.as_ref()?;
         let q = project.session.query();
         let record = q.project();
-        let mut parties = serde_json::to_value(&record.parties)
-            .ok()
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default();
-        let id = record.id.as_uuid().to_string();
+        let Ok(Value::Array(mut parties)) = serde_json::to_value(&record.parties) else {
+            return Some(failed(key!("error-bad-param"), &["parties"]));
+        };
+        let id = record.id.as_uuid();
         name_party(&mut parties, role, text.trim().to_owned());
-        let cmd = AnyCommand::named::<SetFields>(
-            json!({"kind": "project", "targets": [id], "path": "parties", "value": parties}),
-        );
+        let cmd = edit(KindName::Project, id, "parties", Value::Array(parties));
         let out = self.run_commit(&cmd);
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
@@ -333,8 +333,14 @@ impl ShellModel {
 }
 
 /// One edit of `fields.set_many`.
-fn edit(kind: &str, target: &str, path: &str, value: Value) -> Value {
-    json!({"kind": kind, "targets": [target], "path": path, "value": value})
+fn edit(kind: KindName, target: Uuid, path: &str, value: Value) -> SetFields {
+    SetFields {
+        kind,
+        targets: vec![Id::from_uuid(target)],
+        path: path.to_owned(),
+        value,
+        copies: Vec::new(),
+    }
 }
 
 impl ShellModel {
@@ -349,7 +355,7 @@ impl ShellModel {
     /// The form's fields for the focused page: the editable paths its title block prints, in its order, with their text;
     /// the revision label only while it can be written (an open revision, or none yet); the fields of the project's own
     /// it prints by their names, the page's first (doc 09 §2.10). `None` without a page.
-    fn title_block_fields(&self) -> Option<(String, ew_api::output::TitleBlockFacts, Vec<FormField>)> {
+    fn title_block_fields(&self) -> Option<(Uuid, ew_api::output::TitleBlockFacts, Vec<FormField>)> {
         let page = self.focused_page_id()?;
         let facts = self.project.as_ref()?.session.title_block_facts(page)?;
         let own_field = |path: &str| {
@@ -414,7 +420,7 @@ impl ShellModel {
             })
         });
         let fields: Vec<FormField> = own_pages.chain(rest).collect();
-        Some((page.to_string(), facts, fields))
+        Some((page, facts, fields))
     }
 
     /// The Title block fields form's line over its fields: that the texts a template writes itself stay as
@@ -564,7 +570,7 @@ impl ShellModel {
                 table: None,
             }));
         }
-        let project = facts.project.to_string();
+        let project = facts.project;
         let mut parties = facts.parties.as_array().cloned().unwrap_or_default();
         let mut parties_changed = false;
         let mut edits = Vec::new();
@@ -610,30 +616,30 @@ impl ShellModel {
                 Source::PageText(member) => {
                     if let Some((sec_id, _)) = facts.section {
                         if member == "title" {
-                            edits.push(edit("section", &sec_id.to_string(), "title", Value::String(text)));
+                            edits.push(edit(KindName::Section, sec_id, "title", Value::String(text)));
                         }
                     } else {
-                        edits.push(edit("page", &page, member, Value::String(text)));
+                        edits.push(edit(KindName::Page, page, member, Value::String(text)));
                     }
                 }
                 Source::Description if facts.description_overridden => {
-                    edits.push(edit("page", &page, "description_override", or_null(&text)));
+                    edits.push(edit(KindName::Page, page, "description_override", or_null(&text)));
                 }
                 Source::Description => {
                     edits.push(edit(
-                        "project",
-                        &project,
+                        KindName::Project,
+                        project,
                         "master.description",
                         Value::String(text),
                     ));
                 }
                 Source::ProjectText(member) => {
-                    edits.push(edit("project", &project, member, Value::String(text)));
+                    edits.push(edit(KindName::Project, project, member, Value::String(text)));
                 }
-                Source::ProjectIdent(member) => edits.push(edit("project", &project, member, or_null(&text))),
+                Source::ProjectIdent(member) => edits.push(edit(KindName::Project, project, member, or_null(&text))),
                 // Typed in the project's date format, stored ISO.
                 Source::ProjectDate(member) if text.is_empty() => {
-                    edits.push(edit("project", &project, member, Value::Null));
+                    edits.push(edit(KindName::Project, project, member, Value::Null));
                 }
                 Source::ProjectDate(member) => {
                     let format = self.date_format();
@@ -644,7 +650,7 @@ impl ShellModel {
                         );
                         return self.form_failed(TITLE_BLOCK, message);
                     };
-                    edits.push(edit("project", &project, member, Value::String(date.to_string())));
+                    edits.push(edit(KindName::Project, project, member, Value::String(date.to_string())));
                 }
                 Source::Party(role) => {
                     parties_changed = true;
@@ -677,44 +683,48 @@ impl ShellModel {
                     );
                 }
                 Source::RevisionLabel => match facts.open_revision {
-                    Some(rev) => edits.push(edit("revision", &rev.to_string(), "label", Value::String(text))),
+                    Some(rev) => edits.push(edit(KindName::Revision, rev, "label", Value::String(text))),
                     None => new_revision = Some(text),
                 },
             }
         }
         if parties_changed {
-            edits.push(edit("project", &project, "parties", Value::Array(parties)));
+            edits.push(edit(KindName::Project, project, "parties", Value::Array(parties)));
         }
         if page_props_changed {
-            edits.push(edit("page", &page, "user_props", json!(page_props)));
+            edits.push(edit(KindName::Page, page, "user_props", json!(page_props)));
         }
         if project_props_changed {
-            edits.push(edit("project", &project, "user_props", json!(project_props)));
+            edits.push(edit(KindName::Project, project, "user_props", json!(project_props)));
         }
         let mut committed = false;
         if !edits.is_empty() {
-            let cmd = AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
+            let cmd = SetManyFields {
+                edits,
+                copies: Vec::new(),
+            };
             match self.run_commit(&cmd) {
                 Outcome::Done => committed = true,
                 Outcome::Failed { message } => return self.form_failed(TITLE_BLOCK, message),
                 other => return other,
             }
         }
-        let mut steps = Vec::new();
+        let mut steps: Vec<Box<dyn DynCommand>> = Vec::new();
         if let Some(notice) = new_notice {
             let notice_val = self.merge_project_notice_value(&notice);
-            steps.push(AnyCommand::named::<SetCompany>(json!({ "notice": notice_val })));
+            steps.push(Box::new(AnyCommand::named::<SetCompany>(json!({ "notice": notice_val }))));
         }
         if let Some(label) = new_revision {
-            steps.push(AnyCommand::named::<CreateRevision>(json!({ "label": label })));
+            steps.push(Box::new(AnyCommand::named::<CreateRevision>(json!({ "label": label }))));
         }
         if let Some(rev) = new_author {
-            steps.push(AnyCommand::named::<SetRevisionAuthor>(
-                json!({ "revision": rev.to_string(), "role": AUTHOR_ROLE }),
-            ));
+            steps.push(Box::new(SetRevisionAuthor {
+                revision: Id::from_uuid(rev),
+                role: PartyRole::Author,
+            }));
         }
         for cmd in steps {
-            match self.run_commit(&cmd) {
+            match self.run_commit(cmd.as_ref()) {
                 Outcome::Done => {
                     if committed && let Some(p) = self.project.as_mut() {
                         p.session.fold_last_step();
