@@ -263,7 +263,9 @@ Fluid's, as they are:
 - the views the window reads: `ew-api` (`output/navigators/fluid.rs`, `output/properties/fluid_rows.rs`);
 - its acts in the shell: its area's folder, `ew-viewmodel/src/shell/<area>/` (`shell/fluid/fluid.rs`), and its
   forms in `shell/creation.rs` and `shell/creation/forms.rs`, which several areas share;
-- its state in the shell: fields of `ShellModel` in `shell.rs` (fluid keeps none of its own);
+- its state in the shell: the fields only the area's files name are the private fields of its `State`
+  (`shell/<area>/state.rs`), which `ShellModel` holds as one field; a field that two areas or the frame also name stays
+  a field of `ShellModel` in `shell.rs` (fluid keeps none of its own);
 - its rows: the action table (`actions/table/disciplines.rs`, `draw.rs`, `automation.rs`), the menus
   (`actions/menu.rs`), the command bar's tab (`command_bar.rs`, `shell/command_tabs.rs`) and the context menu
   (`shell/context_menu.rs`);
@@ -305,6 +307,9 @@ size, the time of a frame); anything a script must be able to do is an action.
   transcript), so an open refused card follows a language switch; a macro card's words lead with the prevent rule's
   code, which its lead line shows apart, read from the error, not parsed out of its words.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
+- **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
+  `ShellModel` holds as one field; the frame's functions reach it only by the one method a `State` has for a reset the
+  frame does (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of `ShellModel`.
 
 ### 9.2 What a tool owns
 
