@@ -39,8 +39,10 @@ impl ShellModel {
         if overrides {
             return self.row_action(&key, RowAction::Override);
         }
-        // A heading is no value of its own: Enter or F2 goes to its first member row on show.
+        // A heading is no value of its own: Enter or F2 goes to its first member row, whose closed topic opens (a page
+        // line's Width stands in More, apart from its Stroke).
         if let Some(first) = self.first_member_row(&key) {
+            self.ensure_row_visible(&first, true);
             self.props.row = Some(first);
             self.props.popup = None;
             return Outcome::Done;
@@ -48,20 +50,23 @@ impl ShellModel {
         self.begin_edit(&key, RowAction::Edit, None)
     }
 
-    /// The first row on show below the heading `key` that offers no Edit of its own (`plug_a` over its termination).
+    /// The first member row of the heading `key`, which offers no Edit of its own (`plug_b` over its part): the first on
+    /// show, else the first of its section.
     fn first_member_row(&self, key: &str) -> Option<String> {
-        let rows = self.properties_rows();
-        let heading = rows.iter().find(|r| r.row.key == key)?;
-        if heading.row.actions.contains(&RowAction::Edit) {
+        let (section, heading) = self.props_find(key)?;
+        if heading.actions.contains(&RowAction::Edit) {
             return None;
         }
         let below = |path: &str| {
-            path.strip_prefix(heading.row.path.as_str())
+            path.strip_prefix(heading.path.as_str())
                 .is_some_and(|rest| rest.starts_with(['.', '[']))
         };
-        rows.iter()
-            .find(|r| std::ptr::eq(r.section, heading.section) && below(&r.row.path))
-            .map(|r| r.row.key.clone())
+        let shown = self
+            .properties_rows()
+            .iter()
+            .find(|r| r.section.key() == section.key() && below(&r.row.path))
+            .map(|r| r.row.key.clone());
+        shown.or_else(|| section.rows.iter().find(|r| below(&r.path)).map(|r| r.key.clone()))
     }
 
     /// Opens the editor of `key` for `action` (Edit or Override) with `buffer`, else the value's text.

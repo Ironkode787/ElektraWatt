@@ -614,7 +614,11 @@ fn a_flag_set_and_cleared_leaves_the_record_as_it_was() {
     let mut shell = writable(&tmp, "102");
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     for (record, group, flag) in [
-        (json!({"refs": [W29]}), "connection/overrides", "connection/overrides.flags.shielded"),
+        (
+            json!({"refs": [W29]}),
+            "connection/overrides",
+            "connection/overrides.flags.shielded",
+        ),
         // The protective earth's definition.
         (
             json!({"ids": ["019b76da-a85b-7000-8000-00000000005b"]}),
@@ -626,7 +630,11 @@ fn a_flag_set_and_cleared_leaves_the_record_as_it_was() {
         let before = json_of(&shell, group);
         done(&mut shell, "props.set", json!({"row": flag, "value": "yes"}));
         assert_eq!(json_of(&shell, flag), json!(true), "{flag}");
-        done(&mut shell, "props.action", json!({"row": flag, "action": "clear"}));
+        done(
+            &mut shell,
+            "props.action",
+            json!({"row": flag, "action": "clear"}),
+        );
         assert_eq!(json_of(&shell, group), before, "{flag}");
     }
     shell.shutdown();
@@ -644,7 +652,11 @@ fn an_address_line_set_and_cleared_leaves_no_empty_address() {
     let city = "project/parties[0].address.city";
     done(&mut shell, "props.set", json!({"row": city, "value": "Delft"}));
     assert_eq!(json_of(&shell, city), json!("Delft"));
-    done(&mut shell, "props.action", json!({"row": city, "action": "clear"}));
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": city, "action": "clear"}),
+    );
     assert_eq!(json_of(&shell, "project/parties"), before);
     let project = shell.properties().sheet().expect("a sheet").sections[0].targets[0];
     let mut parties = before;
@@ -696,6 +708,15 @@ fn a_drawn_lines_width_is_set_from_properties() {
     done(&mut shell, "select.set", json!({ "ids": [line] }));
     let width = "page_item/kind.graphic.stroke.width";
     assert_eq!(json_of(&shell, "page_item/kind.graphic.stroke"), Value::Null);
+    // Enter on the Stroke heading goes to its Width, which the face puts in the closed More.
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(
+        &mut shell,
+        "props.row",
+        json!({"to": "page_item/kind.graphic.stroke"}),
+    );
+    done(&mut shell, "props.edit", json!({}));
+    assert_eq!(shell.properties_row().as_deref(), Some(width));
     done(&mut shell, "props.set", json!({"row": width, "value": "0.5"}));
     assert_eq!(
         json_of(&shell, "page_item/kind.graphic.stroke"),
