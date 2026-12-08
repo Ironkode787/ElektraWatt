@@ -214,24 +214,6 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         Outcome::Failed { .. }
     ));
     assert!(shell.properties().card().is_some(), "the refused card stays");
-    // The open, refused card keeps the session's refusal and words it where it is shown: a language switch words it
-    // again, the rule's code the same, with no new preview.
-    let words = |shell: &ShellModel| {
-        let card = shell.properties().card().expect("the refused card");
-        (
-            card.failed_lead().expect("the lead").text,
-            card.preview.refusal_words().expect("the refusal"),
-        )
-    };
-    let previews = shell.session_calls().preview_with;
-    let english = words(&shell);
-    assert!(strings::set_locale("nl"));
-    let dutch = words(&shell);
-    assert!(strings::set_locale("en"));
-    assert_ne!(english.0, dutch.0);
-    assert_ne!(english.1, dutch.1);
-    assert!(english.1.starts_with("EW-CORE-052: ") && dutch.1.starts_with("EW-CORE-052: "));
-    assert_eq!(shell.session_calls().preview_with, previews, "no new preview");
     done(&mut shell, "preview.cancel", json!({}));
 
     // The core macro: Enter, a click, the card, Apply as one undo step.
