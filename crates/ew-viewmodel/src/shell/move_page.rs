@@ -21,6 +21,14 @@ use crate::tools::{EntityKind, selection_kinds};
 /// The key of the notice by which a move names a pair of interruption points it makes.
 const PAIR: &str = "notice-rep-move-keep-pair";
 
+/// A cross-page move as [`ShellModel::move_card`] shows it: its command, whose members give the card's lead.
+pub(super) enum PageMove<'a> {
+    /// `rep.move` onto another page.
+    ToPage(&'a MoveReps),
+    /// `rep.move_to_new_page`.
+    ToNewPage(&'a MoveRepsToNewPage),
+}
+
 impl ShellModel {
     /// The folio `rep.move_to_new_page` gives the page it makes after the page `after` (`number`), where
     /// a made page of that page's kind goes ([`ShellModel::new_page_proposal`]), with the section it makes for it where
@@ -53,17 +61,40 @@ impl ShellModel {
         })
     }
 
-    /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `cmd`, with its `keep` of [`ShellModel::move_keep`]):
-    /// when the move keeps a wire to what stays behind as a pair of interruption points, or
+    /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
+    /// [`ShellModel::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
     /// leaves selected texts and boxes on the page (`stays`, the line that says so), or `always`, the preview card that
     /// lists the pairs and that line under its lead, which says how many symbols move to which page (Apply moves);
     /// `None` otherwise, the caller then commits the move as it is, `keep` in it.
     pub(super) fn move_card(
         &mut self,
-        cmd: &dyn DynCommand,
+        page_move: PageMove<'_>,
         stays: Option<String>,
         always: bool,
     ) -> Option<Outcome> {
+        // What moves where: the card's summary leads with it and says what its count of items is made of.
+        let (cmd, lead): (&dyn DynCommand, String) = match page_move {
+            PageMove::ToNewPage(new) => (
+                new,
+                strings::format_counted(
+                    crate::count_key!("preview-move-lead-new"),
+                    new.reps.len(),
+                    &[&new.number.map(|n| n.to_string()).unwrap_or_default()],
+                ),
+            ),
+            PageMove::ToPage(to) => {
+                let lead = to.page.map(|page| {
+                    let folio = self
+                        .page_rows()
+                        .iter()
+                        .find(|r| r.id == page.as_uuid())
+                        .map(|r| r.folio.clone())
+                        .unwrap_or_default();
+                    strings::format_counted(crate::count_key!("preview-move-lead"), to.reps.len(), &[&folio])
+                });
+                (to, lead.unwrap_or_default())
+            }
+        };
         let notices = self
             .project
             .as_mut()
@@ -82,32 +113,6 @@ impl ShellModel {
             .into_iter()
             .map(crate::preview::PreviewNotice::line)
             .collect();
-        // What moves where: the card's summary leads with it and says what its count of items is made of.
-        let command = super::tools::kept_of(cmd).ok()?;
-        let lead = match (command.parse::<MoveRepsToNewPage>(), command.parse::<MoveReps>()) {
-            (Ok(Some(new)), _) => strings::format_counted(
-                crate::count_key!("preview-move-lead-new"),
-                new.reps.len(),
-                &[&new.number.map(|n| n.to_string()).unwrap_or_default()],
-            ),
-            (
-                _,
-                Ok(Some(MoveReps {
-                    reps,
-                    page: Some(page),
-                    ..
-                })),
-            ) => {
-                let folio = self
-                    .page_rows()
-                    .iter()
-                    .find(|r| r.id == page.as_uuid())
-                    .map(|r| r.folio.clone())
-                    .unwrap_or_default();
-                strings::format_counted(crate::count_key!("preview-move-lead"), reps.len(), &[&folio])
-            }
-            _ => String::new(),
-        };
         let origin = CardOrigin::Bulk {
             rows,
             lead: Some(lead).filter(|l| !l.is_empty()),
@@ -153,7 +158,7 @@ impl ShellModel {
         let keep = self.move_keep();
         // Its question says that a preview follows (the action `previews`): every move shows its card first.
         let (to_new, to_page);
-        let command: &dyn DynCommand = if folio == "new" {
+        let page_move = if folio == "new" {
             to_new = MoveRepsToNewPage {
                 reps,
                 title: MlText::default(),
@@ -161,7 +166,7 @@ impl ShellModel {
                 new_section,
                 keep,
             };
-            &to_new
+            PageMove::ToNewPage(&to_new)
         } else {
             let Some(to) = self
                 .page_rows()
@@ -182,9 +187,10 @@ impl ShellModel {
                 into: None,
                 keep,
             };
-            &to_page
+            PageMove::ToPage(&to_page)
         };
-        self.move_card(command, stays, true).unwrap_or(Outcome::Done)
+        // With `always` the card opens (or the preview refuses), so `None` does not come back.
+        self.move_card(page_move, stays, true).unwrap_or(Outcome::Done)
     }
 
     /// The page a move's card leaves on show after its Apply (`rep.move`'s page, the page `rep.move_to_new_page`

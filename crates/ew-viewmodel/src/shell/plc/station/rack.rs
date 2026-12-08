@@ -28,6 +28,7 @@ use serde_json::{Map, Value, json};
 use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
 use crate::key;
+use crate::shell::move_page::PageMove;
 use crate::shell::tools::command_of;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
@@ -170,7 +171,7 @@ impl ShellModel {
             if let Some((_, on)) = drawings.first() {
                 (command.number, command.new_section) = self.new_page_folio(*on);
             }
-            if let Some(card) = self.move_card(&command, None, false) {
+            if let Some(card) = self.move_card(PageMove::ToNewPage(&command), None, false) {
                 return card;
             }
             let makes = command.new_section.is_some();
@@ -235,7 +236,7 @@ impl ShellModel {
             into: None,
             keep: self.move_keep(),
         };
-        if let Some(card) = self.move_card(&command, None, false) {
+        if let Some(card) = self.move_card(PageMove::ToPage(&command), None, false) {
             return card;
         }
         let out = self.rack_commit(cursor, &command);
