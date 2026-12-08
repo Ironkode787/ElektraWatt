@@ -24,8 +24,8 @@ use super::layout::{sheet_of_surface, surface_of_sheet};
 use super::rail_draw::{
     ArmedMeasureResult, DrawCard, DrawCardInput, DrawMeasure, DrawPart, DrawingMeasureCx, SnapSource,
     apply_armed_measure, apply_drawing_measure, build_draw_card, dominant, drawable, end_along_dir,
-    extension_guides, hud_xy_text, midpoint, reach_at, snap_lines, snap_point_with_source,
-    surface_point, track_with_measure,
+    extension_guides, hud_xy_text, midpoint, reach_at, snap_lines, snap_point_with_source, surface_point,
+    track_with_measure,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolKey,
@@ -322,7 +322,10 @@ impl DuctDrawTool {
                 cover: None,
             },
             pe_bond: None,
-            copies: self.part.as_ref().map_or_else(Vec::new, |part| part.copies.clone()),
+            copies: self
+                .part
+                .as_ref()
+                .map_or_else(Vec::new, |part| part.copies.clone()),
         }))
     }
 

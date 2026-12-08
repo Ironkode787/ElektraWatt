@@ -255,12 +255,7 @@ fn follow_start(r: &mut Vec<(i64, i64)>, snap: &dyn Fn(i64) -> i64, d: (i64, i64
 /// The command a move of `moved` by `steps` commits on release: [`move_command`] with `routes`,
 /// the connections [`resolved_routes`] routes again, and with `connect` the autoconnect proposals of the moved CPs as
 /// `connect` hints, so the move, its re-solved routes and its new wires are one undo step.
-pub fn release_command(
-    cx: &ToolCx<'_>,
-    moved: &[EntityRef],
-    steps: (i64, i64),
-    connect: bool,
-) -> MoveReps {
+pub fn release_command(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64), connect: bool) -> MoveReps {
     let mut moves = move_command(&cx.page.tables, moved, steps);
     moves.routes = resolved_routes(cx, moved, steps);
     if connect {
@@ -383,11 +378,19 @@ pub fn move_command(tables: &PageTables, moved: &[EntityRef], steps: (i64, i64))
         tables.items.iter().any(|i| i.id == e.0) || tables.structure_boxes.iter().any(|b| b.id == e.0)
     };
     MoveReps {
-        reps: moved.iter().filter(|e| is_rep(e)).map(|e| Id::from_uuid(e.0)).collect(),
+        reps: moved
+            .iter()
+            .filter(|e| is_rep(e))
+            .map(|e| Id::from_uuid(e.0))
+            .collect(),
         delta: Pt2::ORIGIN,
         page: None,
         steps: Some([steps.0, steps.1]),
-        items: moved.iter().filter(|e| is_item(e)).map(|e| Id::from_uuid(e.0)).collect(),
+        items: moved
+            .iter()
+            .filter(|e| is_item(e))
+            .map(|e| Id::from_uuid(e.0))
+            .collect(),
         routes: Vec::new(),
         connect: Vec::new(),
         into: None,

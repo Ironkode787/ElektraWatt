@@ -1389,7 +1389,8 @@ impl ShellModel {
         let Some(facts) = self.frame_facts() else {
             return Outcome::refused(key!("reason-frame-none"));
         };
-        let forks = |list: &[ew_api::output::Uuid]| list.iter().copied().map(Id::from_uuid).collect::<Vec<_>>();
+        let forks =
+            |list: &[ew_api::output::Uuid]| list.iter().copied().map(Id::from_uuid).collect::<Vec<_>>();
         let cmd: Box<dyn ew_api::DynCommand> = if own {
             let Some(item) = facts.own_block_item else {
                 return Outcome::refused(key!("reason-frame-no-block"));

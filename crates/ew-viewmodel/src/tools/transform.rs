@@ -102,7 +102,11 @@ pub fn next_variant_transform(o: u8) -> (u8, bool) {
 
 /// The `rep.transform` command of a transform key on `reps`; `None` for a key that is no transform, or for V on
 /// another number of representations than one (whose orientation is `orient`).
-pub fn transform_command(key: ToolKey, reps: &[EntityRef], orient: Option<u8>) -> Option<Box<dyn DynCommand>> {
+pub fn transform_command(
+    key: ToolKey,
+    reps: &[EntityRef],
+    orient: Option<u8>,
+) -> Option<Box<dyn DynCommand>> {
     if reps.is_empty() {
         return None;
     }

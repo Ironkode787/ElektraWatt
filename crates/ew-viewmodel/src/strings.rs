@@ -1117,7 +1117,10 @@ mod tests {
         for word in LINE_KINDS {
             let (named, kind) = line_kind_named(word).expect("the word names a kind");
             assert_eq!(named, *word);
-            assert_eq!(serde_json::to_value(&kind).expect("a kind has a JSON form"), *word);
+            assert_eq!(
+                serde_json::to_value(&kind).expect("a kind has a JSON form"),
+                *word
+            );
         }
     }
 

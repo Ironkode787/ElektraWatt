@@ -20,9 +20,8 @@
 //! each.
 
 use ew_api::{
-    EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES,
-    TextStyleGroup, TextWeight, Typeface, cap_height, em_for_cap, standard_text_style, text_style_entry,
-    text_style_group,
+    EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES, TextStyleGroup,
+    TextWeight, Typeface, cap_height, em_for_cap, standard_text_style, text_style_entry, text_style_group,
 };
 use std::io::Read as _;
 

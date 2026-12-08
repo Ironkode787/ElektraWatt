@@ -298,7 +298,8 @@ impl Session {
                 .moves
                 .split_first()
                 .map(|(first, also)| {
-                    let copies: Result<Vec<serde_json::Value>, _> = docs.iter().map(serde_json::to_value).collect();
+                    let copies: Result<Vec<serde_json::Value>, _> =
+                        docs.iter().map(serde_json::to_value).collect();
                     AnyCommand::of(&crate::parts::keep_command(
                         *first,
                         also,

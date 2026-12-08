@@ -9,8 +9,8 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, OccupancyParam, PlaceSymbol, SetValveOccupancy,
-    ValveStateParam,
+    ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, OccupancyParam, PlaceSymbol,
+    SetValveOccupancy, ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;

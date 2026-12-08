@@ -10,12 +10,11 @@ use crate::shell::schematic::terminals::TERMINAL_DESIGNATION;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{
-    pt2,
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
-    ToolKey, ToolOutput, entity_kind, selection_kinds, transform,
+    ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, transform,
 };
-use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::commands::SwapTerminalSides;
+use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::output::{Id, PlacedBy, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};

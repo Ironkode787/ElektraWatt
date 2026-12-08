@@ -14,8 +14,8 @@
 use std::sync::Arc;
 
 use ew_api::commands::{ApplyLayout, EndpointParam, WiringChoice};
-use ew_api::symbols::schema::{BevelSpec, Connection, Extra, JunctionStyle};
 use ew_api::output::{Id, PageRow};
+use ew_api::symbols::schema::{BevelSpec, Connection, Extra, JunctionStyle};
 use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
@@ -25,7 +25,9 @@ use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireKind, WireTool, orient2, selection_kinds};
+use crate::tools::{
+    CanvasEvent, EntityKind, JunctionEditor, Tool, WireKind, WireTool, orient2, selection_kinds,
+};
 use ew_api::commands::BindChannel;
 use ew_api::commands::Command as _;
 use ew_api::commands::EditJunction;

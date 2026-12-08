@@ -1012,7 +1012,7 @@ impl ShellModel {
                     [
                         clamp64(i128::from(row.pose.0) + i128::from(dx) * grid),
                         clamp64(i128::from(row.pose.1) - i128::from(dy) * grid),
-                        0
+                        0,
                     ],
                     q,
                 ),
@@ -1057,7 +1057,10 @@ impl ShellModel {
             (ToolKey::MirrorX, true) => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: layout_pose([row.pose.0, 0, 0], quarter_quat(if row.pose.2 == 2 { 0 } else { 2 })),
+                pose: layout_pose(
+                    [row.pose.0, 0, 0],
+                    quarter_quat(if row.pose.2 == 2 { 0 } else { 2 }),
+                ),
                 mode: Some(PlaceMode::Free),
                 part: None,
                 added: None,

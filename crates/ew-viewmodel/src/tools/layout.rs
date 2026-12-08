@@ -35,8 +35,8 @@ use ew_api::AnyCommand;
 use ew_api::DynCommand;
 use ew_api::commands::{Command as _, MovePlacement, PlaceDevice, PlaceMode, PlaceOnParam};
 use ew_api::output::{
-    Fit, Id, PanelAxis, PanelTables, Profile, Quarter, RailItem, SnapMode, Uuid, brackets, end_gap, fits_rail,
-    min_gap, resolve, start_gap,
+    Fit, Id, PanelAxis, PanelTables, Profile, Quarter, RailItem, SnapMode, Uuid, brackets, end_gap,
+    fits_rail, min_gap, resolve, start_gap,
 };
 use ew_units::{Nm, Pose3, Pt2, Quat9, Rect};
 

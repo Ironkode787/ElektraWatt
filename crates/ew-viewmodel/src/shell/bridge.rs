@@ -35,7 +35,9 @@
 //! undo step.
 
 use ew_api::DynCommand;
-use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam, KindName, SetFields, TargetRef};
+use ew_api::commands::{
+    Connect, ConnectMany, DeleteSelection, EndpointParam, KindName, SetFields, TargetRef,
+};
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::schema::{BridgeKind, BridgeSpec, ConnectionKind, Endpoint, Extra, PartRef};
 use serde_json::{Value, json};

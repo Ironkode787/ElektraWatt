@@ -75,7 +75,9 @@ impl ShellModel {
 
     /// The free text `text.edit` would open: its UUID text, its label point (the bounds' top-left corner, page nm) and
     /// its text. Errors: `reason-text-bound` for a bound text, `reason-select-one-text` for anything else.
-    pub(crate) fn text_edit_target(&self) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
+    pub(crate) fn text_edit_target(
+        &self,
+    ) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
         let Some(c) = self.canvas() else {
             return Err(key!("reason-select-one-text"));
         };

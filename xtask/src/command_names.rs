@@ -225,10 +225,11 @@ fn scan(
         let mut bracket = around[i];
         while let Some(open) = bracket {
             match p.toks[open].kind {
-                Tk::Punct('(') => match open.checked_sub(1).and_then(|k| p.ident(k)) {
-                    Some(callee) => return action_calls.contains(callee),
-                    None => {}
-                },
+                Tk::Punct('(') => {
+                    if let Some(callee) = open.checked_sub(1).and_then(|k| p.ident(k)) {
+                        return action_calls.contains(callee);
+                    }
+                }
                 Tk::Punct('[') => {}
                 _ => return false,
             }
@@ -439,7 +440,10 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
     );
     for b in &policy.bridge {
         if b.reason.trim().is_empty() {
-            out.push(format!("{POLICY_FILE}:1: the bridge entry for `{}` has no reason", b.path));
+            out.push(format!(
+                "{POLICY_FILE}:1: the bridge entry for `{}` has no reason",
+                b.path
+            ));
         }
         if !bridge_used.contains(b.path.as_str()) {
             out.push(format!(
@@ -514,7 +518,7 @@ mod tests {
              fn d() -> AnyCommand { AnyCommand::of(&SetPageGrid {}).unwrap() }\n\
              impl From<X> for AnyCommand { fn from(x: X) -> AnyCommand { AnyCommand::named::<Other>(v) } }\n\
              fn e(x: AnyCommand) { match x { AnyCommand { name, .. } if name == y => {} _ => {} } }\n",
-            "",
+            "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named call\"\n",
         );
         let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
         assert_eq!(
@@ -562,14 +566,22 @@ mod tests {
                    #[cfg(test)] mod tests { fn t() { let c = AnyCommand::named::<SetPageGrid>(json!({})); } }\n";
         let v = run(app, "");
         let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
-        assert_eq!(lines, ["crates/app/src/lib.rs:1", "crates/app/src/lib.rs:2"], "{v:?}");
+        assert_eq!(
+            lines,
+            ["crates/app/src/lib.rs:1", "crates/app/src/lib.rs:2"],
+            "{v:?}"
+        );
         assert!(v[0].contains("not one of its files"), "{}", v[0]);
         let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"a form's text\"\n";
         assert!(run(app, listed).is_empty(), "{:?}", run(app, listed));
         let stale = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"x\"\n\
                      [[bridge]]\npath = \"crates/app/src/gone.rs\"\nreason = \"\"\n";
         let v = run(app, stale);
-        assert!(v.iter().any(|m| m.contains("stale bridge entry: `crates/app/src/gone.rs`")), "{v:?}");
+        assert!(
+            v.iter()
+                .any(|m| m.contains("stale bridge entry: `crates/app/src/gone.rs`")),
+            "{v:?}"
+        );
         assert!(v.iter().any(|m| m.contains("has no reason")), "{v:?}");
     }
 

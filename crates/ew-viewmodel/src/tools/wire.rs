@@ -1042,7 +1042,11 @@ impl WireTool {
     /// else a
     /// wire's. The two tools work alike: a click on a port ends the tube as one on a pin ends a wire.
     fn said(&self, wire: Key<'static>, tube: Key<'static>) -> Key<'static> {
-        if self.kind == Some(WireKind::Fluid) { tube } else { wire }
+        if self.kind == Some(WireKind::Fluid) {
+            tube
+        } else {
+            wire
+        }
     }
 
     /// The tool, armed.

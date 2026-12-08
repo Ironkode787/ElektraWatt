@@ -15,16 +15,16 @@ use serde_json::{Map, Value, json};
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, failed, string_param};
-use ew_api::output::{Id, Uuid};
-use ew_api::symbols::schema::PartyRole;
-use ew_api::DynCommand;
 use crate::strings::{self, Key};
+use ew_api::DynCommand;
 use ew_api::commands::Command as _;
 use ew_api::commands::CreateRevision;
 use ew_api::commands::SetCompany;
-use ew_api::commands::{KindName, SetFields};
 use ew_api::commands::SetManyFields;
 use ew_api::commands::SetRevisionAuthor;
+use ew_api::commands::{KindName, SetFields};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::schema::PartyRole;
 
 /// The form's action.
 const TITLE_BLOCK: &str = "page.title_block";
@@ -636,7 +636,9 @@ impl ShellModel {
                 Source::ProjectText(member) => {
                     edits.push(edit(KindName::Project, project, member, Value::String(text)));
                 }
-                Source::ProjectIdent(member) => edits.push(edit(KindName::Project, project, member, or_null(&text))),
+                Source::ProjectIdent(member) => {
+                    edits.push(edit(KindName::Project, project, member, or_null(&text)))
+                }
                 // Typed in the project's date format, stored ISO.
                 Source::ProjectDate(member) if text.is_empty() => {
                     edits.push(edit(KindName::Project, project, member, Value::Null));
@@ -650,7 +652,12 @@ impl ShellModel {
                         );
                         return self.form_failed(TITLE_BLOCK, message);
                     };
-                    edits.push(edit(KindName::Project, project, member, Value::String(date.to_string())));
+                    edits.push(edit(
+                        KindName::Project,
+                        project,
+                        member,
+                        Value::String(date.to_string()),
+                    ));
                 }
                 Source::Party(role) => {
                     parties_changed = true;
@@ -695,7 +702,12 @@ impl ShellModel {
             edits.push(edit(KindName::Page, page, "user_props", json!(page_props)));
         }
         if project_props_changed {
-            edits.push(edit(KindName::Project, project, "user_props", json!(project_props)));
+            edits.push(edit(
+                KindName::Project,
+                project,
+                "user_props",
+                json!(project_props),
+            ));
         }
         let mut committed = false;
         if !edits.is_empty() {
@@ -712,10 +724,14 @@ impl ShellModel {
         let mut steps: Vec<Box<dyn DynCommand>> = Vec::new();
         if let Some(notice) = new_notice {
             let notice_val = self.merge_project_notice_value(&notice);
-            steps.push(Box::new(AnyCommand::named::<SetCompany>(json!({ "notice": notice_val }))));
+            steps.push(Box::new(AnyCommand::named::<SetCompany>(
+                json!({ "notice": notice_val }),
+            )));
         }
         if let Some(label) = new_revision {
-            steps.push(Box::new(AnyCommand::named::<CreateRevision>(json!({ "label": label }))));
+            steps.push(Box::new(AnyCommand::named::<CreateRevision>(
+                json!({ "label": label }),
+            )));
         }
         if let Some(rev) = new_author {
             steps.push(Box::new(SetRevisionAuthor {

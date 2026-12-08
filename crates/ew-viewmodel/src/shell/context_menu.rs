@@ -1384,11 +1384,7 @@ impl ShellModel {
                 // a rack run set two valves spare to quiet their open ports and they still warned).
                 if state != "spare" && !menu.open_ports.is_empty() {
                     let fixes: Vec<Value> = std::iter::once(run)
-                        .chain(
-                            menu.open_ports
-                                .iter()
-                                .map(|(f, idx, _)| plug_run(*f, *idx)),
-                        )
+                        .chain(menu.open_ports.iter().map(|(f, idx, _)| plug_run(*f, *idx)))
                         .collect();
                     run = json!({ "cmd": "check.fix_all", "params": { "fixes": fixes } });
                 }
@@ -1416,15 +1412,11 @@ impl ShellModel {
         for (function, idx, designation) in &menu.open_ports {
             let label = strings::format(key!("canvas-port-plug"), &[designation]);
             out.extend(
-                self.aimed(
-                    "command.run",
-                    plug_run(*function, *idx),
-                    label,
-                )
-                .map(|mut i| {
-                    i.icon = Some("plug");
-                    i
-                }),
+                self.aimed("command.run", plug_run(*function, *idx), label)
+                    .map(|mut i| {
+                        i.icon = Some("plug");
+                        i
+                    }),
             );
         }
     }

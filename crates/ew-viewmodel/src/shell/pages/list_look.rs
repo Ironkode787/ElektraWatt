@@ -22,7 +22,9 @@
 
 use std::path::PathBuf;
 
-use ew_api::output::{CsvOptions, Id, ListFormat, ListLook, Preset, RowExport, RowsOutput, Uuid, list_output};
+use ew_api::output::{
+    CsvOptions, Id, ListFormat, ListLook, Preset, RowExport, RowsOutput, Uuid, list_output,
+};
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -32,8 +34,8 @@ use crate::shell::{
     string_param,
 };
 use crate::strings::{self, Key};
-use ew_api::commands::{KindName, SetFields};
 use ew_api::commands::SetManyFields;
+use ew_api::commands::{KindName, SetFields};
 
 /// List columns…'s action.
 const COLUMNS: &str = "report_block.columns";
@@ -709,7 +711,11 @@ impl ShellModel {
         }
         let cmd = SetFields {
             kind: KindName::ReportBlock,
-            targets: self.list_blocks().iter().map(|(b, _)| Id::from_uuid(*b)).collect(),
+            targets: self
+                .list_blocks()
+                .iter()
+                .map(|(b, _)| Id::from_uuid(*b))
+                .collect(),
             path: "form".to_owned(),
             value: value.clone(),
             copies: Vec::new(),
