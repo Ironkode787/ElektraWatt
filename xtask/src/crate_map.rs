@@ -177,7 +177,7 @@ fn generate(root: &Path) -> Result<String> {
          tier, the workspace crates it depends on, the ones that depend on it and the ones whose tests alone do; \
          under it each file of its `src/` with the first sentence of its head comment, marked large above 1,000 \
          lines (read it by range). The rules on these edges are in `ci/dep-rules.toml` and \
-         [the architecture](../design/04-architecture.md) §3.\n\n\
+         [the architecture](../../docs/design/04-architecture.md) §3.\n\n\
          ## The order\n\n\
          A crate depends (normal and build dependencies) only on crates before it: in an earlier tier, or earlier \
          in its own tier's list.\n\n\
