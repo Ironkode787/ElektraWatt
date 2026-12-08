@@ -500,6 +500,10 @@ pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
     serde_json::Value::Object(map)
 }
 
+/// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
+/// `choice-<kind>` text.
+pub const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];
+
 /// The words the humanised labels replace (`csa` → "cross-section").
 const LABEL_WORDS: &[(&str, &str)] = &[
     ("csa", "cross-section"),
@@ -716,6 +720,21 @@ pub fn field_helps(kind: &str, path: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// What a symbol is for, in words ("Pneumatic"), as the place picker's ratings column says it; empty for a discipline
+/// of a newer format.
+pub fn discipline_words(d: &ew_api::symbols::schema::Discipline) -> String {
+    use ew_api::symbols::schema::Discipline;
+    let key = match d {
+        Discipline::Electrical => key!("choice-electrical"),
+        Discipline::Pneumatic => key!("choice-pneumatic"),
+        Discipline::Vacuum => key!("choice-vacuum"),
+        Discipline::Hydraulic => key!("choice-hydraulic"),
+        Discipline::Bus => key!("choice-bus"),
+        Discipline::Unknown(_) => return String::new(),
+    };
+    text(key).to_owned()
+}
+
 /// A choice value of a form dialog in words (doc 16a §8): the text of `choice-<value>`
 /// (`_` as `-`) in the UI language, else [`choice_words`]. The parameter keeps the raw word; only the window shows
 /// this.
@@ -724,6 +743,12 @@ pub fn choice_text(value: &str) -> String {
         Some(text) if !value.is_empty() => text.to_owned(),
         _ => choice_words(value),
     }
+}
+
+/// A check scheme's name in the UI language's words: the wizard's `choice-check_scheme-<name>` text, else
+/// the name itself.
+pub fn scheme_text(name: &'static str) -> &'static str {
+    lookup(&format!("choice-check_scheme-{name}")).unwrap_or(name)
 }
 
 /// A choice value of the field `path` of `kind` in words: the field's own `choice-<kind>-<path>-<value>`

@@ -16,10 +16,6 @@ use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 
-/// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
-/// `choice-<kind>` text.
-pub(in crate::shell) const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];
-
 impl ShellModel {
     /// `fluid.generate_overview {station}` (FR-FLU-033, doc 11 §5.5): `valve_terminal.generate_overview` of a valve
     /// terminal as a card in the Preview tab (`Session::overview_params`: the band of the page's frame, the starter

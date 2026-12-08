@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The words of Parts that the window shows by a value of its own: a macro variable's type, the part chooser's view
-//! and a symbol's discipline.
+//! The words of Parts that the window shows by a value of its own: a macro variable's type and the part chooser's
+//! view.
 
 use crate::key;
 use crate::strings::text;
@@ -37,19 +37,4 @@ pub fn offer_view_words(v: ew_api::OfferView) -> &'static str {
         V::Favourites => key!("part-choose-view-favourites"),
         V::Recent => key!("part-choose-view-recent"),
     })
-}
-
-/// What a symbol is for, in words ("Pneumatic"), as the place picker's ratings column says it; empty for a discipline
-/// of a newer format.
-pub fn discipline_words(d: &ew_api::symbols::schema::Discipline) -> String {
-    use ew_api::symbols::schema::Discipline;
-    let key = match d {
-        Discipline::Electrical => key!("choice-electrical"),
-        Discipline::Pneumatic => key!("choice-pneumatic"),
-        Discipline::Vacuum => key!("choice-vacuum"),
-        Discipline::Hydraulic => key!("choice-hydraulic"),
-        Discipline::Bus => key!("choice-bus"),
-        Discipline::Unknown(_) => return String::new(),
-    };
-    text(key).to_owned()
 }

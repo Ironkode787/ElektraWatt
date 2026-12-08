@@ -50,12 +50,6 @@ pub fn level_words(level: &str) -> String {
         .to_owned()
 }
 
-/// A check scheme's name in the UI language's words: the wizard's `choice-check_scheme-<name>` text, else
-/// the name itself.
-pub fn scheme_text(name: &'static str) -> &'static str {
-    strings::lookup(&format!("choice-check_scheme-{name}")).unwrap_or(name)
-}
-
 /// The offered level ([`CHECK_LEVELS`]) a project's level shows as: itself, else the offered level whose scheme
 /// switches off the same rules (an older project's `drafting` shows as `full`), else the default.
 fn offered_level(level: &str) -> &'static str {
