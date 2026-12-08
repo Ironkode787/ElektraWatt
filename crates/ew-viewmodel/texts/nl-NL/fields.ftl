@@ -781,7 +781,7 @@ choice-select = Selecteren
 
 choice-cp = Aansluitpunt
 
-choice-slot = Tekstpositie
+choice-slot = Tekstvak
 
 choice-link = Koppelpunt
 
@@ -1591,8 +1591,8 @@ field-word-title = Titel
 field-word-underlay = Onderlegger
 field-word-user-prop = Eigen veld
 field-word-version = Versie
-field-representation-text-slots-item-slot = Tekstpositie
-field-representation-anchor-slot = Tekstpositie
+field-representation-text-slots-item-slot = Tekstvak
+field-representation-anchor-slot = Tekstvak
 field-word-customer = Klant
 field-word-end-user = Eindgebruiker
 field-word-engineer = Ontwerper
