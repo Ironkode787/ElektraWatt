@@ -1645,7 +1645,14 @@ fn a_tagged_value_reads_in_the_window_s_language() {
         done(&mut shell, "page.goto", json!({ "folio": folio }));
         let ids: Vec<String> = shell
             .canvas()
-            .map(|c| c.page().tables.junctions.iter().map(|j| j.id.to_string()).collect())
+            .map(|c| {
+                c.page()
+                    .tables
+                    .junctions
+                    .iter()
+                    .map(|j| j.id.to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         for id in ids {
             done(&mut shell, "select.set", json!({"ids": [id.clone()]}));
