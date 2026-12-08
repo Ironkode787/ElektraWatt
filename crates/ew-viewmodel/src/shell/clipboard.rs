@@ -325,7 +325,7 @@ impl ShellModel {
                 base_rev: rev,
                 command: Value::Null,
                 name: "edit.paste".to_owned(),
-                result: Err(PreviewRefusal::Shell(message)),
+                result: Err(PreviewRefusal::shell(message)),
                 derived: DerivedDiff::default(),
             },
             edit,

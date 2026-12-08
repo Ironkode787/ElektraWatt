@@ -43,55 +43,30 @@ pub struct PreviewState {
     pub derived: DerivedDiff,
 }
 
-/// Why a kept preview holds no transaction, as it was made: the words are made where the refusal is shown
-/// ([`PreviewRefusal::words`]), in the language of that moment, so an open refused card follows a language switch.
+/// Why a kept preview holds no transaction, as it was made: its words are made where it is shown
+/// ([`PreviewState::refusal_words`]), in the language of that moment, so an open refused card follows a language
+/// switch. What it holds is the shell's: the window reads its words only, never the session's error.
 #[derive(Debug)]
-pub enum PreviewRefusal {
-    /// The session refused the command; the tool host's, the quick fixes', the macro card's and the table import's
-    /// words (`params`: the command's parameters, which an invalid parameter's path points into).
-    Command {
-        /// The session's refusal.
-        error: CmdError,
-        /// The command's parameters.
-        params: Value,
-    },
+pub struct PreviewRefusal(pub(crate) Refusal);
+
+/// The cases of a [`PreviewRefusal`], worded by its methods in `shell/tools.rs` beside the shell's other words of a
+/// command error.
+#[derive(Debug)]
+pub(crate) enum Refusal {
+    /// The session refused the command; worded as a command error with the preview's own parameters (the tool
+    /// host's, the quick fixes', the macro card's and the table import's words). `rule_first`: a prevent rule's code
+    /// leads the words (the macro card's, whose lead line shows the code after its sentence).
+    Command { error: CmdError, rule_first: bool },
     /// The session refused the command; the property grid's, the tables' and Find's words: an invalid parameter names
-    /// the record it sits on, and a record ID in the sentence reads as that record's words.
+    /// the record it sits on (`on`: its words), and a record ID in the sentence reads as that record's words
+    /// (`records`: `None` for a record the shell cannot name).
     OnRecords {
-        /// The session's refusal.
         error: CmdError,
-        /// The words of the record an invalid parameter sits on, where its path names one.
         on: Option<String>,
-        /// The words of each record ID the sentence holds; `None` for a record the shell cannot name.
         records: Vec<(String, Option<String>)>,
     },
     /// The shell refused before a command ran: a keyed text with its arguments.
     Shell(ew_api::Text),
-}
-
-impl PreviewRefusal {
-    /// The refusal in the window's language.
-    pub fn words(&self) -> String {
-        use crate::shell::tools;
-        match self {
-            PreviewRefusal::Command { error, params } => tools::command_error_message(error, params),
-            PreviewRefusal::OnRecords { error, on, records } => {
-                tools::on_records_words(error, on.as_deref(), records)
-            }
-            PreviewRefusal::Shell(text) => crate::strings::render(text),
-        }
-    }
-
-    /// The rule that prevented the command, where one did.
-    pub fn rule(&self) -> Option<String> {
-        match self {
-            PreviewRefusal::Command { error, .. } | PreviewRefusal::OnRecords { error, .. } => match error {
-                CmdError::Prevented { rule, .. } => Some(rule.to_string()),
-                _ => None,
-            },
-            PreviewRefusal::Shell(_) => None,
-        }
-    }
 }
 
 /// How a kept preview stands against the current revision.
@@ -125,6 +100,13 @@ impl PreviewState {
             (Ok(_), true) => PreviewStatus::Ready,
             (Ok(_), false) => PreviewStatus::Stale,
         }
+    }
+
+    /// Why the preview was refused, in the window's language, as everything that shows the refusal says it (a card's
+    /// status and Apply, the canvas chip, a refused Apply, the transcript); `None` while it stands.
+    pub fn refusal_words(&self) -> Option<String> {
+        let refusal = self.result.as_ref().err()?;
+        Some(refusal.words(&self.command))
     }
 }
 

@@ -352,15 +352,12 @@ impl ShellModel {
                     Ok(p) => project.session.derived_diff(p),
                     Err(_) => Default::default(),
                 };
-                let result = result.map_err(|error| PreviewRefusal::Command {
-                    error,
-                    params: cmd.params.clone(),
-                });
+                let result = result.map_err(PreviewRefusal::command);
                 (cmd.params.clone(), result, derived)
             }
             None => (
                 Value::Null,
-                Err(PreviewRefusal::Shell(strings::keyed(
+                Err(PreviewRefusal::shell(strings::keyed(
                     key!("table-nothing"),
                     Vec::new(),
                 ))),

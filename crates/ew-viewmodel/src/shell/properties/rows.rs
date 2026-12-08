@@ -812,7 +812,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        if let Some(message) = card.refusal_words() {
+        if let Some(message) = card.preview.refusal_words() {
             self.error_under_row(card.edit.row.clone(), message.clone());
             return Outcome::Failed { message };
         }

@@ -220,7 +220,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         let card = shell.properties().card().expect("the refused card");
         (
             card.failed_lead().expect("the lead").text,
-            card.refusal_words().expect("the refusal"),
+            card.preview.refusal_words().expect("the refusal"),
         )
     };
     let previews = shell.session_calls().preview_with;

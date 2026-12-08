@@ -678,7 +678,7 @@ impl ShellModel {
         let section = self.props_find(&row).map(|(s, _)| s);
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let mut message = self.refusal(&e, section.as_ref()).words();
+                let mut message = self.refusal(&e, section.as_ref()).words(&edit.params);
                 // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
                     message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
@@ -1061,7 +1061,7 @@ impl ShellModel {
             Err(refusal) => {
                 return (
                     Outcome::Failed {
-                        message: refusal.words(),
+                        message: refusal.words(&state.command),
                     },
                     Vec::new(),
                 );

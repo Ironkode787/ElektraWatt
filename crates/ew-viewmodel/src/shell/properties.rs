@@ -134,7 +134,7 @@ fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> St
 }
 
 impl ShellModel {
-    /// A command refusal as the grid shows it ([`PreviewRefusal::OnRecords`]) with the target named by its label (the
+    /// A command refusal as the grid shows it ([`PreviewRefusal::on_records`]) with the target named by its label (the
     /// header's title for one target, else the title of that record's own sheet: one `Session::property_sheet` call,
     /// on a refusal only), page IDs as folios and other IDs left out.
     pub(super) fn refusal(&self, e: &CmdError, section: Option<&SheetSection>) -> PreviewRefusal {
@@ -162,7 +162,7 @@ impl ShellModel {
                 .map(label),
             _ => None,
         };
-        super::tools::on_records(e.clone(), on, &|u| {
+        PreviewRefusal::on_records(e.clone(), on, &|u| {
             rows.iter()
                 .find(|r| r.id.to_string() == u)
                 .map(|r| r.folio.clone())
@@ -1059,7 +1059,7 @@ pub(super) mod tests {
             })
             .collect();
         assert_eq!(
-            shell.refusal(&err, Some(&section)).words(),
+            shell.refusal(&err, Some(&section)).words(&Value::Null),
             format!("on {}: refused", labels[1])
         );
         assert!(labels.iter().all(|l| l.starts_with('-')), "{labels:?}");
@@ -1073,7 +1073,7 @@ pub(super) mod tests {
                     ),
                     None
                 )
-                .words(),
+                .words(&Value::Null),
             "bad"
         );
         shell.shutdown();

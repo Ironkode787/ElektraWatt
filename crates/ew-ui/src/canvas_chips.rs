@@ -403,8 +403,8 @@ fn preview(
         return;
     }
     let title = strings::command_title(&p.name);
-    let header = match (&p.result, status) {
-        (Err(refusal), _) => strings::format(key!("preview-chip-failed"), &[title, &refusal.words()]),
+    let header = match (p.refusal_words(), status) {
+        (Some(refusal), _) => strings::format(key!("preview-chip-failed"), &[title, &refusal]),
         (_, PreviewStatus::Stale) => strings::format(key!("preview-chip-stale"), &[title]),
         _ => strings::format(key!("preview-chip"), &[title]),
     };

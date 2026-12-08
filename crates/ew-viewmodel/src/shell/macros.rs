@@ -697,11 +697,9 @@ impl ShellModel {
                 _ => super::tools::rejected_words("", Some(&**text)),
             });
         }
-        // The refusal as the session made it: the card's lead line reads a prevent rule's code from it.
-        let result = raw.map_err(|error| PreviewRefusal::Command {
-            error,
-            params: cmd.params.clone(),
-        });
+        // The refusal as the session made it, its words led by a prevent rule's code, which the card's lead line
+        // shows apart.
+        let result = raw.map_err(PreviewRefusal::command_rule_first);
         let derived = result
             .as_ref()
             .map(|p| project.session.derived_diff(p))
@@ -783,7 +781,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        if let Some(message) = card.refusal_words() {
+        if let Some(message) = card.preview.refusal_words() {
             self.props.card = Some(card);
             return Outcome::Failed { message };
         }

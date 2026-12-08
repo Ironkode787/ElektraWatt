@@ -570,7 +570,7 @@ impl ShellModel {
                 gesture,
                 rev,
                 None,
-                Err(PreviewRefusal::Shell(strings::keyed(
+                Err(PreviewRefusal::shell(strings::keyed(
                     key!("table-nothing"),
                     Vec::new(),
                 ))),
@@ -625,7 +625,7 @@ impl ShellModel {
         };
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let message = self.refusal(&e, None).words();
+                let message = self.refusal(&e, None).words(&cmd.params);
                 if gesture.kind == GestureKind::Edit
                     && let Some(m) = self.mode_mut(gesture.nav)
                 {
@@ -762,7 +762,7 @@ impl ShellModel {
             return Outcome::Done;
         };
         if card.preview.base_rev == rev {
-            if let Some(message) = card.refusal_words() {
+            if let Some(message) = card.preview.refusal_words() {
                 return Outcome::Failed { message };
             }
             let Card {

@@ -437,7 +437,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        if let Some(message) = card.refusal_words() {
+        if let Some(message) = card.preview.refusal_words() {
             self.props.card = Some(card);
             return Outcome::Failed { message };
         }

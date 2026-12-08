@@ -341,7 +341,7 @@ impl PartsMap {
 }
 
 /// Why a row of the set makes no part, in words (the end of the sentence that names the row).
-fn refusal_words(why: &SetRefusal) -> String {
+fn set_refusal_words(why: &SetRefusal) -> String {
     use ew_api::catalog::RowRefusal as R;
     match why {
         SetRefusal::Read(r) => match r {
@@ -430,7 +430,7 @@ fn row_status_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<St
     match &row.status {
         SetStatus::Refused(why) => Some(strings::format(
             key!("parts-set-refused-line"),
-            &[&line, &refusal_words(why)],
+            &[&line, &set_refusal_words(why)],
         )),
         SetStatus::Same => Some(strings::format(
             key!("parts-set-same-line"),
@@ -455,7 +455,7 @@ fn row_status_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<St
 /// that makes one.
 pub fn row_reason(row: &ew_api::parts_set::SetRow) -> Option<String> {
     match &row.status {
-        SetStatus::Refused(why) => Some(refusal_words(why)),
+        SetStatus::Refused(why) => Some(set_refusal_words(why)),
         _ => None,
     }
 }

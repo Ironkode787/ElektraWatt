@@ -1093,10 +1093,7 @@ impl ShellModel {
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                result: result.map_err(|error| PreviewRefusal::Command {
-                    error,
-                    params: params.clone(),
-                }),
+                result: result.map_err(PreviewRefusal::command),
                 command: params,
                 name,
                 derived,
@@ -1119,7 +1116,7 @@ impl ShellModel {
         let CardOrigin::QuickFix { rule } = card.origin.clone() else {
             return Outcome::Done;
         };
-        if let Some(message) = card.refusal_words() {
+        if let Some(message) = card.preview.refusal_words() {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev != rev {

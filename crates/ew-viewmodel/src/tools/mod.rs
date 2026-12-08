@@ -116,7 +116,7 @@ use ew_api::output::PageTables;
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Rect};
 
-pub(crate) use host::{GridFit, PasteFit, ResultNote, ToolHost};
+pub(crate) use host::{GridFit, PasteFit, Refusal, ResultNote, ToolHost};
 pub use host::{
     LINK_PREVIEW_DWELL_MS, LINK_PREVIEW_PANE, LinkPreview, PREVIEW_DWELL_MS, PreviewRefusal, PreviewState,
     PreviewStatus,

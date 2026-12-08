@@ -944,7 +944,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     }
                     return;
                 }
-                let blocked = card.refusal_words();
+                let blocked = card.preview.refusal_words();
                 components::apply_cancel(
                     ui,
                     components::apply_action(&card.origin),

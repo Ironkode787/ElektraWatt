@@ -592,7 +592,7 @@ impl Card {
     /// other cards keep `card-failed` with the command's message.
     pub fn failed_lead(&self) -> Option<FailedLead> {
         let refusal = self.preview.result.as_ref().err()?;
-        let message = refusal.words();
+        let message = refusal.sentence(&self.preview.command);
         // The paste choice card leads with what it asks; its rows and choices are the detail.
         if matches!(self.origin, CardOrigin::PasteVersions(_)) {
             return Some(FailedLead {
@@ -620,18 +620,7 @@ impl Card {
         };
         Some(FailedLead {
             text,
-            rule: refusal.rule(),
-        })
-    }
-
-    /// The card's refusal in words, where its preview was refused: what the Apply button's tooltip, the card's status
-    /// and a refused Apply say. A macro card's leads with the prevent rule's code (`EW-CORE-052: …`), as its lead line
-    /// shows the code after the sentence.
-    pub fn refusal_words(&self) -> Option<String> {
-        let refusal = self.preview.result.as_ref().err()?;
-        Some(match (&self.origin, refusal.rule()) {
-            (CardOrigin::Macro(_), Some(rule)) => format!("{rule}: {}", refusal.words()),
-            _ => refusal.words(),
+            rule: refusal.rule().map(str::to_owned),
         })
     }
 }

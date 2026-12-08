@@ -36,7 +36,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
     Button, CanvasEvent, Follows, LINK_PREVIEW_DWELL_MS, LINK_PREVIEW_PANE, LinkPreview, MarkerKind, Mods,
-    Overlay, PreviewInfo, PreviewRefusal, PreviewState, PreviewStatus, ResultNote, Selection,
+    Overlay, PreviewInfo, PreviewRefusal, PreviewState, PreviewStatus, Refusal, ResultNote, Selection,
     SelectionChange, Tool, ToolCx, ToolOutput, tool_label, tool_named,
 };
 use ew_dl::EntityRef;
@@ -1498,10 +1498,7 @@ impl ShellModel {
                     base_rev: rev,
                     command: Value::Null,
                     name: cmd.name().to_owned(),
-                    result: Err(PreviewRefusal::Command {
-                        error: e,
-                        params: Value::Null,
-                    }),
+                    result: Err(PreviewRefusal::command(e)),
                     derived: Default::default(),
                 });
                 return;
@@ -1520,10 +1517,7 @@ impl ShellModel {
         let result = project
             .session
             .preview_with(cmd, submit)
-            .map_err(|error| PreviewRefusal::Command {
-                error,
-                params: json.clone(),
-            });
+            .map_err(PreviewRefusal::command);
         let derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
@@ -1541,7 +1535,7 @@ impl ShellModel {
                 .as_ref()
                 .map(|p| notices_words(&p.outcome().notices))
                 .unwrap_or_default(),
-            message: result.as_ref().err().map(PreviewRefusal::words),
+            message: result.as_ref().err().map(|r| r.words(&json)),
             put_down: (cmd.name() == "edit.paste")
                 .then(|| result.as_ref().ok().map(ew_api::window::paste_counts))
                 .flatten(),
@@ -1621,7 +1615,7 @@ impl ShellModel {
                 }
                 Err(refusal) => {
                     return Outcome::Failed {
-                        message: refusal.words(),
+                        message: refusal.words(&state.command),
                     };
                 }
             },
@@ -1671,7 +1665,7 @@ impl ShellModel {
             Err(e) => {
                 let out = match card {
                     Some(section) => Outcome::Failed {
-                        message: self.refusal(&e, section).words(),
+                        message: self.refusal(&e, section).words(&json),
                     },
                     None => command_failed(&e, &json),
                 };
@@ -2044,9 +2038,9 @@ pub(super) fn command_failed(e: &CmdError, params: &Value) -> Outcome {
     }
 }
 
-/// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview's
-/// card shows.
-pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
+/// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview
+/// of a command shows ([`PreviewRefusal::words`]).
+fn command_error_message(e: &CmdError, params: &Value) -> String {
     match e {
         // The reason in the window's language.
         CmdError::InvalidParams { command, path, text } => strings::format(
@@ -2068,44 +2062,92 @@ pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
     }
 }
 
-/// The refusal of `error` as the property grid, the tables and Find word it ([`PreviewRefusal::OnRecords`]): `on`
-/// names the record an invalid parameter sits on, and `name` the words of each record ID the sentence holds, kept with
-/// the refusal.
-pub(crate) fn on_records(
-    error: CmdError,
-    on: Option<String>,
-    name: &dyn Fn(&str) -> Option<String>,
-) -> PreviewRefusal {
-    let named = std::cell::RefCell::new(Vec::new());
-    super::properties::replace_uuids(&on_records_sentence(&error, on.as_deref()), &|id| {
-        named.borrow_mut().push((id.to_owned(), name(id)));
-        String::new()
-    });
-    PreviewRefusal::OnRecords {
-        error,
-        on,
-        records: named.into_inner(),
+/// The words of a kept preview's refusal: the one place a [`PreviewRefusal`] is made and worded.
+impl PreviewRefusal {
+    /// The session's refusal of a command, worded as a command error with the preview's parameters.
+    pub(crate) fn command(error: CmdError) -> PreviewRefusal {
+        PreviewRefusal(Refusal::Command {
+            error,
+            rule_first: false,
+        })
+    }
+
+    /// [`PreviewRefusal::command`] whose words a prevent rule's code leads: the macro card's, whose lead line shows the
+    /// code after its sentence ([`Card::failed_lead`](crate::properties::Card::failed_lead)).
+    pub(crate) fn command_rule_first(error: CmdError) -> PreviewRefusal {
+        PreviewRefusal(Refusal::Command {
+            error,
+            rule_first: true,
+        })
+    }
+
+    /// A refusal the shell made before a command ran: a keyed text with its arguments.
+    pub(crate) fn shell(text: ew_api::Text) -> PreviewRefusal {
+        PreviewRefusal(Refusal::Shell(text))
+    }
+
+    /// The session's refusal as the property grid, the tables and Find word it: `on` names the record an invalid
+    /// parameter sits on, and `name` gives the words of each record ID the sentence holds, kept with the refusal.
+    pub(super) fn on_records(
+        error: CmdError,
+        on: Option<String>,
+        name: &dyn Fn(&str) -> Option<String>,
+    ) -> PreviewRefusal {
+        let named = std::cell::RefCell::new(Vec::new());
+        super::properties::replace_uuids(&on_records_sentence(&error, on.as_deref()), &|id| {
+            named.borrow_mut().push((id.to_owned(), name(id)));
+            String::new()
+        });
+        PreviewRefusal(Refusal::OnRecords {
+            error,
+            on,
+            records: named.into_inner(),
+        })
+    }
+
+    /// The refusal in the window's language with the refused command's `params` (its kept preview's `command`), as
+    /// everything that shows it says it: a prevent rule's code first where it leads
+    /// ([`PreviewRefusal::command_rule_first`]).
+    pub(crate) fn words(&self, params: &Value) -> String {
+        let sentence = self.sentence(params);
+        match (&self.0, self.rule()) {
+            (Refusal::Command { rule_first: true, .. }, Some(rule)) => format!("{rule}: {sentence}"),
+            _ => sentence,
+        }
+    }
+
+    /// [`PreviewRefusal::words`] without a prevent rule's code: the sentence a card's lead line holds. A record ID in
+    /// the grid's, the tables' and Find's sentence reads as its kept words, "a record" for one without.
+    pub(crate) fn sentence(&self, params: &Value) -> String {
+        match &self.0 {
+            Refusal::Command { error, .. } => command_error_message(error, params),
+            Refusal::OnRecords { error, on, records } => {
+                super::properties::replace_uuids(&on_records_sentence(error, on.as_deref()), &|id| {
+                    records
+                        .iter()
+                        .find(|(r, _)| r == id)
+                        .and_then(|(_, words)| words.clone())
+                        .unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
+                })
+            }
+            Refusal::Shell(text) => strings::render(text),
+        }
+    }
+
+    /// The rule that prevented the command, where one did.
+    pub(crate) fn rule(&self) -> Option<&str> {
+        match &self.0 {
+            Refusal::Command { error, .. } | Refusal::OnRecords { error, .. } => match error {
+                CmdError::Prevented { rule, .. } => Some(rule),
+                _ => None,
+            },
+            Refusal::Shell(_) => None,
+        }
     }
 }
 
-/// [`on_records`]' refusal in the window's language: a record ID in the sentence as its kept words, "a record" for one
-/// without.
-pub(crate) fn on_records_words(
-    error: &CmdError,
-    on: Option<&str>,
-    records: &[(String, Option<String>)],
-) -> String {
-    super::properties::replace_uuids(&on_records_sentence(error, on), &|id| {
-        records
-            .iter()
-            .find(|(r, _)| r == id)
-            .and_then(|(_, words)| words.clone())
-            .unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
-    })
-}
-
-/// The sentence of [`on_records_words`] before its record IDs read as words: an invalid parameter under a record leads
-/// with that record's words (`on`, "on -101F1: …").
+/// The grid's, the tables' and Find's sentence of `e` before its record IDs read as words: an invalid parameter under
+/// a record leads with that record's words (`on`, "on -101F1: …").
 fn on_records_sentence(e: &CmdError, on: Option<&str>) -> String {
     match e {
         // The reason in the window's language.

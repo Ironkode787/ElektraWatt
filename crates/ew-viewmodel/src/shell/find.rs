@@ -437,7 +437,7 @@ impl ShellModel {
             }
             _ => None,
         };
-        super::tools::on_records(e.clone(), on, &name)
+        PreviewRefusal::on_records(e.clone(), on, &name)
     }
 
     /// Apply on a replace card: a fresh card commits one transaction; a stale one runs the search again and shows
@@ -452,7 +452,7 @@ impl ShellModel {
         let CardOrigin::Find { query, hits } = card.origin.clone() else {
             return Outcome::Done;
         };
-        if let Some(message) = card.refusal_words() {
+        if let Some(message) = card.preview.refusal_words() {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
