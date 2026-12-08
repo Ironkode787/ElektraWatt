@@ -120,9 +120,10 @@ fn nextest_filter(filter: &[String]) -> Vec<String> {
 pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
     let mut args = parse(args)?;
     // The environment gives the base when the option does not: the tool that sends a lane's tree to the build
-    // machine passes `EW_*` variables on and cannot rewrite a command line.
+    // machine passes `EW_*` variables on and cannot rewrite a command line. Set but empty, it names a base all the
+    // same, which is an error: a base its caller failed to find must not fall silently to a smaller change.
     if args.since.is_none() {
-        args.since = std::env::var("EW_CHECK_SINCE").ok().filter(|v| !v.is_empty());
+        args.since = std::env::var_os("EW_CHECK_SINCE").map(|v| v.to_string_lossy().into_owned());
     }
     let base = args
         .since
@@ -243,7 +244,9 @@ fn resolve_base(root: &Path, name: &str) -> Result<String> {
     .ok()
     .map(|id| id.trim().to_owned())
     .filter(|id| !id.is_empty())
-    .with_context(|| format!("check: --since `{name}` names no commit this copy has"))
+    .with_context(|| {
+        format!("check: the base `{name}` (--since or EW_CHECK_SINCE) names no commit this copy has")
+    })
 }
 
 /// The paths a change touches, and those not yet committed. The committed ones are those between the commit the
@@ -786,6 +789,7 @@ mod tests {
         let error = resolve_base(&repo.0, "no-such-commit").unwrap_err().to_string();
         assert!(error.contains("`no-such-commit`"), "{error}");
         assert!(resolve_base(&repo.0, "--bogus").is_err());
+        assert!(resolve_base(&repo.0, "").is_err());
     }
 
     /// A path of the change is read as it is: a file moved out of `xtask/` by its old path too, a name git would quote,
