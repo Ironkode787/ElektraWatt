@@ -1191,14 +1191,14 @@ pub(crate) fn cp_designation_command(
     } else {
         serde_json::to_value(&list).unwrap_or(Value::Null)
     };
-    crate::kept_command(&SetFields {
+    crate::AnyCommand::of(&SetFields {
         kind: KindName::Function,
         targets: vec![function.cast()],
         path: "cp_overrides".to_owned(),
         value,
         copies: Vec::new(),
     })
-    .map_err(crate::output::LayoutEditError::Refused)
+    .map_err(|e| crate::output::LayoutEditError::Refused(crate::Text::bare(e.to_string())))
 }
 
 /// The Bus symbol rows' Drawn with of a device's bus symbol selected on a page (doc 10 §2.7): with what a bus page

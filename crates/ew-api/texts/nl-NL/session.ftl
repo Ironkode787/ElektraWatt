@@ -66,7 +66,6 @@ refusal-input-yes-no = `{ $p0 }` is geen ja of nee
 refusal-input-whole = `{ $p0 }` is geen geheel getal
 refusal-input-bus-address = `{ $p0 }` is geen busadres: typ een stationsnummer, een PROFINET-naam met IP-adres, pos en alias (EtherCAT), port en nummer (IO-Link), of TBD
 refusal-input-range = { $p0 } ligt buiten { $p1 }..{ $p2 }
-refusal-command-internal = Een interne fout stopte de opdracht: { $p0 }
 refusal-input-no-unit = `{ $p0 }` heeft geen eenheid; eenheden: { $p1 }
 refusal-input-ac-dc = `{ $p0 }`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te stellen bij haar definitie
 refusal-input-no-node = geen structuurknooppunt `{ $p0 }` van dit aspect

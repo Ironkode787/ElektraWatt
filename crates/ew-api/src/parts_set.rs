@@ -161,7 +161,7 @@ pub struct SetRow {
     /// The part as it will be saved; `None` for a refused row.
     pub part: Option<Part>,
     /// A changed row's members that change, each with what it holds now and what it will hold.
-    pub changes: Vec<crate::commands::FieldChange>,
+    pub changes: Vec<crate::FieldChange>,
     /// Whether the row names a Like part the row does not use: the part exists already.
     pub like_unused: bool,
 }
@@ -799,7 +799,7 @@ impl Session {
                         ));
                         match held {
                             Ok(old @ LibDocument::Part(_)) => {
-                                crate::commands::classify_update(&old, &LibDocument::Part(new.clone())).fields
+                                crate::classify_update(&old, &LibDocument::Part(new.clone())).fields
                             }
                             _ => Vec::new(),
                         }

@@ -15,7 +15,7 @@
 //! `revision.release`, which are `HumanOnly` because they decide the four-eyes sign-off and the release history,
 //! and `project.assets.purge`, which is `HumanOnly` because deleted files do not come back.
 //! `external.apply` is of exposure class `Internal`: only the session's external-change apply submits it, from the
-//! origin `external`.
+//! origin `external`, and it is not in [`outside`], the commands a caller outside the session may build.
 
 mod added_part;
 mod assembly;
@@ -75,73 +75,73 @@ mod typeface;
 mod user_prop;
 mod workshop;
 
-pub use assembly::ChildSpec;
-pub use assign::{AssignModeParam, OnRail};
-pub use bus::{BusLineField, PlugParam};
-pub use common::{EndpointParam, KindName, TargetRef};
-pub use connection::{IpAtEnd, WiringChoice, next_in_series};
-pub use device::{BusSymbolAt, ConnectHint, PlaceTarget, PortsTarget, allowed_rep_types};
-pub use drafting::{JunctionPlace, MarkerPlace};
+pub use connection::next_in_series;
+pub use device::allowed_rep_types;
 pub use edit::BULK_ABOVE;
-pub use exchange::{ExchangePin, derive_pin_map};
+pub use exchange::derive_pin_map;
 pub use fields::{ASPECTS, SET_MANY_MAX_EDITS, SETTABLE};
-pub use fluid::{ClosureKindParam, ClosureParam, MediumParam, OccupancyParam, TubeField, ValveStateParam};
-pub use form_edit::{FieldFromCell, GridAxis, MAX_AXIS, MAX_FIRST, MIN_CELL, PictureInCell, forked_copies};
+pub use form_edit::{MAX_AXIS, MAX_FIRST, MIN_CELL, forked_copies};
 pub use frames::FRAMES_MEMBER;
 pub use import::{
     ApplyImport, MemberChange, ReimportClass, ReimportPlan, ReimportRow, lineage_keys, member_text,
     name_rows, plan_reimport,
 };
-pub use items::{
-    AlignParam, AnchorParam, DashParam, FreeTextParam, GraphicParam, ImageParam, ItemKindParam, ShapeParam,
-    StrokeParam,
-};
 pub use join::{JoinClass, JoinWay, slot_order, takes_no_function};
-pub use layout::{
-    CarrierKindParam, CarrierParamsParam, CarrierThen, FaceParam, FillOrder, PlaceMode, PlaceOnParam,
-};
-pub use library_update::{ChangeClass, CopyDiff, CpMapParam, FieldChange, classify_update};
+pub use library_update::{ChangeClass, CopyDiff, FieldChange, classify_update};
 pub use macro_insert::{MACRO_KINDS, binding_field_ok, coerce_value, instantiate};
-pub use merge::Take;
 #[cfg(debug_assertions)]
 pub use merge::record_file_of;
-pub use move_keep::KeepAsIps;
-pub use page::{LabelModeParam, LabelsParam, PageScope};
 pub use page_copy::{
-    NodeSwap, PAGE_COPY_KINDS, REPRODUCED, Rename, TextNames, designation_moves, names_tag, renamed,
-    renamed_mltext, text_names,
+    PAGE_COPY_KINDS, REPRODUCED, TextNames, designation_moves, names_tag, renamed, renamed_mltext, text_names,
 };
-pub use part_keep::KeptCopy;
-
-pub use paste::{Fragment, FragmentNode, PASTE_KINDS, PASTE_MAX_RECORDS};
+pub use paste::{PASTE_KINDS, PASTE_MAX_RECORDS};
 pub use plc::is_on_module;
 pub use plc_exchange::{field_text, object_text};
-pub use renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope};
-pub use revision::{ApprovedPack, LABEL_ORDER_RULE, NewRevisionState, ReleasedArchive, RevisionPageNote};
+pub use revision::LABEL_ORDER_RULE;
 pub use settings::SETTABLE_SETTINGS;
-pub use structure::DeleteNodeMode;
-pub use structure_box::BoxStyleParam;
 pub use supply::SETTABLE_SUPPLY;
-pub use terminal::{ConductorSpec, TerminalDesignation, TerminalSpec};
 pub use user_prop::user_prop_path;
 pub use workshop::{SETTABLE_WORKSHOP, WORKSHOP_PREFIX};
 
 use crate::registry::CommandRegistry;
 
-/// Declares the built-in commands once: every `module::Type` entry becomes a `pub use` of the command type and one
-/// `register` call in [`register_all`].
+/// Declares the built-in commands once. Every entry becomes a `pub use` here and one `register` call in
+/// [`register_all`]; a command and a parameter type outside `internal` is also in [`outside`], the commands a caller
+/// outside the session may build. `internal` holds the commands of exposure `Internal`, which only the session
+/// submits.
 macro_rules! commands {
-    ($($module:ident::$ty:ident),* $(,)?) => {
+    (
+        commands { $($module:ident::$ty:ident),* $(,)? }
+        internal { $($imodule:ident::$ity:ident),* $(,)? }
+        parameters { $($pmodule:ident::{ $($pty:ident),* $(,)? }),* $(,)? }
+    ) => {
         $(pub use $module::$ty;)*
+        $(pub use $imodule::$ity;)*
+        $($(pub use $pmodule::$pty;)*)*
 
         /// Registers every built-in command: the single list of commands.
         pub fn register_all(r: &mut CommandRegistry) {
             $(r.register::<$ty>();)*
+            $(r.register::<$ity>();)*
+        }
+
+        /// The names of the commands the list declares `internal`, for the test that they are the ones of exposure
+        /// `Internal`.
+        #[cfg(test)]
+        const INTERNAL: &[&str] = &[$(<$ity as crate::Command>::NAME),*];
+
+        /// The commands a caller outside the session may build (every listed one but the `Internal` ones), their
+        /// parameter types and the [`Command`](crate::Command) trait, whose `NAME` names one.
+        pub mod outside {
+            pub use crate::Command;
+            $(pub use super::$ty;)*
+            $($(pub use super::$pty;)*)*
         }
     };
 }
 
 commands! {
+    commands {
     page::CreatePage,
     page::DeletePages,
     page::RenumberPages,
@@ -252,8 +252,6 @@ commands! {
     checks::UnwaiveFinding,
     // Conflict records
     merge::ResolveConflicts,
-    // An external change
-    external::ApplyExternal,
     assets::PurgeAssets,
     exchange::ExchangeSymbol,
     paste::PasteFragment,
@@ -315,4 +313,62 @@ commands! {
     layout::CentreThings,
     // Route on a panel page: the ways of a cabinet's wires
     layout::LayoutRoute,
+    }
+    internal {
+    // An external change
+    external::ApplyExternal,
+    }
+    parameters {
+    assembly::{ChildSpec},
+    assign::{AssignModeParam, OnRail},
+    bus::{BusLineField, PlugParam},
+    checks::{FixCommand},
+    common::{EndpointParam, KindName, TargetRef},
+    connection::{IpAtEnd, WiringChoice},
+    device::{BusSymbolAt, ConnectHint, HintCp, MoveHint, PlaceTarget, PortsTarget},
+    drafting::{JunctionPlace, MarkerPlace, PartMove},
+    exchange::{ExchangePin},
+    fluid::{ClosureKindParam, ClosureParam, MediumParam, OccupancyParam, TubeField, ValveStateParam},
+    form_edit::{FieldFromCell, GridAxis, PictureInCell},
+    items::{
+        AlignParam, AnchorParam, DashParam, FreeTextParam, GraphicParam, ImageParam, ItemKindParam, ShapeParam,
+        StrokeParam,
+    },
+    layout::{CarrierKindParam, CarrierParamsParam, CarrierThen, FaceParam, FillOrder, PlaceMode, PlaceOnParam},
+    library_update::{CpMapParam},
+    merge::{ConflictChoice, Take},
+    move_keep::{KeepAsIps},
+    page::{LabelModeParam, LabelsParam, PageScope},
+    page_copy::{NodeSwap, Rename},
+    part_keep::{KeptCopy},
+    paste::{Fragment, FragmentNode},
+    plc::{StartDir, StationBox, StationModule},
+    plc_exchange::{Resolution},
+    renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope},
+    revision::{ApprovedPack, NewRevisionState, ReleasedArchive, RevisionPageNote},
+    structure::{DeleteNodeMode},
+    structure_box::{BoxStyleParam},
+    terminal::{ConductorSpec, TerminalDesignation, TerminalSpec},
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::meta::Exposure;
+    use crate::registry::CommandRegistry;
+
+    /// The list's `internal` section, which keeps a command out of [`super::outside`], is exactly the commands of
+    /// exposure `Internal`: a new `Internal` command listed among the others fails here.
+    #[test]
+    fn the_internal_section_holds_the_internal_commands() {
+        let registry = CommandRegistry::builtin();
+        let internal: Vec<&str> = registry
+            .commands()
+            .filter(|c| c.meta().exposure == Exposure::Internal)
+            .map(|c| c.meta().name)
+            .collect();
+        let mut listed = super::INTERNAL.to_vec();
+        listed.sort_unstable();
+        assert_eq!(internal, listed);
+    }
 }

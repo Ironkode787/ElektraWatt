@@ -6,7 +6,10 @@
 //! the panel page's Surface, Label mode and Datum rows, and [`Session::layout_edit`], the door that compiles one row's
 //! text into exactly one command (`layout.move`, `layout.lock`, `layout.carrier.edit`, `layout.surface.edit`,
 //! `layout.enclosure.edit`, `layout.space.edit`, `page.surface_view.set`), as `Session::strip_edit` does for a
-//! terminal's Group row. Never `fields.set`: each row writes through the command that checks it.
+//! terminal's Group row. A row whose own command checks it writes through that command; `fields.set` (one
+//! `fields.set_many` for the technical values of several devices) writes only a member that the row has already
+//! read: a wire's length and ends, a gland, the technical values, the variant's parts and a connection point's
+//! designation.
 //!
 //! Besides, the data the window's set-up dialogs offer: the layout parts of a kind (the project's copies,
 //! then the libraries' parts with the `copies` that embed them) and the project's locations.
@@ -510,7 +513,9 @@ impl Session {
                 params,
             })
         };
-        let typed = |cmd: &dyn DynCommand| crate::kept_command(cmd).map_err(LayoutEditError::Refused);
+        let typed = |cmd: &dyn DynCommand| {
+            AnyCommand::of(cmd).map_err(|e| LayoutEditError::Refused(crate::Text::bare(e.to_string())))
+        };
         match (edit.kind.as_str(), name) {
             ("function", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
                 let Some(idx) = cp[3..cp.len() - 1].parse::<u16>().ok() else {

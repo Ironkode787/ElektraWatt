@@ -434,7 +434,7 @@ impl Session {
                 }
             }
         }
-        work.command()
+        AnyCommand::of(&*work.command()).map_err(|e| StripEditError::Invalid(crate::Text::bare(e.to_string())))
     }
 }
 
@@ -732,7 +732,7 @@ impl Work {
     }
 
     /// One `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many`.
-    fn command(self) -> Result<AnyCommand, StripEditError> {
+    fn command(self) -> Box<dyn DynCommand> {
         // (kind, path, value, target) in print order.
         let mut entries: Vec<(KindName, &str, Value, AnyId)> = Vec::new();
         for (what, i) in &self.order {
@@ -777,9 +777,8 @@ impl Work {
         let same = entries
             .windows(2)
             .all(|w| w[0].0 == w[1].0 && w[0].1 == w[1].1 && w[0].2 == w[1].2);
-        let kept = |cmd: &dyn DynCommand| crate::kept_command(cmd).map_err(StripEditError::Invalid);
         if same && let Some((kind, path, value, _)) = entries.first() {
-            return kept(&SetFields {
+            return Box::new(SetFields {
                 kind: *kind,
                 targets: entries.iter().map(|e| e.3).collect(),
                 path: (*path).to_owned(),
@@ -803,7 +802,7 @@ impl Work {
                 }),
             }
         }
-        kept(&SetManyFields {
+        Box::new(SetManyFields {
             edits,
             copies: Vec::new(),
         })

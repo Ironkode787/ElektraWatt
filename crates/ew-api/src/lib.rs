@@ -87,6 +87,19 @@
 //! ```compile_fail
 //! let _ = ew_api::key!("table-no-recrod");
 //! ```
+//!
+//! A front end builds a command as its struct in [`commands`] and names it by the `Command` trait there:
+//!
+//! ```
+//! use ew_api::commands::{Command as _, SetFields};
+//! assert_eq!(SetFields::NAME, "fields.set");
+//! ```
+//!
+//! A command of exposure `Internal` (`external.apply`, which only the session submits) has no path here:
+//!
+//! ```compile_fail
+//! let _ = ew_api::commands::ApplyExternal::default();
+//! ```
 
 #![forbid(unsafe_code)]
 
@@ -163,9 +176,14 @@ use ew_schema::{LibDocument, Project, Record};
 use ew_store::{Changes, LockState, SaveReport, Store};
 
 pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
-/// The command structs, the form in which the program builds a command (`AnyCommand::of(&commands::SetFields { … })`)
-/// and reads a kept one back (`AnyCommand::parse::<commands::SetFields>()`), with their limits and helpers.
-pub use ew_commands::commands;
+pub use ew_commands::commands::{
+    BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,
+    next_in_series,
+};
+/// The commands a caller outside the session may build, their parameter types and the `Command` trait: the form in
+/// which the program builds a command (`AnyCommand::of(&commands::SetFields { … })`) and reads a kept one back
+/// (`AnyCommand::parse::<commands::SetFields>()`). The `Internal` commands are not among them.
+pub use ew_commands::commands::outside as commands;
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds
 /// by them; and the sentence of what gives a list of the kind its rows, the kind's hint, which an empty list's page
 /// shows after "No rows yet.".
@@ -355,12 +373,6 @@ pub const fn has_text(key: &str) -> bool {
 
 use ew_commands::commands::PurgeAssets;
 use ew_commands::{Command as _, Engine, EngineOptions};
-
-/// The JSON form of a command the session builds for a front end to keep and submit later (a row's edit, a strip
-/// gesture), or its refusal: a command has no JSON form only for a number beyond ±(2⁵³ − 1) (ADR-0005).
-pub(crate) fn kept_command(cmd: &dyn DynCommand) -> Result<AnyCommand, Text> {
-    AnyCommand::of(cmd).map_err(|e| text!("refusal-command-internal", e.to_string()))
-}
 
 /// Options of a session.
 pub struct SessionOptions {

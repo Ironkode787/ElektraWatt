@@ -10,10 +10,11 @@ use crate::common::{self, Dir};
 
 use std::path::Path;
 
-use ew_api::commands::ChangeClass;
 use ew_api::library::{LibraryTiers, Registry};
 use ew_api::output::page_view;
-use ew_api::{AnyCommand, ApiError, AssignMode, CmdError, CmdLog, CopyState, Session, SessionOptions};
+use ew_api::{
+    AnyCommand, ApiError, AssignMode, ChangeClass, CmdError, CmdLog, CopyState, Session, SessionOptions,
+};
 use ew_derive::PageOrder;
 use ew_ids::{Id, Uuid, v5};
 use ew_schema::{Device, LibDocument, LibRef, Part};
@@ -588,7 +589,7 @@ fn a_symbol_update_is_minor_with_a_moved_anchor_and_refused_without_a_connected_
     let mut moved = old.clone();
     moved["anchor"] = json!({"named": [80_000_000, 0]});
     let moved = rehashed(moved);
-    let diff = ew_api::commands::classify_update(
+    let diff = ew_api::classify_update(
         &LibDocument::from_value(old.clone()).unwrap(),
         &LibDocument::from_value(moved.clone()).unwrap(),
     );
@@ -607,7 +608,7 @@ fn a_symbol_update_is_minor_with_a_moved_anchor_and_refused_without_a_connected_
     let mut cut = old.clone();
     cut["cps"] = json!([]);
     let cut = rehashed(cut);
-    let diff = ew_api::commands::classify_update(
+    let diff = ew_api::classify_update(
         &LibDocument::from_value(old).unwrap(),
         &LibDocument::from_value(cut.clone()).unwrap(),
     );
@@ -657,7 +658,7 @@ fn a_declared_patch_that_removes_a_cp_is_major() {
     let mut new = old.clone();
     new["version"] = json!("1.0.1");
     new["cp_pattern"].as_array_mut().unwrap().pop();
-    let diff = ew_api::commands::classify_update(
+    let diff = ew_api::classify_update(
         &LibDocument::from_value(old).unwrap(),
         &LibDocument::from_value(new).unwrap(),
     );
