@@ -833,38 +833,52 @@ fn copy_template(
             .and_then(Value::as_str)
             .and_then(|s| Uuid::parse_str(s).ok())
     };
+    // A PLC channel's ID is derived from its module's, `v5(module, "channel", number)` (ADR-0004 amendment 2), and a
+    // stored way's from its wire's, `v5(wire, "route")` (doc 12-3d §8.5). Of two channels of one module and number, or
+    // two ways of one wire, one keeps the derived ID and the other is copied like any record, so the copy never holds
+    // two records of one ID (EW-CORE-008 names the second channel).
+    let derived = v5::derived_keepers(values.iter().zip(&records).filter_map(|(v, record)| {
+        let id = id_of(v)?;
+        match record {
+            Record::Channel(c) => Some((
+                id,
+                (c.module.as_uuid(), Some(c.number)),
+                v5::plc_channel_id::<(), ()>(Id::from_uuid(c.module.as_uuid()), c.number).as_uuid(),
+            )),
+            Record::CommittedRoute(r) => Some((
+                id,
+                (r.wire.as_uuid(), None),
+                v5::route_id::<(), ()>(Id::from_uuid(r.wire.as_uuid())).as_uuid(),
+            )),
+            _ => None,
+        }
+    }));
     // The new IDs keep the order of the old ones (module documentation): the set of `v5(new project, old ID)`, handed
     // out in the old IDs' order.
     let olds: std::collections::BTreeSet<Uuid> = values
         .iter()
-        .zip(&records)
-        .filter(|(_, record)| !matches!(record, Record::Channel(_) | Record::CommittedRoute(_)))
-        .filter_map(|(v, _)| id_of(v))
+        .filter_map(id_of)
+        .filter(|id| !derived.contains(id))
         .collect();
     let news: Vec<Uuid> = olds
         .iter()
         .map(|old| v5::imported_id::<()>(new_id.as_uuid(), &old.hyphenated().to_string()).as_uuid())
         .collect();
     map.extend(v5::in_order(olds, news));
-    // A PLC channel's ID is derived from its module's: `v5(module, "channel", number)` (ADR-0004 amendment 2).
     for (v, record) in values.iter().zip(&records) {
-        let Record::Channel(channel) = record else {
+        let Some(old) = id_of(v).filter(|id| derived.contains(id)) else {
             continue;
         };
-        let module = map.get(&channel.module.as_uuid()).copied();
-        if let (Some(old), Some(module)) = (id_of(v), module) {
-            let new: Id<()> = v5::plc_channel_id(Id::<()>::from_uuid(module), channel.number);
-            map.insert(old, new.as_uuid());
-        }
-    }
-    // A stored way's ID is derived from its wire's: `v5(wire, "route")` (doc 12-3d §8.5).
-    for (v, record) in values.iter().zip(&records) {
-        let Record::CommittedRoute(route) = record else {
-            continue;
+        let new: Option<Id<()>> = match record {
+            Record::Channel(c) => map
+                .get(&c.module.as_uuid())
+                .map(|&module| v5::plc_channel_id(Id::<()>::from_uuid(module), c.number)),
+            Record::CommittedRoute(r) => map
+                .get(&r.wire.as_uuid())
+                .map(|&wire| v5::route_id(Id::<()>::from_uuid(wire))),
+            _ => None,
         };
-        let wire = map.get(&route.wire.as_uuid()).copied();
-        if let (Some(old), Some(wire)) = (id_of(v), wire) {
-            let new: Id<()> = v5::route_id(Id::<()>::from_uuid(wire));
+        if let Some(new) = new {
             map.insert(old, new.as_uuid());
         }
     }

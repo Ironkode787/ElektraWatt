@@ -350,6 +350,28 @@ pub fn in_order<K: Ord>(
     old.into_iter().zip(new).collect()
 }
 
+/// Of the records a copy gives an ID derived from their owner and a key (a channel from its module and number, a
+/// stored way from its wire), the ones that keep the derived ID: one per key, the record that already holds the ID
+/// the rule makes, else the one with the smallest ID. `items` are `(id, key, the ID the rule makes)`. A copy gives the
+/// others an ID of its own, so it never makes two records of one ID; the checks name the second record of a key. Not
+/// a formula of the file format.
+pub fn derived_keepers<K: Ord>(
+    items: impl IntoIterator<Item = (Uuid, K, Uuid)>,
+) -> std::collections::BTreeSet<Uuid> {
+    let mut best: std::collections::BTreeMap<K, (bool, Uuid)> = std::collections::BTreeMap::new();
+    for (id, key, rule) in items {
+        let candidate = (id != rule, id);
+        best.entry(key)
+            .and_modify(|kept| {
+                if candidate < *kept {
+                    *kept = candidate;
+                }
+            })
+            .or_insert(candidate);
+    }
+    best.into_values().map(|(_, id)| id).collect()
+}
+
 /// The ID of the `drives` link a fluid line adds from `valve` to `device`: `v5(valve, "drives", device)`.
 pub fn drives_link_id(valve: Uuid, device: Uuid) -> Uuid {
     Uuid::new_v5(&valve, format!("drives{SEP}{}", device.hyphenated()).as_bytes())
@@ -674,5 +696,17 @@ mod tests {
         assert_ne!(copy1, original);
         assert_ne!(copy1, copy2);
         assert_eq!(copy1.get_version_num(), 5);
+    }
+
+    /// Of two records of one key, the one holding the derived ID keeps it even when the other's ID is smaller; with
+    /// none holding it the smaller ID keeps it; a key of one record keeps its record.
+    #[test]
+    fn derived_keepers_prefer_the_derived_id_then_the_smallest() {
+        let (low, high, rule) = (Uuid::from_u128(1), Uuid::from_u128(9), Uuid::from_u128(5));
+        let (alone, other_rule) = (Uuid::from_u128(7), Uuid::from_u128(8));
+        let keepers = derived_keepers([(low, 'a', high), (high, 'a', high), (alone, 'b', other_rule)]);
+        assert!(keepers.contains(&high) && !keepers.contains(&low) && keepers.contains(&alone));
+        let keepers = derived_keepers([(high, 'a', rule), (low, 'a', rule)]);
+        assert!(keepers.contains(&low) && !keepers.contains(&high));
     }
 }

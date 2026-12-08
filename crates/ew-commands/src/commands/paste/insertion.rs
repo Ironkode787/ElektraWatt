@@ -699,9 +699,25 @@ impl Insertion<'_> {
         kept
     }
 
+    /// The module and the number of the channel record at `index`; `None` where either is missing.
+    fn channel_at(&self, index: usize) -> Option<(Uuid, u16)> {
+        let v = self.record_value(index);
+        let module = v
+            .get("module")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<Uuid>().ok())?;
+        let number = v
+            .get("number")
+            .and_then(Value::as_u64)
+            .and_then(|n| u16::try_from(n).ok())?;
+        Some((module, number))
+    }
+
     /// The new IDs (effect 3): every record but a PLC channel takes one of the set [`NewIds`] makes, handed out in the
     /// order of the records' own IDs (`ew_ids::v5::in_order`); a PLC channel takes `plc_channel_id(new module, number)`
-    /// once its module's ID is known.
+    /// once its module's ID is known. Of two channels of one module with one number (data that bypassed that rule),
+    /// the one the rule names keeps it (`ew_ids::v5::derived_keepers`) and the other takes one of the set as any other
+    /// record does, so that the copy never makes two records of one ID; EW-CORE-008 names it in the copy.
     fn mint_ids(
         &self,
         tx: &mut TxBuilder<'_>,
@@ -709,10 +725,23 @@ impl Insertion<'_> {
         order: &[usize],
     ) -> Result<BTreeMap<(Kind, Uuid), Uuid>, CmdError> {
         let mut ids = BTreeMap::new();
+        let keepers = ew_ids::v5::derived_keepers(
+            keys.iter()
+                .filter(|(_, kind, _)| *kind == Kind::Channel)
+                .filter_map(|(index, _, old)| {
+                    let (module, number) = self.channel_at(*index)?;
+                    let rule: Id<()> = ew_ids::v5::plc_channel_id(Id::<()>::from_uuid(module), number);
+                    Some((*old, (module, number), rule.as_uuid()))
+                }),
+        );
+        // A channel takes its derived ID unless another channel of its module and number keeps it.
+        let derived = |(index, kind, old): &RecordAt| {
+            *kind == Kind::Channel && (keepers.contains(old) || self.channel_at(*index).is_none())
+        };
         let others: Vec<(Uuid, Kind)> = order
             .iter()
             .map(|&i| keys[i])
-            .filter(|(_, kind, _)| *kind != Kind::Channel)
+            .filter(|at| !derived(at))
             .map(|(_, kind, old)| (old, kind))
             .collect();
         let made: Vec<Uuid> = others.iter().map(|(old, _)| self.ids.of(tx, *old)).collect();
@@ -721,32 +750,20 @@ impl Insertion<'_> {
         }
         for &i in order {
             let (index, kind, old) = keys[i];
+            if !derived(&keys[i]) {
+                continue;
+            }
             // A PLC channel's ID is its new module's and number's in either way (a paste carries none; `page.copy`
             // mints the others).
-            let new = match (self.ids, kind) {
-                (_, Kind::Channel) => {
-                    let v = self.record_value(index);
-                    let module = v
-                        .get("module")
-                        .and_then(Value::as_str)
-                        .and_then(|s| s.parse::<Uuid>().ok());
-                    let number = v
-                        .get("number")
-                        .and_then(Value::as_u64)
-                        .and_then(|n| u16::try_from(n).ok());
-                    match (module.and_then(|m| ids.get(&(Kind::Device, m))), number) {
-                        (Some(m), Some(n)) => {
-                            let id: Id<()> = ew_ids::v5::plc_channel_id(Id::<()>::from_uuid(*m), n);
-                            id.as_uuid()
-                        }
-                        _ => {
-                            return Err(
-                                self.invalid(self.pointer(index), text!("refusal-paste-channel-module"))
-                            );
-                        }
-                    }
+            let channel = self.channel_at(index);
+            let new = match channel.and_then(|(m, n)| Some((ids.get(&(Kind::Device, m))?, n))) {
+                Some((m, n)) => {
+                    let id: Id<()> = ew_ids::v5::plc_channel_id(Id::<()>::from_uuid(*m), n);
+                    id.as_uuid()
                 }
-                _ => continue,
+                None => {
+                    return Err(self.invalid(self.pointer(index), text!("refusal-paste-channel-module")));
+                }
             };
             ids.insert((kind, old), new);
         }
