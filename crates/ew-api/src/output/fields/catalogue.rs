@@ -411,11 +411,11 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
 ];
 
-/// The forms of a tagged value that no grid makes, because a number or a reference they hold has no neutral value, each
-/// with the place in the window that makes it: kind, field path, form, place.
 /// A form made elsewhere: kind, field path, form, place.
 type FormPlace = (&'static str, &'static str, &'static str, fn() -> crate::Text);
 
+/// The forms of a tagged value that no grid makes, because a number or a reference they hold has no neutral value, each
+/// with the place in the window that makes it.
 const FORM_PLACES: &[FormPlace] = &[
     ("connection", "kind", "core", || text!("where-edited-cable-cores")),
     ("connection", "kind", "bridge", || text!("where-edited-bridge")),
