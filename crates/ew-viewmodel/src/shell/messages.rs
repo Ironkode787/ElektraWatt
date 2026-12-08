@@ -1300,11 +1300,14 @@ pub(crate) fn check_tone(c: MessageCounts) -> NoteTone {
 /// the terminal takes the symbols of the terminal's valves and its supply
 /// ([`super::fluid::draw_valves_params`]); any other fix's are the rule's.
 fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Value {
-    match fix.params["terminal"].as_str().and_then(|t| t.parse().ok()) {
-        Some(terminal) if fix.command == DrawValves::NAME => {
-            super::fluid::draw_valves_params(session, terminal)
-        }
-        _ => fix.params.clone(),
+    let command = AnyCommand {
+        name: fix.command.clone(),
+        params: fix.params.clone(),
+    };
+    match command.parse::<DrawValves>() {
+        Ok(Some(draw)) => super::fluid::draw_valves_params(session, draw.terminal.as_uuid()),
+        // Another fix, or one the reader refuses: the commit refuses it in words.
+        _ => command.params,
     }
 }
 
