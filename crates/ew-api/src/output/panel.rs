@@ -22,8 +22,7 @@ use std::sync::Arc;
 use ew_derive::layout::{
     CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile,
     Quarter, RailAxis, RailExtent, RailItem, ThingRecord, Unplaced, brackets, carrier_labels, free_length,
-    location_text, member_order, member_slot, primary_part, primary_use, rail_extent, rail_items, runs,
-    use_key,
+    location_text, member_order, member_slot, rail_extent, rail_items, realisation, runs,
 };
 use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
@@ -1120,14 +1119,15 @@ fn placements_of(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Vec<Pan
             continue;
         };
         let turn = Quarter::of(pl.pose.q);
-        let extent = rail_extent(q, dev, pl.part.as_ref(), false);
-        let extent_flipped = rail_extent(q, dev, pl.part.as_ref(), true);
+        // The part it stands for (`realisation`): its extent and its mount.
+        let realised = realisation(q, dev, pl).part;
+        let extent = rail_extent(q, dev, realised.as_ref(), false);
+        let extent_flipped = rail_extent(q, dev, realised.as_ref(), true);
         let current = if turn == Some(Quarter::HALF) {
             extent_flipped
         } else {
             extent
         };
-        let realised = pl.part.clone().or_else(|| primary_part(q, dev));
         out.push(PanelPlacement {
             id: pid.as_uuid(),
             placement: pid,
@@ -1182,16 +1182,14 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
         })
         .collect();
     let mut out = Vec::new();
-    for (d, use_part) in q.get::<Unplaced>(space).iter() {
-        let d = *d;
+    for waiting in q.get::<Unplaced>(space).iter() {
+        let (d, use_part) = (waiting.device, &waiting.part);
         let Some(dev) = devices.get(d) else {
             continue;
         };
-        let primary = primary_use(q, dev);
-        let part = use_part.as_ref().or(primary.as_ref()).map(|u| u.part.clone());
-        let second = use_part
-            .as_ref()
-            .is_some_and(|u| primary.as_ref().is_none_or(|p| use_key(p) != use_key(u)));
+        let part = use_part.as_ref().map(|u| u.part.clone());
+        // A part of a device that is placed, or another part of one that waits: named as a part.
+        let second = !waiting.device_waits;
         let mech = part
             .as_ref()
             .and_then(|p| parts.get(p.copy))
@@ -1648,12 +1646,11 @@ impl crate::Session {
     pub fn layout_folio_for(&self, device: Uuid) -> Option<String> {
         let q = self.query();
         let d = Id::<Device>::from_uuid(device);
-        let (space, use_part) = q.table::<LayoutSpace>().iter().find_map(|(space, _)| {
+        let (space, part) = q.table::<LayoutSpace>().iter().find_map(|(space, _)| {
             let unplaced = q.get::<Unplaced>(space);
-            let (_, part) = unplaced.iter().find(|(x, _)| *x == d)?;
-            Some((space, part.as_ref().map(|u| u.part.clone())))
+            let waiting = unplaced.iter().find(|w| w.device == d)?;
+            Some((space, waiting.part.as_ref().map(|u| u.part.clone())))
         })?;
-        let part = use_part.or_else(|| primary_part(&q, q.devices().get(d)?));
         let cutout = part
             .and_then(|p| {
                 q.table::<LibCopy<Part>>()

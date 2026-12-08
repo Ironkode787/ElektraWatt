@@ -203,34 +203,29 @@ fn is_strip_with_terminals(tx: &TxBuilder<'_>, device: &Device) -> bool {
     device.aspects.strip.is_some() && !tx.terminals_of_strip(device.id).is_empty()
 }
 
-/// The part use a placement realises when it names none: the first part use whose part mounts
-/// (a mount kind other than `none` and `on_parent`), else the first whose part has no mount kind (an unknown
-/// footprint). `None` for a strip with terminals, a device without parts and one whose parts all mount on their
-/// parent or not at all.
+/// What placing the device now places, as the transaction holds it (`Device::primary_index`): the first part use whose
+/// part mounts (a mount kind other than `none` and `on_parent`), else the first whose part has no mount kind (an
+/// unknown footprint). `None` for a strip with terminals, a device without parts and one whose parts all mount on their
+/// parent or not at all. A question about the device with no placement in hand; a placement's part is its
+/// [`realised_in_tx`].
 fn primary_part(tx: &TxBuilder<'_>, device: &Device) -> Option<PartRef> {
     primary_use(tx, device).map(|u| u.part)
 }
 
 /// The part use of [`primary_part`], with its added-part number.
 fn primary_use(tx: &TxBuilder<'_>, device: &Device) -> Option<PartUse> {
-    device
-        .primary_use(is_strip_with_terminals(tx, device), |p| {
-            mech_of(tx, p.copy).and_then(|m| m.mount_kind)
-        })
-        .cloned()
+    primary_index(tx, device).map(|i| device.parts[i].clone())
 }
 
-/// The part a placement realises for the checks: its own, else the device's primary part (an imported `None` still
-/// means the primary).
-fn realised_part(tx: &TxBuilder<'_>, device: &Device, part: Option<&PartRef>) -> Option<PartRef> {
-    match part {
-        Some(p) => Some(p.clone()),
-        None => primary_part(tx, device),
-    }
+/// The index of [`primary_use`] in the device's `parts`: the input of the one assignment ([`realised_in_tx`]).
+fn primary_index(tx: &TxBuilder<'_>, device: &Device) -> Option<usize> {
+    device.primary_index(is_strip_with_terminals(tx, device), |p| {
+        mech_of(tx, p.copy).and_then(|m| m.mount_kind)
+    })
 }
 
-/// The clip point of a placement in its part frame: the part's `rail_offset`, else its centre; a strip's left end
-/// at the middle of its tallest terminal; `(0, 0)` for an unknown footprint.
+/// The clip point of a placement standing for `part` in its part frame: the part's `rail_offset`, else its centre; a
+/// strip's left end at the middle of its tallest terminal; `(0, 0)` for an unknown footprint (no part).
 fn placement_clip(tx: &TxBuilder<'_>, device: &Device, part: Option<&PartRef>) -> (i128, i128) {
     if part.is_none() && is_strip_with_terminals(tx, device) {
         let tallest = tx
@@ -242,7 +237,6 @@ fn placement_clip(tx: &TxBuilder<'_>, device: &Device, part: Option<&PartRef>) -
             .max();
         return tallest.map_or((0, 0), |h| (0, i128::from(h.0) / 2));
     }
-    let part = realised_part(tx, device, part);
     clip_offset(part.and_then(|p| mech_of(tx, p.copy)).as_ref())
 }
 
@@ -1076,7 +1070,8 @@ impl Command for DeleteCarrier {
                 for p in placements {
                     let row = tx.require::<Placement>(p)?;
                     let device = tx.require::<Device>(row.device)?;
-                    let clip = placement_clip(tx, &device, row.part.as_ref());
+                    let stands = realised_in_tx(tx, &device, &row);
+                    let clip = placement_clip(tx, &device, stands.part.as_ref());
                     let Some(pose) = rehome_pose(&axis, &row.pose, clip) else {
                         return tx.reject(text!("refusal-layout-rehome-off-rail", tag(tx, row.device)));
                     };
@@ -1101,7 +1096,7 @@ struct Dropped<'d> {
     /// The rail and its axis.
     carrier: Id<Carrier>,
     axis: RailAxis,
-    /// The device and the part use the placement realises (`None`: a strip as a whole, or the primary part).
+    /// The device and the part the placement stands for (`None`: a strip as a whole, else the unknown size).
     device: &'d Device,
     part: Option<&'d PartRef>,
     /// The placement being moved (`None` for `layout.place`) and its lock.
@@ -1429,32 +1424,29 @@ pub struct PlaceDevice {
 /// number, `ew_derive::layout::use_key`) and its function.
 type PlacementKey = (Option<(Id<Part>, Option<u16>)>, Option<Id<Function>>);
 
-/// The [`PlacementKey`] of the placement `pl` of `device`: the use it realises ([`realised_in_tx`]); a placement left
-/// without a use by what it names.
+/// The [`PlacementKey`] of the placement `pl` of `device`: the use it stands for ([`realised_in_tx`]; one left without a
+/// use by what it names, the device's own place without a part by none).
 fn placement_key(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> PlacementKey {
-    let used = match realised_in_tx(tx, device, pl) {
-        Some(i) => Some(use_key(&device.parts[i])),
-        None => pl.part.as_ref().map(|r| (r.copy, pl.added)),
-    };
-    (used, pl.function)
+    let stands = realised_in_tx(tx, device, pl);
+    (stands.part.map(|r| (r.copy, stands.added)), pl.function)
 }
 
-/// The part use the placement `pl` of `device` realises as the transaction holds them, as its index in the device's
-/// `parts`: its share of the one assignment of the device's placements to its part uses ([`Device::realised_uses`];
-/// `pl` as given, beside the device's other placements), as `ew_derive::layout::realised_index` reads a snapshot.
-pub(crate) fn realised_in_tx(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> Option<usize> {
+/// What the placement `pl` of `device` stands for as the transaction holds them: its share of the one assignment of the
+/// device's placements to its part uses and the part that goes with it ([`Device::realised_uses`]; `pl` as given,
+/// beside the device's other placements), as `ew_derive::layout::realisation` reads a snapshot.
+pub(crate) fn realised_in_tx(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> ew_schema::Realisation {
     let others: Vec<_> = (tx.placements_of_device(device.id).into_iter())
         .filter(|p| *p != pl.id)
         .filter_map(|p| tx.get::<Placement>(p))
         .collect();
     let mut rows: Vec<&Placement> = others.iter().map(|r| &**r).collect();
     rows.push(pl);
-    let primary =
-        primary_use(tx, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
-    device
-        .realised_uses(&rows, primary)
-        .pop()
-        .and_then(ew_schema::Realised::index)
+    let nothing = || ew_schema::Realisation {
+        realised: ew_schema::Realised::Nothing,
+        part: pl.part.clone(),
+        added: pl.added,
+    };
+    (device.realised_uses(&rows, primary_index(tx, device)).pop()).unwrap_or_else(nothing)
 }
 
 /// The keys of the placements of `device` other than `except`.
@@ -1685,11 +1677,13 @@ impl Command for MovePlacement {
         let new_added = new_use.as_ref().map(|u| u.added);
         let new_part = new_use.map(|u| u.part);
         let part_changes = new_part.is_some() && new_part != current.part;
-        let part = new_part.clone().or_else(|| current.part.clone());
+        // The part it stands for after the move: the new one, else what it stands for now ([`realised_in_tx`]).
+        let part = match &new_part {
+            Some(p) => Some(p.clone()),
+            None => realised_in_tx(tx, &*tx.require::<Device>(current.device)?, &current).part,
+        };
         if carrier != current.carrier || part_changes {
-            let device = tx.require::<Device>(current.device)?;
-            let realised = realised_part(tx, &device, part.as_ref());
-            check_fit(tx, current.device, realised.as_ref(), &target)?;
+            check_fit(tx, current.device, part.as_ref(), &target)?;
         }
         check_pose_on(tx, &target, &self.pose)?;
         let (pose, neighbours) = match mode_on_rail(tx, &target, &carrier, self.mode)? {

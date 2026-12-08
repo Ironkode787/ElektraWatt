@@ -398,7 +398,7 @@ fn a_free_graphic_on_the_panel_page_is_counted_nowhere() {
     let unplaced: Vec<Id<Device>> = b
         .get::<ew_derive::layout::Unplaced>(id(SPACE))
         .iter()
-        .map(|(d, _)| *d)
+        .map(|w| w.device)
         .collect();
     assert_eq!(unplaced, vec![id::<Device>(D_F3)]);
 }

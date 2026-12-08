@@ -5,8 +5,7 @@
 //! by index go when the pattern changes, whichever command changed it. A placement's choice that names its part's hole
 //! (`HoleChoice::hole`) is no such choice: it stays on that hole, or applies to none and EW-LAY-017 says so.
 //!
-//! - **Trigger.** A placement whose realised part (its `part`, else its device's first part use whose part mounts)
-//!   has other holes than in the base snapshot, by the part's `mech.holes`: the placement or its device changed, or
+//! - **Trigger.** A placement whose realised part (`ew_derive::layout::realisation`) has other holes than in the base snapshot, by the part's `mech.holes`: the placement or its device changed, or
 //!   the part's copy changed (Front view and holes saved on an own part, a library update replacing the copy), the
 //!   base copy read from the base snapshot; a carrier whose path's pieces have other lengths (a lengthened rail gets
 //!   another fixing hole); the project's Rail fixing or Duct fixing changed (doc 12 §10.3). A moved placement or
@@ -154,14 +153,14 @@ fn fixing_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
     Ok(true)
 }
 
-/// The holes of the part a placement realises: its `part`, else its device's first part use whose part has a mount
-/// kind that mounts; read from the base snapshot with `base`.
+/// The holes of the part a placement stands for (`ew_derive::layout::realisation`: none for the device's own place
+/// without a part); read from the base snapshot with `base`.
 fn pattern(tx: &TxBuilder<'_>, p: &Placement, base: bool) -> Vec<PartHole> {
-    let device = if base {
-        tx.base_row(&(Kind::Device, p.device.cast()))
-            .and_then(|r| r.get::<Device>().cloned())
+    let realised = if base {
+        let q = ew_derive::Q::new(tx.base_model());
+        (q.devices().get(p.device)).and_then(|d| ew_derive::layout::realisation(&q, &d, p).part)
     } else {
-        tx.get::<Device>(p.device)
+        (tx.get::<Device>(p.device)).and_then(|d| crate::commands::layout::realised_in_tx(tx, &d, p).part)
     };
     // A copy as it is now, or as the base snapshot holds it.
     let copy_of = |copy: Id<Part>| {
@@ -173,15 +172,7 @@ fn pattern(tx: &TxBuilder<'_>, p: &Placement, base: bool) -> Vec<PartHole> {
         }
     };
     let holes = |copy: Id<Part>| copy_of(copy).and_then(|c| c.item.mech.clone()).map(|m| m.holes);
-    let realised = p.part.as_ref().map(|r| r.copy).or_else(|| {
-        device?.parts.iter().map(|u| u.part.copy).find(|c| {
-            copy_of(*c)
-                .and_then(|x| x.item.mech.clone())
-                .and_then(|m| m.mount_kind)
-                .is_some_and(|k| !matches!(k, ew_schema::MountKind::None | ew_schema::MountKind::OnParent))
-        })
-    });
-    realised.and_then(holes).unwrap_or_default()
+    realised.and_then(|r| holes(r.copy)).unwrap_or_default()
 }
 
 /// The lengths of a carrier's pieces, along the axes.

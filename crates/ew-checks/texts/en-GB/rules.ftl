@@ -511,7 +511,10 @@ rule-ew-lay-001 = { $form ->
     .title = Unplaced device
     .hint = Place the device on a rail or on the mounting plate of its location's layout.
 
-rule-ew-lay-003 = the placement of { $device } realises part { $part }, which the device no longer uses or another of its placements realises; place the device with one of its parts, or give it the part back
+rule-ew-lay-003 = { $form ->
+        [place] a second placement of { $device } without a part stands for its place, which another of its placements already is; take one of them off
+       *[part] the placement of { $device } realises part { $part }, which the device no longer uses or another of its placements realises; place the device with one of its parts, or give it the part back
+    }
     .title = Part use not on the device
     .hint = Place the device again with one of its parts, or give it back the part its placement realises.
 

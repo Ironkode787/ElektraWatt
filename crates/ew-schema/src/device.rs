@@ -141,8 +141,15 @@ impl Device {
     /// 4. a placement without a number naming a copy other than the own part's (written before placements carried the
     ///    number) takes the first use of that copy not taken yet;
     /// 5. a placement left without a use realises nothing ([`Realised::Nothing`]): EW-LAY-003, no pins.
+    ///
+    /// Each comes with the part it stands for ([`Realisation`]), which every reader shows: the footprint, the legend,
+    /// the Realised part row, the checks.
     #[must_use]
-    pub fn realised_uses(&self, placements: &[&crate::Placement], primary: Option<usize>) -> Vec<Realised> {
+    pub fn realised_uses(
+        &self,
+        placements: &[&crate::Placement],
+        primary: Option<usize>,
+    ) -> Vec<Realisation> {
         let mut order: Vec<usize> = (0..placements.len()).collect();
         order.sort_by_key(|k| placements[*k].id);
         let own = self.parts.iter().position(|u| u.added.is_none());
@@ -177,20 +184,38 @@ impl Device {
                 }
             }
         }
-        out
+        (out.into_iter().zip(placements))
+            .map(|(realised, pl)| match realised {
+                Realised::Use(i) => Realisation {
+                    realised,
+                    part: Some(self.parts[i].part.clone()),
+                    added: self.parts[i].added,
+                },
+                Realised::Place => Realisation {
+                    realised,
+                    part: None,
+                    added: None,
+                },
+                Realised::Nothing => Realisation {
+                    realised,
+                    part: pl.part.clone(),
+                    added: pl.added,
+                },
+            })
+            .collect()
     }
 
-    /// The device's primary part use, which a placement that names no part realises where it has no added-part number
-    /// (doc 12 §2.7 rules 5 and 7), the uses without an added-part number before the others: the first use whose part
-    /// mounts in its own right (a mount kind other than `none` and `on_parent`), else the first whose part has no mount
-    /// kind (an unknown footprint). `None` for a strip with terminals (`strip`), a device without
-    /// parts and one whose parts all mount on their parent or not at all. `mount_kind` reads a part's mount kind
+    /// The index in `parts` of the device's primary part use, which a placement that names no part realises where it
+    /// has no added-part number (doc 12 §2.7 rules 5 and 7), the uses without an added-part number before the others:
+    /// the first use whose part mounts in its own right (a mount kind other than `none` and `on_parent`), else the first
+    /// whose part has no mount kind (an unknown footprint). `None` for a strip with terminals (`strip`), a device
+    /// without parts and one whose parts all mount on their parent or not at all. `mount_kind` reads a part's mount kind
     /// (`None`: the part gives none).
-    pub fn primary_use(
+    pub fn primary_index(
         &self,
         strip: bool,
         mount_kind: impl Fn(&PartRef) -> Option<crate::MountKind>,
-    ) -> Option<&PartUse> {
+    ) -> Option<usize> {
         if strip {
             return None;
         }
@@ -198,13 +223,28 @@ impl Device {
         // The uses without a number first: an own part chosen after the added parts (its own part cleared, then
         // chosen again) is still the device's primary part.
         let ordered = || {
-            (self.parts.iter().filter(|u| u.added.is_none()))
-                .chain(self.parts.iter().filter(|u| u.added.is_some()))
+            (0..self.parts.len())
+                .filter(|i| self.parts[*i].added.is_none())
+                .chain((0..self.parts.len()).filter(|i| self.parts[*i].added.is_some()))
         };
         ordered()
-            .find(|u| mount_kind(&u.part).is_some_and(|k| mounts(&k)))
-            .or_else(|| ordered().find(|u| mount_kind(&u.part).is_none()))
+            .find(|i| mount_kind(&self.parts[*i].part).is_some_and(|k| mounts(&k)))
+            .or_else(|| ordered().find(|i| mount_kind(&self.parts[*i].part).is_none()))
     }
+}
+
+/// What one placement of a device stands for ([`Device::realised_uses`]): its share of the one assignment and the part
+/// that goes with it, which its footprint draws, its legend row lists and its Realised part row names (doc 12 §2.3).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Realisation {
+    /// What it realises.
+    pub realised: Realised,
+    /// The part it stands for: the realised use's (`Use`); none for the device's own place without a part (`Place`: the
+    /// unknown size, "—"); the part it names for one that realises nothing (`Nothing`: what its footprint still shows
+    /// and EW-LAY-003 names).
+    pub part: Option<PartRef>,
+    /// The added-part number that goes with `part`: the realised use's, else the one the placement names.
+    pub added: Option<u16>,
 }
 
 /// What one placement of a device realises ([`Device::realised_uses`]).

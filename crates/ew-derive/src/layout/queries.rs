@@ -18,7 +18,8 @@ use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, LayoutSpace, LibCopy,
-    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realised, StructureNode,
+    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realisation, Realised,
+    StructureNode,
 };
 use ew_units::{Nm, Pt2, Rect};
 
@@ -112,16 +113,20 @@ fn is_strip_with_terminals(q: &Q, device: &Device) -> bool {
 
 /// The primary mountable part of a device (D8 cases 5 and 7), as `layout.place` writes it: the first part use whose
 /// part mounts, else the first whose part has no mount kind; `None` for a strip with terminals, a device without parts
-/// and one whose parts all mount on their parent or not at all.
+/// and one whose parts all mount on their parent or not at all. A question about the device with no placement in hand
+/// (what placing it now places); a placement's part is its [`realisation`].
 pub fn primary_part(q: &Q, device: &Device) -> Option<PartRef> {
     primary_use(q, device).map(|u| u.part)
 }
 
-/// The part use of [`primary_part`], with its added-part number: what a placement that names no part realises.
+/// The part use of [`primary_part`], with its added-part number ([`Device::primary_index`]).
 pub fn primary_use(q: &Q, device: &Device) -> Option<PartUse> {
-    device
-        .primary_use(is_strip_with_terminals(q, device), |p| mount_kind_of(q, p))
-        .cloned()
+    primary_index(q, device).map(|i| device.parts[i].clone())
+}
+
+/// The index of [`primary_use`] in the device's `parts`: the input of the one assignment ([`realisation`]).
+fn primary_index(q: &Q, device: &Device) -> Option<usize> {
+    device.primary_index(is_strip_with_terminals(q, device), |p| mount_kind_of(q, p))
 }
 
 /// A part use of `device` as every text names it to a person (the Unplaced devices rows, EW-LAY-001 and EW-LAY-003, the
@@ -166,31 +171,55 @@ pub fn realised_use(q: &Q, device: &Device, pl: &Placement) -> Option<PartUse> {
 
 /// [`realised_use`] as the index of the use in the device's `parts`.
 pub fn realised_index(q: &Q, device: &Device, pl: &Placement) -> Option<usize> {
-    realisation(q, device, pl).index()
+    realisation(q, device, pl).realised.index()
 }
 
-/// What the placement `pl` of `device` realises: its share of the one assignment ([`Device::realised_uses`]; `pl` as
-/// given, beside the device's other placements).
-pub fn realisation(q: &Q, device: &Device, pl: &Placement) -> Realised {
+/// What the placement `pl` of `device` stands for: its share of the one assignment ([`Device::realised_uses`]; `pl` as
+/// given, beside the device's other placements) and the part that goes with it ([`Realisation`]): the realised use's,
+/// none for the device's own place without a part (the unknown size, "—"), the part it names where it realises
+/// nothing. The one answer to "which part does this placement stand for": its footprint, its legend row, its Realised
+/// part row, Replace part…, the checks and the commands that measure it ask it, never the device's primary part.
+pub fn realisation(q: &Q, device: &Device, pl: &Placement) -> Realisation {
     let table = q.table::<Placement>();
     let mut rows: Vec<&Placement> = (q.idx().placements_of_device(device.id))
         .filter(|p| *p != pl.id)
         .filter_map(|p| table.get(p).map(|r| &**r))
         .collect();
     rows.push(pl);
-    let primary =
-        primary_use(q, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
-    device
-        .realised_uses(&rows, primary)
-        .pop()
-        .unwrap_or(Realised::Nothing)
+    let nothing = || Realisation {
+        realised: Realised::Nothing,
+        part: pl.part.clone(),
+        added: pl.added,
+    };
+    (device.realised_uses(&rows, primary_index(q, device)).pop()).unwrap_or_else(nothing)
 }
 
 /// Whether the placement `pl` of `device` realises nothing ([`Realised::Nothing`]): it names a part use the device does
 /// not have, or stands for one another placement realises (EW-LAY-003). Such a placement carries no pins and places
 /// nothing in Unplaced devices.
 pub fn realises_nothing(q: &Q, device: &Device, pl: &Placement) -> bool {
-    realisation(q, device, pl) == Realised::Nothing
+    realisation(q, device, pl).realised == Realised::Nothing
+}
+
+/// The device's place in the cabinet (doc 12 §2.7): of its placements, the one that realises its own place without a
+/// part ([`Realised::Place`]), else the one that realises its primary use ([`primary_use`]; an added part's where the
+/// device has no own place, placed by its number), one of the whole device before one of a function placed on its own,
+/// then by ID. `None`: the device is not placed, whatever its further part uses (a door coupling handle, an added
+/// block placed beside its place) have. The one answer to "is this device placed" (Unplaced devices, EW-LAY-001, the
+/// quick fix of EW-LAY-003, Auto-fill rail) and to "which placement stands for the device" (its own pins, its label).
+pub fn device_placement(q: &Q, device: &Device) -> Option<Id<Placement>> {
+    let table = q.table::<Placement>();
+    let rows: Vec<&Placement> = (q.idx().placements_of_device(device.id))
+        .filter_map(|p| table.get(p).map(|r| &**r))
+        .collect();
+    let primary = primary_index(q, device);
+    let realised = device.realised_uses(&rows, primary);
+    (rows.iter().zip(&realised))
+        .filter(|(_, r)| {
+            r.realised == Realised::Place || (primary.is_some() && r.realised.index() == primary)
+        })
+        .min_by_key(|(pl, r)| (pl.function.is_some(), r.realised != Realised::Place, pl.id))
+        .map(|(pl, _)| pl.id)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -352,8 +381,8 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
     }
     if !device.parts.is_empty() {
         let kinds: Vec<Option<MountKind>> = device.parts.iter().map(|u| mount_kind_of(q, &u.part)).collect();
-        // 5
-        if let Some(i) = kinds.iter().position(|k| k.as_ref().is_some_and(mounts)) {
+        // 5: the primary part, the uses without an added-part number first ([`primary_index`]).
+        if let Some(i) = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(mounts)) {
             // The primary part, and beside it each part use that goes in a cut-out (a door coupling handle beside
             // its switch) and each added part that mounts by itself (an auxiliary block on the rail). A further rail
             // or screwed part use of the device's own is not one to place: an existing project with two such parts on
@@ -381,7 +410,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
             return Mountability::Exempt(Exempt::WithParent);
         }
         // 7
-        let first = kinds.iter().position(Option::is_none).unwrap_or(0);
+        let first = primary_index(q, device).unwrap_or(0);
         let primary = device.parts[first].clone();
         return Mountability::Mountable {
             how: MountAs::PartWithoutMountKind,
@@ -404,29 +433,44 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
 // ---------------------------------------------------------------------------------------------------------
 // unplaced(space)
 
-/// `unplaced(space)`: each part use to place of the space's location without a placement, as `(device, use)`, in
-/// natural order of the device's full tag (then ID), then the part use's order (FR-LAY-001, FR-LAY-013; doc 12 §2.6,
-/// §2.7 rule 5). A strip and a device without parts are one entry without a part use.
+/// One entry of [`Unplaced`]: a device that is not placed, or a part use of it that waits beside its place.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnplacedUse {
+    /// The device.
+    pub device: Id<Device>,
+    /// The part use that waits: for the device itself its primary use (`None` for a strip and a device without parts),
+    /// else the use beside its place (a door coupling handle, an added block).
+    pub part: Option<PartUse>,
+    /// Whether the device itself waits ([`device_placement`] gives none): named as the device ("-102F1 is not placed"),
+    /// placed by `layout.place` without a part, offered to Auto-fill rail. Else a part use of a placed device, or a
+    /// further one beside the device that waits as well: named with its part.
+    pub device_waits: bool,
+}
+
+/// `unplaced(space)`: each device of the space's location that is not placed and each part use to place that no
+/// placement realises ([`UnplacedUse`]), in natural order of the device's full tag (then ID), then the part use's order
+/// (FR-LAY-001, FR-LAY-013; doc 12 §2.6, §2.7 rule 5). A strip and a device without parts are one entry without a part
+/// use.
 ///
 /// A device belongs to the space when its own location node is the space's location and the space is that location's
-/// layout space ([`space_of_location`]); a device of another location is never listed. Each placement of the device,
-/// wherever it sits (a placement in another location's space is EW-LAY-004's), places one part use: the further part
-/// use to place it realises ([`realised_use`]: a main switch's door handle, one of two identical auxiliary blocks),
-/// else the primary one, that is a placement that names no part (every placement made before part uses were told
-/// apart), the primary part or a part that is none of the device's further uses to place. A placement left without a
-/// use ([`realises_nothing`]: EW-LAY-003) places none, and so does the device's own place without a part where its
-/// primary part is an added part's (its own part cleared): that block waits. So placing the handle first
-/// leaves the switch listed. A missing space lists nothing.
+/// layout space ([`space_of_location`]); a device of another location is never listed. The device waits while it has
+/// no place ([`device_placement`]: a placement wherever it sits, one in another location's space being EW-LAY-004's), in
+/// the row of its primary use; each further use to place waits while no placement realises it ([`realisation`]: a main
+/// switch's door handle, one of two identical auxiliary blocks), and so does a primary added part beside the device's
+/// own place without a part (its own part cleared, then a block added). A placement left without a use
+/// ([`realises_nothing`]: EW-LAY-003) places none. So placing the handle first leaves the switch listed, the device
+/// waiting. The listed and the realised uses never meet, and together they are the uses to place. A missing space lists
+/// nothing.
 #[derive(Debug)]
 pub struct Unplaced;
 
 impl Query for Unplaced {
     type Key = Id<LayoutSpace>;
-    type Value = Vec<(Id<Device>, Option<PartUse>)>;
+    type Value = Vec<UnplacedUse>;
     const FAMILY: &'static str = "unplaced";
     const POLICY: Policy = Policy::Memo;
 
-    fn run(q: &Q, key: &Self::Key) -> Arc<Vec<(Id<Device>, Option<PartUse>)>> {
+    fn run(q: &Q, key: &Self::Key) -> Arc<Vec<UnplacedUse>> {
         let Some(space) = q.table::<LayoutSpace>().get(*key).cloned() else {
             return Arc::new(Vec::new());
         };
@@ -458,49 +502,49 @@ impl Query for Unplaced {
             let Some(device) = q.devices().get(d) else {
                 continue;
             };
-            let primary = primary.as_ref().map(use_key);
-            let further: Vec<(Id<Part>, Option<u16>)> =
-                uses.iter().map(use_key).filter(|k| Some(*k) != primary).collect();
-            // The part use each placement places ([`realisation`]); one left without a use, and the device's own place
-            // without a part (its own part cleared, its primary part an added part's), place none.
-            let placed: Vec<Option<(Id<Part>, Option<u16>)>> = q
-                .idx()
-                .placements_of_device(d)
-                .filter_map(|p| placements.get(p))
-                .map(|p| match realisation(q, device, p) {
-                    Realised::Use(i) if further.contains(&use_key(&device.parts[i])) => {
-                        Some(use_key(&device.parts[i]))
-                    }
-                    Realised::Use(_) => primary,
-                    Realised::Place | Realised::Nothing => None,
-                })
-                .collect();
+            let waits = device_placement(q, device).is_none();
             if uses.is_empty() {
-                if placed.is_empty() {
-                    out.push((d, None));
+                if waits {
+                    out.push(UnplacedUse {
+                        device: d,
+                        part: None,
+                        device_waits: true,
+                    });
                 }
                 continue;
             }
-            out.extend(
-                uses.iter()
-                    .filter(|u| !placed.contains(&Some(use_key(u))))
-                    .map(|u| (d, Some(u.clone()))),
-            );
+            let primary = primary.as_ref().map(use_key);
+            // The part use each placement realises ([`realisation`]).
+            let realised: Vec<(Id<Part>, Option<u16>)> = (q.idx().placements_of_device(d))
+                .filter_map(|p| placements.get(p))
+                .filter_map(|p| realisation(q, device, p).realised.index())
+                .map(|i| use_key(&device.parts[i]))
+                .collect();
+            for u in uses {
+                let device_waits = waits && Some(use_key(u)) == primary;
+                if device_waits || !realised.contains(&use_key(u)) {
+                    out.push(UnplacedUse {
+                        device: d,
+                        part: Some(u.clone()),
+                        device_waits,
+                    });
+                }
+            }
         }
         Arc::new(out)
     }
 }
 
-/// The mountable devices that have no location and no placement, in natural order of their full tag (then ID): the
-/// devices no layout space lists, which Auto-fill rail offers to give its cabinet's location.
+/// The mountable devices that have no location and no place ([`device_placement`]), in natural order of their full tag
+/// (then ID): the devices no layout space lists, which Auto-fill rail offers to give its cabinet's location.
 pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
     let mut out: Vec<(NaturalKey, Id<Device>)> = q
         .devices()
         .iter()
         .filter(|(d, _)| location_of(q, *d).is_none())
         .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
+        .filter(|(_, device)| device_placement(q, device).is_none())
         .map(|(d, _)| d)
-        .filter(|d| q.idx().placements_of_device(*d).next().is_none())
         .map(|d| {
             let tag = q.get::<DeviceTag>(d);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
@@ -635,18 +679,12 @@ pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)>
         });
         !field && !behind_terminals(q, d)
     };
-    // A device is offered for its primary part: a second part use (a door coupling handle, an added block) is not a
-    // fill's.
-    let primary = |d: Id<Device>| {
-        devices
-            .get(d)
-            .and_then(|dev| primary_use(q, dev))
-            .map(|u| use_key(&u))
-    };
+    // A device that waits is offered for its primary part: a part use beside its place (a door coupling handle, an added
+    // block) is not a fill's.
     located
         .iter()
-        .filter(|(d, part)| part.as_ref().is_none_or(|u| Some(use_key(u)) == primary(*d)))
-        .map(|(d, _)| (*d, guess(*d, true)))
+        .filter(|w| w.device_waits)
+        .map(|w| (w.device, guess(w.device, true)))
         .chain(unlocated(q).into_iter().map(|d| (d, guess(d, false))))
         .collect()
 }
@@ -671,8 +709,8 @@ pub struct PlacementGeom {
     /// The part's `front_2d` polylines in the surface frame; empty without them (the footprint is drawn instead,
     /// FR-LAY-011).
     pub outline: Vec<Vec<Pt2>>,
-    /// The part use realised: the placement's `part`, else the device's primary part (an imported `None` means the
-    /// primary); `None` for a strip and a device without parts.
+    /// The part the placement stands for ([`realisation`]); `None` for a strip and the device's own place without a
+    /// part.
     pub part: Option<PartRef>,
     /// The front is drawn round: the part's `front_shape` is `round` on a square front and it has no `front_2d`
     /// (doc 12 §2.5); the circle is the footprint's inscribed one.
@@ -833,10 +871,10 @@ pub fn strip_size(q: &Q, strip: Id<Device>) -> Option<(i128, i128)> {
     known.then_some((width, height))
 }
 
-/// The shape of a placement: a strip's items side by side ([`StripLayout`]: the terminals and the accessories standing
-/// in it, widths summed, the terminals' largest height, the clip point at the left end at mid-height; unknown when a
-/// terminal has no width or height), else the realised part's `W × H` with its clip point (`rail_offset`, else the
-/// centre).
+/// The shape of a placement standing for `part` ([`realisation`]): a strip's items side by side ([`StripLayout`]: the
+/// terminals and the accessories standing in it, widths summed, the terminals' largest height, the clip point at the
+/// left end at mid-height; unknown when a terminal has no width or height), else the part's `W × H` with its clip point
+/// (`rail_offset`, else the centre); unknown without a part.
 fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
     if part.is_none() && is_strip_with_terminals(q, device) {
         let size = strip_size(q, device.id);
@@ -849,10 +887,7 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
             holes: Vec::new(),
         };
     }
-    let part = match part {
-        Some(p) => Some(p.clone()),
-        None => primary_part(q, device),
-    };
+    let part = part.cloned();
     let mech = part.as_ref().and_then(|p| mech_of(q, p.copy));
     let size = mech.and_then(|m| Some((i128::from(m.width?.0), i128::from(m.height?.0))));
     Shape {
@@ -884,8 +919,9 @@ fn pt(u: i128, v: i128) -> Option<Pt2> {
 /// On a rail the pose is `t = (s, 0, 0)`: the part's clip point lies on the rail axis at `s` from `path[0]`, and the
 /// part turns by the rail's direction followed by the pose's 0° or 180°; the part origin is the clip point minus the
 /// clip offset turned by that turn. On the surface the pose `t = (u, v, 0)` is the part origin, turned by `k · 90°`
-/// about it. The footprint is the part's `W × H` rectangle from its origin, turned; an unknown footprint is the
-/// 20 × 20 mm square centred on the pose's point (the clip point on a rail, `(u, v)` on the surface).
+/// about it. The part is the one the placement stands for ([`realisation`]). The footprint is the part's `W × H`
+/// rectangle from its origin, turned; an unknown footprint (no part, a part without a size) is the 20 × 20 mm square
+/// centred on the pose's point (the clip point on a rail, `(u, v)` on the surface).
 ///
 /// `None` for a missing placement or device, a carrier that is not a rail with a valid axis (a duct carries none), a
 /// missing surface, a turn that is not a quarter turn, or a footprint coordinate outside the `Nm` range (an outline
@@ -946,7 +982,7 @@ fn placement_geom(q: &Q, key: Id<Placement>) -> Option<PlacementGeom> {
         }
         CarrierRef::Unknown(_) => return None,
     };
-    let shape = shape(q, &device, pl.part.as_ref());
+    let shape = shape(q, &device, realisation(q, &device, &pl).part.as_ref());
     let Some((w, h)) = shape.size else {
         let half = i128::from(UNKNOWN_SIDE / 2);
         let footprint = Rect::from_points(
@@ -1021,9 +1057,10 @@ pub struct RailExtent {
     pub strip: bool,
 }
 
-/// `rail_extent`: what a placement of `device` realising `part` (`None`: the primary part, or the strip as a whole),
-/// turned 0° (`flipped` false) or 180° on a rail, takes along the axis: the shape [`PlacementGeometry`] places, so a
-/// placement at clip point `s` occupies `[s − clip, s − clip + width]` in [`RailOccupancy`].
+/// `rail_extent`: what a placement of `device` standing for `part` (a placement's [`realisation`], or what placing the
+/// device places; `None`: the strip as a whole, else the unknown size), turned 0° (`flipped` false) or 180° on a rail,
+/// takes along the axis: the shape [`PlacementGeometry`] places, so a placement at clip point `s` occupies
+/// `[s − clip, s − clip + width]` in [`RailOccupancy`].
 pub fn rail_extent(q: &Q, device: &Device, part: Option<&PartRef>, flipped: bool) -> RailExtent {
     let strip = places_strip(q, device, part);
     let shape = shape(q, device, part);

@@ -230,14 +230,18 @@ fn is_mountable(q: &Q, device: Id<Device>) -> bool {
     q.try_get::<Mountable>(device).is_ok_and(|m| m.is_mountable())
 }
 
-/// The members of `root`'s assembly that `layout.place_assembly` places, on a snapshot: mountable and without a
-/// placement anywhere, in member order.
+/// The members of `root`'s assembly that `layout.place_assembly` places, on a snapshot: mountable and without their
+/// place anywhere (`ew_derive::layout::device_placement`), in member order.
 fn unplaced_members(q: &Q, root: Id<Device>) -> Vec<Id<Device>> {
     let devices = q.devices();
     member_order(q, root)
         .into_iter()
-        .filter(|d| devices.get(*d).is_some())
-        .filter(|d| is_mountable(q, *d) && q.idx().placements_of_device(*d).next().is_none())
+        .filter(|d| {
+            devices
+                .get(*d)
+                .is_some_and(|dev| ew_derive::layout::device_placement(q, dev).is_none())
+        })
+        .filter(|d| is_mountable(q, *d))
         .collect()
 }
 
@@ -434,8 +438,9 @@ impl PlaceAssembly {
     }
 }
 
-/// The assembly's members by where they are: the placements of each member on `rail`, and the members not placed
-/// anywhere that can be mounted.
+/// The assembly's members by where they are: the placements of each member on `rail`, and the members without their
+/// place anywhere (`ew_derive::layout::device_placement`, on the snapshot `q` the command reads before it writes) that
+/// can be mounted.
 #[allow(clippy::type_complexity)]
 fn members_by_place(
     tx: &TxBuilder<'_>,
@@ -449,14 +454,11 @@ fn members_by_place(
     let mut on_rail: BTreeMap<Id<Device>, Vec<Id<Placement>>> = BTreeMap::new();
     let mut unplaced = Vec::new();
     for d in devices {
-        let placements = tx.placements_of_device(d.id);
-        if placements.is_empty() {
-            if is_mountable(q, d.id) {
-                unplaced.push(std::sync::Arc::clone(d));
-            }
-            continue;
+        if ew_derive::layout::device_placement(q, d).is_none() && is_mountable(q, d.id) {
+            unplaced.push(std::sync::Arc::clone(d));
         }
-        let here: Vec<Id<Placement>> = placements
+        let here: Vec<Id<Placement>> = tx
+            .placements_of_device(d.id)
             .into_iter()
             .filter(|p| {
                 tx.get::<Placement>(*p)
@@ -555,30 +557,22 @@ fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
         CarrierParams::Rail(r) => Some(r.profile.clone()),
         _ => None,
     });
-    let devices = q.devices();
     let copies = q.table::<LibCopy<Part>>();
-    let primary = |d: Id<Device>| {
-        devices
-            .get(d)
-            .and_then(|dev| ew_derive::layout::primary_use(q, dev))
-            .map(|u| use_key(&u))
-    };
-    // A device's primary part is a fill's; a second part use (a door coupling handle, an added block) is not.
+    // A device that waits is a fill's, for its primary part; a part use beside its place (a door coupling handle, an
+    // added block) is not.
     q.get::<Unplaced>(space)
         .iter()
-        .filter(|(d, part)| part.as_ref().is_none_or(|u| Some(use_key(u)) == primary(*d)))
-        .map(|(d, _)| *d)
-        .filter(|d| {
+        .filter(|w| w.device_waits)
+        .filter(|w| {
             let Some(profile) = &profile else {
                 return true;
             };
-            let mount = devices
-                .get(*d)
-                .and_then(|dev| ew_derive::layout::primary_part(q, dev))
-                .and_then(|p| copies.get(p.copy).and_then(|c| c.item.mech.clone()))
+            let mount = (w.part.as_ref())
+                .and_then(|u| copies.get(u.part.copy).and_then(|c| c.item.mech.clone()))
                 .and_then(|m| m.mount_kind);
             fits_rail(mount.as_ref(), profile) != Fit::DoesNotFit
         })
+        .map(|w| w.device)
         .collect()
 }
 
@@ -759,18 +753,10 @@ impl Command for AutoFill {
     }
 }
 
-/// Whether a device's primary part use is placed: a placement that names no part or its primary part use. A second part
-/// use placed by itself (a door coupling handle in a door, an added block) leaves the device's rail part to a fill.
-fn primary_placed(tx: &TxBuilder<'_>, device: &Device) -> bool {
-    let primary = primary_use(tx, device).map(|u| use_key(&u));
-    tx.placements_of_device(device.id)
-        .into_iter()
-        .filter_map(|p| tx.get::<Placement>(p))
-        .any(|p| p.part.is_none() || placement_key(tx, device, &p).0 == primary)
-}
-
-/// Why `layout.auto_fill` does not place a listed device, after the tag and a colon: placed already, of
-/// another space, not mountable, or a mount kind the rail's profile refuses; `None` when it is a candidate.
+/// Why `layout.auto_fill` does not place a listed device, after the tag and a colon: placed already (it has its place,
+/// `ew_derive::layout::device_placement`; a part use placed by itself, a door coupling handle in a door or an added
+/// block, leaves the device's rail part to a fill), of another space, not mountable, or a mount kind the rail's profile
+/// refuses; `None` when it is a candidate.
 fn fill_refusal(
     tx: &TxBuilder<'_>,
     q: &Q,
@@ -778,7 +764,7 @@ fn fill_refusal(
     space: Option<&LayoutSpace>,
     profile: Option<&MountKind>,
 ) -> Option<Text> {
-    if primary_placed(tx, device) {
+    if ew_derive::layout::device_placement(q, device).is_some() {
         return Some(text!("refusal-layout-fill-placed"));
     }
     let location = q

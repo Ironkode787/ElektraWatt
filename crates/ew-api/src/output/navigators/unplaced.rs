@@ -30,7 +30,7 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
             mm_text(q, nm)
         }
     };
-    use ew_derive::layout::{Unplaced, primary_use, rail_extent, use_key};
+    use ew_derive::layout::{Unplaced, rail_extent};
     let devices = q.devices();
     let parts = q.table::<ew_schema::LibCopy<ew_schema::Part>>();
     for (sid, space) in q.table::<ew_schema::LayoutSpace>().iter() {
@@ -51,18 +51,16 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
             None,
             vec![("kind".to_owned(), "location".to_owned())],
         );
-        for (d, use_part) in q.get::<Unplaced>(sid).iter() {
-            let d = *d;
+        for waiting in q.get::<Unplaced>(sid).iter() {
+            let (d, use_part) = (waiting.device, &waiting.part);
             let Some(dev) = devices.get(d) else {
                 continue;
             };
-            let primary = primary_use(q, dev);
-            let part = use_part.as_ref().or(primary.as_ref()).map(|u| u.part.clone());
-            // A part use beside the primary one (a door coupling handle, an added block) is a row of its own, keyed by
-            // its part and, for an added part, its number (two identical blocks are two rows).
-            let second = use_part
-                .as_ref()
-                .filter(|u| primary.as_ref().is_none_or(|p| use_key(p) != use_key(u)));
+            let part = use_part.as_ref().map(|u| u.part.clone());
+            // A part use the device does not wait for (a door coupling handle, an added block, a part of a device that
+            // is placed) is a row of its own, keyed by its part and, for an added part, its number (two identical
+            // blocks are two rows).
+            let second = use_part.as_ref().filter(|_| !waiting.device_waits);
             let copy = part.as_ref().and_then(|p| parts.get(p.copy));
             let mech = copy.and_then(|c| c.item.mech.clone());
             let size = mech

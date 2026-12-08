@@ -20,7 +20,7 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use super::accessories::GroupAccessories;
-use super::queries::{CarrierGeometry, StripItemKind, StripLayout, primary_part, realised_use};
+use super::queries::{CarrierGeometry, StripItemKind, StripLayout, realisation};
 use crate::tag::DeviceTag;
 use crate::{Q, StructurePath};
 
@@ -234,8 +234,8 @@ pub struct LegendRow {
     /// for a bracket row and for a surface without a device.
     pub device: Option<Id<Device>>,
     /// The part: the enclosure part of the enclosure device, the plate part of the surface, the carrier's part, the
-    /// part use a placement realises (its `part`, else the device's primary part; `None` for a strip), the bracket
-    /// part.
+    /// part a placement stands for (`realisation`; `None` for a strip and the device's own place without a part), the
+    /// bracket part.
     pub part: Option<PartRef>,
     /// The quantity: a carrier's path length in metres exact to the millimetre (`None` without a derivable length),
     /// a bracket row's number of brackets, one for every other row.
@@ -351,12 +351,9 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
             let device = devices.get(pl.device)?;
             let tag = q.get::<DeviceTag>(pl.device);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
-            // The part use the placement realises, with the variant the device names for it; one left without a use
-            // by the part it names.
-            let part = realised_use(q, device, pl)
-                .map(|u| u.part)
-                .or_else(|| pl.part.clone())
-                .or_else(|| primary_part(q, device));
+            // The part the placement stands for ([`realisation`]): the use it realises, with the variant the device names
+            // for it; none for the device's own place without a part; one left without a use by the part it names.
+            let part = realisation(q, device, pl).part;
             Some((natural_key(full), pl.device, p, part))
         })
         .collect();

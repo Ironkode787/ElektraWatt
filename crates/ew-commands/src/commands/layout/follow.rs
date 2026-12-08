@@ -6,17 +6,50 @@
 
 use super::*;
 
+/// Where each part use of `was` is among `now`'s, the same device's uses before and after a step: an added part by its
+/// number; a use without one by its copy, then the rest of them in their order (a part replaced: the own part's new
+/// part), so that a use that stays keeps its placement whatever left or moved before it; `None` where it left.
+fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
+    let mut out = vec![None; was.len()];
+    let mut taken = vec![false; now.len()];
+    let mut take = |i: usize, j: Option<usize>, taken: &mut Vec<bool>| {
+        if let Some(j) = j {
+            out[i] = Some(j);
+            taken[j] = true;
+        }
+    };
+    for (i, u) in was.iter().enumerate() {
+        if let Some(n) = u.added {
+            take(i, now.iter().position(|v| v.added == Some(n)), &mut taken);
+        }
+    }
+    let unnumbered: Vec<usize> = (0..was.len()).filter(|i| was[*i].added.is_none()).collect();
+    for i in &unnumbered {
+        let j = (0..now.len())
+            .find(|j| !taken[*j] && now[*j].added.is_none() && now[*j].part.copy == was[*i].part.copy);
+        take(*i, j, &mut taken);
+    }
+    let left: Vec<usize> = (0..now.len())
+        .filter(|j| !taken[*j] && now[*j].added.is_none())
+        .collect();
+    let unfollowed: Vec<usize> = unnumbered.into_iter().filter(|i| out[*i].is_none()).collect();
+    for (i, j) in unfollowed.into_iter().zip(left) {
+        out[i] = Some(j);
+    }
+    out
+}
+
 /// Each placement of `device` follows the part use it realised before the step (`ew_derive::layout::realised_index`
 /// on the snapshot before the transaction: the one assignment of the device's placements to its part uses), whichever
 /// command changed the device's part uses (Choose part, Remove part, `part.assign` in every mode, `fields.set` of
-/// `parts`, a table import): the use in the same place now (the device's own use, the first without an added-part
-/// number, and the further ones without a number by their order; an added part by its number) holding another part,
-/// the placement names that part (one naming no part stays as it is, and realises the own part chosen again). The
-/// device's own use gone (its own part cleared), its placement stays, the device's place in the cabinet, and names no
-/// part. Another use gone (an added part, a further use without a number), its placement goes with it in the same
-/// step, with a notice, so that no placement is left standing for a use the device no longer has nor takes over
-/// another. A placement the step made, one of another device before it, and one that realised no use before stay as
-/// they are. Whether one changed.
+/// `parts`, a table import): where that use is now ([`followed`]: an added part by its number, a use without one by
+/// its copy, else by its order among those left) holding another part, the placement names that part. A placement
+/// naming no part is the device's place and stays as it is (it realises the own part chosen again). The device's own
+/// use gone and no use without a number left (its own part cleared), its placement stays, the device's place in the
+/// cabinet, and names no part. Another use gone (an added part, a use without a number), its placement goes with it in
+/// the same step, with a notice naming that use, so that no placement is left standing for a use the device no longer
+/// has nor takes over another. A placement the step made, one of another device before it, and one that realised no use
+/// before stay as they are. Whether one changed.
 fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
     let Some(dev) = tx.get::<Device>(device) else {
         return Ok(false);
@@ -26,11 +59,8 @@ fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdEr
     let Some(was) = qb.devices().get(device).cloned() else {
         return Ok(false);
     };
-    // A use's place among a device's uses: its added-part number, else its rank among the uses without one.
-    let place = |parts: &[PartUse], i: usize| match parts[i].added {
-        Some(n) => (Some(n), 0),
-        None => (None, parts[..i].iter().filter(|u| u.added.is_none()).count()),
-    };
+    let to = followed(&was.parts, &dev.parts);
+    let own = was.parts.iter().position(|u| u.added.is_none());
     let mut ids = tx.placements_of_device(device);
     ids.sort();
     let mut changed = false;
@@ -39,14 +69,13 @@ fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdEr
         else {
             continue;
         };
-        if before.device != device {
+        if before.device != device || before.part.is_none() {
             continue;
         }
         let Some(i) = ew_derive::layout::realised_index(&qb, &was, &before) else {
             continue;
         };
-        let at = place(&was.parts, i);
-        match (0..dev.parts.len()).find(|j| place(&dev.parts, *j) == at) {
+        match to[i] {
             Some(j) => {
                 let part = dev.parts[j].part.clone();
                 if row.part.as_ref().is_some_and(|r| r.copy != part.copy) {
@@ -56,7 +85,7 @@ fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdEr
             }
             // The device's own part cleared: its placement is the device's place, not the part's, and stays without a
             // part (it then realises the device's primary part where that has no added-part number).
-            None if at == (None, 0) => {
+            None if Some(i) == own && dev.own_part().is_none() => {
                 if row.part.is_some() || row.added.is_some() {
                     tx.update::<Placement>(p, |pl| {
                         pl.part = None;
@@ -110,13 +139,10 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
     let qb = Q::new(&base_model);
     let now_model = tx.planning_model()?.clone();
     let qn = Q::new(&now_model);
-    // A placement without a part of its own realises the device's primary part: none for a strip, which stands on its
-    // rail by its terminals whatever part uses it is given.
-    let mount = |q: &Q, d: &Device, part: Option<&PartRef>| -> Option<MountKind> {
-        let copy = part
-            .map(|r| r.copy)
-            .or_else(|| ew_derive::layout::primary_part(q, d).map(|p| p.copy))?;
-        q.parts().get(copy)?.item.mech.as_ref()?.mount_kind.clone()
+    // The part a placement stands for (`ew_derive::layout::realisation`): none for the device's own place without a
+    // part, a strip among them, which stands on its rail by its terminals whatever part uses it is given.
+    let mount = |q: &Q, part: Option<&PartRef>| -> Option<MountKind> {
+        q.parts().get(part?.copy)?.item.mech.as_ref()?.mount_kind.clone()
     };
     let known = |q: &Q, p: Id<Placement>| {
         q.get::<PlacementGeometry>(p)
@@ -146,9 +172,11 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
             let Some(CarrierParams::Rail(rail)) = tx.get::<Carrier>(c).map(|r| r.params.clone()) else {
                 continue;
             };
+            let part_now = ew_derive::layout::realisation(&qn, &dev, &row).part;
+            let part_was = ew_derive::layout::realisation(&qb, &was_dev, &was).part;
             // A part the rail does not take leaves it: the device waits among the unplaced.
-            let fits_now = fits_rail(mount(&qn, &dev, row.part.as_ref()).as_ref(), &rail.profile);
-            let fitted = fits_rail(mount(&qb, &was_dev, was.part.as_ref()).as_ref(), &rail.profile);
+            let fits_now = fits_rail(mount(&qn, part_now.as_ref()).as_ref(), &rail.profile);
+            let fitted = fits_rail(mount(&qb, part_was.as_ref()).as_ref(), &rail.profile);
             if fits_now == Fit::DoesNotFit && fitted != Fit::DoesNotFit {
                 tx.delete((Kind::Placement, p.cast()))?;
                 changed_any = true;
@@ -160,8 +188,8 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
             if !known(&qb, p) || !known(&qn, p) {
                 continue;
             }
-            let ext_was = rail_extent(&qb, &was_dev, was.part.as_ref(), false);
-            let ext_now = rail_extent(&qn, &dev, row.part.as_ref(), false);
+            let ext_was = rail_extent(&qb, &was_dev, part_was.as_ref(), false);
+            let ext_now = rail_extent(&qn, &dev, part_now.as_ref(), false);
             if (ext_was.width, ext_was.clip) == (ext_now.width, ext_now.clip) {
                 continue;
             }

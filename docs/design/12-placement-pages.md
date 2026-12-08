@@ -134,12 +134,16 @@ the bottom-left corner of its front: -102S1 at (255, 465) mm is `"carrier":{"sur
 | `function?` | one function placed on its own | must belong to `device` |
 | `part?` | the part copy of the part use the placement realises; absent: the device's own place, which realises the primary part where that has no added-part number (the rules below, §2.7). A device with a part in the door and a part on the plate has a placement for each: -101Q1's switch on rail 1 and its door coupling handle in the door | EW-LAY-003 if it names no part use of the device |
 | `added?` | with `part`, the added-part number of the use it realises (`PartUse.added`, [07-behaviour-libraries](07-behaviour-libraries.md) rule 6), so that two identical auxiliary blocks of one device are two placements; absent: the device's own use of `part` (as a placement made before the member reads: below) | EW-LAY-003 if the device has no use of `part` with that number |
+| `carrier` | a rail, or a surface itself (`{"surface": id}`): the plate, a door, a wall | delete policy forbid (§3.6) |
+| `pose` | relative to the carrier | per carrier kind (below) |
+| `locked` | left alone by push, swap and auto-fill | — |
+| `label_at?` | where a person moved its label (§5.3) | — |
+| `hole_choices` | the holes of its part moved or left out ([12](12-surface-features.md) §10.4), each naming the part's hole (`hole`: its centre in the part frame and its kind and size) | a choice stays on its hole when the part's holes are edited or its copy replaced; one whose hole the part no longer has applies to none, and EW-LAY-017 says so with Drop the choices that find no hole |
 
-Which part use a placement realises is one assignment over all of a device's placements (`Device::realised_uses`),
-which every reader takes (pins, footprint, Unplaced devices, the legend, the labels, the lists, the checks, the
-Realised part row): a part use is realised by at most one placement (of the whole device, or of one function placed on
-its own), and a placement realises at most one use, whatever the data. Each step goes over the placements by ID and
-takes no use an earlier one took:
+Which part use a placement realises is one assignment over all of a device's placements (`Device::realised_uses`):
+a part use is realised by at most one placement (of the whole device, or of one function placed on its own), and a
+placement realises at most one use, whatever the data. Each step goes over the placements by ID and takes no use an
+earlier one took:
 
 1. a placement with `added` takes the use of that number where its copy is `part`, else nothing;
 2. a placement without `added` takes the device's own use (its first part use without a number) where its copy is
@@ -149,12 +153,16 @@ takes no use an earlier one took:
    never an added part's use;
 4. only for data older than the member, a placement without `added` naming a copy other than the own part's takes the
    first use of that copy no placement has taken;
-5. a placement left without a use realises nothing: EW-LAY-003, no pins; its footprint stays that of the part it names.
-| `carrier` | a rail, or a surface itself (`{"surface": id}`): the plate, a door, a wall | delete policy forbid (§3.6) |
-| `pose` | relative to the carrier | per carrier kind (below) |
-| `locked` | left alone by push, swap and auto-fill | — |
-| `label_at?` | where a person moved its label (§5.3) | — |
-| `hole_choices` | the holes of its part moved or left out ([12](12-surface-features.md) §10.4), each naming the part's hole (`hole`: its centre in the part frame and its kind and size) | a choice stays on its hole when the part's holes are edited or its copy replaced; one whose hole the part no longer has applies to none, and EW-LAY-017 says so with Drop the choices that find no hole |
+5. a placement left without a use realises nothing: EW-LAY-003, no pins.
+
+**What a placement stands for** comes with the assignment (`ew_derive::layout::realisation`): the realised use's part;
+no part for the device's own place without a use (the unknown square, "—"); the part it names for one that realises
+nothing, which its footprint still shows. Every reader takes that part and never the device's primary part: the
+footprint, the legend, the Realised part row, Replace part…, the labels, the lists, the checks and the commands that
+measure or move a placement. **Whether a device is placed** is one answer as well (`ew_derive::layout::device_placement`):
+one of its placements is its place, the own place without a part or the placement that realises its primary use.
+Unplaced devices, EW-LAY-001, EW-LAY-003's quick fix and Auto-fill rail ask it, so a part use waiting beside the
+device's place is listed and named as a part of the device, never as the device not placed.
 
 `segment` (a strip placed in pieces) and `variant` (a mounting variant) are kept verbatim; neither is built.
 
@@ -233,8 +241,8 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | Query | Returns | Policy |
 |---|---|---|
 | `mountable(dev)` | each part use to place and its primary part, or why the device is exempt (§2.7) | cold |
-| `unplaced(space)` | each mountable part use of the space's location without a placement: `(device, part)`, in natural order of the device's full tag, then the part use's order; a device of another location is never listed | memo |
-| `placement_geometry(p)` | the footprint and the outline in the surface frame, the turn, the part realised, whether the footprint is unknown | memo |
+| `unplaced(space)` | each device of the space's location that is not placed (§2.3) in the row of its primary part, and each further part use to place that no placement realises: `(device, part, whether the device itself waits)`, in natural order of the device's full tag, then the part use's order; a device of another location is never listed | memo |
+| `placement_geometry(p)` | the footprint and the outline in the surface frame, the turn, the part the placement stands for (§2.3), whether the footprint is unknown | memo |
 | `rail_occupancy(carrier)` | intervals `(s0, s1, placement, device, locked, unknown)` along a rail, sorted, a strip one interval, overlaps kept for EW-LAY-006 | memo |
 | `strip_layout(strip)` | a strip's items in mounting order with their widths and places | memo |
 | `layout_label((p, page, mode))` | the label text (§5.3) | memo |
@@ -267,7 +275,9 @@ EW-LAY-001 and the unplaced list need one definition of "a device that must appe
 4. A terminal of a strip, a cable and a device without functions are exempt (-X1011:1, -101W1).
 5. **The primary part is to be placed, each further part use whose part goes in a cut-out, and each added part that
    mounts by itself**: the primary part is the first part use whose mount kind is other than `none` and `on_parent`,
-   the uses without an added-part number before the added parts;
+   the uses without an added-part number before the added parts. Where no placement without a part is the device's
+   own place, its primary use may be an added part, and placing that part by its number places the device; where one
+   is, that placement is the device's place, and an added part is placed beside it by its number.
    -101Q1 with its switch (TS 35) and its door coupling handle (in a cut-out) is listed twice until both are placed,
    and a main switch with two identical auxiliary blocks on the rail three times, once per block. A further part use
    of the device's own on a rail or on screws is placed with its device, as projects made before hold it (an accessory
@@ -487,10 +497,10 @@ snap_on_rail(rail, device, cursor, mode):
 | A device is deleted | its placements cascade; the transaction lists them in the preview; its holes go with them | an orphan placement |
 | A device's location changes (+CAB → +FLD) | the placement is kept; EW-LAY-004 with its quick fixes | a silent move |
 | A terminal is added to a placed strip | the strip grows and the items after it move (§3.4); EW-LAY-010 on overflow | the rail is extended |
-| A part use is taken off its device (Remove part, `fields.set` of `parts`, `part.assign` `replace_all`), and none takes its place: an added part, a further use without a number | its placements go with it in the same step, and the toast says so ("EW-GEN-MCB-4 · added part 2 is taken off -102F1, and its placement out of the cabinet layout with it"); undo brings both back. A part added later under the freed number waits in Unplaced devices. Each placement follows the use it realised before the step (§2.3) to the use in its place now: the own use, the further uses without a number by their order, an added part by its number; renumbering an added part through `fields.set` is a removal and an addition (its functions go too), and is said so | a placement left standing for a part that is gone, which a part added later or a block of the same part would take |
+| A part use is taken off its device (Remove part, `fields.set` of `parts`, `part.assign` `replace_all`), and none takes its place: an added part, a further use without a number | its placements go with it in the same step, and the toast says so ("EW-GEN-MCB-4 · added part 2 is taken off -102F1, and its placement out of the cabinet layout with it"); undo brings both back. A part added later under the freed number waits in Unplaced devices. Each placement follows the use it realised before the step (§2.3) to the use in its place now: an added part by its number, a use without a number by its part, then the rest of those by their order (a replaced own part), and the toast names the use that left; renumbering an added part through `fields.set` is a removal and an addition (its functions go too), and is said so | a placement left standing for a part that is gone, which a part added later or a block of the same part would take |
 | A device's own part is replaced (Choose part, `part.assign` `replace` with or without `from`, `fields.set` of `parts`, a part replaced project-wide), also where an added part uses the same copy | its own placement names the new part; a block's placement keeps its block | the own placement taking over a block |
 | A device's own part is cleared (Remove part, `fields.set` of `parts`), with or without added parts | its own placement stays: it is the device's place in the cabinet, not the part's. It names no part, draws what a device placed without a part draws, and carries the device's own pins; no toast. A part chosen again is realised there | the device taken out of the layout; its place taking over an added part |
-| A part use a placement names is no longer the device's otherwise (a file edited by hand or made by an older version; two placements naming one use) | EW-LAY-003; the placement realises nothing: no pins, no part use of another copy under its number. The quick fix "realise the primary part" is offered where `layout.move` takes exactly the primary use: no other placement realises it | a silent retarget; a placement standing for a part never put there |
+| A part use a placement names is no longer the device's otherwise (a file edited by hand or made by an older version; two placements naming one use) | EW-LAY-003; the placement realises nothing: no pins, no part use of another copy under its number. A placement without a part beside the device's place realises nothing either and is said as a second place of the device. The quick fix "realise the primary part" is offered where `layout.move` takes exactly the primary use: the device is not placed (§2.3) | a silent retarget; a placement standing for a part never put there |
 | A part use is added to a placed device (-101Q1's door coupling handle) | the device is listed in Unplaced devices with the new part until it is placed (§2.7) | an automatic placement |
 
 ### 3.6 Carrier deletion

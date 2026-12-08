@@ -36,7 +36,7 @@ use ew_derive::StructureOf;
 use ew_derive::layout::{
     Bracket, BracketRole, CarrierGeometry, Fit, GroupAccessories, PlacementGeometry, PoseError, PoseOn,
     Profile, RailAxis, RailOccupancy, Unplaced, carrier_label, check_pose, fits_rail, fits_surface,
-    member_order, primary_part, primary_use, surface_pages, use_key,
+    member_order, primary_part, primary_use, surface_pages,
 };
 use ew_derive::part_confidence;
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
@@ -160,13 +160,11 @@ fn placement_targets(pl: &Placement) -> [Target; 2] {
     ]
 }
 
-/// The part use a placement realises: its `part`, else the device's primary part (an imported `None` means the
-/// primary); `None` for a strip and a device without parts.
+/// The part a placement stands for (`ew_derive::layout::realisation`): the use it realises; `None` for a strip and the
+/// device's own place without a part; the part it names where it realises nothing.
 pub(super) fn realised_part(q: &Q, pl: &Placement) -> Option<PartRef> {
-    if let Some(p) = &pl.part {
-        return Some(p.clone());
-    }
-    q.devices().get(pl.device).and_then(|d| primary_part(q, d))
+    let device = q.devices().get(pl.device)?;
+    ew_derive::layout::realisation(q, device, pl).part
 }
 
 /// The mount kind of a part use (`None`: no copy, no `mech` or no mount kind), with the copy for its confidence.
@@ -250,9 +248,10 @@ pub const UNPLACED_DEVICE: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-LAY-001: a mountable device of a location that has a layout space, without a placement (`unplaced(space)` of every
-/// layout space). Target the device, discriminator `unplaced`, no page (the device is drawn on no
-/// layout page).
+/// EW-LAY-001: a mountable device of a location that has a layout space, without a place there, and a part use to place
+/// that no placement realises (`unplaced(space)` of every layout space: the device that waits by its name, a part use
+/// with its part). Target the device, discriminator `unplaced` (a part use: with its copy and number), no page (the
+/// device is drawn on no layout page).
 ///
 /// "Counts at error only where a layout space exists" (doc 05 §14.1, LC-7) is a filter in this run, not a scheme
 /// condition: `unplaced` lists only the devices of a location with a layout space, so a project without one reports
@@ -277,15 +276,14 @@ impl Rule for UnplacedDevice {
         let mut out = Vec::new();
         for (space_id, space) in q.table::<LayoutSpace>().iter() {
             let location = location_text(q, space.location);
-            for (device, part) in q.get::<Unplaced>(space_id).iter() {
+            for waiting in q.get::<Unplaced>(space_id).iter() {
+                let device = &waiting.device;
                 let name = device_name(q, *device);
-                // A part use beside the primary one (a door coupling handle, an added block) is reported for itself;
-                // an added part by its copy and number, so that two identical blocks are two findings.
+                // A part use beside the device's place, or beside the device that waits as well (a door coupling handle,
+                // an added block), is reported for itself; an added part by its copy and number, so that two identical
+                // blocks are two findings.
                 let dev = q.devices().get(*device);
-                let primary = dev.and_then(|d| primary_use(q, d));
-                let second = part
-                    .as_ref()
-                    .filter(|u| Some(use_key(u)) != primary.as_ref().map(use_key));
+                let second = waiting.part.as_ref().filter(|_| !waiting.device_waits);
                 let (discriminator, form) = match second {
                     Some(u) => match u.added {
                         Some(n) => (format!("unplaced:{}:{n}", u.part.copy.as_uuid()), "part"),
@@ -337,8 +335,9 @@ pub const PART_NOT_ON_DEVICE: RuleMeta = RuleMeta {
 /// EW-LAY-003: a placement left without a part use of its device (`ew_derive::layout::realises_nothing`: the one
 /// assignment of the device's placements to its part uses, `Device::realised_uses`, gives it none): it names a use the
 /// device does not have, or one another placement realises. The commands make a placement follow its part use and take
-/// it along when the use leaves, so a file edited by hand or written before that shows it. A placement without `part`
-/// is named by the primary part. Targets the device and the placement, discriminator `part`.
+/// it along when the use leaves, so a file edited by hand or written before that shows it. It is named by the part it
+/// stands for (`ew_derive::layout::realisation`: the one it names); one without a part, a second own place of its
+/// device, says so (form `place`). Targets the device and the placement, discriminator `part`.
 #[derive(Clone, Copy, Debug)]
 pub struct PartNotOnDevice;
 
@@ -357,23 +356,22 @@ impl Rule for PartNotOnDevice {
             let Some(device) = devices.get(pl.device) else {
                 continue;
             };
-            if !ew_derive::layout::realises_nothing(q, device, pl) {
+            let stands = ew_derive::layout::realisation(q, device, pl);
+            if stands.realised != ew_schema::Realised::Nothing {
                 continue;
             }
-            let Some((part, added)) = (pl.part.clone().map(|p| (p, pl.added)))
-                .or_else(|| primary_use(q, device).map(|u| (u.part, u.added)))
-            else {
-                continue;
-            };
             let name = device_name(q, pl.device);
-            let part_text = use_named(q, device, &part, added);
             let f = Finding::new(&PART_NOT_ON_DEVICE, placement_targets(pl), "part", name.clone())
-                .arg("device", name)
-                .arg("part", part_text);
+                .arg("device", name);
+            let f = match &stands.part {
+                Some(part) => f
+                    .arg("form", "part")
+                    .arg("part", use_named(q, device, part, stands.added)),
+                None => f.arg("form", "place"),
+            };
             // Realise the device's primary part use again (`layout.move {part, added}`) at the same pose, offered only
-            // where `layout.move` takes exactly that use: the device has one and no other placement of this function
-            // realises it, and without an added-part number it is the first of its copy not placed yet.
-            let f = match primary_unplaced(q, device, pl) {
+            // where the device waits ([`primary_unplaced`]).
+            let f = match primary_unplaced(q, device) {
                 Some(primary) => f.with_fix(QuickFix {
                     label: text!("fix-realise-primary-part"),
                     command: "layout.move".to_owned(),
@@ -399,24 +397,15 @@ impl Rule for PartNotOnDevice {
     }
 }
 
-/// The primary part use of `device` (`primary_use`) where `layout.move {part, added}` of the placement `pl` takes it: no
-/// other placement of `pl`'s function realises it, and an own use (no added-part number) is the first use of its copy
-/// that no other placement of that function realises. `None` otherwise, or for a device without a primary part.
-fn primary_unplaced(q: &Q, device: &Device, pl: &Placement) -> Option<ew_schema::PartUse> {
-    let primary = primary_use(q, device)?;
-    let placements = q.table::<Placement>();
-    let taken: BTreeSet<_> = (q.idx().placements_of_device(device.id))
-        .filter(|p| *p != pl.id)
-        .filter_map(|p| placements.get(p))
-        .filter(|o| o.function == pl.function)
-        .filter_map(|o| ew_derive::layout::realised_use(q, device, o))
-        .map(|u| use_key(&u))
-        .collect();
-    let first_free = (device.parts.iter())
-        .filter(|u| u.part.copy == primary.part.copy)
-        .find(|u| !taken.contains(&use_key(u)))?;
-    let exact = primary.added.is_some() || use_key(first_free) == use_key(&primary);
-    (exact && !taken.contains(&use_key(&primary))).then_some(primary)
+/// The primary part use of `device` (`primary_use`) where the device waits: no placement of it is its place
+/// (`ew_derive::layout::device_placement`), so no placement realises that use and `layout.move {part, added}` takes
+/// exactly it (by its number, else as the first use of its copy without one). `None` otherwise, or for a device without a
+/// primary part.
+fn primary_unplaced(q: &Q, device: &Device) -> Option<ew_schema::PartUse> {
+    ew_derive::layout::device_placement(q, device)
+        .is_none()
+        .then(|| primary_use(q, device))
+        .flatten()
 }
 
 // ---------------------------------------------------------------------------------------------------------

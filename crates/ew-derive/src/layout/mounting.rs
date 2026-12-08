@@ -610,23 +610,13 @@ pub fn device_places(q: &Q, device: Id<Device>) -> Vec<DevicePlace> {
     ids.into_iter().filter_map(|p| place_of(q, p)).collect()
 }
 
-/// `label_place(device)`: where a device's label goes (doc 13 §5.3): the place of the placement of its primary part (the
-/// main switch, not its door handle, whose door cut-out carries the device's plate), else its first place; `None` for a
-/// device without a place.
+/// `label_place(device)`: where a device's label goes (doc 13 §5.3): the place of the device's place
+/// ([`super::device_placement`]: the main switch, not its door handle, whose door cut-out carries the device's plate), else
+/// its first place; `None` for a device without a place.
 pub fn label_place(q: &Q, device: Id<Device>) -> Option<DevicePlace> {
-    let dev = q.devices().get(device);
-    let primary = dev.and_then(|d| super::queries::primary_use(q, d));
-    let placements = q.table::<Placement>();
-    let mut ids: Vec<Id<Placement>> = q.idx().placements_of_device(device).collect();
-    ids.sort();
-    ids.iter()
-        .find(|p| {
-            let named = (placements.get(**p))
-                .filter(|r| r.part.is_some())
-                .and_then(|r| super::queries::realised_use(q, dev?, r));
-            primary.is_some() && named == primary
-        })
-        .and_then(|p| place_of(q, *p))
+    (q.devices().get(device))
+        .and_then(|d| super::device_placement(q, d))
+        .and_then(|p| place_of(q, p))
         .or_else(|| device_places(q, device).into_iter().next())
 }
 

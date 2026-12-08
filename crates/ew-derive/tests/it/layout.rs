@@ -11,9 +11,9 @@ use common::{Fx, id, uid};
 use ew_derive::Q;
 use ew_derive::layout::{
     CarrierGeometry, Exempt, MountAs, Mountability, Mountable, PlacementGeometry, RailOccupancy, Unplaced,
+    UnplacedUse,
 };
-use ew_ids::Id;
-use ew_schema::{Device, PartRef, PartUse};
+use ew_schema::{PartRef, PartUse};
 use ew_units::{Nm, Pt2, Rect};
 use serde_json::{Value, json};
 
@@ -238,12 +238,17 @@ fn the_mountable_predicate_case_by_case() {
 fn unplaced_lists_the_mountable_devices_without_a_placement_in_tag_order() {
     let m = fixture(false).build();
     let q = Q::new(&m);
-    let list: Vec<(Id<Device>, Option<PartUse>)> = q.get::<Unplaced>(id(SPACE)).as_ref().clone();
+    let list: Vec<UnplacedUse> = q.get::<Unplaced>(id(SPACE)).as_ref().clone();
     // D_ELSEWHERE is of location B; the placed devices, the exempt ones and the enclosure are out. A device is listed
-    // with its part use to place, a device without parts without one.
+    // with its part use to place, a device without parts without one; each waits itself.
+    let waits = |d: u128, part: Option<PartUse>| UnplacedUse {
+        device: id(d),
+        part,
+        device_waits: true,
+    };
     assert_eq!(
         list,
-        vec![(id(D_BARE), Some(part_use(P_BARE, None))), (id(D_NOPART), None)]
+        vec![waits(D_BARE, Some(part_use(P_BARE, None))), waits(D_NOPART, None)]
     );
     assert!(
         q.get::<Unplaced>(id(0x9999)).is_empty(),
@@ -278,8 +283,8 @@ fn listed_of_two(placements: &[Option<u128>]) -> Vec<Option<PartRef>> {
     let q = Q::new(&m);
     q.get::<Unplaced>(id(SPACE))
         .iter()
-        .filter(|(d, _)| *d == id(D_TWO))
-        .map(|(_, u)| u.as_ref().map(|u| u.part.clone()))
+        .filter(|w| w.device == id(D_TWO))
+        .map(|w| w.part.as_ref().map(|u| u.part.clone()))
         .collect()
 }
 
