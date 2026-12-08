@@ -227,42 +227,87 @@ pub struct PropRow {
     pub words: Vec<crate::Text>,
 }
 
-/// A row's label: what the row is called, a text of the program or a name that data holds, worded where the row is
-/// drawn, in the window's language, so a language switch needs no new row.
+/// A row's label: what the row is called, worded where the row is drawn, in the window's language, so a language switch
+/// needs no new row.
 ///
-/// Every row is made with one of the three; there is no label made from a `String` anywhere else. The sets a name
-/// of the program does not cover are **open**: the fields of the project's own (a person types their names), a part's
-/// technical values and a record's members the schema does not list; only they take [`RowLabel::stored`].
+/// **What the type guarantees.** Its insides are private, and there are three ways in, so no label is made from a
+/// `String` anywhere else: [`RowLabel::field`] (a field of the catalogue, made only where the catalogue's walker makes
+/// a row), a keyed text (`From<Text>`, [`RowLabel::numbered`]), and [`RowLabel::stored`] (a name that data holds). A
+/// text that carries no key (`Text::bare`) given to the keyed way is not worded: it becomes the stored form, which
+/// the check below sees. The type cannot tell the two apart by its own type, since `Text` is one type; it tells by
+/// [`Text::is_bare`](crate::Text::is_bare) when the label is made.
+///
+/// **What a test guarantees.** That a field of the catalogue has its label text in both languages (the walk over every
+/// kind in `strings.rs`), and that a stored name is on a row of an **open** set only (the walk in `props_explain.rs`):
+/// a field of the project's own, a part's technical value, a list item a person named, a member of free data that no
+/// text of the program names. A member the program writes itself is no open set, whether or not the schema lists it.
 #[derive(Clone, PartialEq, Debug)]
-pub enum RowLabel {
-    /// A field of the catalogue (a member of a record by its path): the shell words it from the text the field's kind
-    /// and path name (`field-<kind>-<path>`), and the check over every kind refuses a field without one in both
-    /// languages. The text cannot be made here, since a key is a literal of the crate that owns its files.
+pub struct RowLabel(Form);
+
+/// The three forms of a [`RowLabel`].
+#[derive(Clone, PartialEq, Debug)]
+enum Form {
+    /// A field of the catalogue, by its kind and path.
     Field,
-    /// The words of a row the program makes (a derived row, a layout row, a row of the shell's own): a keyed text.
+    /// A keyed text.
     Words(crate::Text),
-    /// A name that a person or a part's data gave (open sets); never for a field the program names. Made by
-    /// [`RowLabel::stored`] only.
+    /// A name that data holds, as a bare text.
     Stored(crate::Text),
 }
 
 impl RowLabel {
-    /// The label of a name that data holds (a field of the project's own, a technical value of a part's own key): shown
-    /// as it was written, in the reader's language where it was written in several. The one door a name enters a label
-    /// by; a field the program knows has a key and takes [`RowLabel::Words`] or [`RowLabel::Field`].
+    /// The label of a field of the catalogue (a member of a record by its path): the shell words it from the text the
+    /// field's kind and path name (`field-<kind>-<path>`; a missing text shows as every missing text does). The text
+    /// cannot be made here, since a key is a literal of the crate that owns its files.
+    pub(crate) fn field() -> RowLabel {
+        RowLabel(Form::Field)
+    }
+
+    /// The label of a name that data holds (a field of the project's own, a technical value of a part's own key, a list
+    /// item a person named, a member no text of the program names): shown as it was written, in the reader's language
+    /// where it was written in several. The one door a name enters a label by.
     pub fn stored(name: impl Into<crate::TextArg>) -> RowLabel {
-        RowLabel::Stored(crate::Text::bare(name))
+        RowLabel(Form::Stored(crate::Text::bare(name)))
     }
 
     /// A word with the number of the item it names ("Wire 2", "Pin 3"): the label of one of several of a kind.
     pub fn numbered(word: crate::Text, number: usize) -> RowLabel {
-        RowLabel::Words(text!("row-numbered", word, number.to_string()))
+        RowLabel::from(text!("row-numbered", word, number.to_string()))
+    }
+
+    /// Whether it is the label of a field of the catalogue ([`RowLabel::field`]).
+    pub fn is_field(&self) -> bool {
+        matches!(self.0, Form::Field)
+    }
+
+    /// Whether it is a keyed text of the program.
+    pub fn is_words(&self) -> bool {
+        matches!(self.0, Form::Words(_))
+    }
+
+    /// Whether it is a name that data holds ([`RowLabel::stored`]).
+    pub fn is_stored(&self) -> bool {
+        matches!(self.0, Form::Stored(_))
+    }
+
+    /// The text of a keyed or stored label; `None` for the label of a field of the catalogue, which the shell words by
+    /// its kind and path.
+    pub fn text(&self) -> Option<&crate::Text> {
+        match &self.0 {
+            Form::Field => None,
+            Form::Words(t) | Form::Stored(t) => Some(t),
+        }
     }
 }
 
+/// A keyed text is the label of a row the program names; a text without a key is a stored name.
 impl From<crate::Text> for RowLabel {
     fn from(words: crate::Text) -> RowLabel {
-        RowLabel::Words(words)
+        if words.is_bare() {
+            RowLabel(Form::Stored(words))
+        } else {
+            RowLabel(Form::Words(words))
+        }
     }
 }
 
@@ -406,14 +451,14 @@ pub enum Provenance {
     },
     /// From a library copy.
     Library {
-        /// `<library>/<item> v<version>`.
-        item: String,
+        /// The copy as the Libraries navigator names it, with its version (`EW-GEN-TRM-1 v1.0`): never an identifier.
+        item: crate::Text,
     },
     /// On a generated page.
     Generated {
-        /// The generated page's derived title ("Wire List 1"), else its report block's title; the member keeps
-        /// its name.
-        block: String,
+        /// The generated page's derived title ("Wire List 1"), else its report block's title, else the words for a
+        /// block without one; the member keeps its name.
+        block: crate::Text,
     },
     /// Different on the targets.
     Varies {

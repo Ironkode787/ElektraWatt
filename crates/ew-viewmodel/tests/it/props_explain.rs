@@ -10,7 +10,7 @@ use crate::common::{Tmp, done};
 use ew_viewmodel::ew_api::output::{Provenance, field_catalogue, json_words};
 use ew_viewmodel::ew_api::{Text, TextArg};
 use ew_viewmodel::properties::{
-    FieldType, LabelPath as _, PropRow, RowLabel, RowValue, SheetSection, is_derived, row_label,
+    FieldType, LabelPath as _, PropRow, RowValue, SheetSection, is_derived, row_label,
 };
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
@@ -26,21 +26,60 @@ struct Rows {
     keys: BTreeSet<String>,
 }
 
-/// The raw stored keys among the arguments of `text` and of the texts inside it: a word like `page-based` that no language
-/// words (a scheme's name, a profile's key) where a text of the program belongs.
+/// Whether `s` is a stored key or an identifier by what it is, not by its spelling: an identifier (a UUID), or a word
+/// the program has a text for as a value of a closed set (`choice-<word>`: a circuit class, a scheme), which a person
+/// reads in that text, never as it is stored; or a lower-case word joined by `-` or `_`, which no language writes.
+fn stored_key(s: &str) -> bool {
+    // An identifier, alone or inside a text ("<library>/<item> v1").
+    let uuid = s.char_indices().any(|(at, _)| {
+        s.get(at..at + 36).is_some_and(|w| {
+            w.chars().enumerate().all(|(i, c)| match i {
+                8 | 13 | 18 | 23 => c == '-',
+                _ => c.is_ascii_hexdigit(),
+            })
+        })
+    });
+    let word = !s.is_empty()
+        && s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    let has_text = word && strings::lookup(&format!("choice-{}", s.replace('_', "-"))).is_some();
+    uuid || has_text || (word && s.contains(['-', '_']))
+}
+
+/// The stored keys and identifiers among the arguments of `text` and of the texts inside it, which a text of the program
+/// must have worded ([`stored_key`]).
 fn stored_keys(text: &Text, out: &mut Vec<String>) {
-    let raw = |s: &str| {
-        s.contains(['-', '_'])
-            && s.chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-            && s.starts_with(|c: char| c.is_ascii_lowercase())
-    };
     for arg in text.args() {
         match arg {
-            TextArg::Plain(s) if raw(s) => out.push(s.clone()),
+            TextArg::Plain(s) if stored_key(s) => out.push(s.clone()),
             TextArg::Text(inner) => stored_keys(inner, out),
             _ => {}
         }
+    }
+}
+
+/// Whether `text`, or a text inside it, is the chip of a profile's class rule ("size profile, class control"): its class
+/// is still the stored key, which the reviewer's pass words; the walk leaves these two chips out until then, and
+/// [`stored_key`] is proved on the key itself below.
+fn is_a_profile_class_chip(text: &Text) -> bool {
+    ["prop-via-size-profile", "prop-via-colour-profile"].contains(&text.key())
+        || text
+            .args()
+            .iter()
+            .any(|a| matches!(a, TextArg::Text(inner) if is_a_profile_class_chip(inner)))
+}
+
+/// The text a provenance chip says its source by, if it has one.
+fn said(p: &Provenance) -> Option<&Text> {
+    match p {
+        Provenance::Inherited { from: t }
+        | Provenance::Derived { via: t }
+        | Provenance::Overridden { note: t }
+        | Provenance::Frozen { note: t }
+        | Provenance::Library { item: t }
+        | Provenance::Generated { block: t } => Some(t),
+        _ => None,
     }
 }
 
@@ -62,9 +101,10 @@ fn generic(path: &str) -> String {
     g
 }
 
-/// Whether a row may be named by a name that data holds ([`RowLabel::Stored`]): a field of the project's own, a
-/// technical value, a member the schema does not list, or a list item named by what it holds. Every other row is a
-/// field or a row the program names, whose label is a keyed text: its words are the program's, never its stored name.
+/// Whether a row may be named by a name that data holds ([`RowLabel::stored`]), by what it is: a field of the project's
+/// own, a technical value, a list item named by what it holds, or a member of free data that no text of the program
+/// names. A member the schema does not list is no open set for that: where the program has a text for it, the row takes
+/// the words. Every other row is a field or a row the program names, whose label is a keyed text.
 fn open_set(section: &SheetSection, row: &PropRow) -> bool {
     if row.path.ends_with(']') || row.path.starts_with("own.") {
         return true;
@@ -72,17 +112,20 @@ fn open_set(section: &SheetSection, row: &PropRow) -> bool {
     if is_derived(row) {
         return row.path.starts_with("derived.tech.");
     }
-    !field_catalogue(&section.kind).is_some_and(|c| c.iter().any(|s| s.path == generic(&row.path)))
+    let listed =
+        field_catalogue(&section.kind).is_some_and(|c| c.iter().any(|s| s.path == generic(&row.path)));
+    !listed && strings::field_words(&section.kind, &generic(&row.path)).is_none()
 }
 
 /// Whether the label of `row` is a text of the program, in both languages, or a name of an open set made by the one
 /// door for it: a field of the catalogue by the text its kind and path name, a derived or layout row by its own keyed
 /// text, a name that data holds only in a row of an open set.
 fn worded(section: &SheetSection, row: &PropRow) -> bool {
-    match &row.label {
-        RowLabel::Field => strings::field_label_texts(&section.kind, &row.path_for_label()).len() == 2,
-        RowLabel::Words(words) => !words.is_bare() && strings::shipped_renders(words).len() == 2,
-        RowLabel::Stored(name) => name.is_bare() && open_set(section, row),
+    let label = &row.label;
+    match label.text() {
+        None => strings::field_label_texts(&section.kind, &row.path_for_label()).len() == 2,
+        Some(words) if label.is_words() => !words.is_bare() && strings::shipped_renders(words).len() == 2,
+        Some(name) => name.is_bare() && open_set(section, row),
     }
 }
 
@@ -112,15 +155,8 @@ fn rows_on_show(s: &ShellModel, out: &mut Rows) {
             {
                 out.raw.insert(format!("{} {generic} = {text}", section.kind));
             }
-            let said = match &row.provenance {
-                Provenance::Inherited { from: t }
-                | Provenance::Derived { via: t }
-                | Provenance::Overridden { note: t }
-                | Provenance::Frozen { note: t } => Some(t),
-                _ => None,
-            };
             let mut keys = Vec::new();
-            if let Some(t) = said {
+            if let Some(t) = said(&row.provenance).filter(|t| !is_a_profile_class_chip(t)) {
                 stored_keys(t, &mut keys);
             }
             for key in keys {
@@ -214,6 +250,32 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
     );
 }
 
+/// A stored key or an identifier is one by what it is: a UUID, a word the program has a closed-set text for (a circuit
+/// class, a scheme), a lower-case word joined by `-` or `_`; a tag, a folio, a number and a word of the program are not.
+#[test]
+fn a_stored_key_or_an_identifier_is_seen_by_what_it_is() {
+    for key in [
+        "page-based",
+        "control",
+        "rated_current",
+        "019b76da-a801-7000-8000-000000000001",
+        "019b76da-a801-7000-8000-000000000001/019b76da-a801-7000-8000-000000000002 v1",
+    ] {
+        assert!(stored_key(key), "{key}");
+    }
+    for word in [
+        "Page-based",
+        "-101F1",
+        "102",
+        "6 bar",
+        "Compressed air",
+        "V1.0",
+        "",
+    ] {
+        assert!(!stored_key(word), "{word}");
+    }
+}
+
 /// A sheet is made once and worded where it is drawn: its labels, a catalogue field's, a derived row's and a layout
 /// row's, read in the other language after a switch, with no row made again.
 #[test]
@@ -255,9 +317,9 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
         "placement/derived.footprint",
     ];
     let rows = keys.map(row);
-    assert!(matches!(rows[0].1.label, RowLabel::Field), "a catalogue row");
-    assert!(matches!(rows[1].1.label, RowLabel::Words(_)), "a derived row");
-    assert!(matches!(rows[2].1.label, RowLabel::Words(_)), "a layout row");
+    assert!(rows[0].1.label.is_field(), "a catalogue row");
+    assert!(rows[1].1.label.is_words(), "a derived row");
+    assert!(rows[2].1.label.is_words(), "a layout row");
     let english = rows.map(|(sec, r)| row_label(sec, r));
     assert_eq!(english, ["Function text", "Tag", "Footprint"]);
     assert!(strings::set_locale("nl"));
@@ -291,10 +353,7 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         RowValue::One { json, .. } => json["name"].clone(),
         other => panic!("a party's value: {other:?}"),
     };
-    assert!(
-        matches!(&party.label, RowLabel::Stored(_)),
-        "a named party is headed by its name"
-    );
+    assert!(party.label.is_stored(), "a named party is headed by its name");
     let english = row_label(section, party);
     let named = match &name {
         serde_json::Value::String(only) => *only == english,
@@ -303,11 +362,42 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     };
     assert!(named, "{english} is a name of {name}");
     // The same item without a name: the singular and its number, in each language.
-    let mut unnamed = party.clone();
-    unnamed.label = RowLabel::Field;
-    assert_eq!(row_label(section, &unnamed), "Party 1");
+    assert_eq!(strings::field_name("project", "parties[0]"), "Party 1");
     assert!(strings::set_locale("nl"));
-    let dutch = row_label(section, &unnamed);
+    let dutch = strings::field_name("project", "parties[0]");
     assert!(strings::set_locale("en"));
     assert_eq!(dutch, "Partij 1");
+}
+
+/// A member of the project's settings that the program writes itself (the drawing settings, the frame defaults) is a field
+/// with its words, in both languages, not the name it is stored by.
+#[test]
+fn the_settings_the_program_writes_read_in_words_in_both_languages() {
+    let tmp = Tmp::new("props-settings-words");
+    let mut s = tmp.open_sample(false);
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "props.show_advanced", json!({"on": true}));
+    done(&mut s, "props.project", json!({}));
+    let sheet = s.properties().sheet().expect("the project's sheet").clone();
+    let section = sheet
+        .sections
+        .iter()
+        .find(|sec| sec.kind == "project")
+        .expect("a project section");
+    let rows: Vec<&PropRow> = ["settings.drawing", "settings.frames"]
+        .iter()
+        .map(|path| {
+            section
+                .rows
+                .iter()
+                .find(|r| r.path == *path)
+                .unwrap_or_else(|| panic!("the sample's {path}"))
+        })
+        .collect();
+    for (language, words) in [("en", ["Drawing", "Frames"]), ("nl", ["Tekening", "Kaders"])] {
+        assert!(strings::set_locale(language));
+        let got: Vec<String> = rows.iter().map(|r| row_label(section, r)).collect();
+        assert_eq!(got, words, "{language}");
+    }
+    assert!(strings::set_locale("en"));
 }

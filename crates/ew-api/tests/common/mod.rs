@@ -711,8 +711,8 @@ pub fn chip(p: &ew_api::output::Provenance) -> (&'static str, String) {
         P::Derived { via } => ("derived", via.to_string()),
         P::Overridden { note } => ("overridden", note.to_string()),
         P::Frozen { note } => ("frozen", note.to_string()),
-        P::Library { item } => ("library", item.clone()),
-        P::Generated { block } => ("generated", block.clone()),
+        P::Library { item } => ("library", item.to_string()),
+        P::Generated { block } => ("generated", block.to_string()),
         P::Varies { count } => ("varies", count.to_string()),
     }
 }

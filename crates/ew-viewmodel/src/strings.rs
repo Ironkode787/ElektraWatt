@@ -554,7 +554,7 @@ pub fn field_label(kind: &str, path: &str) -> String {
 }
 
 /// The text the field `path` of `kind` is named by ([`field_label`]'s first two tries), `None` for a field that has
-/// none: the label of a row of the catalogue ([`ew_api::output::RowLabel::Field`]), which never makes one from the path.
+/// none.
 pub fn field_words(kind: &str, path: &str) -> Option<String> {
     let (generic, item) = label_path(path);
     // A list item carries its position (`Connection point 2`), so the items of a list differ.
@@ -562,6 +562,17 @@ pub fn field_words(kind: &str, path: &str) -> Option<String> {
     label_key(kind, &generic, !item.is_empty())
         .and_then(|k| lookup(&k))
         .map(|label| format!("{label}{item}"))
+}
+
+/// The label of a field of the catalogue ([`ew_api::output::RowLabel`]'s field form): the text its kind and path name. A
+/// field without one (the check over every kind refuses it, so it is a bug) shows as every key without a text does, `?`
+/// ([`text`]), never a name made of its path.
+pub fn field_name(kind: &str, path: &str) -> String {
+    field_words(kind, path).unwrap_or_else(|| {
+        let (generic, item) = label_path(path);
+        let own = label_keys(kind, &generic, item.is_some()).swap_remove(0);
+        text(Key::run_time(&own)).to_owned()
+    })
 }
 
 /// The generic form of a field path (list indices as `[]`) and the index of the list item it ends on, if it does.
@@ -1357,6 +1368,9 @@ mod tests {
         assert_eq!(field_label("connection", "overrides.colour"), "Colour override");
         assert_eq!(field_label("function", "cps[1]"), "Connection point 2");
         assert_eq!(field_label("function", "cps"), "Connection points");
+        // A field of the catalogue without a text shows as a key without a text does, never a name made of its path.
+        assert_eq!(field_name("device", "no_such_member"), "?");
+        assert_eq!(field_name("device", "function_text"), "Function text");
         // The humanised English labels written by hand.
         let members = [
             "pe",

@@ -469,14 +469,11 @@ impl LabelPath for PropRow {
 
 /// The label of a row in the UI language (`Function text`, `Cross-section`): the words its [`RowLabel`] holds, rendered
 /// now, so a language switch needs no new row; a field of the catalogue by the text its kind and path name
-/// ([`strings::field_words`]).
+/// ([`strings::field_name`]).
 pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
-    match &row.label {
-        RowLabel::Words(words) | RowLabel::Stored(words) => strings::render(words),
-        // A field the check over every kind leaves without a text shows the name it is stored by, not a name made of it.
-        RowLabel::Field => {
-            strings::field_words(&section.kind, &row.path_for_label()).unwrap_or_else(|| row.path_for_label())
-        }
+    match row.label.text() {
+        Some(words) => strings::render(words),
+        None => strings::field_name(&section.kind, &row.path_for_label()),
     }
 }
 
@@ -654,7 +651,10 @@ pub fn read_only_reason(sheet: &PropertySheet, section: &SheetSection, row: &Pro
         return Some(r.clone());
     }
     if let Provenance::Generated { block } = &row.provenance {
-        return Some(strings::format(key!("props-ro-generated"), &[block]));
+        return Some(strings::format(
+            key!("props-ro-generated"),
+            &[&strings::render(block)],
+        ));
     }
     if is_derived(row) || is_header(section, row) {
         return None;
@@ -1916,8 +1916,10 @@ pub fn chip_text(p: &Provenance) -> String {
             strings::format(key!("chip-overridden"), &[&strings::render(note)])
         }
         Provenance::Frozen { note } => strings::format(key!("chip-frozen"), &[&strings::render(note)]),
-        Provenance::Library { item } => strings::format(key!("chip-library"), &[item]),
-        Provenance::Generated { block } => strings::format(key!("chip-generated"), &[block]),
+        Provenance::Library { item } => strings::format(key!("chip-library"), &[&strings::render(item)]),
+        Provenance::Generated { block } => {
+            strings::format(key!("chip-generated"), &[&strings::render(block)])
+        }
         Provenance::Varies { count } => strings::format(key!("chip-varies"), &[&count.to_string()]),
     }
 }
@@ -2136,12 +2138,14 @@ mod tests {
         );
         assert_eq!(
             chip_word(&Provenance::Library {
-                item: "l/i v1".into()
+                item: ew_api::Text::bare("EW-GEN-TRM-1 v1")
             }),
             "library"
         );
         assert_eq!(
-            chip_word(&Provenance::Generated { block: "b".into() }),
+            chip_word(&Provenance::Generated {
+                block: ew_api::Text::bare("b")
+            }),
             "generated"
         );
         assert_eq!(chip_word(&Provenance::Varies { count: 2 }), "varies");

@@ -31,6 +31,15 @@ use crate::output::fields::{
     another_kind_of_thing, field_catalogue, format_with, made_by_a_member, route_of, segment,
 };
 
+/// A generated page's block by its title, in words; a block without one says so.
+pub(super) fn block_words(title: &str) -> crate::Text {
+    if title.trim().is_empty() {
+        text!("block-untitled")
+    } else {
+        crate::Text::bare(title)
+    }
+}
+
 /// The members of a list's item that hold the name a person gave it, in the order they are tried.
 const NAME_MEMBERS: [&str; 4] = ["name", "label", "title", "heading"];
 
@@ -207,7 +216,7 @@ impl SectionCx<'_, '_> {
         }
         let provenance = match (&value, self.generated) {
             (_, Some(block)) => Provenance::Generated {
-                block: block.to_owned(),
+                block: block_words(block),
             },
             (RowValue::Varies { count, .. }, _) => Provenance::Varies { count: *count },
             (RowValue::One { json, .. }, _) if matches!(spec.ty.inner(), FieldType::Link { kind } if kind == "part") => {
@@ -244,7 +253,7 @@ impl SectionCx<'_, '_> {
                 identifier: spec.identifier,
                 source: None,
                 named_reference: false,
-                label: RowLabel::Field,
+                label: RowLabel::field(),
                 link: None,
                 note: None,
                 words: Vec::new(),
@@ -442,7 +451,9 @@ impl SectionCx<'_, '_> {
             };
             let first = out.len();
             self.emit(&spec, &path, depth, out);
-            // A member the schema does not list is a name of the record's data: its label is the name it was stored by.
+            // A member that neither the schema nor the catalogue lists is free data (a newer format's, a plugin's) that no
+            // text of the program names: its label is the name it was stored by. The members the program writes itself
+            // are in the catalogue and take their words.
             if fixed.is_none() {
                 for b in &mut out[first..] {
                     b.row.label = RowLabel::stored(name.clone());
@@ -796,17 +807,13 @@ pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<cr
     })
 }
 
-/// The library provenance of a part reference: the embedded copy's library, item and version.
+/// The library provenance of a part reference: the embedded copy by its part number, as the Libraries navigator names it,
+/// and its version.
 fn library_provenance(q: &Q, json: &Value) -> Option<Provenance> {
     let copy = Uuid::parse_str(json.get("copy")?.as_str()?).ok()?;
     let p = q.parts().get(Id::from_uuid(copy))?;
     Some(Provenance::Library {
-        item: format!(
-            "{}/{} v{}",
-            p.library_id.as_uuid().hyphenated(),
-            p.item_id.as_uuid().hyphenated(),
-            p.version
-        ),
+        item: crate::Text::bare(format!("{} v{}", p.item.part_number, p.version)),
     })
 }
 
@@ -1039,7 +1046,7 @@ impl Session {
                     text: "report".to_owned(),
                 },
                 provenance: Provenance::Generated {
-                    block: block.to_owned(),
+                    block: block_words(block),
                 },
                 actions: Vec::new(),
             }));

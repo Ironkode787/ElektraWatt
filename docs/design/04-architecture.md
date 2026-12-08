@@ -422,12 +422,17 @@ One path, from the place a thing is found to the words on a screen or a page.
    surface shows it. A count and an optional clause are selectors over a numeric argument, not a second key. A
    field's label is a key of its own (`field-word-<member>` or `field-<kind>-<path>`): the word of a choice or a
    column names a value or a column, never a field. A Properties row carries its label as a `RowLabel`, worded where
-   the row is drawn, so a language switch needs no new row: a field of the catalogue is `Field`, worded from the key
-   its kind and path name (the one test over every kind refuses a field without one in both languages); a row the
-   program makes (a derived row, a layout row, a row of the shell's own) is `Words`, a keyed text its maker gives, so
-   the compiler names every maker without one; a name that data holds is `Stored`, made by `RowLabel::stored` alone.
-   The open sets that take it are the fields of the project's own, a part's technical values of a key the program has
-   no word for, a member the schema does not list, and the item of a list that a person named. The heading over one
+   the row is drawn, so a language switch needs no new row. Its insides are private and it has three ways in: a field
+   of the catalogue (made only where the catalogue's walker makes a row; the shell words it from the key its kind and
+   path name, and a field without one shows as every missing key does, `?`), a keyed text (a derived row, a layout row,
+   a row of the shell's own: the compiler names every maker without one; a text without a key given here becomes the
+   stored form), and a stored name (`RowLabel::stored`: a name that data holds). The type cannot say which sets may
+   take a stored name; the tests do: the one over every kind refuses a catalogue field without its label key in both
+   languages, and the walk over the sample refuses a stored name on any row but an open set's: a field of the project's
+   own, a part's technical value of a key the program has no word for, the item of a list that a person named, a member
+   of free data that no text of the program names. A member the program writes itself is in the catalogue, listed
+   or not by the schema (the settings' `drawing` and `frames`), and takes its words. A provenance chip names a library
+   copy by its part number and a generated page by its block's title, never by an identifier or a stored key. The heading over one
    item of a list is that name, else the list's singular with its number (`field-word-<list>-item`: "Party 5"),
    never its plural. A row's explanation is its own key (`field-help-<kind>-<path>`), shown as the label's tooltip.
 7. **What the text files never hold:** what a person typed in several languages (`MlText`, project content), and

@@ -683,12 +683,15 @@ fn provenance_words(p: &Provenance) -> String {
         Provenance::Derived { via } => format!("derived \"{}\"", user(&via.to_string())),
         Provenance::Overridden { note } => format!("overridden \"{}\"", user(&note.to_string())),
         Provenance::Frozen { note } => format!("frozen \"{}\"", user(&note.to_string())),
-        // `<library>/<item> v<version>`: the version only, the IDs are UUIDs.
-        Provenance::Library { item } => format!(
-            "library \"{}\"",
-            user(item.rsplit_once(' ').map_or(item.as_str(), |(_, v)| v))
-        ),
-        Provenance::Generated { block } => format!("generated \"{}\"", user(block)),
+        // `<part number> v<version>`: the version only, as the transcript has always had it.
+        Provenance::Library { item } => {
+            let item = item.to_string();
+            format!(
+                "library \"{}\"",
+                user(item.rsplit_once(' ').map_or(item.as_str(), |(_, v)| v))
+            )
+        }
+        Provenance::Generated { block } => format!("generated \"{}\"", user(&block.to_string())),
         Provenance::Varies { .. } => String::new(),
     }
 }
