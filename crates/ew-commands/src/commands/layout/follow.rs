@@ -63,12 +63,15 @@ pub(crate) fn follow_part_change(
     Ok(followed)
 }
 
-/// The placements of `device` that name an added part (`Placement.added`) follow the part use of that number: where
-/// the use now holds another part (a block replaced, its number kept), the placement names that part, in the same
-/// transaction. One whose number no use carries any more (the block removed) stays, and EW-LAY-003 reports it.
-/// Whether one followed.
+/// The placements of `device` that name an added part (`Placement.added`) follow the part use of that number where
+/// this step replaced its part (a block replaced, its number kept): the use held the placement's part before the step
+/// and holds another now, so the placement names that part, in the same transaction. A placement that did not realise
+/// its use before the step (data that came another way) follows nothing and stays for EW-LAY-003; one whose block left
+/// went with it (the normaliser `part_functions`). Whether one followed.
 fn follow_added_parts(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
     let dev = tx.require::<Device>(device)?;
+    let base_model = tx.base_model().clone();
+    let was = Q::new(&base_model).devices().get(device).cloned();
     let mut followed = false;
     for p in tx.placements_of_device(device) {
         let Some(row) = tx.get::<Placement>(p) else {
@@ -80,7 +83,8 @@ fn follow_added_parts(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool
         let Some(u) = dev.parts.iter().find(|u| u.added == Some(n)) else {
             continue;
         };
-        if u.part.copy != old.copy {
+        let realised = (was.as_ref()).is_some_and(|w| w.parts.iter().any(|b| b.added == Some(n) && b.part.copy == old.copy));
+        if u.part.copy != old.copy && realised {
             let part = u.part.clone();
             tx.update::<Placement>(p, |pl| pl.part = Some(part))?;
             followed = true;
@@ -95,7 +99,9 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// After the part uses of the devices `changed` changed in the transaction (each with its part copies before, in
 /// order), whichever command changed them (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): where one copy left and one
 /// joined, its placements follow the new copy ([`follow_part_change`]), and a placement of an added part follows the
-/// part its number now holds ([`follow_added_parts`]); a removal with nothing in its place keeps EW-LAY-003. On a rail, a placement whose part its rail no longer takes (a cut-out part for a rail device) is
+/// part its number now holds ([`follow_added_parts`]); a removed added part takes its placements along (the normaliser
+/// `part_functions`), another removal with nothing in its place keeps EW-LAY-003. On a rail, a placement whose part its
+/// rail no longer takes (a cut-out part for a rail device) is
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
 /// rail's end the positions are written all the same (EW-LAY-010 says so), and a notice says by how much it grew and

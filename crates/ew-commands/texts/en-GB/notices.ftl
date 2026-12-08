@@ -81,6 +81,7 @@ notice-pin-name-gone = the name { $p2 } of pin { $p1 } of { $p0 } went with the 
 notice-part-drawing-kept-symbol = { $p0 } is still drawn as before: no symbol of the project draws its new part on { $p1 }
 notice-part-rail-short = { $p0 } is { $p1 } mm wider, and { $p2 } has { $p3 } mm free after it: the last items on it stand past its end
 notice-part-rail-locked = { $p0 } is { $p1 } mm wider, and { $p2 } after it on { $p3 } is locked: what is pushed against { $p2 } overlaps it
+notice-added-part-unplaced = { $p1 } is taken off { $p0 }, and its placement out of the cabinet layout with it
 notice-page-moved = { $p0 }
 notice-section-made = section { $p0 } { $p1 } (folios { $p2 } to { $p3 }) is made for it
 notice-section-made-untitled = section { $p0 } (folios { $p1 } to { $p2 }) is made for it

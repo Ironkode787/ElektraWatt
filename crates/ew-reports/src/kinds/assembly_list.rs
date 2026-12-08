@@ -815,6 +815,14 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
                 "position",
                 words_cell(&text!("cell-not-placed")),
             );
+            // One of two blocks of one copy: the note names it with its added-part number, so the rows read apart.
+            let dev = q.devices().get(*device);
+            if let (Some(d), Some(u)) = (dev, used.as_ref())
+                && ew_derive::layout::shared_added(d, &u.part, u.added).is_some()
+            {
+                let name = ew_derive::layout::use_name(q, d, &u.part, u.added);
+                put(&columns, &mut cells, "note", words_cell(&name));
+            }
             let key = RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX));
             set.rows.push(sourced(id(key.clone()), cells, device.cast()));
             brings_rows(

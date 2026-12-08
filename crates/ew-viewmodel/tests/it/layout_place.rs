@@ -1564,6 +1564,76 @@ fn each_part_of_a_device_is_placed_from_its_own_row() {
     shell.shutdown();
 }
 
+/// Two identical blocks read apart in Unplaced devices by their numbers, and the second row places the second block
+/// before the first: -102F1 placed, then given EW-GEN-MCB-4 twice; a drag of the second block's row places that block
+/// (`layout.place {added}`), and the placement made is the selection, not the device's own; Enter on the first row then
+/// places the first.
+#[test]
+fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
+    let tmp = Tmp::new("layout-second-block");
+    let mut shell = writable(&tmp);
+    let f55 = unplaced(&shell, "-102F1");
+    done(&mut shell, "navigator.show", json!({"kind": "unplaced"}));
+    done(&mut shell, "layout.options", json!({"mode": "push"}));
+    let row = |shell: &ShellModel, label: &str| {
+        shell
+            .shown_rows(NavKind::Unplaced)
+            .into_iter()
+            .find(|r| r.label == label)
+            .unwrap_or_else(|| panic!("no row {label}"))
+    };
+    let own_row = row(&shell, "-102F1");
+    done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": own_row.key}));
+    done(&mut shell, "canvas.activate", json!({}));
+    let own = placement(&shell, "-102F1");
+    let mcb4 = held_copy("EW-GEN-MCB-4");
+    for _ in 0..2 {
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "part.assign", "params": {
+                "devices": [f55.to_string()], "part": mcb4.to_string(), "mode": "append",
+            }}),
+        );
+    }
+    let numbers: Vec<u16> = (panel(&shell).unplaced.iter())
+        .filter(|u| u.device == f55 && u.part == Some(mcb4))
+        .filter_map(|u| u.added)
+        .collect();
+    let [n1, n2] = numbers[..] else {
+        panic!("two blocks wait: {numbers:?}")
+    };
+    let label = |n: u16| format!("-102F1 \u{b7} EW-GEN-MCB-4 \u{b7} added part {n}");
+    let second = row(&shell, &label(n2));
+    let Some(ew_viewmodel::shell::DragSource::Device(dragged)) = second.drag.clone() else {
+        panic!("the row drags: {:?}", second.drag)
+    };
+    done(&mut shell, "tool.place_layout", json!({"device": dragged}));
+    done(&mut shell, "canvas.activate", json!({}));
+    let placed = |shell: &ShellModel| {
+        let c = (shell.recorded_commands().iter().rev())
+            .find(|c| c.cmd == "layout.place")
+            .expect("a placement");
+        (c.params["part"].clone(), c.params["added"].clone())
+    };
+    assert_eq!(placed(&shell), (json!(mcb4.to_string()), json!(n2)), "the drag places block 2");
+    let selected = state(&shell)["canvas"]["selection"].clone();
+    assert_ne!(selected, json!([own.to_string()]), "the device's own placement is not the one made");
+    let made: Vec<Uuid> = panel(&shell)
+        .placements
+        .iter()
+        .filter(|p| p.device == f55 && p.id != own)
+        .map(|p| p.id)
+        .collect();
+    assert_eq!(selected, json!(made.iter().map(Uuid::to_string).collect::<Vec<_>>()), "the block placed is selected");
+    // Enter on the first block's row places it.
+    let first = row(&shell, &label(n1));
+    done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": first.key}));
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_eq!(placed(&shell), (json!(mcb4.to_string()), json!(n1)), "Enter places block 1");
+    shell.shutdown();
+}
+
 /// Give it a size… on an Unplaced row of a device's second part opens that part, the one the row's "unknown size"
 /// speaks of: -102F1 given a door coupling handle, the handle's row's menu opens the handle (it opened the breaker's
 /// part, the device's first).

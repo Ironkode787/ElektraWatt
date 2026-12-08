@@ -1054,6 +1054,9 @@ pub fn command_choice_text(path: &str, option: &str) -> String {
             .map_or_else(|| option.to_owned(), |t| strings::render(&t)),
         "measured_from" => ew_api::output::corner_choice_words(option)
             .map_or_else(|| option.to_owned(), |t| strings::render(&t)),
+        // One of two blocks of one copy by its added-part number ("EW-GEN-MCB-4 · toegevoegd artikel 2").
+        "realised_part" => ew_api::output::realised_part_choice_words(option)
+            .map_or_else(|| option.to_owned(), |t| strings::render(&t)),
         // A hole's kind by its word ("Fixing", "Bevestiging"), as Add hole here… offers it.
         "kind" if ew_api::HoleKind::of_word(option).is_some() => {
             strings::field_choice_text("surface_feature", path, option)

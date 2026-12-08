@@ -191,6 +191,7 @@ fn place(device: Id<Device>, on: PlaceOnParam, pose: Pose3) -> PlaceDevice {
     PlaceDevice {
         device,
         part: None,
+        added: None,
         function: None,
         carrier: on,
         pose,
@@ -475,6 +476,7 @@ fn placements_are_one_step_each() {
         pose: at(200),
         mode: None,
         part: None,
+        added: None,
     })
     .unwrap();
     assert_eq!(get(&e, k1).unwrap().pose, at(200));
@@ -565,6 +567,7 @@ fn lm5_placement_refusals() {
         pose: at(10),
         mode: None,
         part: None,
+        added: None,
     }));
     assert_eq!(onto, "-?K1 (TS 35×7.5) does not fit a TS 32 rail");
     // the explicit part of another use of K2 is recorded with that use's reference
@@ -609,6 +612,7 @@ fn a_part_that_does_not_mount_is_refused_on_a_surface() {
             pose: on_plate,
             mode: None,
             part: Some(copy_id(item)),
+            added: None,
         }));
         assert_eq!(
             moved,
@@ -625,6 +629,7 @@ fn a_part_that_does_not_mount_is_refused_on_a_surface() {
         pose: at(100),
         mode: None,
         part: None,
+        added: None,
     })
     .unwrap();
     assert_eq!(e.history().cursor(), start + 3, "the refusals took no step");
@@ -1104,6 +1109,7 @@ fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
         device: DEV_K1,
         function: None,
         part: None,
+        added: None,
         carrier: PlaceOnParam::Carrier(rail),
         pose: Pose3::IDENTITY,
         mode: None,
@@ -1316,6 +1322,7 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
             device: dev,
             function: None,
             part: None,
+            added: None,
             carrier: PlaceOnParam::Carrier(rail),
             pose: Pose3 {
                 t: [Nm(x * MM), Nm(0), Nm(0)],

@@ -470,7 +470,8 @@ snap_on_rail(rail, device, cursor, mode):
 | A device is deleted | its placements cascade; the transaction lists them in the preview; its holes go with them | an orphan placement |
 | A device's location changes (+CAB → +FLD) | the placement is kept; EW-LAY-004 with its quick fixes | a silent move |
 | A terminal is added to a placed strip | the strip grows and the items after it move (§3.4); EW-LAY-010 on overflow | the rail is extended |
-| A part use a placement names is removed, and none takes its place | EW-LAY-003; quick fix "realise the primary part" | a silent retarget |
+| An added part is taken off its device (Remove part, `fields.set` of `parts`, `part.assign` `replace_all`), and none takes its place | its placements go with it in the same step, and the toast says so ("EW-GEN-MCB-4 · added part 2 is taken off -102F1, and its placement out of the cabinet layout with it"); undo brings both back. A part added later under the freed number waits in Unplaced devices | a placement left standing for a part that is gone, which a part added later would take |
+| A part use a placement names is no longer the device's otherwise (an own part removed; a file edited by hand or made by an older version) | EW-LAY-003; the placement realises nothing: no pins, no part use of another copy under its number. The quick fix "realise the primary part" is offered where `layout.move` takes exactly the primary use: no other placement realises it | a silent retarget; a placement standing for a part never put there |
 | A part use is added to a placed device (-101Q1's door coupling handle) | the device is listed in Unplaced devices with the new part until it is placed (§2.7) | an automatic placement |
 
 ### 3.6 Carrier deletion
@@ -496,9 +497,15 @@ The command reference lists every `layout.*` command with its parameters; what t
 - `layout.hole_choice {placement | carrier, index, offset?, omit?}` moves a derived hole or leaves it out; neither
   given puts it back. Refused: an index the owner has no hole at.
 - `layout.place` and `layout.move` accept a surface of every kind, with the fit of §2.5. A placement records the part
-  use it realises as `part` and `added` (§2.3): `layout.place {part}` takes the first use of that copy that no
-  placement realises yet, so two identical auxiliary blocks are placed one after the other and a third placement is
-  refused as one placed already; `layout.move {part}` keeps the use the placement realises where it is of that copy.
+  use it realises as `part` and `added` (§2.3): `layout.place {part, added?}` and `layout.move {part?, added?}` take
+  the added part `added` names (refused in words where the device has none of that number and part); without
+  `added`, the device's own use of that copy where no other placement realises it, else (`layout.move`) the use the
+  placement realises where it is of that copy, else the first use of that copy that no placement realises yet, so two
+  identical auxiliary blocks are placed one after the other and a third placement is refused as one placed already.
+  A row of Unplaced devices, dragged or picked, places the block it names: the place tool carries its number.
+  Where a device uses one copy more than once, every text names an added part of it with its number ("-101F1 ·
+  EW-GEN-MCB-4 · added part 2", `use_name`): the Unplaced devices rows, EW-LAY-001 and EW-LAY-003, the assembly
+  list's note, and the Realised part row and its choices (one choice per use).
 - `layout.shift {things, by}` moves the things named (placements, holes by hand and carriers of one surface) by one
   amount in the surface's frame, all of them or none; `layout.centre {things, x?, y?}` gives every free thing named
   the centre `x`, `y` from its surface's datum, one measure for all ([12-3d](12-3d-routing-thermal.md) §12.6). The

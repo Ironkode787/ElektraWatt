@@ -111,9 +111,9 @@ pub fn mode_word(mode: SnapMode) -> &'static str {
 /// What a gesture places: an unplaced device, or a placement it moves.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {
-    /// An unplaced device (`layout.place`) and the part copy of the part use it places (`None`: its first unplaced
-    /// row's).
-    Device(Uuid, Option<Uuid>),
+    /// An unplaced device (`layout.place`) and the part use it places: its part copy (`None`: its first unplaced
+    /// row's) and its added-part number (one of two blocks of one copy).
+    Device(Uuid, Option<Uuid>, Option<u16>),
     /// A placement (`layout.move`).
     Placement(Uuid),
 }
@@ -181,8 +181,8 @@ pub struct Resolved {
 /// A thing that waits for the face of the panel page shown (`ShellModel::waiting_here`, doc 12-3d §12.7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Waiting {
-    /// A device and the part use of it that waits (`None`: its first).
-    Device(Uuid, Option<Uuid>),
+    /// A device and the part use of it that waits: its part copy (`None`: its first) and added-part number.
+    Device(Uuid, Option<Uuid>, Option<u16>),
     /// The gland of a cable.
     Gland(Uuid),
 }
@@ -329,8 +329,8 @@ impl LayoutGesture {
             Source::Device(..) => 0,
         };
         let label = match source {
-            Source::Device(d, part) => panel
-                .unplaced_part(d, part)
+            Source::Device(d, part, added) => panel
+                .unplaced_part(d, part, added)
                 .map(|u| u.label.clone())
                 .unwrap_or_default(),
             Source::Placement(p) => panel.placement(p).map(|p| p.tag.clone()).unwrap_or_default(),
@@ -701,8 +701,8 @@ impl LayoutGesture {
     /// The rail item of the source at the current turn, at `s0 = 0`.
     fn rail_item(&self, panel: &PanelTables) -> Option<RailItem> {
         let (e0, e2, strip_w, locked, placement) = match self.source {
-            Source::Device(d, part) => {
-                let u = panel.unplaced_part(d, part)?;
+            Source::Device(d, part, added) => {
+                let u = panel.unplaced_part(d, part, added)?;
                 (u.extent, u.extent_flipped, u.bracket_width, false, None)
             }
             Source::Placement(p) => {
@@ -735,7 +735,7 @@ impl LayoutGesture {
             return Vec::new();
         };
         let id = match self.source {
-            Source::Device(d, _) => d,
+            Source::Device(d, ..) => d,
             Source::Placement(p) => p,
         };
         match &r.drop {
@@ -852,17 +852,26 @@ fn across_of(axis: &PanelAxis, fp: SurfaceBox) -> (i128, i128) {
     (a.min(b), a.max(b))
 }
 
-/// The part use a device floats with: the one given, else its first unplaced row's (a door coupling handle once its
-/// switch is placed).
-fn part_of(panel: &PanelTables, device: Uuid, part: Option<Uuid>) -> Option<Uuid> {
-    part.or_else(|| panel.unplaced_device(device).and_then(|u| u.part))
+/// The source of a device floating with a part use: the one given (its part copy and added-part number), else its first
+/// unplaced row's (a door coupling handle once its switch is placed).
+fn device_source(panel: &PanelTables, device: Uuid, part: Option<Uuid>, added: Option<u16>) -> Source {
+    match part {
+        Some(_) => Source::Device(device, part, added),
+        None => {
+            let first = panel.unplaced_device(device);
+            Source::Device(device, first.and_then(|u| u.part), first.and_then(|u| u.added))
+        }
+    }
 }
 
-/// The parameters of `layout.place` for a device and the part use it places.
-fn place_params(device: Uuid, part: Option<Uuid>) -> Value {
+/// The parameters of `layout.place` for a device and the part use it places (its part copy and added-part number).
+fn place_params(device: Uuid, part: Option<Uuid>, added: Option<u16>) -> Value {
     let mut p = json!({ "device": device.to_string() });
     if let Some(part) = part {
         p["part"] = json!(part.to_string());
+    }
+    if let Some(n) = added {
+        p["added"] = json!(n);
     }
     p
 }
@@ -878,8 +887,8 @@ fn resolve_at(
     let label = g.label.clone();
     // The source's data.
     let (extent0, extent2, strip_w, size, mount, mount_label, placement, locked, footprint) = match g.source {
-        Source::Device(d, part) => {
-            let u = panel.unplaced_part(d, part)?;
+        Source::Device(d, part, added) => {
+            let u = panel.unplaced_part(d, part, added)?;
             (
                 u.extent,
                 u.extent_flipped,
@@ -968,8 +977,8 @@ fn resolve_at(
             let (s_ptr, _) = axis.project(anchor_ptr);
             // The mode, and the slot default.
             let slot = match g.source {
-                Source::Device(d, part) => panel
-                    .unplaced_part(d, part)
+                Source::Device(d, part, added) => panel
+                    .unplaced_part(d, part, added)
                     .and_then(|u| u.slots.iter().find(|(r, _)| *r == c.id).map(|(_, s)| *s)),
                 Source::Placement(_) => None,
             };
@@ -1022,7 +1031,7 @@ fn resolve_at(
             let result = resolve(&c.items, length, moved_item, s_input, mode);
             let tx = s_input + ext.clip;
             let mut params = match g.source {
-                Source::Device(d, part) => place_params(d, part),
+                Source::Device(d, part, added) => place_params(d, part, added),
                 Source::Placement(p) => json!({ "placement": p.to_string() }),
             };
             params["carrier"] = json!({ "carrier": c.id.to_string() });
@@ -1210,7 +1219,7 @@ fn resolve_at(
                 })
             };
             let mut params = match g.source {
-                Source::Device(d, part) => place_params(d, part),
+                Source::Device(d, part, added) => place_params(d, part, added),
                 Source::Placement(p) => json!({ "placement": p.to_string() }),
             };
             params["carrier"] = json!({ "surface": panel.surface.to_string() });
@@ -1295,17 +1304,21 @@ pub struct LayoutPlaceTool {
     /// The part copy of the part use it places (a door coupling handle beside a device's switch); `None`: the
     /// device's first unplaced part use.
     part: Option<Uuid>,
+    /// The added-part number of the part use it places (one of two blocks of one copy).
+    added: Option<u16>,
     gesture: Option<LayoutGesture>,
     /// The last pointer or cursor point and the modifiers held.
     last: Option<((i64, i64), Mods)>,
 }
 
 impl LayoutPlaceTool {
-    /// The tool armed with `device` and its part use `part` (`None`: it floats nothing until a device is chosen).
-    pub fn new(device: Option<Uuid>, part: Option<Uuid>) -> LayoutPlaceTool {
+    /// The tool armed with `device` and its part use `part`, `added` (`None`: it floats nothing until a device is
+    /// chosen).
+    pub fn new(device: Option<Uuid>, part: Option<Uuid>, added: Option<u16>) -> LayoutPlaceTool {
         LayoutPlaceTool {
             device,
             part,
+            added,
             gesture: None,
             last: None,
         }
@@ -1331,7 +1344,7 @@ impl LayoutPlaceTool {
             return ToolOutput::None;
         };
         let g = self.gesture.get_or_insert_with(|| {
-            LayoutGesture::new(Source::Device(device, part_of(panel, device, self.part)), panel)
+            LayoutGesture::new(device_source(panel, device, self.part, self.added), panel)
         });
         g.update(at, mods, cx);
         track_output(g)
@@ -1346,9 +1359,9 @@ pub fn track_output(g: &mut LayoutGesture) -> ToolOutput {
     }
 }
 
-/// What follows a committed command of the layout ([`super::Follows::layout`]), whichever tool committed it: a
-/// placement's device is selected, the pick stack under a drop point stays quiet, the layout's announcement is made,
-/// and a moved placement is selected.
+/// What follows a committed command of the layout ([`super::Follows::layout`]), whichever tool committed it: the
+/// placement a drop made is selected (the one the outcome names, of a device's two blocks the one placed), the pick
+/// stack under a drop point stays quiet, the layout's announcement is made, and a moved placement is selected.
 pub(crate) fn layout_follows(cmd: &dyn super::DynCommand) -> super::LayoutCommit {
     let name = cmd.name();
     let any = AnyCommand::of(cmd).ok();
@@ -1498,7 +1511,7 @@ impl LayoutPlaceTool {
             return ToolOutput::None;
         };
         let g = self.gesture.get_or_insert_with(|| {
-            LayoutGesture::new(Source::Device(device, part_of(panel, device, self.part)), panel)
+            LayoutGesture::new(device_source(panel, device, self.part, self.added), panel)
         });
         g.update(at, mods, cx);
         match g.commit() {

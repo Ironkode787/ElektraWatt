@@ -477,22 +477,27 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         None,
     ));
     let device = q.devices().get(p.device);
-    // The realised part: the placement's, else the device's primary.
-    let realised = p
-        .part
-        .as_ref()
-        .map(|r| r.copy)
-        .or_else(|| geom.as_ref().and_then(|g| g.part.as_ref().map(|r| r.copy)));
+    // The realised part use: the placement's, else the device's primary; each choice a part use by its word (one of two
+    // blocks of one copy with its number, `realised_use_word`); a placement naming a use the device no longer has by
+    // its part's number.
     let mut options: Vec<String> = Vec::new();
     if let Some(d) = &device {
-        for copy in mountable_uses(q, d, &p.carrier) {
-            let n = part_number(q, copy);
+        for u in mountable_uses(q, d, &p.carrier) {
+            let n = realised_use_word(q, d, &u.part, u.added);
             if !n.is_empty() && !options.contains(&n) {
                 options.push(n);
             }
         }
     }
-    let current = realised.map(|c| part_number(q, c)).unwrap_or_default();
+    let realised = device.and_then(|d| ew_derive::layout::realised_use(q, d, p).map(|u| (d, u)));
+    let current = match (realised, &p.part) {
+        (Some((d, u)), _) => realised_use_word(q, d, &u.part, u.added),
+        (None, Some(r)) => part_number(q, r.copy),
+        (None, None) => (geom.as_ref())
+            .and_then(|g| g.part.as_ref())
+            .map(|r| part_number(q, r.copy))
+            .unwrap_or_default(),
+    };
     let mut part_row = choice_row(
         k,
         "realised_part",
@@ -848,12 +853,29 @@ fn hole_rows(
     rows
 }
 
-/// The part copies of the device's part uses that the Realised part row offers for a placement on `on`: the
-/// mountable uses, those whose part mounts (a mount kind other than `none` and `on_parent`) or has no mount
-/// kind (an unknown footprint), and on a rail only those whose mount kind the rail's profile does not refuse.
-/// `layout.move {part}` judges the same: on a surface it refuses a `none` or `on_parent` part use, so
-/// the row offers mounting parts only.
-fn mountable_uses(q: &Q, device: &Device, on: &CarrierRef) -> Vec<Id<Part>> {
+/// The Realised part row's word of a part use of `device`, a choice it offers and reads back: its printed part number,
+/// and " · 2" after it where [`ew_derive::layout::use_name`] names its added-part number (one of two blocks of one
+/// copy); the window words it with [`realised_part_choice_words`].
+pub(crate) fn realised_use_word(q: &Q, device: &Device, part: &ew_schema::PartRef, added: Option<u16>) -> String {
+    let number = ew_derive::printed_number(q, part);
+    match ew_derive::layout::shared_added(device, part, added) {
+        Some(n) => format!("{number} \u{b7} {n}"),
+        None => number,
+    }
+}
+
+/// The words of a choice of a placement's Realised part row ([`realised_use_word`]), for the shell: "EW-GEN-MCB-4 ·
+/// added part 2" for one with an added-part number; `None` for a part number alone.
+pub fn realised_part_choice_words(option: &str) -> Option<crate::Text> {
+    let (number, n) = option.rsplit_once(" \u{b7} ")?;
+    Some(ew_derive::layout::added_use_name(number.to_owned(), n.parse().ok()?))
+}
+
+/// The part uses of the device that the Realised part row offers for a placement on `on`: the mountable uses,
+/// those whose part mounts (a mount kind other than `none` and `on_parent`) or has no mount kind (an unknown
+/// footprint), and on a rail only those whose mount kind the rail's profile does not refuse. `layout.move {part}`
+/// judges the same: on a surface it refuses a `none` or `on_parent` part use, so the row offers mounting parts only.
+fn mountable_uses<'d>(q: &Q, device: &'d Device, on: &CarrierRef) -> Vec<&'d ew_schema::PartUse> {
     let profile = match on {
         CarrierRef::Carrier(c) => q.table::<Carrier>().get(*c).and_then(|c| match &c.params {
             CarrierParams::Rail(r) => Some(r.profile.clone()),
@@ -864,11 +886,10 @@ fn mountable_uses(q: &Q, device: &Device, on: &CarrierRef) -> Vec<Id<Part>> {
     device
         .parts
         .iter()
-        .map(|u| u.part.copy)
-        .filter(|copy| {
+        .filter(|u| {
             let mount = q
                 .table::<LibCopy<Part>>()
-                .get(*copy)
+                .get(u.part.copy)
                 .and_then(|c| c.item.mech.as_ref().and_then(|m| m.mount_kind.clone()));
             let mounts = !matches!(
                 mount,

@@ -443,6 +443,8 @@ nav-bridges = Bruggen
 nav-none = (geen)
 nav-unplaced-glands = Wartels
 nav-unplaced-gland-mount = wartel { $p0 }
+# Een rij van Ongeplaatste apparaten voor een artikelgebruik naast het hoofdartikel: het apparaat, dan het artikel ("-101F1 · EW-GEN-MCB-4 · toegevoegd artikel 2").
+nav-unplaced-part-use = { $p0 } · { $p1 }
 nav-front-matter = Voorwerk
 nav-section = Sectie { $p0 } - { $p1 }
 nav-structure-aspect-function = Functies (=)

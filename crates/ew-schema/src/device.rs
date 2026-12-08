@@ -140,6 +140,25 @@ impl Device {
             None => numbered(None).or_else(|| self.parts.iter().position(of_copy)),
         }
     }
+
+    /// The part use a placement that names no part realises, its primary part (doc 12 §2.7 rules 5 and 7): the first
+    /// use whose part mounts in its own right (a mount kind other than `none` and `on_parent`), else the first whose
+    /// part has no mount kind (an unknown footprint). `None` for a strip with terminals (`strip`), a device without
+    /// parts and one whose parts all mount on their parent or not at all. `mount_kind` reads a part's mount kind
+    /// (`None`: the part gives none).
+    pub fn primary_use(
+        &self,
+        strip: bool,
+        mount_kind: impl Fn(&PartRef) -> Option<crate::MountKind>,
+    ) -> Option<&PartUse> {
+        if strip {
+            return None;
+        }
+        let mounts = |k: &crate::MountKind| !matches!(k, crate::MountKind::None | crate::MountKind::OnParent);
+        (self.parts.iter())
+            .find(|u| mount_kind(&u.part).is_some_and(|k| mounts(&k)))
+            .or_else(|| self.parts.iter().find(|u| mount_kind(&u.part).is_none()))
+    }
 }
 
 impl DeviceAspects {

@@ -404,8 +404,10 @@ pub struct Placement {
     #[schemars(with = "Option<UuidS>")]
     pub function: Option<Id<Function>>,
     /// The part use of the device this placement realises; absent: the primary mountable part. `layout.place`
-    /// always writes it; no delete policy: a placement whose part use left the device is reported
-    /// by EW-LAY-003, never changed silently.
+    /// always writes it. An added part that leaves its device by a command takes its placement along in the same step,
+    /// with a notice (the normaliser `part_functions`); a placement whose part use left the device otherwise is
+    /// reported by EW-LAY-003 and realises nothing: it carries no pins, and an added part of its number but of another
+    /// part waits as unplaced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<PartRef>,
     /// The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one

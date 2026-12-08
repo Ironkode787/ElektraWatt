@@ -458,6 +458,8 @@ nav-none = (none)
 nav-front-matter = Front matter
 nav-unplaced-glands = Glands
 nav-unplaced-gland-mount = gland { $p0 }
+# An Unplaced devices row of a part use beside the device's primary one: the device, then the part use ("-101F1 · EW-GEN-MCB-4 · added part 2").
+nav-unplaced-part-use = { $p0 } · { $p1 }
 nav-section = Section { $p0 } - { $p1 }
 nav-structure-aspect-function = Functions (=)
 nav-structure-aspect-location = Locations (+)

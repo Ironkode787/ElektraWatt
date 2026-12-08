@@ -813,6 +813,7 @@ refusal-layout-gland-unknown = De wartel van { $p0 } is niet bekend: geef zijn k
 refusal-layout-enclosure-turn = de stand van een kast is in deze versie een verschuiving; geef haar zonder draaiing
 refusal-layout-part-copy-missing = artikelkopie { $p0 } staat niet in het project
 refusal-layout-part-unused = { $p0 } gebruikt dit artikel niet
+refusal-layout-added-unused = { $p0 } heeft geen toegevoegd artikel { $p1 } van dit artikel
 refusal-layout-no-member-on-rail = nog geen lid van { $p0 } staat op { $p1 }; geef de positie s
 refusal-layout-node-not-function = knooppunt { $p0 } is geen functie
 refusal-layout-placement-on = een plaatsing staat op een drager of op een montagevlak

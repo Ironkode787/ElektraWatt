@@ -113,6 +113,15 @@ pub(super) fn part_name(q: &Q, part: &PartRef) -> Named {
     )
 }
 
+/// A part use of `device` as a finding names it: [`ew_derive::layout::use_name`] (an added part of a copy the device
+/// uses more than once with its number), "a missing part" without its copy.
+pub(super) fn use_named(q: &Q, device: &Device, part: &PartRef, added: Option<u16>) -> Named {
+    if q.table::<LibCopy<Part>>().get(part.copy).is_none() {
+        return part_name(q, part);
+    }
+    ew_derive::layout::use_name(q, device, part, added).into()
+}
+
 /// A surface after its cabinet's tag ("-UC1 door"), as a finding names it; "a surface" without one.
 pub(super) fn surface_words(q: &Q, surface: Option<Id<MountingSurface>>) -> ew_l10n::TextArg {
     let face = surface.and_then(|s| ew_derive::layout::face_of(q, s));
@@ -272,7 +281,8 @@ impl Rule for UnplacedDevice {
                 let name = device_name(q, *device);
                 // A part use beside the primary one (a door coupling handle, an added block) is reported for itself;
                 // an added part by its copy and number, so that two identical blocks are two findings.
-                let primary = q.devices().get(*device).and_then(|d| primary_use(q, d));
+                let dev = q.devices().get(*device);
+                let primary = dev.and_then(|d| primary_use(q, d));
                 let second = part
                     .as_ref()
                     .filter(|u| Some(use_key(u)) != primary.as_ref().map(use_key));
@@ -294,8 +304,8 @@ impl Rule for UnplacedDevice {
                 .arg("location", location.clone());
                 // A further part is a warning in release too: a project made before a door could hold it (its
                 // device placed once) releases as it did. A device with no placement keeps its release error.
-                if let Some(u) = second {
-                    f = f.arg("part", part_name(q, &u.part)).at_release(Severity::Warning);
+                if let (Some(u), Some(d)) = (second, dev) {
+                    f = f.arg("part", use_named(q, d, &u.part, u.added)).at_release(Severity::Warning);
                 }
                 out.push(f);
             }
@@ -352,21 +362,30 @@ impl Rule for PartNotOnDevice {
                 continue;
             }
             let name = device_name(q, pl.device);
-            let part_text = part_name(q, part);
+            let part_text = use_named(q, device, part, pl.added);
             let f = Finding::new(&PART_NOT_ON_DEVICE, placement_targets(pl), "part", name.clone())
                 .arg("device", name)
                 .arg("part", part_text);
-            // Realise the device's primary part again (`layout.move {part}`) at the same pose; no fix
-            // when the device has no primary part (a strip, no mountable part).
-            let f = match primary_part(q, device) {
+            // Realise the device's primary part use again (`layout.move {part, added}`) at the same pose, offered only
+            // where `layout.move` takes exactly that use: the device has one and no other placement of this function
+            // realises it, and without an added-part number it is the first of its copy not placed yet.
+            let f = match primary_unplaced(q, device, pl) {
                 Some(primary) => f.with_fix(QuickFix {
                     label: text!("fix-realise-primary-part"),
                     command: "layout.move".to_owned(),
-                    params: serde_json::json!({
-                        "placement": pl.id.to_string(),
-                        "pose": pl.pose,
-                        "part": primary.copy.to_string(),
-                    }),
+                    params: match primary.added {
+                        Some(n) => serde_json::json!({
+                            "placement": pl.id.to_string(),
+                            "pose": pl.pose,
+                            "part": primary.part.copy.to_string(),
+                            "added": n,
+                        }),
+                        None => serde_json::json!({
+                            "placement": pl.id.to_string(),
+                            "pose": pl.pose,
+                            "part": primary.part.copy.to_string(),
+                        }),
+                    },
                 }),
                 None => f,
             };
@@ -374,6 +393,26 @@ impl Rule for PartNotOnDevice {
         }
         out
     }
+}
+
+/// The primary part use of `device` (`primary_use`) where `layout.move {part, added}` of the placement `pl` takes it: no
+/// other placement of `pl`'s function realises it, and an own use (no added-part number) is the first use of its copy
+/// that no other placement of that function realises. `None` otherwise, or for a device without a primary part.
+fn primary_unplaced(q: &Q, device: &Device, pl: &Placement) -> Option<ew_schema::PartUse> {
+    let primary = primary_use(q, device)?;
+    let placements = q.table::<Placement>();
+    let taken: BTreeSet<_> = (q.idx().placements_of_device(device.id))
+        .filter(|p| *p != pl.id)
+        .filter_map(|p| placements.get(p))
+        .filter(|o| o.function == pl.function)
+        .filter_map(|o| ew_derive::layout::realised_use(q, device, o))
+        .map(|u| use_key(&u))
+        .collect();
+    let first_free = (device.parts.iter())
+        .filter(|u| u.part.copy == primary.part.copy)
+        .find(|u| !taken.contains(&use_key(u)))?;
+    let exact = primary.added.is_some() || use_key(first_free) == use_key(&primary);
+    (exact && !taken.contains(&use_key(&primary))).then_some(primary)
 }
 
 // ---------------------------------------------------------------------------------------------------------

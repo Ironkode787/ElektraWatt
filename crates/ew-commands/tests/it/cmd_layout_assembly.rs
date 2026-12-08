@@ -325,6 +325,7 @@ fn place(device: Id<Device>, rail: Id<Carrier>, s: i64) -> PlaceDevice {
     PlaceDevice {
         device,
         part: None,
+        added: None,
         function: None,
         carrier: PlaceOnParam::Carrier(rail),
         pose: at(s),
@@ -1131,6 +1132,7 @@ fn mv(placement: Id<Placement>, s: i64, part: Option<u128>, mode: Option<PlaceMo
         pose: at(s),
         mode,
         part: part.map(copy_id),
+        added: None,
     }
 }
 

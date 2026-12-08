@@ -81,6 +81,7 @@ notice-pin-name-gone = de naam { $p2 } van pin { $p1 } van { $p0 } is met de pin
 notice-part-drawing-kept-symbol = { $p0 } wordt nog getekend zoals eerst: geen symbool van het project tekent zijn nieuwe artikel op { $p1 }
 notice-part-rail-short = { $p0 } wordt { $p1 } mm breder, en { $p2 } heeft er nog { $p3 } mm vrij achter: de laatste delen erop komen voorbij het einde te staan
 notice-part-rail-locked = { $p0 } wordt { $p1 } mm breder, en { $p2 } erachter op { $p3 } is vergrendeld: wat ertegenaan geschoven wordt, overlapt { $p2 }
+notice-added-part-unplaced = { $p1 } is van { $p0 } gehaald, en zijn plaatsing met hem uit de kastlayout
 notice-page-moved = { $p0 }
 notice-section-made = sectie { $p0 } { $p1 } (folio's { $p2 } tot en met { $p3 }) is ervoor gemaakt
 notice-section-made-untitled = sectie { $p0 } (folio's { $p1 } tot en met { $p2 }) is ervoor gemaakt

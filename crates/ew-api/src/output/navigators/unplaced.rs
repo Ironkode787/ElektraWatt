@@ -98,24 +98,29 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
                     .and_then(|m| m.mount_kind.as_ref())
                     .map_or_else(|| plain(String::new()), ew_derive::text::mount_kind),
             );
-            // A second part use's row names its part after the device, the part that Enter and a drag place; its
-            // stated kinds keep the row's selection to the device (Properties shows the device, never the part copy).
+            // A second part use's row names its part after the device, the part that Enter and a drag place (one of
+            // two blocks of one copy with its added-part number, `use_name`); its stated kinds keep the row's
+            // selection to the device (Properties shows the device, never the part copy).
             let (key, words, records) = match second {
                 Some(u) => (
                     match u.added {
                         Some(n) => format!("device:{}:{}:{n}", d.as_uuid(), u.part.copy.as_uuid()),
                         None => format!("device:{}:{}", d.as_uuid(), u.part.copy.as_uuid()),
                     },
-                    format!("{label} \u{b7} {}", ew_derive::printed_number(q, &u.part)),
+                    text!(
+                        "nav-unplaced-part-use",
+                        label,
+                        ew_derive::layout::use_name(q, dev, &u.part, u.added)
+                    ),
                     vec![d.as_uuid(), u.part.copy.as_uuid()],
                 ),
-                None => (format!("device:{}", d.as_uuid()), label, vec![d.as_uuid()]),
+                None => (format!("device:{}", d.as_uuid()), plain(label), vec![d.as_uuid()]),
             };
             let n = b.push(
                 Some(lnode),
                 NavRole::Device,
                 &key,
-                plain(words),
+                words,
                 badges,
                 records,
                 Vec::new(),

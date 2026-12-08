@@ -119,15 +119,34 @@ pub fn primary_part(q: &Q, device: &Device) -> Option<PartRef> {
 
 /// The part use of [`primary_part`], with its added-part number: what a placement that names no part realises.
 pub fn primary_use(q: &Q, device: &Device) -> Option<PartUse> {
-    if is_strip_with_terminals(q, device) {
-        return None;
-    }
     device
-        .parts
-        .iter()
-        .find(|u| mount_kind_of(q, &u.part).is_some_and(|k| mounts(&k)))
-        .or_else(|| device.parts.iter().find(|u| mount_kind_of(q, &u.part).is_none()))
+        .primary_use(is_strip_with_terminals(q, device), |p| mount_kind_of(q, p))
         .cloned()
+}
+
+/// A part use of `device` as every text names it to a person (the Unplaced devices rows, EW-LAY-001 and EW-LAY-003, the
+/// assembly list, the Realised part row): its printed part number, and for an added part of a copy the device uses
+/// more than once its number after it ("EW-GEN-MCB-4 · added part 2"), so that two identical blocks read apart; the
+/// device's own use, and an added part of a copy it uses once, by the part number alone. The use is named as a
+/// placement names it (`part`, `added`), so one that left the device reads by what the placement names.
+pub fn use_name(q: &Q, device: &Device, part: &PartRef, added: Option<u16>) -> ew_l10n::Text {
+    let number = crate::printed_number(q, part);
+    match shared_added(device, part, added) {
+        Some(n) => added_use_name(number, n),
+        None => ew_l10n::Text::bare(ew_l10n::TextArg::Plain(number.into())),
+    }
+}
+
+/// An added part by its part number and its added-part number, as [`use_name`] names one of two of one copy
+/// ("EW-GEN-MCB-4 · added part 2").
+pub fn added_use_name(number: String, n: u16) -> ew_l10n::Text {
+    text!("word-added-use", number, n.to_string())
+}
+
+/// The added-part number [`use_name`] prints after the part number: `added` where `device` has another use of the copy
+/// of `part`; `None` where the part number alone names the use.
+pub fn shared_added(device: &Device, part: &PartRef, added: Option<u16>) -> Option<u16> {
+    added.filter(|_| (device.parts.iter()).any(|u| u.part.copy == part.copy && u.added != added))
 }
 
 /// What identifies a part use of a device among its others: its copy and its added-part number (two identical
@@ -367,7 +386,8 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
 /// use to place it names by its part and added-part number ([`Device::placed_use`]: a main switch's door handle, one
 /// of two identical auxiliary blocks), else the primary one, that is a placement that names no part (every placement
 /// made before part uses were told apart), the primary part or a part that is none of the device's further uses to
-/// place. So placing the handle first leaves the switch listed. A missing space lists nothing.
+/// place. A placement naming a part use the device does not have (EW-LAY-003) places none. So placing the handle first
+/// leaves the switch listed. A missing space lists nothing.
 #[derive(Debug)]
 pub struct Unplaced;
 
@@ -412,18 +432,19 @@ impl Query for Unplaced {
             let primary = primary.as_ref().map(use_key);
             let further: Vec<(Id<Part>, Option<u16>)> =
                 uses.iter().map(use_key).filter(|k| Some(*k) != primary).collect();
-            // The part use each placement places.
+            // The part use each placement places; one naming a part use the device does not have places none.
             let placed: Vec<Option<(Id<Part>, Option<u16>)>> = q
                 .idx()
                 .placements_of_device(d)
                 .filter_map(|p| placements.get(p))
                 .map(|p| {
-                    let named = (p.part.as_ref())
-                        .and_then(|r| device.placed_use(r, p.added))
-                        .map(|i| use_key(&device.parts[i]));
-                    match named {
+                    let Some(r) = p.part.as_ref() else {
+                        return primary;
+                    };
+                    match device.placed_use(r, p.added).map(|i| use_key(&device.parts[i])) {
                         Some(k) if further.contains(&k) => Some(k),
-                        _ => primary,
+                        Some(_) => primary,
+                        None => None,
                     }
                 })
                 .collect();

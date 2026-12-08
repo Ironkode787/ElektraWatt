@@ -51,7 +51,7 @@ pub(crate) use rows::{
     centred_datum, duct_fill_notes, duct_inner_words, layout_rows, showing_page, surface_of,
     surface_view_rows,
 };
-pub use rows::{corner_choice_words, hinge_choice_words};
+pub use rows::{corner_choice_words, hinge_choice_words, realised_part_choice_words};
 pub(crate) use things::{face_selection, things_header, things_section};
 
 /// One row's edit: the text typed into row `row` (`derived.position`) of the record `target` of `kind`
@@ -951,24 +951,24 @@ impl Session {
                         command("layout.move", params)
                     }
                     "realised_part" => {
+                        // The part use the choice names (`realised_use_word`), with its added-part number.
                         let device = q.devices().get(p.device);
-                        let copy = device.and_then(|d| {
-                            d.parts
-                                .iter()
-                                .map(|u| u.part.copy)
-                                .find(|c| part_number(&q, *c).eq_ignore_ascii_case(text))
+                        let used = device.and_then(|d| {
+                            (d.parts.iter())
+                                .find(|u| rows::realised_use_word(&q, d, &u.part, u.added).eq_ignore_ascii_case(text))
                         });
-                        let Some(copy) = copy else {
+                        let Some(used) = used else {
                             return invalid(text!(
                                 "refusal-layout-placement-no-part",
                                 tag(&q, p.device),
                                 text
                             ));
                         };
-                        command(
-                            "layout.move",
-                            json!({"placement": pid, "pose": {"t": [tx.0, ty.0, tz.0], "q": q9(turn)}, "part": copy.as_uuid().to_string()}),
-                        )
+                        let mut params = json!({"placement": pid, "pose": {"t": [tx.0, ty.0, tz.0], "q": q9(turn)}, "part": used.part.copy.as_uuid().to_string()});
+                        if let Some(n) = used.added {
+                            params["added"] = json!(n);
+                        }
+                        command("layout.move", params)
                     }
                     "locked" => match parse_bool(text) {
                         Some(on) => command("layout.lock", json!({"placement": pid, "locked": on})),

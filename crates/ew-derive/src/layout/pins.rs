@@ -169,6 +169,10 @@ fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Functi
     if let Some(f) = pl.function {
         return (vec![f], Vec::new());
     }
+    // A placement naming a part use the device does not have (EW-LAY-003) stands for no part of it: no pins.
+    if pl.part.is_some() && realised_use(q, device, pl).is_none() {
+        return (Vec::new(), Vec::new());
+    }
     // The added part a placement of the whole device realises; `None` for one of the device's own parts.
     let realised_added = |p: &Placement| {
         p.function
@@ -417,10 +421,12 @@ pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placeme
             _ if p.part.is_none() => (1, 0),
             i => (2, i.unwrap_or(usize::MAX)),
         };
+        // A placement naming a part use the device does not have (EW-LAY-003) stands for none of its functions.
         let mut own: Vec<(Id<Placement>, &Placement)> = q
             .idx()
             .placements_of_device(d)
             .filter_map(|p| placements.get(p).map(|pl| (p, &**pl)))
+            .filter(|(_, pl)| pl.part.is_none() || named(pl).is_some())
             .collect();
         own.sort_by_key(|(id, pl)| (rank(pl), *id));
         // The added part use the function belongs to (`Function.added`).

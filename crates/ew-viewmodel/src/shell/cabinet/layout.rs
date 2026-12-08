@@ -342,24 +342,28 @@ impl ShellModel {
         }
     }
 
-    /// `tool.place_layout {device}` (Place device, Enter on an Unplaced devices row, a drop of the row): arms the
-    /// layout place tool with the device on the focused panel page; refused without one ("Open a panel layout page").
+    /// `tool.place_layout {device, part?, added?}` (Place device, Enter on an Unplaced devices row, a drop of the row):
+    /// arms the layout place tool with the device, and the part use `part` and `added` name, on the focused panel page;
+    /// refused without one ("Open a panel layout page").
     pub(crate) fn act_place_layout(&mut self, p: &Map<String, Value>) -> Outcome {
         let device = match string_param(p, "device") {
             Ok(Some(d)) => d.trim().trim_start_matches("id:").to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["device"]),
             Err(e) => return e,
         };
-        // An Unplaced devices row of a second part use drags as `<device>/<part>`.
-        let (device, part) = match device.split_once('/') {
-            Some((d, p)) => (d.to_owned(), Some(p.to_owned())),
-            None => (
-                device,
-                string_param(p, "part")
-                    .ok()
-                    .flatten()
-                    .map(|s| s.trim().to_owned()),
-            ),
+        // An Unplaced devices row of a second part use drags as `<device>/<part>`, of an added part as
+        // `<device>/<part>/<added>`.
+        let given = |name: &str| string_param(p, name).ok().flatten().map(|s| s.trim().to_owned());
+        let mut ids = device.split('/').map(str::to_owned);
+        let device = ids.next().unwrap_or_default();
+        let (part, added) = match (ids.next(), ids.next()) {
+            (Some(part), added) => (Some(part), added),
+            (None, _) => (given("part"), given("added")),
+        };
+        let added = match added.map(|a| a.parse::<u16>()) {
+            Some(Ok(n)) => Some(n),
+            Some(Err(_)) => return failed(key!("error-bad-param"), &["added"]),
+            None => None,
         };
         // A device by its ID or by a reference (`tag:-102S1`), as a script names it.
         let resolved = device.parse::<Uuid>().ok().or_else(|| {
@@ -375,15 +379,17 @@ impl ShellModel {
             Some(Err(_)) => return failed(key!("error-bad-param"), &["part"]),
             None => None,
         };
-        self.place_layout_device(device, part, false)
+        self.place_layout_device(device, part, added, false)
     }
 
-    /// Arms the layout place tool with `device` (see [`ShellModel::act_place_layout`]); `by_key`: armed by a key, the
-    /// ghost starts at the start place of doc 12-3d §12.7, never under the pointer.
+    /// Arms the layout place tool with `device` and its part use `part`, `added` (see
+    /// [`ShellModel::act_place_layout`]); `by_key`: armed by a key, the ghost starts at the start place of doc 12-3d
+    /// §12.7, never under the pointer.
     pub(in crate::shell) fn place_layout_device(
         &mut self,
         device: Uuid,
         part: Option<Uuid>,
+        added: Option<u16>,
         by_key: bool,
     ) -> Outcome {
         // Off a panel page, the page of the face the device waits for opens first (its cabinet's door or plate).
@@ -403,7 +409,7 @@ impl ShellModel {
             let text = strings::text(key!("reason-no-unplaced-device")).to_owned();
             return self.refuse_with(text, key!("reason-no-unplaced-device"));
         }
-        self.activate_tool(Box::new(LayoutPlaceTool::new(Some(device), part)));
+        self.activate_tool(Box::new(LayoutPlaceTool::new(Some(device), part, added)));
         self.tools.layout_measure = None;
         // The ghost floats at once: under the pointer when the canvas knows where it is, else at the grid cursor, else
         // at the start of the first rail it fits (on the plate's centre for a device that no rail takes); the canvas
@@ -413,7 +419,7 @@ impl ShellModel {
         }
         let canvas = self.canvas();
         if by_key {
-            if let Some(at) = self.layout_start(&panel, device, part) {
+            if let Some(at) = self.layout_start(&panel, device, part, added) {
                 let _ = self.send_tool(&CanvasEvent::CursorMove { at });
             }
         } else if let Some(at) = canvas.and_then(crate::canvas::CanvasModel::pointer) {
@@ -423,7 +429,7 @@ impl ShellModel {
             });
         } else if let Some(at) = canvas
             .and_then(crate::canvas::CanvasModel::cursor)
-            .or_else(|| self.layout_start(&panel, device, part))
+            .or_else(|| self.layout_start(&panel, device, part, added))
         {
             let _ = self.send_tool(&CanvasEvent::CursorMove { at });
         }
@@ -440,7 +446,7 @@ impl ShellModel {
             .unplaced
             .iter()
             .filter(|u| t.waits_here(u))
-            .map(|u| Waiting::Device(u.device, u.part))
+            .map(|u| Waiting::Device(u.device, u.part, u.added))
             .collect();
         if !t.plate
             && let Some(session) = self.project_session()
@@ -488,7 +494,7 @@ impl ShellModel {
             (None, _) => 0,
         };
         let out = match waiting[i] {
-            Waiting::Device(device, part) => self.place_layout_device(device, part, true),
+            Waiting::Device(device, part, added) => self.place_layout_device(device, part, added, true),
             Waiting::Gland(cable) => {
                 let out = self.dispatch("tool.place_glands", &json!({ "cables": format!("id:{cable}") }));
                 if out == Outcome::Done
@@ -511,14 +517,18 @@ impl ShellModel {
         self.tools.layout_waiting = Some(waiting[i]);
         // Unplaced devices shown with the row on the cursor; the keys stay with the page.
         let _ = self.dispatch("navigator.show", &json!({"kind": "unplaced", "on": true}));
-        let id = match waiting[i] {
-            Waiting::Device(device, _) => device,
-            Waiting::Gland(cable) => cable,
+        // A device's row is the one of the part use floating (of two blocks of one copy, its number's).
+        let (id, added) = match waiting[i] {
+            Waiting::Device(device, _, added) => (device, added),
+            Waiting::Gland(cable) => (cable, None),
         };
         if let Some(key) = self
             .nav(crate::navigators::NavKind::Unplaced)
             .and_then(|n| n.table())
-            .and_then(|t| t.nodes.iter().find(|n| n.records.first() == Some(&id)))
+            .and_then(|t| {
+                (t.nodes.iter())
+                    .find(|n| n.records.first() == Some(&id) && crate::shell::navigators::unplaced_added(&n.key) == added)
+            })
             .map(|n| n.key.clone())
         {
             let _ = self.dispatch("navigator.row", &json!({"kind": "unplaced", "key": key}));
@@ -671,8 +681,14 @@ impl ShellModel {
     /// Where a device armed from the keyboard floats first, as a sheet point (doc 12-3d §12.7 item 3): the clip point at
     /// the start of the first rail (in carrier order) that the device fits; for the face itself, to the right of the
     /// device placed last there, on its centre and clear of it; else the centre of the face's usable area.
-    fn layout_start(&self, panel: &PanelTables, device: Uuid, part: Option<Uuid>) -> Option<(i64, i64)> {
-        let u = panel.unplaced_part(device, part)?;
+    fn layout_start(
+        &self,
+        panel: &PanelTables,
+        device: Uuid,
+        part: Option<Uuid>,
+        added: Option<u16>,
+    ) -> Option<(i64, i64)> {
+        let u = panel.unplaced_part(device, part, added)?;
         // The free device placed last on the face (placements are made in time order).
         let last = panel
             .things
@@ -1552,12 +1568,16 @@ impl ShellModel {
     /// The after-commit duty of a `layout.*` commit (at the end of its dispatch, the page read again): the live region
     /// says where the selected placement now is ("-102F1, rail 1 at 163 mm, no findings").
     pub(in crate::shell) fn after_layout_commit(&mut self) {
-        // The placement a layout drop made is the selection, replacing it; where it stands and what still waits is
-        // said (doc 12-3d §12.7: "-102S1 placed at X 370, Y 300 · 2 wait").
+        // The placement a layout drop made (the one its outcome names: of a device's two blocks, the one placed) is the
+        // selection, replacing it; where it stands and what still waits is said (doc 12-3d §12.7: "-102S1 placed at
+        // X 370, Y 300 · 2 wait").
+        let made = self.tools.last_primary.as_deref().and_then(|s| s.parse::<Uuid>().ok());
         if let Some(device) = self.tools.placed_device.take()
-            && let Some(id) = self
-                .panel_tables()
-                .and_then(|p| p.placements.iter().find(|r| r.device == device).map(|r| r.id))
+            && let Some(id) = self.panel_tables().and_then(|p| {
+                (p.placements.iter())
+                    .find(|r| r.device == device && Some(r.id) == made)
+                    .map(|r| r.id)
+            })
             && self
                 .tools
                 .selection

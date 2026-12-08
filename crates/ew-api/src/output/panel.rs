@@ -791,6 +791,8 @@ pub struct UnplacedDevice {
     pub device: Uuid,
     /// The part copy to place; `None` for a strip and a device without parts.
     pub part: Option<Uuid>,
+    /// The added-part number of the part use to place (`layout.place {added}`); `None` for one of the device's own.
+    pub added: Option<u16>,
     /// Whether it is a part use beside the primary one (a door coupling handle, an added block).
     pub second: bool,
     /// Its tag as a sentence names it (`F55`, `-201U9`).
@@ -946,10 +948,14 @@ impl PanelTables {
         self.unplaced.iter().find(|u| u.device == id)
     }
 
-    /// The unplaced row of the device `id` with the part `part`, else its first.
-    pub fn unplaced_part(&self, id: Uuid, part: Option<Uuid>) -> Option<&UnplacedDevice> {
-        part.and_then(|p| self.unplaced.iter().find(|u| u.device == id && u.part == Some(p)))
-            .or_else(|| self.unplaced_device(id))
+    /// The unplaced row of the device `id` with the part `part` (with `added`, the added part of that number), else its
+    /// first.
+    pub fn unplaced_part(&self, id: Uuid, part: Option<Uuid>, added: Option<u16>) -> Option<&UnplacedDevice> {
+        (part.and_then(|p| {
+            (self.unplaced.iter())
+                .find(|u| u.device == id && u.part == Some(p) && (added.is_none() || u.added == added))
+        }))
+        .or_else(|| self.unplaced_device(id))
     }
 
     /// The surface point of the page point `p` ([`surface_of_page`]).
@@ -1241,6 +1247,7 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
         out.push(UnplacedDevice {
             device: d.as_uuid(),
             part: use_part.as_ref().map(|u| u.part.copy.as_uuid()),
+            added: use_part.as_ref().and_then(|u| u.added),
             second,
             label: device_tag(q, d),
             part_number: part

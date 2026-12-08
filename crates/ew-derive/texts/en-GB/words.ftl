@@ -350,6 +350,8 @@ accessory-partition-plural = Partition plates
 accessory-marker-plural = Marker carriers
 accessory-cover-plural = Covers
 accessory-other-plural = Accessories
+## An added part of a copy its device uses more than once, by its number (doc 12 §2.3): "EW-GEN-MCB-4 · added part 2"
+word-added-use = { $p0 } · added part { $p1 }
 ## The surfaces of a cabinet (doc 12 §2.8)
 
 surface-plate = Mounting plate

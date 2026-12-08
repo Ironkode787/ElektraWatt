@@ -213,16 +213,10 @@ fn primary_part(tx: &TxBuilder<'_>, device: &Device) -> Option<PartRef> {
 
 /// The part use of [`primary_part`], with its added-part number.
 fn primary_use(tx: &TxBuilder<'_>, device: &Device) -> Option<PartUse> {
-    if is_strip_with_terminals(tx, device) {
-        return None;
-    }
-    let kind_of = |u: &PartUse| mech_of(tx, u.part.copy).and_then(|m| m.mount_kind);
-    let mounts = device
-        .parts
-        .iter()
-        .find(|u| kind_of(u).is_some_and(|k| !matches!(k, MountKind::None | MountKind::OnParent)));
-    mounts
-        .or_else(|| device.parts.iter().find(|u| kind_of(u).is_none()))
+    device
+        .primary_use(is_strip_with_terminals(tx, device), |p| {
+            mech_of(tx, p.copy).and_then(|m| m.mount_kind)
+        })
         .cloned()
 }
 
@@ -1392,12 +1386,14 @@ fn move_neighbours(tx: &mut TxBuilder<'_>, neighbours: Vec<(Id<Placement>, Pose3
 ///
 /// The placement always records the part use it realises: the given `part` (a copy the device uses; its use's
 /// reference is copied, variant included, and its added-part number as `added`; of several uses of that copy, two
-/// identical auxiliary blocks, the first that is not placed yet), else the device's primary mountable part at this
-/// moment (the first part use whose part mounts, else the first without a mount kind); a strip with terminals and a
-/// device without a part record none. `function` places one function of the device separately.
+/// identical auxiliary blocks, the one `added` names, else the first that is not placed yet), else the added part
+/// `added` names, else the device's primary mountable part at this moment (the first part use whose part mounts, else
+/// the first without a mount kind); a strip with terminals and a device without a part record none. `function` places
+/// one function of the device separately.
 ///
 /// Rejected: a device, carrier or surface that does not exist (`/device`, `/carrier`); a function that does not exist
-/// or is not the device's (`/function`); a part the device does not use (`/part`); a second placement of one (device,
+/// or is not the device's (`/function`); a part the device does not use (`/part`); an added part the device does not
+/// have, or one of another part than `part` (`/added`); a second placement of one (device,
 /// part use, function); a part whose mount kind does not fit the rail's profile (the table of `ew_derive::layout`); a pose
 /// outside the carrier kind's degrees of freedom (a rail: `t = (s, 0, 0)` turned 0° or 180°; a surface: `t = (u, v,
 /// 0)` turned `k · 90°`; a duct carries none) or off the rail (`s ∉ [0, L]`). Interactive. Outcome: the placement.
@@ -1411,6 +1407,10 @@ pub struct PlaceDevice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub part: Option<Id<Part>>,
+    /// The added-part number of the part use to realise (one of two identical blocks); absent: the first use of `part`
+    /// not placed yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added: Option<u16>,
     /// One function of the device placed separately.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
@@ -1453,21 +1453,32 @@ fn placed_keys(tx: &TxBuilder<'_>, device: &Device, except: Option<Id<Placement>
         .collect()
 }
 
-/// The part use of `device` that a placement of `function` realising the copy `copy` takes: `mine` where it is a use of
-/// that copy, else the first use of that copy that no placement in `placed` realises (two identical added parts are
-/// placed one after the other), else the first of that copy (refused as placed already). `None`: the device does not
-/// use the copy.
+/// The part use of `device` that a placement of `function` realising the copy `copy` and the added part `added` takes:
+/// with `added`, the added part of that number (of `copy` where it is given); else the device's own use of that copy
+/// (no added-part number) where no placement in `placed` realises it, else `mine` where it is a use of that copy, else
+/// the first use of that copy that no placement in `placed` realises (two identical added parts are placed one after
+/// the other), else the first of that copy (refused as placed already). `None`: the device has no such use.
 fn use_of_copy(
     device: &Device,
-    copy: Id<Part>,
+    copy: Option<Id<Part>>,
+    added: Option<u16>,
     function: Option<Id<Function>>,
     placed: &BTreeSet<PlacementKey>,
     mine: Option<(Id<Part>, Option<u16>)>,
 ) -> Option<PartUse> {
+    if let Some(n) = added {
+        return (device.parts.iter())
+            .find(|u| u.added == Some(n) && copy.is_none_or(|c| u.part.copy == c))
+            .cloned();
+    }
+    let copy = copy?;
     let of_copy: Vec<&PartUse> = device.parts.iter().filter(|u| u.part.copy == copy).collect();
+    let free = |u: &&&PartUse| !placed.contains(&(Some(use_key(u)), function));
     of_copy
         .iter()
-        .find(|u| Some(use_key(u)) == mine)
+        .filter(|u| u.added.is_none())
+        .find(free)
+        .or_else(|| of_copy.iter().find(|u| Some(use_key(u)) == mine))
         .or_else(|| {
             of_copy
                 .iter()
@@ -1475,6 +1486,19 @@ fn use_of_copy(
         })
         .or_else(|| of_copy.first())
         .map(|u| (*u).clone())
+}
+
+/// The refusal of a part use `layout.place` or `layout.move` names that `device` does not have: an added part of no
+/// such number (`/added`, with `added`), else a part the device does not use (`/part`).
+fn no_such_use(tx: &TxBuilder<'_>, name: &str, device: Id<Device>, added: Option<u16>) -> CmdError {
+    match added {
+        Some(n) => CmdError::invalid_params(
+            name,
+            "/added",
+            text!("refusal-layout-added-unused", tag(tx, device), n.to_string()),
+        ),
+        None => CmdError::invalid_params(name, "/part", text!("refusal-layout-part-unused", tag(tx, device))),
+    }
 }
 
 impl Command for PlaceDevice {
@@ -1508,18 +1532,12 @@ impl Command for PlaceDevice {
             }
         }
         let placed = placed_keys(tx, &device, None);
-        let used = match self.part {
-            Some(copy) => match use_of_copy(&device, copy, self.function, &placed, None) {
+        let used = match (self.part, self.added) {
+            (None, None) => primary_use(tx, &device),
+            (copy, added) => match use_of_copy(&device, copy, added, self.function, &placed, None) {
                 Some(u) => Some(u),
-                None => {
-                    return Err(CmdError::invalid_params(
-                        name,
-                        "/part",
-                        text!("refusal-layout-part-unused", tag(tx, self.device)),
-                    ));
-                }
+                None => return Err(no_such_use(tx, name, self.device, added)),
             },
-            None => primary_use(tx, &device),
         };
         let key = (used.as_ref().map(use_key), self.function);
         let added = used.as_ref().and_then(|u| u.added);
@@ -1581,8 +1599,9 @@ impl Command for PlaceDevice {
 /// (EW-LAY-003's quick fix "Realise the primary part"): checked as `layout.place` checks a part (its own use where it
 /// is one of that copy, else the first use of that copy not placed yet, with its added-part number), its fit to a
 /// rail's profile checked when the part changes, and with `mode` the resolver reads the new part's extent; without
-/// `part` the realised part use is unchanged. Rejected: a placement, carrier or surface that does not exist
-/// (`/placement`, `/carrier`); a part the device does not use (`/part`); a part that would give the device a second
+/// `part` the realised part use is unchanged; `added` names one added part (of `part` where it is given). Rejected: a
+/// placement, carrier or surface that does not exist (`/placement`, `/carrier`); a part the device does not use
+/// (`/part`); an added part the device does not have (`/added`); a part that would give the device a second
 /// placement of one (device, part use, function); an unfit part; a pose outside the carrier kind's degrees of freedom or off the rail; the
 /// refusals of the mode. Interactive. Outcome: the placement.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -1604,6 +1623,9 @@ pub struct MovePlacement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub part: Option<Id<Part>>,
+    /// The added-part number of the part use to realise (one of two identical blocks), with or without `part`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added: Option<u16>,
 }
 
 impl Command for MovePlacement {
@@ -1627,18 +1649,14 @@ impl Command for MovePlacement {
             .map_or_else(|| current.carrier.clone(), PlaceOnParam::to_ref);
         let target = target(tx, name, "/carrier", carrier.clone())?;
         // Another part use of the device, checked as `layout.place` checks it.
-        let new_use = match self.part {
-            None => None,
-            Some(copy) => {
+        let new_use = match (self.part, self.added) {
+            (None, None) => None,
+            (copy, added) => {
                 let device = tx.require::<Device>(current.device)?;
                 let taken = placed_keys(tx, &device, Some(self.placement));
                 let mine = placement_key(tx, &device, &current).0;
-                let Some(u) = use_of_copy(&device, copy, current.function, &taken, mine) else {
-                    return Err(CmdError::invalid_params(
-                        name,
-                        "/part",
-                        text!("refusal-layout-part-unused", tag(tx, current.device)),
-                    ));
+                let Some(u) = use_of_copy(&device, copy, added, current.function, &taken, mine) else {
+                    return Err(no_such_use(tx, name, current.device, added));
                 };
                 if taken.contains(&(Some(use_key(&u)), current.function)) {
                     return tx.reject(text!("refusal-layout-already-placed", tag(tx, current.device)));

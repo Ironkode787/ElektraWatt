@@ -812,6 +812,7 @@ refusal-layout-gland-unknown = The gland of { $p0 } is not known: give its cable
 refusal-layout-enclosure-turn = an enclosure's pose is a translation at this version; give it without a turn
 refusal-layout-part-copy-missing = part copy { $p0 } is not held by the project
 refusal-layout-part-unused = { $p0 } does not use this part
+refusal-layout-added-unused = { $p0 } has no added part { $p1 } of this part
 refusal-layout-no-member-on-rail = no member of { $p0 } is on { $p1 } yet; give the position s
 refusal-layout-node-not-function = node { $p0 } is not a function
 refusal-layout-placement-on = a placement sits on a carrier or on a surface

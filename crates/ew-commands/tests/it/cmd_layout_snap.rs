@@ -179,6 +179,7 @@ fn place(device: Id<Device>, on: PlaceOnParam, pose: Pose3, mode: Option<PlaceMo
     PlaceDevice {
         device,
         part: None,
+        added: None,
         function: None,
         carrier: on,
         pose,
@@ -193,6 +194,7 @@ fn mv(placement: Id<Placement>, pose: Pose3, mode: Option<PlaceMode>) -> MovePla
         pose,
         mode,
         part: None,
+        added: None,
     }
 }
 
@@ -385,6 +387,7 @@ fn swap_exchanges_within_one_rail() {
         pose: at(100),
         mode: Some(PlaceMode::Swap),
         part: None,
+        added: None,
     };
     let swap_text = "Swap works within one rail; use push or free to place it there.";
     assert_eq!(reason(f.e.execute(&across)), swap_text);

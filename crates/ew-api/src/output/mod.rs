@@ -159,7 +159,7 @@ pub use layers::{
 pub(crate) use layout_edit::LayoutPartOffer;
 pub use layout_edit::{
     DoorJudgement, GlandSnap, LayoutEdit, LayoutEditError, SurfaceOffer, corner_choice_words,
-    hinge_choice_words, parse_mm,
+    hinge_choice_words, parse_mm, realised_part_choice_words,
 };
 pub use navigation::{
     CellLabel, GotoError, LinkTarget, PageCells, PageCp, PageListTable, PageRow, page_kind_name,
