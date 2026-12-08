@@ -18,7 +18,6 @@ use ew_api::Session;
 use ew_viewmodel::shell::{AccessMode, Dialog, Mode, Outcome, Resources, ShellConfig, ShellModel};
 use serde_json::{Value, json};
 
-
 // ---------------------------------------------------------------------------------------------------------------
 // New, sample, import, tutorials
 

@@ -4,6 +4,7 @@
 //! The integration tests of `ew-viewmodel`, one test binary: each module is a former test file.
 
 #[path = "../common/mod.rs"]
+#[allow(dead_code)] // a program uses part of the shared helpers
 mod common;
 
 // Every other file of tests/it is a module (automod 1.0, sorted by name).
