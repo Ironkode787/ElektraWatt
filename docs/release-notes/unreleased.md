@@ -16,6 +16,7 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - `text-change`: every row the layout makes of a placement, a rail or duct, a mounting surface and a hole has its explanation under its label, the heading over one item of a list is its own name or the list's singular with its number ("Party 5" for "Parties 5"), the numbering scheme and the Libraries group "In this project" read in the window's language, and a row's label follows a language switch.
+- `text-change`: what an importer keeps of its source reads in words that name it ("QET title block", "EPLAN part") in Properties, the project's drawing and frame settings and default for wires read in words, and the company's logo is a row of its own beside its notice; none reads by its stored name.
 - `text-change`: a value's chip names the library copy it comes from by its part number and version, not by two identifiers, and a generated page's block by its title ("untitled" without one).
 - `behaviour-change`: a command log recorded with `--record` writes each command in its struct's form (docs/design/17-commands-cli.md §2.1): a move by drag or arrow keys records `"delta":[0,0]`, a usual medium `"discipline":"pneumatic"`; the log replays as before.
 - `behaviour-change`: the sentence after Update library, after an EPLAN set's update and after the paste's update counts the library copies the update changed ("1 library copy updated." where a part drawn otherwise said "3"), and says "No library copy needed updating." where it changed none, not "1".

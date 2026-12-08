@@ -19,11 +19,13 @@ use serde_json::json;
 /// What the walk gathers: every row's `(kind, label path, label)`, the rows whose label is made from their path and the
 /// rows of a tagged value, a tuple, a map or a technical value that show the stored value's raw words.
 #[derive(Default)]
-struct Rows {
-    all: BTreeSet<(String, String, String)>,
-    unworded: BTreeSet<String>,
-    raw: BTreeSet<String>,
-    keys: BTreeSet<String>,
+pub(crate) struct Rows {
+    pub(crate) all: BTreeSet<(String, String, String)>,
+    pub(crate) unworded: BTreeSet<String>,
+    pub(crate) raw: BTreeSet<String>,
+    pub(crate) keys: BTreeSet<String>,
+    /// Every row's `(kind, path)`, to say that a walk reached what it is for.
+    pub(crate) seen: BTreeSet<(String, String)>,
 }
 
 /// Whether `s` is a stored key or an identifier by what it is, not by its spelling: an identifier (a UUID), or a word
@@ -102,10 +104,15 @@ fn generic(path: &str) -> String {
 }
 
 /// Whether a row may be named by a name that data holds ([`RowLabel::stored`]), by what it is: a field of the project's
-/// own, a technical value, a list item named by what it holds, or a member of free data that no text of the program
-/// names. A member the schema does not list is no open set for that: where the program has a text for it, the row takes
-/// the words. Every other row is a field or a row the program names, whose label is a keyed text.
-fn open_set(section: &SheetSection, row: &PropRow) -> bool {
+/// own, a technical value, a list item named by what it holds, or a member of free data that nobody in the program names.
+/// A member the program names is no open set: one under its own prefixes (`ew.`, `qet.`, `eplan.`: the company's, an
+/// importer's), one the schema does not list but the catalogue does, one a text of the program words. Every other row is a
+/// field or a row the program names, whose label is a keyed text.
+pub(crate) fn open_set(section: &SheetSection, row: &PropRow) -> bool {
+    let member = row.path.trim_start_matches('[');
+    if ["ew.", "qet.", "eplan."].iter().any(|p| member.starts_with(p)) {
+        return false;
+    }
     if row.path.ends_with(']') || row.path.starts_with("own.") {
         return true;
     }
@@ -120,7 +127,7 @@ fn open_set(section: &SheetSection, row: &PropRow) -> bool {
 /// Whether the label of `row` is a text of the program, in both languages, or a name of an open set made by the one
 /// door for it: a field of the catalogue by the text its kind and path name, a derived or layout row by its own keyed
 /// text, a name that data holds only in a row of an open set.
-fn worded(section: &SheetSection, row: &PropRow) -> bool {
+pub(crate) fn worded(section: &SheetSection, row: &PropRow) -> bool {
     let label = &row.label;
     match label.text() {
         None => strings::field_label_texts(&section.kind, &row.path_for_label()).len() == 2,
@@ -131,12 +138,17 @@ fn worded(section: &SheetSection, row: &PropRow) -> bool {
 
 /// The rows of the sheet on show into `out`.
 fn rows_on_show(s: &ShellModel, out: &mut Rows) {
-    let Some(sheet) = s.properties().sheet() else {
-        return;
-    };
+    if let Some(sheet) = s.properties().sheet() {
+        rows_of_sheet(sheet, out);
+    }
+}
+
+/// The rows of `sheet` into `out`: each row's label by its type, its explanation, its value and its chip's arguments.
+pub(crate) fn rows_of_sheet(sheet: &ew_viewmodel::properties::PropertySheet, out: &mut Rows) {
     for section in &sheet.sections {
         for row in &section.rows {
             let generic = generic(&row.path_for_label());
+            out.seen.insert((section.kind.clone(), row.path.clone()));
             let label = row_label(section, row);
             if !worded(section, row) {
                 out.unworded

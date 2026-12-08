@@ -430,8 +430,11 @@ One path, from the place a thing is found to the words on a screen or a page.
    take a stored name; the tests do: the one over every kind refuses a catalogue field without its label key in both
    languages, and the walk over the sample refuses a stored name on any row but an open set's: a field of the project's
    own, a part's technical value of a key the program has no word for, the item of a list that a person named, a member
-   of free data that no text of the program names. A member the program writes itself is in the catalogue, listed
-   or not by the schema (the settings' `drawing` and `frames`), and takes its words. A provenance chip names a library
+   of free data that no text of the program names. A member the program writes or reads by name is no open set,
+   listed by the schema or not: the settings' `drawing`, `frames` and `wire_default` are fields of the catalogue; what an
+   importer keeps of its source (`qet.*`, `eplan.*`) takes words that name the source ("QET title block"; one function in
+   `properties/sections.rs`, and a test reads the importers' sources, so a new member without words fails); the company
+   member (`ew.company`) is no row, its parts (name, notice, logo) are. A provenance chip names a library
    copy by its part number and a generated page by its block's title, never by an identifier or a stored key. The heading over one
    item of a list is that name, else the list's singular with its number (`field-word-<list>-item`: "Party 5"),
    never its plural. A row's explanation is its own key (`field-help-<kind>-<path>`), shown as the label's tooltip.

@@ -624,7 +624,6 @@ field-word-packs = Pakketten
 field-word-page = Pagina
 field-word-page-digests = Paginahashes
 field-word-page-notes = Paginanotities
-field-word-params = Parameters
 field-word-parent = Bovenliggend
 field-word-part-use = Artikelgebruik
 field-word-parties = Personen en organisaties

@@ -56,6 +56,40 @@ fn item_name(item: &Value) -> Option<crate::TextArg> {
     })
 }
 
+impl RowLabel {
+    /// The label of a field of the catalogue: made here, where the walker makes the catalogue's rows, and nowhere else.
+    fn field() -> RowLabel {
+        RowLabel(super::Form::Field)
+    }
+}
+
+/// The words of a member of a record's free members that the program itself writes or reads by name and that is no field
+/// of the schema: what an importer keeps of its source (`qet.*`, `eplan.*`), each by the source it comes from, so that
+/// "QET label" is no word beside the program's own label rows. A member the program names that is missing here has no
+/// words (the walk over an import's sheets names it): `None` is for data that nobody in the program names.
+pub(super) fn program_member_words(kind: &str, name: &str) -> Option<crate::Text> {
+    Some(match name {
+        // The parameters of a block's report kind, which the kind reads from the block's free members.
+        "params" if kind == "report_block" => text!("field-word-params"),
+        "qet.label" => text!("member-qet-label"),
+        "qet.structure" => text!("member-qet-structure"),
+        "qet.info" => text!("member-qet-info"),
+        "qet.folio" => text!("member-qet-folio"),
+        "qet.properties" => text!("member-qet-properties"),
+        "qet.project_properties" => text!("member-qet-project-properties"),
+        "qet.designation" => text!("member-qet-designation"),
+        "qet.num" => text!("member-qet-num"),
+        "qet.titleblock" => text!("member-qet-titleblock"),
+        "qet.function" => text!("member-qet-function"),
+        "qet.tension_protocol" => text!("member-qet-tension-protocol"),
+        "qet.color" => text!("member-qet-color"),
+        "qet.section" => text!("member-qet-section"),
+        "eplan.part" => text!("member-eplan-part"),
+        "eplan.structure" => text!("member-eplan-structure"),
+        _ => return None,
+    })
+}
+
 /// One row before the category order: whether it is derived.
 pub(super) struct Built {
     pub(super) row: PropRow,
@@ -421,6 +455,10 @@ impl SectionCx<'_, '_> {
             names.extend(FIXED_SETTINGS.iter().map(|s| (*s).to_owned()));
         }
         for name in names {
+            // The company's members are rows of their own (the company name, the notice, the logo): no row for the member.
+            if rpath.is_empty() && self.kind == "project" && name == ew_schema::COMPANY_MEMBER {
+                continue;
+            }
             let path = if rpath.is_empty() {
                 segment(&name)
             } else {
@@ -451,12 +489,16 @@ impl SectionCx<'_, '_> {
             };
             let first = out.len();
             self.emit(&spec, &path, depth, out);
-            // A member that neither the schema nor the catalogue lists is free data (a newer format's, a plugin's) that no
-            // text of the program names: its label is the name it was stored by. The members the program writes itself
-            // are in the catalogue and take their words.
+            // A member the schema does not list is the catalogue's (the program's settings), one an importer keeps (worded by
+            // its source), or free data that nobody in the program names (a newer format's, a plugin's): only that one is
+            // shown by the name it was stored by.
             if fixed.is_none() {
+                let label = match program_member_words(self.kind, &name) {
+                    Some(words) => RowLabel::from(words),
+                    None => RowLabel::stored(name.clone()),
+                };
                 for b in &mut out[first..] {
-                    b.row.label = RowLabel::stored(name.clone());
+                    b.row.label = label.clone();
                 }
             }
         }
@@ -699,6 +741,38 @@ fn company_notice_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
             source: None,
             named_reference: false,
             label: text!("field-word-notice").into(),
+            link: None,
+            note: None,
+            words: Vec::new(),
+        },
+        derived: false,
+    });
+}
+
+/// The Company logo row (`project/[ew.company].logo`), read-only: the format of the image the project holds, which the
+/// new-project wizard chose. A project without a logo shows no row. It is the member's last part that was no row.
+fn company_logo_row(q: &Q, built: &mut Vec<Built>) {
+    const PATH: &str = "[ew.company].logo";
+    let Some(logo) = ew_schema::company_logo(&q.project().extra, |_| None) else {
+        return;
+    };
+    let text = logo.format.ext().to_uppercase();
+    let json = serde_json::to_value(logo).unwrap_or(Value::Null);
+    built.push(Built {
+        row: PropRow {
+            key: format!("project/{PATH}"),
+            path: PATH.to_owned(),
+            category: Category::Texts,
+            depth: 0,
+            ty: FieldType::Text,
+            value: RowValue::One { json, text },
+            provenance: Provenance::Authored,
+            actions: Vec::new(),
+            route: EditRoute::ReadOnly(FieldReadOnly::NoCommand),
+            identifier: false,
+            source: None,
+            named_reference: false,
+            label: text!("member-company-logo").into(),
             link: None,
             note: None,
             words: Vec::new(),
@@ -996,6 +1070,7 @@ impl Session {
             label_file_row(q, &mut built);
             company_notice_row(q, cx, &mut built);
             company_name_row(q, cx, &mut built);
+            company_logo_row(q, &mut built);
             sets_edited_elsewhere(&mut built);
         }
         // A valve's position is its derived row, not the stored member a second time; an aspect's structure row (with

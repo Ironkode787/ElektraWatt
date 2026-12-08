@@ -501,7 +501,7 @@ fn device_from_part_places_an_imported_a9f78116_as_102f2() {
         [
             "    row \"device/parts\" \"Parts\" \"A9F78116 × 1\" authored actions edit clear",
             // The imported part's use under Parts, its technical values under Technical data.
-            "    row \"device/parts[0].part\" \"Part\" \"A9F78116 (Schneider Electric)\" library \"v1.0.0\" actions edit",
+            "    row \"device/parts[0].part\" \"Part\" \"A9F78116 (Schneider Electric)\" library \"A9F78116 v1.0.0\" actions edit",
             "    row \"device/derived.tech.rated_current\" \"Rated current\" \"16 A\" inherited \"A9F78116\" actions edit",
             "    row \"device/derived.tech.characteristic\" \"Characteristic\" \"B\" inherited \"A9F78116\" actions edit"
         ]

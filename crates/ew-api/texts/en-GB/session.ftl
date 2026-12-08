@@ -1358,3 +1358,24 @@ field-word-notice = Notice
 field-device-derived-printed-label = Printed label
 choice-page-based = Page-based
 block-untitled = untitled
+
+# The members of a record that the program itself writes or reads by name and that its schema does not list: an importer's, each named by
+# its source (`qet.*`, `eplan.*`), the company's logo, the project's default for wires.
+member-qet-label = QET label
+member-qet-structure = QET structure
+member-qet-info = QET info
+member-qet-folio = QET folio
+member-qet-properties = QET properties
+member-qet-project-properties = QET project properties
+member-qet-designation = QET designation
+member-qet-num = QET number
+member-qet-titleblock = QET title block
+member-qet-function = QET function
+member-qet-tension-protocol = QET tension and protocol
+member-qet-color = QET colour
+member-qet-section = QET cross-section
+member-eplan-part = EPLAN part
+member-eplan-structure = EPLAN structure
+member-company-logo = Company logo
+field-project-settings-wire-default = Wire default
+field-word-params = Parameters

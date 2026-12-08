@@ -1340,3 +1340,24 @@ field-word-notice = Mededeling
 field-device-derived-printed-label = Gedrukt label
 choice-page-based = Per pagina
 block-untitled = zonder titel
+
+# De leden van een record die het programma zelf op naam schrijft of leest en die zijn schema niet kent: die van een importeur, elk bij
+# zijn bron genoemd (`qet.*`, `eplan.*`), het bedrijfslogo, de standaard van het project voor draden.
+member-qet-label = QET-label
+member-qet-structure = QET-structuur
+member-qet-info = QET-info
+member-qet-folio = QET-folio
+member-qet-properties = QET-eigenschappen
+member-qet-project-properties = QET-projecteigenschappen
+member-qet-designation = QET-aanduiding
+member-qet-num = QET-nummer
+member-qet-titleblock = QET-titelblok
+member-qet-function = QET-functie
+member-qet-tension-protocol = QET-spanning en protocol
+member-qet-color = QET-kleur
+member-qet-section = QET-doorsnede
+member-eplan-part = EPLAN-artikel
+member-eplan-structure = EPLAN-structuur
+member-company-logo = Bedrijfslogo
+field-project-settings-wire-default = Standaarddraad
+field-word-params = Parameters

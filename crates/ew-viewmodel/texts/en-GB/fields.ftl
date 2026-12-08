@@ -633,7 +633,6 @@ field-word-packs = Packs
 field-word-page = Page
 field-word-page-digests = Page digests
 field-word-page-notes = Page notes
-field-word-params = Parameters
 field-word-parent = Parent
 field-word-part-use = Part use
 field-word-parties = Parties

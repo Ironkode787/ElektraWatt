@@ -231,8 +231,9 @@ pub struct PropRow {
 /// needs no new row.
 ///
 /// **What the type guarantees.** Its insides are private, and there are three ways in, so no label is made from a
-/// `String` anywhere else: [`RowLabel::field`] (a field of the catalogue, made only where the catalogue's walker makes
-/// a row), a keyed text (`From<Text>`, [`RowLabel::numbered`]), and [`RowLabel::stored`] (a name that data holds). A
+/// `String` anywhere else: the label of a field of the catalogue (made in `properties/sections.rs` alone, where the
+/// catalogue's walker makes its rows: the shell words it from the text the field's kind and path name, `field-<kind>-<path>`,
+/// and a missing text shows as every missing text does), a keyed text (`From<Text>`, [`RowLabel::numbered`]), and [`RowLabel::stored`] (a name that data holds). A
 /// text that carries no key (`Text::bare`) given to the keyed way is not worded: it becomes the stored form, which
 /// the check below sees. The type cannot tell the two apart by its own type, since `Text` is one type; it tells by
 /// [`Text::is_bare`](crate::Text::is_bare) when the label is made.
@@ -256,13 +257,6 @@ enum Form {
 }
 
 impl RowLabel {
-    /// The label of a field of the catalogue (a member of a record by its path): the shell words it from the text the
-    /// field's kind and path name (`field-<kind>-<path>`; a missing text shows as every missing text does). The text
-    /// cannot be made here, since a key is a literal of the crate that owns its files.
-    pub(crate) fn field() -> RowLabel {
-        RowLabel(Form::Field)
-    }
-
     /// The label of a name that data holds (a field of the project's own, a technical value of a part's own key, a list
     /// item a person named, a member no text of the program names): shown as it was written, in the reader's language
     /// where it was written in several. The one door a name enters a label by.
@@ -275,7 +269,7 @@ impl RowLabel {
         RowLabel::from(text!("row-numbered", word, number.to_string()))
     }
 
-    /// Whether it is the label of a field of the catalogue ([`RowLabel::field`]).
+    /// Whether it is the label of a field of the catalogue.
     pub fn is_field(&self) -> bool {
         matches!(self.0, Form::Field)
     }
@@ -1504,5 +1498,50 @@ mod tests {
             }
         }
         assert_eq!(order_key(&q, Kind::Device, device, None).0, "-101F1");
+    }
+
+    /// Every member the importers keep in a project record (a page, a device, a connection, the project: the sources of
+    /// `ew-import-qet`'s `project` module and of `ew-import-eplan`'s report import) has its words, so that a sheet never shows
+    /// it by the name it is stored by. The names are read from those sources, so no list is kept here: a member an importer
+    /// adds and no text words fails this test.
+    #[test]
+    fn every_member_an_importer_keeps_in_a_project_record_has_words() {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut sources = Vec::new();
+        for entry in std::fs::read_dir(crates.join("ew-import-qet/src/project")).unwrap() {
+            sources.push(entry.unwrap().path());
+        }
+        sources.push(crates.join("ew-import-eplan/src/report.rs"));
+        let mut names = BTreeSet::new();
+        for file in sources
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            let text = std::fs::read_to_string(file).unwrap();
+            for prefix in ["\"qet.", "\"eplan."] {
+                for (at, _) in text.match_indices(prefix) {
+                    // A member read from a library document (`.get("qet.uuid")`) is no member of a project record.
+                    if text[..at].trim_end().ends_with("get(") || text[..at].ends_with("strip_prefix(") {
+                        continue;
+                    }
+                    let rest = &text[at + 1..];
+                    if let Some(end) = rest.find('"') {
+                        names.insert(rest[..end].to_owned());
+                    }
+                }
+            }
+        }
+        assert!(
+            names.contains("qet.titleblock") && names.contains("eplan.part"),
+            "{names:?}"
+        );
+        let unworded: Vec<&String> = names
+            .iter()
+            .filter(|n| sections::program_member_words("device", n).is_none())
+            .collect();
+        assert!(
+            unworded.is_empty(),
+            "members of an importer without words: {unworded:?}"
+        );
     }
 }
