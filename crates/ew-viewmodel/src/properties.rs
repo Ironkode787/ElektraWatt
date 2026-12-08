@@ -22,8 +22,7 @@ use crate::strings::Key;
 use crate::{count_key, key};
 pub use ew_api::output::{
     Category, EditRoute, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction, RowLabel,
-    RowValue,
-    SheetSection, SheetWhat, SourceLink,
+    RowValue, SheetSection, SheetWhat, SourceLink,
 };
 use serde_json::Value;
 
@@ -475,8 +474,9 @@ pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
     match &row.label {
         RowLabel::Words(words) | RowLabel::Stored(words) => strings::render(words),
         // A field the check over every kind leaves without a text shows the name it is stored by, not a name made of it.
-        RowLabel::Field => strings::field_words(&section.kind, &row.path_for_label())
-            .unwrap_or_else(|| row.path_for_label()),
+        RowLabel::Field => {
+            strings::field_words(&section.kind, &row.path_for_label()).unwrap_or_else(|| row.path_for_label())
+        }
     }
 }
 

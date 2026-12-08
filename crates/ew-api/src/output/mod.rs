@@ -205,8 +205,8 @@ pub use preview::PreviewEntity;
 pub use project_diff::textconv;
 pub use properties::{
     CABLE_SOURCE_ROW, CompanyColour, DeviceMedia, FindingChip, PropRow, PropertySheet, Provenance, RowAction,
-    RowLabel, RowLink, RowValue, SelectionWords, SheetHeader, SheetSection, SheetWhat, SourceLink, UNNUMBERED_WIRE,
-    WireColours, WireEnd,
+    RowLabel, RowLink, RowValue, SelectionWords, SheetHeader, SheetSection, SheetWhat, SourceLink,
+    UNNUMBERED_WIRE, WireColours, WireEnd,
 };
 pub(crate) use rack::card_pins;
 pub use rack::{

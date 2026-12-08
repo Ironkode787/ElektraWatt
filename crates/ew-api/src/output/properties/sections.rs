@@ -21,8 +21,8 @@ use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::fluid_line_rows;
 use super::{
-    DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue, SheetSection, added_numbers_read_only, json_at,
-    lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
+    DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue, SheetSection, added_numbers_read_only,
+    json_at, lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
 };
 use crate::Session;
 use crate::commands::SetFields;

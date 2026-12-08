@@ -105,7 +105,11 @@ impl ShellModel {
                         texts: many.to_vec(),
                     },
                 };
-                rows.push(row(field.key, RowLabel::stored(ew_api::TextArg::Ml(field.label)), value));
+                rows.push(row(
+                    field.key,
+                    RowLabel::stored(ew_api::TextArg::Ml(field.label)),
+                    value,
+                ));
             }
             if !page {
                 let mut new = row(

@@ -182,9 +182,13 @@ impl Session {
             };
         }
         let props: [(&str, crate::Text, &str, FieldType, Getter); 7] = [
-            ("csa", text!("field-word-csa"), "overrides.csa", FieldType::Csa, |e| {
-                prov!(e.csa)
-            }),
+            (
+                "csa",
+                text!("field-word-csa"),
+                "overrides.csa",
+                FieldType::Csa,
+                |e| prov!(e.csa),
+            ),
             (
                 "colour",
                 text!("field-word-colour"),
@@ -725,7 +729,11 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
         }));
         let part = FieldType::Optional(Box::new(FieldType::Link { kind: "part".into() }));
         let editable = one_wire && holder;
-        let [(end_name, end_label), (part_name, part_label), (marker_name, marker_label)] = names;
+        let [
+            (end_name, end_label),
+            (part_name, part_label),
+            (marker_name, marker_label),
+        ] = names;
         for ((name, label), ty, per, by_hand) in [
             ((end_name, end_label), treatment, ends, by_hand_end),
             ((part_name, part_label), part, parts, by_hand_part),

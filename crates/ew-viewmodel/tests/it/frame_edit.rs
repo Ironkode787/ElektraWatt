@@ -188,7 +188,10 @@ fn frame_groups(s: &ShellModel) -> Vec<(String, Vec<String>)> {
             ew_viewmodel::properties::Block::Topic(t) => out.push((t.title, Vec::new())),
             ew_viewmodel::properties::Block::Rows { rows, .. } => {
                 if let Some((_, labels)) = out.last_mut() {
-                    labels.extend(rows.iter().map(|v| ew_viewmodel::properties::row_label(v.section, v.row)));
+                    labels.extend(
+                        rows.iter()
+                            .map(|v| ew_viewmodel::properties::row_label(v.section, v.row)),
+                    );
                 }
             }
             _ => {}

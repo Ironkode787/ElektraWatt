@@ -26,8 +26,8 @@ use ew_schema::{
     Sha256,
 };
 
-use super::{Builder, NavRole, kind_text};
 use super::plain;
+use super::{Builder, NavRole, kind_text};
 use crate::library::{IndexState, LibraryInfo, Tier};
 use crate::{CopyState, Session};
 use ew_derive::short_tag;
@@ -794,7 +794,15 @@ impl Session {
             for (lib, c) in rows {
                 listed.insert(c.id.as_uuid());
                 let segment = format!("macro:{}:{}", lib.id, c.item_id.as_uuid());
-                macro_row(b, tnode, &segment, &c, plain(lib.name.clone()), Some(word), state(&c));
+                macro_row(
+                    b,
+                    tnode,
+                    &segment,
+                    &c,
+                    plain(lib.name.clone()),
+                    Some(word),
+                    state(&c),
+                );
             }
         }
         let held: Vec<LibCopy<MacroDef>> = q

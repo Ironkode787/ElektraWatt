@@ -162,7 +162,13 @@ pub(crate) fn things_section(
             ),
         };
         // The sentence is the line under the row, which wraps; the row holds the action that narrows the selection.
-        let mut r = phrase_row(k, "place", text!("field-word-place"), Vec::new(), Provenance::Authored);
+        let mut r = phrase_row(
+            k,
+            "place",
+            text!("field-word-place"),
+            Vec::new(),
+            Provenance::Authored,
+        );
         r.category = Category::Place;
         r.note = Some(sentence);
         if !free.is_empty() {

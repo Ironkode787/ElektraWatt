@@ -31,7 +31,8 @@ struct Rows {
 fn stored_keys(text: &Text, out: &mut Vec<String>) {
     let raw = |s: &str| {
         s.contains(['-', '_'])
-            && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+            && s.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
             && s.starts_with(|c: char| c.is_ascii_lowercase())
     };
     for arg in text.args() {
@@ -248,7 +249,11 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
             .unwrap_or_else(|| panic!("a row {key}"))
     };
     // A catalogue row, a derived row and a layout row.
-    let keys = ["device/function_text", "device/derived.tag", "placement/derived.footprint"];
+    let keys = [
+        "device/function_text",
+        "device/derived.tag",
+        "placement/derived.footprint",
+    ];
     let rows = keys.map(row);
     assert!(matches!(rows[0].1.label, RowLabel::Field), "a catalogue row");
     assert!(matches!(rows[1].1.label, RowLabel::Words(_)), "a derived row");
@@ -271,7 +276,11 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
     let sheet = s.properties().sheet().expect("the project's sheet").clone();
-    let section = sheet.sections.iter().find(|sec| sec.kind == "project").expect("a project section");
+    let section = sheet
+        .sections
+        .iter()
+        .find(|sec| sec.kind == "project")
+        .expect("a project section");
     let party = section
         .rows
         .iter()
@@ -282,7 +291,10 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         RowValue::One { json, .. } => json["name"].clone(),
         other => panic!("a party's value: {other:?}"),
     };
-    assert!(matches!(&party.label, RowLabel::Stored(_)), "a named party is headed by its name");
+    assert!(
+        matches!(&party.label, RowLabel::Stored(_)),
+        "a named party is headed by its name"
+    );
     let english = row_label(section, party);
     let named = match &name {
         serde_json::Value::String(only) => *only == english,

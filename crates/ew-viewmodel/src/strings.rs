@@ -1469,7 +1469,9 @@ mod tests {
                 if let Some(list) = s.path.strip_suffix("[]")
                     && field_label_texts(kind, &format!("{list}[0]")).len() != 2
                 {
-                    named.insert(format!("{field}: no singular, in both languages, to head an item"));
+                    named.insert(format!(
+                        "{field}: no singular, in both languages, to head an item"
+                    ));
                 }
                 let reason = match &s.route {
                     EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => Some(why),

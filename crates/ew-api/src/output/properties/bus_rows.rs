@@ -351,7 +351,11 @@ pub(super) fn bus_line_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -
         })
     };
     vec![
-        row("bus_cable", text!("field-connection-derived-bus-cable"), cable_per),
+        row(
+            "bus_cable",
+            text!("field-connection-derived-bus-cable"),
+            cable_per,
+        ),
         row("bus_plugs", text!("field-connection-derived-bus-plugs"), plug_per),
     ]
 }

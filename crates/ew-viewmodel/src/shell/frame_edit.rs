@@ -537,40 +537,39 @@ impl ShellModel {
     pub(super) fn frame_sheet(&self, choice: &FrameChoice) -> Option<PropertySheet> {
         let facts = self.frame_facts()?;
         let read_only = self.read_only_reason().map(str::to_owned);
-        let row =
-            |key: &str,
-             label: crate::strings::Key<'static>,
-             ty: FieldType,
-             text: String,
-             json: Value,
-             editable: bool| PropRow {
-                key: format!("{FRAME_KIND}/{key}"),
-                path: key.to_owned(),
-                category: Category::Other,
-                depth: 0,
-                ty,
-                value: RowValue::One { json, text },
-                provenance: Provenance::Authored,
-                actions: if editable {
-                    vec![RowAction::Edit]
-                } else {
-                    Vec::new()
-                },
-                route: if editable {
-                    EditRoute::Command {
-                        command: "form.edit".to_owned(),
-                    }
-                } else {
-                    EditRoute::ReadOnly(FieldReadOnly::NoCommand)
-                },
-                identifier: false,
-                source: None,
-                named_reference: false,
-                label: ew_api::Text::from(label).into(),
-                link: None,
-                note: None,
-                words: Vec::new(),
-            };
+        let row = |key: &str,
+                   label: crate::strings::Key<'static>,
+                   ty: FieldType,
+                   text: String,
+                   json: Value,
+                   editable: bool| PropRow {
+            key: format!("{FRAME_KIND}/{key}"),
+            path: key.to_owned(),
+            category: Category::Other,
+            depth: 0,
+            ty,
+            value: RowValue::One { json, text },
+            provenance: Provenance::Authored,
+            actions: if editable {
+                vec![RowAction::Edit]
+            } else {
+                Vec::new()
+            },
+            route: if editable {
+                EditRoute::Command {
+                    command: "form.edit".to_owned(),
+                }
+            } else {
+                EditRoute::ReadOnly(FieldReadOnly::NoCommand)
+            },
+            identifier: false,
+            source: None,
+            named_reference: false,
+            label: ew_api::Text::from(label).into(),
+            link: None,
+            note: None,
+            words: Vec::new(),
+        };
         let text = |k: crate::strings::Key<'static>| strings::text(k).to_owned();
         let mut header = ew_api::output::SheetHeader::default();
         let rows = match choice {
@@ -662,9 +661,12 @@ impl ShellModel {
                     crate::count_key!("frame-pages"),
                     facts.frame_pages.len(),
                 ));
-                let typed = |key: &str, label: crate::strings::Key<'static>, ty: FieldType, text: String, json: Value| {
-                    row(key, label, ty, text, json, true)
-                };
+                let typed =
+                    |key: &str,
+                     label: crate::strings::Key<'static>,
+                     ty: FieldType,
+                     text: String,
+                     json: Value| { row(key, label, ty, text, json, true) };
                 self.ruler_rows(&facts, &typed)
             }
             FrameChoice::Frame => {

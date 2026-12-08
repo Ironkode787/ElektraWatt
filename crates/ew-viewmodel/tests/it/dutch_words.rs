@@ -796,7 +796,13 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
             .collect()
     };
     for (language, kind, page, route, point) in [
-        ("en", "Line kind: Working", "Page: 201 Pneumatics", "Route: ", "Point "),
+        (
+            "en",
+            "Line kind: Working",
+            "Page: 201 Pneumatics",
+            "Route: ",
+            "Point ",
+        ),
         (
             "nl",
             "Leidingsoort: Werkleiding",
@@ -1468,7 +1474,10 @@ fn a_strips_accessory_rows_take_the_kinds_word() {
             } else {
                 ew_api::output::accessory_kind_word(kind)
             };
-            assert_eq!(ew_viewmodel::properties::row_label(sec, row), strings::render(&word));
+            assert_eq!(
+                ew_viewmodel::properties::row_label(sec, row),
+                strings::render(&word)
+            );
         }
         assert!(strings::field_help("device", "derived.accessory.marker").is_some());
     }
