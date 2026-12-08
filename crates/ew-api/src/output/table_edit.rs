@@ -919,3 +919,58 @@ pub fn compose(member: &str, row_path: &str, base: Option<&Value>, leaf: &Value)
     }
     Some(root)
 }
+
+/// [`compose`] for the row at `row_path` of a record of `kind`: where the `null` leaf leaves an optional group that a
+/// member makes with nothing set (a party's address without its last line), the group goes as well, and so on up to the
+/// settable member, which is then `null`: the group is not there, as before its member was set. A group that is there
+/// with nothing set (a device's strip, a fail-safe module's safety data) stays, and so does a list's item.
+pub fn compose_row(
+    kind: &str,
+    member: &str,
+    row_path: &str,
+    base: Option<&Value>,
+    leaf: &Value,
+) -> Option<Value> {
+    let mut root = compose(member, row_path, base, leaf)?;
+    let Some(catalogue) = field_catalogue(kind).filter(|_| leaf.is_null() && row_path != member) else {
+        return Some(root);
+    };
+    let segs = segments(&row_path[member.len()..]);
+    // The groups above the leaf, innermost first; `n` segments below the member name each.
+    for n in (0..segs.len()).rev() {
+        let path = segs[..n].iter().fold(member.to_owned(), |p, s| match s {
+            Seg::Member(m) if m.contains('.') => format!("{p}[{m}]"),
+            Seg::Member(m) => format!("{p}.{m}"),
+            Seg::Index(i) => format!("{p}[{i}]"),
+        });
+        let optional = super::fields::spec_of(&catalogue, &path)
+            .is_some_and(|f| f.ty.is_optional() && super::fields::made_by_a_member(kind, &f.path, &f.ty));
+        let mut at = Some(&root);
+        for s in &segs[..n] {
+            at = at.and_then(|v| match s {
+                Seg::Member(m) => v.get(m),
+                Seg::Index(i) => v.get(i),
+            });
+        }
+        if !optional
+            || !at
+                .and_then(Value::as_object)
+                .is_some_and(serde_json::Map::is_empty)
+        {
+            break;
+        }
+        let Some((last, parents)) = segs[..n].split_last() else {
+            return Some(Value::Null);
+        };
+        let Seg::Member(name) = last else { break };
+        let mut parent = &mut root;
+        for s in parents {
+            parent = match s {
+                Seg::Member(m) => parent.get_mut(m)?,
+                Seg::Index(i) => parent.get_mut(*i)?,
+            };
+        }
+        parent.as_object_mut()?.remove(name);
+    }
+    Some(root)
+}

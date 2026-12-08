@@ -961,7 +961,13 @@ mod tests {
             let normal = walk_kind(k, &schema, &builtin);
             let guarded = walk_kind(k, &schema, &human);
             for (n, g) in normal.iter().zip(&guarded) {
-                if let EditRoute::FieldsSet { .. } = n.route {
+                // A field `fields.set` sets, edited by its row or by the place its row names.
+                let by_fields_set = match &n.route {
+                    EditRoute::FieldsSet { .. } => true,
+                    EditRoute::ReadOnly(FieldReadOnly::Command { command, .. }) => command == "fields.set",
+                    _ => false,
+                };
+                if by_fields_set {
                     editable += 1;
                     assert!(
                         matches!(&g.route, EditRoute::ReadOnly(FieldReadOnly::HumanOnly { command, .. })
@@ -1294,46 +1300,99 @@ mod tests {
         assert!(matches!(parse(ty, "  "), Err(InputError::Invalid(_))));
     }
 
-    /// Every field that `fields.set` takes, of every kind (`SETTABLE`), is in the grid either typed in words (no JSON
-    /// editor: a tagged value by its form and its members, an end of a connection by its tag, a map by its cells, a value
-    /// of one of two types by its first reading) or read-only with a reason that names the place that sets it. A type
-    /// that has no words to be typed in cannot make a settable field read-only on its own: a field that a type rule
-    /// closed would fail here.
-    #[test]
-    fn every_settable_field_is_edited_in_words_or_names_where_it_is_set() {
-        fn json(ty: &FieldType) -> bool {
-            match ty {
-                FieldType::Json | FieldType::Any => true,
-                FieldType::Optional(i) | FieldType::List(i) | FieldType::Map(i) => json(i),
-                FieldType::Tuple(types) | FieldType::Either(types) => types.iter().any(json),
-                FieldType::Variant(forms) => forms.iter().filter_map(|f| f.payload.as_ref()).any(json),
-                FieldType::Group(nodes) => nodes.iter().any(|n| json(&n.ty)),
-                _ => false,
-            }
-        }
-        // The places a reason may name are the closed set the route's tables hold.
+    /// Whether a row of the grid edits the field `node` of `catalogue` (`kind`), else the place that sets it is named:
+    /// the row offers Edit (an editor of words, a typed reader of its own, a dialog), or it is a heading over member rows
+    /// each of which edits its member and, while it can be absent and no one member makes it, its heading names the place
+    /// that does; or it is read-only with a reason that names that place. `Err` says which field fails and why.
+    fn edited_or_placed(kind: &str, catalogue: &[FieldSpec], node: &FieldSpec) -> Result<(), String> {
         let places = place_reasons();
         let names_a_place = |t: &crate::Text| places.iter().any(|p| p.key() == t.key());
+        let fail = |why: &str| {
+            Err(format!(
+                "{kind} {}: {why} ({:?}, {:?})",
+                node.path, node.ty, node.route
+            ))
+        };
+        match &node.route {
+            EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) if names_a_place(why) => return Ok(()),
+            EditRoute::ReadOnly(FieldReadOnly::Command {
+                action: Some(place), ..
+            }) if names_a_place(place) => return Ok(()),
+            EditRoute::ReadOnly(FieldReadOnly::OnSave) => return Ok(()),
+            EditRoute::ReadOnly(_) => return fail("read-only without a place"),
+            _ if edit_offered(kind, &node.path, &node.ty, &node.route) => return Ok(()),
+            _ => {}
+        }
+        let FieldType::Group(members) = node.ty.inner() else {
+            return fail("no row edits it and no place is named");
+        };
+        // A group that says another kind of thing (a device's strip) has no row while it is not there.
+        if node.ty.is_optional()
+            && !another_kind_of_thing(kind, &node.path)
+            && !made_by_a_member(kind, &node.path, &node.ty)
+            && absent_place(kind, &node.path).is_none()
+        {
+            return fail("not there, no one member makes it and its heading names no place");
+        }
+        for member in members {
+            let path = format!("{}.{}", node.path, segment(&member.name));
+            let Some(child) = catalogue.iter().find(|f| f.path == path) else {
+                return fail(&format!("its member {path} has no row"));
+            };
+            edited_or_placed(kind, catalogue, child)?;
+        }
+        Ok(())
+    }
+
+    /// Every field that a command of the grid's routes takes, of every kind (`fields.set`'s `SETTABLE`, the members of
+    /// `project.settings.set`), is edited by a row of the grid (an editor of words, a typed reader, a dialog, or member rows
+    /// that each edit a member) or names the place that sets it: no settable field leaves the grid silently. A list of
+    /// records, a reference or a value no words type that the grid has no row for names its place (the script command
+    /// where the window has none yet).
+    #[test]
+    fn every_settable_field_is_edited_in_words_or_names_where_it_is_set() {
         let mut settable = 0;
+        let mut failed = Vec::new();
+        for kind in catalogue_kinds().map(|k| k.name()) {
+            let catalogue = field_catalogue(kind).expect("a catalogue");
+            // The roots of the routes: the node at the path the command sets.
+            let fields_set = SETTABLE
+                .iter()
+                .find(|(k, _)| k.kind().name() == kind)
+                .map_or(&[][..], |(_, paths)| *paths);
+            for node in catalogue.iter() {
+                let root = fields_set.contains(&node.path.as_str())
+                    || match &node.route {
+                        EditRoute::SettingsMember { member } => {
+                            node.path == format!("settings.{member}")
+                                || member
+                                    .strip_prefix(ew_commands::commands::WORKSHOP_PREFIX)
+                                    .is_some_and(|m| node.path == format!("settings.workshop.{m}"))
+                        }
+                        EditRoute::SupplyMember { path } => node.path == format!("supply.{path}"),
+                        _ => false,
+                    };
+                if !root {
+                    continue;
+                }
+                settable += 1;
+                if let Err(why) = edited_or_placed(kind, &catalogue, node) {
+                    failed.push(why);
+                }
+            }
+        }
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
+        assert!(settable > 0);
+        let places = place_reasons();
+        let names_a_place = |t: &crate::Text| places.iter().any(|p| p.key() == t.key());
         for (kind, paths) in SETTABLE {
             let name = kind.kind().name();
             let catalogue = field_catalogue(name).expect("a catalogue");
             for path in *paths {
-                settable += 1;
                 let node = catalogue
                     .iter()
                     .find(|f| f.path == *path)
                     .unwrap_or_else(|| panic!("{name} {path}: no catalogue node"));
-                let ok = match &node.route {
-                    EditRoute::FieldsSet { .. } => !json(&node.ty),
-                    EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => names_a_place(why),
-                    EditRoute::ReadOnly(FieldReadOnly::Command {
-                        action: Some(place), ..
-                    }) => names_a_place(place),
-                    EditRoute::ReadOnly(FieldReadOnly::OnSave) => true,
-                    _ => false,
-                };
-                assert!(ok, "{name} {path}: {:?} {:?}", node.ty, node.route);
                 // Every form of such a field is made in the grid (with its members at their defaults, or typed as its word
                 // and a plain member, or by the field's typed reader) or its refusal names the place that makes it.
                 if let (FieldType::Variant(forms), EditRoute::FieldsSet { .. }) =
@@ -1352,6 +1411,54 @@ mod tests {
                 }
             }
         }
-        assert!(settable > 0);
+    }
+
+    /// A member set and cleared again leaves the settable value as it was before the set, for every optional group a
+    /// member makes, of every kind: the group is taken away with its last member, never left as `{}` (a party's address).
+    #[test]
+    fn a_member_set_and_cleared_leaves_the_value_as_before() {
+        use crate::output::table_edit::{Seg, compose_row, segments};
+        /// The value of the member down to the group's parent, each level with a member of its own that stays.
+        fn base(segs: &[Seg]) -> Value {
+            match segs.split_first() {
+                None => json!({"stays": 1}),
+                Some((Seg::Member(m), rest)) => {
+                    let mut level = json!({"stays": 1});
+                    level[m.as_str()] = base(rest);
+                    level
+                }
+                Some((Seg::Index(_), rest)) => json!([base(rest)]),
+            }
+        }
+        let mut walked = 0;
+        for kind in catalogue_kinds().map(|k| k.name()) {
+            for group in field_catalogue(kind).expect("a catalogue").iter() {
+                let (FieldType::Group(members), EditRoute::FieldsSet { path: member, .. }) =
+                    (group.ty.inner(), &group.route)
+                else {
+                    continue;
+                };
+                if !group.ty.is_optional() || !made_by_a_member(kind, &group.path, &group.ty) {
+                    continue;
+                }
+                let at = group.path.replace("[]", "[0]");
+                let row = format!("{at}.{}", segment(&members[0].name));
+                let before = (at != *member).then(|| {
+                    let below = &at[member.len()..];
+                    let segs = segments(below);
+                    base(&segs[..segs.len() - 1])
+                });
+                let set = compose_row(kind, member, &row, before.as_ref(), &json!(true)).expect("set");
+                let cleared = compose_row(kind, member, &row, Some(&set), &Value::Null).expect("cleared");
+                assert_eq!(
+                    Some(cleared).filter(|v| !v.is_null()),
+                    before,
+                    "{kind} {}",
+                    group.path
+                );
+                walked += 1;
+            }
+        }
+        assert!(walked > 0);
     }
 }

@@ -486,6 +486,196 @@ pub fn edit_offered(kind: &str, path: &str, ty: &FieldType, route: &EditRoute) -
     dialog || ty.has_editor() || typed_reader_of(kind, &settable_form(path), false)
 }
 
+/// Whether the optional group of fields at `path` of `kind` (of type `ty`), while it is not there, is made by setting one
+/// of its members: its members then stand as empty rows under its heading, and clearing its last member takes it away
+/// again. It is when it has one member, when every member has a value with nothing chosen, when a typed reader of its own
+/// reads it, and for the project's supply and the workshop's Rail fixing and Duct fixing (doc 12 §10.3). A device's aspect
+/// and a group in one, and a group of the project's settings, is made where its aspect or its settings are, and is there
+/// with nothing set (a strip with its defaults, a fail-safe module without its F-parameters); [`absent_place`] names that
+/// place.
+pub(crate) fn made_by_a_member(kind: &str, path: &str, ty: &FieldType) -> bool {
+    let FieldType::Group(members) = ty.inner() else {
+        return false;
+    };
+    let flat = settable_form(path);
+    let listed = kind == "project"
+        && (under(&flat, "supply")
+            || matches!(
+                flat.as_str(),
+                "settings.workshop.rail_fixing" | "settings.workshop.duct_fixing"
+            ));
+    let elsewhere = (kind == "device" && ew_commands::commands::ASPECTS.iter().any(|a| under(&flat, a)))
+        || (kind == "project" && flat.starts_with("settings."));
+    listed
+        || typed_reader(kind, &flat)
+        || (!elsewhere && (members.len() == 1 || ty.inner().default_value().is_some()))
+}
+
+/// The script command `fields.set`, where no setting of the window sets a field yet.
+const SCRIPT_FIELDS: Place = Some(|| text!("where-edited-set-property"));
+
+/// The script command `project.settings.set`, where no setting of the window sets a setting yet.
+const SCRIPT_SETTINGS: Place = Some(|| text!("where-edited-set-project-settings"));
+
+/// The bus line's Plugs row, whose Edit opens its cable form.
+const BUS_PLUGS: Place = Some(|| text!("where-edited-bus-plugs"));
+
+/// A module row's Safety data… in the PLC navigator.
+const SAFETY_DATA: Place = Some(|| text!("where-edited-safety-data"));
+
+/// Import from PLC software…, in the PLC menu.
+const PLC_IMPORT: Place = Some(|| text!("where-edited-plc-import"));
+
+/// New station…, in the PLC menu.
+const NEW_STATION: Place = Some(|| text!("where-edited-new-station"));
+
+/// The groups that, while they are not there, no one member of them makes (a [`made_by_a_member`] that is false) and
+/// that say no other kind of thing ([`another_kind_of_thing`]): kind, path, the place that makes them, which the group's
+/// heading names.
+const ABSENT_PLACES: &[(&str, &str, Place)] = &[
+    ("connection", "kind.bus.plug_a", BUS_PLUGS),
+    ("connection", "kind.bus.plug_b", BUS_PLUGS),
+    ("device", "plc_module.safety", SAFETY_DATA),
+    ("device", "plc_module.safety.range", SCRIPT_FIELDS),
+    ("device", "plc_module.type_ident", PLC_IMPORT),
+    ("report_block", "group", SCRIPT_FIELDS),
+];
+
+/// Whether the group at row path `path` of `kind`, while it is not there, says what the thing is not, and so has no row:
+/// a device's aspect (a strip, a terminal, a cable, an assembly), a function's bus port and interruption point, a page
+/// item's other variants (a free text is no graphic) and a graphic's other shapes.
+pub(crate) fn another_kind_of_thing(kind: &str, path: &str) -> bool {
+    match (kind, path) {
+        ("device", _) => ew_commands::commands::ASPECTS.contains(&path),
+        ("function", "bus_port" | "kind.ip") => true,
+        ("page_item", _) => ["kind.", "kind.graphic.shape."]
+            .iter()
+            .any(|v| path.strip_prefix(v).is_some_and(|rest| !rest.contains('.'))),
+        _ => false,
+    }
+}
+
+/// The place that makes the group at `path` of `kind` while it is not there, where no one member of it makes it.
+pub(crate) fn absent_place(kind: &str, path: &str) -> Option<crate::Text> {
+    let flat = settable_form(path);
+    ABSENT_PLACES
+        .iter()
+        .find(|(k, p, _)| *k == kind && *p == flat)
+        .and_then(|(_, _, place)| place.map(|p| p()))
+}
+
+/// The settable fields that no row of the grid edits (a list of records, a reference, a value no words type): kind, path,
+/// the command that sets them, and the place in the window that does, or the script command where none does yet. The
+/// row is read-only and names the place; the rows of its members keep their own routes.
+const ELSEWHERE: &[(&str, &str, &str, Place)] = &[
+    (
+        "project",
+        "parties",
+        "fields.set",
+        Some(|| text!("where-edited-title-block")),
+    ),
+    ("project", "user_props", "fields.set", OWN_FIELDS),
+    (
+        "project",
+        "settings.fluid",
+        "project.settings.set",
+        SCRIPT_SETTINGS,
+    ),
+    (
+        "project",
+        "settings.text_styles",
+        "project.settings.set",
+        Some(|| text!("where-edited-text-styles")),
+    ),
+    ("project", "settings.xref_format", "project.settings.set", WIZARD),
+    (
+        "project",
+        "settings.workshop.label_profile",
+        "project.settings.set",
+        Some(|| text!("where-edited-label-file")),
+    ),
+    (
+        "project",
+        "supply.origin.source",
+        "ip.supply_in",
+        Some(|| text!("where-edited-supply-in")),
+    ),
+    ("page", "user_props", "fields.set", OWN_FIELDS),
+    (
+        "device",
+        "tech_data",
+        "fields.set",
+        Some(|| text!("where-edited-tech-data")),
+    ),
+    ("device", "accessory_choices", "fields.set", SCRIPT_FIELDS),
+    ("device", "assembly.configs", "fields.set", SCRIPT_FIELDS),
+    ("device", "plc_station.config_project", "fields.set", NEW_STATION),
+    (
+        "device",
+        "strip.accessories",
+        "fields.set",
+        Some(|| text!("where-edited-add-accessory")),
+    ),
+    (
+        "device",
+        "strip.groups",
+        "fields.set",
+        Some(|| text!("where-edited-strip-editor")),
+    ),
+    ("device", "terminal.levels", "fields.set", SCRIPT_FIELDS),
+    // A port's nets follow the bus lines drawn between the ports (normaliser 14b).
+    ("function", "bus_port.logical_net", "fields.set", CANVAS),
+    ("function", "bus_port.physical_net", "fields.set", CANVAS),
+    (
+        "function",
+        "cp_overrides",
+        "fields.set",
+        Some(|| text!("where-edited-cp-rows")),
+    ),
+    (
+        "representation",
+        "text_slots",
+        "fields.set",
+        Some(|| text!("where-edited-text-slots")),
+    ),
+    ("channel", "safety.pair", "fields.set", SCRIPT_FIELDS),
+    ("structure_box", "external", "fields.set", SCRIPT_FIELDS),
+    ("structure_box", "outline", "fields.set", CANVAS),
+    (
+        "page_item",
+        "kind.graphic.shape.polyline.points",
+        "fields.set",
+        CANVAS,
+    ),
+    (
+        "page_item",
+        "kind.graphic.shape.polygon.points",
+        "fields.set",
+        CANVAS,
+    ),
+    (
+        "report_block",
+        "columns",
+        "fields.set",
+        Some(|| text!("where-edited-list-columns")),
+    ),
+    (
+        "report_block",
+        "added_rows",
+        "fields.set",
+        Some(|| text!("where-edited-own-rows")),
+    ),
+    ("report_block", "sort", "fields.set", SCRIPT_FIELDS),
+    ("report_block", "manual.include", "fields.set", SCRIPT_FIELDS),
+    ("report_block", "manual.exclude", "fields.set", SCRIPT_FIELDS),
+    ("revision", "page_notes", "fields.set", SCRIPT_FIELDS),
+    ("physical_net", "order_hint", "fields.set", SCRIPT_FIELDS),
+    ("structure_node", "aliases", "fields.set", SCRIPT_FIELDS),
+];
+
+/// The fields of the project's own: their rows and New field of your own….
+const OWN_FIELDS: Place = Some(|| text!("where-edited-own-fields"));
+
 /// The reasons a settable field is read-only in the grid, or a form is not made by it, each naming what edits it instead
 /// or where: the narrowing table's, the table of members other commands own and the table of forms made elsewhere.
 pub fn place_reasons() -> Vec<crate::Text> {
@@ -493,8 +683,12 @@ pub fn place_reasons() -> Vec<crate::Text> {
     let narrowed = NARROWED.iter().map(|(_, _, _, why)| why());
     let commands = OTHER_COMMANDS
         .iter()
+        .chain(ELSEWHERE)
         .filter_map(|(_, _, _, place)| place.map(|p| p()));
-    forms.chain(narrowed).chain(commands).collect()
+    let absent = ABSENT_PLACES
+        .iter()
+        .filter_map(|(_, _, place)| place.map(|p| p()));
+    forms.chain(narrowed).chain(commands).chain(absent).collect()
 }
 
 /// Whether `path` is `prefix` or lies below it.
@@ -543,8 +737,19 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
     if (kind, path) == ("project", "master.edited") {
         return EditRoute::ReadOnly(FieldReadOnly::OnSave);
     }
-    // 3. `fields.set` by the longest settable prefix.
+    // A settable field no row edits names the place that sets it (its members keep their routes).
+    if let Some((_, _, command, place)) = ELSEWHERE.iter().find(|(k, p, _, _)| *k == kind && *p == path) {
+        return through(
+            command,
+            *place,
+            EditRoute::ReadOnly(FieldReadOnly::Command {
+                command: (*command).to_owned(),
+                action: place.map(|p| p()),
+            }),
+        );
+    }
     let flat = settable_form(path);
+    // 3. `fields.set` by the longest settable prefix.
     let settable = SETTABLE
         .iter()
         .find(|(k, _)| k.kind().name() == kind)

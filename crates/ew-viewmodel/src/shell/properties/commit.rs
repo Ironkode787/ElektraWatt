@@ -21,7 +21,7 @@ use ew_api::commands::{
     MovePlacement, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
-use ew_api::output::table_edit::compose;
+use ew_api::output::table_edit::compose_row;
 use ew_api::output::{InputError, ParsedInput};
 use ew_api::{AnyCommand, Exposure};
 use ew_dl::EntityRef;
@@ -326,7 +326,7 @@ impl ShellModel {
                 _ => None,
             }
         };
-        let Some(new) = compose(&member, &row.path, base.as_ref(), &value) else {
+        let Some(new) = compose_row(&section.kind, &member, &row.path, base.as_ref(), &value) else {
             let message = strings::text(key!("props-cannot-compose")).to_owned();
             self.error_under_row(key.to_owned(), message.clone());
             return Outcome::Failed { message };

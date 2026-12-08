@@ -282,6 +282,11 @@ impl ShellModel {
                             text: name,
                         },
                         actions: vec![RowAction::Edit],
+                        // Typed here, though the list's own row names Title block fields… for its parties.
+                        route: crate::properties::EditRoute::FieldsSet {
+                            kind: "project".to_owned(),
+                            path: "parties".to_owned(),
+                        },
                         identifier: false,
                         source: None,
                         named_reference: false,

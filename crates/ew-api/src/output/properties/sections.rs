@@ -27,8 +27,8 @@ use super::{
 use crate::Session;
 use crate::commands::SetFields;
 use crate::output::fields::{
-    Category, EditRoute, FIXED_SETTINGS, FieldReadOnly, FieldSpec, FieldType, field_catalogue, format_with,
-    route_of, segment,
+    Category, EditRoute, FIXED_SETTINGS, FieldReadOnly, FieldSpec, FieldType, absent_place,
+    another_kind_of_thing, field_catalogue, format_with, made_by_a_member, route_of, segment,
 };
 
 /// One row before the category order: whether it is derived.
@@ -111,7 +111,13 @@ struct SectionCx<'a, 'q> {
 impl SectionCx<'_, '_> {
     /// The row of the node at `gpath` (catalogue) / `rpath` (with indices), then its subtree.
     fn emit(&self, spec: &FieldSpec, rpath: &str, depth: u8, out: &mut Vec<Built>) {
-        let values = values_at(self.jsons, rpath);
+        let mut values = values_at(self.jsons, rpath);
+        // An optional group a member makes, with nothing set (`"address": {}`, as an earlier Clear stored it), is not there.
+        if spec.ty.is_optional() && made_by_a_member(self.kind, &spec.path, &spec.ty) {
+            for v in &mut values {
+                *v = v.filter(|v| !v.as_object().is_some_and(serde_json::Map::is_empty));
+            }
+        }
         let value = row_value(self.cx, &spec.ty, &values);
         // Flatten bare container headers on Project (`master`, `settings`, `settings.workshop`), emitting their
         // children directly at depth 0 in their split categories.
@@ -149,19 +155,12 @@ impl SectionCx<'_, '_> {
             }
             return;
         }
-        // What the thing is not has no row. An empty aspect of a device (a strip, a terminal, a cable, an
-        // assembly), its place in a parent it does not have, a function's empty bus port and interruption point, and a
-        // page item's other variants (a free text is no graphic) and a graphic's other shapes belong to another kind of
-        // thing.
+        // What the thing is not has no row: a device's place in a parent it does not have, and what belongs to another
+        // kind of thing (an empty aspect of a device, a graphic's other shapes).
         let not_this = value == RowValue::Absent
             && match (self.kind, rpath) {
                 ("device", "position") => values_at(self.jsons, "parent").iter().all(Option::is_none),
-                ("device", _) => depth == 0 && ew_commands::commands::ASPECTS.contains(&rpath),
-                ("function", "bus_port" | "kind.ip") => true,
-                ("page_item", _) => ["kind.", "kind.graphic.shape."]
-                    .iter()
-                    .any(|v| rpath.strip_prefix(v).is_some_and(|rest| !rest.contains('.'))),
-                _ => false,
+                _ => another_kind_of_thing(self.kind, rpath),
             };
         if not_this {
             return;
@@ -169,6 +168,26 @@ impl SectionCx<'_, '_> {
         let mut route = spec.route.clone();
         if let Some(why) = &self.closed {
             route = EditRoute::ReadOnly(FieldReadOnly::Narrowed { why: why.clone() });
+        }
+        // A group that is not there and that no one member makes (a bus line's plug, a module's safety data) keeps its
+        // heading, read-only, naming the place that makes it; its members have no rows.
+        let unmade = value == RowValue::Absent
+            && spec.ty.is_optional()
+            && matches!(spec.ty.inner(), FieldType::Group(_))
+            && !made_by_a_member(self.kind, &spec.path, &spec.ty);
+        if unmade
+            && route.is_editable()
+            && let Some(place) = absent_place(self.kind, &spec.path)
+        {
+            let command = match &route {
+                EditRoute::FieldsSet { .. } => "fields.set".to_owned(),
+                EditRoute::Command { command } => command.clone(),
+                _ => "project.settings.set".to_owned(),
+            };
+            route = EditRoute::ReadOnly(FieldReadOnly::Command {
+                command,
+                action: Some(place),
+            });
         }
         let provenance = match (&value, self.generated) {
             (_, Some(block)) => Provenance::Generated {
@@ -185,9 +204,13 @@ impl SectionCx<'_, '_> {
             if crate::output::fields::edit_offered(self.kind, &spec.path, &spec.ty, &route) {
                 actions.push(RowAction::Edit);
             }
-            // A group that is not there has nothing to clear.
+            // A group that is not there has nothing to clear. A flag that is set (a wire's Shielded) is cleared back to not
+            // set, its member taken away: no record kind requires a flag.
             let absent_group = value == RowValue::Absent && matches!(spec.ty.inner(), FieldType::Group(_));
-            if (spec.ty.is_optional() || matches!(spec.ty.inner(), FieldType::List(_))) && !absent_group {
+            let set_flag = spec.ty == FieldType::Bool && value != RowValue::Absent;
+            if (spec.ty.is_optional() || matches!(spec.ty.inner(), FieldType::List(_)) || set_flag)
+                && !absent_group
+            {
                 actions.push(RowAction::Clear);
             }
         }
@@ -225,31 +248,8 @@ impl SectionCx<'_, '_> {
                 if value == RowValue::Absent && (device_aspect || no_supply) {
                     return;
                 }
-                // A group that cannot be made from one member (it has a required member that needs a choice) has no rows
-                // while it is not there: it is made where the thing is made.
-                // The workshop's Rail fixing and Duct fixing show their members while unset, at their defaults: setting
-                // one sets the fixing (doc 12 §10.3); a schematic project's supply shows its members while it has none.
-                let set_by_a_member = self.kind == "project"
-                    && (rpath == "supply"
-                        || rpath.starts_with("supply.")
-                        || matches!(
-                            rpath,
-                            "settings.workshop.rail_fixing" | "settings.workshop.duct_fixing"
-                        ));
-                // (A group of a device's aspect, of the project's settings or with a typed reader of its own is set where
-                // its aspect, its settings or its reader are: the PLC panel, Project ▸ Setup, the row's own words.)
-                let set_elsewhere = (self.kind == "device"
-                    && ew_commands::commands::ASPECTS
-                        .iter()
-                        .any(|a| rpath.starts_with(&format!("{a}."))))
-                    || (self.kind == "project" && rpath.starts_with("settings."));
-                if value == RowValue::Absent
-                    && spec.ty.is_optional()
-                    && !set_by_a_member
-                    && !crate::output::typed_reader(self.kind, &spec.path)
-                    && (set_elsewhere || spec.ty.inner().default_value().is_none())
-                {
-                    out.retain(|b| b.row.path != rpath);
+                // A group that one member cannot make stands as its heading alone, read-only (above).
+                if unmade {
                     return;
                 }
                 if device_aspect && values.iter().any(Option::is_none) {
@@ -428,15 +428,6 @@ impl SectionCx<'_, '_> {
 /// stock edits it), its parts no rows; the text styles with Text styles… (whose dialog holds the typeface too, which is
 /// no row).
 fn sets_edited_elsewhere(built: &mut Vec<Built>) {
-    /// The row edited in a place of its own: read-only, the place in its reason.
-    fn elsewhere(row: &mut PropRow, command: &str, place: crate::Text) {
-        row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
-            command: command.to_owned(),
-            action: Some(place),
-        });
-        row.actions
-            .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
-    }
     const STOCK: &str = "settings.workshop.stock";
     built.retain(|b| {
         !(b.row
@@ -457,13 +448,16 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 label: text!("action-edit-stock-link"),
                 actions: vec![("parts.stock", Value::Null)],
             });
-            elsewhere(&mut b.row, "workshop.stock", text!("where-edited-stock"));
+            // Read-only, Parts ▸ Workshop stock in its reason.
+            b.row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
+                command: "workshop.stock".to_owned(),
+                action: Some(text!("where-edited-stock")),
+            });
+            b.row
+                .actions
+                .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
         } else if b.row.path == "settings.text_styles" {
-            elsewhere(
-                &mut b.row,
-                "project.settings.set",
-                text!("where-edited-text-styles"),
-            );
+            // Read-only with Text styles… for its place, as the catalogue routes it.
             b.row.words = Vec::new();
             b.row.link = Some(super::RowLink {
                 label: text!("action-text-styles-link"),
@@ -597,14 +591,7 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
     let mut row = derived(DerivedRow {
         kind: "project",
         name: "label_file",
-        partner: Some((
-            PATH,
-            EditRoute::ReadOnly(FieldReadOnly::Command {
-                command: "project.settings.set".to_owned(),
-                action: Some(text!("where-edited-label-file")),
-            }),
-            false,
-        )),
+        partner: Some((PATH, Session::editable(Kind::Project, PATH), false)),
         category,
         ty: FieldType::Text,
         value: RowValue::One {

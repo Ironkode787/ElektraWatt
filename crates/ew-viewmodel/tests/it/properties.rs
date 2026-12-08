@@ -606,6 +606,104 @@ fn json_of(shell: &ShellModel, key: &str) -> Value {
     }
 }
 
+/// A flag set by hand is cleared back to not set: Shielded set on a wire, or on a potential, and cleared again leaves the
+/// record as it was before the set, with no `false` and no empty flags.
+#[test]
+fn a_flag_set_and_cleared_leaves_the_record_as_it_was() {
+    let tmp = Tmp::new("props-flag-clear");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    for (record, group, flag) in [
+        (json!({"refs": [W29]}), "connection/overrides", "connection/overrides.flags.shielded"),
+        // The protective earth's definition.
+        (
+            json!({"ids": ["019b76da-a85b-7000-8000-00000000005b"]}),
+            "potential_def/props",
+            "potential_def/props.flags.shielded",
+        ),
+    ] {
+        done(&mut shell, "select.set", record);
+        let before = json_of(&shell, group);
+        done(&mut shell, "props.set", json!({"row": flag, "value": "yes"}));
+        assert_eq!(json_of(&shell, flag), json!(true), "{flag}");
+        done(&mut shell, "props.action", json!({"row": flag, "action": "clear"}));
+        assert_eq!(json_of(&shell, group), before, "{flag}");
+    }
+    shell.shutdown();
+}
+
+/// A party's address line set and cleared again leaves the parties as they were, no empty address behind; a project
+/// that holds one already (`"address": {}`) opens with the address not there.
+#[test]
+fn an_address_line_set_and_cleared_leaves_no_empty_address() {
+    let tmp = Tmp::new("props-address-clear");
+    let mut shell = writable(&tmp, "101");
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "props.project", json!({}));
+    let before = json_of(&shell, "project/parties");
+    let city = "project/parties[0].address.city";
+    done(&mut shell, "props.set", json!({"row": city, "value": "Delft"}));
+    assert_eq!(json_of(&shell, city), json!("Delft"));
+    done(&mut shell, "props.action", json!({"row": city, "action": "clear"}));
+    assert_eq!(json_of(&shell, "project/parties"), before);
+    let project = shell.properties().sheet().expect("a sheet").sections[0].targets[0];
+    let mut parties = before;
+    parties[0]["address"] = json!({});
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "project", "targets": [{"ref": format!("id:{project}")}],
+            "path": "parties", "value": parties}}),
+    );
+    done(&mut shell, "file.save", json!({}));
+    shell.shutdown();
+    let mut shell = writable(&tmp, "101");
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "props.project", json!({}));
+    assert_eq!(json_of(&shell, "project/parties")[0]["address"], json!({}));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (_, address) = find_row(sheet, "project/parties[0].address").expect("its heading");
+    assert_eq!(address.value, RowValue::Absent);
+    shell.shutdown();
+}
+
+/// A drawn line without a stroke of its own shows its Width under Stroke, and setting it makes the stroke: a person sets
+/// a line's width from Properties.
+#[test]
+fn a_drawn_lines_width_is_set_from_properties() {
+    let tmp = Tmp::new("props-stroke");
+    let mut shell = writable(&tmp, "102");
+    let items = |s: &ShellModel| -> Vec<String> {
+        let page = s.canvas().expect("102").page();
+        page.tables.items.iter().map(|i| i.id.to_string()).collect()
+    };
+    let (page, held) = (
+        shell.canvas().expect("102").page().tables.page.to_string(),
+        items(&shell),
+    );
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "item.place", "params": {"page": page, "kind": {"graphic": {"shape": {"line": {
+            "a": [10_000_000, 10_000_000], "b": [50_000_000, 10_000_000]
+        }}}}}}),
+    );
+    done(&mut shell, "page.goto", json!({"folio": "102"}));
+    let line = items(&shell)
+        .into_iter()
+        .find(|i| !held.contains(i))
+        .expect("the line");
+    done(&mut shell, "select.set", json!({ "ids": [line] }));
+    let width = "page_item/kind.graphic.stroke.width";
+    assert_eq!(json_of(&shell, "page_item/kind.graphic.stroke"), Value::Null);
+    done(&mut shell, "props.set", json!({"row": width, "value": "0.5"}));
+    assert_eq!(
+        json_of(&shell, "page_item/kind.graphic.stroke"),
+        json!({"width": 500_000})
+    );
+    shell.shutdown();
+}
+
 /// A multi-language text edits its source language's text inside the object and keeps the other languages;
 /// an untouched editor commits nothing (the display text `Hallo [+1]` is never written back).
 #[test]

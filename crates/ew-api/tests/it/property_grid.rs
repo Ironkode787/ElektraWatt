@@ -90,10 +90,15 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
                 .iter()
                 .find(|f| f.path == *path)
                 .unwrap_or_else(|| panic!("{name} {path}: no catalogue node"));
-            // A settable path the grid shows read-only: narrowed, or set by the save (the edited date).
+            // A settable path the grid shows read-only: narrowed, set by the save (the edited date), or set in a place
+            // the row names (a device's technical data).
             let narrowed = matches!(
                 node.route,
-                EditRoute::ReadOnly(FieldReadOnly::Narrowed { .. } | FieldReadOnly::OnSave)
+                EditRoute::ReadOnly(
+                    FieldReadOnly::Narrowed { .. }
+                        | FieldReadOnly::OnSave
+                        | FieldReadOnly::Command { action: Some(_), .. }
+                )
             );
             assert!(
                 narrowed
@@ -113,11 +118,17 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
             .iter()
             .find(|f| f.path == format!("settings.{}", s.name()))
             .unwrap();
-        assert_eq!(
-            node.route,
-            EditRoute::SettingsMember {
-                member: s.name().to_owned()
-            }
+        // Its row's route, or the place that sets it where no row edits it (Text styles…, the company standard).
+        assert!(
+            node.route
+                == EditRoute::SettingsMember {
+                    member: s.name().to_owned()
+                }
+                || matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Command { command, action: Some(_) })
+                    if command == "project.settings.set"),
+            "{}: {:?}",
+            s.name(),
+            node.route
         );
         // a member of the JSON shape (any value, or a map of values), or a text member (`process_tag_scheme`)
         assert!(
@@ -128,17 +139,21 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
             node.ty
         );
     }
-    // Each member of the supply that `project.settings.set` takes is its row's route.
+    // Each member of the supply that `project.settings.set` takes is its row's route, or its row names the place that
+    // sets it (the point the supply comes in at).
     for path in ew_commands::commands::SETTABLE_SUPPLY {
         let node = project
             .iter()
             .find(|f| f.path == format!("supply.{path}"))
             .unwrap_or_else(|| panic!("supply.{path}: no catalogue node"));
-        assert_eq!(
-            node.route,
-            EditRoute::SupplyMember {
-                path: (*path).to_owned()
-            }
+        assert!(
+            node.route
+                == EditRoute::SupplyMember {
+                    path: (*path).to_owned()
+                }
+                || matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(_), .. })),
+            "supply.{path}: {:?}",
+            node.route
         );
     }
     let checks = project.iter().find(|f| f.path == "settings.checks").unwrap();
@@ -1274,7 +1289,8 @@ fn a_fluid_line_shows_its_line_kind_row_and_a_wire_none() {
             "connection/a",
             "connection/b",
             "connection/computed",
-            "connection/route"
+            "connection/route",
+            "connection/source_ref"
         ]
     );
     assert_eq!(sheet.header.title, "drain line");

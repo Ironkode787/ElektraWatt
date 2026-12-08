@@ -701,9 +701,15 @@ pub fn findings_filter(header: &ew_api::output::SheetHeader) -> String {
     }
 }
 
-/// Whether a row is a group header: a group or list without a route of its own whose members are editable.
+/// Whether a row is a group header: a group or list without a route of its own whose members are editable. A row whose
+/// route names the place that sets it (a project's parties, Title block fields…) is that row, with its value and its
+/// reason.
 pub fn is_header(section: &SheetSection, row: &PropRow) -> bool {
-    if !row.ty.is_container() || row.route.is_editable() || is_derived(row) {
+    let names_a_place = matches!(
+        &row.route,
+        EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(_), .. })
+    );
+    if !row.ty.is_container() || row.route.is_editable() || is_derived(row) || names_a_place {
         return false;
     }
     section.rows.iter().any(|r| {
