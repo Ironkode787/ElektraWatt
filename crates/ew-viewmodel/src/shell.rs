@@ -822,8 +822,8 @@ pub struct ShellModel {
     today: Option<String>,
     /// The jobs (the PDF export) and the Jobs pane's entries.
     jobs: crate::jobs::JobsState,
-    /// The look for the recent projects' folders and what it found (the start page's Not found line).
-    recent_look: start::recent::RecentLook,
+    /// What only the start area names.
+    pub(in crate::shell) start: start::State,
     /// The visible toasts and the notifications log.
     notes: crate::notifications::NotificationLog,
     /// The history's marker lines of the open project session (exports, recoveries), by revision.
@@ -1341,7 +1341,7 @@ impl ShellModel {
             id_source: None,
             today: None,
             jobs: crate::jobs::JobsState::default(),
-            recent_look: start::recent::RecentLook::default(),
+            start: start::State::default(),
             notes: crate::notifications::NotificationLog::default(),
             markers: Vec::new(),
             recovery_stash: None,
