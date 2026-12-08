@@ -5,7 +5,7 @@
 //! terms notice once per session, then its parts stand in Parts as a set (doc 07 §5.9); the update of the project's
 //! part copy is offered there and previews the changed fields on the card; Save writes My parts; a report
 //! spreadsheet offers the mappings that fit its headers and makes a new project. Not here: that the terms notice cannot
-//! be skipped (`ew-viewmodel`'s `eplan_import.rs`).
+//! be skipped (`ew-viewmodel`'s `start/eplan_import.rs`).
 
 use crate::support;
 

@@ -11,7 +11,7 @@
 //! `ew_api::import::import_qet` followed by `Session::create`, the discard is an open with `Recovery::Discard`.
 //!
 //! Not here: the shell's state and its dispatch are in `shell.rs`; Undo and Redo there too; the import of a drawing
-//! and of EPLAN data in `shell/drawing_import.rs` and `shell/eplan_import.rs`.
+//! and of EPLAN data in `shell/start/drawing_import.rs` and `shell/start/eplan_import.rs`.
 
 use std::path::{Path, PathBuf};
 

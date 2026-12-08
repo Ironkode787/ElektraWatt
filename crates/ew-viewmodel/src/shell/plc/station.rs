@@ -10,7 +10,7 @@
 //!
 //! Not here: the view's edits (adding, moving, renaming, the channels, Create) are in `station/rack.rs`; drawing a
 //! station on a page (Draw on a page…, Place here, the To do list's next step) in `station/draw.rs`; the fluid
-//! commands in `shell/fluid.rs`, the PLC import and export in `shell/plc_exchange.rs`.
+//! commands in `shell/fluid/fluid.rs`, the PLC import and export in `shell/plc/plc_exchange.rs`.
 
 use ew_api::output::Uuid;
 use serde_json::{Value, json};

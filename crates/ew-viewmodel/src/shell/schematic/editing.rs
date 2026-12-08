@@ -5,7 +5,7 @@
 //! starter embedding), arming the Place and change-symbol tools, the transform keys, the keyboard
 //! move, and the selection after a commit.
 //!
-//! Not here: New terminal strip and Terminal… are in `shell/terminals.rs`; Delete and the devices it leaves undrawn
+//! Not here: New terminal strip and Terminal… are in `shell/schematic/terminals.rs`; Delete and the devices it leaves undrawn
 //! in `shell/delete.rs`.
 //!
 //! **Reads.** The place catalogue is fetched once per (session, revision, folio) while the picker or `place.pick`

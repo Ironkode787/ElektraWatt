@@ -106,7 +106,7 @@ fn errors(shell: &ShellModel) -> usize {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The IP tool (as in `tests/it/ip_and_black_box.rs`)
+// The IP tool (as in `tests/schematic/ip_and_black_box.rs`)
 
 fn sheet(s: &ShellModel, p: (i64, i64)) -> (i64, i64) {
     s.canvas().unwrap().page().snapper.page_to_sheet(p)

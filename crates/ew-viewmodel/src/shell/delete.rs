@@ -7,7 +7,7 @@
 //! symbol.
 //!
 //! Not here: Cut (`shell/clipboard.rs`); the toast's sentence about the devices left without a symbol is made after
-//! the commit in `shell/editing.rs`.
+//! the commit in `shell/schematic/editing.rs`.
 
 use std::sync::Arc;
 

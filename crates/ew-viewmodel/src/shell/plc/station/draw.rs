@@ -8,7 +8,7 @@
 //! The box layout ([`ShellModel::station_boxes`]) takes the page's free place, its drawing area's right and foot from
 //! `Session::station_draw_params` and lays the boxes out here, in the view-model.
 //!
-//! Not here: what the view shows is in `shell/station.rs`; the rack's edits in `station/rack.rs`.
+//! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox};

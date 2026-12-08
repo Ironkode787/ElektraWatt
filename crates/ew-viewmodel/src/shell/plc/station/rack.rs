@@ -13,7 +13,7 @@
 //! - **New station…** and its Create, the tags and the PLC's name changed in place, a channel's symbol and function
 //!   text, and a bus device added to a PLC.
 //!
-//! Not here: what the view shows is in `shell/station.rs`; drawing the station on a page in `station/draw.rs`.
+//! Not here: what the view shows is in `shell/plc/station.rs`; drawing the station on a page in `station/draw.rs`.
 
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};

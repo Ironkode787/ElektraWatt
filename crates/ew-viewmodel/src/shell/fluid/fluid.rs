@@ -6,7 +6,7 @@
 //! command from the selection it is aimed at and commits it as one undo step, saying what it did in words.
 //!
 //! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
-//! terminal's rack in the station view in `shell/station.rs`.
+//! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};

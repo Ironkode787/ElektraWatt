@@ -91,7 +91,7 @@ fn the_picker_lists_the_grid_family_places_a_starter_symbol_in_one_step_and_disa
         "{text}"
     );
     // A black-box symbol row is enabled: choosing it arms the black box tool
-    // (`tests/it/ip_and_black_box.rs`).
+    // (`tests/schematic/ip_and_black_box.rs`).
     done(&mut s, "picker.filter", json!({"text": "blackbox"}));
     let line = describe_line(&s, "  row symbol \"blackbox\"");
     assert!(!line.contains("disabled"), "{line}");

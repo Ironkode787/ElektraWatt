@@ -5,8 +5,8 @@
 //! form, its proposal of a part, the row of terminals one click places and its spacing), the strip tag the Place tool
 //! shows while it places terminals, and the words of a terminal placed.
 //!
-//! Not here: arming the Place tool and the picker are in `shell/editing.rs`; the Strips editor (a strip's terminals in
-//! a table) in `shell/strip_editor.rs`.
+//! Not here: arming the Place tool and the picker are in `shell/schematic/editing.rs`; the Strips editor (a strip's terminals in
+//! a table) in `shell/schematic/strip_editor.rs`.
 
 use std::sync::Arc;
 

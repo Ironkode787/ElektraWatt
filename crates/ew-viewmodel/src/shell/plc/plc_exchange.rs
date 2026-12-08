@@ -10,7 +10,7 @@
 //! - **Instrument list** (`plc.instrument_list`) and the **addressing preview** (`plc.preview`): a card in the Preview
 //!   tab, which Apply commits as one undo step.
 //!
-//! Not here: the Export… form's fields are in `shell/creation.rs`; the station view in `shell/station.rs`.
+//! Not here: the Export… form's fields are in `shell/creation.rs`; the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{ApplyExchange, Resolution};
 use serde_json::{Map, Value, json};
