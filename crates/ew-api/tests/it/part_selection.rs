@@ -930,7 +930,11 @@ fn the_paste_choice_below_the_shell() {
     publish(&t, lib, mcb_version(lib, "1.2.0", "MCB 1P C10", &["1", "2"]));
     let mut p3 = holding_mcb(&t, lib);
     let conflicts = p3.paste_versions(&from_p1);
-    assert_eq!(conflicts[0].class, ew_api::commands::ChangeClass::Major, "{conflicts:?}");
+    assert_eq!(
+        conflicts[0].class,
+        ew_api::commands::ChangeClass::Major,
+        "{conflicts:?}"
+    );
     let cmd = paste_cmd(&p3, &from_p1, &[copy]);
     match p3.preview(&cmd) {
         Err(e) => assert!(e.to_string().contains("/adapt/0"), "{e}"),

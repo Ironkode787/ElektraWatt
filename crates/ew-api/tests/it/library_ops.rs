@@ -10,9 +10,9 @@ use crate::common::{self, Dir};
 
 use std::path::Path;
 
+use ew_api::commands::ChangeClass;
 use ew_api::library::{LibraryTiers, Registry};
 use ew_api::output::page_view;
-use ew_api::commands::ChangeClass;
 use ew_api::{AnyCommand, ApiError, AssignMode, CmdError, CmdLog, CopyState, Session, SessionOptions};
 use ew_derive::PageOrder;
 use ew_ids::{Id, Uuid, v5};

@@ -166,7 +166,10 @@ fn a_typed_command_over_a_limit_is_refused_as_the_untyped_one_is() {
     );
     let untyped = AnyCommand::of(&typed).expect("a JSON form");
     let mut e = engine(mini_model());
-    let refused = e.preview(&untyped).map(|_| ()).expect_err("over the string limit");
+    let refused = e
+        .preview(&untyped)
+        .map(|_| ())
+        .expect_err("over the string limit");
     assert!(
         matches!(&refused, CmdError::InvalidParams { path, .. } if path == "/value"),
         "{refused:?}"
