@@ -323,9 +323,9 @@ by the accessible-name walker; the viewer flows; the census of every
 window surface, `tests/it/census.rs`, which opens each menu path, dialog, pane and navigator on a writable copy of
 the sample and applies the rules R1 to R6 of `assert_accessible`) and `elektrawatt` (the headless smoke script through the
 built binary, with the snapshot of folio 103 against `ew render`'s PNG of the sample and the PDF against `ew export pdf`'s bytes). They
-need no display or GPU. The pixel gate (§3.17) runs on Windows (WARP); the Linux images (Mesa lavapipe pinned) are the
-target. A picture of a dialog's or a card's buttons is the same on both, since the window takes the buttons' order from its
-`FooterPlatform` (doc 16a), which a test sets to Windows. The suite asserts no time and runs no UI-thread watchdog. A kittest assertion on tiles follows the rule of
+need no display or GPU. The pixel gate (§3.17) runs on Windows (WARP) and on Linux (Mesa lavapipe) against one set of
+pictures. A picture of a dialog's or a card's buttons is the same on both, since a footer takes the buttons' order from its
+window's `FooterPlatform` (doc 16a), which the picture tests set to Windows. The suite asserts no time and runs no UI-thread watchdog. A kittest assertion on tiles follows the rule of
 §3.14.
 
 ### 3.12 Parser fuzzing and hostile input
@@ -475,8 +475,9 @@ Rules that a local run on one OS cannot see:
 `wgpu` features (rejected for the 13 packages they bring into the lock): egui-wgpu on `ew-render2d`'s headless
 device renders the window, and each image is compared with its blessed PNG within a channel tolerance of 4/255 and a
 small bound on differing pixels (at most 10 for the chrome images; at most one in 2,000 for the canvas images). It
-runs in every test run of `ew-ui` on Windows (WARP), with no feature to switch it on; its Linux images
-are not blessed at present. The frames of a visual run (`--visual --frames`, the persona harness), which no gate
+runs in every test run of `ew-ui`, on Windows (WARP) and on Linux (Mesa lavapipe), with no feature to switch it on,
+against one set of blessed pictures; a picture the two rasterisers draw apart beyond the tolerance gets a Linux
+override under `snapshots/linux/`, which a bless on Linux writes only where the picture differs. The frames of a visual run (`--visual --frames`, the persona harness), which no gate
 compares, are painted on the default adapter instead: the GPU where there is one, as in the window.
 
 The gated images are under `crates/ew-ui/tests/expected/`: `snapshots/` for the main window, the component gallery, the
