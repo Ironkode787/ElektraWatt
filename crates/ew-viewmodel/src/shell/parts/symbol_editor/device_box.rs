@@ -434,8 +434,8 @@ impl ShellModel {
             };
             self.symbol_editor = Some(SymbolEditor::new(blank));
         }
-        self.symbol_editor_generation = self.symbol_editor_generation.wrapping_add(1);
-        let generation = self.symbol_editor_generation;
+        self.parts_state.symbol_editor_generation = self.parts_state.symbol_editor_generation.wrapping_add(1);
+        let generation = self.parts_state.symbol_editor_generation;
         if let Some(editor) = &mut self.symbol_editor {
             editor.shown = true;
             editor.generation = generation;
@@ -765,7 +765,7 @@ impl ShellModel {
                     })
                     .collect();
                 let paste = match action {
-                    "paste" => self.symbol_clipboard.1.clone(),
+                    "paste" => self.parts_state.symbol_clipboard.1.clone(),
                     "duplicate" => pins.clone(),
                     _ => Vec::new(),
                 };
@@ -775,9 +775,10 @@ impl ShellModel {
                     Err(words(key!("reason-nothing-selected")))
                 } else {
                     if matches!(action, "copy" | "cut") {
-                        self.symbol_clipboard = super::Clipboard::of_pins(pins);
+                        self.parts_state.symbol_clipboard = super::Clipboard::of_pins(pins);
                         let gui = self.mode == crate::shell::Mode::Gui;
-                        self.clip.set(self.symbol_clipboard.text(), None, 0, gui);
+                        self.clip
+                            .set(self.parts_state.symbol_clipboard.text(), None, 0, gui);
                     }
                     let gone = if action == "cut" {
                         b.selection.clone()

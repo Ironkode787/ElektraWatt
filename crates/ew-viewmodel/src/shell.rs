@@ -715,11 +715,8 @@ pub struct ShellModel {
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
     /// session is the project's ([`ShellModel::parts_session`]).
     parts_alone: Option<Box<Session>>,
-    /// How many parts Parts has opened: each opening's number, by which the window shows a part opened anew.
-    parts_opened: u64,
-    symbol_editor_generation: u64,
-    /// What the symbol editor's Copy and Cut hold, from one draft to the next.
-    symbol_clipboard: parts::symbol_editor::Clipboard,
+    /// What only the parts area names (`parts` is the place above, so this field has its own name).
+    pub(in crate::shell) parts_state: parts::State,
     mode: Mode,
     config: ShellConfig,
     settings: Settings,
@@ -847,8 +844,6 @@ pub struct ShellModel {
     history: crate::undo_history::HistoryPane,
     /// The command bar's tab and the collapse state of the command bar and the rail.
     chrome: start::onboarding::ChromeState,
-    /// The Macros navigator's detail and the variables of the next Save as macro….
-    macros: parts::macros::MacroState,
     /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence;
     /// off by default, so the window and the headless runner keep nothing).
     dispatch_log: Option<Vec<DispatchEntry>>,
@@ -1367,13 +1362,10 @@ impl ShellModel {
                 bar_collapsed: false,
                 rail_collapsed: false,
             },
-            macros: parts::macros::MacroState::default(),
             symbol_editor: None,
             parts: None,
             parts_alone: None,
-            parts_opened: 0,
-            symbol_editor_generation: 0,
-            symbol_clipboard: parts::symbol_editor::Clipboard::default(),
+            parts_state: parts::State::default(),
             dispatch_log: None,
             person: mode == Mode::Gui,
             revision: pages::revision::RevisionState::default(),

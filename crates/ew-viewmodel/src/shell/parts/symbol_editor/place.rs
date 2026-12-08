@@ -282,8 +282,8 @@ impl ShellModel {
         editor.purpose = purpose;
         editor.home = home;
         editor.locked = locked;
-        self.symbol_editor_generation = self.symbol_editor_generation.wrapping_add(1);
-        editor.generation = self.symbol_editor_generation;
+        self.parts_state.symbol_editor_generation = self.parts_state.symbol_editor_generation.wrapping_add(1);
+        editor.generation = self.parts_state.symbol_editor_generation;
         self.symbol_editor = Some(editor);
         self.tools.picker = None;
         self.enter_place();

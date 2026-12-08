@@ -1085,8 +1085,8 @@ impl ShellModel {
         let proposed_category = session.proposed_category(&sheet);
         // The libraries alone are his to write; a project only where it can be written.
         let read_only = !self.parts_without_project() && !self.is_writable();
-        self.parts_opened = self.parts_opened.wrapping_add(1);
-        let opened = self.parts_opened;
+        self.parts_state.parts_opened = self.parts_state.parts_opened.wrapping_add(1);
+        let opened = self.parts_state.parts_opened;
         if let Some(place) = self.parts.as_deref_mut() {
             place.asking = None;
             place.many = None;

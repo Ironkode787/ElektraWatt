@@ -890,7 +890,7 @@ impl ShellModel {
             "map_cp" => Self::symbol_map_cp(editor, p)?,
             "discipline" => Self::symbol_discipline(editor, p)?,
             "path" => Self::symbol_add_path(editor, p)?,
-            "candidate" => Self::symbol_candidate(editor, &mut self.symbol_editor_generation, p)?,
+            "candidate" => Self::symbol_candidate(editor, &mut self.parts_state.symbol_editor_generation, p)?,
             "undo" => {
                 if let Some(d) = editor.undo.pop() {
                     editor.redo.push(std::mem::replace(&mut editor.draft, d));
@@ -936,18 +936,19 @@ impl ShellModel {
             "nudge" => editor.move_selection(p, true)?,
             "delete" => editor.delete_selection()?,
             "copy" | "cut" => {
-                self.symbol_clipboard = editor.copied()?;
+                self.parts_state.symbol_clipboard = editor.copied()?;
                 if action == "cut" {
                     editor.delete_selection()?;
                 }
                 // On the system clipboard too: the platform turns Ctrl+V into a paste only when it holds a text.
                 let gui = self.mode == Mode::Gui;
-                self.clip.set(self.symbol_clipboard.text(), None, 0, gui);
+                self.clip
+                    .set(self.parts_state.symbol_clipboard.text(), None, 0, gui);
             }
             // What was pasted is what the next paste copies, so each paste lands a step further.
             "paste" => {
-                editor.paste(&self.symbol_clipboard)?;
-                self.symbol_clipboard = editor.copied()?;
+                editor.paste(&self.parts_state.symbol_clipboard)?;
+                self.parts_state.symbol_clipboard = editor.copied()?;
             }
             "duplicate" => {
                 let clip = editor.copied()?;

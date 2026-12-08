@@ -398,21 +398,30 @@ impl ShellModel {
     /// The detail of the macro under the Macros navigator's cursor (name, description, "No preview", devices,
     /// variables); `None` when the cursor is on no macro row or the navigator is closed.
     pub fn macro_detail(&self) -> Option<&MacroDetail> {
-        self.macros.detail.as_ref().and_then(|(_, d, _)| d.as_deref())
+        self.parts_state
+            .macros
+            .detail
+            .as_ref()
+            .and_then(|(_, d, _)| d.as_deref())
     }
 
     /// The thumbnail of the macro under the Macros navigator's cursor (the macro drawn on a blank page of
     /// a throwaway copy, `Session::macro_thumbnail`); `None` when there is none, and the detail then says "No
     /// preview".
     pub fn macro_thumbnail(&self) -> Option<&MacroThumbnail> {
-        self.macros.detail.as_ref().and_then(|(_, _, t)| t.as_deref())
+        self.parts_state
+            .macros
+            .detail
+            .as_ref()
+            .and_then(|(_, _, t)| t.as_deref())
     }
 
     /// The detail of the library copy under the Libraries navigator's cursor (name, kind, key, library,
     /// version, state, as the Macros navigator's detail shows a macro); `None` when the cursor is on no copy row or
     /// the navigator is closed.
     pub fn library_copy_detail(&self) -> Option<&LibraryCopyDetail> {
-        self.macros
+        self.parts_state
+            .macros
             .copy_detail
             .as_ref()
             .and_then(|(_, _, d)| d.as_deref())
@@ -420,7 +429,7 @@ impl ShellModel {
 
     /// The variables Make variable remembered for the next Save as macro….
     pub fn macro_variables(&self) -> &[MacroVariable] {
-        &self.macros.variables
+        &self.parts_state.macros.variables
     }
 
     /// The detail follows the Macros navigator's cursor (end of every dispatch): one `Session::macro_detail` per new
@@ -432,10 +441,16 @@ impl ShellModel {
             .then(|| self.nav_cursor(NavKind::Macros))
             .flatten();
         let Some(key) = key else {
-            self.macros.detail = None;
+            self.parts_state.macros.detail = None;
             return;
         };
-        if self.macros.detail.as_ref().is_some_and(|(k, ..)| *k == key) {
+        if self
+            .parts_state
+            .macros
+            .detail
+            .as_ref()
+            .is_some_and(|(k, ..)| *k == key)
+        {
             return;
         }
         let session = self.project.as_ref().map(|p| &p.session);
@@ -444,7 +459,7 @@ impl ShellModel {
             .filter(|_| detail.is_some())
             .and_then(|s| s.macro_thumbnail(&key))
             .map(Arc::new);
-        self.macros.detail = Some((key, detail, thumbnail));
+        self.parts_state.macros.detail = Some((key, detail, thumbnail));
     }
 
     /// The copy detail follows the Libraries navigator's cursor and table (end of every dispatch): one
@@ -456,7 +471,7 @@ impl ShellModel {
             .then(|| self.nav_cursor(NavKind::Libraries))
             .flatten();
         let Some(key) = key else {
-            self.macros.copy_detail = None;
+            self.parts_state.macros.copy_detail = None;
             return;
         };
         let table = self
@@ -464,6 +479,7 @@ impl ShellModel {
             .and_then(|n| n.table())
             .map(TableRef::of);
         if self
+            .parts_state
             .macros
             .copy_detail
             .as_ref()
@@ -476,7 +492,7 @@ impl ShellModel {
             .as_ref()
             .and_then(|p| p.session.library_copy_detail(&key))
             .map(Arc::new);
-        self.macros.copy_detail = Some((key, table, detail));
+        self.parts_state.macros.copy_detail = Some((key, table, detail));
     }
 
     /// Drops what reads the libraries (after a library write): the tables of the Macros and Libraries navigators and
@@ -489,8 +505,8 @@ impl ShellModel {
                 n.table = None;
             }
         }
-        self.macros.detail = None;
-        self.macros.copy_detail = None;
+        self.parts_state.macros.detail = None;
+        self.parts_state.macros.copy_detail = None;
         self.forget_drawn_parts();
     }
 
@@ -945,10 +961,11 @@ impl ShellModel {
             field,
             ty: var_type(&row.path, &row.ty),
         };
-        self.macros
+        self.parts_state
+            .macros
             .variables
             .retain(|v| v.name != var.name && (v.record, &v.field) != (var.record, &var.field));
-        self.macros.variables.push(var);
+        self.parts_state.macros.variables.push(var);
         self.tools.announcement = Some(strings::format(key!("announce-variable"), &[&name]));
         Outcome::Done
     }
@@ -1169,6 +1186,7 @@ impl ShellModel {
             }
             // The value-set table, one column per variable of the next save, prefilled from `value_sets`.
             let columns: Vec<(String, String)> = self
+                .parts_state
                 .macros
                 .variables
                 .iter()
@@ -1227,7 +1245,8 @@ impl ShellModel {
             return self.save_done(Outcome::refused(key!("reason-macro-no-key")));
         }
         let variables = match serde_json::from_value(Value::Array(
-            self.macros
+            self.parts_state
+                .macros
                 .variables
                 .iter()
                 .map(|v| {
@@ -1252,6 +1271,7 @@ impl ShellModel {
                 .filter(|(_, v)| v.as_str().is_none_or(|s| !s.trim().is_empty()))
                 .map(|(var, v)| {
                     let ty = self
+                        .parts_state
                         .macros
                         .variables
                         .iter()
@@ -1295,7 +1315,7 @@ impl ShellModel {
             Ok(s) => s,
             Err(e) => return self.save_done(save_error(&e, &set_names)),
         };
-        self.macros.variables.clear();
+        self.parts_state.macros.variables.clear();
         self.libraries_changed();
         self.notes.push(crate::notifications::Note::new(
             "library",
