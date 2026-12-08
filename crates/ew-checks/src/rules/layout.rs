@@ -305,7 +305,9 @@ impl Rule for UnplacedDevice {
                 // A further part is a warning in release too: a project made before a door could hold it (its
                 // device placed once) releases as it did. A device with no placement keeps its release error.
                 if let (Some(u), Some(d)) = (second, dev) {
-                    f = f.arg("part", use_named(q, d, &u.part, u.added)).at_release(Severity::Warning);
+                    f = f
+                        .arg("part", use_named(q, d, &u.part, u.added))
+                        .at_release(Severity::Warning);
                 }
                 out.push(f);
             }

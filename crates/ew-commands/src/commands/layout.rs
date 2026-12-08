@@ -1497,7 +1497,11 @@ fn no_such_use(tx: &TxBuilder<'_>, name: &str, device: Id<Device>, added: Option
             "/added",
             text!("refusal-layout-added-unused", tag(tx, device), n.to_string()),
         ),
-        None => CmdError::invalid_params(name, "/part", text!("refusal-layout-part-unused", tag(tx, device))),
+        None => CmdError::invalid_params(
+            name,
+            "/part",
+            text!("refusal-layout-part-unused", tag(tx, device)),
+        ),
     }
 }
 

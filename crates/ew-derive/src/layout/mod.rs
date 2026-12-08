@@ -108,9 +108,9 @@ pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame,
 pub use queries::{
     CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs, Mountability,
     Mountable, Occupied, PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem,
-    StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, added_use_name, fill_candidates, is_earth_connection, is_earth_point,
-    places_strip, primary_part, primary_use, rail_extent, realised_use, shared_added, space_of_location, strip_size,
-    unlocated, unlocated_drawn, use_key, use_name,
+    StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, added_use_name, fill_candidates, is_earth_connection,
+    is_earth_point, places_strip, primary_part, primary_use, rail_extent, realised_use, shared_added,
+    space_of_location, strip_size, unlocated, unlocated_drawn, use_key, use_name,
 };
 pub(crate) use queries::{location_of, shown_location, strip_terminals};
 pub use snap::{

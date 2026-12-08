@@ -856,7 +856,12 @@ fn hole_rows(
 /// The Realised part row's word of a part use of `device`, a choice it offers and reads back: its printed part number,
 /// and " · 2" after it where [`ew_derive::layout::use_name`] names its added-part number (one of two blocks of one
 /// copy); the window words it with [`realised_part_choice_words`].
-pub(crate) fn realised_use_word(q: &Q, device: &Device, part: &ew_schema::PartRef, added: Option<u16>) -> String {
+pub(crate) fn realised_use_word(
+    q: &Q,
+    device: &Device,
+    part: &ew_schema::PartRef,
+    added: Option<u16>,
+) -> String {
     let number = ew_derive::printed_number(q, part);
     match ew_derive::layout::shared_added(device, part, added) {
         Some(n) => format!("{number} \u{b7} {n}"),
@@ -868,7 +873,10 @@ pub(crate) fn realised_use_word(q: &Q, device: &Device, part: &ew_schema::PartRe
 /// added part 2" for one with an added-part number; `None` for a part number alone.
 pub fn realised_part_choice_words(option: &str) -> Option<crate::Text> {
     let (number, n) = option.rsplit_once(" \u{b7} ")?;
-    Some(ew_derive::layout::added_use_name(number.to_owned(), n.parse().ok()?))
+    Some(ew_derive::layout::added_use_name(
+        number.to_owned(),
+        n.parse().ok()?,
+    ))
 }
 
 /// The part uses of the device that the Realised part row offers for a placement on `on`: the mountable uses,

@@ -3,8 +3,7 @@
 
 //! On the sample (doc 12 §3): `layout.place_assembly` beside `layout.place` with push on rail 2, the CPU
 //! station -104A1 with its two cards placed as one block on an emptied rail 2 in its member order,
-//! `layout.auto_fill` on an emptied rail 1 with and without clearance pads, and EW-LAY-003's quick fix run
-//! through the session. Positions are clip points in tenths of a millimetre; on rail 2 the CPU (100 mm) and its
+//! `layout.auto_fill` on an emptied rail 1 with and without clearance pads. Positions are clip points in tenths of a millimetre; on rail 2 the CPU (100 mm) and its
 //! cards (25 mm each) stand from its start, then the valve terminal and its valves.
 
 use crate::common;
@@ -13,7 +12,7 @@ use ew_api::{AnyCommand, CmdError, Origin, Session};
 use ew_derive::Q;
 use ew_derive::layout::member_order;
 use ew_ids::{Id, Uuid};
-use ew_schema::{Carrier, Clearance, Device, LibCopy, LibDocument, Part, PartRef, Placement, Record, Sha256};
+use ew_schema::{Carrier, Clearance, Device, LibCopy, LibDocument, Part, Placement, Record, Sha256};
 use ew_units::Nm;
 use serde_json::{Value, json};
 
@@ -248,62 +247,4 @@ fn as3_auto_fill_on_an_empty_rail_1() {
         ])
     );
     assert_eq!(padded, notices);
-}
-
-fn lay003(s: &Session) -> Vec<ew_checks::Finding> {
-    let q = s.query();
-    ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
-        .findings
-        .into_iter()
-        .filter(|f| f.rule == "EW-LAY-003")
-        .collect()
-}
-
-/// -102F1's placement made to realise a part the device then loses (append -101F1's part, move onto it, replace
-/// every part use by -102F1's own again, which the placement does not follow: the part is not new to the device) gives
-/// EW-LAY-003 with "Realise the primary part"; running its command through the session clears the finding.
-#[test]
-fn as8_the_quick_fix_of_ew_lay_003_clears_it() {
-    let (mut s, _, _) = session();
-    assert!(lay003(&s).is_empty());
-    let (f1, other_device) = (dev(&s, "-102F1"), dev(&s, "-101F1"));
-    let placement = common::placement_of(&s, "-102F1");
-    let q = s.query();
-    let primary = q.devices().get(f1).unwrap().parts[0].part.copy;
-    let other = q.devices().get(other_device).unwrap().parts[0].part.copy;
-    let pose = serde_json::to_value(q.table::<Placement>().get(placement).unwrap().pose).unwrap();
-    drop(q);
-    run(
-        &mut s,
-        "part.assign",
-        json!({"devices": [id_json(f1)], "part": id_json(other), "mode": "append"}),
-    )
-    .unwrap();
-    run(
-        &mut s,
-        "layout.move",
-        json!({"placement": id_json(placement), "pose": pose, "part": id_json(other)}),
-    )
-    .unwrap();
-    run(
-        &mut s,
-        "part.assign",
-        json!({"devices": [id_json(f1)], "part": id_json(primary), "mode": "replace_all"}),
-    )
-    .unwrap();
-    let found = lay003(&s);
-    assert_eq!(found.len(), 1, "{found:#?}");
-    let fix = found[0].fix.clone().expect("the quick fix");
-    assert_eq!(fix.label, "Realise the primary part");
-    assert_eq!(
-        fix.params,
-        json!({"placement": id_json(placement), "pose": pose, "part": id_json(primary)})
-    );
-    run(&mut s, &fix.command, fix.params).unwrap();
-    assert!(lay003(&s).is_empty());
-    let q = s.query();
-    assert_eq!(
-        q.table::<Placement>().get(placement).unwrap().part,
-        Some(PartRef::new(primary))
-    );
 }

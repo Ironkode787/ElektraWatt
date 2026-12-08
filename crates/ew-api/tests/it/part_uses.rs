@@ -116,8 +116,9 @@ impl Blocks {
 
     /// Removes the added part `n` from the device (`fields.set` of `parts`, as Remove part does): the notices said.
     fn remove(&mut self, n: u16) -> Vec<String> {
-        let mut uses = serde_json::to_value(&self.s.query().devices().get(self.device).expect("-102F1").parts)
-            .expect("the uses");
+        let mut uses =
+            serde_json::to_value(&self.s.query().devices().get(self.device).expect("-102F1").parts)
+                .expect("the uses");
         uses.as_array_mut()
             .expect("a list")
             .retain(|u| u["added"] != json!(n));
@@ -136,7 +137,11 @@ impl Blocks {
 
     /// The placement `p`, while it is there.
     fn placement(&self, p: Id<Placement>) -> Option<Placement> {
-        self.s.query().table::<Placement>().get(p).map(|x| Placement::clone(x))
+        self.s
+            .query()
+            .table::<Placement>()
+            .get(p)
+            .map(|x| Placement::clone(x))
     }
 
     /// The findings of the rule `rule`.
@@ -275,7 +280,10 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
                 "EW-GEN-MCB-1 \u{b7} added part {n2} is taken off -102F1, and its placement out of the cabinet layout with it"
             )]
         );
-        assert!(b.placement(second).is_none(), "the removed block's placement went with it");
+        assert!(
+            b.placement(second).is_none(),
+            "the removed block's placement went with it"
+        );
         assert!(b.lay003().is_empty());
         assert_eq!(b.unplaced(), Vec::<Option<u16>>::new());
     }
@@ -332,7 +340,11 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         );
         {
             let q = b.s.query();
-            for (_, pl) in q.table::<Placement>().iter().filter(|(_, p)| p.device == b.device) {
+            for (_, pl) in q
+                .table::<Placement>()
+                .iter()
+                .filter(|(_, p)| p.device == b.device)
+            {
                 assert_ne!(
                     pl.part.as_ref().map(|r| (r.copy, pl.added)),
                     Some((mcb1, Some(m))),
@@ -340,7 +352,11 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
                 );
             }
             for f in b.functions(Some(m)) {
-                assert_ne!(placement_of_function(&q, f), Some(second), "its pins are not block 2's");
+                assert_ne!(
+                    placement_of_function(&q, f),
+                    Some(second),
+                    "its pins are not block 2's"
+                );
             }
         }
 
@@ -367,7 +383,8 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     let own_part = (probe.query().devices().get(device).expect("-102F1").parts.first())
         .map(|u| u.part.copy)
         .expect("its own part");
-    let leftover = Id::<Placement>::from_uuid(ew_ids::Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_2515));
+    let leftover =
+        Id::<Placement>::from_uuid(ew_ids::Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_2515));
     // `keep_own`: -102F1's own placement stays beside the one naming the missing use.
     let session = |keep_own: bool| {
         let (project, mut records, lib) = common::sample_records();
@@ -375,8 +392,10 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
         for r in &mut records {
             match r {
                 Record::Device(d) if d.id == device => d.parts.push(
-                    serde_json::from_value(json!({"part": {"copy": id_json(starter)}, "qty": "1", "added": 1}))
-                        .expect("a part use"),
+                    serde_json::from_value(
+                        json!({"part": {"copy": id_json(starter)}, "qty": "1", "added": 1}),
+                    )
+                    .expect("a part use"),
                 ),
                 Record::Placement(p) if p.id == own => {
                     let mut named = p.clone();
@@ -406,7 +425,11 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
         numbers: [1, 1],
     };
     let blocks = b(s);
-    assert_eq!(blocks.unplaced(), [None, Some(1)], "the device and its block wait");
+    assert_eq!(
+        blocks.unplaced(),
+        [None, Some(1)],
+        "the device and its block wait"
+    );
     {
         let q = blocks.s.query();
         for f in (blocks.functions(None).into_iter()).chain(blocks.functions(Some(1))) {
@@ -423,6 +446,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
          place the device with one of its parts, or give it the part back"
     );
     let fix = found.fix.clone().expect("its quick fix");
+    assert_eq!(fix.label, "Realise the primary part");
     assert_eq!(fix.params["part"], json!(own_part.to_string()));
     assert_eq!(fix.params.get("added"), None, "the own part has no number");
     s = blocks.s;
@@ -487,7 +511,9 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
         );
         let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
         for n in [n1, n2] {
-            let gone = format!("added part {n} is taken off -102F1, and its placement out of the cabinet layout with it");
+            let gone = format!(
+                "added part {n} is taken off -102F1, and its placement out of the cabinet layout with it"
+            );
             assert!(said.iter().any(|s| s.ends_with(&gone)), "{gone}: {said:?}");
         }
         assert!(b.placement(first).is_none() && b.placement(second).is_none());
@@ -511,7 +537,9 @@ fn the_second_block_placed_first_by_its_number() {
         assert_eq!(b.added_of(first), Some(n1));
         let refused = b.place_added(300, 99).expect_err("no added part 99");
         assert!(
-            refused.to_string().contains("-102F1 has no added part 99 of this part"),
+            refused
+                .to_string()
+                .contains("-102F1 has no added part 99 of this part"),
             "{refused}"
         );
     }
@@ -547,7 +575,10 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
             .collect();
         for n in [n1, n2] {
             let named = format!("+CAB-102F1 with its part {number} \u{b7} added part {n} is not placed");
-            assert!(lay001.iter().any(|m| m.starts_with(&named)), "{named}: {lay001:?}");
+            assert!(
+                lay001.iter().any(|m| m.starts_with(&named)),
+                "{named}: {lay001:?}"
+            );
         }
         let csv = ew_api::output::row_export(
             &b.s.query(),
@@ -585,9 +616,8 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
             cat.text_or_english(&words, "nl-NL"),
             format!("{number} \u{b7} toegevoegd artikel {n1}")
         );
-        let cmd = b
-            .s
-            .layout_edit(&ew_api::output::LayoutEdit {
+        let cmd =
+            b.s.layout_edit(&ew_api::output::LayoutEdit {
                 kind: "placement".to_owned(),
                 target: id,
                 others: Vec::new(),

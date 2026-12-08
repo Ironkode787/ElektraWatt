@@ -241,7 +241,11 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
             ew_derive::layout::use_name(&q, before, part, Some(n))
         };
         tx.delete((Kind::Placement, p.cast()))?;
-        tx.notice(text!("notice-added-part-unplaced", words::device(tx, dev.id), name));
+        tx.notice(text!(
+            "notice-added-part-unplaced",
+            words::device(tx, dev.id),
+            name
+        ));
         gone = true;
     }
     Ok(gone)

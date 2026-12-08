@@ -675,7 +675,9 @@ impl ShellModel {
                                 .then(|| {
                                     node.records.first().map(|r| {
                                         match (node.records.get(1), unplaced_added(&node.key)) {
-                                            (Some(part), Some(n)) => DragSource::Device(format!("{r}/{part}/{n}")),
+                                            (Some(part), Some(n)) => {
+                                                DragSource::Device(format!("{r}/{part}/{n}"))
+                                            }
                                             (Some(part), None) => DragSource::Device(format!("{r}/{part}")),
                                             (None, _) => DragSource::Device(r.to_string()),
                                         }

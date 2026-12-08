@@ -954,8 +954,9 @@ impl Session {
                         // The part use the choice names (`realised_use_word`), with its added-part number.
                         let device = q.devices().get(p.device);
                         let used = device.and_then(|d| {
-                            (d.parts.iter())
-                                .find(|u| rows::realised_use_word(&q, d, &u.part, u.added).eq_ignore_ascii_case(text))
+                            (d.parts.iter()).find(|u| {
+                                rows::realised_use_word(&q, d, &u.part, u.added).eq_ignore_ascii_case(text)
+                            })
                         });
                         let Some(used) = used else {
                             return invalid(text!(

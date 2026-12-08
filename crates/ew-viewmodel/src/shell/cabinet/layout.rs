@@ -526,8 +526,10 @@ impl ShellModel {
             .nav(crate::navigators::NavKind::Unplaced)
             .and_then(|n| n.table())
             .and_then(|t| {
-                (t.nodes.iter())
-                    .find(|n| n.records.first() == Some(&id) && crate::shell::navigators::unplaced_added(&n.key) == added)
+                (t.nodes.iter()).find(|n| {
+                    n.records.first() == Some(&id)
+                        && crate::shell::navigators::unplaced_added(&n.key) == added
+                })
             })
             .map(|n| n.key.clone())
         {
@@ -1571,7 +1573,11 @@ impl ShellModel {
         // The placement a layout drop made (the one its outcome names: of a device's two blocks, the one placed) is the
         // selection, replacing it; where it stands and what still waits is said (doc 12-3d §12.7: "-102S1 placed at
         // X 370, Y 300 · 2 wait").
-        let made = self.tools.last_primary.as_deref().and_then(|s| s.parse::<Uuid>().ok());
+        let made = self
+            .tools
+            .last_primary
+            .as_deref()
+            .and_then(|s| s.parse::<Uuid>().ok());
         if let Some(device) = self.tools.placed_device.take()
             && let Some(id) = self.panel_tables().and_then(|p| {
                 (p.placements.iter())

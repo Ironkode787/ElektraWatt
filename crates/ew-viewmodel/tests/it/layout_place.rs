@@ -1583,7 +1583,11 @@ fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
             .unwrap_or_else(|| panic!("no row {label}"))
     };
     let own_row = row(&shell, "-102F1");
-    done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": own_row.key}));
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({"kind": "unplaced", "key": own_row.key}),
+    );
     done(&mut shell, "canvas.activate", json!({}));
     let own = placement(&shell, "-102F1");
     let mcb4 = held_copy("EW-GEN-MCB-4");
@@ -1616,21 +1620,41 @@ fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
             .expect("a placement");
         (c.params["part"].clone(), c.params["added"].clone())
     };
-    assert_eq!(placed(&shell), (json!(mcb4.to_string()), json!(n2)), "the drag places block 2");
+    assert_eq!(
+        placed(&shell),
+        (json!(mcb4.to_string()), json!(n2)),
+        "the drag places block 2"
+    );
     let selected = state(&shell)["canvas"]["selection"].clone();
-    assert_ne!(selected, json!([own.to_string()]), "the device's own placement is not the one made");
+    assert_ne!(
+        selected,
+        json!([own.to_string()]),
+        "the device's own placement is not the one made"
+    );
     let made: Vec<Uuid> = panel(&shell)
         .placements
         .iter()
         .filter(|p| p.device == f55 && p.id != own)
         .map(|p| p.id)
         .collect();
-    assert_eq!(selected, json!(made.iter().map(Uuid::to_string).collect::<Vec<_>>()), "the block placed is selected");
+    assert_eq!(
+        selected,
+        json!(made.iter().map(Uuid::to_string).collect::<Vec<_>>()),
+        "the block placed is selected"
+    );
     // Enter on the first block's row places it.
     let first = row(&shell, &label(n1));
-    done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": first.key}));
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({"kind": "unplaced", "key": first.key}),
+    );
     done(&mut shell, "canvas.activate", json!({}));
-    assert_eq!(placed(&shell), (json!(mcb4.to_string()), json!(n1)), "Enter places block 1");
+    assert_eq!(
+        placed(&shell),
+        (json!(mcb4.to_string()), json!(n1)),
+        "Enter places block 1"
+    );
     shell.shutdown();
 }
 

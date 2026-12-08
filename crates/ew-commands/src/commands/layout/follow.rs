@@ -83,7 +83,11 @@ fn follow_added_parts(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool
         let Some(u) = dev.parts.iter().find(|u| u.added == Some(n)) else {
             continue;
         };
-        let realised = (was.as_ref()).is_some_and(|w| w.parts.iter().any(|b| b.added == Some(n) && b.part.copy == old.copy));
+        let realised = (was.as_ref()).is_some_and(|w| {
+            w.parts
+                .iter()
+                .any(|b| b.added == Some(n) && b.part.copy == old.copy)
+        });
         if u.part.copy != old.copy && realised {
             let part = u.part.clone();
             tx.update::<Placement>(p, |pl| pl.part = Some(part))?;

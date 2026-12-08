@@ -133,7 +133,7 @@ pub fn use_name(q: &Q, device: &Device, part: &PartRef, added: Option<u16>) -> e
     let number = crate::printed_number(q, part);
     match shared_added(device, part, added) {
         Some(n) => added_use_name(number, n),
-        None => ew_l10n::Text::bare(ew_l10n::TextArg::Plain(number.into())),
+        None => ew_l10n::Text::bare(ew_l10n::TextArg::Plain(number)),
     }
 }
 
