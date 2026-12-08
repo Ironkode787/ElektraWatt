@@ -83,7 +83,7 @@ mod table;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod what_picker;
 pub use start::templates::{
-    CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
+    CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence,
 };
 pub mod outputs;
 pub mod properties;

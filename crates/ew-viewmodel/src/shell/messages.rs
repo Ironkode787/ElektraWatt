@@ -40,7 +40,7 @@ impl ShellModel {
             .contains_key(&NavKind::Messages)
             .then_some(self.messages.scheme)
             .flatten()
-            .map(strings::scheme_text)
+            .map(strings::scheme_words)
     }
 
     /// The folio of the editing page, while there is one.
@@ -414,7 +414,7 @@ impl ShellModel {
     pub fn messages_project_scheme(&self) -> Option<&'static str> {
         self.project
             .as_ref()
-            .map(|p| strings::scheme_text(p.session.online_scheme().name))
+            .map(|p| strings::scheme_words(p.session.online_scheme().name))
     }
 
     /// Whether the Messages pane offers the migration report beside the project's scheme (d): the project

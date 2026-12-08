@@ -1575,7 +1575,7 @@ impl Draft {
         out.push(strings::format(
             key!("wizard-example-check-level"),
             &[
-                &crate::shell::level_words(level),
+                strings::scheme_words(level),
                 crate::shell::level_sentence(level).unwrap_or_default(),
             ],
         ));

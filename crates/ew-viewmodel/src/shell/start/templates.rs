@@ -43,13 +43,6 @@ pub const CHECK_LEVELS: [&str; 2] = ["pre-delivery", "full"];
 /// The check level drawings are checked at before they go out when the project names none.
 pub const DEFAULT_CHECK_LEVEL: &str = "pre-delivery";
 
-/// A check level's name in words (`choice-check_scheme-<level>`); a level this build does not know by its name.
-pub fn level_words(level: &str) -> String {
-    strings::lookup(&format!("choice-check_scheme-{level}"))
-        .unwrap_or(level)
-        .to_owned()
-}
-
 /// The offered level ([`CHECK_LEVELS`]) a project's level shows as: itself, else the offered level whose scheme
 /// switches off the same rules (an older project's `drafting` shows as `full`), else the default.
 fn offered_level(level: &str) -> &'static str {
@@ -78,7 +71,7 @@ pub fn brings(s: &TemplateSummary) -> String {
         .to_owned(),
         strings::format(
             key!("template-check-level"),
-            &[&level_words(
+            &[strings::scheme_words(
                 s.check_level.as_deref().unwrap_or(DEFAULT_CHECK_LEVEL),
             )],
         ),
@@ -947,7 +940,7 @@ impl ShellModel {
                         choices: &crate::shell::choices::NONE,
                         options: CHECK_LEVELS
                             .iter()
-                            .map(|l| ((*l).to_owned(), level_words(l)))
+                            .map(|l| ((*l).to_owned(), strings::scheme_words(l).to_owned()))
                             .collect(),
                         value: offered_level(release.as_deref().unwrap_or(DEFAULT_CHECK_LEVEL)).to_owned(),
                     }],
@@ -968,7 +961,7 @@ impl ShellModel {
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.notify_toned(
-                strings::format(key!("banner-check-level-set"), &[&level_words(&level)]),
+                strings::format(key!("banner-check-level-set"), &[strings::scheme_words(&level)]),
                 NoteTone::Success,
             );
         }

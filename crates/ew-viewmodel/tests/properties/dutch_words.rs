@@ -863,7 +863,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
     for language in ["en", "nl"] {
         done(&mut shell, "view.language", json!({ "value": language }));
         done(&mut shell, "select.set", json!({"ids": []}));
-        let question = vec![ew_viewmodel::shell::level_words("pre-delivery")];
+        let question = vec![strings::scheme_words("pre-delivery").to_owned()];
         got.push((rows(&shell), question, strings::decimal("268.4")));
     }
     let words = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();

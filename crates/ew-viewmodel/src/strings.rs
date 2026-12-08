@@ -745,9 +745,9 @@ pub fn choice_text(value: &str) -> String {
     }
 }
 
-/// A check scheme's name in the UI language's words: the wizard's `choice-check_scheme-<name>` text, else
-/// the name itself.
-pub fn scheme_text(name: &'static str) -> &'static str {
+/// A check scheme's name, or a check level's, in the UI language's words: the wizard's `choice-check_scheme-<name>`
+/// text, else the name itself (a level this build does not know).
+pub fn scheme_words(name: &str) -> &str {
     lookup(&format!("choice-check_scheme-{name}")).unwrap_or(name)
 }
 
