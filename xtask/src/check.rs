@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `check [-p <package>]... [--no-test] [--deep] [--since <commit>] [-- <test filter>...]`: the one command that checks a change.
+//! `check [-p <package>]... [--no-test] [--deep] [--since <commit>] [-- <test filter>...]`: the one command that
+//! checks a change.
 //!
 //! In this order, each step printed with its result: rustfmt over every Rust file (it formats, it does not only
 //! compare), clippy with warnings as errors, the tests and the doctests, with `--deep` the tests marked for the deep

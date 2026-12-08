@@ -79,11 +79,10 @@ const COMMANDS: &[Command] = &[
                workspace without -p) with all features, then the repository rules. --deep adds the tests marked for \
                the deep run; --no-test leaves the tests out; a filter after -- (nextest's: name substrings or -E \
                <expression>) narrows them and leaves the doctests out. A change of tools/blind/, content/ or xtask/ \
-               replays the harness's briefs on the built programs (the change is the paths between the commit \
-               --since or EW_CHECK_SINCE names and HEAD, and those not committed; without one, the commits no \
-               remote holds, in a copy without a remote the last commit); the whole workspace replays them \
-               whatever it touches and runs docs-gen --check. A check that passes writes down its tree, and on the same tree \
-               runs nothing",
+               replays the harness's briefs on the built programs (the change: the commits since the one --since \
+               or EW_CHECK_SINCE names, else those no remote holds, in a copy without a remote the last commit; \
+               and what is not committed); the whole workspace replays them whatever it touches and runs \
+               docs-gen --check. A check that passes writes down its tree, and on the same tree runs nothing",
         run: check::run,
     },
     Command {
