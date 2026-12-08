@@ -694,7 +694,9 @@ fn where_text(files: &[(String, String)], map: &str, names: &[&str]) -> Result<S
             let mut found = Vec::new();
             collect(&items, name, &mut found);
             let impls = command_impls(text, name);
-            lines.retain(|l| !found.iter().any(|d: &&Item| d.line == *l) && !impls.iter().any(|(n, _)| n == l));
+            lines.retain(|l| {
+                !found.iter().any(|d: &&Item| d.line == *l) && !impls.iter().any(|(n, _)| n == l)
+            });
             let defined = !found.is_empty() || !impls.is_empty();
             for item in found {
                 defs.push(definition(path, item));

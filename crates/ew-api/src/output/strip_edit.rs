@@ -434,7 +434,8 @@ impl Session {
                 }
             }
         }
-        AnyCommand::of(&*work.command()).map_err(|e| StripEditError::Invalid(crate::Text::bare(e.to_string())))
+        AnyCommand::of(&*work.command())
+            .map_err(|e| StripEditError::Invalid(crate::Text::bare(e.to_string())))
     }
 }
 

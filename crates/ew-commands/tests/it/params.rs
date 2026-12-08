@@ -621,9 +621,14 @@ fn parse_reads_back_what_of_took() {
         .into_iter()
         .find(|(n, _)| *n == "device.place")
         .expect("example");
-    let placed = any("device.place", params.clone()).parse::<PlaceSymbol>().expect("read");
+    let placed = any("device.place", params.clone())
+        .parse::<PlaceSymbol>()
+        .expect("read");
     assert!(placed.is_some());
-    assert_eq!(any("symbol.place", params).parse::<PlaceSymbol>().expect("read"), placed);
+    assert_eq!(
+        any("symbol.place", params).parse::<PlaceSymbol>().expect("read"),
+        placed
+    );
 }
 
 /// `parse` refuses what the door refuses, at the same place: a command of the right name that does not read is an
@@ -636,13 +641,20 @@ fn parse_refuses_what_resolve_refuses() {
         ("fields.set", json!({})),
     ] {
         let cmd = any(name, params);
-        let resolved = CommandRegistry::builtin().resolve(&cmd).map(|_| ()).expect_err("refused");
+        let resolved = CommandRegistry::builtin()
+            .resolve(&cmd)
+            .map(|_| ())
+            .expect_err("refused");
         let parsed = if name == "page.create" {
             cmd.parse::<CreatePage>().map(|_| ())
         } else {
             cmd.parse::<SetFields>().map(|_| ())
         };
-        assert_eq!(parsed.expect_err("refused").to_string(), resolved.to_string(), "{name}");
+        assert_eq!(
+            parsed.expect_err("refused").to_string(),
+            resolved.to_string(),
+            "{name}"
+        );
     }
 }
 
