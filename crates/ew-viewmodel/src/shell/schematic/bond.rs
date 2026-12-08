@@ -23,6 +23,7 @@ use ew_api::AnyCommand;
 use ew_api::commands::{CreateBond, EndpointParam};
 use ew_api::output::table_edit::potential_input;
 use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
+use ew_api::symbols::schema::BondKind;
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -93,13 +94,16 @@ impl ShellModel {
     /// `bond.draw` (Draw ▸ Bond): previews `bond.create` on the selected connection or on the CPs `a` and `b`, with
     /// `kind` (default `pelv_0v_pe`), and shows its card.
     pub(crate) fn act_bond_draw(&mut self, p: &Map<String, Value>) -> Outcome {
-        let kind = match string_param(p, "kind") {
+        let word = match string_param(p, "kind") {
             Err(e) => return e,
             Ok(None) => BOND_KINDS[0],
             Ok(Some(k)) => match BOND_KINDS.iter().find(|x| **x == k) {
                 Some(k) => k,
                 None => return failed(key!("error-bad-param"), &["kind"]),
             },
+        };
+        let Ok(kind) = serde_json::from_value::<BondKind>(Value::String(word.to_owned())) else {
+            return failed(key!("error-bad-param"), &["kind"]);
         };
         let (a, b) = match (string_param(p, "a"), string_param(p, "b")) {
             (Err(e), _) | (_, Err(e)) => return e,
@@ -140,11 +144,12 @@ impl ShellModel {
             (Some(_), None) => return failed(key!("error-missing-param"), &["b"]),
             (None, Some(_)) => return failed(key!("error-missing-param"), &["a"]),
         };
-        let mut params = json!({"a": end_param(end_a), "b": end_param(end_b), "kind": kind});
-        if let Some(via) = via {
-            params["via"] = Value::String(via.to_string());
-        }
-        let command = AnyCommand::named::<CreateBond>(params);
+        let command = CreateBond {
+            a: end_param(end_a),
+            b: end_param(end_b),
+            kind,
+            via: via.map(Id::from_uuid),
+        };
         self.preview_host_card(&command, key!("reason-bond"))
     }
 

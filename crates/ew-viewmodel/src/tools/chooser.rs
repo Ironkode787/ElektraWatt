@@ -8,6 +8,8 @@
 //! is a registry action (`chooser.row`, `chooser.type`, `chooser.choose`, `ui.dismiss`), so the headless mode drives
 //! the same model.
 
+use ew_api::output::Uuid;
+
 /// What a chooser row stands for.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ChooserValue {
@@ -24,10 +26,10 @@ pub enum ChooserValue {
     },
     /// An existing device that a placed representation joins (`rep.join_device`; J with one symbol selected).
     JoinRep {
-        /// The representation's ID text.
-        rep: String,
-        /// The device's ID text.
-        device: String,
+        /// The representation.
+        rep: Uuid,
+        /// The device.
+        device: Uuid,
     },
     /// A device the part open in Parts is added to (Add to a device…, `part.assign` mode `append`).
     AddPart {

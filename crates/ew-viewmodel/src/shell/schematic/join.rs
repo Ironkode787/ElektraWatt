@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::commands::JoinDevice;
-use ew_api::output::{PlaceCatalogue, Uuid};
+use ew_api::output::{Id, PlaceCatalogue, Uuid};
 use serde_json::{Map, Value};
 
 use ew_api::JoinWay;
@@ -38,7 +38,6 @@ use crate::key;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
-use ew_api::AnyCommand;
 
 /// What `place.pick` arms for a join.
 pub(in crate::shell) struct JoinPick {
@@ -60,12 +59,11 @@ impl ShellModel {
     /// §6.22, §7.1): the row's device's first representation on the focused page (in the page table's order); none
     /// for "New device" or a device not drawn on this page.
     pub fn chooser_object(&self) -> Option<ew_dl::EntityRef> {
-        let (ChooserValue::Join { device, .. } | ChooserValue::JoinRep { device, .. }) =
-            &self.chooser()?.current()?.value
-        else {
-            return None;
+        let device = match &self.chooser()?.current()?.value {
+            ChooserValue::Join { device, .. } => Uuid::parse_str(device).ok()?,
+            ChooserValue::JoinRep { device, .. } => *device,
+            _ => return None,
         };
-        let device = Uuid::parse_str(device).ok()?;
         let page = self.canvas()?.page();
         page.tables
             .reps
@@ -356,16 +354,13 @@ impl ShellModel {
                 .map(|(.., t)| ChooserRow {
                     name: project.session.device_tag(t).unwrap_or_default(),
                     kind: strings::text(key!("chooser-kind-level")).to_owned(),
-                    value: ChooserValue::JoinRep {
-                        rep: rep.to_string(),
-                        device: t.to_string(),
-                    },
+                    value: ChooserValue::JoinRep { rep, device: t },
                 })
                 .collect();
         }
         let mut rows: Vec<ChooserRow> = Vec::new();
         for c in project.session.join_candidates(fndef).rows {
-            let device = c.device.to_string();
+            let device = c.device;
             let listed = rows
                 .iter()
                 .any(|r| matches!(&r.value, ChooserValue::JoinRep { device: d, .. } if *d == device));
@@ -379,10 +374,7 @@ impl ShellModel {
                 } else {
                     self.device_row_what(c.device)
                 },
-                value: ChooserValue::JoinRep {
-                    rep: rep.to_string(),
-                    device,
-                },
+                value: ChooserValue::JoinRep { rep, device },
             });
         }
         rows
@@ -493,11 +485,13 @@ impl ShellModel {
         self.tools.chooser = None;
         let out = match row.value {
             ChooserValue::JoinRep { rep, device } => {
-                let join =
-                    AnyCommand::named::<JoinDevice>(serde_json::json!({ "rep": rep, "device": device }));
+                let join = JoinDevice {
+                    rep: Id::from_uuid(rep),
+                    device: Id::from_uuid(device),
+                };
                 let (outcome, notices) = self.run_logged_or_commit(&join, None);
                 if outcome == Outcome::Done
-                    && let Some(toast) = rep.parse().ok().and_then(|r| self.joined_toast(r, &notices))
+                    && let Some(toast) = self.joined_toast(rep, &notices)
                 {
                     self.notify(toast, true);
                 }

@@ -10,10 +10,11 @@ use crate::shell::schematic::terminals::TERMINAL_DESIGNATION;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{
+    pt2,
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
     ToolKey, ToolOutput, entity_kind, selection_kinds, transform,
 };
-use ew_api::commands::PlaceBusSymbols;
+use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::commands::SwapTerminalSides;
 use ew_api::output::{Id, PlacedBy, Uuid};
 use ew_dl::EntityRef;
@@ -63,21 +64,18 @@ impl ShellModel {
                 continue;
             };
             done.push(project.session.device_tag(*device).unwrap_or_default());
-            symbols.push(json!({
-                "device": device.to_string(),
-                "pos": [pos.0, pos.1],
-                "replace": boxes.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            }));
+            symbols.push(BusSymbolAt {
+                device: Id::from_uuid(*device),
+                pos: pt2(pos),
+                replace: boxes.iter().copied().map(Id::from_uuid).collect(),
+            });
         }
-        let mut params = json!({
-            "page": tables.page.to_string(),
-            "symbol": copy.to_string(),
-            "symbols": symbols,
+        let out = self.run_commit(&PlaceBusSymbols {
+            page: Id::from_uuid(tables.page),
+            symbol: Id::from_uuid(copy),
+            symbols,
+            copies,
         });
-        if !copies.is_empty() {
-            params["copies"] = Value::Array(copies);
-        }
-        let out = self.run_commit(&ew_api::AnyCommand::named::<PlaceBusSymbols>(params));
         if out != Outcome::Done {
             return out;
         }

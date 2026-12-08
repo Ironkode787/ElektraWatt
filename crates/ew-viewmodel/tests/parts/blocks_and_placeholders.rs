@@ -58,7 +58,7 @@ fn j_on_a_terminal_joins_it_into_another_terminal_of_its_strip_as_its_next_level
         chooser
             .rows
             .iter()
-            .all(|r| matches!(&r.value, ChooserValue::JoinRep { device, .. } if *device != six)),
+            .all(|r| matches!(&r.value, ChooserValue::JoinRep { device, .. } if device.to_string() != six)),
         "its own terminal is no row"
     );
     done(&mut s, "chooser.choose", json!({"row": row}));

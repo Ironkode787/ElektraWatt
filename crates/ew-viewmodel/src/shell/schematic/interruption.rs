@@ -17,9 +17,9 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use ew_api::commands::{DrawToIp, ReshapeBox};
-use ew_api::output::{SymbolShape, TableRep};
+use ew_api::output::{Id, SymbolShape, TableRep, Uuid};
 use ew_api::symbols::schema::IpDirection;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::canvas::{CanvasModel, CanvasPage};
 use crate::key;
@@ -32,6 +32,7 @@ use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_b
 use crate::tools::ip::{
     drawing_area, potential_at, potential_of_end, proposal_base, propose, quarter_direction,
 };
+use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{
     CanvasEvent, IpDir, IpExternal, IpMemory, IpTool, PickerMode, ProjectIps, ToolKey, ToolOutput, WireTool,
@@ -76,7 +77,7 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 }
 
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
-type ArrangeKey = (Option<String>, String, String, (i64, i64));
+type ArrangeKey = (Option<String>, String, Uuid, (i64, i64));
 
 /// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
 pub(in crate::shell) struct IpPoint<'a> {
@@ -762,12 +763,11 @@ impl ShellModel {
                 (x, grid.coord(grid.index(original.1)))
             }
         };
-        let cmd = ew_api::AnyCommand::named::<ContinueIp>(json!({
-            "ip": function.to_string(),
-            "page": target.tables.page.to_string(),
-            "pos": [pos.0, pos.1],
-        }));
-        self.commit_from_host(&cmd)
+        self.commit_from_host(&ContinueIp {
+            ip: Id::from_uuid(function),
+            page: Id::from_uuid(target.tables.page),
+            pos: Some(pt2(pos)),
+        })
     }
 
     /// `ip.arrange_selected {by?, chain_order?}` (Edit ▸ Arrange interruption points): the selected interruption points
@@ -811,7 +811,7 @@ impl ShellModel {
                 } else {
                     None
                 };
-                Some((potential, name, f.to_string(), (r.pos.1, r.pos.0)))
+                Some((potential, name, *f, (r.pos.1, r.pos.0)))
             })
             .collect();
         keyed.sort_by(|a, b| {
@@ -826,12 +826,10 @@ impl ShellModel {
                 .then_with(|| a.3.cmp(&b.3))
                 .then_with(|| a.2.cmp(&b.2))
         });
-        let mut params = json!({ "ips": keyed.iter().map(|k| k.2.clone()).collect::<Vec<_>>() });
-        if flag(p, "chain_order") {
-            params["set_sort"] = Value::Bool(true);
-        }
-        let cmd = ew_api::AnyCommand::named::<ArrangeIps>(params);
-        self.commit_from_host(&cmd)
+        self.commit_from_host(&ArrangeIps {
+            ips: keyed.iter().map(|k| Id::from_uuid(k.2)).collect(),
+            set_sort: flag(p, "chain_order"),
+        })
     }
 
     // -----------------------------------------------------------------------------------------------------------
