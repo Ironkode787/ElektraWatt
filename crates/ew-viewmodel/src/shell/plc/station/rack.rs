@@ -22,7 +22,8 @@ use ew_api::commands::{
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
-use ew_units::Pt2;
+use ew_api::symbols::schema::{Extra, PartRef, PartUse};
+use ew_units::{Dec3, Pt2};
 use serde_json::{Map, Value, json};
 
 use super::{StationDraft, StationKind};
@@ -32,6 +33,16 @@ use crate::shell::move_page::PageMove;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use ew_api::AnyCommand;
+
+/// One piece of the part copy `copy`, as a part use.
+fn one_of(copy: Uuid) -> PartUse {
+    PartUse {
+        part: PartRef::new(Id::from_uuid(copy)),
+        qty: Dec3::ONE,
+        added: None,
+        extra: Extra::new(),
+    }
+}
 
 impl ShellModel {
     /// `plc.attach_cards {station, card?}`: the cards that wait for a station (with `card`, that one of
@@ -103,13 +114,18 @@ impl ShellModel {
             .max()
             .unwrap_or(0);
         let tag = project.session.device_tag(station).unwrap_or_default();
-        let children: Vec<Value> = (cards.iter().zip(last + 1..))
-            .map(|((card, _), position)| json!({"device": card.to_string(), "position": position}))
+        let children: Vec<ChildSpec> = (cards.iter().zip(last + 1..))
+            .map(|((card, _), position)| ChildSpec {
+                device: Id::from_uuid(*card),
+                position: Some(position),
+            })
             .collect();
         let tags: Vec<String> = cards.into_iter().map(|(_, t)| t).collect();
-        let cmd = ew_api::AnyCommand::named::<AttachChildren>(
-            json!({"parent": station.to_string(), "children": children}),
-        );
+        let cmd = AttachChildren {
+            parent: id,
+            children,
+            swap: false,
+        };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.last_station = Some(station);
@@ -738,18 +754,20 @@ impl ShellModel {
             .project_session()
             .map(|s| s.module_part_copies(part.copy))
             .unwrap_or_default();
-        let mut params = json!({
-            "station": station.to_string(),
-            "part": {"part": {"copy": part.copy.to_string()}, "qty": "1"},
-        });
-        if view.racked || rack > 0 {
-            params["slot"] = json!(slot);
-            params["rack"] = json!(rack);
-        }
-        if !copies.is_empty() {
-            params["copies"] = Value::Array(copies);
-        }
-        let add = AnyCommand::named::<AddModule>(params);
+        let at_slot = view.racked || rack > 0;
+        let slot_at = match (at_slot, u16::try_from(slot)) {
+            (false, _) => None,
+            (true, Ok(slot)) => Some(slot),
+            (true, Err(_)) => return failed(key!("error-bad-param"), &["slot"]),
+        };
+        let add = AddModule {
+            station: Id::from_uuid(station),
+            part: one_of(part.copy),
+            rack: at_slot.then_some(rack),
+            slot: slot_at,
+            count: None,
+            copies,
+        };
         let out = self.rack_commit(Some(place), &add);
         if out == Outcome::Done {
             self.rack_cursor(Some(place));
@@ -1083,10 +1101,11 @@ impl ShellModel {
             params["config_project"] = json!(c.to_string());
         }
         // The tag typed in the form, frozen (it was read when it was typed).
-        if let Some(tag) = &d.tag
-            && let Ok(parsed) = session.parse_field_input("device", "tag.frozen", tag)
-        {
-            params["tag"] = parsed.value;
+        if let Some(tag) = &d.tag {
+            match session.parse_field_input("device", "tag.frozen", tag) {
+                Ok(parsed) => params["tag"] = parsed.value,
+                Err(_) => return failed(key!("error-bad-param"), &["tag"]),
+            }
         }
         let add = AnyCommand::named::<AddStation>(params);
         let out = self.rack_commit(Some(StationCursor::Head), &add);
@@ -1328,9 +1347,13 @@ impl ShellModel {
             }
             Err(_) => return refuse(self, strings::format(key!("rack-rename-plc-bad"), &[&name])),
         };
-        let cmd = ew_api::AnyCommand::named::<SetFields>(
-            json!({"kind": "plc_config_project", "targets": [plc.to_string()], "path": "name", "value": value}),
-        );
+        let cmd = SetFields {
+            kind: KindName::PlcConfigProject,
+            targets: vec![Id::from_uuid(plc)],
+            path: "name".to_owned(),
+            value,
+            copies: Vec::new(),
+        };
         match self.commit_from_host(&cmd) {
             Outcome::Done => {
                 open(self, None);
@@ -1465,8 +1488,8 @@ impl ShellModel {
         text: &str,
     ) -> Result<(), String> {
         let target = match (column, row.device) {
-            ("symbol", _) => ("channel", row.channel),
-            (_, Some(device)) => ("device", device),
+            ("symbol", _) => ("channel", KindName::Channel, row.channel),
+            (_, Some(device)) => ("device", KindName::Device, device),
             (_, None) => return Err(strings::text(key!("rack-channel-no-device")).to_owned()),
         };
         let current = if column == "symbol" {
@@ -1490,14 +1513,18 @@ impl ShellModel {
         };
         // A function text is one language of the device's: the others stay (as the grid composes it).
         let value = if column == "function_text" {
-            let base = self.member_base(target.0, target.1, column);
+            let base = self.member_base(target.0, target.2, column);
             ew_api::output::table_edit::compose_leaf(column, column, &base, &leaf, true).unwrap_or(leaf)
         } else {
             leaf
         };
-        let cmd = ew_api::AnyCommand::named::<SetFields>(
-            json!({"kind": target.0, "targets": [target.1.to_string()], "path": column, "value": value}),
-        );
+        let cmd = SetFields {
+            kind: target.1,
+            targets: vec![Id::from_uuid(target.2)],
+            path: column.to_owned(),
+            value,
+            copies: Vec::new(),
+        };
         match self.commit_from_host(&cmd) {
             Outcome::Done => Ok(()),
             Outcome::Failed { message } => Err(message),
@@ -1520,11 +1547,11 @@ impl ShellModel {
         if !session.bus_device(device) {
             return failed(key!("error-not-a-bus-device"), &[&tag]);
         }
-        let mut params = json!({ "device": device.to_string() });
-        if let Some(c) = config {
-            params["config_project"] = json!(c.to_string());
-        }
-        let out = self.run_commit(&ew_api::AnyCommand::named::<AddStation>(params));
+        let out = self.run_commit(&AddStation {
+            device: Some(Id::from_uuid(device)),
+            config_project: config.map(Id::from_uuid),
+            ..AddStation::default()
+        });
         if out != Outcome::Done {
             return out;
         }

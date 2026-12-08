@@ -16,7 +16,7 @@ use crate::shell::parts::parts_place::Origin;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
 use ew_api::commands::ExchangeSymbol;
-use ew_api::output::Uuid;
+use ew_api::output::{Id, Uuid};
 use ew_api::symbols::{SymbolDraft, schema};
 use serde_json::{Map, Value, json};
 
@@ -976,19 +976,30 @@ impl ShellModel {
         };
         let symbol = ew_api::output::v5::lib_copy_id::<schema::SymbolDef>(library, item);
         let q = project.session.query();
-        let copies: Vec<Value> = docs
+        let copies: Result<Vec<Value>, serde_json::Error> = docs
             .iter()
             .filter(|d| match d {
                 schema::LibDocument::Symbol(s) => !q.symbols().contains(s.id),
                 schema::LibDocument::Fndef(f) => q.fndefs().get(f.id).is_none(),
                 _ => false,
             })
-            .filter_map(|d| serde_json::to_value(d).ok())
+            .map(serde_json::to_value)
             .collect();
         drop(q);
-        let command = ew_api::AnyCommand::named::<ExchangeSymbol>(
-            json!({"rep": rep.to_string(), "symbol": symbol.as_uuid().to_string(), "copies": copies}),
-        );
+        let copies = match copies {
+            Ok(copies) => copies,
+            Err(e) => {
+                return Outcome::Failed {
+                    message: e.to_string(),
+                };
+            }
+        };
+        let command = ExchangeSymbol {
+            rep: Id::from_uuid(rep),
+            symbol,
+            pin_map: None,
+            copies,
+        };
         self.run_commit(&command)
     }
 

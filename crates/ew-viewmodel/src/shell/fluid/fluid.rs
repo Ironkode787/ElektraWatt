@@ -8,7 +8,10 @@
 //! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
-use ew_api::commands::{ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, PlaceSymbol, SetValveOccupancy};
+use ew_api::commands::{
+    ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, OccupancyParam, PlaceSymbol, SetValveOccupancy,
+    ValveStateParam,
+};
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
@@ -71,26 +74,30 @@ impl ShellModel {
         let Some(position) = p.get("position").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["position"]);
         };
+        let Ok(position) = u32::try_from(position) else {
+            return failed(key!("error-bad-param"), &["position"]);
+        };
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let Some(part) = session.fluid_menu(module).valve_part else {
             return Outcome::refused(key!("reason-valve-no-part"));
         };
-        let mut params = json!({
-            "module": module.to_string(), "position": position,
-            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
-        });
         let copies = valve_copies(session, module, part);
-        if !copies.is_empty() {
-            params["copies"] = Value::Array(copies);
-        }
-        let out = self.run_logged(&AnyCommand::named::<SetValveOccupancy>(params));
+        let out = self.run_logged(&SetValveOccupancy {
+            module: Id::from_uuid(module),
+            position,
+            occupancy: OccupancyParam::Valve {
+                state: ValveStateParam::Used,
+                part: Some(Id::from_uuid(part)),
+            },
+            copies,
+        });
         if out != Outcome::Done {
             return out;
         }
         let Some(session) = self.project_session() else {
             return out;
         };
-        let valve = session.valve_at(module, position);
+        let valve = session.valve_at(module, u64::from(position));
         let tag = valve.and_then(|v| session.device_tag(v)).unwrap_or_default();
         let module_tag = session.device_tag(module).unwrap_or_default();
         // On a terminal drawn as its positions the valve stands in its cell already.
@@ -517,9 +524,12 @@ impl ShellModel {
             .find(|(m, _)| *m == medium)
             .map(|(_, n)| n)
             .unwrap_or_default();
-        let cmd = ew_api::AnyCommand::named::<DefineMedium>(
-            json!({"function": function.to_string(), "idx": idx, "medium": medium.to_string()}),
-        );
+        let cmd = DefineMedium {
+            function: Id::from_uuid(function),
+            idx,
+            medium: Some(Id::from_uuid(medium)),
+            also: Vec::new(),
+        };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-line-medium"), &[&name]), true);
