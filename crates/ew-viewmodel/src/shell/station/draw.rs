@@ -10,6 +10,7 @@
 //!
 //! Not here: what the view shows is in `shell/station.rs`; the rack's edits in `station/rack.rs`.
 
+use ew_api::commands::{Command as _, PasteFragment};
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
@@ -1072,7 +1073,7 @@ impl ShellModel {
             .into_iter()
             .map(|(_, was, now)| strings::format(key!("retag-pair"), &[&was, &now]))
             .collect();
-        let why = if name == "edit.paste" {
+        let why = if name == PasteFragment::NAME {
             key!("toast-paste-retagged")
         } else {
             key!("toast-retagged")

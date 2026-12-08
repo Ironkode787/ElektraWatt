@@ -32,6 +32,7 @@
 //! commit (asked only when that command changes), or the tool's off-rail text.
 
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, MovePlacement, PlaceDevice};
 use ew_api::output::{
     Fit, PanelAxis, PanelTables, Profile, RailItem, SnapMode, Uuid, brackets, end_gap, fits_rail, min_gap,
     resolve, start_gap,
@@ -1358,14 +1359,14 @@ pub(crate) fn layout_follows(cmd: &dyn super::DynCommand) -> super::LayoutCommit
             .and_then(|s| s.parse().ok())
     };
     super::LayoutCommit {
-        place: name == "layout.place" && params.is_some(),
+        place: name == PlaceDevice::NAME && params.is_some(),
         device: id("device"),
         // The pick stack under the drop point is the dropped item and what it sits on; the HUD says nothing of it
         // until the pointer moves on.
-        quiet_stack: matches!(name, "layout.place" | "layout.move"),
+        quiet_stack: matches!(name, PlaceDevice::NAME | MovePlacement::NAME),
         announce: name.starts_with("layout."),
         // A dragged placement is selected after its move.
-        select: (name == "layout.move").then(|| id("placement")).flatten(),
+        select: (name == MovePlacement::NAME).then(|| id("placement")).flatten(),
     }
 }
 

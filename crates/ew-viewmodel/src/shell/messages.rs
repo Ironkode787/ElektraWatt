@@ -11,7 +11,7 @@
 //! the online check once more to read the finding's quick fix (memoised), then previews the fix.
 
 use ew_api::checks::{CheckMode, FindingState};
-use ew_api::commands::{Command as _, FixAll};
+use ew_api::commands::{Command as _, DrawValves, FixAll};
 use ew_api::output::{NavKind, NavTable};
 use ew_api::{AnyCommand, Submit};
 use serde_json::{Map, Value};
@@ -1301,7 +1301,7 @@ pub(crate) fn check_tone(c: MessageCounts) -> NoteTone {
 /// ([`super::fluid::draw_valves_params`]); any other fix's are the rule's.
 fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Value {
     match fix.params["terminal"].as_str().and_then(|t| t.parse().ok()) {
-        Some(terminal) if fix.command == "valve_terminal.draw_valves" => {
+        Some(terminal) if fix.command == DrawValves::NAME => {
             super::fluid::draw_valves_params(session, terminal)
         }
         _ => fix.params.clone(),

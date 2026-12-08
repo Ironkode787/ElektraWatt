@@ -13,6 +13,7 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
+use ew_api::commands::{Command as _, SetProfile};
 use ew_api::output::{ExportOptions, ExportPages, PageRow, PageSelection, Uuid};
 use ew_api::{CmdError, CmdLog, CmdLogError, IdSource, OpenError, OpenReport, Origin, Session};
 use serde_json::{Map, Value, json};
@@ -2383,7 +2384,7 @@ impl ShellModel {
         let file = self.origin_file.clone();
         let project = or_return!(gated_mut(&mut self.project));
         // The `library.embed` that a `plc.set_profile` naming a library's profile runs first, an undo step of its own, joins the record before it, so the recorded script replays without the library.
-        let embed = (cmd == "plc.set_profile")
+        let embed = (cmd == SetProfile::NAME)
             .then(|| params.get("profile").and_then(Value::as_str))
             .flatten()
             .and_then(|p| project.session.profile_embed(p));
