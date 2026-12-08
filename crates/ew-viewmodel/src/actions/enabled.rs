@@ -718,7 +718,7 @@ pub(super) fn put_station_page(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn fluid_page(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
     match m.wire_kind() {
-        Ok(Some("fluid")) => editable_page(m),
+        Ok(Some(crate::tools::WireKind::Fluid)) => editable_page(m),
         _ => Err(key!("reason-not-fluid-page").into()),
     }
 }

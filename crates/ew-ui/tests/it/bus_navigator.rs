@@ -170,7 +170,7 @@ fn a_cpus_row_places_its_dp_port() {
 fn the_wire_tool_draws_bus_lines_on_a_bus_topology_page() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "105");
-    assert_eq!(h.state().shell().wire_kind(), Ok(Some("bus")));
+    assert_eq!(h.state().shell().wire_kind(), Ok(Some(ew_viewmodel::tools::WireKind::Bus)));
     h.get_by_role_and_label(egui::Role::Tab, "Draw").click();
     settle(&mut h);
     support::bar_button(&h, "Wire").click();

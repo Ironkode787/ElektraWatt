@@ -144,7 +144,7 @@ impl ShellModel {
     /// the catalogue holds it, and the library documents a command drawing either carries, each once. On a fluid page
     /// they are the fluid line's (`ew.iso.ip`, of `ew.fn.ip-fluid`), elsewhere the wire's (`ew.gen.ip`).
     pub(in crate::shell) fn ip_forms(&mut self) -> Result<IpForms, Outcome> {
-        let family = if self.wire_kind() == Ok(Some("fluid")) {
+        let family = if self.wire_kind() == Ok(Some(crate::tools::WireKind::Fluid)) {
             "ew.iso"
         } else {
             "ew.gen"

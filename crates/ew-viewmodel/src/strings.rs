@@ -504,6 +504,19 @@ pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
 /// `choice-<kind>` text.
 pub const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];
 
+/// The kind of a fluid line a word of [`LINE_KINDS`] names, with the word; `None` for any other word.
+pub fn line_kind_named(word: &str) -> Option<(&'static str, ew_api::symbols::schema::LineKind)> {
+    use ew_api::symbols::schema::LineKind;
+    Some(match word {
+        "working" => ("working", LineKind::Working),
+        "pilot" => ("pilot", LineKind::Pilot),
+        "exhaust" => ("exhaust", LineKind::Exhaust),
+        "drain" => ("drain", LineKind::Drain),
+        "flexible" => ("flexible", LineKind::Flexible),
+        _ => return None,
+    })
+}
+
 /// The words the humanised labels replace (`csa` → "cross-section").
 const LABEL_WORDS: &[(&str, &str)] = &[
     ("csa", "cross-section"),
@@ -1097,6 +1110,16 @@ pub fn elapsed_text(last_ms: u64, now_ms: u64) -> String {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    /// Every word of the list names its kind, as the schema spells it.
+    #[test]
+    fn every_line_kind_word_names_the_kind_the_schema_spells_so() {
+        for word in LINE_KINDS {
+            let (named, kind) = line_kind_named(word).expect("the word names a kind");
+            assert_eq!(named, *word);
+            assert_eq!(serde_json::to_value(&kind).expect("a kind has a JSON form"), *word);
+        }
+    }
 
     const NOW: u64 = 1_793_000_000_000;
 

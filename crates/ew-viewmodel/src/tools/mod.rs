@@ -108,7 +108,7 @@ pub use place::{ORIENT_NAMES, PlaceTarget, PlaceTool, inside_polygon, next_desig
 pub use rail_draw::{DrawCard, DrawDir, DrawPart, RailDrawTool};
 pub use structure_box::StructureBoxTool;
 pub use text::{BINDABLE, TextEditTool, TextTool};
-pub use wire::{WireTarget, WireTool};
+pub use wire::{WireKind, WireTarget, WireTool};
 
 use crate::strings::Key;
 pub use ew_api::DynCommand;

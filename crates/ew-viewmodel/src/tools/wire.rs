@@ -49,10 +49,12 @@
 //! that bends there without joining it.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, Connect, ConnectMany};
+use ew_api::DynCommand;
+use ew_api::commands::{Command as _, Connect, ConnectMany, EndpointParam};
 use ew_api::geometry::Dir;
-use ew_api::output::Uuid;
+use ew_api::output::{Id, Uuid};
 use ew_api::routing::{ToolEnd, route_wire, unrouted_line, wire_clear};
+use ew_api::symbols::schema::{BusLine, ConnectionKind, FluidLine, LineKind};
 use ew_dl::EntityRef;
 use ew_units::Rect;
 use ew_units::arith::div_round_ties_toward_zero;
@@ -60,7 +62,7 @@ use serde_json::{Value, json};
 
 use super::{
     Anchor, Button, CanvasEvent, MarkerKind, Mods, Overlay, OverlayItem, RouteInfo, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput, segment_dist2,
+    ToolCx, ToolKey, ToolOutput, pt2, segment_dist2,
 };
 use crate::canvas::mm3;
 use crate::key;
@@ -149,15 +151,19 @@ impl WireTarget {
     }
 
     /// The endpoint parameter of `connection.draw`; `None` for a grid point.
-    fn endpoint(&self) -> Option<Value> {
+    pub(super) fn endpoint(&self) -> Option<EndpointParam> {
         match self {
-            WireTarget::Cp { function, idx, .. } => {
-                Some(json!({"cp": {"function": function.0.to_string(), "idx": idx}}))
-            }
-            WireTarget::Junction { id, .. } => Some(json!({"junction": {"junction": id.0.to_string()}})),
-            WireTarget::Segment { connection, at } => {
-                Some(json!({"on_connection": {"connection": connection.0.to_string(), "at": [at.0, at.1]}}))
-            }
+            WireTarget::Cp { function, idx, .. } => Some(EndpointParam::Cp {
+                function: Id::from_uuid(function.0),
+                idx: *idx,
+            }),
+            WireTarget::Junction { id, .. } => Some(EndpointParam::Junction {
+                junction: Id::from_uuid(id.0),
+            }),
+            WireTarget::Segment { connection, at } => Some(EndpointParam::OnConnection {
+                connection: Id::from_uuid(connection.0),
+                at: pt2(*at),
+            }),
             WireTarget::Grid { .. } => None,
         }
     }
@@ -597,8 +603,23 @@ pub struct Piece {
 }
 
 /// The endpoint parameter of `connection.draw` for a function CP.
-fn cp_endpoint((function, idx): CpKey) -> Value {
-    json!({"cp": {"function": function.to_string(), "idx": idx}})
+fn cp_endpoint((function, idx): CpKey) -> EndpointParam {
+    EndpointParam::Cp {
+        function: Id::from_uuid(function),
+        idx,
+    }
+}
+
+/// The JSON of an endpoint parameter, for a command whose members are handed on as JSON ([`AnyCommand::named`]:
+/// those that carry a name a person typed, which the command itself refuses).
+pub(super) fn endpoint_json(a: &EndpointParam) -> Value {
+    match a {
+        EndpointParam::Cp { function, idx } => json!({"cp": {"function": function.to_string(), "idx": idx}}),
+        EndpointParam::Junction { junction } => json!({"junction": {"junction": junction.to_string()}}),
+        EndpointParam::OnConnection { connection, at } => {
+            json!({"on_connection": {"connection": connection.to_string(), "at": [at.x.0, at.y.0]}})
+        }
+    }
 }
 
 /// A free CP the route meets: where along the route and at which point of it.
@@ -950,10 +971,10 @@ pub struct WireTool {
     routes: u64,
     /// The labels of the start and the end, for the transcript.
     labels: (Option<String>, Option<String>),
-    /// The JSON value of `connection.draw`'s `kind` for the page type; `None` for a wire (the default).
-    kind: Option<&'static str>,
-    /// The line kind of a fluid line the tool draws (Draw ▸ Fluid line…); `None` a working line.
-    line_kind: Option<&'static str>,
+    /// The connection kind of the page type; `None` for a wire (the default).
+    kind: Option<WireKind>,
+    /// The line kind of a fluid line the tool draws (Draw ▸ Fluid line…) with its word; `None` a working line.
+    line_kind: Option<(&'static str, LineKind)>,
     /// A click that left a free point right beside a connection point, and that point (function, index): the hint says
     /// so until the next wire starts.
     missed: Option<(Missed, (Uuid, u16))>,
@@ -973,14 +994,40 @@ enum Missed {
     Wire,
 }
 
-/// The JSON value of a connection kind name: `fluid` is a fluid line of `line_kind` (`{"fluid": {}}`, a working line,
-/// without one), `bus` a bus line (`{"bus": {}}`), any other name its own string.
-fn kind_value(kind: &str, line_kind: Option<&str>) -> Value {
-    match (kind, line_kind) {
-        ("fluid", Some(k)) => json!({"fluid": {"line_kind": k}}),
-        ("fluid", None) => json!({"fluid": {}}),
-        ("bus", _) => json!({"bus": {}}),
-        _ => Value::from(kind),
+/// The connection kind the Wire tool draws on a page type (doc 06 §2.2); a wire on a multi-line page is the default
+/// kind and has no `WireKind`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WireKind {
+    /// `overview`, on single-line, overview and assembly-overview pages.
+    Overview,
+    /// A fluid line, on a fluid page.
+    Fluid,
+    /// A bus line, on a bus-topology page.
+    Bus,
+}
+
+impl WireKind {
+    /// The kind as `connection.draw` takes it: a fluid line of `line_kind` (a working line without one).
+    fn connection_kind(self, line_kind: Option<&LineKind>) -> ConnectionKind {
+        match self {
+            WireKind::Overview => ConnectionKind::Overview,
+            WireKind::Fluid => ConnectionKind::Fluid(Box::new(FluidLine {
+                line_kind: line_kind.cloned().unwrap_or_default(),
+                ..FluidLine::default()
+            })),
+            WireKind::Bus => ConnectionKind::Bus(BusLine::default()),
+        }
+    }
+
+    /// The JSON of the kind, for a command whose members are handed on as JSON (`{"fluid": {}}`, a working line,
+    /// without a line kind word; `{"bus": {}}`).
+    fn value(self, line_kind: Option<&str>) -> Value {
+        match (self, line_kind) {
+            (WireKind::Fluid, Some(k)) => json!({"fluid": {"line_kind": k}}),
+            (WireKind::Fluid, None) => json!({"fluid": {}}),
+            (WireKind::Bus, _) => json!({"bus": {}}),
+            (WireKind::Overview, _) => Value::from("overview"),
+        }
     }
 }
 
@@ -995,7 +1042,7 @@ impl WireTool {
     /// else a
     /// wire's. The two tools work alike: a click on a port ends the tube as one on a pin ends a wire.
     fn said(&self, wire: Key<'static>, tube: Key<'static>) -> Key<'static> {
-        if self.kind == Some("fluid") { tube } else { wire }
+        if self.kind == Some(WireKind::Fluid) { tube } else { wire }
     }
 
     /// The tool, armed.
@@ -1015,16 +1062,25 @@ impl WireTool {
         }
     }
 
-    /// The tool drawing connections of `kind` (`connection.draw`'s kind name; `None` for a wire).
-    pub fn with_kind(mut self, kind: Option<&'static str>) -> WireTool {
+    /// The tool drawing connections of `kind` (`None` for a wire).
+    pub fn with_kind(mut self, kind: Option<WireKind>) -> WireTool {
         self.kind = kind;
         self
     }
 
-    /// The tool drawing fluid lines of `line_kind` (a word of `strings::LINE_KINDS`).
-    pub fn with_line_kind(mut self, line_kind: &'static str) -> WireTool {
+    /// The tool drawing fluid lines of `line_kind`: a word of `strings::LINE_KINDS` with its kind
+    /// ([`crate::strings::line_kind_named`]).
+    pub fn with_line_kind(mut self, line_kind: (&'static str, LineKind)) -> WireTool {
         self.line_kind = Some(line_kind);
         self
+    }
+
+    /// The connection kind a wire of the tool is drawn as.
+    fn connection_kind(&self) -> ConnectionKind {
+        match self.kind {
+            None => ConnectionKind::Wire,
+            Some(kind) => kind.connection_kind(self.line_kind.as_ref().map(|(_, kind)| kind)),
+        }
     }
 
     /// How many times the router ran since the tool was made.
@@ -1208,7 +1264,7 @@ impl WireTool {
     /// transaction; any other is one `connection.draw`. A route the tool found between two clicked ends is marked
     /// `computed`; one with a bend the person fixed is his (docs/design/06a-drafting.md §2.4). A joint made on a wire
     /// is a dot where `.` asked for one, else the bevel.
-    fn command(&self, cx: &ToolCx<'_>) -> Option<Box<AnyCommand>> {
+    fn command(&self, cx: &ToolCx<'_>) -> Option<Box<dyn DynCommand>> {
         let State::Routing {
             start, end, route, ..
         } = &self.state
@@ -1219,30 +1275,21 @@ impl WireTool {
         // Without a clear route, the wire is stored unrouted.
         let route: &[(i64, i64)] = if self.direct { &[] } else { route };
         let computed = self.bends() == 0;
-        let draw = |a: Value, b: Value, route: &[(i64, i64)]| {
-            let mut params = json!({
-                "a": a,
-                "b": b,
-                "page": cx.page.tables.page.to_string(),
-                "route": route.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
-            });
-            if let Some(kind) = self.kind {
-                params["kind"] = kind_value(kind, self.line_kind);
-            }
-            if computed && !route.is_empty() {
-                params["computed"] = Value::Bool(true);
-            }
-            if self.dot {
-                params["dot"] = Value::Bool(true);
-            }
-            params
+        let draw = |a: EndpointParam, b: EndpointParam, route: &[(i64, i64)]| Connect {
+            a,
+            b,
+            page: Some(Id::from_uuid(cx.page.tables.page)),
+            route: route.iter().map(|p| pt2(*p)).collect(),
+            kind: self.connection_kind(),
+            computed: computed && !route.is_empty(),
+            dot: self.dot,
         };
         let (a, b) = (start.endpoint()?, end.endpoint()?);
         let pieces = pass_through(cx, start, end, route);
         if pieces.is_empty() {
-            return Some(Box::new(AnyCommand::named::<Connect>(draw(a, b, route))));
+            return Some(Box::new(draw(a, b, route)));
         }
-        let connections: Vec<Value> = pieces
+        let connections: Vec<Connect> = pieces
             .iter()
             .map(|p| {
                 let from = p.from.map_or_else(|| a.clone(), cp_endpoint);
@@ -1250,9 +1297,7 @@ impl WireTool {
                 draw(from, to, &p.route)
             })
             .collect();
-        Some(Box::new(AnyCommand::named::<ConnectMany>(
-            json!({ "connections": connections }),
-        )))
+        Some(Box::new(ConnectMany { connections }))
     }
 
     /// The target under `at` moved to: re-route while routing.
@@ -1323,7 +1368,7 @@ impl WireTool {
                         return ToolOutput::None;
                     }
                     // Two points already on one line: refused in words, the routing kept for another end.
-                    if start.on_one_line(&target, &cx.page.tables, self.kind == Some("fluid")) {
+                    if start.on_one_line(&target, &cx.page.tables, self.kind == Some(WireKind::Fluid)) {
                         return ToolOutput::Refused(key!("reason-wire-one-line"));
                     }
                     let route = self.full_route(cx, &start, &fixed, &target);
@@ -1492,7 +1537,7 @@ impl WireTool {
             return Err(key!("reason-ip-end-grid"));
         };
         let mut params = json!({
-            "a": a,
+            "a": endpoint_json(&a),
             "page": cx.page.tables.page.to_string(),
             "route": route.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
             "ip": {
@@ -1504,7 +1549,7 @@ impl WireTool {
             },
         });
         if let Some(kind) = self.kind {
-            params["kind"] = kind_value(kind, self.line_kind);
+            params["kind"] = kind.value(self.line_kind.as_ref().map(|(word, _)| *word));
         }
         self.state = State::Armed { target: None };
         self.cache = None;

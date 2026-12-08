@@ -880,7 +880,7 @@ impl ShellModel {
     /// line kind on a fluid page. Without `line_kind` the window opens the line-kind picker (the kinds in words, working
     /// first).
     pub(crate) fn act_tool_fluid_line(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.wire_kind() != Ok(Some("fluid")) {
+        if self.wire_kind() != Ok(Some(crate::tools::WireKind::Fluid)) {
             return Outcome::refused(key!("reason-not-fluid-page"));
         }
         let kind = match text_param(p, "line_kind") {
@@ -889,19 +889,19 @@ impl ShellModel {
         };
         // Without a kind the tool starts at once with the one used last (a dialog first caught the clicks meant
         // for the ports); Line kind in the HUD changes it.
-        let kind = if kind.is_empty() {
+        let word = if kind.is_empty() {
             self.tools.tube_kind.unwrap_or("working")
         } else {
-            match crate::strings::LINE_KINDS.iter().copied().find(|w| *w == kind) {
-                Some(k) => k,
-                None => return failed(key!("error-bad-param"), &["line_kind"]),
-            }
+            kind.as_str()
         };
-        self.tools.tube_kind = Some(kind);
+        let Some(line_kind) = crate::strings::line_kind_named(word) else {
+            return failed(key!("error-bad-param"), &["line_kind"]);
+        };
+        self.tools.tube_kind = Some(line_kind.0);
         self.activate_tool(Box::new(
             crate::tools::WireTool::new()
-                .with_kind(Some("fluid"))
-                .with_line_kind(kind),
+                .with_kind(Some(crate::tools::WireKind::Fluid))
+                .with_line_kind(line_kind),
         ));
         // The first tube of a project without a default tube says where its size is set, once.
         if self.default_tube_mm().is_none() && !std::mem::replace(&mut self.tools.tube_size_said, true) {
@@ -919,12 +919,15 @@ impl ShellModel {
             .iter()
             .position(|w| *w == now)
             .map_or(kinds[0], |i| kinds[(i + 1) % kinds.len()]);
-        self.tools.tube_kind = Some(next);
+        let Some(line_kind) = crate::strings::line_kind_named(next) else {
+            return failed(key!("error-bad-param"), &["line_kind"]);
+        };
+        self.tools.tube_kind = Some(line_kind.0);
         if self.tools.tool.name() == "wire" && self.tools.tool.state() != "routing" {
             self.activate_tool(Box::new(
                 crate::tools::WireTool::new()
-                    .with_kind(Some("fluid"))
-                    .with_line_kind(next),
+                    .with_kind(Some(crate::tools::WireKind::Fluid))
+                    .with_line_kind(line_kind),
             ));
         }
         Outcome::Done

@@ -17,7 +17,7 @@ use common::{
 use ew_api::output::{PageTables, TableConnection, TableCp, TableEnd};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::tools::route_edit::GripMove;
-use ew_viewmodel::tools::{MarkerKind, OverlayItem};
+use ew_viewmodel::tools::{MarkerKind, OverlayItem, WireKind};
 use serde_json::{Value, json};
 
 /// The CP with `label` (the first in ID order).
@@ -314,7 +314,7 @@ fn backspace_after_two_collinear_bends_keeps_the_first() {
 fn the_wire_tool_draws_the_page_types_kind_or_is_refused() {
     let tmp = Tmp::new("kinds");
     let mut s = actual_size(&tmp, "105");
-    assert_eq!(s.wire_kind(), Ok(Some("bus")), "a bus-topology page");
+    assert_eq!(s.wire_kind(), Ok(Some(WireKind::Bus)), "a bus-topology page");
     done(&mut s, "tool.wire", json!({}));
     assert_eq!(s.tool().name(), "wire");
     done(&mut s, "ui.dismiss", json!({}));
@@ -325,7 +325,7 @@ fn the_wire_tool_draws_the_page_types_kind_or_is_refused() {
     );
     assert!(s.describe().contains("item tool.wire \"Wire\" [W] disabled: "));
     done(&mut s, "page.goto", json!({"folio": "201"}));
-    assert_eq!(s.wire_kind(), Ok(Some("fluid")), "a fluid page");
+    assert_eq!(s.wire_kind(), Ok(Some(WireKind::Fluid)), "a fluid page");
     done(&mut s, "tool.wire", json!({}));
     assert_eq!(s.tool().name(), "wire");
     done(&mut s, "ui.dismiss", json!({}));

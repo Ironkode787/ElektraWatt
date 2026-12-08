@@ -1415,7 +1415,7 @@ pub fn hud(model: &ShellModel) -> HudModel {
     let mut buttons = Vec::new();
     let hint = || crate::status::hint(model);
     // The Tube tool (the Wire tool on a fluid page) says what it draws first: its line kind and tube.
-    let tube = name == "wire" && model.wire_kind() == Ok(Some("fluid"));
+    let tube = name == "wire" && model.wire_kind() == Ok(Some(crate::tools::WireKind::Fluid));
     let prompt = match model.tool_ghost() {
         None if name == "select" && tool.state() == "idle" => select_prompt(model, &mut stack, &mut buttons),
         None => hint(),

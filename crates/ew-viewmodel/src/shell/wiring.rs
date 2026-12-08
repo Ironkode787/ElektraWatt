@@ -24,7 +24,7 @@ use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireTool, selection_kinds};
+use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireKind, WireTool, selection_kinds};
 use ew_api::commands::BindChannel;
 use ew_api::commands::Command as _;
 use ew_api::commands::EditJunction;
@@ -226,16 +226,16 @@ impl ShellModel {
     /// page, `Ok(Some("overview"))` on a single-line (the MVP kind), overview or assembly-overview page,
     /// `Ok(Some("fluid"))` (a working line, `{"fluid": {}}`) on a fluid page, `Ok(Some("bus"))` (`{"bus": {}}`) on a
     /// bus-topology page; refused on every page type whose Wire tool creates nothing.
-    pub fn wire_kind(&self) -> Result<Option<&'static str>, Key<'static>> {
+    pub fn wire_kind(&self) -> Result<Option<WireKind>, Key<'static>> {
         match self.page_rows().get(self.page_index()).map(|r| &r.kind) {
             Some(ew_api::PageType::MultiLine) => Ok(None),
             Some(
                 ew_api::PageType::SingleLine
                 | ew_api::PageType::Overview
                 | ew_api::PageType::AssemblyOverview,
-            ) => Ok(Some("overview")),
-            Some(ew_api::PageType::Fluid) => Ok(Some("fluid")),
-            Some(ew_api::PageType::BusTopology) => Ok(Some("bus")),
+            ) => Ok(Some(WireKind::Overview)),
+            Some(ew_api::PageType::Fluid) => Ok(Some(WireKind::Fluid)),
+            Some(ew_api::PageType::BusTopology) => Ok(Some(WireKind::Bus)),
             _ => Err(key!("reason-no-wire-kind")),
         }
     }
