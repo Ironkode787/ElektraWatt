@@ -1196,5 +1196,6 @@ refusal-input-pin-form = `{ $p0 }` is geen aansluitpunt: typ het kenmerk van het
 refusal-input-pin-none = { $p0 } heeft geen aansluitpunt { $p1 }; zijn punten zijn { $p2 }
 refusal-input-pin-many = { $p0 } heeft meer dan één aansluitpunt { $p1 }: noem het punt van één apparaat
 refusal-input-form-elsewhere = "{ $p0 }" wordt hier niet gemaakt; het wordt gemaakt in { $p1 }
+refusal-input-form-needs = De waarde komt na het woord: typ het woord, een spatie en de waarde
 where-edited-cable-cores = Aders verbinden… (Tekenen ▸ Verbinden)
 where-edited-bridge = Klemmen bruggen (Tekenen ▸ Verbinden)

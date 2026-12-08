@@ -525,6 +525,11 @@ fn the_choices_offer_every_form_that_can_be_made() {
         shell.properties().edit().map(|e| e.buffer.clone()),
         Some("Named ".to_owned())
     );
+    // Enter on the word alone says that the value is missing, not that the word it offered is none of its choices.
+    match shell.dispatch("props.commit", &json!({})) {
+        Outcome::Failed { message } => assert!(message.contains("after the word"), "{message}"),
+        other => panic!("{other:?}"),
+    }
     done(&mut shell, "props.input", json!({"text": "Named page-based"}));
     done(&mut shell, "props.commit", json!({}));
     assert_eq!(

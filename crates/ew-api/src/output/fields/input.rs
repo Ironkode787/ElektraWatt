@@ -417,16 +417,27 @@ pub(crate) fn parse_input(
         }
         // One of the bare words of a tagged value (`child`), typed in any case with spaces for its underscores; any
         // other word is refused, never stored.
-        FieldType::Variant(_) if is_word(text) && !ty.formable_forms().is_empty() => {
+        FieldType::Variant(forms) if is_word(text) && !ty.formable_forms().is_empty() => {
             let typed = text.trim().to_lowercase().replace([' ', '-'], "_");
             ty.form_value(&typed)
                 .map(|value| ParsedInput {
                     value,
                     notes: Vec::new(),
                 })
-                .ok_or_else(|| InputError::NotOneOf {
-                    typed: text.trim().to_owned(),
-                    options: ty.formable_forms().into_iter().map(str::to_owned).collect(),
+                .ok_or_else(|| {
+                    // The word of a form typed with a plain value of a person's own, alone: the value is missing, not the
+                    // word.
+                    let plain = |p: &FieldType| !matches!(p.inner(), FieldType::Group(_));
+                    if forms
+                        .iter()
+                        .any(|f| f.name == typed && f.payload.as_ref().is_some_and(plain))
+                    {
+                        return invalid(text!("refusal-input-form-needs"));
+                    }
+                    InputError::NotOneOf {
+                        typed: text.trim().to_owned(),
+                        options: ty.formable_forms().into_iter().map(str::to_owned).collect(),
+                    }
                 })
         }
         // A value of one of several types is typed as the first of them that reads it (a quantity, else an identifier).
