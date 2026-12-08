@@ -1022,7 +1022,7 @@ impl ShellModel {
                 page.tables
                     .connections
                     .iter()
-                    .any(|t| t.id.to_string() == r.connection.to_string())
+                    .any(|t| t.id == r.connection.as_uuid())
             })
             .map(|r| {
                 r.route
