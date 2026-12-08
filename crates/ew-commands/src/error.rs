@@ -379,8 +379,12 @@ fn serde_got(got: &str) -> ew_l10n::TextArg {
     }
 }
 
-/// What serde expected, in words where it is a plain kind.
+/// What serde expected, in words where it is a plain kind; a Rust type it names alone (`struct NumberingSettings`, a
+/// tagged enum) as the JSON object it reads from.
 fn serde_want(want: &str) -> ew_l10n::TextArg {
+    let rust_object = ["struct ", "internally tagged enum ", "adjacently tagged enum "]
+        .iter()
+        .any(|p| want.strip_prefix(p).is_some_and(|name| !name.contains(' ')));
     match want {
         "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32" | "i64" | "i128" | "isize" => {
             text!("refusal-serde-want-whole").into()
@@ -390,6 +394,7 @@ fn serde_want(want: &str) -> ew_l10n::TextArg {
         "a boolean" => text!("refusal-serde-want-boolean").into(),
         "a sequence" => text!("refusal-serde-want-sequence").into(),
         "a map" => text!("refusal-serde-want-map").into(),
+        _ if rust_object => text!("refusal-serde-want-map").into(),
         other => other.into(),
     }
 }
@@ -429,7 +434,8 @@ pub(crate) fn params_words(e: &ew_schema::SchemaError) -> Text {
 }
 
 /// A violation of the value encodings, by key: every [`ew_schema::SchemaError`], its English the
-/// error's own text. A JSON Pointer is an argument of its own key, `refusal-words-pointer`, so the window names the
+/// error's own text, but text that is not JSON, which is named by the line and column it fails at, without the
+/// parser's reason. A JSON Pointer is an argument of its own key, `refusal-words-pointer`, so the window names the
 /// member in words; its English is the pointer.
 pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
     use ew_schema::SchemaError as E;
@@ -454,7 +460,11 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
             found.to_string(),
             expected.to_string()
         ),
-        E::Json { message } => text!("refusal-schema-json", message),
+        // The parser's reason is serde_json's English: the text is refused at its place alone.
+        E::Json { message } => match json_place(message) {
+            Some((line, column)) => text!("refusal-schema-json", line, column),
+            None => Text::bare(e.to_string()),
+        },
         E::DuplicateMember { path, key } => text!("refusal-schema-duplicate-member", key, pointer(path)),
         E::UnsortedList { path } => text!("refusal-schema-unsorted", pointer(path)),
         E::DuplicateKey { path, key } => text!("refusal-schema-duplicate-key", key, pointer(path)),
@@ -467,6 +477,14 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
         E::Invalid { path, message } => text!("refusal-schema-invalid", message, pointer(path)),
         E::CompanyCodeIsIec(code) => text!("refusal-schema-company-code-iec", code),
     }
+}
+
+/// The line and column of serde_json's message (`… at line 1 column 7`).
+fn json_place(message: &str) -> Option<(String, String)> {
+    let (_, place) = message.rsplit_once(" at line ")?;
+    let (line, column) = place.split_once(" column ")?;
+    let number = |s: &str| (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.to_owned());
+    Some((number(line)?, number(column)?))
 }
 
 /// An identifier or a multilingual text that is refused, by key: every [`ew_mltext::TextError`],
@@ -703,7 +721,7 @@ mod tests {
     }
 
     /// Serde's errors keep their English through their keys, a position included; a plain kind is worded (a number
-    /// by its kind, not its Rust type), any other part kept as serde writes it.
+    /// by its kind, not its Rust type; a struct as a map), any other part kept as serde writes it.
     #[test]
     fn every_serde_refusal_keeps_its_english() {
         #[derive(serde::Deserialize, Debug)]
@@ -749,6 +767,12 @@ mod tests {
         let e = serde_json::from_str::<S>("{\"n\": 1, \"n\": 2}").unwrap_err();
         assert_eq!(serde_error_text(&e).to_string(), e.to_string());
         assert_eq!(serde_error_text(&e).key(), "refusal-serde-at");
+        // A struct serde names by its Rust type is the object it reads from.
+        let e = serde_json::from_value::<S>(serde_json::json!(12)).unwrap_err();
+        assert_eq!(
+            serde_error_text(&e).to_string(),
+            "invalid type: integer `12`, expected a map"
+        );
         assert_eq!(
             keys,
             [
@@ -767,7 +791,8 @@ mod tests {
         );
     }
 
-    /// Every encoding error, identifier error and carrier path error keeps its English through its key.
+    /// Every encoding error, identifier error and carrier path error keeps its English through its key, but text that
+    /// is not JSON, which is named by its place alone.
     #[test]
     fn every_parse_refusal_keeps_its_english() {
         use ew_schema::{MalformedVariant, SchemaError as S};
@@ -785,9 +810,6 @@ mod tests {
                 kind: "device",
                 found: 9,
                 expected: 1,
-            },
-            S::Json {
-                message: "m at line 1 column 2".into(),
             },
             S::DuplicateMember {
                 path: "/a".into(),
@@ -812,6 +834,12 @@ mod tests {
         for e in &schema {
             assert_eq!(schema_error_text(e).to_string(), e.to_string());
         }
+        // Text that is not JSON is named by its place: serde_json's reason is never passed on.
+        let e = ew_schema::parse_value("abc").unwrap_err();
+        assert_eq!(
+            schema_error_text(&e).to_string(),
+            "not valid JSON at line 1 column 1"
+        );
         use ew_mltext::TextError as T;
         for e in [
             T::InvalidLangTag,

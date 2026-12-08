@@ -130,7 +130,8 @@ fn a_row_that_is_offered_edit_never_takes_json() {
             if !edit_offered(kind, &field.path, &field.ty, &field.route) {
                 continue;
             }
-            // A standard setting opens its own dialog, which reads no text.
+            // A standard setting's Edit opens its own dialog, which reads no text; a script's `props.set` hands in
+            // the setting whole as JSON, as Set project settings takes it, and a wrong one is refused in words.
             if matches!(&field.route, EditRoute::SettingsMember { member } if STANDARD_EDITORS.contains(&member.as_str()))
             {
                 continue;
