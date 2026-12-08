@@ -531,7 +531,10 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
         let g = g.as_ref().as_ref().expect("a footprint");
         assert_eq!(g.part, st.part, "{case}: the footprint of {:?}", p.id);
         if st.part.is_none() {
-            assert!(g.unknown, "{case}: the device's own place without a part is the unknown square");
+            assert!(
+                g.unknown,
+                "{case}: the device's own place without a part is the unknown square"
+            );
         }
         let legend = ew_derive::layout::layout_legend(&q, g.surface);
         let rows: Vec<_> = (legend.iter())
@@ -565,7 +568,10 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     for c in &listed_parts {
         let rows = listed_parts.iter().filter(|x| *x == c).count();
         let uses = dev.parts.iter().filter(|u| u.part.copy == *c).count();
-        assert!(rows <= uses, "{case}: the legend lists {c:?} {rows} times, the device uses it {uses} times");
+        assert!(
+            rows <= uses,
+            "{case}: the legend lists {c:?} {rows} times, the device uses it {uses} times"
+        );
     }
     // The uses to place are placed or wait, never both; nothing else waits.
     let key = ew_derive::layout::use_key;
@@ -575,7 +581,8 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
         .filter_map(|w| w.part.as_ref().map(key))
         .collect();
     let placed: Vec<(Id<Part>, Option<u16>)> = used.iter().map(|i| key(&dev.parts[*i])).collect();
-    let to_place: Vec<(Id<Part>, Option<u16>)> = match q.get::<ew_derive::layout::Mountable>(device).as_ref() {
+    let to_place: Vec<(Id<Part>, Option<u16>)> = match q.get::<ew_derive::layout::Mountable>(device).as_ref()
+    {
         ew_derive::layout::Mountability::Mountable { uses, .. } => uses.iter().map(key).collect(),
         _ => Vec::new(),
     };
@@ -593,7 +600,8 @@ fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
     let not_placed = (findings.iter()).any(|f| {
         f.rule == "EW-LAY-001"
             && f.discriminator == "unplaced"
-            && (f.targets.iter()).any(|t| t.kind == ew_schema::Kind::Device && t.id.as_uuid() == device.as_uuid())
+            && (f.targets.iter())
+                .any(|t| t.kind == ew_schema::Kind::Device && t.id.as_uuid() == device.as_uuid())
     });
     assert_eq!(
         not_placed,
@@ -902,7 +910,11 @@ fn a_part_added_after_the_part_is_cleared_stands_beside_the_device_place() {
             let g = g.as_ref().as_ref().expect("a footprint");
             (g.unknown, g.part.clone())
         };
-        assert_eq!(footprint(&b), (true, None), "the device's place is the unknown square");
+        assert_eq!(
+            footprint(&b),
+            (true, None),
+            "the device's place is the unknown square"
+        );
         assert!(sound(&b.s, device, "a part added").is_empty());
         assert_eq!(b.unplaced(), [Some(n)], "the added part waits");
         assert_eq!(b.rows(), 1, "as a part of -102F1");
@@ -919,7 +931,11 @@ fn a_part_added_after_the_part_is_cleared_stands_beside_the_device_place() {
 
         let block = b.place_added(100, n).expect("the added part placed");
         assert!(b.unplaced().is_empty());
-        assert_eq!(footprint(&b), (true, None), "the device's place stays without a part");
+        assert_eq!(
+            footprint(&b),
+            (true, None),
+            "the device's place stays without a part"
+        );
         assert!(sound(&b.s, device, "the added part placed").is_empty());
         let q = b.s.query();
         for f in b.functions(Some(n)) {
@@ -942,7 +958,10 @@ fn further_uses_without_a_number_follow_by_their_part() {
     let rail = free_rail(&mut s);
     let device = Id::<Device>::from_uuid(s.resolve_reference("tag:-102F1").expect("-102F1"));
     let own = common::placement_of(&s, "-102F1");
-    let (mcb1, mcb4) = (copy_numbered(&s, "EW-GEN-MCB-1"), copy_numbered(&s, "EW-GEN-MCB-4"));
+    let (mcb1, mcb4) = (
+        copy_numbered(&s, "EW-GEN-MCB-1"),
+        copy_numbered(&s, "EW-GEN-MCB-4"),
+    );
     let set = |s: &mut Session, copies: &[Id<Part>]| -> Vec<String> {
         let uses: Vec<Value> = (copies.iter())
             .map(|c| json!({"part": {"copy": id_json(*c)}, "qty": "1"}))
@@ -986,7 +1005,10 @@ fn further_uses_without_a_number_follow_by_their_part() {
         said,
         ["EW-GEN-MCB-1 is taken off -102F1, and its placement out of the cabinet layout with it"]
     );
-    assert!(b.placement(own).is_none(), "EW-GEN-MCB-1's placement went with it");
+    assert!(
+        b.placement(own).is_none(),
+        "EW-GEN-MCB-1's placement went with it"
+    );
     assert_eq!(named(&b, other), Some(mcb4), "EW-GEN-MCB-4's stays");
     assert!(sound(&b.s, device, "EW-GEN-MCB-1 taken off").is_empty());
     let q = b.s.query();
