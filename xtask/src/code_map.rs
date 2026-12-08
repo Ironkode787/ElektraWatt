@@ -672,12 +672,14 @@ fn crate_dir(root: &Path, name: &str) -> Result<String> {
     bail!("no crate {name} in this workspace (a folder of crates/ or bin/, or xtask)")
 }
 
-/// What `where` prints for `names` over `files` (path and text, in path order) and the action map's text.
+/// What `where` prints for `names` over `files` (path and text, in path order) and the action map's text. A command's
+/// name (`page.copy`) leads to the `impl Command` whose `NAME` it is and to the definition of that command's type.
 fn where_text(files: &[(String, String)], map: &str, names: &[&str]) -> Result<String> {
     let mut out = String::new();
     for name in names {
         writeln!(out, "{name}")?;
         let mut defs = Vec::new();
+        let mut types = Vec::new();
         let mut uses: Vec<(&str, Vec<usize>, bool)> = Vec::new();
         for (path, text) in files {
             if !text.contains(name) {
@@ -691,22 +693,27 @@ fn where_text(files: &[(String, String)], map: &str, names: &[&str]) -> Result<S
             let items = src.items(0, src.len(), 0);
             let mut found = Vec::new();
             collect(&items, name, &mut found);
-            lines.retain(|l| !found.iter().any(|d: &&Item| d.line == *l));
-            let defined = !found.is_empty();
+            let impls = command_impls(text, name);
+            lines.retain(|l| !found.iter().any(|d: &&Item| d.line == *l) && !impls.iter().any(|(n, _)| n == l));
+            let defined = !found.is_empty() || !impls.is_empty();
             for item in found {
-                defs.push(format!(
-                    "  {path}:{}  {}{}",
-                    span(item),
-                    item.signature,
-                    if item.doc.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" — {}", item.doc)
-                    }
-                ));
+                defs.push(definition(path, item));
+            }
+            for (line, ty) in impls {
+                defs.push(format!("  {path}:{}  impl Command for {ty}", line + 1));
+                types.push(ty);
             }
             if !lines.is_empty() {
                 uses.push((path, lines, defined));
+            }
+        }
+        for ty in &types {
+            for (path, text) in files.iter().filter(|(_, text)| text.contains(ty.as_str())) {
+                let src = Source::new(text);
+                let items = src.items(0, src.len(), 0);
+                let mut found = Vec::new();
+                collect(&items, ty, &mut found);
+                defs.extend(found.into_iter().map(|item| definition(path, item)));
             }
         }
         if defs.is_empty() {
@@ -739,6 +746,38 @@ fn where_text(files: &[(String, String)], map: &str, names: &[&str]) -> Result<S
         }
     }
     Ok(out)
+}
+
+/// The line `where` prints for a definition: its place, its signature and the first sentence of its doc.
+fn definition(path: &str, item: &Item) -> String {
+    if item.doc.is_empty() {
+        format!("  {path}:{}  {}", span(item), item.signature)
+    } else {
+        format!("  {path}:{}  {} — {}", span(item), item.signature, item.doc)
+    }
+}
+
+/// The `const NAME` lines of `text` that give the command name `name`, each with the type of the `impl Command for`
+/// block it stands in (0-based line, type): how a command's name leads to its struct.
+fn command_impls(text: &str, name: &str) -> Vec<(usize, String)> {
+    let quoted = format!("\"{name}\"");
+    let mut owner: Option<&str> = None;
+    let mut found = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let t = line.trim_start();
+        if t.starts_with("impl") {
+            owner = t
+                .split_once(" for ")
+                .filter(|(head, _)| head.ends_with(" Command") || head.ends_with("::Command"))
+                .and_then(|(_, ty)| ty.split(|c: char| !is_ident(c)).next());
+        } else if t.starts_with("const NAME")
+            && t.contains(&quoted)
+            && let Some(ty) = owner
+        {
+            found.push((n, ty.to_owned()));
+        }
+    }
+    found
 }
 
 /// The items named `name`, at any depth.
@@ -903,6 +942,28 @@ page.copy
   no definition
   uses: 1 in 1 files
   crates/a/src/lib.rs (1): 4
+";
+        assert_eq!(out, expected);
+    }
+
+    /// A command's name leads to the `impl Command` whose `NAME` it is and to the command's struct; a `NAME` of
+    /// another trait's impl is no command.
+    #[test]
+    fn where_leads_from_a_command_name_to_its_struct() {
+        let files = vec![
+            (
+                "crates/a/src/page.rs".to_owned(),
+                "/// Copies pages.\npub struct CopyPages {}\n\nimpl Command for CopyPages {\n    const NAME: &'static str = \"page.copy\";\n}\n\nimpl Named for Other {\n    const NAME: &'static str = \"page.copy\";\n}\n".to_owned(),
+            ),
+            ("crates/b/src/x.rs".to_owned(), "fn p() { run(\"page.copy\"); }\n".to_owned()),
+        ];
+        let out = where_text(&files, "", &["page.copy"]).unwrap();
+        let expected = "page.copy
+  crates/a/src/page.rs:5  impl Command for CopyPages
+  crates/a/src/page.rs:1-2  pub struct CopyPages — Copies pages.
+  uses: 2 in 2 files
+  crates/a/src/page.rs (1): 9
+  crates/b/src/x.rs (1): 1
 ";
         assert_eq!(out, expected);
     }
