@@ -17,6 +17,7 @@
 
 use std::sync::Arc;
 
+use ew_api::commands::{Command as _, DefinePotential, SetFields, SetManyFields};
 use ew_api::output::table_edit::{channel_text_cell, wire_end_cell};
 use ew_api::output::{InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
 use ew_api::{AnyCommand, Exposure, Submit};
@@ -776,12 +777,12 @@ impl ShellModel {
                 return Outcome::Done;
             };
             let c = Compiled {
-                name: match edit.name.as_str() {
-                    "fields.set" => "fields.set",
-                    "potential.define" => "potential.define",
-                    _ => "fields.set_many",
+                name: match edit.command.name.as_str() {
+                    SetFields::NAME => SetFields::NAME,
+                    DefinePotential::NAME => DefinePotential::NAME,
+                    _ => SetManyFields::NAME,
                 },
-                params: edit.params,
+                params: edit.command.params,
                 targets,
                 identifier: false,
             };

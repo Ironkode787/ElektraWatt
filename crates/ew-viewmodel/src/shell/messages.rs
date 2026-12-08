@@ -11,6 +11,7 @@
 //! the online check once more to read the finding's quick fix (memoised), then previews the fix.
 
 use ew_api::checks::{CheckMode, FindingState};
+use ew_api::commands::{Command as _, FixAll};
 use ew_api::output::{NavKind, NavTable};
 use ew_api::{AnyCommand, Submit};
 use serde_json::{Map, Value};
@@ -1042,9 +1043,13 @@ impl ShellModel {
             if project.session.preview_with(&cmd, submit.clone()).is_ok() {
                 n += 1;
                 // A fix that is itself several (a valve's open ports plugged) joins as its parts.
-                match cmd.params.get("fixes").and_then(Value::as_array) {
-                    Some(parts) if fix.command == "check.fix_all" => fixes.extend(parts.iter().cloned()),
-                    _ => fixes.push(serde_json::json!({ "cmd": fix.command, "params": cmd.params })),
+                match cmd.parse::<FixAll>() {
+                    Some(all) => fixes.extend(
+                        all.fixes
+                            .iter()
+                            .map(|f| serde_json::json!({ "cmd": f.cmd, "params": f.params })),
+                    ),
+                    None => fixes.push(serde_json::json!({ "cmd": fix.command, "params": cmd.params })),
                 }
             }
         }
@@ -1120,13 +1125,22 @@ impl ShellModel {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev != rev {
-            return self.preview_fix(card.edit.name, card.edit.params, rule, card.targets);
+            return self.preview_fix(
+                card.edit.command.name,
+                card.edit.command.params,
+                rule,
+                card.targets,
+            );
         }
         let Card { preview, edit, .. } = card;
-        let out = self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
+        let out = self.commit(
+            edit.command.name.clone(),
+            edit.command.params.clone(),
+            Kept::Card(preview, None),
+        );
         // Fix all says what it did, with Undo: "29 pins marked not used."
         if out == Outcome::Done
-            && edit.name == "check.fix_all"
+            && edit.command.name == FixAll::NAME
             && let Some((kind, n)) = self.messages.fix_all.take()
         {
             let own = format!("toast-fix-all-{}", kind.replace(['.', '_'], "-"));

@@ -17,10 +17,11 @@
 use std::collections::BTreeSet;
 
 use ew_api::AnyCommand;
-use ew_api::output::{PageTables, TableEnd};
+use ew_api::commands::{EndpointParam, HintCp, MoveHint, MoveReps, RouteConnection};
+use ew_api::output::{Id, PageTables, TableEnd};
 use ew_dl::EntityRef;
-use ew_units::Rect;
 use ew_units::arith::div_round_ties_toward_zero;
+use ew_units::{Nm, Pt2, Rect};
 use serde_json::json;
 
 use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, clamp64};
@@ -262,38 +263,39 @@ pub fn release_command(
     steps: (i64, i64),
     connect: bool,
 ) -> Box<AnyCommand> {
-    let mut cmd = move_command(&cx.page.tables, moved, steps);
-    let routes = resolved_routes(cx, moved, steps);
-    if !routes.is_empty() {
-        cmd.params["routes"] = serde_json::Value::Array(routes);
-    }
+    let cmd = move_command(&cx.page.tables, moved, steps);
+    let Some(mut moves) = cmd.parse::<MoveReps>() else {
+        return cmd;
+    };
+    moves.routes = resolved_routes(cx, moved, steps);
     if connect {
         let tables = &cx.page.tables;
-        let hints: Vec<serde_json::Value> = move_proposals(cx, moved, steps)
+        moves.connect = move_proposals(cx, moved, steps)
             .list
             .iter()
             .filter_map(|p| match &p.target {
                 // A moved CP's index in the page tables stands for its symbol CP (`autoconnect::moved_cps`).
                 super::autoconnect::ProposalTarget::Cp { function, idx, .. } => {
                     let cp = tables.cps.get(usize::from(p.cp.symbol_cp))?;
-                    let mut hint = json!({
-                        "rep": cp.rep.to_string(),
-                        "cp": {"function": cp.function.to_string(), "idx": cp.idx},
-                        "to": {"cp": {"function": function.0.to_string(), "idx": idx}},
-                    });
-                    if !p.route.is_empty() {
-                        hint["route"] = json!(p.route.iter().map(|q| vec![q.0, q.1]).collect::<Vec<_>>());
-                    }
-                    Some(hint)
+                    Some(MoveHint {
+                        rep: Id::from_uuid(cp.rep),
+                        cp: HintCp {
+                            function: Id::from_uuid(cp.function),
+                            idx: cp.idx,
+                        },
+                        to: EndpointParam::Cp {
+                            function: Id::from_uuid(function.0),
+                            idx: *idx,
+                        },
+                        route: p.route.iter().map(|q| Pt2::new(Nm(q.0), Nm(q.1))).collect(),
+                    })
                 }
                 super::autoconnect::ProposalTarget::Split { .. } => None,
             })
             .collect();
-        if !hints.is_empty() {
-            cmd.params["connect"] = serde_json::Value::Array(hints);
-        }
     }
-    cmd
+    // A move past what a command's JSON holds has no typed form: it goes without them, as `move_command` made it.
+    AnyCommand::of(&moves).map_or(cmd, Box::new)
 }
 
 /// The re-solved routes of a move of `moved` by `steps`, as `rep.move`'s `routes` entries (docs/design/06a-drafting.md
@@ -302,7 +304,7 @@ pub fn release_command(
 /// fault or runs across a text there, or has more bends than before is a job of `ew_drafting::route`, the other wires
 /// fixed and every junction where it stands; the others keep the followed route, and so does one the router finds no
 /// way for.
-pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) -> Vec<serde_json::Value> {
+pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) -> Vec<RouteConnection> {
     let tables = &cx.page.tables;
     let delta_of = |rep: ew_api::output::Uuid| -> Option<(i64, i64)> {
         if !moved.iter().any(|e| e.0 == rep) {
@@ -371,9 +373,9 @@ pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) 
     }
     ew_api::routing::move_routes(tables, &cx.page.draft, &moves, &followed, end_point)
         .into_iter()
-        .map(|(id, route)| {
-            let points: Vec<serde_json::Value> = route.iter().map(|p| json!([p.0, p.1])).collect();
-            json!({"connection": id.to_string(), "route": points})
+        .map(|(id, route)| RouteConnection {
+            connection: Id::from_uuid(id),
+            route: route.iter().map(|p| Pt2::new(Nm(p.0), Nm(p.1))).collect(),
         })
         .collect()
 }

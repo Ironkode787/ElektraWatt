@@ -60,6 +60,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::checks::rules::pot::MARK_BESIDE_PIN_NM;
+use ew_api::commands::{Command as _, DrawToIp, PlaceIp};
 use ew_api::geometry::{Dir, orient_point, orient_then};
 use ew_api::output::{PageTables, SymbolShape, TableCp, TableEnd, TablePotential, Uuid};
 use ew_api::{AnyCommand, next_in_series};
@@ -1145,16 +1146,16 @@ impl Tool for IpTool {
             ip: Some(super::IpCommit {
                 // The pin the point connects to, as its ghost named it before the commit.
                 pin: match self.ghost() {
-                    Some(super::Ghost::Ip { connects, .. }) if name == "connection.draw_to_ip" => connects,
+                    Some(super::Ghost::Ip { connects, .. }) if name == DrawToIp::NAME => connects,
                     _ => None,
                 },
                 // "0V is taken, so this point is 0V-1.", said again by the placement's toast.
-                taken: matches!(name, "ip.place" | "connection.draw_to_ip")
+                taken: matches!(name, PlaceIp::NAME | DrawToIp::NAME)
                     .then(|| self.proposal_note())
                     .flatten(),
                 // A point placed beside a pin without joining it says so.
-                beside: (name == "ip.place").then(|| self.commit_note()).flatten(),
-                free: name == "ip.place",
+                beside: (name == PlaceIp::NAME).then(|| self.commit_note()).flatten(),
+                free: name == PlaceIp::NAME,
             }),
             ..super::Follows::default()
         }

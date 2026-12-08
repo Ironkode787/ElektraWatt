@@ -5,6 +5,7 @@
 //! first, which a PLC card's Move to page shares when it keeps a wire to what stays behind as a pair of interruption
 //! points or leaves selected texts and boxes on the page.
 
+use ew_api::commands::{Command as _, MoveReps, MoveRepsToNewPage};
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
@@ -158,15 +159,16 @@ impl ShellModel {
     /// The page a move's card leaves on show after its Apply (`rep.move`'s page, the page `rep.move_to_new_page`
     /// made), as a move made at once shows it; `None` for another card.
     pub(super) fn moved_to(&self, card: &crate::properties::Card) -> Option<String> {
-        match card.edit.name.as_str() {
-            "rep.move" => {
-                let page = card.edit.params.get("page")?.as_str()?;
+        let command = &card.edit.command;
+        match command.name.as_str() {
+            MoveReps::NAME => {
+                let page = command.parse::<MoveReps>()?.page?;
                 self.page_rows()
                     .iter()
-                    .find(|r| r.id.to_string() == page)
+                    .find(|r| r.id == page.as_uuid())
                     .map(|r| r.folio.clone())
             }
-            "rep.move_to_new_page" => {
+            MoveRepsToNewPage::NAME => {
                 let preview = card.preview.result.as_ref().ok()?;
                 let rows = self.page_rows();
                 self.project_session()?

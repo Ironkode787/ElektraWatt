@@ -2201,13 +2201,17 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            let out = self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
+            let out = self.commit(
+                edit.command.name.clone(),
+                edit.command.params.clone(),
+                Kept::Card(preview, None),
+            );
             if out == Outcome::Done {
                 self.navigator.marked.clear();
             }
             return out;
         }
-        self.preview_reorder(card.edit.params, card.targets)
+        self.preview_reorder(card.edit.command.params, card.targets)
     }
 
     /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)

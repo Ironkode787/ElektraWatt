@@ -1583,7 +1583,8 @@ impl Session {
             .map(|c| (**c).clone())
             .ok_or(PartDraftError::Refused(key!("reason-part-edit-target")))?;
         let mut edited = held.clone();
-        edited.item = serde_json::from_value(command.params["part"].clone()).expect("the draft's part");
+        let edit = (command.parse::<EditPartCopy>()).expect("the draft's command reads as its struct");
+        edited.item = serde_json::from_value(edit.part).expect("the draft's part");
         let diff = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited));
         let devices: BTreeSet<Id<Device>> = q
             .devices()

@@ -17,6 +17,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use ew_api::commands::InsertTerminals;
 use ew_api::output::{NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, Uuid};
 use serde_json::{Map, Value};
 
@@ -291,11 +292,13 @@ impl ShellModel {
             designation,
         };
         let cmd = or_return!(self.strip_command(&edit));
-        let names: Vec<String> = cmd.params["terminals"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|t| t["designation"].as_str().map(str::to_owned))
+        let names: Vec<String> = cmd
+            .parse::<InsertTerminals>()
+            .map(|insert| {
+                insert
+                    .terminals
+                    .iter()
+                    .map(|t| t.designation.to_string())
                     .collect()
             })
             .unwrap_or_default();

@@ -4,6 +4,9 @@
 //! The inline preview card of the property grid and of the windows that open one (the find pane's replace, Parts,
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
+use ew_api::AnyCommand;
+use ew_api::commands::{RenumberDevices, RenumberPages};
+
 use super::*;
 
 /// An edit compiled into a command, kept with the card so that a stale card can be checked and rebuilt.
@@ -24,9 +27,7 @@ pub struct PendingEdit {
     /// The settable member's value on every target when the edit began (`None`: absent or varies).
     pub base: Option<Value>,
     /// The command.
-    pub name: String,
-    /// Its parameters.
-    pub params: Value,
+    pub command: AnyCommand,
     /// The text as typed (kept on a refusal).
     pub typed: String,
     /// The row's label, for the toast.
@@ -45,8 +46,10 @@ impl PendingEdit {
             targets: Vec::new(),
             leaf: None,
             base: None,
-            name: name.to_owned(),
-            params,
+            command: AnyCommand {
+                name: name.to_owned(),
+                params,
+            },
             typed: String::new(),
             label: String::new(),
         }
@@ -579,7 +582,7 @@ impl Card {
     /// Whether the card leads with its Tags list: a renumber's, whose change is the tags, wherever it opened (a
     /// renumber dialog, the quick fix "Renumber the newer").
     pub fn tags_first(&self) -> bool {
-        matches!(self.preview.name.as_str(), "numbering.renumber" | "page.renumber")
+        [RenumberDevices::NAME, RenumberPages::NAME].contains(&self.edit.command.name.as_str())
     }
 
     /// What the card's title names (`Preview: <it>`): the command's title, but for a route card the button that opened

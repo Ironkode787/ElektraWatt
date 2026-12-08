@@ -45,7 +45,9 @@
 
 use std::fmt;
 
+use ew_commands::Command as _;
 use ew_commands::Cost;
+use ew_commands::commands::{BindChannel, SetProfile};
 use serde_json::{Map, Value};
 
 use ew_derive::{ChannelTexts, DeviceTag, FunctionCps, ModuleChannelIds, PageOrder, PageRef, Q};
@@ -329,7 +331,8 @@ impl Session {
             // A profile of a library is embedded first, so that `plc.set_profile` pins a copy the
             // project holds (the command stays pure over the model; the embedding is an undo step of its own, and
             // the line's receipt is the command's).
-            if name == "plc.set_profile"
+            // The line is a log's, not yet read by the registry: its member is looked up as the person wrote it.
+            if name == SetProfile::NAME
                 && let Some(embed) = cmd
                     .params
                     .get("profile")
@@ -508,7 +511,7 @@ impl Session {
     /// `params` of `command` with the tag forms of `plc.bind_channel` (see the module documentation) replaced
     /// by IDs; other commands' parameters unchanged.
     fn tag_forms(&self, command: &str, params: Value) -> Result<Value, String> {
-        if command != "plc.bind_channel" {
+        if command != BindChannel::NAME {
             return Ok(params);
         }
         let Value::Object(mut map) = params else {

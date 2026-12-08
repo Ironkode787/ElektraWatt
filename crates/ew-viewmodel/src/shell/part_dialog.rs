@@ -15,9 +15,11 @@
 //! A part is changed and made in Parts ([`super::parts_place`]); this module keeps what both use: a part's words, its
 //! card's changed members in words, the presets of a new station's part and a new plug's description.
 
+use ew_api::commands::{AssignPart, OnRail};
 use ew_api::output::{NavKind, Uuid};
 use ew_api::{
-    ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick, PartTarget,
+    AnyCommand, ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick,
+    PartTarget,
 };
 use serde_json::{Map, Value};
 
@@ -1141,8 +1143,14 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(e) => return api_refusal(e),
         };
-        if c.unplace && cmd.name == "part.assign" {
-            cmd.params["on_rail"] = Value::String("unplace".to_owned());
+        if c.unplace
+            && let Some(assign) = cmd.parse::<AssignPart>()
+        {
+            cmd = AnyCommand::of(&AssignPart {
+                on_rail: OnRail::Unplace,
+                ..assign
+            })
+            .unwrap_or(cmd);
         }
         // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
         let stays = if adds {

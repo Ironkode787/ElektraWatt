@@ -367,8 +367,7 @@ impl ShellModel {
             targets,
             leaf: None,
             base: None,
-            name: name.to_owned(),
-            params: params.clone(),
+            command: cmd,
             typed: String::new(),
             label: String::new(),
         };
@@ -454,7 +453,11 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            let outcome = self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
+            let outcome = self.commit(
+                edit.command.name.clone(),
+                edit.command.params.clone(),
+                Kept::Card(preview, None),
+            );
             if outcome == Outcome::Done {
                 self.find.note = Some(strings::format(key!("find-replaced"), &[&hits.to_string()]));
             }

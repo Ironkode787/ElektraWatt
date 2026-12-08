@@ -1025,8 +1025,10 @@ pub(super) mod tests {
             path: "settings.checks".into(),
             leaf: None,
             base: None,
-            name: "project.checks.set".into(),
-            params: json!({"release_scheme": "pre-delivery"}),
+            command: ew_api::AnyCommand {
+                name: "project.checks.set".into(),
+                params: json!({"release_scheme": "pre-delivery"}),
+            },
             typed: String::new(),
             label: "Checks".into(),
         };

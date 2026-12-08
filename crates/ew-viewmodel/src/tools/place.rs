@@ -37,6 +37,7 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, PlaceSymbol};
 use ew_api::geometry::{orient_dir, orient_point, orient_then, variant_letter};
 use ew_api::output::{PageTables, SymbolShape};
 use ew_dl::EntityRef;
@@ -1002,7 +1003,7 @@ impl Tool for PlaceTool {
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         super::Follows {
             // A terminal moved off a terminal of its strip, said again by the placement's toast.
-            placed: (cmd.name() == "device.place").then(|| super::Placement {
+            placed: (cmd.name() == PlaceSymbol::NAME).then(|| super::Placement {
                 moved: self.proposal_note(),
                 autoconnect: true,
             }),

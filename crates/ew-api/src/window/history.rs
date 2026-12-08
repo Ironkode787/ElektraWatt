@@ -18,6 +18,7 @@ use ew_model::Model;
 use ew_schema::Page;
 
 use crate::Session;
+use crate::commands::{ApplyLayout, SetProjectSettings};
 
 /// The label of a `layout.apply` step that moves symbols: Arrange and route's (docs/design/06a-drafting.md §7.3). One
 /// that moves none keeps its command's, Route's.
@@ -82,10 +83,11 @@ fn origin_text(origin: &Origin) -> String {
     }
 }
 
-/// The label of a `project.settings.set` step with `params` (see [`HistoryRow::label`]).
-fn settings_step(params: &serde_json::Value) -> String {
-    let member = params["member"].as_str().unwrap_or_default();
-    let one_setting = params["value"]
+/// The label of a `project.settings.set` step that sets `set` (see [`HistoryRow::label`]).
+fn settings_step(set: &SetProjectSettings) -> String {
+    let member = set.member.as_str();
+    let one_setting = set
+        .value
         .as_object()
         .filter(|m| m.len() == 1)
         .and_then(|m| m.keys().next());
@@ -115,14 +117,14 @@ pub(super) fn view_of(history: &History, model: &Model, q: &Q) -> HistoryView {
         .enumerate()
         .map(|(index, e)| HistoryRow {
             index,
-            label: if e.label() == "layout.apply"
-                && e.command().params["parts"]
-                    .as_array()
-                    .is_some_and(|p| !p.is_empty())
+            label: if e
+                .command()
+                .parse::<ApplyLayout>()
+                .is_some_and(|a| !a.parts.is_empty())
             {
                 ARRANGE_STEP.to_owned()
-            } else if e.label() == "project.settings.set" {
-                settings_step(&e.command().params)
+            } else if let Some(set) = e.command().parse::<SetProjectSettings>() {
+                settings_step(&set)
             } else {
                 e.label().to_owned()
             },

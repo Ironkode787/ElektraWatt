@@ -35,6 +35,7 @@
 //! undo step.
 
 use ew_api::AnyCommand;
+use ew_api::commands::{Connect, ConnectMany, EndpointParam};
 use ew_api::output::Uuid;
 use serde_json::{Value, json};
 
@@ -284,19 +285,20 @@ impl ShellModel {
         match self.bridge_command() {
             Ok(cmd) => {
                 // The bridges and the terminals they join, counted from the command.
-                let connections: Vec<&Value> = match cmd.params.get("connections") {
-                    Some(Value::Array(many)) => many.iter().collect(),
-                    _ => vec![&cmd.params],
+                let connections: Vec<Connect> = match cmd.parse::<ConnectMany>() {
+                    Some(many) => many.connections,
+                    None => cmd.parse::<Connect>().into_iter().collect(),
                 };
-                let terminals: std::collections::BTreeSet<String> = connections
+                let function_of = |end: &EndpointParam| match end {
+                    EndpointParam::Cp { function, .. } => Some(function.as_uuid()),
+                    _ => None,
+                };
+                let terminals: std::collections::BTreeSet<Uuid> = connections
                     .iter()
-                    .flat_map(|c| [&c["a"]["cp"]["function"], &c["b"]["cp"]["function"]])
-                    .map(Value::to_string)
+                    .flat_map(|c| [&c.a, &c.b])
+                    .filter_map(function_of)
                     .collect();
-                let first = connections
-                    .first()
-                    .and_then(|c| c["a"]["cp"]["function"].as_str())
-                    .and_then(|f| f.parse::<Uuid>().ok());
+                let first = connections.first().and_then(|c| function_of(&c.a));
                 let outcome = self.commit_from_host(&cmd);
                 if matches!(outcome, Outcome::Done) {
                     let bridges = connections.len();

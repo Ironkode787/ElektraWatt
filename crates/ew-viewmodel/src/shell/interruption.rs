@@ -16,6 +16,7 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
+use ew_api::commands::ReshapeBox;
 use ew_api::output::{SymbolShape, TableRep};
 use serde_json::{Map, Value, json};
 
@@ -878,9 +879,15 @@ impl ShellModel {
             Ok(one) => one,
             Err(reason) => return Outcome::refused(reason),
         };
-        let mut cmd = reshape_command(&rep, &b.outline, None);
-        cmd.params["centre"] = Value::Bool(true);
-        self.commit_from_host(cmd.as_ref())
+        let cmd = reshape_command(&rep, &b.outline, None);
+        let centred = (cmd.parse::<ReshapeBox>()).and_then(|reshape| {
+            ew_api::AnyCommand::of(&ReshapeBox {
+                centre: true,
+                ..reshape
+            })
+            .ok()
+        });
+        self.commit_from_host(centred.as_ref().unwrap_or(&cmd))
     }
 
     /// The grips of a selected black box and the handles of a selected connection's line: while Select is idle

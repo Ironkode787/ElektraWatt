@@ -61,6 +61,7 @@
 use crate::key;
 use crate::pointer::{CLICK_SLOP_PT, GRIP_PT};
 use crate::strings::Key;
+use ew_api::commands::{Command as _, MoveReps, TransformReps};
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Pt2, Rect};
 
@@ -1861,7 +1862,7 @@ impl Tool for SelectTool {
         let name = cmd.name();
         // After a move or a transform, the selection is the moved representations (one selection change, no
         // command); a move into a valve terminal's box says where the device sits now.
-        let moved = matches!(name, "rep.move" | "rep.transform").then(|| super::MovedReps {
+        let moved = matches!(name, MoveReps::NAME | TransformReps::NAME).then(|| super::MovedReps {
             reps: cmd
                 .to_json()
                 .ok()
@@ -1870,8 +1871,8 @@ impl Tool for SelectTool {
                 .iter()
                 .filter_map(|v| v.as_str().map(str::to_owned))
                 .collect(),
-            seat: name == "rep.move",
-            turn: name == "rep.transform",
+            seat: name == MoveReps::NAME,
+            turn: name == TransformReps::NAME,
         });
         super::Follows {
             layout: super::layout::layout_follows(cmd),

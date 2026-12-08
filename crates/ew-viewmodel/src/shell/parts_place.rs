@@ -12,6 +12,7 @@
 //! from. A symbol is drawn in the same place, on its Drawing tab (`shell::symbol_editor`'s `place`); the list's Symbols
 //! shelf lists the symbols to open.
 
+use ew_api::commands::KeepPart;
 use ew_api::output::{NavKind, NavRole, Uuid};
 use ew_api::part_fields::{Group, Lack, PartLack};
 use ew_api::parts::{Lives, PartFound, PartScope, start_named};
@@ -1821,9 +1822,7 @@ impl ShellModel {
         let out = self.run_commit(&kept.command);
         if out == Outcome::Done {
             self.libraries_changed();
-            let to = kept.command.params["to"]
-                .as_str()
-                .and_then(|s| s.parse::<Uuid>().ok());
+            let to = kept.command.parse::<KeepPart>().map(|keep| keep.to.as_uuid());
             if let (Some(session), Some(to)) = (self.parts_session(), to)
                 && let Ok(sheet) = session.part_draft(to)
             {

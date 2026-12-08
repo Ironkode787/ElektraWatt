@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, SetFrameGrid};
 use ew_api::output::FrameFacts;
 use serde_json::{Map, Value, json};
 
@@ -1113,8 +1114,8 @@ impl ShellModel {
         self.props
             .card
             .as_ref()
-            .filter(|c| c.edit.name == "frame.set_grid")
-            .map(|c| c.edit.params.clone())
+            .filter(|c| c.edit.command.name == SetFrameGrid::NAME)
+            .map(|c| c.edit.command.params.clone())
     }
 
     /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the

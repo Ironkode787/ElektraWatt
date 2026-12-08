@@ -10,7 +10,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{AssignModeParam, AssignPart, AssignPlaceholder};
+use ew_commands::commands::{AssignModeParam, AssignPart, AssignPlaceholder, SetFields, SetManyFields};
 use ew_derive::Q;
 use ew_ids::{Id, Uuid, v5};
 use ew_interop_api::pn_norm;
@@ -941,11 +941,18 @@ impl Session {
                     .strip_edits_with(std::slice::from_ref(&edit), extra)
                     .map_err(ApiError::Strip)?;
                 if !docs.is_empty() {
-                    cmd.params["copies"] = serde_json::Value::Array(
-                        docs.iter()
-                            .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
-                            .collect(),
-                    );
+                    let copies = docs
+                        .iter()
+                        .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+                        .collect();
+                    cmd = if let Some(set) = cmd.parse::<SetFields>() {
+                        AnyCommand::of(&SetFields { copies, ..set })
+                    } else if let Some(many) = cmd.parse::<SetManyFields>() {
+                        AnyCommand::of(&SetManyFields { copies, ..many })
+                    } else {
+                        Ok(cmd)
+                    }
+                    .map_err(ApiError::Cmd)?;
                 }
                 Ok(cmd)
             }

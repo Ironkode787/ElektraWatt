@@ -42,6 +42,7 @@
 
 use crate::key;
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, PlaceBlackBox, PlaceBusSymbol};
 use ew_api::geometry::Dir;
 use serde_json::{Value, json};
 
@@ -971,10 +972,10 @@ impl Tool for BlackBoxTool {
 
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         let json = cmd.to_json().ok();
-        let ports = cmd.name() == "bus.place_ports";
+        let ports = cmd.name() == PlaceBusSymbol::NAME;
         super::Follows {
             // A valve terminal drawn as its positions answers as a placement does, with what its positions hold.
-            placed: (cmd.name() == "box.black"
+            placed: (cmd.name() == PlaceBlackBox::NAME
                 && json.as_ref().is_some_and(|j| j["box"].get("slots").is_some()))
             .then(super::Placement::default),
             // A station placed first on a bus page takes the tag of the page its box is drawn on now, which the toast
@@ -989,7 +990,7 @@ impl Tool for BlackBoxTool {
             gives_way: self.one_click()
                 || matches!(self.target(), BoxTarget::Ports { target, .. } if target.get("device").is_some())
                 || matches!(self.target(), BoxTarget::Station { .. }),
-            further_boxes: if cmd.name() == "box.black" {
+            further_boxes: if cmd.name() == PlaceBlackBox::NAME {
                 self.further.clone()
             } else {
                 Vec::new()

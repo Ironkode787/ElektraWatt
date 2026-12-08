@@ -3,6 +3,8 @@
 
 //! `ew apply` and its preview, `ew update-copies`, `ew commands` and `ew schema`.
 
+use ew_api::commands::{Command as _, SetProfile};
+
 use super::*;
 
 impl Leaf for ApplyCli {
@@ -74,7 +76,7 @@ pub(super) fn run_apply(a: &ApplyCli, io: &mut Io<'_>) -> i32 {
     // libraries, the user's), so that a line naming a library's profile embeds it first; any other log reads none.
     let tiers = log
         .commands()
-        .any(|c| c.name == "plc.set_profile")
+        .any(|c| c.name == SetProfile::NAME)
         .then(|| {
             let system: Vec<PathBuf> = content_dir(io.env)
                 .map(|d| d.join("libraries"))

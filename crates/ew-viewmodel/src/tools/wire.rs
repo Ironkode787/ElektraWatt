@@ -49,6 +49,7 @@
 //! that bends there without joining it.
 
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, Connect, ConnectMany};
 use ew_api::geometry::Dir;
 use ew_api::output::Uuid;
 use ew_api::routing::{ToolEnd, route_wire, unrouted_line, wire_clear};
@@ -1629,7 +1630,7 @@ impl Tool for WireTool {
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         // A drawn wire that brings an error says so at once, in the finding's words; one drawn without a route (no
         // clear way found) says so in a toast, where the person looks (the status line alone was not seen).
-        let drawn = matches!(cmd.name(), "connection.draw" | "connection.draw_many");
+        let drawn = matches!(cmd.name(), Connect::NAME | ConnectMany::NAME);
         super::Follows {
             wire_errors: drawn,
             unrouted: drawn && self.direct,

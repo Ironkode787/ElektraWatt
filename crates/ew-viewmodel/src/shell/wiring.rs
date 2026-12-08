@@ -13,6 +13,7 @@
 
 use std::sync::Arc;
 
+use ew_api::commands::ApplyLayout;
 use ew_api::output::PageRow;
 use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
@@ -1012,22 +1013,21 @@ impl ShellModel {
             return Vec::new();
         };
         let page = canvas.page();
-        let routes = card.preview.command["routes"]
-            .as_array()
-            .map_or(&[][..], Vec::as_slice);
-        routes
+        let Some(plan) = card.edit.command.parse::<ApplyLayout>() else {
+            return Vec::new();
+        };
+        plan.routes
             .iter()
             .filter(|r| {
-                r["connection"]
-                    .as_str()
-                    .is_some_and(|id| page.tables.connections.iter().any(|t| t.id.to_string() == id))
+                page.tables
+                    .connections
+                    .iter()
+                    .any(|t| t.id.to_string() == r.connection.to_string())
             })
             .map(|r| {
-                r["route"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
+                r.route
                     .iter()
-                    .filter_map(|p| Some(page.snapper.page_to_sheet((p[0].as_i64()?, p[1].as_i64()?))))
+                    .map(|p| page.snapper.page_to_sheet((p.x.0, p.y.0)))
                     .collect()
             })
             .collect()

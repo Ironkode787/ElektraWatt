@@ -1276,8 +1276,7 @@ impl Session {
     /// change (one row of the wire list each) and the wire markers that change with them, as `(in scope, changed,
     /// markers)`; `None` for a preview of another command.
     pub fn renumber_wires_counts(&self, preview: &Preview) -> Option<(usize, usize, usize)> {
-        let cmd: ew_commands::commands::RenumberWires =
-            serde_json::from_value(preview.command().params.clone()).ok()?;
+        let cmd = preview.command().parse::<commands::RenumberWires>()?;
         let (before, after) = (self.query(), self.query_over(preview.candidate()));
         let changed = self.derived_diff(preview).wires;
         let (rb, ra) = (
@@ -1320,8 +1319,8 @@ impl Session {
     /// The preview of `project.assets.purge` runs the purge ([`Session::purge_assets`] with the listed hashes) and
     /// commits the command's marker line only when the files are removed.
     pub fn commit(&mut self, preview: Preview) -> Result<Receipt, CmdError> {
-        if preview.command().name == PurgeAssets::NAME {
-            return self.commit_purge(preview);
+        if let Some(purge) = preview.command().parse::<PurgeAssets>() {
+            return self.commit_purge(preview, &purge);
         }
         let before = self.engine.model().clone();
         let name = preview.command().name.clone();
@@ -2163,15 +2162,8 @@ impl Session {
     }
 
     /// [`Session::commit`] of a `project.assets.purge` preview: the purge with the listed hashes.
-    fn commit_purge(&mut self, preview: Preview) -> Result<Receipt, CmdError> {
+    fn commit_purge(&mut self, preview: Preview, cmd: &PurgeAssets) -> Result<Receipt, CmdError> {
         let rejected = |e: PurgeError| CmdError::rejected(PurgeAssets::NAME, purge_refusal(&e));
-        let cmd: PurgeAssets = serde_json::from_value(preview.command().params.clone()).map_err(|e| {
-            CmdError::invalid_params(
-                PurgeAssets::NAME,
-                "",
-                ew_commands::text!("refusal-params-detail", e.to_string()),
-            )
-        })?;
         let listed = cmd.listed()?;
         // `HumanOnly`, judged by the preview's own origin too (the session's is judged in `purge_files`), so that the
         // guard does not rest on the engine refusing a non-human preview before it exists.

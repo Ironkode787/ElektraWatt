@@ -16,6 +16,11 @@ use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
+use ew_api::commands::{
+    AttachChildren, CentreThings, Command as _, DefineMedium, EditMedium, JoinDevice, KindName, MediumParam,
+    MovePlacement, SetFields, SetManyFields, SetProjectSettings,
+};
+use ew_api::output::Id;
 use ew_api::output::table_edit::compose;
 use ew_api::output::{InputError, ParsedInput};
 use ew_api::{AnyCommand, Exposure};
@@ -399,28 +404,35 @@ impl ShellModel {
             }
         };
         // The usual medium is made and defined at those ports in one step (`fluid.medium.edit {set, at}`).
-        let cmd = match preset {
-            Some(word) if cmd.name == "fluid.medium.define" => {
-                let Some(set) = crate::shell::creation::medium_preset_set(word) else {
+        let cmd = match (preset, cmd.parse::<DefineMedium>()) {
+            (Some(word), Some(define)) => {
+                let Some(set) = crate::shell::creation::medium_preset_set(word)
+                    .and_then(|set| serde_json::from_value::<MediumParam>(set).ok())
+                else {
                     return failed(key!("error-bad-param"), &["preset"]);
                 };
-                let p = &cmd.params;
-                let at: Vec<Value> = std::iter::once(json!({"function": p["function"], "idx": p["idx"]}))
-                    .chain(p["also"].as_array().cloned().unwrap_or_default())
-                    .collect();
-                ew_api::AnyCommand {
-                    name: "fluid.medium.edit".into(),
-                    params: json!({"set": set, "at": at}),
+                let first = ew_api::commands::HintCp {
+                    function: define.function,
+                    idx: define.idx,
+                };
+                let edit = EditMedium {
+                    medium: None,
+                    set: Some(set),
+                    at: std::iter::once(first).chain(define.also).collect(),
+                };
+                match AnyCommand::of(&edit) {
+                    Ok(made) => made,
+                    Err(_) => return failed(key!("error-bad-param"), &["preset"]),
                 }
             }
             _ => cmd,
         };
         // A valve's position typed that another valve holds: the window offers to swap the two.
         if row.path == "derived.position"
-            && let Some(parent) = cmd.params["parent"]
-                .as_str()
-                .and_then(|p| p.parse::<ew_api::output::Uuid>().ok())
-            && let Some(position) = cmd.params["children"][0]["position"].as_u64()
+            && let Some((parent, Some(position))) = cmd.parse::<AttachChildren>().map(|attach| {
+                let first = attach.children.first().and_then(|c| c.position);
+                (attach.parent.as_uuid(), first.map(u64::from))
+            })
             && let Some(holder) = project
                 .session
                 .valve_at(parent, position)
@@ -450,14 +462,15 @@ impl ShellModel {
         // A new layout view gets its legend page (doc 12 §5.4).
         let new_view = row.path.ends_with("surface") && matches!(row.value, RowValue::Absent);
         // A placement moved or turned by its rows says the ways it leaves no longer holding, as the arrows say them.
-        let moved = matches!(cmd.name.as_str(), "layout.move" | "layout.centre")
+        let moved = [MovePlacement::NAME, CentreThings::NAME]
+            .contains(&cmd.name.as_str())
             .then(|| self.panel_tables()?.placement(target).map(|p| p.tag.clone()))
             .flatten();
         let stale_before = self.stale_ways();
         // A position typed for a placement on a rail goes to the nearest place that fits: what it became is said.
-        let typed = (cmd.name == "layout.move" && row.path == "derived.position")
+        let typed = (row.path == "derived.position")
             .then(|| {
-                let s = cmd.params["pose"]["t"][0].as_i64()?;
+                let s = cmd.parse::<MovePlacement>()?.pose.t[0].0;
                 let panel = self.panel_tables()?;
                 let before = panel.placement(target)?.clone();
                 before.carrier?;
@@ -472,8 +485,7 @@ impl ShellModel {
             path: row.path.clone(),
             leaf: None,
             base: None,
-            name: cmd.name,
-            params: cmd.params,
+            command: cmd,
             typed: text.to_owned(),
             label: crate::properties::row_label(section, row),
         };
@@ -541,8 +553,7 @@ impl ShellModel {
             path: row.path.clone(),
             leaf: None,
             base: None,
-            name: cmd.name,
-            params: cmd.params,
+            command: cmd,
             typed: text.to_owned(),
             label: crate::properties::row_label(section, row),
         };
@@ -564,11 +575,11 @@ impl ShellModel {
         let targets: Vec<String> = section.targets.iter().map(ToString::to_string).collect();
         let (name, params) = match &row.route {
             crate::properties::EditRoute::SettingsMember { member: m } => (
-                "project.settings.set".to_owned(),
+                SetProjectSettings::NAME.to_owned(),
                 json!({ "member": m, "value": new }),
             ),
             crate::properties::EditRoute::SupplyMember { path } => (
-                "project.settings.set".to_owned(),
+                SetProjectSettings::NAME.to_owned(),
                 json!({ "member": format!("supply.{path}"), "value": new }),
             ),
             crate::properties::EditRoute::FieldsSet { kind, path } => {
@@ -586,7 +597,7 @@ impl ShellModel {
                 if !copies.is_empty() {
                     params["copies"] = Value::Array(copies);
                 }
-                ("fields.set".to_owned(), params)
+                (SetFields::NAME.to_owned(), params)
             }
             crate::properties::EditRoute::Command { .. } | crate::properties::EditRoute::ReadOnly(_) => {
                 (String::new(), Value::Null)
@@ -614,8 +625,7 @@ impl ShellModel {
             path: row.path.clone(),
             leaf: (row.path != member).then_some(leaf),
             base,
-            name,
-            params,
+            command: AnyCommand { name, params },
             typed,
             label: crate::properties::row_label(section, row),
         }
@@ -627,8 +637,8 @@ impl ShellModel {
         self.props.tag_proposal = None;
         let row = edit.row.clone();
         let project = or_return!(crate::shell::gated(&self.project));
-        let Some(meta) = project.session.command_meta(&edit.name) else {
-            return failed(key!("error-unknown-action"), &[&edit.name]);
+        let Some(meta) = project.session.command_meta(&edit.command.name) else {
+            return failed(key!("error-unknown-action"), &[&edit.command.name]);
         };
         if meta.exposure != Exposure::Edit {
             return Outcome::refused(key!("reason-human-only"));
@@ -639,17 +649,13 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        let cmd = AnyCommand {
-            name: edit.name.clone(),
-            params: edit.params.clone(),
-        };
         let submit = self.tool_submit();
         let calls = &self.calls;
         let Some(project) = &mut self.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let result = project.session.preview_with(&cmd, submit);
+        let result = project.session.preview_with(&edit.command, submit);
         let derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
@@ -678,7 +684,7 @@ impl ShellModel {
         let section = self.props_find(&row).map(|(s, _)| s);
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let mut message = self.refusal(&e, section.as_ref()).words(&edit.params);
+                let mut message = self.refusal(&e, section.as_ref()).words(&edit.command.params);
                 // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
                     message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
@@ -692,8 +698,8 @@ impl ShellModel {
                 self.props.card = None;
                 let state = PreviewState {
                     base_rev: rev,
-                    command: edit.params.clone(),
-                    name: edit.name.clone(),
+                    command: edit.command.params.clone(),
+                    name: edit.command.name.clone(),
                     result: Ok(preview),
                     derived,
                 };
@@ -707,8 +713,8 @@ impl ShellModel {
                 self.props.card = Some(Card {
                     preview: PreviewState {
                         base_rev: rev,
-                        command: edit.params.clone(),
-                        name: edit.name.clone(),
+                        command: edit.command.params.clone(),
+                        name: edit.command.name.clone(),
                         result: result.map_err(|e| self.refusal(&e, section.as_ref())),
                         derived,
                     },
@@ -740,8 +746,8 @@ impl ShellModel {
             .filter(|s| s.header.thing.is_some())
             .map(|s| s.header.title.clone());
         let outcome = self.commit(
-            edit.name.clone(),
-            edit.params.clone(),
+            edit.command.name.clone(),
+            edit.command.params.clone(),
             Kept::Card(state, section.as_ref()),
         );
         match &outcome {
@@ -806,20 +812,25 @@ impl ShellModel {
             return None;
         }
         let base_rev = self.revision()?;
-        let letter = match edit.params.get("path").and_then(Value::as_str) {
-            Some("tag.letter") => edit.params.get("value")?.clone(),
-            Some("tag") => edit.params.get("value")?.get("letter")?.clone(),
+        let set = edit.command.parse::<SetFields>()?;
+        let letter = match set.path.as_str() {
+            "tag.letter" => set.value,
+            "tag" => set.value.get("letter")?.clone(),
             _ => return None,
         };
         let target = &edit.targets[0];
-        let params = json!({"edits": [
-            {"kind": "device", "targets": [target], "path": "tag.counter", "value": null},
-            {"kind": "device", "targets": [target], "path": "tag.letter", "value": letter},
-        ]});
-        let cmd = AnyCommand {
-            name: "fields.set_many".to_owned(),
-            params: params.clone(),
+        let device = |path: &str, value: Value| SetFields {
+            kind: KindName::Device,
+            targets: set.targets.clone(),
+            path: path.to_owned(),
+            value,
+            copies: Vec::new(),
         };
+        let cmd = AnyCommand::of(&SetManyFields {
+            edits: vec![device("tag.counter", Value::Null), device("tag.letter", letter)],
+            copies: Vec::new(),
+        })
+        .ok()?;
         let submit = self.tool_submit();
         let project = self.project.as_mut()?;
         let preview = project.session.preview_with(&cmd, submit).ok()?;
@@ -839,9 +850,8 @@ impl ShellModel {
             row: edit.row.clone(),
             tag: change.after,
             counter,
-            params,
+            command: cmd,
             base_rev,
-            join: false,
         })
     }
 
@@ -854,6 +864,11 @@ impl ShellModel {
         };
         let base_rev = self.revision()?;
         let proposal = self.project.as_ref()?.session.join_proposal(*device, text)?;
+        let join = AnyCommand::of(&JoinDevice {
+            rep: Id::from_uuid(proposal.rep),
+            device: Id::from_uuid(proposal.device),
+        })
+        .ok()?;
         // A free function of the device the symbol becomes is named ("-201Q1 has an undrawn solenoid 14: make this symbol
         // that?"); else the symbol joins as an auxiliary contact.
         let shown = match &proposal.slot {
@@ -867,9 +882,8 @@ impl ShellModel {
             row: key.to_owned(),
             tag: proposal.tag,
             counter: String::new(),
-            params: json!({"rep": proposal.rep.to_string(), "device": proposal.device.to_string()}),
+            command: join,
             base_rev,
-            join: true,
         });
         Some(Outcome::Failed { message: shown })
     }
@@ -887,19 +901,14 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-tag-proposal"));
         }
         let section = self.props_find(&proposal.row).map(|(s, _)| s);
-        let name = if proposal.join {
-            "rep.join_device"
-        } else {
-            "fields.set_many"
-        };
-        let (outcome, notices) = self.run_logged_or_commit(name, &proposal.params, section.as_ref());
+        let (outcome, notices) =
+            self.run_logged_or_commit(&proposal.command.name, &proposal.command.params, section.as_ref());
         if outcome == Outcome::Done {
             self.props.edit = None;
             self.props.error = None;
             self.props.tag_proposal = None;
-            let toast = if proposal.join {
-                let rep = proposal.params["rep"].as_str().and_then(|r| r.parse().ok());
-                rep.and_then(|r| self.joined_toast(r, &notices))
+            let toast = if let Some(join) = proposal.command.parse::<JoinDevice>() {
+                self.joined_toast(join.rep.as_uuid(), &notices)
             } else {
                 Some(strings::format(
                     key!("toast-tag-proposal"),

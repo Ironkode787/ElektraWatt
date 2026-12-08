@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 use ew_api::Cost;
+use ew_api::commands::{Command as _, JoinDevice};
 use ew_dl::EntityRef;
 
 use crate::canvas::PageId;
@@ -231,25 +232,23 @@ pub struct TagProposal {
     pub tag: String,
     /// The counter online numbering gives (`2`), for the toast.
     pub counter: String,
-    /// The `fields.set_many` parameters that accept it.
-    pub(crate) params: Value,
+    /// The command that accepts it: the `fields.set_many`, or, for a join instead (an existing device's tag typed into
+    /// the Tag field), the `rep.join_device`; `tag` is then that device's tag and `counter` empty.
+    pub(crate) command: ew_api::AnyCommand,
     /// The revision the proposal was computed on: accepting it on another is refused.
     pub(crate) base_rev: u64,
-    /// A join instead (an existing device's tag typed into the Tag field), whose `params` are
-    /// `rep.join_device`'s; `tag` is then that device's tag and `counter` empty.
-    pub(crate) join: bool,
 }
 
 impl TagProposal {
     /// Whether it is a join rather than a tag.
     pub fn join(&self) -> bool {
-        self.join
+        self.command.name == JoinDevice::NAME
     }
 
     /// The button that accepts it: "Use -102F2", or "Join -K1" for a join.
     pub fn button_text(&self) -> String {
         strings::format(
-            if self.join {
+            if self.join() {
                 key!("props-join-tag")
             } else {
                 key!("props-use-tag")

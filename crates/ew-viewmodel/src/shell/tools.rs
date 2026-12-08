@@ -20,6 +20,9 @@
 
 use std::sync::Arc;
 
+use ew_api::commands::{
+    Command as _, DrawToIp, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp, PlaceSymbol,
+};
 use ew_api::{AnyCommand, CmdError, DynCommand, Submit};
 use ew_dl::Destination;
 use ew_units::Rect;
@@ -1202,7 +1205,7 @@ impl ShellModel {
     fn without_held_copies(&self, cmd: Box<dyn DynCommand>) -> Box<dyn DynCommand> {
         if !matches!(
             cmd.name(),
-            "device.place" | "box.black" | "ip.place" | "connection.draw_to_ip" | "rep.exchange_symbol"
+            PlaceSymbol::NAME | PlaceBlackBox::NAME | PlaceIp::NAME | DrawToIp::NAME | ExchangeSymbol::NAME
         ) {
             return cmd;
         }
@@ -1236,7 +1239,7 @@ impl ShellModel {
     /// new insertion point does, name that terminal as `into` (the command seats a valve or a supply plate there and
     /// leaves any other device). Any other command, and a move of the terminal's own box, is returned as it is.
     fn with_terminal(&self, cmd: Box<dyn DynCommand>) -> Box<dyn DynCommand> {
-        if !matches!(cmd.name(), "device.place" | "rep.move") {
+        if !matches!(cmd.name(), PlaceSymbol::NAME | MoveReps::NAME) {
             return cmd;
         }
         let (Ok(mut params), Some(tables)) =
@@ -1245,7 +1248,7 @@ impl ShellModel {
             return cmd;
         };
         let at = |v: &Value| Some((v[0].as_i64()?, v[1].as_i64()?));
-        let (point, moved) = if cmd.name() == "device.place" {
+        let (point, moved) = if cmd.name() == PlaceSymbol::NAME {
             (at(&params["pos"]), None)
         } else {
             let grid = crate::tools::wire::PageGridMap::new(tables.grid);
@@ -1536,13 +1539,13 @@ impl ShellModel {
                 .map(|p| notices_words(&p.outcome().notices))
                 .unwrap_or_default(),
             message: result.as_ref().err().map(|r| r.words(&json)),
-            put_down: (cmd.name() == "edit.paste")
+            put_down: (cmd.name() == PasteFragment::NAME)
                 .then(|| result.as_ref().ok().map(ew_api::window::paste_counts))
                 .flatten(),
         };
         // A paste that brings a cut device back to another page says before the click that its tag follows the page,
         // as its toast says after it.
-        if cmd.name() == "edit.paste" {
+        if cmd.name() == PasteFragment::NAME {
             for c in &derived.tags {
                 if let Some((_, was)) = self.tools.cut_tags.iter().find(|(d, _)| *d == c.key.as_uuid())
                     && *was != c.after

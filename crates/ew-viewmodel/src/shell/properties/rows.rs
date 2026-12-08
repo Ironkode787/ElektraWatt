@@ -13,6 +13,7 @@ use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
+use ew_api::commands::{Command as _, SetFields, SetManyFields, SetProjectSettings};
 use ew_api::output::table_edit::compose;
 use serde_json::{Map, Value, json};
 
@@ -583,8 +584,10 @@ impl ShellModel {
             path: "tag.frozen".to_owned(),
             leaf: None,
             base,
-            name: "fields.set_many".to_owned(),
-            params: json!({ "edits": edits }),
+            command: AnyCommand {
+                name: SetManyFields::NAME.to_owned(),
+                params: json!({ "edits": edits }),
+            },
             typed: String::new(),
             label: crate::properties::row_label(section, row),
         };
@@ -843,7 +846,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-changed-meanwhile"));
         }
         // A freeze on several devices is built again from the current sheet (a second Apply).
-        if edit.name == "fields.set_many" {
+        if edit.command.name == SetManyFields::NAME {
             return self.row_action(&edit.row, RowAction::Freeze);
         }
         let Some((section, row)) = self.props_find(&edit.row) else {
@@ -851,7 +854,11 @@ impl ShellModel {
         };
         let new = match &edit.leaf {
             Some(leaf) => compose(&member, &edit.path, now.as_ref(), leaf),
-            None => edit.params.get("value").cloned(),
+            None => edit
+                .command
+                .parse::<SetFields>()
+                .map(|set| set.value)
+                .or_else(|| edit.command.parse::<SetProjectSettings>().map(|set| set.value)),
         };
         let Some(new) = new else {
             return failed(key!("error-no-row"), &[&edit.row]);

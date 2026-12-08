@@ -19,6 +19,7 @@
 //! **The purge step** lists `Session::purge_preview`'s files in a confirmation and commits `project.assets.purge` with
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
+use ew_api::commands::{Command as _, FreezeAddresses, MoveLayoutSpace, Readdress, UpdateLibraryCopies};
 use ew_api::output::Uuid;
 use ew_api::{AnyCommand, PurgeError, Submit};
 use serde_json::{Map, Value, json};
@@ -133,7 +134,7 @@ impl ShellModel {
         // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
         // it sets) would contradict: its lead stands alone, its lines below it.
         if let crate::properties::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
-            if card.preview.name == "layout.space.move" {
+            if card.preview.name == MoveLayoutSpace::NAME {
                 return Some(lead.clone());
             }
             let made_of = crate::preview::records_made_of(self.preview.entities());
@@ -448,7 +449,11 @@ impl ShellModel {
                 .or_else(|| self.libraries_update_toast(&card));
             let moved_to = self.moved_to(&card);
             let Card { preview, edit, .. } = card;
-            let out = self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
+            let out = self.commit(
+                edit.command.name.clone(),
+                edit.command.params.clone(),
+                Kept::Card(preview, None),
+            );
             if out == Outcome::Done
                 && let Some(text) = toast
             {
@@ -461,12 +466,17 @@ impl ShellModel {
             }
             return out;
         }
-        self.preview_host_card_as(&card.edit.name, card.edit.params, card.reason, card.origin)
+        self.preview_host_card_as(
+            &card.edit.command.name,
+            card.edit.command.params,
+            card.reason,
+            card.origin,
+        )
     }
 
     /// Completion toast after `library.update` applies, counting how many copies were updated.
     fn libraries_update_toast(&self, card: &Card) -> Option<String> {
-        if card.edit.name != "library.update" {
+        if card.edit.command.name != UpdateLibraryCopies::NAME {
             return None;
         }
         let preview = card.preview.result.as_ref().ok()?;
@@ -482,20 +492,21 @@ impl ShellModel {
     /// the configuration project, Re-address counts the addresses that moved; `None` for another card.
     fn plc_addressing_toast(&self, card: &Card) -> Option<String> {
         let preview = card.preview.result.as_ref().ok()?;
-        match card.edit.name.as_str() {
-            "plc.freeze" => {
+        let command = &card.edit.command;
+        match command.name.as_str() {
+            FreezeAddresses::NAME => {
                 let frozen = preview
                     .diff()
                     .changes
                     .iter()
                     .filter(|c| c.key.0.name() == "channel")
                     .count();
-                let cfg = card.edit.params.get("config_project").and_then(Value::as_str)?;
+                let cfg = command.parse::<FreezeAddresses>()?.config_project.as_uuid();
                 let name = self
                     .project_session()?
                     .plc_config_projects()
                     .into_iter()
-                    .find(|(id, _)| id.to_string() == cfg)?
+                    .find(|(id, _)| *id == cfg)?
                     .1;
                 Some(strings::format(
                     key!("toast-plc-freeze"),
@@ -505,7 +516,7 @@ impl ShellModel {
                     ],
                 ))
             }
-            "plc.readdress" => Some(strings::format(
+            Readdress::NAME => Some(strings::format(
                 key!("toast-plc-readdress"),
                 &[&strings::format_count(
                     count_key!("plc-count-addresses"),

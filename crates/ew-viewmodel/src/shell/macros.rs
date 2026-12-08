@@ -785,7 +785,11 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            return self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
+            return self.commit(
+                edit.command.name.clone(),
+                edit.command.params.clone(),
+                Kept::Card(preview, None),
+            );
         }
         let CardOrigin::Macro(m) = card.origin else {
             return Outcome::Done;
