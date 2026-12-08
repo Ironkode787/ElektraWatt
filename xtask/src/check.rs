@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `check [-p <package>]... [--no-test] [--deep] [-- <test filter>...]`: the one command that checks a change.
+//! `check [-p <package>]... [--no-test] [--deep] [--since <commit>] [-- <test filter>...]`: the one command that checks a change.
 //!
 //! In this order, each step printed with its result: rustfmt over every Rust file (it formats, it does not only
 //! compare), clippy with warnings as errors, the tests and the doctests, with `--deep` the tests marked for the deep
@@ -15,7 +15,11 @@
 //! checked on the product: the step `briefs` builds `elektrawatt` and `ew`, writes the action list of the reference
 //! (`target/reference/actions.txt`) and replays every brief of `tools/blind/tasks/` (`check-brief`), and fails where a
 //! program, the list or a hard item is missing. The paths a change touches are those of the commits no remote holds
-//! yet and those not yet committed; a check of the whole workspace replays the briefs whatever it touches. A text file
+//! yet and those not yet committed, or, when the caller names the commit the change starts from (`--since <commit>`,
+//! or `EW_CHECK_SINCE` when the option is not given), those between it and `HEAD`; a copy without a remote and without
+//! a named base counts the last commit, not the whole history. A check with a named base writes down no tree and
+//! answers "already passed" to none: the base decides whether the briefs replay, which the scope does not say. A
+//! base this copy does not have is an error. A check of the whole workspace replays the briefs whatever it touches. A text file
 //! of a crate (`texts/<language>/*.ftl`) asks for no package beyond its own: the rule `translations`, which every
 //! check runs, names a key of the English texts that another language folder of the crate lacks. A guide page asks
 //! for `cargo xtask book-po` (its catalogue is made before a release), after which the same rule names an
@@ -56,6 +60,8 @@ struct Args {
     deep: bool,
     /// The test filter after `--`, handed to nextest as it is; empty runs every test.
     filter: Vec<String>,
+    /// The commit the change starts from, as `--since` names it.
+    since: Option<String>,
 }
 
 fn parse(args: &[String]) -> Result<Args> {
@@ -64,6 +70,7 @@ fn parse(args: &[String]) -> Result<Args> {
         test: true,
         deep: false,
         filter: Vec::new(),
+        since: None,
     };
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -73,6 +80,7 @@ fn parse(args: &[String]) -> Result<Args> {
                 .push(rest.next().context("-p needs a package name")?.clone()),
             "--no-test" => out.test = false,
             "--deep" => out.deep = true,
+            "--since" => out.since = Some(rest.next().context("--since needs a commit")?.clone()),
             "--" => {
                 out.filter = rest.by_ref().cloned().collect();
                 if out.filter.is_empty() {
@@ -110,7 +118,17 @@ fn nextest_filter(filter: &[String]) -> Vec<String> {
 
 /// `check`.
 pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
-    let args = parse(args)?;
+    let mut args = parse(args)?;
+    // The environment gives the base when the option does not: the tool that sends a lane's tree to the build
+    // machine passes `EW_*` variables on and cannot rewrite a command line.
+    if args.since.is_none() {
+        args.since = std::env::var("EW_CHECK_SINCE").ok().filter(|v| !v.is_empty());
+    }
+    let base = args
+        .since
+        .as_deref()
+        .map(|name| resolve_base(root, name))
+        .transpose()?;
     let scope: Vec<String> = if args.packages.is_empty() {
         vec!["--workspace".to_owned()]
     } else {
@@ -175,7 +193,10 @@ pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
                 "docs-gen",
                 crate::generate::reference(root)? && crate::docs_gen::run(root, true)?,
             ));
-        } else if let Some(path) = touched_paths(root)?.iter().find(|p| asks_for_briefs(p)) {
+        } else if let Some(path) = touched_paths(root, base.as_deref())?
+            .iter()
+            .find(|p| asks_for_briefs(p))
+        {
             println!(
                 "==> briefs: `{path}` and the other paths of the change ask for the replay of every brief"
             );
@@ -211,11 +232,34 @@ fn asks_for_briefs(path: &str) -> bool {
         .any(|p| path.starts_with(p))
 }
 
-/// The paths a change touches: those of the commits no remote holds yet (every commit, in a clone without a remote),
-/// and those not yet committed. A branch that is pushed was checked before its push, so what it holds is no change.
-fn touched_paths(root: &Path) -> Result<Vec<String>> {
+/// The commit a name given to `--since` stands for; an error naming it as it was given when this copy has no such
+/// commit, so a change that asks for the replay never silently gets less.
+fn resolve_base(root: &Path, name: &str) -> Result<String> {
+    let spec = format!("{name}^{{commit}}");
+    crate::repo::git(
+        root,
+        &["rev-parse", "--verify", "--quiet", "--end-of-options", &spec],
+    )
+    .ok()
+    .map(|id| id.trim().to_owned())
+    .filter(|id| !id.is_empty())
+    .with_context(|| format!("check: --since `{name}` names no commit this copy has"))
+}
+
+/// The paths a change touches, and those not yet committed. The committed ones are those between the commit the
+/// caller named (`base`, resolved) and `HEAD`; without one, those of the commits no remote holds yet, and in a copy
+/// without a remote only those of the last commit, never the whole history. A branch that is pushed was checked
+/// before its push, so what it holds is no change.
+fn touched_paths(root: &Path, base: Option<&str>) -> Result<Vec<String>> {
     let git = |args: &[&str]| crate::repo::git(root, args);
-    let mut out: Vec<String> = git(&["log", "--name-only", "--format=", "HEAD", "--not", "--remotes"])?
+    let committed = match base {
+        Some(base) => git(&["diff", "--name-only", "--no-renames", &format!("{base}...HEAD")])?,
+        None if git(&["for-each-ref", "--count=1", "refs/remotes"])?.is_empty() => {
+            git(&["log", "-1", "--name-only", "--format=", "HEAD"])?
+        }
+        None => git(&["log", "--name-only", "--format=", "HEAD", "--not", "--remotes"])?,
+    };
+    let mut out: Vec<String> = committed
         .lines()
         .filter(|l| !l.is_empty())
         .map(str::to_owned)
@@ -285,7 +329,9 @@ impl Passed {
     /// The record a check of `args` would write; none for a narrowed check or one without tests, which proves less
     /// than its scope.
     fn of(args: &Args) -> Option<Passed> {
-        if !args.test || !args.filter.is_empty() {
+        // A check with a named base is no record either way: the base decides whether the briefs replay, which the
+        // scope does not say, so a pass of one base must not answer for another.
+        if !args.test || !args.filter.is_empty() || args.since.is_some() {
             return None;
         }
         let mut packages = args.packages.clone();
@@ -587,7 +633,7 @@ fn skipped_modules(parent: &str, text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{nextest_filter, parse, skipped_modules};
+    use super::{asks_for_briefs, nextest_filter, parse, resolve_base, skipped_modules, touched_paths};
 
     #[test]
     fn modules_under_rustfmt_skip_are_found() {
@@ -639,5 +685,90 @@ mod tests {
             nextest_filter(&args(&["--no-fail-fast", "test(a)", "b"])),
             ["--no-fail-fast", "-E", "test(a)", "b"]
         );
+    }
+
+    /// A repository of the test's own, in a fresh temporary folder, with no remote.
+    struct Repo(ew_testdir::Tmp);
+
+    impl Repo {
+        fn git(&self, args: &[&str]) -> String {
+            let out = std::process::Command::new("git")
+                .args([
+                    "-c",
+                    "user.name=xtask",
+                    "-c",
+                    "user.email=xtask",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
+                .args(args)
+                .current_dir(&self.0)
+                .env("GIT_CONFIG_GLOBAL", self.0.join("no-global-config"))
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        }
+
+        /// Writes the file, commits it alone, returns the commit.
+        fn commit(&self, rel: &str) -> String {
+            self.write(rel);
+            self.git(&["add", "-A"]);
+            self.git(&["commit", "-q", "-m", rel]);
+            self.git(&["rev-parse", "HEAD"])
+        }
+
+        fn write(&self, rel: &str) {
+            let path = self.0.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, rel).unwrap();
+        }
+    }
+
+    /// The change a check looks at: a named base gives the paths between it and `HEAD` and the uncommitted ones; with
+    /// none, in a copy without a remote, the last commit and the uncommitted ones, never the whole history; a base the
+    /// copy lacks is an error naming it. Without this a lane's narrowed check on the build machine replays the briefs
+    /// for the whole history, or a change under `xtask/` escapes the replay.
+    #[test]
+    fn the_change_is_what_the_caller_names_or_the_last_commit() {
+        let repo = Repo(ew_testdir::Tmp::new("ew-xtask-check-since"));
+        repo.git(&["init", "-q"]);
+        let first = repo.commit("xtask/old.rs");
+        let second = repo.commit("crates/a.rs");
+        repo.commit("crates/b.rs");
+        repo.write("content/new.txt");
+        let paths = |base: Option<&str>| touched_paths(&repo.0, base).unwrap();
+
+        assert_eq!(
+            paths(Some(&first)),
+            ["content/new.txt", "crates/a.rs", "crates/b.rs"]
+        );
+        assert_eq!(paths(Some(&second)), ["content/new.txt", "crates/b.rs"]);
+        assert_eq!(paths(None), ["content/new.txt", "crates/b.rs"]);
+        assert!(paths(None).iter().any(|p| asks_for_briefs(p)));
+        repo.git(&["checkout", "-q", "--", "."]);
+        std::fs::remove_file(repo.0.join("content/new.txt")).unwrap();
+        assert!(paths(Some(&second)).iter().all(|p| !asks_for_briefs(p)));
+
+        assert_eq!(resolve_base(&repo.0, &first).unwrap(), first);
+        let error = resolve_base(&repo.0, "no-such-commit").unwrap_err().to_string();
+        assert!(error.contains("`no-such-commit`"), "{error}");
+        assert!(resolve_base(&repo.0, "--bogus").is_err());
+    }
+
+    #[test]
+    fn since_is_an_option_with_a_value() {
+        let args = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            parse(&args(&["--since", "abc"])).unwrap().since.as_deref(),
+            Some("abc")
+        );
+        assert!(parse(&args(&["--since"])).is_err());
+        assert!(parse(&args(&[])).unwrap().since.is_none());
     }
 }

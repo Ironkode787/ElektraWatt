@@ -38,8 +38,9 @@ cargo xtask rules                               # the repository rules alone, in
   an expression such as `'test(wizard) and not test(/snapshots::/)'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
   the tests were narrowed. The last check of a change runs without a filter.
 
-  What a change needs beyond its crates' tests follows from the paths it touches (those of the commits no remote
-  holds yet and those not committed): a change of the persona harness (`tools/blind/`), the content (`content/`) or
+  What a change needs beyond its crates' tests follows from the paths it touches (those between the commit `--since <commit>`
+  or `EW_CHECK_SINCE` names and `HEAD`, else those of the commits no remote holds, in a copy without a remote those
+  of the last commit; and those not committed): a change of the persona harness (`tools/blind/`), the content (`content/`) or
   `xtask` builds `elektrawatt` and `ew`, writes the action list and replays every brief of `tools/blind/tasks/` (the
   step `briefs`), and fails where something is missing; the whole workspace replays them whatever the change
   touches, and compares the user guide's contents and rule notes with the reference (`docs-gen --check`). A check
