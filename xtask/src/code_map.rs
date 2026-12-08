@@ -652,8 +652,12 @@ pub(crate) fn find(args: &[String], root: &Path) -> Result<bool> {
             }
         }
     }
-    // The action map is made from the source here, in memory; where it cannot be made, `where` prints no row.
-    let map = crate::action_map::generate(root).unwrap_or_default();
+    // The action map is made from the source here, in memory; where it cannot be made, `where` says why in one line
+    // on the standard error and prints no row.
+    let map = crate::action_map::generate(root).unwrap_or_else(|err| {
+        eprintln!("where: no action map rows, the map cannot be made: {err:#}");
+        String::new()
+    });
     print!("{}", where_text(&files, &map, &names)?);
     Ok(true)
 }

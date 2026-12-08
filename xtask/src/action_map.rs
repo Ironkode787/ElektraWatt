@@ -435,4 +435,13 @@ mod tests {
         ];
         assert_eq!(definitions(&files)["walk"], ["b.rs"]);
     }
+
+    /// The map is made from the workspace's own table, texts and handlers: a change of the table's form that the
+    /// reader no longer follows fails here, not silently in the rows `where` prints.
+    #[test]
+    fn the_map_is_made_from_the_real_tree() {
+        if let Err(err) = generate(&crate::workspace_root()) {
+            panic!("the action map cannot be made: {err:#}");
+        }
+    }
 }
