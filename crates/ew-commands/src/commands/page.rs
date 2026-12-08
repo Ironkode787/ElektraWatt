@@ -92,20 +92,31 @@ pub struct CreatePage {
     pub new_section: Option<super::CreateSection>,
 }
 
+/// What a submission with no parameters reads as: a multi-line page on the QET 10 px grid, nothing else.
+impl Default for CreatePage {
+    fn default() -> CreatePage {
+        CreatePage {
+            section: None,
+            number: None,
+            label: None,
+            after: None,
+            kind: multi_line(),
+            title: MlText::default(),
+            structure: StructureAssignment::default(),
+            form: None,
+            grid: qet_grid(),
+            new_section: None,
+        }
+    }
+}
+
 impl CreatePage {
     /// A page with an explicit folio and defaults elsewhere.
     pub fn at(section: Option<Id<Section>>, number: u32) -> CreatePage {
         CreatePage {
             section,
             number: Some(number),
-            label: None,
-            after: None,
-            kind: PageType::MultiLine,
-            title: MlText::default(),
-            structure: StructureAssignment::default(),
-            form: None,
-            grid: Grid::QET_10PX,
-            new_section: None,
+            ..CreatePage::default()
         }
     }
 }

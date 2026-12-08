@@ -7,6 +7,7 @@
 use crate::common;
 
 use common::*;
+use ew_commands::commands::{CreateCable, CreatePage, KindName, PlaceSymbol, SetFields};
 use ew_commands::{AnyCommand, CmdError, CommandRegistry};
 use ew_model::fixture::*;
 use serde_json::{Value, json};
@@ -606,6 +607,33 @@ fn an_alias_resolves_to_the_canonical_command() {
     assert_eq!(command, "device.place", "errors name the canonical command");
     let via_alias = AnyCommand::of(&*resolved).expect("serialisable");
     assert_eq!(via_alias.name, "device.place");
+}
+
+/// `parse` reads a kept command back as what `of` took; another command, or parameters the struct does not read, are
+/// `None`; under an alias it reads as the canonical command does.
+#[test]
+fn parse_reads_back_what_of_took() {
+    let set = set_fields(KindName::Device, DEV_102F2.cast(), "function_text", json!("Feed"));
+    let kept = AnyCommand::of(&set).expect("a JSON form");
+    assert_eq!(kept.parse::<SetFields>(), Some(set));
+    assert_eq!(kept.parse::<CreatePage>(), None);
+    assert_eq!(any("fields.set", json!({})).parse::<SetFields>(), None);
+    let (_, params) = examples()
+        .into_iter()
+        .find(|(n, _)| *n == "device.place")
+        .expect("example");
+    let placed = any("device.place", params.clone()).parse::<PlaceSymbol>();
+    assert!(placed.is_some());
+    assert_eq!(any("symbol.place", params).parse::<PlaceSymbol>(), placed);
+}
+
+/// A hand-made `Default` (a member whose serde default is not its type's) is what empty parameters read as.
+#[test]
+fn a_hand_made_default_is_what_empty_parameters_read_as() {
+    let page = any("page.create", json!({})).parse::<CreatePage>();
+    assert_eq!(page, Some(CreatePage::default()));
+    let cable = any("cable.create", json!({})).parse::<CreateCable>();
+    assert_eq!(cable, Some(CreateCable::default()));
 }
 
 #[test]

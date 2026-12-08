@@ -10,6 +10,8 @@ use std::io;
 use ew_l10n::Text;
 use serde_json::Value;
 
+use crate::error::CmdError;
+
 /// The most bytes a parameter document may have, measured as compact JSON.
 pub const MAX_PARAM_BYTES: usize = 4 * 1024 * 1024;
 /// The deepest nesting of arrays and objects a parameter document may have: a scalar root is depth 0,
@@ -45,6 +47,14 @@ pub fn check_limits(instance: &Value) -> Result<(), LimitViolation> {
         ));
     }
     Ok(())
+}
+
+/// [`check_limits`] on the parameters of command `name`, as its refusal: [`CmdError::InvalidParams`] at the JSON
+/// Pointer of the first violation. Every command passes it, whichever way it enters: an untyped command in
+/// [`crate::CommandRegistry::resolve`], a typed one in the engine, on its JSON form ([`crate::AnyCommand::of`]).
+pub(crate) fn refuse_over_limits(name: &str, params: &Value) -> Result<(), CmdError> {
+    check_limits(params)
+        .map_err(|e| CmdError::invalid_params(name, e.path, text!("refusal-params-detail", e.text)))
 }
 
 /// `level` is the number of arrays and objects around `v`, not counting `v`.

@@ -27,7 +27,7 @@ use crate::tx::TxBuilder;
 /// them); the terminal stays in the circuit between the card and the field as before. Exactly one of `card` and
 /// `strip`. Rejected: neither or both; a device that does not exist; a `card` without channels, a `strip` that is no
 /// strip; no wire on a far pin. Interactive. Outcome: the card or the strip.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FaceCard {
     /// The card: the terminals wired to the pins of its channels.

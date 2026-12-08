@@ -38,7 +38,7 @@ pub(crate) fn scheme_names() -> String {
 /// gate runs, a check outcome, so only the GUI and a confirmed CLI subcommand may submit it; command logs,
 /// scripts, MCP and plugins may not. Interactive: no printed value follows the scheme. Undoable as one step.
 /// Outcome: none.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetCheckSchemes {
     /// The online scheme (doc 15 §3.1); absent: the default `drafting`.

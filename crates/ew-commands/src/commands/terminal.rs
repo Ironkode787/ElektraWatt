@@ -771,6 +771,23 @@ pub struct CreateCable {
     pub frozen_tag: Option<FrozenTag>,
 }
 
+/// What a submission with no parameters reads as: letter "W", nothing else.
+impl Default for CreateCable {
+    fn default() -> CreateCable {
+        CreateCable {
+            letter: w(),
+            counter: None,
+            parts: Vec::new(),
+            function_text: MlText::default(),
+            structure: StructureAssignment::default(),
+            cable: Cable::default(),
+            conductors: Vec::new(),
+            copies: Vec::new(),
+            frozen_tag: None,
+        }
+    }
+}
+
 impl Command for CreateCable {
     const NAME: &'static str = "cable.create";
 

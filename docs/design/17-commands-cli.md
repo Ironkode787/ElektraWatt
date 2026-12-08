@@ -123,7 +123,10 @@ refused at the JSON Pointer of the offending value (an unknown member at the mem
 named by its kind, and a name that is no known variant of an enum is refused with the variants it may name, where a
 record of a newer format would keep it. The parameter schema describes the parameters for the reference and the clients;
 it checks nothing. After reading it implements the object-safe `DynCommand`
-companion of ARCH §5.1, which `Session::preview` and `Session::execute` take. Aliases resolve to one command: the
+companion of ARCH §5.1, which `Session::preview` and `Session::execute` take. The size limits hold for every command
+whichever way it enters: a typed command the program builds is held to them on its JSON form (`AnyCommand::of`, the
+form the journal keeps), with the same refusal. The program builds a command as its struct (`ew_api::commands`) and
+reads a kept one back with `AnyCommand::parse::<C>()`. Aliases resolve to one command: the
 placement command `device.place` (`PlaceSymbol` with a `PlaceTarget`) registers `device.place_from_part` and
 `symbol.place` as `CommandMeta.aliases`, and the journal always records `device.place`. Entity references in parameters are UUIDs; front-ends that
 accept tags (`.ewcmd`, CLI, MCP) resolve them first through `find` (§3.5).

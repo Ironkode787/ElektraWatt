@@ -387,12 +387,21 @@ impl Engine {
         self.registry.resolve(cmd)
     }
 
-    /// The typed command behind a submission: an [`AnyCommand`] is validated once against **this**
-    /// engine's registry and deserialised (F6, F17); a typed command is used as it is.
-    fn typed<'c>(&self, cmd: &'c dyn DynCommand) -> Result<Typed<'c>, CmdError> {
+    /// The door of every submission: the typed command and its JSON form, which the preview and the history keep. An
+    /// [`AnyCommand`] is validated once against **this** engine's registry and deserialised (F6, F17); a typed
+    /// command is used as it is, and its JSON form is held to the same size limits with the same refusal.
+    fn admit<'c>(&self, cmd: &'c dyn DynCommand) -> Result<(Typed<'c>, AnyCommand), CmdError> {
         match cmd.as_any_command() {
-            Some(any) => self.registry.resolve(any).map(Typed::Owned),
-            None => Ok(Typed::Borrowed(cmd)),
+            Some(any) => {
+                let typed = self.registry.resolve(any)?;
+                let command = AnyCommand::of(typed.as_ref())?;
+                Ok((Typed::Owned(typed), command))
+            }
+            None => {
+                let command = AnyCommand::of(cmd)?;
+                crate::limits::refuse_over_limits(cmd.name(), &command.params)?;
+                Ok((Typed::Borrowed(cmd), command))
+            }
         }
     }
 
@@ -549,7 +558,7 @@ impl Engine {
     /// `Cost::Bulk` command is refused with [`CmdError::NeedsPreview`]: bulk commands always preview
     /// (ADR-0008).
     pub fn execute_with(&mut self, cmd: &dyn DynCommand, submit: Submit) -> Result<Receipt, CmdError> {
-        let typed = self.typed(cmd)?;
+        let (typed, command) = self.admit(cmd)?;
         let cmd = typed.get();
         if cmd.cost(&self.model) == Cost::Bulk {
             return Err(CmdError::NeedsPreview {
@@ -557,7 +566,6 @@ impl Engine {
             });
         }
         let prepared = self.prepare(cmd, &submit)?;
-        let command = AnyCommand::of(cmd)?;
         Ok(self.finalize(prepared, command, cmd.meta(), submit))
     }
 
@@ -569,7 +577,7 @@ impl Engine {
 
     /// Prepares a command on a fork of the current snapshot with an explicit submission.
     pub fn preview_with(&mut self, cmd: &dyn DynCommand, submit: Submit) -> Result<Preview, CmdError> {
-        let typed = self.typed(cmd)?;
+        let (typed, command) = self.admit(cmd)?;
         let cmd = typed.get();
         let base = self.base();
         let prepared = self.prepare(cmd, &submit)?;
@@ -582,7 +590,7 @@ impl Engine {
             diff,
             affected_pages: affected,
             base,
-            command: AnyCommand::of(cmd)?,
+            command,
             meta: cmd.meta(),
             submit,
             outcome: prepared.outcome,

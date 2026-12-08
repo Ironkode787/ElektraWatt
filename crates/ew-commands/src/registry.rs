@@ -166,8 +166,7 @@ impl CommandRegistry {
     pub fn resolve(&self, cmd: &AnyCommand) -> Result<Box<dyn DynCommand>, CmdError> {
         let (entry, params) = self.entry_and_params(cmd)?;
         let name = entry.meta.name;
-        crate::limits::check_limits(&params)
-            .map_err(|e| CmdError::invalid_params(name, e.path, text!("refusal-params-detail", e.text)))?;
+        crate::limits::refuse_over_limits(name, &params)?;
         (entry.parse)(params).map_err(|e| crate::error::params_error(name, "", &e))
     }
 
@@ -239,6 +238,19 @@ impl AnyCommand {
             name: cmd.name().into(),
             params: cmd.to_json()?,
         })
+    }
+
+    /// The typed command `C` read back from a kept command (a preview's, a pending edit's, a history step's): `None`
+    /// when this is another command, or parameters `C` does not read. Under an alias of `C` the parameters read as
+    /// [`Command::alias_params`] gives them.
+    pub fn parse<C: Command>(&self) -> Option<C> {
+        if self.name == C::NAME {
+            return C::deserialize(&self.params).ok();
+        }
+        let alias = C::meta().aliases.contains(&self.name.as_str());
+        alias
+            .then(|| C::alias_params(&self.name, self.params.clone()))
+            .and_then(|params| C::deserialize(params).ok())
     }
 
     fn resolved(&self) -> Result<Box<dyn DynCommand>, CmdError> {

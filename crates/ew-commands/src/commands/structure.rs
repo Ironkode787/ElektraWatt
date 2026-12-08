@@ -914,7 +914,7 @@ fn shown_surface(tx: &TxBuilder<'_>, page: Id<Page>) -> Option<Id<ew_schema::Mou
 /// device or an address alone, a location alone, or nothing for a far end not known). A given location node must exist
 /// and be of the location aspect (else rejected). Its fields are edited with `fields.set`; it is named by
 /// `ip.place`'s `external`. Outcome: the new reference.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateExternalRef {
     /// The location node.

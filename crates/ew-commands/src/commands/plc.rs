@@ -804,7 +804,7 @@ impl Command for FreezeAddresses {
 /// exist ([`CmdError::NotFound`]); a start the PLC owns since an import, until `plc.unlock` lifts the protection (doc
 /// 10 §3.9; `plc.set_start` and `plc.convert_manual_to_auto` refuse it likewise). Outcome: the first module, or the
 /// configuration project.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Readdress {
     /// The configuration project whose modules are re-addressed when `modules` is empty.
@@ -883,7 +883,7 @@ impl Command for Readdress {
 /// its manual output start Q10 (automatic: Q2)`), or with the reason (`module -201U3 keeps its manual output start
 /// As an automatic start it would move the addresses of other modules`). **Bulk**; one undo step. Rejected as
 /// [`Readdress`]. Outcome: the first module, or the configuration project.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConvertManualToAuto {
     /// The configuration project whose modules are converted when `modules` is empty.
@@ -1257,7 +1257,7 @@ pub struct StationModule {
 /// words: both or neither of `device` and `part`; a device that is a station or a PLC module already; a `part` whose
 /// PLC section is not a station's; a module part that is not a module's. `copies` are library documents embedded first.
 /// Outcome: the station.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AddStation {
     /// The existing device that becomes the station; absent: a new device of `part`.

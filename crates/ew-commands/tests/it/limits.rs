@@ -1,14 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The size limits of untyped command parameters (finding F6): a document exactly at a bound is accepted,
+//! The size limits of command parameters (finding F6): a document exactly at a bound is accepted,
 //! one over is rejected with the JSON Pointer of the offending value, an oversize document is rejected
-//! fast, and messages never quote more than a short excerpt of the instance.
+//! fast, and messages never quote more than a short excerpt of the instance. A typed command passes the same
+//! limits as an untyped one.
 
+use crate::common::{engine, mini_model, set_fields};
+use ew_commands::commands::KindName;
 use ew_commands::{
     AnyCommand, CmdError, CommandRegistry, LimitViolation, MAX_PARAM_BYTES, MAX_PARAM_DEPTH, MAX_PARAM_ITEMS,
     MAX_PARAM_STRING, check_limits,
 };
+use ew_model::fixture::DEV_102F2;
 use serde_json::{Value, json};
 
 fn rejected(doc: &Value) -> LimitViolation {
@@ -148,6 +152,28 @@ fn a_ten_megabyte_string_is_rejected_at_its_member() {
         }
         other => panic!("expected InvalidParams, got {:?}", other.map(|c| c.name())),
     }
+}
+
+/// One door: a typed command whose parameters pass a limit is refused on preview and on execute as its untyped form
+/// is, before it runs (the target exists, so the command would otherwise set the text).
+#[test]
+fn a_typed_command_over_a_limit_is_refused_as_the_untyped_one_is() {
+    let typed = set_fields(
+        KindName::Device,
+        DEV_102F2.cast(),
+        "function_text",
+        json!("x".repeat(MAX_PARAM_STRING + 1)),
+    );
+    let untyped = AnyCommand::of(&typed).expect("a JSON form");
+    let mut e = engine(mini_model());
+    let refused = e.preview(&untyped).map(|_| ()).expect_err("over the string limit");
+    assert!(
+        matches!(&refused, CmdError::InvalidParams { path, .. } if path == "/value"),
+        "{refused:?}"
+    );
+    assert_eq!(e.preview(&typed).map(|_| ()), Err(refused.clone()));
+    assert_eq!(e.execute(&untyped).map(|_| ()), Err(refused.clone()));
+    assert_eq!(e.execute(&typed).map(|_| ()), Err(refused));
 }
 
 #[test]

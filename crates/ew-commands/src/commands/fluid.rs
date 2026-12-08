@@ -615,7 +615,7 @@ fn pneumatic() -> Discipline {
 /// (diameters larger than zero, the outer larger than the inner, a rating of zero or more); a tube part the project
 /// does not hold (`NotFound`); a medium that does not exist (`NotFound`). Interactive, one undo step. Outcome: the
 /// medium (none after a deletion).
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditMedium {
     /// The medium; absent makes a new one.
