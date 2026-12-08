@@ -415,6 +415,47 @@ fn a_functions_connection_points_read_as_their_field_in_both_languages() {
     assert!(strings::set_locale("en"));
 }
 
+/// A tag's chip names its numbering scheme in words: the profile's by its key's text, a scheme of the project's own
+/// (the new-project wizard writes one, `page-based` too) by the name a person gave it, in the reader's language.
+#[test]
+fn a_tags_chip_names_its_numbering_scheme_by_its_words() {
+    let tmp = Tmp::new("props-scheme-words");
+    let mut s = tmp.open_sample(true);
+    done(&mut s, "props.show", json!({"on": true}));
+    let chip = |s: &mut ShellModel| -> Text {
+        done(s, "select.set", json!({"refs": ["tag:-101F1"]}));
+        let sheet = s.properties().sheet().expect("a device's sheet");
+        let row = sheet
+            .sections
+            .iter()
+            .flat_map(|sec| &sec.rows)
+            .find(|r| r.key == "device/derived.tag")
+            .expect("a tag row");
+        said(&row.provenance).expect("a chip").clone()
+    };
+    let profile = chip(&mut s);
+    let numbering = json!({"default": "page-based", "schemes": [{
+        "key": "page-based",
+        "format": "{page}{letter}{counter}",
+        "name": {"en-GB": "By sheet", "nl-NL": "Per blad"},
+    }]});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": {"member": "numbering", "value": numbering}}),
+    );
+    let own = chip(&mut s);
+    for (language, words) in [
+        ("en", ["numbering scheme 'Page-based'", "numbering scheme 'By sheet'"]),
+        ("nl", ["nummeringsschema 'Per pagina'", "nummeringsschema 'Per blad'"]),
+    ] {
+        assert!(strings::set_locale(language));
+        let got = [strings::render(&profile), strings::render(&own)];
+        assert_eq!(got, words, "{language}");
+    }
+    assert!(strings::set_locale("en"));
+}
+
 /// A member of the project's settings that the program writes itself (the drawing settings, the frame defaults) is a field
 /// with its words, in both languages, not the name it is stored by.
 #[test]

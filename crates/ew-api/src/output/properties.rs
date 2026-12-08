@@ -672,13 +672,29 @@ fn tag_provenance(q: &Q, device: Id<Device>, tag: Option<&ew_derive::Tag>) -> Pr
     }
 }
 
-/// A numbering scheme by its words: the program's own scheme (the profile's) has them; one the project made is named as
-/// its key says.
+/// A numbering scheme by its words: a scheme of the project's own settings by the name a person gave it, in the reader's
+/// language (its key where it has none); the profile's by the text of its key, `page-based` the one the program ships.
 fn scheme_words(q: &Q, key: &str) -> crate::Text {
-    if key == q.profile().numbering.key {
-        text!("choice-page-based")
-    } else {
-        crate::Text::bare(key)
+    let own = q
+        .project()
+        .settings
+        .extra
+        .get("numbering")
+        .and_then(|n| n.get("schemes"))
+        .and_then(Value::as_array)
+        .and_then(|schemes| {
+            schemes
+                .iter()
+                .find(|s| s.get("key").and_then(Value::as_str) == Some(key))
+        });
+    match own {
+        Some(scheme) => scheme
+            .get("name")
+            .and_then(|n| serde_json::from_value::<ew_mltext::MlText>(n.clone()).ok())
+            .filter(|n| !n.is_empty())
+            .map_or_else(|| crate::Text::bare(key), |n| crate::Text::bare(crate::TextArg::Ml(n))),
+        None if key == "page-based" => text!("choice-page-based"),
+        None => crate::Text::bare(key),
     }
 }
 
