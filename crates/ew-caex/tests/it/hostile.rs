@@ -19,7 +19,7 @@ fn a_doctype_is_refused() {
     let e = refusal(aml.as_bytes(), &Limits::default());
     assert!(
         matches!(&e, ImportError::Malformed { say, .. } if say.kind == "refused-doctype"),
-        "{e}"
+        "{e:?}"
     );
 }
 
@@ -31,7 +31,7 @@ fn a_file_beyond_a_limit_is_refused_by_that_limit() {
             Some(ew_interop_api::Arg::Text(t)) => t.clone(),
             other => panic!("no limit word: {other:?}"),
         },
-        other => panic!("not a limit: {other}"),
+        other => panic!("not a limit: {other:?}"),
     };
     let d = Limits::default();
     assert_eq!(
@@ -89,18 +89,18 @@ fn a_file_beyond_a_limit_is_refused_by_that_limit() {
 fn what_is_not_an_ar_apc_file_is_refused_in_words() {
     let d = Limits::default();
     let e = refusal(b"<html/>", &d);
-    assert_eq!(e.say().kind, "refused-caex-root", "{e}");
+    assert_eq!(e.say().kind, "refused-caex-root", "{e:?}");
     let e = refusal(b"<CAEXFile SchemaVersion=\"1.0\"/>", &d);
-    assert_eq!(e.say().kind, "refused-caex-version", "{e}");
+    assert_eq!(e.say().kind, "refused-caex-version", "{e:?}");
     let e = refusal(
         b"<CAEXFile SchemaVersion=\"2.15\"><InstanceHierarchy Name=\"x\"/></CAEXFile>",
         &d,
     );
-    assert_eq!(e.say().kind, "refused-caex-no-project", "{e}");
+    assert_eq!(e.say().kind, "refused-caex-no-project", "{e:?}");
     let e = refusal(&[0xff, 0xfe, 0x00], &d);
-    assert_eq!(e.say().kind, "refused-not-utf8", "{e}");
+    assert_eq!(e.say().kind, "refused-not-utf8", "{e:?}");
     let e = refusal(b"<CAEXFile SchemaVersion=\"2.15\"><InstanceHierarchy>", &d);
-    assert!(matches!(e, ImportError::Malformed { .. }), "{e}");
+    assert!(matches!(e, ImportError::Malformed { .. }), "{e:?}");
 }
 
 #[test]
@@ -113,9 +113,9 @@ fn a_number_that_is_none_names_its_element() {
     );
     let e = refusal(aml.as_bytes(), &Limits::default());
     assert!(
-        e.to_string()
+        e.say().to_string()
             == "refused-caex-attribute-not-number: name=PositionNumber, element=-201U3, value=first",
-        "{e}"
+        "{e:?}"
     );
 }
 

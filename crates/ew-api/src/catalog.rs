@@ -50,12 +50,14 @@ pub enum CatalogError {
     NeedsBump(Vec<String>),
 }
 
-impl CatalogError {
-    /// The error in the words of `lang` (`en-GB` or `nl-NL`): a refusal of the file as a finding is worded, the rest as
-    /// it is ([`std::fmt::Display`], the command line's words).
-    pub fn said(&self, lang: &str) -> String {
+/// A refusal of the table or of the column map in the words of `lang`, as a finding is worded; the rest (a file, a
+/// library, a bump) as its `Display` reads (English).
+impl crate::import::Said for CatalogError {
+    fn said(&self, lang: &str) -> String {
         match self {
             CatalogError::Import(e) => crate::import::refusal_said(e, lang),
+            CatalogError::Refused(r) => r.said(lang),
+            CatalogError::Map(e) => crate::import::said(&e.say(), lang),
             other => other.to_string(),
         }
     }
@@ -67,8 +69,8 @@ impl std::fmt::Display for CatalogError {
             CatalogError::Io(name, e) => write!(f, "{name}: {e}"),
             CatalogError::SourceKey(m) => f.write_str(m),
             CatalogError::Map(e) => write!(f, "{e}"),
-            CatalogError::Import(e) => f.write_str(&crate::import::refusal_said_by_default(e)),
-            CatalogError::Refused(r) => write!(f, "{r}"),
+            CatalogError::Import(e) => write!(f, "{}", e.say()),
+            CatalogError::Refused(r) => write!(f, "{r:?}"),
             CatalogError::Library(e) => write!(f, "{e}"),
             CatalogError::NeedsBump(rows) => write!(
                 f,

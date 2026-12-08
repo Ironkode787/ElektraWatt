@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 ew-schema = { path = "../ew-schema" }
 ew-ids = { path = "../ew-ids" }
+ew-mltext = { path = "../ew-mltext" }
 # SHA-256 of the input bytes (`ImportInput::new`); the same line as xtask, MSRV 1.72.
 sha2.workspace = true
 # The parameters of a quick-fix proposal (`ReportEntry::fix`, doc 15 §2.6). Never with `preserve_order`.

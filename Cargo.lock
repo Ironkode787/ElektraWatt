@@ -1689,6 +1689,7 @@ name = "ew-interop-api"
 version = "0.4.5"
 dependencies = [
  "ew-ids",
+ "ew-mltext",
  "ew-schema",
  "serde_json",
  "sha2",

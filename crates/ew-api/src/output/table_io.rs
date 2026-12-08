@@ -181,7 +181,7 @@ impl fmt::Display for TableImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TableImportError::Read(why) => {
-                write!(f, "the file cannot be read: {}", crate::import::refusal_said_by_default(why))
+                write!(f, "the file cannot be read: {}", why.say())
             }
             TableImportError::CsvNoTable => f.write_str("a CSV names no table: give `--table <key>`"),
             TableImportError::NoTable => f.write_str("the workbook names no table: give `--table <key>`"),
@@ -205,6 +205,19 @@ impl fmt::Display for TableImportError {
                 f,
                 "The table import stopped on an internal error while reading {file}; nothing was changed."
             ),
+        }
+    }
+}
+
+/// A refusal of the reader in the words of `lang`, after the sentence's own words (English); the rest as its `Display`
+/// reads.
+impl crate::import::Said for TableImportError {
+    fn said(&self, lang: &str) -> String {
+        match self {
+            TableImportError::Read(why) => {
+                ew_checks::messages::text(&ew_checks::rules::imp::unreadable_text(why), lang)
+            }
+            other => other.to_string(),
         }
     }
 }

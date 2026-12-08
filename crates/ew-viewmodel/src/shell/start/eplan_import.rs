@@ -15,6 +15,7 @@
 use std::path::PathBuf;
 
 use ew_api::eplan::{self, ReportMap, ReportTarget};
+use ew_api::import::Said;
 use serde_json::{Map, Value};
 
 use crate::key;
@@ -208,7 +209,8 @@ impl ShellModel {
         };
         let (input, owned, key_name) = (input.clone(), name.to_owned(), key_name.to_owned());
         self.start_read(name, move |_| {
-            let batch = eplan::report_batch(&input, &map, &key_name).map_err(|e| e.to_string());
+            let batch =
+                eplan::report_batch(&input, &map, &key_name).map_err(|e| e.said(strings::rule_language()));
             Ok(Box::new(move |s: &mut ShellModel| s.report_read(&owned, &dir, batch, &asked)) as Finish)
         })
     }

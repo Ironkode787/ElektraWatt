@@ -41,11 +41,15 @@
           "type": "integer"
         },
         {
-          "description": "A text as the source has it.",
+          "description": "A text.",
           "type": "string"
+        },
+        {
+          "$ref": "#/$defs/RunSay",
+          "description": "A nested message kind with its arguments."
         }
       ],
-      "description": "An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), or a text of the source file (a name, a\nvalue, a path inside the source) which no language changes."
+      "description": "An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), a text (a name, a value, a path inside the\nsource file, the stored name of a word of the program, or a library's own text: the kind says which) or a message\nkind of its own with its arguments (a nested finding, worded where the outer one is)."
     },
     "RunEntry": {
       "additionalProperties": true,
@@ -156,6 +160,21 @@
       ],
       "type": "object"
     },
+    "RunLeaf": {
+      "anyOf": [
+        {
+          "description": "A number.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "A text.",
+          "type": "string"
+        }
+      ],
+      "description": "An argument of a nested message kind: a number or a text."
+    },
     "RunLocation": {
       "additionalProperties": true,
       "description": "Where in the source a [`RunEntry`] was made; never a filesystem path.",
@@ -221,6 +240,26 @@
           "type": "string"
         }
       ]
+    },
+    "RunSay": {
+      "description": "A message kind with its arguments as an import run stores it: the kind and the arguments by name. A finding is nested\nonce, so its arguments are numbers and texts ([`RunLeaf`]), never a further kind: the stored form has no recursion.",
+      "properties": {
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RunLeaf"
+          },
+          "description": "The arguments of the kind by name.",
+          "type": "object"
+        },
+        "kind": {
+          "description": "The name of the message kind.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
     },
     "RunSeverity": {
       "description": "The severity of a [`RunEntry`].",

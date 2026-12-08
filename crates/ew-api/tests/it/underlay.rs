@@ -179,7 +179,17 @@ fn a_pdf_page_underlay_covers_the_sheet_as_a_raster_and_a_file_that_is_no_pdf_is
         )
         .unwrap_err();
     assert!(matches!(e, DxfError::Refused(_)), "{e:?}");
-    assert!(e.to_string().contains("no PDF that can be read"), "{e}");
+    // The window renders the keyed text in its language: a file that is no PDF reads in Dutch as well.
+    let words = |lang| ew_api::checks::messages::text(&e.text(), lang);
+    assert!(
+        words("en-GB").ends_with("the file is no PDF that can be read (damaged or encrypted)"),
+        "{e}"
+    );
+    assert!(
+        words("nl-NL")
+            .ends_with("het bestand is geen PDF die gelezen kan worden (beschadigd of versleuteld)"),
+        "{e}"
+    );
     let e = s
         .place_underlay(
             "9",

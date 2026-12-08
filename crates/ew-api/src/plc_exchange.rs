@@ -106,7 +106,10 @@ pub enum PlcExchangeError {
     NoStation(String),
     /// Symbols that are no IEC identifiers block the export (EW-PLC-005): the findings' texts.
     InvalidSymbols(Vec<String>),
-    /// The file cannot be read: the reason.
+    /// The reader refused the file (a limit, a file that is no table or no AML): what the program words in the reader's
+    /// language ([`crate::import::Said`]).
+    Refused(ew_interop_api::ImportError),
+    /// The file cannot be read: the reason the PLC reader gives (English).
     Unreadable(String),
     /// The workbook cannot be written: the reason.
     Unwritable(String),
@@ -140,11 +143,24 @@ impl fmt::Display for PlcExchangeError {
             PlcExchangeError::InvalidSymbols(findings) => {
                 write!(f, "the export is blocked by EW-PLC-005: {}", findings.join("; "))
             }
+            PlcExchangeError::Refused(e) => write!(f, "the file cannot be read: {}", e.say()),
             PlcExchangeError::Unreadable(why) => write!(f, "the file cannot be read: {why}"),
             PlcExchangeError::Unwritable(why) => f.write_str(why),
             PlcExchangeError::Panicked => f.write_str(
                 "reading the file failed inside the program; the project is unchanged: report the file",
             ),
+        }
+    }
+}
+
+/// A refusal of the reader in the words of `lang`; the rest as its `Display` reads (English).
+impl crate::import::Said for PlcExchangeError {
+    fn said(&self, lang: &str) -> String {
+        match self {
+            PlcExchangeError::Refused(e) => {
+                ew_checks::messages::text(&ew_checks::rules::imp::unreadable_text(e), lang)
+            }
+            other => other.to_string(),
         }
     }
 }
@@ -407,7 +423,7 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Unreadable`] for a file that is neither, is beyond a limit
+    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Refused`] for a file that is neither, is beyond a limit
     /// or is not well-formed, with the reader's reason; [`PlcExchangeError::Panicked`].
     pub fn plc_import(&self, bytes: &[u8], options: &PlcOptions) -> Result<PlcImport, PlcExchangeError> {
         self.plc_import_read(options)?.run(bytes)
@@ -555,7 +571,7 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Unreadable`] for a file that is no table or no instrument
+    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Refused`] or [`PlcExchangeError::Unreadable`] for a file that is no table or no instrument
     /// list, with the reason; [`PlcExchangeError::Panicked`].
     pub fn instrument_list(
         &self,
@@ -567,9 +583,7 @@ impl Session {
         let rows = guard(|| {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
-            let unreadable = |e: &ew_interop_api::ImportError| {
-                PlcExchangeError::Unreadable(crate::import::refusal_said_by_default(e))
-            };
+            let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
             let sheet = match format {
                 SourceFormat::Xlsx => sheet_names(bytes, &limits)
                     .map_err(|e| unreadable(&e))?
@@ -606,9 +620,7 @@ fn read_exchange_file(
     bytes: &[u8],
     lang: Option<&str>,
 ) -> Result<(ExchangeImage, ExchangeFormat, Option<String>), PlcExchangeError> {
-    let unreadable = |e: &ew_interop_api::ImportError| {
-        PlcExchangeError::Unreadable(crate::import::refusal_said_by_default(e))
-    };
+    let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
     if SourceFormat::detect(bytes) == SourceFormat::Xlsx {
         let limits = ew_import_catalog::table_limits();
         let rows =

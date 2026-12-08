@@ -35,21 +35,32 @@ pub enum DxfError {
 
 impl DxfError {
     /// Its words as a text a window renders in its language: the missing unit and the missing page by key, a refusal
-    /// of the front door or of the transaction and the cache's words as they come (the importer's English).
+    /// of the front door by its message kind, the transaction's and the cache's words as they come (English).
     pub fn text(&self) -> crate::Text {
         match self {
             DxfError::NoUnit => text!("dxf-no-unit"),
             DxfError::NoPage(folio) => text!("dxf-no-page", folio.as_str()),
-            DxfError::Refused(r) => crate::Text::bare(r.to_string()),
+            DxfError::Refused(r) => r.text(),
             DxfError::Apply(e) => crate::Text::bare(e.to_string()),
             DxfError::Cache(words) => crate::Text::bare(words.clone()),
         }
     }
 }
 
+/// The error for a log: a refusal of the front door as its plain kind line, never as a sentence; the rest as its words.
 impl std::fmt::Display for DxfError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.text())
+        match self {
+            DxfError::Refused(r) => write!(f, "{r:?}"),
+            other => write!(f, "{}", other.text()),
+        }
+    }
+}
+
+/// The error in the words of `lang`: its text, rendered.
+impl crate::import::Said for DxfError {
+    fn said(&self, lang: &str) -> String {
+        ew_checks::messages::text(&self.text(), lang)
     }
 }
 
@@ -441,7 +452,7 @@ impl DwgError {
         match self {
             DwgError::NoConverter => R::DwgNoConverter,
             DwgError::Failed(why) => R::DwgFailed {
-                why: why.as_str().into(),
+                why: ew_interop_api::ReaderSaid::of(why.as_str()),
             },
             DwgError::TimedOut => R::DwgTimedOut {
                 seconds: DWG_TIMEOUT.as_secs().into(),

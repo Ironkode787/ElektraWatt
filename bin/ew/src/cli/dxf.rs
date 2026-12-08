@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use ew_api::dxf::{DxfError, DxfOptions, Space, Unit};
+use ew_api::import::Said;
 
 use super::io::{Env, Io, errln, outln};
 use super::open::{open_for_writing, project_dir};
@@ -176,7 +177,7 @@ pub(super) fn read_input(path: &Path, io: &mut Io<'_>) -> Result<(String, Vec<u8
 fn refused(e: &DxfError) -> String {
     match e {
         DxfError::NoUnit => error_line("the drawing names no unit; give it with --units (mm, cm, m, in, …)"),
-        other => error_line(other),
+        other => error_line(other.said_by_default()),
     }
 }
 

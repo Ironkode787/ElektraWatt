@@ -550,7 +550,7 @@ impl ItemsOut {
             });
         }
         let refused = |e: &dyn std::fmt::Display| QetSay::ImageRefused {
-            reason: e.to_string().into(),
+            reason: ew_interop_api::ReaderSaid::of(e.to_string()),
         };
         let (format, size) = ew_schema::sniff(&bytes).map_err(|e| refused(&e))?;
         ew_schema::pixel_limit(format, size).map_err(|e| refused(&e))?;
@@ -572,7 +572,7 @@ impl ItemsOut {
 fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
     let (x, y) = i.x.zip(i.y).ok_or(QetSay::ImageBadPosition)?;
     let bytes = ew_schema::base64_decode(&i.data).map_err(|e| QetSay::ImageRefused {
-        reason: e.to_string().into(),
+        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
     })?;
     let (sha, size) = out.store_image(bytes)?;
     let (w, h) = size.ok_or(QetSay::ImageNoSize)?;

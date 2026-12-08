@@ -4,6 +4,7 @@
 //! Over the sample in `ew-api`: the round trip's session calls (`table_export`, `table_import`,
 //! `apply_table_import`), where the undo step and the reader's bounds can be seen.
 
+use ew_api::import::Said;
 use ew_api::output::{
     CellOutcome, CsvOptions, ImportTableOptions, Preset, TableCell, TableError, TableImportError, table_csv,
 };
@@ -110,7 +111,10 @@ fn the_round_trip_refuses_in_words() {
             table: table.map(str::to_owned),
             ..ImportTableOptions::default()
         };
-        session.table_import(bytes, &options).unwrap_err().to_string()
+        session
+            .table_import(bytes, &options)
+            .unwrap_err()
+            .said_by_default()
     };
     assert_eq!(
         refusal(csv.as_bytes(), None),

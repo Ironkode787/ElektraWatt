@@ -293,9 +293,9 @@ pub fn read_report(
             let required = map.target.members().iter().any(|(m, r)| m == member && *r);
             if required {
                 return Err(ImportError::malformed(
-                    ew_interop_api::RefuseSay::MapColumnMissing {
+                    ew_interop_api::RefuseSay::ReportColumnMissing {
                         header: header.as_str().into(),
-                        member: member.to_string().into(),
+                        report_member: ew_interop_api::ReportMember::of(member),
                     },
                     None,
                 ));
@@ -341,7 +341,7 @@ pub fn read_report(
             1,
             EplanSay::ReportColumnMissing {
                 header: header.into(),
-                member: member.to_string().into(),
+                report_member: ew_interop_api::ReportMember::of(member),
             },
         );
     }

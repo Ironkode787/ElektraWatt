@@ -23,6 +23,7 @@ use std::path::PathBuf;
 
 use ew_api::catalog;
 use ew_api::eplan::{self, ReportMap, ReportTarget};
+use ew_api::import::Said;
 use ew_api::parts_set::{PartsSet, SetRefusal, SetStatus};
 use serde_json::{Map, Value};
 
@@ -52,22 +53,6 @@ pub enum MapKind {
     Report(ReportTarget),
 }
 
-/// The words of a report member (`strip`, `designation`, ...), `None` for a name that is no member.
-fn report_member_key(member: &str) -> Option<crate::strings::Key<'static>> {
-    Some(match member {
-        "strip" => key!("eplan-member-strip"),
-        "designation" => key!("eplan-member-designation"),
-        "level" => key!("eplan-member-level"),
-        "part" => key!("eplan-member-part"),
-        "description" => key!("eplan-member-description"),
-        "from" => key!("eplan-member-from"),
-        "to" => key!("eplan-member-to"),
-        "from_level" => key!("eplan-member-from-level"),
-        "to_level" => key!("eplan-member-to-level"),
-        _ => return None,
-    })
-}
-
 /// The column mapping of a parts table (the set's first step in Parts) or of an EPLAN report (its card).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PartsMap {
@@ -84,8 +69,8 @@ pub struct PartsMap {
     pub saved: bool,
     /// The columns in table order.
     pub columns: Vec<MapColumn>,
-    /// Why the table is not read: the importer's message for the map (`the column map needs a column for
-    /// `part_number``), or the last read's failure.
+    /// Why the table is not read: the importer's words for the map in the window's language (`the column map needs a
+    /// column for Identity ▸ Part number`), or the last read's failure.
     pub error: Option<String>,
 }
 
@@ -142,10 +127,7 @@ impl PartsMap {
     pub fn member_words(&self, member: &str, header: &str) -> String {
         match self.kind {
             MapKind::Parts => Self::member_text(member, header),
-            MapKind::Report(_) => match report_member_key(member) {
-                Some(k) => strings::text(k).to_owned(),
-                None => member.to_owned(),
-            },
+            MapKind::Report(_) => strings::render(&ew_api::part_fields::report_member_text(member)),
         }
     }
 
@@ -187,7 +169,8 @@ impl PartsMap {
             .columns
             .iter()
             .filter_map(|c| c.member.as_deref().map(|m| (m, c.header.as_str())));
-        catalog::ColumnMap::new(None, pairs).map_err(|e| e.to_string())
+        catalog::ColumnMap::new(None, pairs)
+            .map_err(|e| ew_api::import::said(&e.say(), strings::rule_language()))
     }
 
     /// Whether Import can run: the importer takes the map.
@@ -204,48 +187,7 @@ impl PartsMap {
     /// `header` the column's header. A name that is no member is shown as it is. Describe text and scripts keep the
     /// member names.
     pub fn member_text(member: &str, header: &str) -> String {
-        let in_group = |group: ew_api::part_fields::Group, word: &str| {
-            strings::format(
-                key!("parts-member-in-group"),
-                &[strings::text(strings::Key::run_time(group.word())), word],
-            )
-        };
-        match catalog::Member::parse(member) {
-            Ok(catalog::Member::Like) => strings::text(key!("parts-member-like")).to_owned(),
-            Ok(catalog::Member::Description(lang)) => {
-                // The language named in the window's language ("Dutch", in Dutch "Nederlands").
-                let name = strings::lookup(&format!("language-in-{lang}"))
-                    .map_or_else(|| lang.clone(), str::to_owned);
-                let word = Self::plain_word("description").unwrap_or_default();
-                in_group(
-                    ew_api::part_fields::Group::Identity,
-                    &strings::format(key!("parts-member-description-lang"), &[&word, &name]),
-                )
-            }
-            Ok(catalog::Member::FreeProp(_)) => strings::format(key!("parts-member-free-prop"), &[header]),
-            // A cable's cores, as its Cores form names them.
-            Ok(catalog::Member::Field(_)) if Self::cable_word(member).is_some() => in_group(
-                ew_api::part_fields::Group::Cable,
-                Self::cable_word(member).unwrap_or_default(),
-            ),
-            Ok(catalog::Member::TechData(_)) | Ok(catalog::Member::Field(_)) => {
-                match ew_api::part_fields::field(member) {
-                    Some(f) => in_group(f.group, &strings::render(&ew_api::part_fields::word(f.word))),
-                    None if member.starts_with("tech_data.") => {
-                        strings::format(key!("parts-member-tech-data"), &[header])
-                    }
-                    // A size several kinds share: its word ("Width").
-                    None => ew_api::part_fields::PART_FIELDS
-                        .iter()
-                        .find(|f| f.path.rsplit('.').next() == Some(member) && f.path.starts_with("mech."))
-                        .map_or_else(
-                            || member.to_owned(),
-                            |f| strings::render(&ew_api::part_fields::word(f.word)),
-                        ),
-                }
-            }
-            Err(_) => member.to_owned(),
-        }
+        strings::render(&ew_api::part_fields::member_text(member, header))
     }
 
     /// The mapping's refusal line in words ("Map a column to Identity ▸ Maker", "Identity ▸ Part number is chosen for two
@@ -319,7 +261,7 @@ impl PartsMap {
         Self::choices(header).into_iter().filter(named).find(|m| {
             m.to_lowercase() == h
                 // A cable's cores by their own name ("Cores").
-                || (Self::cable_word(m).is_some() && m.rsplit('.').next() == Some(h.as_str()))
+                || (ew_api::part_fields::cable_word(m).is_some() && m.rsplit('.').next() == Some(h.as_str()))
                 || Self::member_text(m, header).to_lowercase() == h
                 || Self::plain_word(m).is_some_and(|w| w.to_lowercase() == h)
         })
@@ -329,14 +271,7 @@ impl PartsMap {
     fn plain_word(member: &str) -> Option<String> {
         ew_api::part_fields::field(member)
             .map(|f| strings::render(&ew_api::part_fields::word(f.word)))
-            .or_else(|| Self::cable_word(member).map(str::to_owned))
-    }
-
-    /// The word of a cable's cores column ([`ew_api::parts_set::CABLE_CORES`]) as the sheet's Cores form says it.
-    fn cable_word(member: &str) -> Option<&'static str> {
-        ew_api::parts_set::CABLE_CORES
-            .contains(&member)
-            .then(|| super::part_dialog::cable_label(member.trim_start_matches("cable.")))
+            .or_else(|| ew_api::part_fields::cable_word(member).map(|w| strings::render(&w)))
     }
 }
 
@@ -829,7 +764,7 @@ impl ShellModel {
             (Some(map), Some(dir)) => match map.column_map() {
                 Ok(columns) => catalog::save_column_map(dir, &map.source, &columns)
                     .map(|_| ())
-                    .map_err(|e| e.to_string()),
+                    .map_err(|e| e.said(strings::rule_language())),
                 Err(_) => Ok(()),
             },
             _ => Ok(()),
@@ -962,7 +897,10 @@ impl ShellModel {
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let (columns, header_row) = match eplan::report_columns(input) {
             Ok(c) => c,
-            Err(e) => return self.import_failed(&file, &e.to_string()),
+            Err(e) => {
+                return self
+                    .import_failed(&file, &ew_api::import::refusal_said(&e, strings::rule_language()));
+            }
         };
         let mut map = PartsMap {
             kind: MapKind::Report(ReportTarget::Terminals),
@@ -997,11 +935,11 @@ impl ShellModel {
         if let Some(dir) = self.config.config_dir.as_deref()
             && let Err(e) = eplan::save_report_map(dir, &map.source, &report)
         {
-            return self.map_failed(e.to_string());
+            return self.map_failed(e.said(strings::rule_language()));
         }
         let input = match catalog::read_input(&map.path, &catalog::table_limits()) {
             Ok(i) => i,
-            Err(e) => return self.map_failed(e.to_string()),
+            Err(e) => return self.map_failed(e.said(strings::rule_language())),
         };
         let outcome = self.run_report_import(p, &map.file, &input, report, &map.source);
         if outcome == Outcome::Done && self.dialog.is_none() && self.prompt.is_none() {

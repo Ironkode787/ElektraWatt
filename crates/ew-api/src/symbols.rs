@@ -168,6 +168,11 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
+/// A refusal of an importer in words: its message kind and arguments, which the window words in its language.
+fn refused(e: ew_interop_api::ImportError) -> Error {
+    Error::Refused(crate::import::Refusal::Import(e).text())
+}
+
 fn input(e: impl std::fmt::Display) -> Error {
     Error::Input(e.to_string())
 }
@@ -1266,7 +1271,7 @@ fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
         Id::from_uuid(DRAFT_LIBRARY),
         &Limits::element_definition(),
     )
-    .map_err(input)?;
+    .map_err(refused)?;
     let function = match imported.fndef {
         Some(f) => f.item,
         None => match Registry::starter_only()

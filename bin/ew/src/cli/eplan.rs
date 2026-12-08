@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use ew_api::eplan;
+use ew_api::import::Said;
 
 use super::io::{Io, errln, outln};
 use super::tree::Leaf;
@@ -142,14 +143,14 @@ pub(super) fn run_import_eplan_report(a: &ImportEplanReportArgs, io: &mut Io<'_>
     let input = match ew_api::catalog::read_input(&a.file, &ew_api::catalog::table_limits()) {
         Ok(i) => i,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
     let batch = match eplan::report_batch(&input, &map, &key) {
         Ok(b) => b,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
@@ -217,7 +218,7 @@ pub(super) fn run_import_eplan_parts(a: &ImportEplanPartsArgs, io: &mut Io<'_>) 
     let input = match ew_api::catalog::read_input(&a.file, &ew_api::catalog::Limits::default()) {
         Ok(i) => i,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
@@ -269,7 +270,7 @@ fn into_library(
             0
         }
         Err(e) => {
-            io.error(&e);
+            io.error(e.said_by_default());
             if matches!(
                 e,
                 ew_api::catalog::CatalogError::Library(ew_api::library::LibraryError::Stale { .. })
@@ -324,7 +325,7 @@ fn update_session(
     let import = match session.eplan_parts(input, fndefs, a.as_of) {
         Ok(i) => i,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };

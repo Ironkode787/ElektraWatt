@@ -395,7 +395,7 @@ fn user_prop(n: &str) -> Result<SlotKind, ItemError> {
         .map_err(|e| {
             ItemError(QetSay::ItemUserPropertyBad {
                 name: format!("qet.{n}").into(),
-                reason: e.to_string().into(),
+                ident_why: ew_interop_api::IdentWhy::from(&e),
             })
         })
 }
@@ -500,7 +500,7 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
         put(&mut extra, "qet.format", child_text(node, "composite_text"));
         SlotKind::UserProp(Ident::from_input("qet.composite").map_err(|e| {
             ItemError(QetSay::ItemCompositeBad {
-                reason: e.to_string().into(),
+                ident_why: ew_interop_api::IdentWhy::from(&e),
             })
         })?)
     };

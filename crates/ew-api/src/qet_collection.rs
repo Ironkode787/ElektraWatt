@@ -173,15 +173,16 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
     }
     for (path, bytes) in &collection.elements {
         let file = path.rsplit('/').next().unwrap_or(path);
-        let not_converted = |reason: String| QetSay::CollectionNotConverted {
+        let not_converted = |reason: Say| QetSay::CollectionNotConverted {
             path: path.into(),
-            reason: reason.into(),
+            reason,
         };
         let result = std::str::from_utf8(bytes)
             .map_err(|_| QetSay::CollectionNotUtf8 { path: path.into() })
             .and_then(|xml| {
-                let src = ElementSource::new(file, Some(path)).map_err(|e| not_converted(e.to_string()))?;
-                read_element(xml, &src, &lineage, project, &limits).map_err(|e| not_converted(e.to_string()))
+                let src = ElementSource::new(file, Some(path)).map_err(|e| not_converted(Say::from(e)))?;
+                read_element(xml, &src, &lineage, project, &limits)
+                    .map_err(|e| not_converted(e.say().clone()))
             });
         let mut imported = match result {
             Ok(i) => i,

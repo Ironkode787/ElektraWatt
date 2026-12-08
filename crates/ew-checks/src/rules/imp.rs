@@ -150,7 +150,7 @@ pub fn import_text(say: &Say) -> Text {
         return text!("import-unknown");
     };
     say.args.iter().fold(keyed(key), |text, &(name, ref arg)| {
-        text.with(name, arg_of(name, arg))
+        text.with(name, arg_of(say.kind, name, arg))
     })
 }
 
@@ -181,26 +181,42 @@ pub fn stored_text(
     }
 }
 
-/// An argument `name` of an import finding as an argument of a text: a number as a number (a pattern may select on
-/// it), a word of the program as the text of that word in the reader's language, a value of the source as it is.
-fn arg_of(name: &str, arg: &Arg) -> ew_l10n::TextArg {
+/// An argument `name` of the kind `kind` as an argument of a text: a number as a number (a pattern may select on it), a
+/// nested finding as its words, a member of a column map as the one text of that member, a word of the program (and only
+/// an argument the kind declares a word) as the text of that word in the reader's language, anything else as it is.
+fn arg_of(kind: &str, name: &str, arg: &Arg) -> ew_l10n::TextArg {
     match arg {
         Arg::Number(n) => ew_l10n::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)),
-        // A record kind the importer names is worded as the program names it everywhere.
-        Arg::Text(t)
-            if name == <ew_interop_api::Thing as ew_interop_api::Word>::ARG
-                && Kind::from_name(t).is_some() =>
-        {
-            let kind = Kind::from_name(t).unwrap_or(Kind::Project);
-            ew_l10n::TextArg::Text(ew_derive::text::record_name(kind))
+        Arg::Say(nested) => {
+            ew_l10n::TextArg::Text(match Say::from_stored(&nested.kind, &nested.arguments()) {
+                Some(say) => import_text(&say),
+                None => text!("import-unknown"),
+            })
         }
-        Arg::Text(t) => {
+        // A member of a column map is worded by the one text of that member, which the mapping form shows too.
+        Arg::Text(t) if Say::arg_class(kind, name) == Some(ew_interop_api::ArgClass::Member) => {
+            ew_l10n::TextArg::Text(
+                if name == <ew_interop_api::ReportMember as ew_interop_api::ArgType>::NAME {
+                    ew_derive::part_fields::report_member_text(t)
+                } else {
+                    ew_derive::part_fields::member_text(t, "")
+                },
+            )
+        }
+        Arg::Text(t) if Say::arg_class(kind, name) == Some(ew_interop_api::ArgClass::Word) => {
+            // A record kind the importer names is worded as the program names it everywhere.
+            if name == <ew_interop_api::Thing as ew_interop_api::ArgType>::NAME
+                && let Some(record) = Kind::from_name(t)
+            {
+                return ew_l10n::TextArg::Text(ew_derive::text::record_name(record));
+            }
             let word = format!("import-word-{name}-{t}");
             match crate::KEYS.iter().copied().find(|k| *k == word) {
                 Some(key) => ew_l10n::TextArg::Text(keyed(key)),
                 None => t.as_str().into(),
             }
         }
+        Arg::Text(t) => t.as_str().into(),
     }
 }
 
@@ -237,6 +253,12 @@ pub fn refusal_text(e: &ew_interop_api::ImportError) -> Text {
                 .with("why", why)
         }
     }
+}
+
+/// The words of a refusal of a file a plain read gives (an exchange file, a round trip's file): what is wrong
+/// ([`refusal_text`]) after "the file cannot be read".
+pub fn unreadable_text(e: &ew_interop_api::ImportError) -> Text {
+    keyed(key!("import-refusal-unreadable")).with("why", ew_l10n::TextArg::Text(refusal_text(e)))
 }
 
 impl Rule for ImportEntries {
@@ -378,10 +400,10 @@ mod tests {
     }
 
     /// A finding of the kind `kind` with every argument its kind declares, each the text `<name>` in angle brackets.
-    fn probe(kind: &str, names: &[&str]) -> Say {
+    fn probe(kind: &str, names: &[(&str, ew_interop_api::ArgClass)]) -> Say {
         let args = names
             .iter()
-            .map(|n| ((*n).to_owned(), Arg::Text(format!("<{n}>"))))
+            .map(|(n, _)| ((*n).to_owned(), Arg::Text(format!("<{n}>"))))
             .collect();
         Say::from_stored(kind, &args).expect("a declared kind")
     }
@@ -415,7 +437,7 @@ mod tests {
     fn no_import_text_stands_without_its_kind() {
         let kinds: std::collections::BTreeSet<&str> = Say::kinds().map(|(k, _)| k).collect();
         let names: std::collections::BTreeSet<&str> = Say::kinds()
-            .flat_map(|(_, names)| names.iter().copied())
+            .flat_map(|(_, names)| names.iter().map(|(name, _)| *name))
             .collect();
         for key in crate::KEYS {
             if let Some(word) = key.strip_prefix("import-word-") {
@@ -440,7 +462,7 @@ mod tests {
     #[test]
     fn every_word_an_importer_hands_over_has_words_in_both_languages() {
         let names: std::collections::BTreeSet<&str> = Say::kinds()
-            .flat_map(|(_, names)| names.iter().copied())
+            .flat_map(|(_, names)| names.iter().map(|(name, _)| *name))
             .collect();
         let words = ew_interop_api::words();
         assert!(!words.is_empty());

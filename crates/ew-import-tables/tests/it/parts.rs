@@ -10,7 +10,7 @@ use crate::common;
 use common::{fixture_dir, fixture_inputs, library};
 use ew_ids::{Id, Uuid};
 use ew_import_tables::{SiblingTables, TablesImporter, bootstrap_context, ids, parse_parts_tables};
-use ew_interop_api::ImportError;
+use ew_interop_api::{Arg, ImportError};
 use ew_schema::{LibCopy, LibDocument, Part, Project};
 
 fn read(name: &str) -> String {
@@ -169,7 +169,7 @@ fn without_siblings_the_import_is_parts_only() {
 fn a_missing_column_is_refused_naming_it() {
     let e = parse("key,part_number\nA,A1\n", &[], project()).unwrap_err();
     let ImportError::Said { file, line, say, .. } = &e else {
-        panic!("{e}")
+        panic!("{e:?}")
     };
     assert_eq!((file.as_str(), *line), ("parts.csv", Some(1)));
     assert_eq!(say.to_string(), "tables-columns-missing: columns=manufacturer");
@@ -184,7 +184,7 @@ fn an_unknown_column_is_refused_naming_it() {
     )
     .unwrap_err();
     let ImportError::Said { line, say, .. } = &e else {
-        panic!("{e}")
+        panic!("{e:?}")
     };
     assert_eq!(*line, Some(1));
     assert_eq!(say.to_string(), "tables-column-unknown: column=colour");
@@ -195,14 +195,14 @@ fn a_bad_row_refuses_the_whole_import_with_its_pointer() {
     let text = "key,manufacturer,part_number,kind\nA,Acme,A1,device\nB,Acme,B1,gizmo\n";
     let e = parse(text, &[], project()).unwrap_err();
     let ImportError::Said { file, row, line, say } = &e else {
-        panic!("{e}")
+        panic!("{e:?}")
     };
     assert_eq!(
         (file.as_str(), row.as_deref(), *line),
         ("parts.csv", Some("B"), Some(3))
     );
     assert_eq!(say.kind, "tables-cell-not-one-of");
-    assert_eq!(say.arg("value"), Some(&"gizmo".into()));
+    assert_eq!(say.arg("value"), Some(&Arg::Text("gizmo".to_owned())));
 }
 
 #[test]
@@ -211,14 +211,14 @@ fn a_key_that_is_not_an_identifier_is_refused_with_its_pointer() {
     let text = "key,manufacturer,part_number\nA,Acme,A1\nB\tC,Acme,B1\n";
     let e = parse(text, &[], project()).unwrap_err();
     let ImportError::Said { file, row, line, say } = &e else {
-        panic!("{e}")
+        panic!("{e:?}")
     };
     assert_eq!(
         (file.as_str(), row.as_deref(), *line),
         ("parts.csv", Some("B\tC"), Some(3))
     );
     assert_eq!(say.kind, "tables-cell-not-ident");
-    assert_eq!(say.arg("column"), Some(&"key".into()));
+    assert_eq!(say.arg("column"), Some(&Arg::Text("key".to_owned())));
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn a_child_row_of_an_unknown_part_is_refused() {
     )
     .unwrap_err();
     let ImportError::Said { file, row, line, say } = &e else {
-        panic!("{e}")
+        panic!("{e:?}")
     };
     assert_eq!(
         (file.as_str(), row.as_deref(), *line),

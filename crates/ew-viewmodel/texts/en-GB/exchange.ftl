@@ -210,15 +210,6 @@ eplan-map-list = Report
 eplan-target-devices = Device list
 eplan-target-terminals = Terminal diagram
 eplan-target-connections = Connection list
-eplan-member-strip = Terminal strip
-eplan-member-designation = Designation
-eplan-member-level = Level
-eplan-member-part = Part number
-eplan-member-description = Description
-eplan-member-from = From
-eplan-member-to = To
-eplan-member-from-level = From level
-eplan-member-to-level = To level
 plc-count-addresses = { $p0 ->
         [one] 1 channel address
        *[other] { $p0 } channel addresses

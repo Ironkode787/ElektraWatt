@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use ew_api::import::{StarterLibrary, front_door, import_qet};
+use ew_api::import::{Said, StarterLibrary, front_door, import_qet};
 use ew_api::{MemoMode, Session, StoreOptions};
 
 #[global_allocator]
@@ -143,7 +143,7 @@ fn qet_projects() {
         ],
         |name, bytes| match import_qet(name, bytes.to_vec(), lib) {
             Ok(imported) => report(&imported.batch.report.entries),
-            Err(r) => r.to_string(),
+            Err(r) => r.said_by_default(),
         },
     );
 }
@@ -168,7 +168,7 @@ fn qet_elements() {
         ],
         |name, bytes| match import_qet(name, bytes.to_vec(), lib) {
             Ok(imported) => report(&imported.batch.report.entries),
-            Err(r) => r.to_string(),
+            Err(r) => r.said_by_default(),
         },
     );
 }
@@ -239,7 +239,7 @@ fn dxf_drawings() {
         ],
         |name, bytes| match session.dxf_page_batch(name, bytes.to_vec(), &options) {
             Ok(batch) => report(&batch.report.entries),
-            Err(e) => e.to_string(),
+            Err(e) => e.said_by_default(),
         },
     );
 }
@@ -305,7 +305,7 @@ fn eplan_part_inputs() {
                     ..
                 })) => "limit".to_owned(),
                 Err(ew_api::import::Refusal::Import(_)) => "malformed".to_owned(),
-                Err(other) => format!("other: {other}"),
+                Err(other) => format!("other: {}", other.said_by_default()),
             }
         },
     );
@@ -363,7 +363,7 @@ fn xlsx_parts_tables() {
                 parse_parts(&input, &map, &[], &target)
             }) {
                 Ok(p) => format!("imported {} parts", p.parts.len()),
-                Err(r) => r.to_string(),
+                Err(r) => r.said_by_default(),
             }
         },
     );

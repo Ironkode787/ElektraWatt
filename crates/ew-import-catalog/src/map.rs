@@ -171,22 +171,40 @@ pub enum MapError {
     MixedDescription,
 }
 
+impl MapError {
+    /// What is wrong, as a message kind with arguments: the program words it in the reader's language.
+    pub fn say(&self) -> ew_interop_api::Say {
+        use ew_interop_api::{PartMember, ReaderSaid, RefuseSay as R};
+        match self {
+            MapError::Syntax(m) => R::MapSyntax {
+                reason: ReaderSaid::of(m.as_str()),
+            },
+            MapError::UnknownMember(m) => R::MapUnknownMember {
+                member: m.as_str().into(),
+            },
+            MapError::BadKey(m) => R::MapBadKey {
+                member: m.as_str().into(),
+            },
+            MapError::BadLanguage(l) => R::MapBadLanguage {
+                language: l.as_str().into(),
+            },
+            MapError::Missing(m) => R::MapMissing {
+                member: PartMember::of(m),
+            },
+            MapError::EmptyHeader(m) => R::MapEmptyHeader {
+                member: PartMember::of(m),
+            },
+            MapError::MixedDescription => R::MapMixedDescription,
+        }
+        .into()
+    }
+}
+
+/// The kind and arguments in one line, for a log: never shown to a person, who reads the program's words for it
+/// ([`MapError::say`]).
 impl fmt::Display for MapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            MapError::Syntax(m) => write!(f, "the column map cannot be read: {m}"),
-            MapError::UnknownMember(m) => write!(
-                f,
-                "`{m}` is not a part member (manufacturer, part_number, type_designation, order_number, gtin, description[.<language>], kind, unit, tech_data.<key>, free_props.<key>, like, or a field's path)"
-            ),
-            MapError::BadKey(m) => write!(f, "`{m}`: the key is not an identifier"),
-            MapError::BadLanguage(l) => write!(f, "`description.{l}`: `{l}` is not a canonical language tag"),
-            MapError::Missing(m) => write!(f, "the column map needs a column for `{m}`"),
-            MapError::EmptyHeader(m) => write!(f, "`{m}`: the column header is empty"),
-            MapError::MixedDescription => {
-                f.write_str("`description` and `description.<language>` cannot be mapped together")
-            }
-        }
+        write!(f, "{}", self.say())
     }
 }
 

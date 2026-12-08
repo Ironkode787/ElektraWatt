@@ -6,7 +6,7 @@
 //! importer that panics.
 
 use ew_api::import::{
-    ContractBreach, ImportBatch, ImportError, ImportReport, Limits, Refusal, check_contract, front_door,
+    ContractBreach, ImportBatch, ImportError, ImportReport, Limits, Refusal, Said, check_contract, front_door,
 };
 use ew_ids::Uuid;
 use ew_import_catalog::{CatalogTarget, ColumnMap, parse_parts};
@@ -104,7 +104,7 @@ fn each_new_limit_refuses_the_smallest_input_above_it() {
     let below = |f: &dyn Fn(&mut Limits)| {
         let mut l = Limits::default();
         f(&mut l);
-        parts("list.xlsx", book.clone(), l).unwrap_err().to_string()
+        parts("list.xlsx", book.clone(), l).unwrap_err().said_by_default()
     };
     let n = dir.len() as u32;
     assert_eq!(
@@ -150,7 +150,7 @@ fn each_new_limit_refuses_the_smallest_input_above_it() {
     assert_eq!(below(&|l| l.max_table_rows = 2), limit_text("row count", 2));
     assert_eq!(below(&|l| l.max_table_columns = 1), limit_text("column count", 1));
     let csv = b"Maker,Order code\nGeneric,P-1\nGeneric,P-2\n".to_vec();
-    let refused = |l: Limits| parts("list.csv", csv.clone(), l).unwrap_err().to_string();
+    let refused = |l: Limits| parts("list.csv", csv.clone(), l).unwrap_err().said_by_default();
     assert_eq!(
         refused(Limits {
             max_table_rows: 1,
@@ -175,7 +175,7 @@ fn the_front_door_refuses_a_set_before_the_importer_runs() {
     let door = |sizes: &[u64], limits: Limits| {
         front_door("set", sizes, &limits, None, run)
             .unwrap_err()
-            .to_string()
+            .said_by_default()
     };
     let l = Limits {
         max_input_files: 2,
@@ -226,7 +226,7 @@ fn an_importer_that_panics_is_refused_with_t1() {
         })
     );
     assert_eq!(
-        r.unwrap_err().to_string(),
+        r.unwrap_err().said_by_default(),
         "The importer stopped on an internal error while reading plant.qet; nothing was imported."
     );
     assert_eq!(session.world().rev, before);
@@ -279,7 +279,7 @@ fn the_contract_refuses_each_breach_with_its_reason() {
         let refused =
             front_door("plant.qet", &[1], &Limits::default(), Some(&lineage), || Ok(b)).unwrap_err();
         assert_eq!(
-            refused.to_string(),
+            refused.said_by_default(),
             format!("The import of plant.qet was refused because {reason}; nothing was imported.")
         );
     }

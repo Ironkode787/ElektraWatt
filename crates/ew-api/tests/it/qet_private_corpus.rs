@@ -20,7 +20,7 @@ use crate::view;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ew_api::import::{StarterLibrary, import_qet, import_qet_batch};
+use ew_api::import::{Said, StarterLibrary, import_qet, import_qet_batch};
 use ew_api::output::{ExportOptions, PdfDate};
 use ew_derive::{DeviceTag, PageOrder, PotentialPartition};
 use ew_schema::Record;
@@ -45,15 +45,15 @@ fn the_private_corpus_imports_derives_and_exports() {
         let name = format!("file {}", n + 1);
         let file_name = path.file_name().unwrap().to_string_lossy().into_owned();
         let bytes = std::fs::read(&path).unwrap();
-        let imported =
-            import_qet(&file_name, bytes, &library).unwrap_or_else(|e| panic!("{name}: import refused: {e}"));
+        let imported = import_qet(&file_name, bytes, &library)
+            .unwrap_or_else(|e| panic!("{name}: import refused: {}", e.said_by_default()));
         // SC-4: no connection lost, and a second import gives the same batch.
         assert_eq!(
             imported.batch.report.stats.lost_connections, 0,
             "{name}: connections lost"
         );
         let again = import_qet_batch(&file_name, std::fs::read(&path).unwrap(), &library)
-            .unwrap_or_else(|e| panic!("{name}: second import refused: {e}"));
+            .unwrap_or_else(|e| panic!("{name}: second import refused: {}", e.said_by_default()));
         assert_eq!(
             batch_digest(&imported.batch),
             batch_digest(&again),

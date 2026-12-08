@@ -12,7 +12,7 @@
 
 use std::path::Path;
 
-use ew_api::import::{Imported, StarterLibrary, import_qet};
+use ew_api::import::{Imported, Said, StarterLibrary, import_qet};
 
 use crate::common::{QetFolder, import_qet_file, qet_folder};
 use ew_ids::Id;
@@ -355,7 +355,7 @@ fn a_wrong_row_refuses_the_map_in_words() {
     let Err(e) = r else {
         panic!("a row that does not fit the element refuses the import")
     };
-    let e = e.to_string();
+    let e = e.said_by_default();
     assert!(
         e.contains("symbol-map.csv, line 2: coil.elmt has 2 terminals; the row names 1 connection points"),
         "{e}"

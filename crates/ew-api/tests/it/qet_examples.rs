@@ -17,7 +17,7 @@ use crate::view;
 
 use std::path::PathBuf;
 
-use ew_api::import::{StarterLibrary, import_qet_batch};
+use ew_api::import::{Said, StarterLibrary, import_qet_batch};
 use sha2::{Digest, Sha256};
 
 /// The examples the plan says lose no connection: modern conductor ends (`photovoltaique`) and integer ends only
@@ -61,7 +61,7 @@ fn the_qet_examples_import_without_loss_and_the_same_way_twice() {
         let first = match import_qet_batch(&name, bytes.clone(), &library) {
             Ok(b) => b,
             Err(e) => {
-                println!("{name}: refused: {e}");
+                println!("{name}: refused: {}", e.said_by_default());
                 refused.push(name);
                 continue;
             }

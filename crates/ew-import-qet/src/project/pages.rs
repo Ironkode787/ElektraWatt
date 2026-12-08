@@ -197,7 +197,7 @@ pub(crate) struct Lifted {
 /// other name stays on the pages that have it. Differing values of a name that `conflict` accepts are one
 /// EW-IMP-104 finding naming the folios per value. One pass over the entries collects, one distributes.
 pub(crate) fn lift(
-    member: &str,
+    property_set: ew_interop_api::PropertySet,
     per_page: &[BTreeMap<String, String>],
     folios: &[String],
     conflict: impl Fn(&str) -> bool,
@@ -253,7 +253,7 @@ pub(crate) fn lift(
                 Code::imp(104),
                 Severity::Warning,
                 QetSay::PerFolioValueDiffers {
-                    member: member.into(),
+                    property_set,
                     name: name.into(),
                     distinct: st.folios_per_value.len().into(),
                     list: list.into(),
@@ -348,7 +348,7 @@ pub fn map(
         pages: tb_pages,
         ..
     } = lift(
-        "title-block",
+        ew_interop_api::PropertySet::TitleBlock,
         &tb,
         &folios,
         |n| CONFLICT_NAMES.contains(&n),
@@ -358,7 +358,13 @@ pub fn map(
         project: pr_project,
         pages: pr_pages,
         ..
-    } = lift("folio property", &props, &folios, |_| true, findings);
+    } = lift(
+        ew_interop_api::PropertySet::FolioProperty,
+        &props,
+        &folios,
+        |_| true,
+        findings,
+    );
 
     // QET's own title-block variables become fields of the project and the pages that the title block prints
     // (doc 14 §4.9): a page's `=` and `+` its structure, and the values every folio shares the open revision's
@@ -852,7 +858,13 @@ mod tests {
         ]);
         let folios: Vec<String> = ["1", "2", "3"].iter().map(|s| (*s).to_owned()).collect();
         let mut f = Findings::new("t.qet", 100);
-        let l = lift("title-block", &per_page, &folios, |n| n == "author", &mut f);
+        let l = lift(
+            ew_interop_api::PropertySet::TitleBlock,
+            &per_page,
+            &folios,
+            |n| n == "author",
+            &mut f,
+        );
         assert_eq!(l.project.keys().collect::<Vec<_>>(), ["plant"]);
         assert_eq!(l.pages[0].get("author"), Some(&Value::String("a".into())));
         assert_eq!(l.pages[0].get("only1"), Some(&Value::String("x".into())));
@@ -883,7 +895,13 @@ mod tests {
             .collect();
         let folios: Vec<String> = (0..2_000).map(|i| i.to_string()).collect();
         let mut f = Findings::new("t.qet", 100);
-        let l = lift("folio property", &per_page, &folios, |_| true, &mut f);
+        let l = lift(
+            ew_interop_api::PropertySet::FolioProperty,
+            &per_page,
+            &folios,
+            |_| true,
+            &mut f,
+        );
         let entries = 2_000 * 50;
         assert!(
             l.visits <= 2 * entries,

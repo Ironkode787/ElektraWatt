@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions};
 use ew_api::import::{
-    Detected, ImportBatch, LineageInfo, QetLineages, Refusal, ReimportClass, ReimportError, StarterLibrary,
-    detect_qet_reimport, import_qet_batch, imported_of, migration_counts, reimport_qet_batch,
+    Detected, ImportBatch, LineageInfo, QetLineages, Refusal, ReimportClass, ReimportError, Said,
+    StarterLibrary, detect_qet_reimport, import_qet_batch, imported_of, migration_counts, reimport_qet_batch,
 };
 use ew_api::{
     Access, NewProjectKind, OpenError, OpenReport, Origin, ProjectTemplate, ReadOnlyReason, Recovery,
@@ -166,19 +166,11 @@ fn find_reimport(
     })
 }
 
-/// The banner text of a refused import (T1, T2 through their keys; an importer's refusal in its English words).
+/// The banner text of a refused import: an importer's refusal in "Cannot import <file>: <why>", the stop of an importer
+/// and a breach of the contract as the program words them (they name the file themselves).
 pub(crate) fn refusal_text(file: &str, refusal: &Refusal) -> String {
     match refusal {
-        Refusal::Panicked { .. } => strings::format(key!("error-import-panicked"), &[file]),
-        Refusal::Contract { breach, .. } => {
-            let reason = match breach {
-                ew_api::import::ContractBreach::SharedIdentity => key!("reason-import-shared-identity"),
-                ew_api::import::ContractBreach::IdentityNotFromKey => key!("reason-import-identity-key"),
-                ew_api::import::ContractBreach::OtherLineage => key!("reason-import-other-lineage"),
-                ew_api::import::ContractBreach::OutOfOrder => key!("reason-import-order"),
-            };
-            strings::format(key!("error-import-refused"), &[file, strings::text(reason)])
-        }
+        Refusal::Panicked { .. } | Refusal::Contract { .. } => refusal.said(strings::rule_language()),
         Refusal::Import(e) => strings::format(
             key!("error-import"),
             &[file, &ew_api::import::refusal_said(e, strings::rule_language())],

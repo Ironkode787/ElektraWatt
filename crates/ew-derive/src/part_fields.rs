@@ -16,8 +16,10 @@ use ew_schema::{MountKind, Part, PartKind};
 use serde_json::Value;
 
 mod declared;
+mod member;
 
 pub use declared::PART_FIELDS;
+pub use member::{cable_word, member_text, report_member_text};
 
 /// The group of a part's sheet a field stands in, in the sheet's order (doc 07 §5.4): Connections follows On the
 /// schematic, where the pins it lists are named; the kinds' own groups stand between In the cabinet and Technical data.

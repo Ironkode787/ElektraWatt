@@ -311,8 +311,22 @@ pub(crate) fn underlay_batch(
                     .map(|_| PdfProbe)
                     .map_err(|e| {
                         ImportError::malformed(
-                            ew_interop_api::RefuseSay::ReaderText {
-                                reason: e.to_string().into(),
+                            match e {
+                                ew_scene::underlay::PdfError::Unreadable => {
+                                    ew_interop_api::RefuseSay::PdfUnreadable
+                                }
+                                ew_scene::underlay::PdfError::TooManyPages(pages) => {
+                                    ew_interop_api::RefuseSay::PdfTooManyPages {
+                                        pages: pages.into(),
+                                        max: ew_scene::underlay::MAX_PDF_PAGES.into(),
+                                    }
+                                }
+                                ew_scene::underlay::PdfError::NoPage { page, pages } => {
+                                    ew_interop_api::RefuseSay::PdfNoPage {
+                                        page: page.into(),
+                                        pages: pages.into(),
+                                    }
+                                }
                             },
                             None,
                         )

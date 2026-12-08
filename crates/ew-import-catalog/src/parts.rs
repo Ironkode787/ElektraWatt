@@ -505,7 +505,7 @@ impl<'m> Makers<'m> {
         let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name})).map_err(|e| {
             RowRefusal::Value(CatalogSay::RejectMakerUnrecordable {
                 maker: text.into(),
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })?;
         report.push(
@@ -580,7 +580,7 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
         CatalogSay::RejectTechValue {
             column: column.into(),
             value: cell.into(),
-            reason: e.to_string().into(),
+            reason: ew_interop_api::ReaderSaid::of(e.to_string()),
         }
     })?;
     Ok(probe)
@@ -659,7 +659,7 @@ fn bind(
             row: None,
             line: None,
             say: ew_interop_api::RefuseSay::MapMemberNeedsFields {
-                member: member.to_string().into(),
+                member: ew_interop_api::PartMember::of(member),
             }
             .into(),
         });
@@ -696,7 +696,7 @@ fn bind(
                     line: None,
                     say: ew_interop_api::RefuseSay::MapColumnMissing {
                         header: header.into(),
-                        member: member.to_string().into(),
+                        member: ew_interop_api::PartMember::of(member),
                     }
                     .into(),
                 });
@@ -707,7 +707,7 @@ fn bind(
                     Severity::Warning,
                     CatalogSay::MapColumnMissing {
                         header: header.into(),
-                        member: member.to_string().into(),
+                        member: ew_interop_api::PartMember::of(member),
                     },
                 )
                 .at(SourceLocation {
@@ -1185,7 +1185,7 @@ impl<'a> Placer<'a> {
                 Ok(p) => p,
                 Err(e) => {
                     let why = RowRefusal::Value(CatalogSay::RejectValueUnparsed {
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     });
                     self.reject(line, &name, split, why);
                     continue;

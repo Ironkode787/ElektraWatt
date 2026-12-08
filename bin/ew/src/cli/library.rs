@@ -4,6 +4,7 @@
 //! `ew lib`: the libraries and their index.
 
 use super::*;
+use ew_api::import::Said;
 
 /// The end of a library import's summary line: what the write did, or that there was nothing to write.
 pub(super) fn written_line(write: Option<&ew_api::library::WriteReport>) -> String {
@@ -380,7 +381,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
             let collection = match ew_api::qet_collection::read_collection(dir) {
                 Ok(c) => c,
                 Err(e) => {
-                    io.error(e);
+                    io.error(e.said_by_default());
                     return 2;
                 }
             };
@@ -420,7 +421,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                     0
                 }
                 Err(e) => {
-                    io.error(e);
+                    io.error(e.said_by_default());
                     2
                 }
             }
@@ -493,7 +494,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                     0
                 }
                 Err(e) => {
-                    io.error(&e);
+                    io.error(e.said_by_default());
                     if matches!(
                         e,
                         ew_api::catalog::CatalogError::Library(ew_api::library::LibraryError::Stale { .. })

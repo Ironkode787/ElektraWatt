@@ -13,6 +13,7 @@
 //! Not here: the Export… form's fields are in `shell/creation.rs`; the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{ApplyExchange, Resolution};
+use ew_api::import::Said;
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -58,7 +59,12 @@ impl ShellModel {
         let config = config.to_string();
         let cmd = match session.instrument_list(Some(&config), &bytes) {
             Ok(cmd) => cmd,
-            Err(e) => return failed(key!("error-plc-import-file"), &[&file, &e.to_string()]),
+            Err(e) => {
+                return failed(
+                    key!("error-plc-import-file"),
+                    &[&file, &e.said(strings::rule_language())],
+                );
+            }
         };
         self.preview_bulk(&cmd)
     }
@@ -344,13 +350,13 @@ impl ShellModel {
         };
         let reader = match session.plc_import_read(&options) {
             Ok(r) => r,
-            Err(e) => return failed(key!("error-plc-import"), &[&e.to_string()]),
+            Err(e) => return failed(key!("error-plc-import"), &[&e.said(strings::rule_language())]),
         };
         // The file read and merged as a job, the preview opened at its end.
         let name = file.clone();
         self.start_read(&name, move |_| {
-            let import =
-                read_exchange_file(&path, &file).map(|bytes| reader.run(&bytes).map_err(|e| e.to_string()));
+            let import = read_exchange_file(&path, &file)
+                .map(|bytes| reader.run(&bytes).map_err(|e| e.said(strings::rule_language())));
             Ok(
                 Box::new(move |s: &mut ShellModel| s.plc_import_read(path, file, complete, import))
                     as crate::shell::read_jobs::Finish,
@@ -518,7 +524,7 @@ impl ShellModel {
         };
         let export = match session.plc_export(fmt, &options) {
             Ok(e) => e,
-            Err(e) => return failed(key!("error-plc-export"), &[&e.to_string()]),
+            Err(e) => return failed(key!("error-plc-export"), &[&e.said(strings::rule_language())]),
         };
         let name = path
             .file_name()

@@ -102,7 +102,7 @@ pub(crate) fn parse_xml<'i>(xml: &'i str, limits: &Limits) -> Result<Document<'i
         roxmltree::Error::DtdDetected => ImportError::malformed(ew_interop_api::RefuseSay::Doctype, Some(1)),
         e => ImportError::malformed(
             ew_interop_api::RefuseSay::XmlReader {
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             },
             Some(e.pos().row),
         ),
@@ -359,14 +359,8 @@ pub(crate) fn read_on_stack(
                 .collect::<Result<Vec<_>, ImportError>>()?;
             // Terminals are numbered by definition order, so a duplicate `idx` cannot occur; `Malformed` is the
             // closest importer error (ImportError has no internal-error variant).
-            let cps = KeyedList::from_vec(cps).map_err(|e| {
-                ImportError::malformed(
-                    ew_interop_api::RefuseSay::QetFnDefDuplicateCps {
-                        reason: e.to_string().into(),
-                    },
-                    None,
-                )
-            })?;
+            let cps = KeyedList::from_vec(cps)
+                .map_err(|_| ImportError::malformed(ew_interop_api::RefuseSay::QetFnDefDuplicateCps, None))?;
             let mut extra = BTreeMap::new();
             if !kind.is_empty() {
                 let obj = kind
@@ -421,14 +415,8 @@ pub(crate) fn read_on_stack(
         .collect::<Result<Vec<_>, ImportError>>()?;
     // Terminals are numbered by definition order, so a duplicate `idx` cannot occur; `Malformed` is the
     // closest importer error (ImportError has no internal-error variant).
-    let cps = KeyedList::from_vec(cps).map_err(|e| {
-        ImportError::malformed(
-            ew_interop_api::RefuseSay::QetSymbolDuplicateCps {
-                reason: e.to_string().into(),
-            },
-            None,
-        )
-    })?;
+    let cps = KeyedList::from_vec(cps)
+        .map_err(|_| ImportError::malformed(ew_interop_api::RefuseSay::QetSymbolDuplicateCps, None))?;
     let mut extra = BTreeMap::new();
     extra.insert("qet.link_type".to_owned(), Value::String(link_type.clone()));
     extra.insert("source_ref".to_owned(), source_ref(&key));

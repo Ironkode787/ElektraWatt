@@ -8,6 +8,7 @@ use clap::Args;
 use clap::builder::{PossibleValue, TypedValueParser};
 
 use super::*;
+use ew_api::import::Said;
 
 use ew_api::plc_exchange::{
     ExchangeDirection, ExchangeFormat, PlcExchangeError, PlcFormat, PlcImport, PlcOptions, field_text,
@@ -16,7 +17,7 @@ use ew_api::plc_exchange::{
 
 /// The line of a refused exchange.
 fn refusal(e: &PlcExchangeError) -> String {
-    error_line(e)
+    error_line(e.said_by_default())
 }
 
 fn origin(subcommand: &str) -> ew_api::Origin {

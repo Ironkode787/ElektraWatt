@@ -533,7 +533,7 @@ fn parse_rect(s: &str) -> Result<Bounds, TablesSay> {
     Bounds::new(Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))).map_err(|e| TablesSay::CellNotDec {
         column: "embedded_rect".into(),
         value: s.into(),
-        reason: e.to_string().into(),
+        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
     })
 }
 

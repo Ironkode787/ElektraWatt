@@ -12,7 +12,7 @@ use ew_api::catalog::ImportInput;
 use ew_api::dxf::{DxfOptions, Unit, convert_dxf};
 use ew_api::eplan;
 use ew_api::import::{
-    ImportMode, ImportReport, ReportEntry, StarterLibrary, import_qet, import_tables, run_of,
+    ImportMode, ImportReport, ReportEntry, Said, StarterLibrary, import_qet, import_tables, run_of,
 };
 use ew_ids::{Id, Uuid};
 
@@ -264,11 +264,11 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
     let Err(ew_api::import::Refusal::Import(e)) = eplan::report_batch(&input, &map, "terminals-en") else {
         panic!("a refusal")
     };
-    assert_eq!(e.say().kind, "refused-map-column-missing");
+    assert_eq!(e.say().kind, "refused-report-column-missing");
     refused(
         &e,
-        "malformed input: the map's column `Terminal` (designation) is not in the table",
-        "onjuiste invoer: de kolom `Terminal` (designation) van de koppeling staat niet in de tabel",
+        "malformed input: the map's column `Terminal` (Designation) is not in the table",
+        "onjuiste invoer: de kolom `Terminal` (Aanduiding) van de koppeling staat niet in de tabel",
     );
 }
 
@@ -300,4 +300,182 @@ fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
         broken.said("nl-NL"),
         "De import van plan.qet is geweigerd omdat de records in de verkeerde volgorde staan; er is niets geïmporteerd."
     );
+}
+
+/// A refusal that another refusal explains (an element definition a project holds, an element of a collection) is
+/// stored as its kind with the inner refusal's kind and arguments in it, never as a sentence, and reads in both
+/// languages. The QElectroTech importer is the one that nests a refusal.
+#[test]
+fn a_refusal_inside_a_finding_is_stored_as_kind_and_arguments_and_reads_in_both_languages() {
+    use ew_api::library::{LibraryTiers, Registry};
+    use ew_api::qet_collection::{self, LICENCE};
+    use ew_interop_api::Arg;
+
+    // A project whose first definition is no element definition.
+    let text = qet(
+        r#"version="0.100""#,
+        &[folio("1", "A", vec![el(SIMPLE, uuid(1), 100, 100)])],
+    )
+    .replacen(r#"<definition type="element""#, r#"<definition type="part""#, 1);
+    let imported = import_qet("walk.qet", text.into_bytes(), &library()).expect("an importable project");
+    let entries = &imported.batch.report.entries;
+    let entry = entries
+        .iter()
+        .find(|e| e.say.kind == "qet-definition-refused")
+        .expect("the definition is refused");
+    let Some(Arg::Say(inner)) = entry.say.arg("reason") else {
+        panic!("the inner refusal is data, not a sentence: {entry:?}")
+    };
+    assert_eq!(inner.kind, "refused-qet-root-not-definition");
+    assert_eq!(inner.args.get("root"), Some(&ew_interop_api::RunLeaf::Text("definition".to_owned())));
+    reads(
+        entries,
+        &entry.code.to_string(),
+        "element definition refused: root element <definition> is not an element definition <definition type=\"element\">",
+        "elementdefinitie geweigerd: het hoofdelement <definition> is geen elementdefinitie <definition type=\"element\">",
+    );
+
+    // An element of a collection that is no definition is listed with the refusal that explains it.
+    let folder = crate::common::Dir(ew_testdir::fresh_dir("walk-collection"));
+    std::fs::create_dir_all(folder.0.join("electric")).unwrap();
+    std::fs::write(folder.0.join("electric").join("odd.elmt"), "<foo/>").unwrap();
+    std::fs::write(folder.0.join("ELEMENTS.LICENSE"), "licence text").unwrap();
+    let collection = qet_collection::read_collection(&folder.0).unwrap();
+    let root = crate::common::Dir(ew_testdir::fresh_dir("walk-collection-library"));
+    let tiers = LibraryTiers {
+        company: vec![root.0.join("company")],
+        ..crate::common::tiers(&root.0)
+    };
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = reg
+        .create(&root.0.join("company").join("qet.ewlib"), "qet", "QET", LICENCE)
+        .unwrap();
+    let (done, _) = qet_collection::import_into_library(&mut reg, lib, &collection, false).unwrap();
+    let (_, say) = done.refused.first().expect("the element is listed as refused");
+    assert_eq!(say.kind, "qet-collection-not-converted");
+    let Some(Arg::Say(inner)) = say.arg("reason") else {
+        panic!("the inner refusal is data, not a sentence: {say:?}")
+    };
+    assert_eq!(inner.kind, "refused-qet-root-not-definition");
+    for (lang, end) in [
+        (
+            "en-GB",
+            "not converted: root element <foo> is not an element definition <definition type=\"element\">",
+        ),
+        (
+            "nl-NL",
+            "niet omgezet: het hoofdelement <foo> is geen elementdefinitie <definition type=\"element\">",
+        ),
+    ] {
+        let words = ew_api::import::said(say, lang);
+        assert!(words.ends_with(end), "{lang}: {words}");
+    }
+}
+
+/// Every way a refusal reaches a person words it in the language asked for: the errors of the front doors say
+/// themselves (`Said`), the keyed text of a drawing's error reads in the window's language; their `Display` is a log
+/// line, never a sentence.
+#[test]
+fn every_way_a_refusal_reaches_a_person_words_it_in_dutch() {
+    use ew_api::catalog::{CatalogError, MapError};
+    use ew_api::dxf::DxfError;
+    use ew_api::import::{PartsReadError, Refusal, ReimportError, TablesError};
+    use ew_api::output::TableImportError;
+    use ew_api::plc_exchange::PlcExchangeError;
+    use ew_interop_api::{ImportError, LimitWhat};
+
+    let limit = || ImportError::limit(LimitWhat::RowCount, 5);
+    let (en, nl) = (
+        "input exceeds the row count limit of 5",
+        "de invoer overschrijdt de grens voor aantal rijen: 5",
+    );
+    let ways: Vec<(&str, Box<dyn Said>, String, String)> = vec![
+        ("a parts table", Box::new(CatalogError::Import(limit())), en.into(), nl.into()),
+        ("its tables", Box::new(PartsReadError::Import(limit())), en.into(), nl.into()),
+        ("a set of tables", Box::new(TablesError::Import(limit())), en.into(), nl.into()),
+        (
+            "a re-import",
+            Box::new(ReimportError::Refused(Refusal::Import(limit()))),
+            en.into(),
+            nl.into(),
+        ),
+        (
+            "an exchange file",
+            Box::new(PlcExchangeError::Refused(limit())),
+            format!("the file cannot be read: {en}"),
+            format!("het bestand kan niet worden gelezen: {nl}"),
+        ),
+        (
+            "a round trip's file",
+            Box::new(TableImportError::Read(limit())),
+            format!("the file cannot be read: {en}"),
+            format!("het bestand kan niet worden gelezen: {nl}"),
+        ),
+        (
+            "a stopped importer",
+            Box::new(CatalogError::Refused(Refusal::Panicked { file: "x.csv".to_owned() })),
+            "The importer stopped on an internal error while reading x.csv; nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv; er is niets geïmporteerd."
+                .into(),
+        ),
+        (
+            "a column map",
+            Box::new(CatalogError::Map(MapError::BadKey("free_props.a b".to_owned()))),
+            "`free_props.a b`: the key is not an identifier".into(),
+            "`free_props.a b`: de sleutel is geen geldige naam".into(),
+        ),
+    ];
+    for (way, error, english, dutch) in &ways {
+        assert_eq!(error.said_by_default(), *english, "{way}");
+        assert_eq!(error.said("en-GB"), *english, "{way}");
+        assert_eq!(error.said("nl-NL"), *dutch, "{way}");
+    }
+    // A drawing's error is a keyed text, which the window renders in its language.
+    let drawing = DxfError::from(Refusal::Import(limit())).text();
+    assert_eq!(ew_api::checks::messages::text(&drawing, "en-GB"), en);
+    assert_eq!(ew_api::checks::messages::text(&drawing, "nl-NL"), nl);
+    // The log line of a refusal is its kind, never a sentence.
+    assert_eq!(
+        CatalogError::Import(limit()).to_string(),
+        "refused-limit: limit_what=row-count, limit=5"
+    );
+}
+
+/// A member of a column map reads in an import's sentence as the mapping form shows it: one text per member, in the
+/// reader's language (a part's member, an EPLAN report's member, a free value of the column's own).
+#[test]
+fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
+    use ew_interop_api::{CatalogSay, PartMember};
+    let said = |member: &str, lang| {
+        ew_api::import::said(
+            &CatalogSay::MapColumnMissing {
+                header: "EAN".into(),
+                member: PartMember::of(member),
+            }
+            .into(),
+            lang,
+        )
+    };
+    for (member, en, nl) in [
+        ("gtin", "Identity \u{25b8} GTIN", "Identiteit \u{25b8} GTIN"),
+        (
+            "description.nl",
+            "Identity \u{25b8} Description, Dutch",
+            "Identiteit \u{25b8} Beschrijving, Nederlands",
+        ),
+        (
+            "tech_data.nennstrom",
+            "Technical data: nennstrom",
+            "Technische gegevens: nennstrom",
+        ),
+    ] {
+        assert_eq!(
+            said(member, "en-GB"),
+            format!("the map's column `EAN` ({en}) is not in the table")
+        );
+        assert_eq!(
+            said(member, "nl-NL"),
+            format!("de kolom `EAN` ({nl}) van de koppeling staat niet in de tabel")
+        );
+    }
 }

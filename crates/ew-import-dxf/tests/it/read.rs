@@ -384,7 +384,7 @@ fn every_entity_of_the_coverage_table_imports_in_r12_2000_and_2018_ascii_and_bin
                 &page(),
                 None,
             )
-            .unwrap_or_else(|e| panic!("{version} {form}: {e}"));
+            .unwrap_or_else(|e| panic!("{version} {form}: {e:?}"));
             let k = kinds(&batch.records);
             for kind in [
                 "line",

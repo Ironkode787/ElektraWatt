@@ -284,9 +284,13 @@ pub fn plc_label(member: &str) -> &'static str {
     strings::text(Key::run_time(&format!("part-plc-{member}")))
 }
 
-/// The label of the sheet's cable member `member` (`part-cable-<member>`).
-pub fn cable_label(member: &str) -> &'static str {
-    strings::text(Key::run_time(&format!("part-cable-{member}")))
+/// The label of the sheet's cable member `member` (`part-cable-<member>`); the cores' own two words are the column
+/// map's ([`ew_api::part_fields::cable_word`]).
+pub fn cable_label(member: &str) -> String {
+    match ew_api::part_fields::cable_word(member) {
+        Some(word) => strings::render(&word),
+        None => strings::text(Key::run_time(&format!("part-cable-{member}"))).to_owned(),
+    }
 }
 
 /// The word of the cable marking `marking` (`part-cable-marking-<marking>`).

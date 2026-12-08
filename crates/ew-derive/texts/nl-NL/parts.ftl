@@ -625,3 +625,25 @@ part-field-wire-outer-diameter = Buitendiameter
 part-field-wire-outer-diameter-in = buitendiameter
 part-field-cp-pattern-face = Bedraad aan
 part-field-cp-pattern-face-in = waar elke aansluiting bedraad wordt
+
+## A member of a column map named as the mapping and an import's sentences name it ([`part_fields::member_text`])
+
+part-member-in-group = { $p0 } ▸ { $p1 }
+part-member-like = Zoals (het nummer van een artikel waar het mee begint)
+part-member-tech-data = Technische gegevens: { $p0 }
+part-member-free-prop = Vrije eigenschap: { $p0 }
+part-member-description-lang = { $p0 }, { $p1 }
+# A language named in the reader's language (a description's column of a parts table).
+part-member-language-en = Engels
+part-member-language-nl = Nederlands
+part-member-cable-cores = Aantal aders
+part-member-cable-csa = Doorsnede (mm²)
+part-member-report-strip = Klemmenstrook
+part-member-report-designation = Aanduiding
+part-member-report-level = Niveau
+part-member-report-part = Artikelnummer
+part-member-report-description = Omschrijving
+part-member-report-from = Van
+part-member-report-to = Naar
+part-member-report-from-level = Niveau van
+part-member-report-to-level = Niveau naar

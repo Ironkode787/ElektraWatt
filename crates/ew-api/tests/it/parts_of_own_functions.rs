@@ -5,7 +5,7 @@
 //! FnDef with a key the starter has not) is read and imported, so a part can carry a function drawn by a symbol of the
 //! project's own; before, the parts import refused it as an unknown FnDef. A key no FnDef has stays refused.
 
-use ew_api::import::{PARTS_IMPORT, read_parts_tables};
+use ew_api::import::{PARTS_IMPORT, Said, read_parts_tables};
 use ew_api::{AnyCommand, Session, SessionOptions};
 use ew_ids::{Id, Uuid};
 use ew_schema::{FnDef, LibDocument};
@@ -94,7 +94,7 @@ fn a_key_no_function_definition_has_stays_refused() {
     std::fs::remove_dir_all(&dir).expect("the folder goes");
     let e = read.expect_err("an unknown FnDef");
     assert!(
-        e.to_string()
+        e.said_by_default()
             .contains("unknown function definition `own.fn.nowhere`"),
         "{e}"
     );

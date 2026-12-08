@@ -415,7 +415,7 @@ impl<'t> Rd<'t> {
             s.parse::<Date>().map_err(|e| TablesSay::CellNotDate {
                 column: col.into(),
                 value: s.into(),
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })
     }
@@ -561,7 +561,7 @@ pub(crate) fn parse_ident(col: &str, s: &str) -> Result<Ident, TablesSay> {
     s.parse::<Ident>().map_err(|e| TablesSay::CellNotIdent {
         column: col.into(),
         value: s.into(),
-        reason: e.to_string().into(),
+        ident_why: ew_interop_api::IdentWhy::from(&e),
     })
 }
 
@@ -594,7 +594,7 @@ fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
                     .map_err(|e| TablesSay::CellTechUnit {
                         column: col.into(),
                         symbol: unit.into(),
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     })?;
                 if matches!(parsed, Unit::Unknown(_)) {
                     return Err(TablesSay::CellTechUnitUnknown {
@@ -618,7 +618,7 @@ pub(crate) fn parse_dec3(col: &str, s: &str) -> Result<Dec3, TablesSay> {
     s.parse::<Dec3>().map_err(|e| TablesSay::CellNotDec {
         column: col.into(),
         value: s.into(),
-        reason: e.to_string().into(),
+        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
     })
 }
 
@@ -705,7 +705,7 @@ pub(crate) fn parse_colour(
     let invalid = |reason: String| TablesSay::CellColourInvalid {
         column: col.into(),
         value: s.into(),
-        reason: reason.into(),
+        reason: ew_interop_api::ReaderSaid::of(reason),
     };
     let bytes = s.as_bytes();
     if s.is_ascii() && bytes.len() % 2 == 0 && !bytes.is_empty() {

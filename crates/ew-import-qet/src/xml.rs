@@ -312,7 +312,7 @@ pub fn with_parser_stack<T: Send>(
             .spawn_scoped(s, f)
             .map_err(|e| {
                 ImportError::unsupported(ew_interop_api::RefuseSay::ParserThread {
-                    reason: e.to_string().into(),
+                    reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                 })
             })?;
         handle.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
@@ -535,7 +535,7 @@ mod tests {
             let doc = roxmltree::Document::parse(&deep).map_err(|e| {
                 ImportError::malformed(
                     ew_interop_api::RefuseSay::XmlReader {
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     },
                     None,
                 )

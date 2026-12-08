@@ -223,7 +223,7 @@ impl QetProjectImporter {
                                 Severity::Error,
                                 loc,
                                 QetSay::DefinitionRefused {
-                                    reason: e.to_string().into(),
+                                    reason: e.say().clone(),
                                 },
                             );
                             None
@@ -254,7 +254,7 @@ impl QetProjectImporter {
                         ImportError::malformed(
                             ew_interop_api::RefuseSay::QetMapLine {
                                 line: b.line.into(),
-                                reason: message.into(),
+                                reason: ew_interop_api::ReaderSaid::of(message),
                             },
                             None,
                         )

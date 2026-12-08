@@ -4,11 +4,12 @@
 //! The imports: a table of rows, a parts catalogue, a QElectroTech project, a CSV.
 
 use super::*;
+use ew_api::import::Said;
 
 /// `ew import table`'s line for a refused file: `error: ` and the refusal with its first letter in lower case, as every
 /// `ew` error line (for a read that panicked).
 pub(super) fn import_table_error_line(e: &ew_api::output::TableImportError) -> String {
-    let text = e.to_string();
+    let text = ew_api::import::Said::said_by_default(e);
     let mut chars = text.chars();
     let first = chars
         .next()
@@ -207,11 +208,11 @@ pub(super) fn read_map_and_table(
     io: &mut Io<'_>,
 ) -> Result<(ew_api::catalog::ColumnMap, ew_api::catalog::ImportInput), i32> {
     let map = ew_api::catalog::read_column_map(map).map_err(|e| {
-        io.error(format_args!("the column map: {e}"));
+        io.error(format_args!("the column map: {}", e.said_by_default()));
         2
     })?;
     let input = ew_api::catalog::read_input(file, &ew_api::catalog::Limits::default()).map_err(|e| {
-        io.error(e);
+        io.error(e.said_by_default());
         2
     })?;
     Ok((map, input))
@@ -283,7 +284,7 @@ pub(super) fn run_import_parts_mapped(a: &ImportPartsArgs, map: &Path, dir: &Pat
     let (import, cmd) = match session.catalog_parts(&input, &map, &master, a.as_of) {
         Ok(r) => r,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             session.close();
             return 2;
         }
@@ -358,7 +359,7 @@ pub(super) fn run_import_parts(a: &ImportPartsArgs, io: &mut Io<'_>) -> i32 {
     let parts = match ew_api::import::read_parts_tables(&a.file, &session) {
         Ok(p) => p,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             session.close();
             return 2;
         }
@@ -488,7 +489,7 @@ fn run_import_qet_batch(a: &ImportQetArgs, dir: &Path, library: &StarterLibrary,
         };
         let imported = std::fs::read(file)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| import_qet(&name, bytes, library).map_err(|e| e.to_string()));
+            .and_then(|bytes| import_qet(&name, bytes, library).map_err(|e| e.said_by_default()));
         let imported = match imported {
             Ok(i) => i,
             Err(why) => {
@@ -644,7 +645,7 @@ pub(super) fn run_import_qet(a: &ImportQetArgs, io: &mut Io<'_>) -> i32 {
     let imported = match import_qet(&name, bytes, &library) {
         Ok(i) => i,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
@@ -837,7 +838,7 @@ pub(super) fn run_reimport_qet(
     let detected = match session.detect_qet_lineage(name, bytes.clone(), library) {
         Ok(d) => d,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             session.close();
             return 2;
         }
@@ -848,7 +849,7 @@ pub(super) fn run_reimport_qet(
     let reimport = match session.reimport_qet(name, bytes, library, detected.lineage()) {
         Ok(r) => r,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             session.close();
             return 2;
         }
@@ -937,7 +938,7 @@ pub(super) fn run_import_csv(a: &ImportCsvArgs, io: &mut Io<'_>) -> i32 {
     let inputs = match read_tables(&a.tables) {
         Ok(i) => i,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
@@ -949,7 +950,7 @@ pub(super) fn run_import_csv(a: &ImportCsvArgs, io: &mut Io<'_>) -> i32 {
     let batch = match import_tables(&inputs, &library, mode) {
         Ok(b) => b,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };

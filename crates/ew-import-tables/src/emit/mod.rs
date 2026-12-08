@@ -290,7 +290,7 @@ impl<'l> Cx<'l> {
 
     /// The endpoint named by `text` in the endpoint notation of the README.
     pub(crate) fn endpoint(&self, text: &str) -> Result<Endpoint, TablesSay> {
-        let value = || -> ew_interop_api::Arg { text.into() };
+        let value = || -> ew_interop_api::Datum { text.into() };
         if let Some(j) = text.strip_prefix('@') {
             return self
                 .junctions

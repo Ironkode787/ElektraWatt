@@ -123,21 +123,24 @@ fn report_builders() {
 /// A refusal is a message kind with its arguments, in the line a log prints; the program words it elsewhere
 /// (`ew_checks::rules::imp::refusal_text`).
 #[test]
-fn import_error_display() {
-    use ew_interop_api::{LimitWhat, RefuseSay};
+fn a_refusal_is_a_kind_with_its_arguments() {
+    use ew_interop_api::{LimitWhat, ReaderSaid, RefuseSay};
     let e = ImportError::limit(LimitWhat::XmlDepth, 256);
-    assert_eq!(e.to_string(), "refused-limit: limit_what=xml-depth, limit=256");
+    assert_eq!(
+        e.say().to_string(),
+        "refused-limit: limit_what=xml-depth, limit=256"
+    );
     let e = ImportError::malformed(
         RefuseSay::XmlReader {
-            reason: "unclosed tag".into(),
+            reason: ReaderSaid::of("unclosed tag"),
         },
         Some(7),
     );
-    assert_eq!(e.to_string(), "line 7: refused-xml-reader: reason=unclosed tag");
+    assert_eq!(e.say().to_string(), "refused-xml-reader: reason=unclosed tag");
     let e = ImportError::malformed(RefuseSay::FileNoElement, None);
-    assert_eq!(e.to_string(), "refused-file-no-element");
+    assert_eq!(e.say().to_string(), "refused-file-no-element");
     let e = ImportError::unsupported(RefuseSay::CaexVersion { version: "9".into() });
-    assert_eq!(e.to_string(), "refused-caex-version: version=9");
+    assert_eq!(e.say().to_string(), "refused-caex-version: version=9");
 }
 
 #[test]
@@ -256,7 +259,7 @@ fn message_kinds_are_unique() {
     let mut seen = std::collections::BTreeSet::new();
     for (kind, args) in Say::kinds() {
         assert!(seen.insert(kind), "{kind} is declared twice");
-        let names: std::collections::BTreeSet<_> = args.iter().collect();
+        let names: std::collections::BTreeSet<_> = args.iter().map(|(name, _)| name).collect();
         assert_eq!(names.len(), args.len(), "{kind} repeats an argument name");
     }
 }

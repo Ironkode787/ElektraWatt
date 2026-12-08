@@ -4,8 +4,10 @@
 //! What an import finding says, as data (doc 14 §2.4): a message kind and its named arguments.
 //!
 //! An importer writes no sentence. It names what happened by a variant of its own enum ([`QetSay`], [`EplanSay`],
-//! [`DxfSay`], [`TablesSay`], [`CatalogSay`]) whose fields are the arguments: a value of the source file (a name, a
-//! path inside the source, a value as typed), a number, or the stored name of a word of the program (a unit).
+//! [`DxfSay`], [`TablesSay`], [`CatalogSay`]) whose fields are the arguments, each of a type that says what it is ([`ArgType`]):
+//! a number or a value of the source file (a name, a path inside the source, a value as typed: [`Datum`]), a word of the
+//! program (a unit, a reason: a [`Word`]), a refusal nested in the finding (a [`Say`]), a member of a column map
+//! ([`PartMember`]) or the text a library said of an error ([`ReaderSaid`]); a bare string is none of them.
 //! The program words the finding in the reader's language when it shows or prints it, from the kind and the
 //! arguments alone: the importer crates are permissive and hold no text of the program's.
 //!
@@ -15,7 +17,184 @@
 
 use std::collections::BTreeMap;
 
-pub use ew_schema::RunArg as Arg;
+pub use ew_schema::{RunArg as Arg, RunLeaf, RunSay};
+
+/// What an argument of a message kind is, which decides how the program words it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ArgClass {
+    /// A number, or text taken from the source file ([`FromFile`]): shown as it is.
+    Data,
+    /// The text of a library's error ([`ReaderSaid`]): shown as it is, the one place English may stand.
+    Reader,
+    /// A message kind of its own ([`Say`]): worded as the outer one is.
+    Nested,
+    /// A member of a column map ([`PartMember`], [`ReportMember`]): worded by the one text of that member, which the
+    /// mapping form shows as well.
+    Member,
+    /// A word of the program (a value of a [`Word`] type): worded by its text in the reader's language.
+    Word,
+}
+
+/// The type of an argument of a message kind. An argument is one of: a number or text taken from the file ([`Datum`]),
+/// a library's own text ([`ReaderSaid`]), a nested [`Say`], or a word of the program (a value of a [`Word`] type).
+/// A bare `String` is none of them, so it cannot be an argument.
+///
+/// A sentence of the program is no argument, so an importer cannot hand one over in place of a refusal it nests (the
+/// refusal is a [`Say`], which the program words), nor English text in place of a word:
+///
+/// ```compile_fail
+/// let _ = ew_interop_api::QetSay::DefinitionRefused { reason: "arc filling not supported".into() };
+/// ```
+///
+/// ```compile_fail
+/// let _ = ew_interop_api::QetSay::ImageRefused { reason: "not an image".into() };
+/// ```
+pub trait ArgType {
+    /// How the program words an argument of this type.
+    const CLASS: ArgClass;
+    /// The name of the argument a word type is the value of (empty for the others).
+    const NAME: &'static str = "";
+    /// The argument as it is stored.
+    fn arg(self) -> Arg;
+}
+
+/// Text taken from the source file (a name, a value as typed, a path inside the archive): data a person wrote, which no
+/// language changes. It is the only way a `String` becomes an argument, and what is in it is never the program's own
+/// words.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FromFile(String);
+
+impl FromFile {
+    /// The text `text` of the source file.
+    pub fn new(text: impl Into<String>) -> FromFile {
+        FromFile(text.into())
+    }
+}
+
+impl From<&str> for FromFile {
+    fn from(text: &str) -> FromFile {
+        FromFile(text.to_owned())
+    }
+}
+
+impl From<String> for FromFile {
+    fn from(text: String) -> FromFile {
+        FromFile(text)
+    }
+}
+
+impl From<&String> for FromFile {
+    fn from(text: &String) -> FromFile {
+        FromFile(text.clone())
+    }
+}
+
+/// A number or text taken from the file: the default type of an argument.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Datum {
+    /// A count, a line, a limit.
+    Number(u64),
+    /// Text taken from the file.
+    Text(FromFile),
+}
+
+impl From<FromFile> for Datum {
+    fn from(text: FromFile) -> Datum {
+        Datum::Text(text)
+    }
+}
+
+impl From<&str> for Datum {
+    fn from(text: &str) -> Datum {
+        Datum::Text(FromFile::from(text))
+    }
+}
+
+impl From<String> for Datum {
+    fn from(text: String) -> Datum {
+        Datum::Text(FromFile::from(text))
+    }
+}
+
+impl From<&String> for Datum {
+    fn from(text: &String) -> Datum {
+        Datum::Text(FromFile::from(text))
+    }
+}
+
+macro_rules! numbers {
+    ($($t:ty),+) => {$(
+        impl From<$t> for Datum {
+            fn from(n: $t) -> Datum {
+                Datum::Number(u64::try_from(n).unwrap_or(u64::MAX))
+            }
+        }
+    )+};
+}
+
+numbers!(u64, u32, u16, u8, usize, i32, i64);
+
+impl ArgType for Datum {
+    const CLASS: ArgClass = ArgClass::Data;
+    fn arg(self) -> Arg {
+        match self {
+            Datum::Number(n) => Arg::Number(n),
+            Datum::Text(FromFile(text)) => Arg::Text(text),
+        }
+    }
+}
+
+/// The text a library says of an error it met (a parser's, a decoder's, the operating system's): the one place English
+/// may still stand in an argument, shown as it is. There is no conversion from a string: it is named where it is made.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReaderSaid(String);
+
+impl ReaderSaid {
+    /// What a library said.
+    pub fn of(text: impl Into<String>) -> ReaderSaid {
+        ReaderSaid(text.into())
+    }
+}
+
+impl ArgType for ReaderSaid {
+    const CLASS: ArgClass = ArgClass::Reader;
+    fn arg(self) -> Arg {
+        Arg::Text(self.0)
+    }
+}
+
+/// Declares the members of a column map an importer names by an argument: a member is given by its name
+/// (`manufacturer`, `tech_data.rated_current`, `designation`), which the program words in the reader's language
+/// (`ew_derive::part_fields::member_text`), the one text the mapping form shows too.
+macro_rules! members {
+    ($($(#[$meta:meta])* pub struct $name:ident($arg:literal);)+) => {$(
+        $(#[$meta])*
+        #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+        pub struct $name(String);
+
+        impl $name {
+            /// The member `name` (as the importer's own member type shows it).
+            pub fn of(name: impl std::fmt::Display) -> $name {
+                $name(name.to_string())
+            }
+        }
+
+        impl ArgType for $name {
+            const CLASS: ArgClass = ArgClass::Member;
+            const NAME: &'static str = $arg;
+            fn arg(self) -> Arg {
+                Arg::Text(self.0)
+            }
+        }
+    )+};
+}
+
+members! {
+    /// A member of a part a parts table's column maps to.
+    pub struct PartMember("member");
+    /// A member of an EPLAN report a report's column maps to.
+    pub struct ReportMember("report_member");
+}
 
 /// What a finding says: the name of its message kind and its arguments by name, in the order the kind declares them.
 ///
@@ -34,26 +213,57 @@ pub struct Say {
     pub args: Vec<(&'static str, Arg)>,
 }
 
-/// The kind and its arguments in one line (`tables-unknown: what=part, value=P1`), for logs and tests; a person reads
-/// the program's words for it, never this.
+impl ArgType for Say {
+    const CLASS: ArgClass = ArgClass::Nested;
+    fn arg(self) -> Arg {
+        let (kind, args) = self.stored();
+        let args = args.iter().map(|(n, a)| (n.clone(), RunLeaf::of(a))).collect();
+        Arg::Say(Box::new(RunSay { kind, args }))
+    }
+}
+
+/// The kind and its arguments in one line (`tables-unknown: what=part, value=P1`), for a log and a test: **never shown
+/// to a person**; a person reads the program's words for it (`ew_checks::rules::imp::import_text`).
 impl std::fmt::Display for Say {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.kind)?;
         for (i, (name, arg)) in self.args.iter().enumerate() {
             f.write_str(if i == 0 { ": " } else { ", " })?;
-            match arg {
-                Arg::Number(n) => write!(f, "{name}={n}")?,
-                Arg::Text(t) => write!(f, "{name}={t}")?,
-            }
+            write!(f, "{name}=")?;
+            fmt_arg(f, arg)?;
         }
         Ok(())
     }
 }
 
+fn fmt_arg(f: &mut std::fmt::Formatter<'_>, arg: &Arg) -> std::fmt::Result {
+    match arg {
+        Arg::Number(n) => write!(f, "{n}"),
+        Arg::Text(t) => f.write_str(t),
+        Arg::Say(s) => {
+            write!(f, "({}", s.kind)?;
+            for (i, (name, arg)) in s.args.iter().enumerate() {
+                f.write_str(if i == 0 { ": " } else { ", " })?;
+                match arg {
+                    RunLeaf::Number(n) => write!(f, "{name}={n}")?,
+                    RunLeaf::Text(t) => write!(f, "{name}={t}")?,
+                }
+            }
+            f.write_str(")")
+        }
+    }
+}
+
 impl Say {
-    /// Every message kind with the names of its arguments, in declaration order.
-    pub fn kinds() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
+    /// Every message kind with its arguments and what each is, in declaration order.
+    pub fn kinds() -> impl Iterator<Item = (&'static str, &'static [(&'static str, ArgClass)])> {
         KINDS.iter().copied()
+    }
+
+    /// What the argument `name` of the kind `kind` is.
+    pub fn arg_class(kind: &str, name: &str) -> Option<ArgClass> {
+        let (_, spec) = KINDS.iter().find(|(k, _)| *k == kind)?;
+        spec.iter().find(|(n, _)| *n == name).map(|(_, c)| *c)
     }
 
     /// The argument `name`.
@@ -75,12 +285,12 @@ impl Say {
     /// The finding a run stored as `kind` and `args`, or `None` for a kind this build does not know (one a newer
     /// build wrote). An argument the run lacks is empty text.
     pub fn from_stored(kind: &str, args: &BTreeMap<String, Arg>) -> Option<Say> {
-        let (kind, names) = KINDS.iter().find(|(k, _)| *k == kind)?;
+        let (kind, spec) = KINDS.iter().find(|(k, _)| *k == kind)?;
         Some(Say {
             kind,
-            args: names
+            args: spec
                 .iter()
-                .map(|n| {
+                .map(|(n, _)| {
                     (
                         *n,
                         args.get(*n).cloned().unwrap_or_else(|| Arg::Text(String::new())),
@@ -160,9 +370,11 @@ macro_rules! words {
                 }
             }
 
-            impl From<$name> for Arg {
-                fn from(word: $name) -> Arg {
-                    Arg::Text(word.stored().to_owned())
+            impl ArgType for $name {
+                const CLASS: ArgClass = ArgClass::Word;
+                const NAME: &'static str = $arg;
+                fn arg(self) -> Arg {
+                    Arg::Text(Word::stored(self).to_owned())
                 }
             }
         )+
@@ -259,13 +471,36 @@ impl Word for Thing {
     }
 }
 
-impl From<Thing> for Arg {
-    fn from(thing: Thing) -> Arg {
-        Arg::Text(thing.stored().to_owned())
+impl ArgType for Thing {
+    const CLASS: ArgClass = ArgClass::Word;
+    const NAME: &'static str = "what";
+    fn arg(self) -> Arg {
+        Arg::Text(Word::stored(self).to_owned())
     }
 }
 
 words! {
+    /// What a per-folio value of a QElectroTech project belongs to.
+    pub enum PropertySet("property_set") {
+        /// The title block.
+        TitleBlock = "title-block",
+        /// A folio property.
+        FolioProperty = "folio-property",
+    }
+
+    /// Why an identifier is refused.
+    pub enum IdentWhy("ident_why") {
+        /// The text is not in Unicode Normalization Form C.
+        NotNfc = "not-nfc",
+        /// The identifier is empty.
+        Empty = "empty",
+        /// The identifier has leading or trailing white space.
+        SurroundingWhitespace = "surrounding-whitespace",
+        /// The identifier contains a control character.
+        ControlCharacter = "control-character",
+        /// Another reason.
+        Other = "other",
+    }
     /// How a batch breaks the importer contract.
     pub enum Breach("breach") {
         /// Two records share one identity.
@@ -503,10 +738,10 @@ words! {
     }
 }
 
-/// The type of an argument: [`Arg`] for a value of the source file or a number, else the word type that names it.
+/// The type of an argument: [`Datum`] (a number or text taken from the file) unless the declaration names another.
 macro_rules! argty {
     () => {
-        Arg
+        Datum
     };
     ($ty:ty) => {
         $ty
@@ -541,7 +776,7 @@ macro_rules! says {
                     match say {
                         $( $name::$variant $({ $($arg),+ })? => Say {
                             kind: $kind,
-                            args: vec![ $($((stringify!($arg), Arg::from($arg))),+)? ],
+                            args: vec![ $($((stringify!($arg), <argty!($($ty)?) as ArgType>::arg($arg))),+)? ],
                         } ),+
                     }
                 }
@@ -550,14 +785,14 @@ macro_rules! says {
             // A word of the program is the value of the argument its type names.
             $( $( $( $(
                 const _: () = assert!(
-                    same(stringify!($arg), <$ty as Word>::ARG),
+                    <$ty as ArgType>::NAME.is_empty() || same(stringify!($arg), <$ty as ArgType>::NAME),
                     "an argument that is a word of the program is named by its type"
                 );
             )? )+ )? )+
         )+
 
         /// Every kind with the names of its arguments.
-        const KINDS: &[(&str, &[&str])] = &[ $($( ($kind, &[ $($(stringify!($arg)),+)? ]), )+)+ ];
+        const KINDS: &[(&str, &[(&str, ArgClass)])] = &[ $($( ($kind, &[ $($((stringify!($arg), <argty!($($ty)?) as ArgType>::CLASS)),+)? ]), )+)+ ];
     };
 }
 
@@ -604,7 +839,7 @@ says! {
         /// A cell the row needs is empty.
         CellEmpty { column } = "tables-cell-empty",
         /// A cell is no identifier (`reason` is the identifier rule's own text).
-        CellNotIdent { column, value, reason } = "tables-cell-not-ident",
+        CellNotIdent { column, value, ident_why: IdentWhy } = "tables-cell-not-ident",
         /// A cell is no unsigned integer.
         CellNotUint { column, value } = "tables-cell-not-uint",
         /// A number is out of range.
@@ -612,11 +847,11 @@ says! {
         /// A cell is no integer.
         CellNotInt { column, value } = "tables-cell-not-int",
         /// A cell is no decimal (`reason` is the decimal rule's own text).
-        CellNotDec { column, value, reason } = "tables-cell-not-dec",
+        CellNotDec { column, value, reason: ReaderSaid } = "tables-cell-not-dec",
         /// A cell is neither `true` nor `false`.
         CellNotBool { column, value } = "tables-cell-not-bool",
         /// A cell is no date (`reason` is the date rule's own text).
-        CellNotDate { column, value, reason } = "tables-cell-not-date",
+        CellNotDate { column, value, reason: ReaderSaid } = "tables-cell-not-date",
         /// A list cell has an empty or padded item.
         CellListMalformed { column, value } = "tables-cell-list-malformed",
         /// A cell is none of the names its column takes (`names` joined by commas).
@@ -628,13 +863,13 @@ says! {
         /// An item of technical data is no `key=value`.
         CellTechMalformed { column, value } = "tables-cell-tech-malformed",
         /// The unit of a technical value does not read (`reason` is the unit rule's own text).
-        CellTechUnit { column, symbol, reason } = "tables-cell-tech-unit",
+        CellTechUnit { column, symbol, reason: ReaderSaid } = "tables-cell-tech-unit",
         /// The unit of a technical value is not a unit of the format.
         CellTechUnitUnknown { column, symbol } = "tables-cell-tech-unit-unknown",
         /// A key of a keyed cell is repeated.
         CellKeyRepeated { column } = "tables-cell-key-repeated",
         /// A colour cell does not read (`reason` is the colour rule's own text).
-        CellColourInvalid { column, value, reason } = "tables-cell-colour-invalid",
+        CellColourInvalid { column, value, reason: ReaderSaid } = "tables-cell-colour-invalid",
         /// A foreign colour code is kept (lenient import), with the IEC code it stands for.
         ColourForeign { column, alias, code } = "tables-colour-foreign",
         /// Several foreign colour codes are kept (`pairs` is `BR → BN, SW → BK`).
@@ -844,7 +1079,7 @@ says! {
         /// The company colour code is no `<code>:<base>:<shade>`.
         DbuCodeBad { value } = "tables-dbu-code-bad",
         /// A cell is no JSON (`reason` is the parser's own text).
-        CellNotJson { column, reason } = "tables-cell-not-json",
+        CellNotJson { column, reason: ReaderSaid } = "tables-cell-not-json",
         /// A size of a class differs from the one of an earlier row.
         SizeDiffers { class, size, first } = "tables-size-differs",
         /// `folio_from` is above `folio_to`.
@@ -944,7 +1179,7 @@ says! {
         /// A user property's name is empty.
         ItemUserPropertyEmpty = "qet-item-user-property-empty",
         /// A user property's name is no identifier (`reason` is the identifier rule's own text).
-        ItemUserPropertyBad { name, reason } = "qet-item-user-property-bad",
+        ItemUserPropertyBad { name, ident_why: IdentWhy } = "qet-item-user-property-bad",
         /// A text has too many lines.
         ItemTextLines = "qet-item-text-lines",
         /// A text line is out of range.
@@ -952,7 +1187,7 @@ says! {
         /// A `text_from` is not understood.
         ItemTextFromBad { value } = "qet-item-text-from-bad",
         /// The composite identifier does not read (`reason` is the identifier rule's own text).
-        ItemCompositeBad { reason } = "qet-item-composite-bad",
+        ItemCompositeBad { ident_why: IdentWhy } = "qet-item-composite-bad",
         // The project.
         /// A label is carried by several elements: kept as a frozen tag.
         LabelShared { label } = "qet-label-shared",
@@ -1004,7 +1239,7 @@ says! {
         /// An image is skipped: the file is larger than the limit.
         ImageTooLarge { size, limit } = "qet-image-too-large",
         /// An image is skipped: the file is refused (`reason` is the image reader's own text).
-        ImageRefused { reason } = "qet-image-refused",
+        ImageRefused { reason: ReaderSaid } = "qet-image-refused",
         /// An image is skipped: it has no size of its own.
         ImageNoSize = "qet-image-no-size",
         /// An image is skipped: bad position.
@@ -1017,13 +1252,13 @@ says! {
         /// A collection path is given twice.
         CollectionPathTwice = "qet-collection-path-twice",
         /// An element definition is refused (`reason` is the importer's own text).
-        DefinitionRefused { reason } = "qet-definition-refused",
+        DefinitionRefused { reason: Say } = "qet-definition-refused",
         /// The symbol map binds elements to a function definition.
         SymbolMapBound { file, line, count, key } = "qet-symbol-map-bound",
         /// No element of the set uses the definition a symbol map row names.
         SymbolMapUnused { file, line } = "qet-symbol-map-unused",
         /// A per-folio title-block value differs between folios.
-        PerFolioValueDiffers { member, name, distinct, list } = "qet-per-folio-value-differs",
+        PerFolioValueDiffers { property_set: PropertySet, name, distinct, list } = "qet-per-folio-value-differs",
         /// A folio label is used by an earlier diagram.
         FolioKeptAsFound { folio } = "qet-folio-kept-as-found",
         /// Folios use QET's default folio label `%id/%total`.
@@ -1135,7 +1370,7 @@ says! {
         /// A file of an element collection is no UTF-8 text.
         CollectionNotUtf8 { path } = "qet-collection-not-utf8",
         /// A file of an element collection is not converted (`reason` is the reader's own text).
-        CollectionNotConverted { path, reason } = "qet-collection-not-converted",
+        CollectionNotConverted { path, reason: Say } = "qet-collection-not-converted",
         /// A file of an element collection holds the same element as an earlier file: kept once.
         CollectionElementTwice { path } = "qet-collection-element-twice",
     }
@@ -1176,7 +1411,7 @@ says! {
         /// The terminal level of a report row is no number.
         LevelNotNumber { level, end } = "eplan-level-not-number",
         /// A column the map names is not in the report table.
-        ReportColumnMissing { header, member } = "eplan-report-column-missing",
+        ReportColumnMissing { header, report_member: ReportMember } = "eplan-report-column-missing",
         /// A column of the report table is not mapped.
         ReportColumnUnmapped { header } = "eplan-report-column-unmapped",
         /// A designation of a report row is no designation.
@@ -1204,7 +1439,7 @@ says! {
         /// A manufacturer the master list does not know was recorded as a new one.
         MakerNew { name, key } = "catalog-maker-new",
         /// A column the map names (as a member of the part) is not in the table.
-        MapColumnMissing { header, member } = "catalog-map-column-missing",
+        MapColumnMissing { header, member: PartMember } = "catalog-map-column-missing",
         /// A column of the table the map does not name.
         ColumnUnmapped { header } = "catalog-column-unmapped",
         /// Rows have values beyond the last header.
@@ -1246,11 +1481,11 @@ says! {
         /// A technical value has a unit the format does not know.
         RejectTechUnit { column, value, symbol } = "catalog-reject-tech-unit",
         /// A technical value cell does not read (`reason` is the reader's own text).
-        RejectTechValue { column, value, reason } = "catalog-reject-tech-value",
+        RejectTechValue { column, value, reason: ReaderSaid } = "catalog-reject-tech-value",
         /// A manufacturer cannot be recorded (`reason` is the reader's own text).
-        RejectMakerUnrecordable { maker, reason } = "catalog-reject-maker-unrecordable",
+        RejectMakerUnrecordable { maker, reason: ReaderSaid } = "catalog-reject-maker-unrecordable",
         /// A value of the row does not parse (`reason` is the reader's own text).
-        RejectValueUnparsed { reason } = "catalog-reject-value-unparsed",
+        RejectValueUnparsed { reason: ReaderSaid } = "catalog-reject-value-unparsed",
     }
 
     /// The findings of the DXF and DWG imports (EW-IMP-251 to 257) and of the symbol wizard.
@@ -1295,10 +1530,14 @@ says! {
         LimitOf { limit_what: LimitWhat, file, limit } = "refused-limit-of",
         /// A cell of a table is larger than a cell may be (the `line` of the table).
         LimitCell { line, limit } = "refused-limit-cell",
-        /// A reader's own text.
-        ReaderText { reason } = "refused-reader-text",
+        /// The bytes are no PDF that can be read (damaged or encrypted).
+        PdfUnreadable = "refused-pdf-unreadable",
+        /// The PDF has more pages than are read.
+        PdfTooManyPages { pages, max } = "refused-pdf-too-many-pages",
+        /// The page asked for is not in the PDF.
+        PdfNoPage { page, pages } = "refused-pdf-no-page",
         /// An XML reader's own text.
-        XmlReader { reason } = "refused-xml-reader",
+        XmlReader { reason: ReaderSaid } = "refused-xml-reader",
         /// The file declares a DOCTYPE, which is refused.
         Doctype = "refused-doctype",
         /// The file is no UTF-8 text, from `byte` on.
@@ -1306,7 +1545,7 @@ says! {
         /// The file is no UTF-8 text.
         NotUtf8 = "refused-not-utf8",
         /// The XML reader's thread cannot be started.
-        ParserThread { reason } = "refused-parser-thread",
+        ParserThread { reason: ReaderSaid } = "refused-parser-thread",
         /// An XML entity is not known.
         UnknownEntity { entity } = "refused-unknown-entity",
         /// The name of a file is empty.
@@ -1318,11 +1557,11 @@ says! {
         /// The root of a QElectroTech file is not a project.
         QetRootNotProject { root } = "refused-qet-root-not-project",
         /// The function definition made for an element has connection points twice.
-        QetFnDefDuplicateCps { reason } = "refused-qet-fndef-duplicate-cps",
+        QetFnDefDuplicateCps = "refused-qet-fndef-duplicate-cps",
         /// The symbol made for an element has connection points twice.
-        QetSymbolDuplicateCps { reason } = "refused-qet-symbol-duplicate-cps",
+        QetSymbolDuplicateCps = "refused-qet-symbol-duplicate-cps",
         /// A line of the symbol map does not read (`reason` is the map reader's own text).
-        QetMapLine { line, reason } = "refused-qet-map-line",
+        QetMapLine { line, reason: ReaderSaid } = "refused-qet-map-line",
         /// An archive uses encryption or a compression method that is not read.
         EplanArchiveMethod = "refused-eplan-archive-method",
         /// An archive names a member by a path it must not use, or twice.
@@ -1342,7 +1581,9 @@ says! {
         /// The file holds no part.
         EplanFileNoPart = "refused-eplan-file-no-part",
         /// A column of the map is not in the table.
-        MapColumnMissing { header, member } = "refused-map-column-missing",
+        MapColumnMissing { header, member: PartMember } = "refused-map-column-missing",
+        /// A column of an EPLAN report's map is not in the table.
+        ReportColumnMissing { header, report_member: ReportMember } = "refused-report-column-missing",
         /// A function definition the map names is missing.
         EplanFnDefMissing { key } = "refused-eplan-fndef-missing",
         /// The key of a map is no name.
@@ -1376,7 +1617,7 @@ says! {
         /// No DWG converter is configured.
         DwgNoConverter = "refused-dwg-no-converter",
         /// The DWG converter failed (`why` is the converter's or the system's own text).
-        DwgFailed { why } = "refused-dwg-failed",
+        DwgFailed { why: ReaderSaid } = "refused-dwg-failed",
         /// The DWG converter ran longer than it may.
         DwgTimedOut { seconds } = "refused-dwg-timed-out",
         /// The DWG converter wrote no DXF.
@@ -1408,7 +1649,21 @@ says! {
         /// A column of a table appears twice.
         ColumnTwice { header } = "refused-column-twice",
         /// A member of the map is read only where the part's fields are known.
-        MapMemberNeedsFields { member } = "refused-map-member-needs-fields",
+        MapMemberNeedsFields { member: PartMember } = "refused-map-member-needs-fields",
+        /// A column map file cannot be read.
+        MapSyntax { reason: ReaderSaid } = "refused-map-syntax",
+        /// A column map names a member that is no part member.
+        MapUnknownMember { member } = "refused-map-unknown-member",
+        /// A technical-data or free-property key of a column map is not an identifier.
+        MapBadKey { member } = "refused-map-bad-key",
+        /// A description language of a column map is not a canonical language tag.
+        MapBadLanguage { language } = "refused-map-bad-language",
+        /// A column map has no column for a member a part needs.
+        MapMissing { member: PartMember } = "refused-map-missing",
+        /// A member of a column map has an empty column header.
+        MapEmptyHeader { member: PartMember } = "refused-map-empty-header",
+        /// A column map names the description both neutral and per language.
+        MapMixedDescription = "refused-map-mixed-description",
         /// The workbook has no sheet of this name.
         WorkbookNoSheetNamed { name } = "refused-workbook-no-sheet-named",
         /// A ZIP archive has no central directory.
@@ -1474,6 +1729,20 @@ impl From<crate::InputNameError> for Say {
         match e {
             crate::InputNameError::Empty => RefuseSay::InputNameEmpty.into(),
             crate::InputNameError::NotAFileName => RefuseSay::InputNameNotAFileName.into(),
+        }
+    }
+}
+
+/// Why a text is no identifier, as a word of the program.
+impl From<&ew_mltext::TextError> for IdentWhy {
+    fn from(e: &ew_mltext::TextError) -> IdentWhy {
+        use ew_mltext::TextError as T;
+        match e {
+            T::NotNfc => IdentWhy::NotNfc,
+            T::EmptyIdent => IdentWhy::Empty,
+            T::SurroundingWhitespace => IdentWhy::SurroundingWhitespace,
+            T::ControlCharacter => IdentWhy::ControlCharacter,
+            _ => IdentWhy::Other,
         }
     }
 }

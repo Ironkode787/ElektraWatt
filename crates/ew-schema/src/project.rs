@@ -1108,32 +1108,69 @@ pub struct RunEntry {
     pub extra: Extra,
 }
 
-/// An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), or a text of the source file (a name, a
-/// value, a path inside the source) which no language changes.
+/// An argument of a [`RunEntry`]'s message kind: a number (a count, a limit), a text (a name, a value, a path inside the
+/// source file, the stored name of a word of the program, or a library's own text: the kind says which) or a message
+/// kind of its own with its arguments (a nested finding, worded where the outer one is).
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum RunArg {
     /// A number.
     Number(u64),
-    /// A text as the source has it.
+    /// A text.
+    Text(String),
+    /// A nested message kind with its arguments.
+    Say(Box<RunSay>),
+}
+
+/// A message kind with its arguments as an import run stores it: the kind and the arguments by name. A finding is nested
+/// once, so its arguments are numbers and texts ([`RunLeaf`]), never a further kind: the stored form has no recursion.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct RunSay {
+    /// The name of the message kind.
+    pub kind: String,
+    /// The arguments of the kind by name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub args: BTreeMap<String, RunLeaf>,
+}
+
+impl RunSay {
+    /// The arguments as those of an entry's message kind.
+    pub fn arguments(&self) -> BTreeMap<String, RunArg> {
+        self.args
+            .iter()
+            .map(|(n, a)| (n.clone(), RunArg::from(a.clone())))
+            .collect()
+    }
+}
+
+/// An argument of a nested message kind: a number or a text.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum RunLeaf {
+    /// A number.
+    Number(u64),
+    /// A text.
     Text(String),
 }
 
-impl From<&str> for RunArg {
-    fn from(s: &str) -> RunArg {
-        RunArg::Text(s.to_owned())
+impl RunLeaf {
+    /// The argument `arg` of a nested kind; a kind nested in a nested kind is named by its kind alone (no finding is
+    /// nested twice).
+    pub fn of(arg: &RunArg) -> RunLeaf {
+        match arg {
+            RunArg::Number(n) => RunLeaf::Number(*n),
+            RunArg::Text(t) => RunLeaf::Text(t.clone()),
+            RunArg::Say(s) => RunLeaf::Text(s.kind.clone()),
+        }
     }
 }
 
-impl From<String> for RunArg {
-    fn from(s: String) -> RunArg {
-        RunArg::Text(s)
-    }
-}
-
-impl From<&String> for RunArg {
-    fn from(s: &String) -> RunArg {
-        RunArg::Text(s.clone())
+impl From<RunLeaf> for RunArg {
+    fn from(leaf: RunLeaf) -> RunArg {
+        match leaf {
+            RunLeaf::Number(n) => RunArg::Number(n),
+            RunLeaf::Text(t) => RunArg::Text(t),
+        }
     }
 }
 

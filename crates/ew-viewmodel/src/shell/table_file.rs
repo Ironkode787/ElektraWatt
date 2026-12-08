@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use ew_api::import::Said;
 use ew_api::output::{
     CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableImportError,
     TableRow, with_base_digest,

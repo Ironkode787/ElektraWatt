@@ -376,6 +376,33 @@ fn a_description_s_language_is_named_in_the_window_s_language() {
     assert!(dutch.ends_with(", Engels"), "{dutch}");
 }
 
+/// A member is named by one text, which the mapping form and an import's sentence both read (the sentence's words are
+/// pinned in `ew-api`'s `import_words`): the form shows what the part-fields declaration says, in the window's language.
+#[test]
+fn the_mapping_names_a_member_by_the_one_text_an_import_sentence_reads() {
+    use ew_viewmodel::shell::parts::PartsMap;
+    for member in [
+        "gtin",
+        "description.nl",
+        "tech_data.nennstrom",
+        "cable.cores",
+        "like",
+    ] {
+        assert_eq!(
+            PartsMap::member_text(member, ""),
+            ew_api::checks::messages::text(&ew_api::part_fields::member_text(member, ""), "en-GB"),
+            "{member}"
+        );
+    }
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = PartsMap::member_text("gtin", "");
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert_eq!(
+        dutch,
+        ew_api::checks::messages::text(&ew_api::part_fields::member_text("gtin", ""), "nl-NL")
+    );
+}
+
 /// The column map is saved with the set it read: a Save whose write fails leaves no map for the source (review finding
 /// 14 of lane 3), and the set stays to be saved again.
 #[test]

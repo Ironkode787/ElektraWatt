@@ -629,3 +629,25 @@ part-field-wire-outer-diameter = Outer diameter
 part-field-wire-outer-diameter-in = outer diameter
 part-field-cp-pattern-face = Wired at
 part-field-cp-pattern-face-in = where each pin is wired
+
+## A member of a column map named as the mapping and an import's sentences name it ([`part_fields::member_text`])
+
+part-member-in-group = { $p0 } ▸ { $p1 }
+part-member-like = Like (the number of a part it starts as)
+part-member-tech-data = Technical data: { $p0 }
+part-member-free-prop = Free property: { $p0 }
+part-member-description-lang = { $p0 }, { $p1 }
+# A language named in the reader's language (a description's column of a parts table).
+part-member-language-en = English
+part-member-language-nl = Dutch
+part-member-cable-cores = Number of cores
+part-member-cable-csa = Cross-section (mm²)
+part-member-report-strip = Terminal strip
+part-member-report-designation = Designation
+part-member-report-level = Level
+part-member-report-part = Part number
+part-member-report-description = Description
+part-member-report-from = From
+part-member-report-to = To
+part-member-report-from-level = From level
+part-member-report-to-level = To level

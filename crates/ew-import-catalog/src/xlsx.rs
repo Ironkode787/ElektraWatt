@@ -45,7 +45,7 @@ const SHARED_STRINGS: &str = "/sharedStrings";
 /// A reader's own text as a refusal.
 fn unreadable(why: impl std::fmt::Display) -> ImportError {
     bad(RefuseSay::XmlReader {
-        reason: why.to_string().into(),
+        reason: ew_interop_api::ReaderSaid::of(why.to_string()),
     })
 }
 

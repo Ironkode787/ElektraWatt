@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use crate::common;
 
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
+use ew_api::import::Said;
 use ew_api::plc_exchange::{ApcVersion, PlcFormat, PlcImport, PlcOptions};
 use ew_api::{AnyCommand, Origin, Session};
 use ew_caex::{ExchangeImage, IoType, read_aml};
@@ -326,8 +327,8 @@ fn a_symbol_that_is_no_identifier_blocks_the_export() {
     );
     for format in [PlcFormat::Aml(ApcVersion::V1_4_0), PlcFormat::Plcopen] {
         let e = s.plc_export(format, &PlcOptions::default()).expect_err("blocked");
-        assert!(e.to_string().contains("EW-PLC-005"), "{e}");
-        assert!(e.to_string().contains("CL-V-01"), "{e}");
+        assert!(e.said_by_default().contains("EW-PLC-005"), "{e}");
+        assert!(e.said_by_default().contains("CL-V-01"), "{e}");
     }
     s.plc_export(PlcFormat::TiaXlsx, &PlcOptions::default())
         .expect("the tag table takes any symbol");
@@ -869,17 +870,21 @@ fn a_file_that_is_no_exchange_file_is_refused() {
         (b"PK\x03\x04 not a workbook", "the file cannot be read"),
     ] {
         let e = s.plc_import(bytes, &PlcOptions::default()).expect_err(want);
-        assert!(e.to_string().contains(want), "{e}");
+        assert!(e.said_by_default().contains(want), "{e}");
     }
     let e = s
         .instrument_list(None, b"name,kind\nA,B\n")
         .expect_err("no instrument list");
-    assert!(e.to_string().contains("it is not an instrument list"), "{e}");
+    assert!(
+        e.said_by_default().contains("it is not an instrument list"),
+        "{e}"
+    );
     let e = s
         .instrument_list(None, b"tag,signal type\nCV-V-40,relay\n")
         .expect_err("no signal type");
     assert!(
-        e.to_string().contains("the signal type of CV-V-40 is `relay`"),
+        e.said_by_default()
+            .contains("the signal type of CV-V-40 is `relay`"),
         "{e}"
     );
 }

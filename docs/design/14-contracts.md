@@ -302,19 +302,32 @@ entries (`ReportEntry`, each with its `SourceLocation`, never a filesystem path,
 `QuickFixProposal`) and its `ImportStats`, each member with what it holds. **An entry says what happened as a message
 kind with named arguments, never as a sentence** (`ew_interop_api::Say`, `crates/ew-interop-api/src/say.rs`): an
 importer names the kind by a variant of its own enum (`QetSay`, `EplanSay`, `DxfSay`, `TablesSay`, `CatalogSay`) whose
-fields are the arguments. An argument is a number, a value of the source file as it is (a name, a path inside the source,
-a value as typed) or a word of the program (a unit, a limit, the kind of a record, a reason): a value of an enum of
-`say.rs` that implements `Word` (a record by `ew_schema::Kind`, whose name is the program's own `record-<kind>-name`),
-never a string, so that a word without its text cannot be said. The program words the kind in the reader's language
-from the texts `import-<kind>` of `ew-checks`, a word of the program by its text `import-word-<argument>-<word>`, a
-value of the source as it is. The importer crates are permissive and hold no text. The same holds for the refusal of a
-whole file (`ImportError`: a limit, malformed, unsupported, a strict import's first finding): it carries a `Say`
-(`RefuseSay`), and the host's own reasons (`DwgError`, a row the parts set refuses) are kinds as well. The one function
-that words them for every reader is `ew_checks::rules::imp::import_text` (a finding) and `refusal_text` (a refusal):
-the Messages pane, the migration report, the symbol draft's details, the dialogs' banners and the command line all
-call it, the window with its language, the command line with the English. A reader's own text (a parser's, a library's)
-is an argument as it stands. Its JSON carries `kind`, `args` and the English `message` worded from them. Every kind and
-word is declared once, in `say.rs`; tests walk them and prove each has both texts and fills every argument. The
+fields are the arguments. **An argument is one of five things, by its type, and a bare string is none of them** (the
+trait `ArgType`: a `String` does not compile as an argument, so the sentence of a program cannot be handed over as one):
+a number or text taken from the source file, as it is (`Datum`, whose text is a `FromFile`: a name, a path inside the
+source, a value as typed); a word of the program (a value of an enum of `say.rs` that implements `Word`: a unit, a limit, a
+reason; a record by `ew_schema::Kind`, whose name is the program's own `record-<kind>-name`); a nested refusal (a `Say`:
+an element definition a project holds, refused for a reason of its own); a member of a column map (`PartMember`,
+`ReportMember`: the one text of that member, `ew_derive::part_fields::member_text`, which the mapping form shows too);
+or the text a library said of an error it met (`ReaderSaid`, below). The program words the kind in the reader's language
+from the texts `import-<kind>` of `ew-checks`, a word of the program by its text `import-word-<argument>-<word>`, a value
+of the source as it is, a text only for an argument the kind declares a word. The importer crates are permissive and hold
+no text. The same holds for the refusal of a whole file (`ImportError`: a limit, malformed, unsupported, a strict import's
+first finding): it carries a `Say` (`RefuseSay`), and the host's own reasons (`DwgError`, a PDF, a row the parts set
+refuses, a column map that is not usable) are kinds as well. `ImportError`, `Refusal` and `Say` have no sentence: their
+`Display` is the plain kind-and-arguments line of a log, **never shown to a person**. The one function that words them for
+every reader is `ew_checks::rules::imp::import_text` (a finding) and `refusal_text` (a refusal); `ew-api` wraps it as
+`Said` (`said(language)`, `said_by_default()`) for the errors of the front doors, and the Messages pane, the migration
+report, the symbol draft's details, the dialogs' banners and the command line all go through it, the window with its
+language, the command line with the English (`said_by_default`). The stop of an importer and a
+breach of the contract are kinds too, so the window holds no wording of its own for them. What a library said stays as it
+is, the one place English may stand in an argument: `ReaderSaid` has no conversion from a string and is named where it is
+made. It remains in 14 kinds, each with its frame in words: five of the tables importer (a decimal, a date, a technical
+unit, a colour and a JSON value that does not read), the QET image, three of the parts import (a technical value, a maker
+that cannot be recorded, a value that does not parse), the XML reader and its thread, the symbol map's own parser, the
+DWG converter's, and a column map's syntax. Its JSON carries `kind`, `args` and the English `message` worded from them.
+Every kind and word is declared once, in `say.rs`; tests walk them and prove each has both texts and fills every
+argument. The
 proposals beyond a quick fix are specified; not built:
 
 ```rust
@@ -341,7 +354,7 @@ format 0.1 (ADR-0011 amendment 4) with the members `id` (UUIDv7), `lineage` (a l
 dangles, no cascade), `importer`, `importer_version`, `source` `{name, sha256, size, format, format_version?}`,
 `as_of?`, `mode` (`strict` or `lenient`), `entries` (each `{code, severity, defect?, kind?, args?, message?, location?,
 targets, fix?}`, a fix being `{kind?, args?, label?, command, params}`; `kind` names the message kind and `args` holds
-its arguments by name, each a number or a text, §2.4; `message` (and a fix's `label`) is the English sentence of a run
+its arguments by name, each a number, a text or a nested kind whose own arguments are numbers and texts, §2.4; `message` (and a fix's `label`) is the English sentence of a run
 an older build stored, which the program shows as stored and never words again; a new import writes `kind` and `args`
 and leaves the sentence out, and a re-import's entry (EW-IMP-010, -011) writes none of the three: its rule words it
 from the record and the file),

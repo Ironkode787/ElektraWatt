@@ -152,7 +152,7 @@ fn size_header(r: &mut Rd<'_>, h: &mut Header) {
                 }
                 Err(e) => r.fail(TablesSay::CellNotJson {
                     column: col.into(),
-                    reason: e.to_string().into(),
+                    reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                 }),
             }
         }

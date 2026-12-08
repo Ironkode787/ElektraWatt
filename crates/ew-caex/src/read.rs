@@ -504,7 +504,7 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
     loop {
         let event = reader.read_event().map_err(|e| {
             malformed(ew_interop_api::RefuseSay::XmlReader {
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })?;
         match event {
@@ -534,7 +534,7 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
             Event::Text(t) => {
                 let t = t.xml10_content().map_err(|e| {
                     malformed(ew_interop_api::RefuseSay::XmlReader {
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     })
                 })?;
                 push_text(&mut stack, &t, limits)?;
@@ -542,7 +542,7 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
             Event::CData(t) => {
                 let t = t.decode().map_err(|e| {
                     malformed(ew_interop_api::RefuseSay::XmlReader {
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     })
                 })?;
                 push_text(&mut stack, &t, limits)?;
@@ -550,7 +550,7 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
             Event::GeneralRef(r) => {
                 let c = match r.resolve_char_ref().map_err(|e| {
                     malformed(ew_interop_api::RefuseSay::XmlReader {
-                        reason: e.to_string().into(),
+                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                     })
                 })? {
                     Some(c) => c,
@@ -607,7 +607,7 @@ fn element(
     for a in e.attributes() {
         let a = a.map_err(|e| {
             malformed(ew_interop_api::RefuseSay::XmlReader {
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })?;
         *attributes += 1;
@@ -631,7 +631,7 @@ fn element(
         }
         let value = a.normalized_value(XmlVersion::Implicit1_0).map_err(|e| {
             malformed(ew_interop_api::RefuseSay::XmlReader {
-                reason: e.to_string().into(),
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })?;
         // a namespace declaration and a prefixed attribute (`xsi:…`) say nothing about the content

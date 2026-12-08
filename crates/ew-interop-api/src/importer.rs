@@ -3,8 +3,6 @@
 
 //! The import context, its limits and its result.
 
-use std::fmt;
-
 use ew_ids::{Id, Uuid};
 use ew_schema::{Date, ImportLineage, LibDocument, Project, Record};
 
@@ -299,16 +297,3 @@ impl ImportError {
         }
     }
 }
-
-/// The refusal as a line for logs and tests (the kind and its arguments); a person reads the program's words for it.
-impl fmt::Display for ImportError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ImportError::Said { file, say, .. } => write!(f, "{file}: {say}"),
-            ImportError::Malformed { say, line: Some(n) } => write!(f, "line {n}: {say}"),
-            other => write!(f, "{}", other.say()),
-        }
-    }
-}
-
-impl std::error::Error for ImportError {}

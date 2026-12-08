@@ -204,15 +204,6 @@ eplan-map-list = Rapport
 eplan-target-devices = Apparatenlijst
 eplan-target-terminals = Klemmenplan
 eplan-target-connections = Verbindingenlijst
-eplan-member-strip = Klemmenstrook
-eplan-member-designation = Aanduiding
-eplan-member-level = Niveau
-eplan-member-part = Artikelnummer
-eplan-member-description = Omschrijving
-eplan-member-from = Van
-eplan-member-to = Naar
-eplan-member-from-level = Niveau van
-eplan-member-to-level = Niveau naar
 plc-count-addresses = { $p0 ->
         [one] 1 kanaaladres
        *[other] { $p0 } kanaaladressen

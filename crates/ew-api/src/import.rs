@@ -41,16 +41,24 @@ pub fn refusal_said(e: &ImportError, lang: &str) -> String {
     ew_checks::messages::text(&ew_checks::rules::imp::refusal_text(e), lang)
 }
 
-/// A refusal of a whole file in the command line's words (the default language).
-pub fn refusal_said_by_default(e: &ImportError) -> String {
-    refusal_said(e, ew_checks::messages::DEFAULT_LANGUAGE)
+/// An error of a front door that a person reads: it words itself in `lang` (`en-GB` or `nl-NL`), a refusal by its message
+/// kind and arguments. The `Display` of such an error is for a log and for `std::error::Error`: the refusal it holds shows
+/// there as its plain kind line, never as a sentence: a window words it in its language, the command line in the default
+/// one ([`Said::said_by_default`]).
+pub trait Said {
+    /// The error in the words of `lang`.
+    fn said(&self, lang: &str) -> String;
+
+    /// The error in the command line's words (the default language).
+    fn said_by_default(&self) -> String {
+        self.said(ew_checks::messages::DEFAULT_LANGUAGE)
+    }
 }
 
 // -------------------------------------------------------------------------------------------------------------------
 // The front door
 
 pub use ew_interop_api::{Limits, LineageInfo};
-
 /// Why a batch breaks the importer contract (T2's reasons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ContractBreach {
@@ -102,38 +110,38 @@ impl From<ImportError> for Refusal {
     }
 }
 
+/// The words of the refusal in `lang`: an importer's refusal by its kind and arguments, the stop of an importer and a
+/// breach of the contract by theirs.
+impl Said for Refusal {
+    fn said(&self, lang: &str) -> String {
+        ew_checks::messages::text(&self.text(), lang)
+    }
+}
+
 impl Refusal {
-    /// The words of the refusal in `lang` (`en-GB` or `nl-NL`): an importer's refusal by its kind and arguments, the
-    /// stop of an importer and a breach of the contract by theirs.
-    pub fn said(&self, lang: &str) -> String {
+    /// The words of the refusal, a keyed text the window renders in its language.
+    pub fn text(&self) -> crate::Text {
         match self {
-            Refusal::Import(e) => refusal_said(e, lang),
-            Refusal::Panicked { file } => said(
+            Refusal::Import(e) => ew_checks::rules::imp::refusal_text(e),
+            Refusal::Panicked { file } => ew_checks::rules::imp::import_text(
                 &ew_interop_api::RefuseSay::ImporterPanicked {
                     file: file.as_str().into(),
                 }
                 .into(),
-                lang,
             ),
-            Refusal::Contract { file, breach } => said(
+            Refusal::Contract { file, breach } => ew_checks::rules::imp::import_text(
                 &ew_interop_api::RefuseSay::ImportContract {
                     file: file.as_str().into(),
                     breach: breach.word(),
                 }
                 .into(),
-                lang,
             ),
         }
     }
 }
 
-impl std::fmt::Display for Refusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.said(ew_checks::messages::DEFAULT_LANGUAGE))
-    }
-}
-
-impl std::error::Error for Refusal {}
+// `Refusal` has no `Display` and is no `std::error::Error`: what it says is a message kind with arguments, which only
+// the program's words ([`Refusal::text`], [`Said::said`]) make a sentence of; a debug line is `{:?}`, never shown.
 
 /// What an importer returns through the front door: a batch is checked against the contract, other results
 /// (library documents of the parts imports) are not batches of project records.
@@ -776,10 +784,20 @@ pub enum ReimportError {
     Apply(ApplyError),
 }
 
+/// A refusal of the front door in the words of `lang`; the rest as its `Display` reads.
+impl Said for ReimportError {
+    fn said(&self, lang: &str) -> String {
+        match self {
+            ReimportError::Refused(r) => r.said(lang),
+            other => other.to_string(),
+        }
+    }
+}
+
 impl std::fmt::Display for ReimportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ReimportError::Refused(r) => write!(f, "{r}"),
+            ReimportError::Refused(r) => write!(f, "{r:?}"),
             ReimportError::NotAnImport { file } => write!(
                 f,
                 "{file} is not an earlier import of this project; import it into a new project instead."
@@ -1281,12 +1299,22 @@ impl From<Refusal> for PartsReadError {
     }
 }
 
+impl Said for PartsReadError {
+    fn said(&self, lang: &str) -> String {
+        match self {
+            PartsReadError::Import(e) => refusal_said(e, lang),
+            PartsReadError::Refused(r) => r.said(lang),
+            other @ PartsReadError::Io(..) => other.to_string(),
+        }
+    }
+}
+
 impl std::fmt::Display for PartsReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PartsReadError::Io(name, e) => write!(f, "{name}: {e}"),
-            PartsReadError::Import(e) => f.write_str(&refusal_said_by_default(e)),
-            PartsReadError::Refused(r) => write!(f, "{r}"),
+            PartsReadError::Import(e) => write!(f, "{}", e.say()),
+            PartsReadError::Refused(r) => write!(f, "{r:?}"),
         }
     }
 }
@@ -1512,8 +1540,18 @@ impl std::fmt::Display for TablesError {
             ),
             TablesError::Unreadable { file, error } => write!(f, "{file}: {error}; nothing was imported"),
             TablesError::Library(e) => write!(f, "starter content: {e}"),
-            TablesError::Import(e) => f.write_str(&refusal_said_by_default(e)),
-            TablesError::Refused(r) => write!(f, "{r}"),
+            TablesError::Import(e) => write!(f, "{}", e.say()),
+            TablesError::Refused(r) => write!(f, "{r:?}"),
+        }
+    }
+}
+
+impl Said for TablesError {
+    fn said(&self, lang: &str) -> String {
+        match self {
+            TablesError::Import(e) => refusal_said(e, lang),
+            TablesError::Refused(r) => r.said(lang),
+            other => other.to_string(),
         }
     }
 }

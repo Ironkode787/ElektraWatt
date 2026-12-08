@@ -12,7 +12,9 @@ use ew_import_catalog::{
 };
 use ew_interop_api::ew_ids::Uuid;
 use ew_interop_api::ew_schema::{Date, LibCopy, LibDocument, Manufacturer, Part, PartKind};
-use ew_interop_api::{Arg, CatalogSay, Code, ImportError, ImportInput, Limits, Say, Severity, pn_norm};
+use ew_interop_api::{
+    Arg, CatalogSay, Code, ImportError, ImportInput, Limits, PartMember, Say, Severity, pn_norm,
+};
 use serde_json::json;
 
 /// A library of the master list, and the target library.
@@ -670,13 +672,13 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     let err = import_bytes("liste.xlsx", under, &target()).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit-of: limit_what=unpacked-size, file=xl/worksheets/sheet1.xml,")),
-        "{err}"
+        "{err:?}"
     );
     let over = xlsx_with(&[("Teile", list_rows())], true, false, &|name, size| {
         if name == sheet { size + 10 } else { size }
     });
     let err = import_bytes("liste.xlsx", over, &target()).unwrap_err();
-    assert_eq!(err.say().kind, "refused-zip-entry-size", "{err}");
+    assert_eq!(err.say().kind, "refused-zip-entry-size", "{err:?}");
     // A highly compressible sheet of 4 MiB declared truthfully, under an input limit of 1 MiB: refused from the
     // directory; declared as 1 KiB: the inflation stops at the cap.
     let big = "x".repeat(4 << 20);
@@ -694,7 +696,7 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     let err = import_bytes("liste.xlsx", truthful, &tight).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=unpacked-workbook-size,")),
-        "{err}"
+        "{err:?}"
     );
     let bomb = xlsx_with(&[("Teile", rows)], true, false, &|name, size| {
         if name == sheet { 1024 } else { size }
@@ -702,7 +704,7 @@ fn an_entry_that_inflates_beyond_its_declared_size_is_refused() {
     let err = import_bytes("liste.xlsx", bomb, &tight).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string() == "refused-limit-of: limit_what=unpacked-size, file=xl/worksheets/sheet1.xml, limit=1024"),
-        "{err}"
+        "{err:?}"
     );
 }
 
@@ -755,7 +757,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     )
     .unwrap_err();
     assert_eq!(
-        err.to_string(),
+        err.say().to_string(),
         "refused-limit: limit_what=archive-entry-expansion-ratio, limit=200"
     );
     let loose = CatalogTarget {
@@ -768,7 +770,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     let err = import_bytes("bomb.xlsx", bomb.clone(), &loose).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=cell-text-size,") && matches!(say.arg("limit"), Some(ew_interop_api::Arg::Number(n)) if *n < 16 << 20)),
-        "{err}"
+        "{err:?}"
     );
     let preset = CatalogTarget {
         limits: Limits {
@@ -780,7 +782,7 @@ fn a_shared_string_named_by_many_cells_is_refused_within_the_memory_budget() {
     let err = import_bytes("bomb.xlsx", bomb, &preset).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if matches!(say.arg("limit"), Some(ew_interop_api::Arg::Number(n)) if *n == 32 * 1024)),
-        "{err}"
+        "{err:?}"
     );
 
     // Shared strings repeated as a real list repeats its manufacturers and descriptions read as before.
@@ -804,10 +806,10 @@ fn a_named_sheet_is_read_and_a_missing_one_refuses_the_file() {
     assert_eq!(i.counts().new, 5);
     // The first sheet has no mapped columns.
     let first = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
-    assert_eq!(first.say().kind, "refused-map-column-missing", "{first}");
+    assert_eq!(first.say().kind, "refused-map-column-missing", "{first:?}");
     m.sheet = Some("Parts".into());
     let err = parse_parts(&input, &m, &master(), &target()).unwrap_err();
-    assert_eq!(err.say().kind, "refused-workbook-no-sheet-named", "{err}");
+    assert_eq!(err.say().kind, "refused-workbook-no-sheet-named", "{err:?}");
 }
 
 /// At this level: a second import of the changed list against the held parts keeps the item IDs, reports the
@@ -883,7 +885,7 @@ fn oversized_inputs_are_refused_before_parsing() {
     let err = import_bytes("liste.xlsx", lying, &tight).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string().starts_with("refused-limit: limit_what=unpacked-workbook-size,")),
-        "{err}"
+        "{err:?}"
     );
 }
 
@@ -894,9 +896,10 @@ fn a_map_that_does_not_fit_the_table() {
     let input = ImportInput::new("x.csv", text.as_bytes().to_vec()).unwrap();
     let err = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
     assert!(
-        err.to_string()
+        err.say()
+            .to_string()
             .contains("refused-map-column-missing: header=Hersteller, member=manufacturer"),
-        "{err}"
+        "{err:?}"
     );
     let m = ColumnMap::new(
         None,
@@ -913,7 +916,7 @@ fn a_map_that_does_not_fit_the_table() {
         && e.say
             == Say::from(CatalogSay::MapColumnMissing {
                 header: "EAN".into(),
-                member: "gtin".into(),
+                member: PartMember::of("gtin"),
             })));
 }
 
@@ -943,7 +946,7 @@ fn a_cell_above_32_kib_refuses_the_table() {
     let err = import_bytes("liste.csv", row(at + 1).into_bytes(), &target()).unwrap_err();
     assert!(
         matches!(&err, ImportError::LimitExceeded { say } if say.to_string() == "refused-limit-cell: line=2, limit=32768"),
-        "{err}"
+        "{err:?}"
     );
 }
 
@@ -962,7 +965,7 @@ fn an_entry_name_outside_the_archive_refuses_the_workbook() {
         let bad = zip_with(&[(name, "x".to_owned())], false, &|_, s| s);
         let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
         assert_eq!(
-            err.to_string(),
+            err.say().to_string(),
             format!(
                 "refused-zip-entry-name: name_why={why}, name={}",
                 name.escape_debug()
@@ -979,7 +982,7 @@ fn an_entry_above_the_expansion_ratio_is_refused() {
     let bomb = zip_with(&[("xl/workbook.xml", "A".repeat(1 << 20))], true, &|_, s| s);
     let err = import_bytes("bomb.xlsx", bomb, &target()).unwrap_err();
     assert_eq!(
-        err.to_string(),
+        err.say().to_string(),
         "refused-limit: limit_what=archive-entry-expansion-ratio, limit=200"
     );
     let book = xlsx_with(&[("Teile", list_rows())], true, false, &|_, size| size);
@@ -992,5 +995,5 @@ fn a_part_with_a_doctype_is_refused() {
     let rels = r#"<?xml version="1.0"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
     let bad = zip_with(&[("_rels/.rels", rels.to_owned())], false, &|_, s| s);
     let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
-    assert_eq!(err.to_string(), "refused-xlsx-doctype");
+    assert_eq!(err.say().to_string(), "refused-xlsx-doctype");
 }
