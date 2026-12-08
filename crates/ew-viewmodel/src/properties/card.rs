@@ -100,8 +100,9 @@ pub enum CardOrigin {
     /// A macro's insertion from the Macros navigator (`macro.insert`, FR-MAC-005): the card in the Preview tab
     /// with the conflicts the user decides on before Apply; a refused preview (a prevent rule) still shows them.
     Macro(Box<MacroInsert>),
-    /// The sheet's Save (`part.edit_copy`): the card in the Preview tab with the field diff, the devices
-    /// that use the copy, the BOM rows that change and, for a fork, the fork note.
+    /// Another cabinet for an enclosure's device (`layout.enclosure.set_part`): the card in the Preview tab with
+    /// each surface whose size changes, what then lies outside its surface, where the datum stays and whether the
+    /// plate stays. (The sheet's Save and Save of his parts ask in `Dialog::SavePart`, not in a card.)
     Part(Box<PartCard>),
     /// The paste choice: a paste whose fragment carries another version of a held library copy; the card in
     /// the Preview tab lists the copies and offers Use the project's copy and Update the project's copy (`paste.resolve`).
@@ -596,8 +597,6 @@ impl Card {
             CardOrigin::Arrange(_) => strings::text(key!("action-layout-arrange")),
             CardOrigin::Cabinet(_) => strings::text(key!("action-layout-route")),
             CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
-            // A Save of his parts is headed by what it saves ("3 parts"), not by the command under it.
-            CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
             _ => strings::command_title(&self.preview.name),
         }
     }

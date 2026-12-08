@@ -123,13 +123,6 @@ impl ShellModel {
         if let crate::properties::CardOrigin::Wires(w) = &card.origin {
             return Some(w.lead.clone());
         }
-        // A Save of his parts that the project holds: what Apply saves, every part by its number, and the copies of
-        // this project that change with them; nothing is saved before it.
-        if let crate::properties::CardOrigin::Part(p) = &card.origin
-            && !p.saves.is_empty()
-        {
-            return Some(crate::preview::part_save_lead(p));
-        }
         // A card with a lead (Move to page's) says what it does, then what its count of items is made of. Move layout's
         // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
         // it sets) would contradict: its lead stands alone, its lines below it.
