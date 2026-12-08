@@ -32,13 +32,10 @@ impl Session {
         let generic = crate::output::fields::generic_path(row_path);
         if let Some(FieldType::Variant(forms)) = row_type(kind, row_path).as_ref().map(FieldType::inner) {
             let typed = text.trim().to_lowercase().replace([' ', '-'], "_");
-            // A form that no grid makes says where it is made.
+            // A form that no grid makes says where it is made. The word is not quoted: by now it is the stored one, and the
+            // field above the sentence keeps what the person typed.
             if let Some(place) = crate::output::form_place(kind, &generic, &typed) {
-                return Err(InputError::Invalid(text!(
-                    "refusal-input-form-elsewhere",
-                    text.trim(),
-                    place
-                )));
+                return Err(InputError::Invalid(text!("refusal-input-form-elsewhere", place)));
             }
             // A field with a typed reader of its own reads what follows a form's word (`rack 3`, `manual I4.0`).
             if crate::output::typed_reader(kind, &generic) {

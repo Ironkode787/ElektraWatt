@@ -482,12 +482,17 @@ fn a_form_the_grid_cannot_make_says_where_it_is_made() {
         ("en", "Core", "Connect cores… (Draw ▸ Connect)"),
         ("en", "Bridge", "Bridge terminals (Draw ▸ Connect)"),
         ("nl", "Bridge", "Klemmen bruggen (Tekenen ▸ Verbinden)"),
+        ("nl", "Brug", "Klemmen bruggen (Tekenen ▸ Verbinden)"),
         ("nl", "Ader", "Aders verbinden… (Tekenen ▸ Verbinden)"),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
         let typed = if word == "Ader" { "Kabelader" } else { word };
         match shell.dispatch("props.set", &json!({"row": "connection/kind", "value": typed})) {
-            Outcome::Failed { message } => assert!(message.contains(place), "{language}: {message}"),
+            // The sentence is the window's language throughout: never the stored word of the form.
+            Outcome::Failed { message } => assert!(
+                message.contains(place) && !message.contains("\"bridge\"") && !message.contains("\"core\""),
+                "{language}: {message}"
+            ),
             other => panic!("{other:?}"),
         }
     }
