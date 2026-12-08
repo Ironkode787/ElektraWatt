@@ -213,16 +213,19 @@ fn two_identical_added_parts_each_stand_at_their_own_placement() {
         let [n1, n2] = b.numbers;
         assert_eq!(b.unplaced(), [Some(n1), Some(n2)], "both blocks wait");
         assert_eq!(b.rows(), 2, "a row each");
+        assert!(sound(&b.s, b.device, "both blocks wait").is_empty());
         let first = b.place(100).expect("the first block placed");
         assert_eq!(b.added_of(first), Some(n1));
         assert_eq!(b.unplaced(), [Some(n2)], "one placed, the other waits");
         assert_eq!(b.rows(), 1);
+        assert!(sound(&b.s, b.device, "one block placed").is_empty());
         let second = b.place(200).expect("the second block placed");
         assert_eq!(b.added_of(second), Some(n2));
         assert!(b.unplaced().is_empty());
         assert_eq!(b.rows(), 0);
         assert!(b.place(300).is_err(), "both blocks are placed");
         assert!(b.lay003().is_empty());
+        assert!(sound(&b.s, b.device, "both blocks placed").is_empty());
 
         let q = b.s.query();
         for (placement, number) in [(first, Some(n1)), (second, Some(n2)), (b.own, None)] {
@@ -258,6 +261,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         let params = json!({"placement": id_json(first), "pose": pose(&b, first), "part": id_json(part)});
         common::run_cmd(&mut b.s, "layout.move", params);
         assert_eq!(b.added_of(first), Some(n1), "the move keeps its block");
+        assert!(sound(&b.s, b.device, "a block moved").is_empty());
 
         let other = (b.s.query().parts().iter())
             .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
@@ -278,6 +282,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         }
         assert!(b.lay003().is_empty());
         assert!(b.unplaced().is_empty());
+        assert!(sound(&b.s, b.device, "the part replaced").is_empty());
 
         let said = b.remove(n2);
         assert_eq!(
@@ -292,6 +297,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         );
         assert!(b.lay003().is_empty());
         assert_eq!(b.unplaced(), Vec::<Option<u16>>::new());
+        assert!(sound(&b.s, b.device, "a block removed").is_empty());
     }
 }
 
@@ -315,6 +321,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         );
         assert!(b.placement(first).is_none(), "block 1's placement went with it");
         assert_eq!(b.added_of(second), Some(n2));
+        assert!(sound(&b.s, b.device, "block 1 removed").is_empty());
 
         let mcb1 = copy_numbered(&b.s, "EW-GEN-MCB-1");
         common::run_cmd(
@@ -333,6 +340,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
             .collect();
         assert_eq!(waiting, [Some((mcb1, Some(m)))], "the new breaker waits");
         assert!(b.lay003().is_empty());
+        assert!(sound(&b.s, b.device, "a breaker added after").is_empty());
         let lay001: Vec<String> = (b.findings("EW-LAY-001").iter())
             .map(ew_checks::Finding::message)
             .filter(|m| m.starts_with("+CAB-102F1 "))
@@ -371,8 +379,10 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         let back = b.placement(first).expect("block 1's placement is back");
         assert_eq!((back.part.map(|r| r.copy), back.added), (Some(part), Some(n1)));
         assert_eq!(b.unplaced(), Vec::<Option<u16>>::new());
+        assert!(sound(&b.s, b.device, "the removal undone").is_empty());
         b.s.redo(&Origin::Gui).expect("redo the removal");
         assert!(b.placement(first).is_none());
+        assert!(sound(&b.s, b.device, "the removal redone").is_empty());
     }
 }
 
@@ -436,6 +446,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
         [None, Some(1)],
         "the device and its block wait"
     );
+    assert_eq!(sound(&blocks.s, device, "the use missing"), [leftover]);
     {
         let q = blocks.s.query();
         for f in (blocks.functions(None).into_iter()).chain(blocks.functions(Some(1))) {
@@ -474,6 +485,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     );
     let blocks = b(s);
     assert!(blocks.lay003().is_empty());
+    assert!(sound(&blocks.s, device, "the quick fix applied").is_empty());
 
     // Where the device's own placement realises its primary part already, no fix is offered.
     let blocks = b(session(true));
@@ -482,6 +494,10 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
         panic!("one finding: {lay003:?}")
     };
     assert_eq!(found.fix, None);
+    assert_eq!(
+        sound(&blocks.s, device, "the use missing, own placement kept"),
+        [leftover]
+    );
 }
 
 /// What a person sees of `device`'s placements, and what every reader takes from the one assignment of its placements
@@ -791,6 +807,7 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
         assert_eq!(named(&b, block), (Some(part), Some(n1)), "Choose part");
         assert!(sound(&b.s, b.device, "Choose part").is_empty());
         b.s.undo(&Origin::Gui).expect("undo Choose part");
+        assert!(sound(&b.s, b.device, "Choose part undone").is_empty());
 
         assign(
             &mut b,
@@ -800,6 +817,7 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
         assert_eq!(named(&b, block), (Some(mcb1), Some(n1)), "replace from");
         assert!(sound(&b.s, b.device, "replace from").is_empty());
         b.s.undo(&Origin::Gui).expect("undo the replacement");
+        assert!(sound(&b.s, b.device, "the replacement undone").is_empty());
 
         let mut uses = serde_json::to_value(&b.s.query().devices().get(b.device).expect("-102F1").parts)
             .expect("the uses");
@@ -863,6 +881,7 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
         assert!(sound(&b.s, b.device, "a part chosen again").is_empty());
         b.s.undo(&Origin::Gui).expect("undo the choice");
         assert_eq!(own_place(&b), ew_schema::Realised::Place);
+        assert!(sound(&b.s, b.device, "the choice undone").is_empty());
         b.s.undo(&Origin::Gui).expect("undo the removal");
         assert_eq!(named(&b, b.own), (Some(part), None), "back");
         assert!(sound(&b.s, b.device, "undone").is_empty());
@@ -999,6 +1018,7 @@ fn further_uses_without_a_number_follow_by_their_part() {
     );
     assert!(sound(&b.s, device, "swapped").is_empty());
     b.s.undo(&Origin::Gui).expect("undo the swap");
+    assert!(sound(&b.s, device, "the swap undone").is_empty());
 
     let said = set(&mut b.s, &[mcb4]);
     assert_eq!(
@@ -1053,6 +1073,7 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
         assert_eq!(after, before, "no placement is pasted");
         assert_eq!((b.added_of(first), b.added_of(second)), (Some(n1), Some(n2)));
         assert!(b.lay003().is_empty());
+        assert!(sound(&b.s, b.device, "its symbols pasted").is_empty());
 
         let mcb1 = copy_numbered(&b.s, "EW-GEN-MCB-1");
         let receipt = common::run_cmd(
@@ -1071,6 +1092,7 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
         let own = b.placement(b.own).expect("the own placement stays");
         assert_eq!(own.part.map(|r| r.copy), Some(mcb1), "it follows the new part");
         assert!(b.lay003().is_empty());
+        assert!(sound(&b.s, b.device, "every part replaced").is_empty());
     }
 }
 
@@ -1084,6 +1106,7 @@ fn the_second_block_placed_first_by_its_number() {
         let second = b.place_added(100, n2).expect("block 2 first");
         assert_eq!(b.added_of(second), Some(n2));
         assert_eq!(b.unplaced(), [Some(n1)], "block 1 waits");
+        assert!(sound(&b.s, b.device, "block 2 placed first").is_empty());
         let first = b.place(200).expect("then block 1");
         assert_eq!(b.added_of(first), Some(n1));
         let refused = b.place_added(300, 99).expect_err("no added part 99");
@@ -1093,6 +1116,7 @@ fn the_second_block_placed_first_by_its_number() {
                 .contains("-102F1 has no added part 99 of this part"),
             "{refused}"
         );
+        assert!(sound(&b.s, b.device, "then block 1").is_empty());
     }
 }
 
@@ -1179,6 +1203,7 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
         b.s.execute(&cmd).expect("the choice commits");
         assert_eq!(b.added_of(first), Some(n2), "the placement realises block 2");
         assert_eq!(b.unplaced(), [Some(n1)]);
+        assert!(sound(&b.s, b.device, "block 2 chosen").is_empty());
     }
 }
 
@@ -1202,6 +1227,7 @@ fn two_different_added_parts_are_placed_each_its_own() {
     assert_eq!(b.added_of(mine), theirs);
     assert!(b.unplaced().is_empty());
     assert!(b.lay003().is_empty());
+    assert!(sound(&b.s, b.device, "two different added parts placed").is_empty());
 }
 
 /// A project saved before the member: a placement of an added part that names its part but no number realises the
@@ -1247,6 +1273,7 @@ fn a_placement_without_the_number_reads_as_before() {
     assert!(b.lay003().is_empty());
     b.rail = (b.s.query().table::<Carrier>().ids().next()).expect("a rail");
     assert!(b.place(100).is_err(), "placed already");
+    assert!(sound(&b.s, device, "a placement without the number").is_empty());
 }
 
 /// A breaker joined whole onto -102F1 becomes its added part, and its placement, which named no number, realises that
@@ -1287,6 +1314,7 @@ fn a_device_joined_whole_brings_its_placement_as_its_added_part() {
     };
     assert!(b.unplaced().is_empty());
     assert!(b.lay003().is_empty());
+    assert!(sound(&b.s, target, "a device joined whole").is_empty());
     let q = b.s.query();
     for f in b.functions(Some(n)) {
         assert_eq!(placement_of_function(&q, f), Some(moved));
@@ -1321,4 +1349,6 @@ fn a_copy_keeps_the_numbers_of_its_placements() {
     )
     .expect("the copy reads");
     assert_eq!(numbers(&copy), before);
+    let device = Id::from_uuid(copy.resolve_reference("tag:-102F1").expect("-102F1"));
+    assert!(sound(&copy, device, "the copy").is_empty());
 }
