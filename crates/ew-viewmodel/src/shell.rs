@@ -732,8 +732,8 @@ pub struct ShellModel {
     form_target: Option<ew_api::output::Uuid>,
     /// What only the properties area names.
     pub(in crate::shell) properties: properties::State,
-    /// The title block's cell whose Shows asked New field of your own…: the field made is given to it.
-    frame_field_cell: Option<usize>,
+    /// What only the pages area names.
+    pub(in crate::shell) pages: pages::State,
     /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
     /// moved by value (a test holds many) stays small.
     import: Box<start::projects::ImportState>,
@@ -1288,7 +1288,7 @@ impl ShellModel {
             dialog: None,
             form_target: None,
             properties: properties::State::default(),
-            frame_field_cell: None,
+            pages: pages::State::default(),
             import: Box::default(),
             dialog_gen: 0,
             dialog_refusal: None,

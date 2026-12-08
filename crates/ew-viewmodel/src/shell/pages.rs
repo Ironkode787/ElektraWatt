@@ -13,3 +13,6 @@ pub mod frame_edit;
 // List columns… and Rows of your own… of the list on show (doc 09 §3.8).
 pub(in crate::shell) mod list_look;
 pub(in crate::shell) mod revision;
+// The fields of the shell that only this area names.
+mod state;
+pub(in crate::shell) use state::State;
