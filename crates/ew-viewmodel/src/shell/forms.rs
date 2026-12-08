@@ -411,7 +411,7 @@ impl ShellModel {
             if form.action == "layout.enclosure_new"
                 && let Some(code) = code
             {
-                super::layout::new_location_field(form, &code);
+                super::cabinet::layout::new_location_field(form, &code);
             }
             if let Some((options, held)) = enclosure_parts
                 && let Some(f) = form.fields.iter_mut().find(|f| f.name == "part")

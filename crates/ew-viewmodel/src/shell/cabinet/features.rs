@@ -6,8 +6,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
+use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 
 /// The fields of Add hole here…, by their parameter names.
@@ -52,7 +52,7 @@ impl ShellModel {
                 );
             }
             // The menu's point on the surface, measured from its datum, on whole millimetres.
-            let at = match super::canvas_actions::point_mm(p) {
+            let at = match crate::shell::canvas_actions::point_mm(p) {
                 Ok(at) => at,
                 Err(out) => return out,
             };
@@ -71,7 +71,7 @@ impl ShellModel {
                     )
                 })
                 .collect();
-            let form = super::FormDialog {
+            let form = crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("feature-form-title"),
                 ok_key: key!("feature-form-add"),
@@ -85,7 +85,7 @@ impl ShellModel {
                 error: None,
                 table: None,
             };
-            return self.open_dialog(super::Dialog::Form(form));
+            return self.open_dialog(crate::shell::Dialog::Form(form));
         };
         let coord = |name: &str| text(name).and_then(ew_api::output::parse_mm);
         let (Some(x), Some(y)) = (coord(X), coord(Y)) else {
@@ -121,7 +121,7 @@ impl ShellModel {
                 .map(str::trim)
                 .filter(|t| !t.is_empty())
         };
-        let dropped = match super::canvas_actions::point_mm(p) {
+        let dropped = match crate::shell::canvas_actions::point_mm(p) {
             Ok(at) => at,
             Err(out) => return out,
         };
@@ -377,12 +377,12 @@ fn field(
     label: strings::Key<'static>,
     options: Vec<(String, String)>,
     value: &str,
-) -> super::FormField {
-    super::FormField {
+) -> crate::shell::FormField {
+    crate::shell::FormField {
         name: name.into(),
         label: None,
         label_key: label,
-        choices: &super::choices::NONE,
+        choices: &crate::shell::choices::NONE,
         options,
         value: value.to_owned(),
     }

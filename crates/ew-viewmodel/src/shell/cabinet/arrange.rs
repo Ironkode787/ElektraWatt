@@ -19,10 +19,10 @@ use ew_api::output::Uuid;
 use ew_api::routing::{RoutePlan, RouteScope};
 use serde_json::{Map, Value};
 
-use super::{Outcome, ShellModel};
 use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::{ArrangeCard, ArrangeRow, Card, CardOrigin};
+use crate::shell::{Outcome, ShellModel};
 use crate::strings;
 use crate::{count_key, key};
 
@@ -232,7 +232,7 @@ impl ShellModel {
 
     /// Apply on an Arrange and route card: the plan's `layout.apply` commits as a bulk card's command does, and the
     /// toast says what moved and what was routed.
-    pub(super) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
+    pub(in crate::shell) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
         let toast = match &card.origin {
             CardOrigin::Arrange(a) => strings::format(
                 key!("toast-arrange-applied"),
@@ -324,12 +324,12 @@ fn in_the_way(session: &ew_api::Session, folio: &str, plan: &RoutePlan) -> Vec<S
             StripHeld::Worse => strings::format(key!("arrange-held-worse"), &[&strip]),
         });
     }
-    out.extend(super::wiring::route_rows(session, folio, plan));
+    out.extend(crate::shell::wiring::route_rows(session, folio, plan));
     for w in &plan.plan.after.findings.unrouted {
         if !plan.plan.unrouted.iter().any(|(x, _)| x == w) {
             let wire = session
                 .connection_words(folio, w.0)
-                .map(|t| super::tools::rejected_words("", Some(&t)))
+                .map(|t| crate::shell::tools::rejected_words("", Some(&t)))
                 .unwrap_or_default();
             out.push(strings::format(key!("arrange-blocked-unrouted"), &[&wire]));
         }
@@ -361,7 +361,7 @@ fn arrange_card(
     let wire = |id: Uuid| {
         session
             .connection_words(folio, id)
-            .map(|t| super::tools::rejected_words("", Some(&t)))
+            .map(|t| crate::shell::tools::rejected_words("", Some(&t)))
             .unwrap_or_default()
     };
     let area = session.page_draft(folio).map(|d| d.area).unwrap_or_default();
@@ -383,7 +383,7 @@ fn arrange_card(
         .collect();
     parts.sort_by(|a, b| {
         a.0.cmp(&b.0)
-            .then_with(|| super::natural_cmp(&a.1, &b.1))
+            .then_with(|| crate::shell::natural_cmp(&a.1, &b.1))
             .then_with(|| a.2.id.cmp(&b.2.id))
     });
     let mut parts: Vec<ArrangeRow> = parts.into_iter().map(|(_, _, r)| r).collect();
@@ -450,7 +450,7 @@ fn arrange_card(
     }
     let mut route = plan.clone();
     route.plan.his.clear();
-    let ways = super::wiring::route_rows(session, folio, &route);
+    let ways = crate::shell::wiring::route_rows(session, folio, &route);
     // The bodies of the moved symbols where they stand and where they go, in page nm.
     let shifts = tables
         .as_ref()

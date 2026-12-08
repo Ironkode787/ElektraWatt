@@ -88,16 +88,9 @@ pub(crate) use interruption::natural_cmp;
 // The export job, the notifications, the recovery dialog.
 mod jobs;
 pub(crate) use jobs::file_url_of;
-// Placing on a panel page.
-mod layout;
-// Surface…: the page of a face of a cabinet.
-mod surfaces;
-// The holes of a surface: Add hole here… and Hole tables
-mod features;
-pub use features::GlandNote;
-pub use layout::PlaceCard;
-// Output ▸ Workshop ▸ Drilling… (doc 13 §9).
-mod drilling;
+pub mod cabinet;
+pub use cabinet::features::GlandNote;
+pub use cabinet::layout::PlaceCard;
 // The message panel.
 mod messages;
 mod move_page;
@@ -140,10 +133,6 @@ mod selected;
 mod undo_panel;
 // The wiring tools' host duties.
 mod wiring;
-// Arrange and route: its preview card and the page it shows.
-mod arrange;
-// Route on a panel page: the card of a cabinet's plan (doc 12 §12.5)
-pub mod cabinet;
 mod workspaces;
 // The Macros and Libraries navigators, Save as macro… and Make variable.
 mod macros;

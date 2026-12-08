@@ -10,8 +10,8 @@
 use ew_api::output::SurfaceOffer;
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel, failed};
 use crate::key;
+use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 
 /// The face of the chooser's choice.
@@ -85,10 +85,10 @@ impl ShellModel {
             .filter(|s| !s.is_empty());
         let Some(given) = given else {
             return match self.mode {
-                super::Mode::Headless => failed(key!("error-missing-param"), &[FACE]),
-                super::Mode::Gui => {
+                crate::shell::Mode::Headless => failed(key!("error-missing-param"), &[FACE]),
+                crate::shell::Mode::Gui => {
                     let form = self.surface_form();
-                    self.open_dialog(super::Dialog::Form(form))
+                    self.open_dialog(crate::shell::Dialog::Form(form))
                 }
             };
         };
@@ -214,7 +214,11 @@ impl ShellModel {
     /// Binds a cabinet surface (`given`, as offered in `New page…` for `panel_layout`) onto the newly created
     /// focused panel page, creating `MountingSurface` if needed, copying structure from the enclosure's plate page,
     /// setting `surface_view`, adding its legend and folding into one undo step (doc 12 §3.8).
-    pub(super) fn bind_surface_to_current_page(&mut self, given: &str, prior_steps: usize) -> Outcome {
+    pub(in crate::shell) fn bind_surface_to_current_page(
+        &mut self,
+        given: &str,
+        prior_steps: usize,
+    ) -> Outcome {
         let Some(offer) = self.surface_named(given) else {
             self.take_back(prior_steps);
             return Outcome::refused(key!("reason-unknown-surface"));
@@ -279,7 +283,7 @@ impl ShellModel {
 
     /// The chooser of Surface…: the cabinet's faces, each "Door · 600 × 800 mm · hinged left · new page", the face
     /// of the page shown first chosen, else the first face without a page.
-    fn surface_form(&self) -> super::FormDialog {
+    fn surface_form(&self) -> crate::shell::FormDialog {
         let offers = self.surface_offers();
         let page = self.focused_page_id();
         let shown = offers.iter().find(|o| o.page.is_some() && o.page == page);
@@ -294,15 +298,15 @@ impl ShellModel {
             .iter()
             .map(|o| (o.value.clone(), self.offer_words(o)))
             .collect();
-        super::FormDialog {
+        crate::shell::FormDialog {
             action: "layout.surface_page",
             title_key: key!("surface-chooser-title"),
             ok_key: key!("surface-chooser-new-page"),
-            fields: vec![super::FormField {
+            fields: vec![crate::shell::FormField {
                 label: None,
                 name: FACE.into(),
                 label_key: key!("surface-chooser-field"),
-                choices: &super::choices::NONE,
+                choices: &crate::shell::choices::NONE,
                 options,
                 value,
             }],
@@ -337,7 +341,7 @@ impl ShellModel {
     /// The Surface… chooser as the window draws it, a table of faces with one chosen (doc 12 §3.8): its column heads
     /// (Surface, Size, Page) and per face its value and its three cells; `None` while the chooser is not open.
     pub fn surface_rows(&self) -> Option<SurfaceRows> {
-        let Some(super::Dialog::Form(f)) = &self.dialog else {
+        let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
         };
         if f.action != "layout.surface_page" {
@@ -367,7 +371,7 @@ impl ShellModel {
     /// The Primary of the Surface… chooser for the face chosen: "Go to page 902" for a face a page shows, else "Draw
     /// on a new page" (the form's own); and the line under the field.
     pub fn surface_choice(&self) -> Option<(Option<String>, String)> {
-        let Some(super::Dialog::Form(f)) = &self.dialog else {
+        let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
         };
         if f.action != "layout.surface_page" {

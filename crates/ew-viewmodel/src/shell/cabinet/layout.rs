@@ -19,8 +19,8 @@ use ew_api::output::{Fit, PanelPlacement, PanelTables, SnapMode, Uuid, fits_rail
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
-use super::navigation::bump;
-use super::{Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::navigation::bump;
+use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::layout::{Step, Stop, Waiting, mode_word, nudge_stop, quarter_quat};
@@ -33,7 +33,7 @@ use crate::{count_key, key};
 // Setting the panel up from the window
 mod setup;
 use setup::in_words;
-pub(super) use setup::new_location_field;
+pub(in crate::shell) use setup::new_location_field;
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
@@ -50,7 +50,7 @@ impl ShellModel {
     /// view the person had comes back. A card of another command (a frame's grid, an edit in Properties) keeps the whole
     /// page, as a fitted view refits to the smaller pane. A wire selected itself whose way the page draws (doc 12-3d
     /// §12.5: a row of the Connections table beside the page) shows the surface whole too. Run after every action.
-    pub(super) fn sync_card_view(&mut self) {
+    pub(in crate::shell) fn sync_card_view(&mut self) {
         let group = self.area.as_ref().map_or(0, |a| a.focused);
         let layout = self
             .props
@@ -377,7 +377,12 @@ impl ShellModel {
 
     /// Arms the layout place tool with `device` (see [`ShellModel::act_place_layout`]); `by_key`: armed by a key, the
     /// ghost starts at the start place of doc 12-3d §12.7, never under the pointer.
-    pub(super) fn place_layout_device(&mut self, device: Uuid, part: Option<Uuid>, by_key: bool) -> Outcome {
+    pub(in crate::shell) fn place_layout_device(
+        &mut self,
+        device: Uuid,
+        part: Option<Uuid>,
+        by_key: bool,
+    ) -> Outcome {
         // Off a panel page, the page of the face the device waits for opens first (its cabinet's door or plate).
         if self.panel_tables().is_none()
             && let Some(folio) = self.project_session().and_then(|s| s.layout_folio_for(device))
@@ -401,7 +406,7 @@ impl ShellModel {
         // at the start of the first rail it fits (on the plate's centre for a device that no rail takes); the canvas
         // takes the focus, so the arrows step it and Enter drops it (doc 16 §4.8's keyboard twin).
         if let Some(g) = self.area.as_ref().map(|a| a.focused) {
-            self.focus = Some(super::Focus::Canvas(g));
+            self.focus = Some(crate::shell::Focus::Canvas(g));
         }
         let canvas = self.canvas();
         if by_key {
@@ -516,7 +521,7 @@ impl ShellModel {
             let _ = self.dispatch("navigator.row", &json!({"kind": "unplaced", "key": key}));
         }
         if let Some(g) = self.area.as_ref().map(|a| a.focused) {
-            self.focus = Some(super::Focus::Canvas(g));
+            self.focus = Some(crate::shell::Focus::Canvas(g));
         }
         Outcome::Done
     }
@@ -606,7 +611,7 @@ impl ShellModel {
 
     /// Enter while the layout place tool floats a ghost (doc 12-3d §12.7 item 6): it places where the ghost stands,
     /// wherever the grid cursor is; a measure typed that does not read places nothing and says so under its field.
-    pub(super) fn layout_enter(&mut self) -> Outcome {
+    pub(in crate::shell) fn layout_enter(&mut self) -> Outcome {
         if let Some((_, text, Some(why))) = &self.tools.layout_measure
             && ew_api::output::parse_mm(text).is_none()
         {
@@ -1036,7 +1041,7 @@ impl ShellModel {
     /// The words of a refused turn (R on a rail, X on the plate) with the keys of the keymap: the text of
     /// `reason-layout-turn` wherever it shows, from `layout.rotate` and `layout.flip` here and from the layout place
     /// and Select tools' turn keys during a drag ([`ShellModel::refusal_text`]).
-    pub(super) fn layout_turn_refusal(&self) -> String {
+    pub(in crate::shell) fn layout_turn_refusal(&self) -> String {
         strings::format(
             key!("layout-wrong-turn"),
             &[
@@ -1355,7 +1360,7 @@ impl ShellModel {
 
     /// The legend page a new layout view gets (doc 12 §5.4), in the undo step of the act that made the view, so that
     /// one undo takes back both.
-    pub(super) fn add_view_legend(&mut self) {
+    pub(in crate::shell) fn add_view_legend(&mut self) {
         let Some(page) = self.focused_page_id() else {
             return;
         };
@@ -1500,7 +1505,7 @@ impl ShellModel {
 
     /// How many wires of the cabinet of the page shown have a way that no longer holds (`Session::cabinet_due`); 0 off
     /// a panel page.
-    pub(super) fn stale_ways(&self) -> usize {
+    pub(in crate::shell) fn stale_ways(&self) -> usize {
         self.current_folio()
             .and_then(|f| self.project_session().and_then(|p| p.cabinet_due(f)))
             .map_or(0, |(_, stale)| stale)
@@ -1510,7 +1515,7 @@ impl ShellModel {
     /// left more ways no longer holding than `before`, the toast says what the step did (`said`, "Turned -X1031.") and
     /// that, with Undo and Route (doc 12-3d §12.5: "Turned -X1031. The ways of 5 wires no longer hold."). A stale way
     /// stays drawn dashed where it was laid until Route lays it again; the toast says why.
-    pub(super) fn say_stale_ways(&mut self, before: usize, said: Option<String>) {
+    pub(in crate::shell) fn say_stale_ways(&mut self, before: usize, said: Option<String>) {
         let after = self.stale_ways();
         if after <= before {
             return;
@@ -1529,7 +1534,7 @@ impl ShellModel {
 
     /// The after-commit duty of a `layout.*` commit (at the end of its dispatch, the page read again): the live region
     /// says where the selected placement now is ("-102F1, rail 1 at 163 mm, no findings").
-    pub(super) fn after_layout_commit(&mut self) {
+    pub(in crate::shell) fn after_layout_commit(&mut self) {
         // The placement a layout drop made is the selection, replacing it; where it stands and what still waits is
         // said (doc 12-3d §12.7: "-102S1 placed at X 370, Y 300 · 2 wait").
         if let Some(device) = self.tools.placed_device.take()
@@ -1585,7 +1590,7 @@ impl ShellModel {
 
     /// After placements were taken off their face by Delete (`tags`, as they read before): the toast says they wait
     /// in Unplaced devices, with Undo.
-    pub(super) fn say_taken_off(&mut self, tags: &[String]) {
+    pub(in crate::shell) fn say_taken_off(&mut self, tags: &[String]) {
         let Some(first) = tags.first() else {
             return;
         };
@@ -1599,7 +1604,7 @@ impl ShellModel {
     /// they stood before it (`layout.move` in mode free goes to the nearest place that fits): in the words of a stopped
     /// nudge, with where it stands now ("Blocked by -101G1: -201X1 stands at 328.2 mm."); `None` where it stands at
     /// `typed`, the clip point typed.
-    pub(super) fn typed_position_said(
+    pub(in crate::shell) fn typed_position_said(
         &self,
         panel: &PanelTables,
         before: &PanelPlacement,

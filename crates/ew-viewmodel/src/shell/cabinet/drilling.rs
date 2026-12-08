@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use ew_api::output::{DrillingAsk, Paper};
 use serde_json::{Map, Value};
 
-use super::{Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, ShellModel, TICK, TICKED, failed};
+use crate::shell::{
+    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, ShellModel, TICK, TICKED, failed,
+};
 use crate::{key, strings};
 
 const ACTION: &str = "drilling.export";
@@ -61,7 +63,7 @@ impl ShellModel {
         if offered.is_empty() {
             return Outcome::refused(key!("reason-no-holes"));
         }
-        if p.is_empty() && self.mode == super::Mode::Gui && !self.in_form_of(ACTION) {
+        if p.is_empty() && self.mode == crate::shell::Mode::Gui && !self.in_form_of(ACTION) {
             let folder = self.drilling_folder().unwrap_or_default();
             let rows = offered
                 .iter()
@@ -95,15 +97,20 @@ impl ShellModel {
                     field(
                         "template",
                         key!("drilling-template"),
-                        &super::choices::BOOL,
+                        &crate::shell::choices::BOOL,
                         "true",
                     ),
-                    field("dxf", key!("drilling-dxf"), &super::choices::BOOL, "true"),
-                    field("paper", key!("drilling-paper"), &super::choices::PAPERS, "a4"),
+                    field("dxf", key!("drilling-dxf"), &crate::shell::choices::BOOL, "true"),
+                    field(
+                        "paper",
+                        key!("drilling-paper"),
+                        &crate::shell::choices::PAPERS,
+                        "a4",
+                    ),
                     field(
                         "dir",
                         key!("drilling-dir"),
-                        &super::choices::NONE,
+                        &crate::shell::choices::NONE,
                         &folder.to_string_lossy(),
                     ),
                 ],
