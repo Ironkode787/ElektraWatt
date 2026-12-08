@@ -667,21 +667,12 @@ impl ShellModel {
                                 .then(|| node.records.first().map(|r| DragSource::Device(r.to_string())))
                                 .flatten()
                         })
-                        // Every device row of the Unplaced devices navigator drops onto a panel page; a second
-                        // part use's row (a door coupling handle) as `<device>/<part>`, an added part's as
-                        // `<device>/<part>/<added>`.
+                        // Every device row of the Unplaced devices navigator drops onto a panel page, as the use of
+                        // its row (`unplaced_device_drag`).
                         .or_else(|| {
                             (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device)
                                 .then(|| {
-                                    node.records.first().map(|r| {
-                                        match (node.records.get(1), unplaced_added(&node.key)) {
-                                            (Some(part), Some(n)) => {
-                                                DragSource::Device(format!("{r}/{part}/{n}"))
-                                            }
-                                            (Some(part), None) => DragSource::Device(format!("{r}/{part}")),
-                                            (None, _) => DragSource::Device(r.to_string()),
-                                        }
-                                    })
+                                    crate::navigators::unplaced_device_drag(node).map(DragSource::Device)
                                 })
                                 .flatten()
                         })
@@ -1874,7 +1865,7 @@ impl ShellModel {
             && let Some(device) = node.records.first().copied()
         {
             let part = node.records.get(1).copied();
-            let added = unplaced_added(&key);
+            let added = crate::navigators::unplaced_added(&key);
             self.set_cursor(kind, &key);
             return self.place_layout_device(device, part, added, true);
         }
@@ -2280,13 +2271,6 @@ pub(crate) fn undrawn_port(key: &str) -> Option<(&str, &str)> {
         return None;
     }
     key[at + "undrawn:".len()..].split_once(':')
-}
-
-/// The added-part number of an Unplaced devices row of one of a device's added parts, keyed
-/// `device:<device>:<part>:<added>` (`ew-api`'s unplaced table); `None` for another row.
-pub(crate) fn unplaced_added(key: &str) -> Option<u16> {
-    let row = key.rsplit('/').next()?.strip_prefix("device:")?;
-    row.split(':').nth(2)?.parse().ok()
 }
 
 impl ShellModel {

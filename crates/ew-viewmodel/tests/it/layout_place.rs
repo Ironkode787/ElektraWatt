@@ -1565,8 +1565,8 @@ fn each_part_of_a_device_is_placed_from_its_own_row() {
 }
 
 /// Two identical blocks read apart in Unplaced devices by their numbers, and the second row places the second block
-/// before the first: -102F1 placed, then given EW-GEN-MCB-4 twice; a drag of the second block's row places that block
-/// (`layout.place {added}`), and the placement made is the selection, not the device's own; Enter on the first row then
+/// before the first: -102F1 placed, then given EW-GEN-MCB-4 twice; a drag of the second block's row, in the tree and in
+/// the table alike, places that block (`layout.place {added}`), and the placement made is the selection, not the device's own; Enter on the first row then
 /// places the first.
 #[test]
 fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
@@ -1612,6 +1612,17 @@ fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
     let Some(ew_viewmodel::shell::DragSource::Device(dragged)) = second.drag.clone() else {
         panic!("the row drags: {:?}", second.drag)
     };
+    assert!(dragged.ends_with(&format!("/{n2}")), "{dragged}");
+    // The table view drags the same row with the same payload: the view model's one source.
+    let table = shell
+        .nav(NavKind::Unplaced)
+        .and_then(|n| n.table())
+        .expect("the table");
+    let node = (table.nodes.iter().find(|n| n.key == second.key)).expect("the row's node");
+    assert_eq!(
+        ew_viewmodel::navigators::unplaced_device_drag(node),
+        Some(dragged.clone())
+    );
     done(&mut shell, "tool.place_layout", json!({"device": dragged}));
     done(&mut shell, "canvas.activate", json!({}));
     let placed = |shell: &ShellModel| {

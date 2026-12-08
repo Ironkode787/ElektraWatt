@@ -659,15 +659,22 @@ impl JoinDevice {
         }
         // The source's placements realise its parts on the target now, each the added part its use became (its number);
         // one of its own part says so.
+        // Each placement's use as the source's placements realise them (`realised_in_tx`; one naming no part the own
+        // part), read before any moves.
         let own_part = source_device.own_part().map(|u| u.part.clone());
-        for p in tx.placements_of_device(source_device.id) {
-            let Some(row) = tx.get::<ew_schema::Placement>(p) else {
-                continue;
-            };
+        let moving: Vec<_> = (tx.placements_of_device(source_device.id).into_iter())
+            .filter_map(|p| tx.get::<ew_schema::Placement>(p).map(|row| (p, row)))
+            .map(|(p, row)| {
+                let used = match row.part {
+                    Some(_) => crate::commands::layout::realised_in_tx(tx, source_device, &row),
+                    None => source_device.parts.iter().position(|u| u.added.is_none()),
+                };
+                (p, row, used)
+            })
+            .collect();
+        for (p, row, used) in moving {
             let part = row.part.clone().or_else(|| own_part.clone());
-            let added = (part.as_ref())
-                .and_then(|r| source_device.placed_use(r, row.added))
-                .map(|i| numbers[i]);
+            let added = used.map(|i| numbers[i]);
             tx.update::<ew_schema::Placement>(p, |pl| {
                 pl.device = self.device;
                 pl.part = part;

@@ -752,6 +752,25 @@ pub fn starts_with_folded(label: &str, prefix: &str) -> bool {
     label.to_lowercase().starts_with(&prefix.to_lowercase())
 }
 
+/// The added-part number of an Unplaced devices row of one of a device's added parts, keyed
+/// `device:<device>:<part>:<added>` (`ew-api`'s unplaced table); `None` for another row.
+pub(crate) fn unplaced_added(key: &str) -> Option<u16> {
+    let row = key.rsplit('/').next()?.strip_prefix("device:")?;
+    row.split(':').nth(2)?.parse().ok()
+}
+
+/// What a device row of the Unplaced devices navigator carries when it is dragged onto a panel page, in the tree and in
+/// the table alike: `<device>`, a further part use's row (a door coupling handle) `<device>/<part>`, an added part's
+/// `<device>/<part>/<added>`, so that the drop places the use of that row. `None` for a node without a record.
+pub fn unplaced_device_drag<W>(node: &NavNode<W>) -> Option<String> {
+    let device = node.records.first()?;
+    Some(match (node.records.get(1), unplaced_added(&node.key)) {
+        (Some(part), Some(n)) => format!("{device}/{part}/{n}"),
+        (Some(part), None) => format!("{device}/{part}"),
+        (None, _) => device.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

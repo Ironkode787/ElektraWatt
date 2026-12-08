@@ -439,7 +439,7 @@
       "type": "integer"
     },
     "added": {
-      "description": "The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one\ndevice (two auxiliary blocks) are two placements; absent: the device's own use of `part`\n([`Device::placed_use`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member\nwithout cascade semantics (ADR-0011); an older project reads as it did.",
+      "description": "The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one\ndevice (two auxiliary blocks) are two placements; absent: the device's own use of `part`\n([`Device::realised_uses`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member\nwithout cascade semantics (ADR-0011); an older project reads as it did.",
       "format": "uint16",
       "maximum": 65535,
       "minimum": 1,
@@ -502,7 +502,7 @@
           "type": "null"
         }
       ],
-      "description": "The part use of the device this placement realises; absent: the primary mountable part. `layout.place`\nalways writes it. An added part that leaves its device by a command takes its placement along in the same step,\nwith a notice (the normaliser `part_functions`); a placement whose part use left the device otherwise is\nreported by EW-LAY-003 and realises nothing: it carries no pins, and an added part of its number but of another\npart waits as unplaced."
+      "description": "The part use of the device this placement realises; absent: the primary mountable part. `layout.place`\nalways writes it. A placement follows its part use: a replaced part carries it to the new part, and a part use\nthat leaves its device by a command takes its placement along in the same step, with a notice (the normaliser\n`part_placements`). Which use a placement realises is one assignment over the device's placements\n([`Device::realised_uses`]), so that no two stand for one use; a placement left without one (a file edited by\nhand) is reported by EW-LAY-003 and realises nothing: it carries no pins, and the use it names waits as\nunplaced."
     },
     "pose": {
       "$ref": "#/$defs/Pose3",

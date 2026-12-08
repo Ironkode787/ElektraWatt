@@ -20,7 +20,7 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use super::accessories::GroupAccessories;
-use super::queries::{CarrierGeometry, StripItemKind, StripLayout, primary_part};
+use super::queries::{CarrierGeometry, StripItemKind, StripLayout, primary_part, realised_use};
 use crate::tag::DeviceTag;
 use crate::{Q, StructurePath};
 
@@ -351,15 +351,12 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
             let device = devices.get(pl.device)?;
             let tag = q.get::<DeviceTag>(pl.device);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
-            // The part use the placement realises, with the variant the device names for it.
-            let part = match &pl.part {
-                Some(r) => Some(
-                    device
-                        .placed_use(r, pl.added)
-                        .map_or_else(|| r.clone(), |i| device.parts[i].part.clone()),
-                ),
-                None => primary_part(q, device),
-            };
+            // The part use the placement realises, with the variant the device names for it; one left without a use
+            // by the part it names.
+            let part = realised_use(q, device, pl)
+                .map(|u| u.part)
+                .or_else(|| pl.part.clone())
+                .or_else(|| primary_part(q, device));
             Some((natural_key(full), pl.device, p, part))
         })
         .collect();

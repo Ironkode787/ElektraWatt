@@ -157,8 +157,9 @@ fn group_of(func: &Function, parts: &[ew_schema::PartUse]) -> Option<u16> {
 
 /// An added part that left `dev` (`before` its base snapshot) by any path (`fields.set` of `parts`, `part.assign`
 /// `replace_all`, Remove part) takes its functions with it where none is drawn or wired; one that is drawn or wired
-/// refuses the whole step, in words. Its placements (those naming its copy and number) go with it, each with a notice,
-/// so that a part added later under the freed number never stands where this one was put. Whether anything went.
+/// refuses the whole step, in words. Its placements go with it in the normaliser `part_placements`, each with a
+/// notice, so that a part added later under the freed number never stands where this one was put. Whether anything
+/// went.
 fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Result<bool, CmdError> {
     let now: BTreeSet<u16> = dev.parts.iter().filter_map(|u| u.added).collect();
     let left: BTreeMap<u16, Id<Part>> = (before.parts.iter())
@@ -221,31 +222,6 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
             });
         }
         tx.delete((Kind::Function, f.cast()))?;
-        gone = true;
-    }
-    // Its placements in the cabinet layout go with it, which a notice says (doc 12 §3.5).
-    let mut placements = tx.placements_of_device(dev.id);
-    placements.sort();
-    for p in placements {
-        let Some(pl) = tx.get::<ew_schema::Placement>(p) else {
-            continue;
-        };
-        let (Some(part), Some(n)) = (pl.part.as_ref(), pl.added) else {
-            continue;
-        };
-        if left.get(&n) != Some(&part.copy) {
-            continue;
-        }
-        let name = {
-            let q = ew_derive::Q::new(tx.base_model());
-            ew_derive::layout::use_name(&q, before, part, Some(n))
-        };
-        tx.delete((Kind::Placement, p.cast()))?;
-        tx.notice(text!(
-            "notice-added-part-unplaced",
-            words::device(tx, dev.id),
-            name
-        ));
         gone = true;
     }
     Ok(gone)

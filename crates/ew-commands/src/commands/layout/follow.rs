@@ -6,105 +6,74 @@
 
 use super::*;
 
-/// When a change of `device`'s parts adds the one copy `new` (the part not used before) while a copy leaves, the
-/// placements of the device whose part copy left the device follow `new`, in the same transaction, whichever command
-/// changed the parts ([`follow_device_parts`]). A placement without a part (the primary) and one whose copy the device
-/// still uses stay; one of an added part follows its number instead ([`follow_added_parts`]). `before` is the device's
-/// part copies in its part-use order before the change. Whether one followed.
-///
-/// When the change replaced two or more placed part uses with the one copy `new` (`replace_all`), only the placements
-/// of the first replaced part use (in `before`'s order) follow; the others keep their part, which EW-LAY-003 then
-/// reports ("otherwise it stays"), so the placement key (device, part, function) stays unique. A follow onto a key
-/// that is already taken is skipped for the same reason.
-pub(crate) fn follow_part_change(
-    tx: &mut TxBuilder<'_>,
-    device: Id<Device>,
-    new: Id<Part>,
-    before: &[Id<Part>],
-) -> Result<bool, CmdError> {
-    let dev = tx.require::<Device>(device)?;
-    let mut left = Vec::new();
-    let mut taken = BTreeSet::new();
-    for p in tx.placements_of_device(device) {
-        let Some(row) = tx.get::<Placement>(p) else {
-            continue;
-        };
-        // A placement of an added part follows its number ([`follow_added_parts`]).
-        let (Some(old), None) = (row.part.as_ref(), row.added) else {
-            continue;
-        };
-        if old.copy == new {
-            taken.insert(row.function);
-        }
-        if dev.parts.iter().any(|u| u.part.copy == old.copy) {
-            continue;
-        }
-        left.push((p, old.copy, row.function));
-    }
-    // Only the first replaced part use's placements follow the new copy: the first as the snapshot before the
-    // transaction places it, so that a later pass of the normaliser takes no second one.
-    let base_model = tx.base_model().clone();
-    let placed_before: Vec<Id<Part>> = (Q::new(&base_model).table::<Placement>().iter())
-        .filter(|(_, p)| p.device == device && p.added.is_none())
-        .filter_map(|(_, p)| p.part.as_ref().map(|r| r.copy))
-        .filter(|c| !dev.parts.iter().any(|u| u.part.copy == *c))
-        .collect();
-    let Some(first) = before.iter().find(|c| placed_before.contains(c)) else {
+/// Each placement of `device` follows the part use it realised before the step (`ew_derive::layout::realised_index`
+/// on the snapshot before the transaction: the one assignment of the device's placements to its part uses), whichever
+/// command changed the device's part uses (Choose part, Remove part, `part.assign` in every mode, `fields.set` of
+/// `parts`, a table import): the use in the same place now (the device's own use, the first without an added-part
+/// number, and the further ones without a number by their order; an added part by its number) holding another part,
+/// the placement names that part (one naming no part stays as it is); that place empty, the placement goes with its
+/// use in the same step, with a notice, so that no placement is left standing for a use the device no longer has nor
+/// takes over another. A placement the step made, one of another device before it, and one that realised nothing
+/// before stay as they are. Whether one changed.
+fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
+    let Some(dev) = tx.get::<Device>(device) else {
         return Ok(false);
     };
-    let mut followed = false;
-    for (p, copy, function) in left {
-        if copy != *first || !taken.insert(function) {
-            continue;
-        }
-        tx.update::<Placement>(p, |pl| pl.part = Some(PartRef::new(new)))?;
-        followed = true;
-    }
-    Ok(followed)
-}
-
-/// The placements of `device` that name an added part (`Placement.added`) follow the part use of that number where
-/// this step replaced its part (a block replaced, its number kept): the use held the placement's part before the step
-/// and holds another now, so the placement names that part, in the same transaction. A placement that did not realise
-/// its use before the step (data that came another way) follows nothing and stays for EW-LAY-003; one whose block left
-/// went with it (the normaliser `part_functions`). Whether one followed.
-fn follow_added_parts(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdError> {
-    let dev = tx.require::<Device>(device)?;
     let base_model = tx.base_model().clone();
-    let was = Q::new(&base_model).devices().get(device).cloned();
-    let mut followed = false;
-    for p in tx.placements_of_device(device) {
-        let Some(row) = tx.get::<Placement>(p) else {
+    let qb = Q::new(&base_model);
+    let Some(was) = qb.devices().get(device).cloned() else {
+        return Ok(false);
+    };
+    // A use's place among a device's uses: its added-part number, else its rank among the uses without one.
+    let place = |parts: &[PartUse], i: usize| match parts[i].added {
+        Some(n) => (Some(n), 0),
+        None => (None, parts[..i].iter().filter(|u| u.added.is_none()).count()),
+    };
+    let mut ids = tx.placements_of_device(device);
+    ids.sort();
+    let mut changed = false;
+    for p in ids {
+        let (Some(row), Some(before)) = (tx.get::<Placement>(p), qb.table::<Placement>().get(p).cloned())
+        else {
             continue;
         };
-        let (Some(old), Some(n)) = (row.part.as_ref(), row.added) else {
+        if before.device != device {
+            continue;
+        }
+        let Some(i) = ew_derive::layout::realised_index(&qb, &was, &before) else {
             continue;
         };
-        let Some(u) = dev.parts.iter().find(|u| u.added == Some(n)) else {
-            continue;
-        };
-        let realised = (was.as_ref()).is_some_and(|w| {
-            w.parts
-                .iter()
-                .any(|b| b.added == Some(n) && b.part.copy == old.copy)
-        });
-        if u.part.copy != old.copy && realised {
-            let part = u.part.clone();
-            tx.update::<Placement>(p, |pl| pl.part = Some(part))?;
-            followed = true;
+        let at = place(&was.parts, i);
+        match (0..dev.parts.len()).find(|j| place(&dev.parts, *j) == at) {
+            Some(j) => {
+                let part = dev.parts[j].part.clone();
+                if row.part.as_ref().is_some_and(|r| r.copy != part.copy) {
+                    tx.update::<Placement>(p, |pl| pl.part = Some(part))?;
+                    changed = true;
+                }
+            }
+            None => {
+                let gone = &was.parts[i];
+                let name = ew_derive::layout::use_name(&qb, &was, &gone.part, gone.added);
+                tx.delete((Kind::Placement, p.cast()))?;
+                tx.notice(text!(
+                    "notice-part-unplaced",
+                    crate::words::device(tx, device),
+                    name
+                ));
+                changed = true;
+            }
         }
     }
-    Ok(followed)
+    Ok(changed)
 }
 
 /// A placement whose extent along its rail a part change changed: its extent before and now.
 type Changed = (Id<Placement>, RailExtent, RailExtent);
 
-/// After the part uses of the devices `changed` changed in the transaction (each with its part copies before, in
-/// order), whichever command changed them (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): where one copy left and one
-/// joined, its placements follow the new copy ([`follow_part_change`]), and a placement of an added part follows the
-/// part its number now holds ([`follow_added_parts`]); a removed added part takes its placements along (the normaliser
-/// `part_functions`), another removal with nothing in its place keeps EW-LAY-003. On a rail, a placement whose part its
+/// After the part uses of the devices `changed` changed in the transaction, whichever command changed them (doc 07
+/// §3.3, §5.11; doc 12 §3.5; FR-LAY-007): each placement follows the part use it realised, to the part now in its
+/// place, and goes with it, with a notice, where it left ([`follow_uses`]). On a rail, a placement whose part its
 /// rail no longer takes (a cut-out part for a rail device) is
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
@@ -118,21 +87,10 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// changed placements of one rail: a changed placement is read from the snapshot before the transaction and laid after
 /// the item before it where that item stands moved, the others where the transaction holds them, so that a later pass
 /// lays what the first laid).
-pub(crate) fn follow_device_parts(
-    tx: &mut TxBuilder<'_>,
-    changed: &[(Id<Device>, Vec<Id<Part>>)],
-) -> Result<bool, CmdError> {
+pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]) -> Result<bool, CmdError> {
     let mut changed_any = false;
-    for (device, before) in changed {
-        let Some(dev) = tx.get::<Device>(*device) else {
-            continue;
-        };
-        let now: Vec<Id<Part>> = dev.parts.iter().map(|u| u.part.copy).collect();
-        let joined: Vec<Id<Part>> = now.iter().filter(|c| !before.contains(c)).copied().collect();
-        if before.iter().any(|c| !now.contains(c)) && joined.len() == 1 {
-            changed_any |= follow_part_change(tx, *device, joined[0], before)?;
-        }
-        changed_any |= follow_added_parts(tx, *device)?;
+    for device in changed {
+        changed_any |= follow_uses(tx, *device)?;
     }
     let base_model = tx.base_model().clone();
     let qb = Q::new(&base_model);
@@ -154,7 +112,7 @@ pub(crate) fn follow_device_parts(
     };
     // The placements whose extent along their rail changed, by rail: each with its extent before and now.
     let mut on_rails: BTreeMap<Id<Carrier>, Vec<Changed>> = BTreeMap::new();
-    for (device, _) in changed {
+    for device in changed {
         let (Some(dev), Some(was_dev)) = (
             tx.get::<Device>(*device).map(|d| (*d).clone()),
             qb.devices().get(*device).map(|d| (*d).clone()),

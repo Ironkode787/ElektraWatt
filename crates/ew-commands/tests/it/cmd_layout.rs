@@ -692,9 +692,19 @@ fn a_placement_never_outlives_its_device() {
     );
 }
 
+/// How many of `notices` say that a placement went with its part use.
+fn taken_along(notices: &[ew_l10n::Text]) -> usize {
+    (notices.iter())
+        .filter(|n| {
+            n.to_string()
+                .ends_with("and its placement out of the cabinet layout with it")
+        })
+        .count()
+}
+
 /// `part.assign replace` of the placed copy by a new one moves the placement's `part` in the same step;
-/// `replace_all` by a copy the device already uses removes the placed copy without adding one, and the placement keeps
-/// its `part` (EW-LAY-003 reports it).
+/// `replace_all` by a copy the device already uses removes the placed use without putting one in its place (-K2's
+/// placed part is its second use without a number), and the placement goes with it, which a notice says.
 #[test]
 fn a_part_change_follows_the_placement() {
     let Layout { mut e, rail, .. } = layout();
@@ -730,32 +740,29 @@ fn a_part_change_follows_the_placement() {
         get(&e, k2).unwrap().part,
         Some(PartRef::new(copy_id(ITEM_MCB_WIDE)))
     );
-    e.execute(&AssignPart {
-        devices: vec![DEV_K2],
-        part: copy_id(ITEM_MCB),
-        copies: vec![],
-        mode: AssignModeParam::ReplaceAll,
-        from: None,
-        qty: None,
-        variant: None,
-        on_rail: Default::default(),
-    })
-    .unwrap();
+    let r = e
+        .execute(&AssignPart {
+            devices: vec![DEV_K2],
+            part: copy_id(ITEM_MCB),
+            copies: vec![],
+            mode: AssignModeParam::ReplaceAll,
+            from: None,
+            qty: None,
+            variant: None,
+            on_rail: Default::default(),
+        })
+        .unwrap();
     assert_eq!(get(&e, DEV_K2).unwrap().parts, uses(&[ITEM_MCB]));
-    assert_eq!(
-        get(&e, k2).unwrap().part,
-        Some(PartRef::new(copy_id(ITEM_MCB_WIDE))),
-        "kept"
-    );
+    assert!(get(&e, k2).is_none(), "the placement went with its use");
+    assert_eq!(taken_along(&r.outcome.notices), 1, "{:?}", r.outcome.notices);
 }
 
-/// `replace_all` that replaces two placed part uses of one device (-K2's TS 35
-/// MCBs, placed in the opposite order to its part uses) with one new copy moves only the placement of the first
-/// replaced part use in the device's part-use order; the other keeps its `part` (EW-LAY-003 reports it), so no two
-/// placements share a key (device, part, function). The new copy is a TS 32 device, which the TS 35 rail does not
-/// take: the placement that followed it leaves the rail (doc 12 §3.5). Undo restores both.
+/// `replace_all` that replaces two placed part uses of one device (-K2's TS 35 MCBs, its second and third uses without
+/// a number, placed in the opposite order to its part uses) with one new copy, the device's own part: neither use has
+/// a use in its place, so both placements go with them, with a notice, and no placement is left naming a part
+/// the device does not use. Undo restores both.
 #[test]
-fn replace_all_moves_one_placement_of_two() {
+fn replace_all_takes_both_placed_uses_placements() {
     let Layout { mut e, rail, .. } = layout();
     let mut mcb = place(DEV_K2, PlaceOnParam::Carrier(rail), at(350));
     mcb.part = Some(copy_id(ITEM_MCB));
@@ -764,37 +771,26 @@ fn replace_all_moves_one_placement_of_two() {
     wide.part = Some(copy_id(ITEM_MCB_WIDE));
     let wide: Id<Placement> = made(e.execute(&wide).unwrap());
     let cursor = e.history().cursor();
-    e.execute(&AssignPart {
-        devices: vec![DEV_K2],
-        part: copy_id(ITEM_G_RAIL),
-        copies: vec![],
-        mode: AssignModeParam::ReplaceAll,
-        from: None,
-        qty: None,
-        variant: None,
-        on_rail: Default::default(),
-    })
-    .unwrap();
+    let r = e
+        .execute(&AssignPart {
+            devices: vec![DEV_K2],
+            part: copy_id(ITEM_G_RAIL),
+            copies: vec![],
+            mode: AssignModeParam::ReplaceAll,
+            from: None,
+            qty: None,
+            variant: None,
+            on_rail: Default::default(),
+        })
+        .unwrap();
     assert_eq!(e.history().cursor(), cursor + 1);
     assert_eq!(get(&e, DEV_K2).unwrap().parts, uses(&[ITEM_G_RAIL]));
     assert!(
-        get(&e, wide).is_none(),
-        "the first replaced part use follows, and its rail does not take it"
+        get(&e, wide).is_none() && get(&e, mcb).is_none(),
+        "both went with their uses"
     );
-    assert_eq!(
-        get(&e, mcb).unwrap().part,
-        Some(PartRef::new(copy_id(ITEM_MCB))),
-        "the other stays"
-    );
-    let mut keys: Vec<_> = rows::<Placement>(&e)
-        .into_iter()
-        .filter(|p| p.device == DEV_K2)
-        .map(|p| (p.part.map(|r| r.copy), p.function))
-        .collect();
-    let n = keys.len();
-    keys.sort();
-    keys.dedup();
-    assert_eq!(keys.len(), n, "no two placements share a key");
+    // The fixture's parts print alike, so the two notices read alike and are said once.
+    assert_eq!(taken_along(&r.outcome.notices), 1, "{:?}", r.outcome.notices);
     e.undo(&Origin::Gui).unwrap();
     assert_eq!(get(&e, mcb).unwrap().part, Some(PartRef::new(copy_id(ITEM_MCB))));
     assert_eq!(

@@ -3,11 +3,11 @@
 
 //! Normaliser `part_placements` (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): a device's placements follow its part
 //! uses, whichever command changed them (`part.assign`, `fields.set` of `parts` from Properties or Parts), so that a
-//! part replaced leaves no placement naming the part that left (EW-LAY-003).
+//! part replaced or removed leaves no placement naming the part that left (EW-LAY-003) or standing for another use.
 //!
 //! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot.
-//! - **Effect.** [`crate::commands::layout::follow_device_parts`]: where one copy left and one joined, the placements
-//!   that named the one name the other; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps
+//! - **Effect.** [`crate::commands::layout::follow_device_parts`]: each placement follows the part use it realised,
+//!   naming the part now in its place, and goes with it, with a notice, where the use left; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps
 //!   its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
 //!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
 //!
@@ -15,7 +15,7 @@
 //! holds them, and a placement that follows names the copy the device uses.
 
 use ew_ids::Id;
-use ew_schema::{Device, Kind, Part};
+use ew_schema::{Device, Kind};
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -31,7 +31,7 @@ impl Normaliser for PartPlacements {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        let mut changed_devices: Vec<(Id<Device>, Vec<Id<Part>>)> = Vec::new();
+        let mut changed_devices: Vec<Id<Device>> = Vec::new();
         for key in tx.changed_of(Kind::Device) {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
                 continue;
@@ -42,7 +42,7 @@ impl Normaliser for PartPlacements {
             if before.parts == dev.parts {
                 continue;
             }
-            changed_devices.push((dev.id, before.parts.iter().map(|u| u.part.copy).collect()));
+            changed_devices.push(dev.id);
         }
         if changed_devices.is_empty() {
             return Ok(false);

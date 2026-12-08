@@ -1429,18 +1429,29 @@ pub struct PlaceDevice {
 /// number, `ew_derive::layout::use_key`) and its function.
 type PlacementKey = (Option<(Id<Part>, Option<u16>)>, Option<Id<Function>>);
 
-/// The [`PlacementKey`] of the placement `pl` of `device`: the use it names ([`Device::placed_use`]), else the primary
-/// one; a placement whose use left the device by what it names.
+/// The [`PlacementKey`] of the placement `pl` of `device`: the use it realises ([`realised_in_tx`]); a placement left
+/// without a use by what it names.
 fn placement_key(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> PlacementKey {
-    let used = match &pl.part {
-        Some(r) => Some(
-            device
-                .placed_use(r, pl.added)
-                .map_or((r.copy, pl.added), |i| use_key(&device.parts[i])),
-        ),
-        None => primary_use(tx, device).map(|u| use_key(&u)),
+    let used = match realised_in_tx(tx, device, pl) {
+        Some(i) => Some(use_key(&device.parts[i])),
+        None => pl.part.as_ref().map(|r| (r.copy, pl.added)),
     };
     (used, pl.function)
+}
+
+/// The part use the placement `pl` of `device` realises as the transaction holds them, as its index in the device's
+/// `parts`: its share of the one assignment of the device's placements to its part uses ([`Device::realised_uses`];
+/// `pl` as given, beside the device's other placements), as `ew_derive::layout::realised_index` reads a snapshot.
+pub(crate) fn realised_in_tx(tx: &TxBuilder<'_>, device: &Device, pl: &Placement) -> Option<usize> {
+    let others: Vec<_> = (tx.placements_of_device(device.id).into_iter())
+        .filter(|p| *p != pl.id)
+        .filter_map(|p| tx.get::<Placement>(p))
+        .collect();
+    let mut rows: Vec<&Placement> = others.iter().map(|r| &**r).collect();
+    rows.push(pl);
+    let primary =
+        primary_use(tx, device).and_then(|u| device.parts.iter().position(|x| use_key(x) == use_key(&u)));
+    device.realised_uses(&rows, primary).pop().flatten()
 }
 
 /// The keys of the placements of `device` other than `except`.

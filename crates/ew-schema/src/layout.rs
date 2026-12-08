@@ -404,15 +404,17 @@ pub struct Placement {
     #[schemars(with = "Option<UuidS>")]
     pub function: Option<Id<Function>>,
     /// The part use of the device this placement realises; absent: the primary mountable part. `layout.place`
-    /// always writes it. An added part that leaves its device by a command takes its placement along in the same step,
-    /// with a notice (the normaliser `part_functions`); a placement whose part use left the device otherwise is
-    /// reported by EW-LAY-003 and realises nothing: it carries no pins, and an added part of its number but of another
-    /// part waits as unplaced.
+    /// always writes it. A placement follows its part use: a replaced part carries it to the new part, and a part use
+    /// that leaves its device by a command takes its placement along in the same step, with a notice (the normaliser
+    /// `part_placements`). Which use a placement realises is one assignment over the device's placements
+    /// ([`Device::realised_uses`]), so that no two stand for one use; a placement left without one (a file edited by
+    /// hand) is reported by EW-LAY-003 and realises nothing: it carries no pins, and the use it names waits as
+    /// unplaced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<PartRef>,
     /// The added-part number (`PartUse.added`) of the part use it realises, so that two identical added parts of one
     /// device (two auxiliary blocks) are two placements; absent: the device's own use of `part`
-    /// ([`Device::placed_use`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member
+    /// ([`Device::realised_uses`]). `layout.place` writes it; a replaced part use keeps it. Appended: an optional member
     /// without cascade semantics (ADR-0011); an older project reads as it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]

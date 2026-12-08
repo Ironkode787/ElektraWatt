@@ -478,8 +478,8 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     ));
     let device = q.devices().get(p.device);
     // The realised part use: the placement's, else the device's primary; each choice a part use by its word (one of two
-    // blocks of one copy with its number, `realised_use_word`); a placement naming a use the device no longer has by
-    // its part's number.
+    // blocks of one copy with its number, `realised_use_word`); a placement left without a use by the use it names, in
+    // the same words as EW-LAY-003.
     let mut options: Vec<String> = Vec::new();
     if let Some(d) = &device {
         for u in mountable_uses(q, d, &p.carrier) {
@@ -492,7 +492,10 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     let realised = device.and_then(|d| ew_derive::layout::realised_use(q, d, p).map(|u| (d, u)));
     let current = match (realised, &p.part) {
         (Some((d, u)), _) => realised_use_word(q, d, &u.part, u.added),
-        (None, Some(r)) => part_number(q, r.copy),
+        (None, Some(r)) => match &device {
+            Some(d) => realised_use_word(q, d, r, p.added),
+            None => part_number(q, r.copy),
+        },
         (None, None) => (geom.as_ref())
             .and_then(|g| g.part.as_ref())
             .map(|r| part_number(q, r.copy))

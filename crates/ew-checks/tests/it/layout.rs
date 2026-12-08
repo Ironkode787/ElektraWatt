@@ -395,8 +395,8 @@ fn removing_the_other_part_changes_nothing_removing_the_placed_one_is_reported()
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(
         found[0].message(),
-        "the placement of +J-E-2416-U201 realises part 195740, which the device no longer uses; place the device \
-         with one of its parts, or give it the part back"
+        "the placement of +J-E-2416-U201 realises part 195740, which the device no longer uses or another of its \
+         placements realises; place the device with one of its parts, or give it the part back"
     );
     assert!(
         found[0].page.is_none(),
@@ -407,8 +407,8 @@ fn removing_the_other_part_changes_nothing_removing_the_placed_one_is_reported()
     assert_eq!(
         dutch(&m, "EW-LAY-003"),
         [
-            "de plaatsing van +J-E-2416-U201 gebruikt artikel 195740, dat het apparaat niet meer heeft; plaats het \
-          apparaat met een van zijn artikelen, of geef het het artikel terug"
+            "de plaatsing van +J-E-2416-U201 gebruikt artikel 195740, dat het apparaat niet meer heeft of dat een \
+          andere plaatsing van het apparaat al gebruikt; plaats het apparaat met een van zijn artikelen, of geef het het artikel terug"
         ]
     );
 }

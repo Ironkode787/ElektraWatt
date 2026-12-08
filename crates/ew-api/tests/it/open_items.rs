@@ -129,8 +129,9 @@ fn device(s: &Session, tag: &str) -> String {
     s.resolve_reference(tag).expect(tag).to_string()
 }
 
-/// The sample with four open items made by commands: the valve terminal's station address TBD, the lamp -102E1
-/// without its part, the breaker -102F1 taken off its rail, the supply cable -101W1 without its length.
+/// The sample with open items made by commands: the valve terminal's station address TBD, the lamp -102E1 without its
+/// part (its placement goes with the part, so it waits to be placed as well), the breaker -102F1 taken off its rail,
+/// the supply cable -101W1 without its length.
 fn with_open_items() -> Session {
     let mut s = common::sample();
     let station = {
@@ -172,7 +173,7 @@ fn with_open_items() -> Session {
     s
 }
 
-/// The four rows, whole and in order: by category, then by item.
+/// The rows, whole and in order: by category, then by item.
 #[test]
 fn the_sample_lists_its_open_items() {
     let s = with_open_items();
@@ -188,6 +189,7 @@ fn the_sample_lists_its_open_items() {
             "",
         ]),
         no_part("+CAB-102E1"),
+        unplaced("+CAB-102E1"),
         unplaced("+CAB-102F1"),
         row([
             "Missing length",
@@ -229,7 +231,7 @@ fn a_tbd_channel_address_is_listed_once() {
     assert_eq!(row_keys(&set), checked_keys(&s));
 }
 
-/// With a waiver recorded on -102E1's EW-CORE-041 finding exactly the -102E1 row leaves.
+/// With a waiver recorded on -102E1's EW-CORE-041 finding exactly that row leaves.
 #[test]
 fn the_waived_row_leaves() {
     let mut s = with_open_items();
@@ -252,7 +254,7 @@ fn the_waived_row_leaves() {
     let q = s.query();
     let set = kind_rows(&q);
     let mut want = before;
-    want.retain(|r| r[1] != "+CAB-102E1");
+    want.retain(|r| (r[1].as_str(), r[3].as_str()) != ("+CAB-102E1", "EW-CORE-041"));
     assert_eq!(texts(&q, &set), want);
     assert_eq!(row_keys(&set), checked_keys(&s));
 }

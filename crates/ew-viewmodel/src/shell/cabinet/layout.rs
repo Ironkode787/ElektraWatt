@@ -527,8 +527,7 @@ impl ShellModel {
             .and_then(|n| n.table())
             .and_then(|t| {
                 (t.nodes.iter()).find(|n| {
-                    n.records.first() == Some(&id)
-                        && crate::shell::navigators::unplaced_added(&n.key) == added
+                    n.records.first() == Some(&id) && crate::navigators::unplaced_added(&n.key) == added
                 })
             })
             .map(|n| n.key.clone())

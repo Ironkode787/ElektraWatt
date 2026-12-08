@@ -1237,15 +1237,10 @@ impl TableDelegate for Delegate<'_> {
         let channel = (node.role == NavRole::Channel)
             .then(|| node.records.first())
             .flatten();
-        // Unplaced devices table rows mirror tree mode: devices drag as DeviceDrag (`<device>` / `<device>/<part>`)
-        // and cable glands drag as GlandDrag (marked cable IDs comma-separated).
+        // Unplaced devices table rows drag as tree mode's do: devices as DeviceDrag, the view model's payload of the
+        // row's use (`unplaced_device_drag`), and cable glands as GlandDrag (marked cable IDs comma-separated).
         let unplaced_device = (self.kind == NavKind::Unplaced && node.role == NavRole::Device)
-            .then(|| {
-                node.records.first().map(|r| match node.records.get(1) {
-                    Some(part) => format!("{r}/{part}"),
-                    None => r.to_string(),
-                })
-            })
+            .then(|| ew_viewmodel::navigators::unplaced_device_drag(node))
             .flatten();
         let unplaced_gland = (self.kind == NavKind::Unplaced && node.role == NavRole::Cable).then(|| {
             let marked = self.marked.contains(&node.key);

@@ -7,7 +7,8 @@
 //! breaker of a library of the person's own twice, placed on a free rail added to the plate; a project saved before
 //! the member (a placement of an added part without it) reads as before. A removed block takes its placement along, a
 //! placement naming a use the device lacks realises nothing, a block is placed by its number, and every text names the
-//! two blocks apart.
+//! two blocks apart. No part use has two placements, whatever the data, and the own part's placement follows the own
+//! part and never takes over a block.
 
 use std::path::Path;
 
@@ -442,9 +443,18 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     };
     assert_eq!(
         found.message(),
-        "the placement of +CAB-102F1 realises part EW-GEN-MCB-4 \u{b7} added part 7, which the device no longer uses; \
-         place the device with one of its parts, or give it the part back"
+        "the placement of +CAB-102F1 realises part EW-GEN-MCB-4 \u{b7} added part 7, which the device no longer uses or another \
+         of its placements realises; place the device with one of its parts, or give it the part back"
     );
+    // Its Realised part row names the use as EW-LAY-003 does.
+    let sheet = blocks.s.property_sheet(&[leftover.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|s| &s.rows))
+        .find(|r| r.key == "placement/derived.realised_part")
+        .expect("the Realised part row");
+    let ew_api::output::RowValue::One { text, .. } = &row.value else {
+        panic!("{:?}", row.value)
+    };
+    assert_eq!(text, "EW-GEN-MCB-4 \u{b7} 7");
     let fix = found.fix.clone().expect("its quick fix");
     assert_eq!(fix.label, "Realise the primary part");
     assert_eq!(fix.params["part"], json!(own_part.to_string()));
@@ -467,6 +477,266 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
         panic!("one finding: {lay003:?}")
     };
     assert_eq!(found.fix, None);
+}
+
+/// What every reader takes from the one assignment of `device`'s placements to its part uses (`case` says which data):
+/// no use is realised by two placements; a placement realises a use of the part it names, of its number where it gives
+/// one; every part use is realised or waits in Unplaced devices, never both; EW-LAY-003 names exactly the placements
+/// that realise nothing; and each added part's pins stand at the placement that realises it, or, where none does, at
+/// no placement of another added part placed by itself and none that realises nothing. The placements that realise
+/// nothing.
+fn sound(s: &Session, device: Id<Device>, case: &str) -> Vec<Id<Placement>> {
+    let q = s.query();
+    let dev = Device::clone(q.devices().get(device).expect("the device"));
+    let mine: Vec<Placement> = (q.table::<Placement>().iter())
+        .filter(|(_, p)| p.device == device)
+        .map(|(_, p)| Placement::clone(p))
+        .collect();
+    let realised: Vec<(Id<Placement>, Option<usize>)> = (mine.iter())
+        .map(|p| (p.id, ew_derive::layout::realised_index(&q, &dev, p)))
+        .collect();
+    let mut used: Vec<usize> = realised.iter().filter_map(|(_, i)| *i).collect();
+    used.sort_unstable();
+    assert!(
+        used.windows(2).all(|w| w[0] != w[1]),
+        "{case}: a use with two placements: {realised:?}"
+    );
+    for (p, (_, i)) in mine.iter().zip(&realised) {
+        if let Some(i) = i {
+            assert_eq!(
+                Some(dev.parts[*i].part.copy),
+                p.part.as_ref().map(|r| r.copy),
+                "{case}"
+            );
+            assert!(p.added.is_none_or(|n| dev.parts[*i].added == Some(n)), "{case}");
+        }
+    }
+    let space = (q.table::<LayoutSpace>().ids().next()).expect("the layout space");
+    let waiting: Vec<Option<u16>> = (s.unplaced(space).iter())
+        .filter(|(d, _)| *d == device)
+        .filter_map(|(_, u)| u.as_ref().map(|u| u.added))
+        .collect();
+    for (i, u) in dev.parts.iter().enumerate() {
+        assert_ne!(
+            used.contains(&i),
+            waiting.contains(&u.added),
+            "{case}: use {i} placed or waiting"
+        );
+    }
+    let lost: Vec<Id<Placement>> = realised
+        .iter()
+        .filter(|(_, i)| i.is_none())
+        .map(|(p, _)| *p)
+        .collect();
+    let mut named: Vec<ew_ids::Uuid> = (ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
+        .findings)
+        .into_iter()
+        .filter(|f| f.rule == "EW-LAY-003")
+        .flat_map(|f| f.targets)
+        .filter(|t| t.kind == ew_schema::Kind::Placement)
+        .map(|t| t.id.as_uuid())
+        .collect();
+    named.sort();
+    let mut expected: Vec<ew_ids::Uuid> = lost.iter().map(|p| p.as_uuid()).collect();
+    expected.sort();
+    assert_eq!(named, expected, "{case}: EW-LAY-003");
+    // The added part that stands for the device where its own part mounts not (its primary part), whose placement
+    // carries the device's other pins.
+    let primary = ew_derive::layout::primary_use(&q, &dev).and_then(|u| u.added);
+    for n in dev.parts.iter().filter_map(|u| u.added) {
+        let of = |i: &Option<usize>, pred: &dyn Fn(Option<u16>) -> bool| {
+            i.is_some_and(|i| pred(dev.parts[i].added))
+        };
+        let at = (realised.iter().find(|(_, i)| of(i, &|a| a == Some(n)))).map(|(p, _)| *p);
+        let elsewhere: Vec<Id<Placement>> = (realised.iter())
+            .filter(|(_, i)| i.is_none() || of(i, &|a| a.is_some_and(|m| m != n) && a != primary))
+            .map(|(p, _)| *p)
+            .collect();
+        for (f, _) in q
+            .functions()
+            .iter()
+            .filter(|(_, f)| f.device == Some(device) && f.added == Some(n))
+        {
+            let stands = placement_of_function(&q, f);
+            match at {
+                Some(p) => assert_eq!(stands, Some(p), "{case}: added part {n}'s pins"),
+                None => assert!(
+                    stands.is_none_or(|p| !elsewhere.contains(&p)),
+                    "{case}: added part {n}'s pins"
+                ),
+            }
+        }
+    }
+    lost
+}
+
+/// The one assignment over every small case, as a file may hold it: -102F1 (its own part EW-GEN-MCB-1) with one or two
+/// added parts of its own part's copy or of another (EW-GEN-MCB-4), each placed, its placement with or without the
+/// number, and its own placement with or without the number of added part 1. Whatever the data, no part use has two
+/// placements and the readers agree ([`sound`]); with every number written nothing is reported; without numbers a
+/// block of another part is realised as before the number, and of the placements naming the own part's copy one
+/// realises the own use and the others nothing (EW-LAY-003).
+#[test]
+fn every_part_use_has_at_most_one_placement_and_the_readers_agree() {
+    let [(starter, _), _] = the_parts();
+    let probe = common::sample();
+    let device = Id::<Device>::from_uuid(probe.resolve_reference("tag:-102F1").expect("-102F1"));
+    let own = common::placement_of(&probe, "-102F1");
+    let own_copy = (probe.query().devices().get(device).expect("-102F1").parts.first())
+        .map(|u| u.part.copy)
+        .expect("its own part");
+    drop(probe);
+    let id = |n: u128| ew_ids::Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0000 + n);
+    for block_copy in [own_copy, starter] {
+        for blocks in [1u16, 2] {
+            for own_number in [None, Some(1)] {
+                for numbered in 0..(1u16 << blocks) {
+                    let case = format!(
+                        "{blocks} block(s) of {}, own placement numbered {own_number:?}, block placements numbered \
+                         {numbered:b}",
+                        if block_copy == own_copy {
+                            "its own part"
+                        } else {
+                            "another part"
+                        }
+                    );
+                    let (project, mut records, lib) = common::sample_records();
+                    let mut extra = Vec::new();
+                    let mut cloned = false;
+                    for r in &mut records {
+                        match r {
+                            Record::Device(d) if d.id == device => {
+                                for k in 1..=blocks {
+                                    d.parts.push(
+                                        serde_json::from_value(json!({"part": {"copy": id_json(block_copy)},
+                                            "qty": "1", "added": k}))
+                                        .expect("a part use"),
+                                    );
+                                }
+                            }
+                            Record::Function(f)
+                                if f.device == Some(device) && f.added.is_none() && !cloned =>
+                            {
+                                cloned = true;
+                                for k in 1..=blocks {
+                                    let mut g = f.clone();
+                                    g.id = Id::from_uuid(id(0x2600 + u128::from(k)));
+                                    g.added = Some(k);
+                                    g.role = ew_schema::FnRole::Aux;
+                                    extra.push(Record::Function(g));
+                                }
+                            }
+                            Record::Placement(p) if p.id == own => {
+                                for k in 1..=blocks {
+                                    let mut b = p.clone();
+                                    b.id = Id::from_uuid(id(0x2700 + u128::from(k)));
+                                    b.part = Some(PartRef::new(block_copy));
+                                    b.added = ((numbered >> (k - 1)) & 1 == 1).then_some(k);
+                                    b.pose.t[0].0 += i64::from(k) * 40_000_000;
+                                    extra.push(Record::Placement(b));
+                                }
+                                p.part = Some(PartRef::new(own_copy));
+                                p.added = own_number;
+                            }
+                            _ => {}
+                        }
+                    }
+                    records.extend(extra);
+                    let s = common::session_of(project, records, lib);
+                    let lost = sound(&s, device, &case);
+                    let all = (1u16 << blocks) - 1;
+                    if own_number.is_none() && numbered == all {
+                        assert!(lost.is_empty(), "{case}: {lost:?}");
+                    }
+                    // Without numbers, the placements naming the own part's copy share its one own use: all but one
+                    // realise nothing; those of another part realise its blocks.
+                    if own_number.is_none() && numbered == 0 {
+                        let expected = if block_copy == own_copy {
+                            usize::from(blocks)
+                        } else {
+                            0
+                        };
+                        assert_eq!(lost.len(), expected, "{case}: {lost:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The reviewer's walk, with the starter breaker and a breaker of the person's own: -102F1 given the part as its own
+/// part and twice as an added part, block 1 placed. Choose part on the own part carries the own placement to the new
+/// part and leaves block 1's placement its block; replacing the part every use of it holds carries both, each by its
+/// use; removing the own part takes the own placement with it, which the notice says, and leaves block 1's; undo brings
+/// both back. In every state no use has two placements, nothing is reported, and the blocks' pins stand at their own
+/// placements ([`sound`]).
+#[test]
+fn the_own_part_changed_or_removed_carries_its_placement_and_never_takes_a_block() {
+    for (part, copies) in the_parts() {
+        let mut b = blocks(part, &copies);
+        let [n1, _] = b.numbers;
+        let device = id_json(b.device);
+        let assign = |b: &mut Blocks, params: Value| common::run_cmd(&mut b.s, "part.assign", params);
+        assign(
+            &mut b,
+            json!({"devices": [&device], "part": id_json(part), "copies": copies, "mode": "replace"}),
+        );
+        let block = b.place_added(100, n1).expect("block 1");
+        let named = |b: &Blocks, p: Id<Placement>| {
+            let row = b.placement(p).expect("placed");
+            (row.part.map(|r| r.copy), row.added)
+        };
+        assert_eq!(
+            named(&b, b.own),
+            (Some(part), None),
+            "the own placement follows Choose part"
+        );
+        assert!(sound(&b.s, b.device, "the part own and added").is_empty());
+
+        let mcb1 = copy_numbered(&b.s, "EW-GEN-MCB-1");
+        assign(
+            &mut b,
+            json!({"devices": [&device], "part": id_json(mcb1), "mode": "replace"}),
+        );
+        assert_eq!(named(&b, b.own), (Some(mcb1), None), "Choose part");
+        assert_eq!(named(&b, block), (Some(part), Some(n1)), "Choose part");
+        assert!(sound(&b.s, b.device, "Choose part").is_empty());
+        b.s.undo(&Origin::Gui).expect("undo Choose part");
+
+        assign(
+            &mut b,
+            json!({"devices": [&device], "part": id_json(mcb1), "mode": "replace", "from": id_json(part)}),
+        );
+        assert_eq!(named(&b, b.own), (Some(mcb1), None), "replace from");
+        assert_eq!(named(&b, block), (Some(mcb1), Some(n1)), "replace from");
+        assert!(sound(&b.s, b.device, "replace from").is_empty());
+        b.s.undo(&Origin::Gui).expect("undo the replacement");
+
+        let number = b.number();
+        let mut uses = serde_json::to_value(&b.s.query().devices().get(b.device).expect("-102F1").parts)
+            .expect("the uses");
+        uses.as_array_mut()
+            .expect("a list")
+            .retain(|u| u.get("added").is_some());
+        let receipt = common::run_cmd(
+            &mut b.s,
+            "fields.set",
+            json!({"kind": "device", "targets": [id_json(b.device)], "path": "parts", "value": uses}),
+        );
+        let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+        let gone =
+            format!("{number} is taken off -102F1, and its placement out of the cabinet layout with it");
+        assert!(said.contains(&gone), "{said:?}");
+        assert!(
+            b.placement(b.own).is_none(),
+            "the own placement went with the own part"
+        );
+        assert_eq!(named(&b, block), (Some(part), Some(n1)), "Remove part");
+        assert!(sound(&b.s, b.device, "Remove part").is_empty());
+        b.s.undo(&Origin::Gui).expect("undo the removal");
+        assert_eq!(named(&b, b.own), (Some(part), None), "back");
+        assert!(sound(&b.s, b.device, "undone").is_empty());
+    }
 }
 
 /// `part.assign` `replace_all` takes both blocks off: their placements go with them, each said; the device's own

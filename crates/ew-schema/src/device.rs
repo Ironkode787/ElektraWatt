@@ -127,18 +127,52 @@ impl Device {
         self.parts.iter().find(|u| u.added.is_none())
     }
 
-    /// The part use a placement that names the part `part` and the added-part number `added` realises (doc 12 §2.3),
-    /// as its index in `parts`: the use of that copy with that number; for a placement without a number, the device's
-    /// own use of that copy, else its first use of that copy (a placement written before placements carried the
-    /// number). `None` where no such use is on the device (EW-LAY-003).
+    /// The part use each of `placements` (the device's placements) realises (doc 12 §2.3), as its index in `parts`, in
+    /// the order of `placements`; `primary` is the index of the use a placement naming no part realises (its primary
+    /// part). One assignment for the whole device, so that a part use is realised by at most one placement (of the
+    /// whole device, or of one function placed on its own) and a placement realises at most one use, whatever the data.
+    /// Each step goes over the placements by ID and takes no use an earlier one took:
+    /// 1. a placement with an added-part number takes the use of that number where its copy is the placement's part;
+    /// 2. a placement without a number takes the device's own use ([`Device::own_part`]) where its copy is the
+    ///    placement's part;
+    /// 3. a placement naming no part takes the primary use;
+    /// 4. a placement without a number naming a copy other than the own part's (written before placements carried the
+    ///    number) takes the first use of that copy not taken yet;
+    /// 5. a placement left without a use realises none (`None`): EW-LAY-003, no pins.
     #[must_use]
-    pub fn placed_use(&self, part: &PartRef, added: Option<u16>) -> Option<usize> {
-        let of_copy = |u: &PartUse| u.part.copy == part.copy;
-        let numbered = |n: Option<u16>| self.parts.iter().position(|u| of_copy(u) && u.added == n);
-        match added {
-            Some(_) => numbered(added),
-            None => numbered(None).or_else(|| self.parts.iter().position(of_copy)),
+    pub fn realised_uses(
+        &self,
+        placements: &[&crate::Placement],
+        primary: Option<usize>,
+    ) -> Vec<Option<usize>> {
+        let mut order: Vec<usize> = (0..placements.len()).collect();
+        order.sort_by_key(|k| placements[*k].id);
+        let own = self.parts.iter().position(|u| u.added.is_none());
+        let of_copy = |i: usize, part: &PartRef| self.parts[i].part.copy == part.copy;
+        let mut out = vec![None; placements.len()];
+        let mut taken: Vec<(usize, Option<Id<Function>>)> = Vec::new();
+        for step in 1..=4 {
+            for &k in &order {
+                let pl = placements[k];
+                let free = |i: &usize| !taken.contains(&(*i, pl.function));
+                let want = match (step, &pl.part, pl.added) {
+                    (1, Some(part), Some(n)) => {
+                        (0..self.parts.len()).find(|i| self.parts[*i].added == Some(n) && of_copy(*i, part))
+                    }
+                    (2, Some(part), None) => own.filter(|i| of_copy(*i, part)),
+                    (3, None, _) => primary,
+                    (4, Some(part), None) if own.is_none_or(|i| !of_copy(i, part)) => {
+                        (0..self.parts.len()).find(|i| of_copy(*i, part) && free(i))
+                    }
+                    _ => None,
+                };
+                if let Some(i) = want.filter(free) {
+                    taken.push((i, pl.function));
+                    out[k] = Some(i);
+                }
+            }
         }
+        out
     }
 
     /// The part use a placement that names no part realises, its primary part (doc 12 §2.7 rules 5 and 7): the first

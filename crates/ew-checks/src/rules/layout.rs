@@ -334,11 +334,11 @@ pub const PART_NOT_ON_DEVICE: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-LAY-003: a placement whose `part` is not a part use of its device (the copy is compared, and for a placement of an
-/// added part its number, `Device::placed_use`; `layout.place` writes `part` and `added` at placement, `part.assign`
-/// makes a replaced part follow, so a removed part, one of two identical blocks too, leaves the placement naming a use
-/// the device no longer has). A placement without `part` realises the primary part and is never reported. Targets the
-/// device and the placement, discriminator `part`.
+/// EW-LAY-003: a placement left without a part use of its device (`ew_derive::layout::realises_nothing`: the one
+/// assignment of the device's placements to its part uses, `Device::realised_uses`, gives it none): it names a use the
+/// device does not have, or one another placement realises. The commands make a placement follow its part use and take
+/// it along when the use leaves, so a file edited by hand or written before that shows it. A placement without `part`
+/// is named by the primary part. Targets the device and the placement, discriminator `part`.
 #[derive(Clone, Copy, Debug)]
 pub struct PartNotOnDevice;
 
@@ -354,17 +354,19 @@ impl Rule for PartNotOnDevice {
         let devices = q.devices();
         let mut out = Vec::new();
         for (_, pl) in q.table::<Placement>().iter() {
-            let Some(part) = &pl.part else {
-                continue;
-            };
             let Some(device) = devices.get(pl.device) else {
                 continue;
             };
-            if device.placed_use(part, pl.added).is_some() {
+            if !ew_derive::layout::realises_nothing(q, device, pl) {
                 continue;
             }
+            let Some((part, added)) = (pl.part.clone().map(|p| (p, pl.added)))
+                .or_else(|| primary_use(q, device).map(|u| (u.part, u.added)))
+            else {
+                continue;
+            };
             let name = device_name(q, pl.device);
-            let part_text = use_named(q, device, part, pl.added);
+            let part_text = use_named(q, device, &part, added);
             let f = Finding::new(&PART_NOT_ON_DEVICE, placement_targets(pl), "part", name.clone())
                 .arg("device", name)
                 .arg("part", part_text);

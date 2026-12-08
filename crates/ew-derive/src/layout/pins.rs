@@ -23,14 +23,15 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_schema::{
-    Carrier, CarrierParams, CarrierRef, Device, Dir4, Function, MountingSurface, PartRef, PinFace, Placement,
-    SurfaceKind,
+    Carrier, CarrierParams, CarrierRef, Device, Dir4, Function, MountingSurface, PartRef, PartUse, PinFace,
+    Placement, SurfaceKind,
 };
 use ew_units::{Nm, Pt2, Rect};
 
 use super::Profile;
 use super::queries::{
-    PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_use, realised_use, use_key,
+    PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_use, realised_use, realises_nothing,
+    use_key,
 };
 use crate::query::{Policy, Query};
 use crate::{Cp, DrawnPageOrder, FunctionCps, PageRef, Q, cp_end};
@@ -166,12 +167,13 @@ struct Pin {
 /// those of the added part it realises where that is the device's primary part), and at the centre those of an added
 /// part without a placement of its own. Two identical added parts are told apart by their numbers.
 fn placement_functions(q: &Q, pl: &Placement, device: &Device) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
+    // A placement left without a part use (EW-LAY-003: one the device does not have, or one another placement
+    // realises) stands for no part of it: no pins.
+    if realises_nothing(q, device, pl) {
+        return (Vec::new(), Vec::new());
+    }
     if let Some(f) = pl.function {
         return (vec![f], Vec::new());
-    }
-    // A placement naming a part use the device does not have (EW-LAY-003) stands for no part of it: no pins.
-    if pl.part.is_some() && realised_use(q, device, pl).is_none() {
-        return (Vec::new(), Vec::new());
     }
     // The added part a placement of the whole device realises; `None` for one of the device's own parts.
     let realised_added = |p: &Placement| {
@@ -404,44 +406,56 @@ pub fn in_door(q: &Q, function: Id<Function>) -> bool {
 
 /// The placement that stands for the device of the function `function` on the layout: a placement of that function
 /// on its own, else one of the added part it belongs to placed by itself (an auxiliary block, [`placement_functions`]),
-/// else one of its whole device; among them that of its primary part first ([`primary_use`]: a main switch's on the
+/// else one of its whole device that is not another added part's placed by itself; among them that of its primary part first ([`primary_use`]: a main switch's on the
 /// plate, not its door coupling handle's in the door), then one without a part, then the others in the order of the
-/// device's part uses. No two placements of a device share a part use and a function (`layout.place` refuses
-/// it), so no ID decides; the ID orders only records the commands never write. Else, for a terminal, its strip's.
+/// device's part uses. No two placements of a device realise one part use for one function ([`realised_use`]), so no
+/// ID decides; the ID orders only placements without a part. Else, for a terminal, its strip's.
 pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placement>> {
     let device = q.functions().get(function)?.device?;
     let placements = q.table::<Placement>();
     let of = |d: Id<Device>| {
         let dev = q.devices().get(d)?;
         let primary = primary_use(q, dev).map(|u| use_key(&u));
-        // The index of the part use a placement names, if it is on the device.
-        let named = |p: &Placement| p.part.as_ref().and_then(|r| dev.placed_use(r, p.added));
-        let rank = |p: &Placement| match named(p) {
-            Some(i) if Some(use_key(&dev.parts[i])) == primary => (0, 0),
-            _ if p.part.is_none() => (1, 0),
-            i => (2, i.unwrap_or(usize::MAX)),
-        };
-        // A placement naming a part use the device does not have (EW-LAY-003) stands for none of its functions.
-        let mut own: Vec<(Id<Placement>, &Placement)> = q
+        // Each placement with the part use it realises ([`realised_use`]); one left without a use (EW-LAY-003) stands
+        // for none of its functions.
+        let mut own: Vec<(Id<Placement>, &Placement, Option<PartUse>)> = q
             .idx()
             .placements_of_device(d)
             .filter_map(|p| placements.get(p).map(|pl| (p, &**pl)))
-            .filter(|(_, pl)| pl.part.is_none() || named(pl).is_some())
+            .filter(|(_, pl)| !realises_nothing(q, dev, pl))
+            .map(|(p, pl)| (p, pl, realised_use(q, dev, pl)))
             .collect();
-        own.sort_by_key(|(id, pl)| (rank(pl), *id));
+        let rank = |pl: &Placement, u: &Option<PartUse>| match u {
+            Some(u) if Some(use_key(u)) == primary => (0, 0),
+            _ if pl.part.is_none() => (1, 0),
+            u => (
+                2,
+                (u.as_ref())
+                    .and_then(|u| dev.parts.iter().position(|x| use_key(x) == use_key(u)))
+                    .unwrap_or(usize::MAX),
+            ),
+        };
+        own.sort_by_key(|(id, pl, u)| (rank(pl, u), *id));
         // The added part use the function belongs to (`Function.added`).
         let added = q.functions().get(function).and_then(|f| f.added);
         own.iter()
-            .find(|(_, pl)| pl.function == Some(function))
+            .find(|(_, pl, _)| pl.function == Some(function))
             .or_else(|| {
                 added.and_then(|n| {
-                    own.iter().find(|(_, pl)| {
-                        pl.function.is_none() && named(pl).is_some_and(|i| dev.parts[i].added == Some(n))
+                    own.iter().find(|(_, pl, u)| {
+                        pl.function.is_none() && u.as_ref().is_some_and(|u| u.added == Some(n))
                     })
                 })
             })
-            .or_else(|| own.iter().find(|(_, pl)| pl.function.is_none()))
-            .map(|(id, _)| *id)
+            // A placement of an added part placed by itself carries that part's pins alone.
+            .or_else(|| {
+                own.iter().find(|(_, pl, u)| {
+                    pl.function.is_none()
+                        && u.as_ref()
+                            .is_none_or(|u| u.added.is_none() || Some(use_key(u)) == primary)
+                })
+            })
+            .map(|(id, _, _)| *id)
     };
     of(device).or_else(|| {
         let strip = q.devices().get(device)?.aspects.terminal.as_ref()?.strip;

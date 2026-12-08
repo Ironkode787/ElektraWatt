@@ -511,7 +511,7 @@ rule-ew-lay-001 = { $form ->
     .title = Niet geplaatst apparaat
     .hint = Plaats het apparaat op een rail of op de montageplaat van de layout van zijn locatie.
 
-rule-ew-lay-003 = de plaatsing van { $device } gebruikt artikel { $part }, dat het apparaat niet meer heeft; plaats het apparaat met een van zijn artikelen, of geef het het artikel terug
+rule-ew-lay-003 = de plaatsing van { $device } gebruikt artikel { $part }, dat het apparaat niet meer heeft of dat een andere plaatsing van het apparaat al gebruikt; plaats het apparaat met een van zijn artikelen, of geef het het artikel terug
     .title = Artikel niet op het apparaat
     .hint = Plaats het apparaat opnieuw met een van zijn artikelen, of geef het het artikel van zijn plaatsing terug.
 
