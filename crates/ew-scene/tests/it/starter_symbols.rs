@@ -44,7 +44,7 @@ use ew_ids::Uuid;
 use ew_scene::symbol::{SymbolGeometry, TextSource, lower, resolve_anchor};
 use ew_schema::{
     Align, AnchorPolicy, Colour, Dash, Dir4, FnDef, ItemMeta, ItemStatus, LibCopy, LibDocument, Pen,
-    Primitive, Sha256, SlotKind, Stroke, SymbolCp, SymbolDef,
+    Primitive, Set, Sha256, SlotKind, Stroke, SymbolCp, SymbolDef,
 };
 use ew_units::{Grid, Nm, Orient2, Pt2};
 
@@ -992,15 +992,16 @@ fn text_slots_and_arrangements() {
                 "{who}: a symbol with text slots needs an arrangement \"full\""
             )),
             Some(a) => {
-                let all: Vec<u16> = (0..n as u16).collect();
-                if a.slots.as_slice() != all.as_slice() {
+                // An arrangement is a set, stored in the order of its JSON text ("10" before "2"): compared as one.
+                let all: Set<u16> = (0..n as u16).collect();
+                if a.slots != all {
                     problems.push(format!(
                         "{who}: arrangement \"full\" must list all {n} slot indices"
                     ));
                 }
             }
         }
-        let tags: Vec<u16> = def
+        let tags: Set<u16> = def
             .text_slots
             .iter()
             .enumerate()
@@ -1010,7 +1011,7 @@ fn text_slots_and_arrangements() {
         if !tags.is_empty() {
             match find("tag") {
                 None => problems.push(format!("{who}: a Tag slot needs an arrangement \"tag\"")),
-                Some(a) if a.slots.as_slice() != tags.as_slice() => {
+                Some(a) if a.slots != tags => {
                     problems.push(format!(
                         "{who}: arrangement \"tag\" must contain exactly the Tag slot(s) {tags:?}"
                     ));

@@ -459,3 +459,78 @@ fn slk_reads_only_its_own_tables_beside_it() {
         assert_eq!(words("other.sdb\n1.2\n"), PATH);
     }
 }
+
+/// A user's own symbol with twelve text slots, the arrangements as they are stored: a set is kept in the order of its
+/// JSON text ("10" before "2"), so the "full" arrangement of twelve slots reads `[0,1,10,11,2,...,9]`.
+fn twelve_slots() -> serde_json::Value {
+    let mut d = serde_json::to_value(block()).unwrap();
+    let kinds = [
+        json!("tag"),
+        json!("function_text"),
+        json!("tech_data"),
+        json!("manufacturer"),
+        json!("part_number"),
+        json!("type_designation"),
+        json!("process_tag"),
+        json!("plc_address"),
+        json!("order_code"),
+        json!("bus_address"),
+        json!({"cp_designation": 1}),
+        json!({"cp_designation": 2}),
+    ];
+    d["symbol"]["text_slots"] = json!(kinds
+        .iter()
+        .enumerate()
+        .map(|(i, kind)| json!({"kind": kind, "pos": [0, -4_000_000 - 3_000_000 * i as i64],
+            "align": "top_left", "visible": true}))
+        .collect::<Vec<_>>());
+    d["symbol"]["arrangements"] = json!([
+        {"name": "full", "slots": [0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9]},
+        {"name": "some", "slots": [10, 2]},
+        {"name": "tag", "slots": [0]},
+    ]);
+    d
+}
+
+/// A symbol of twelve text slots lists them all in its "full" arrangement, and the program reads an arrangement as the
+/// set it is: a representation that names it shows exactly the slots it lists, whatever their order in the stored text.
+#[test]
+fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
+    let d = SymbolDraft::parse(&serde_json::to_vec(&twelve_slots()).unwrap()).expect("twelve slots read");
+    assert_eq!(d.validate(), vec![]);
+    let saved = serde_json::to_value(&d).unwrap();
+    assert_eq!(
+        saved["symbol"]["arrangements"][0]["slots"],
+        json!([0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9]),
+        "the stored order is the JSON text's"
+    );
+    assert_eq!(SymbolDraft::parse(&serde_json::to_vec(&saved).unwrap()).unwrap(), d);
+    // A representation that names an arrangement shows the slots it lists, by index and not by their place in the set.
+    let shown = |arrangement: &str| -> Vec<u16> {
+        let rep = ew_schema::Representation {
+            id: ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(1)),
+            v: 1,
+            functions: Vec::new(),
+            page: ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(2)),
+            symbol: ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(3)),
+            variant: 0,
+            pos: ew_units::Pt2::new(ew_units::Nm(0), ew_units::Nm(0)),
+            orient: Default::default(),
+            rep_type: ew_schema::RepType::Fluid,
+            pin_map: Default::default(),
+            text_slots: Default::default(),
+            arrangement: Some(arrangement.parse().unwrap()),
+            anchor: None,
+            box_: None,
+            source_ref: None,
+            locked: false,
+            extra: Default::default(),
+        };
+        (0..12)
+            .filter(|i| ew_derive::slot_shown(&rep, &d.symbol, *i))
+            .collect()
+    };
+    assert_eq!(shown("full"), (0..12).collect::<Vec<u16>>());
+    assert_eq!(shown("some"), [2, 10]);
+    assert_eq!(shown("tag"), [0]);
+}
