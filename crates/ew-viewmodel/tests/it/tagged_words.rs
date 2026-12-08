@@ -308,6 +308,16 @@ fn a_part_of_a_tagged_value_is_a_row_that_writes_the_whole_value() {
     let sheet = shell.properties().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, part).expect("the row");
     assert!(row.actions.contains(&ew_viewmodel::properties::RowAction::Edit));
+    // The form's member is a heading over its parts, never a second editor of the same value; a plug, which can be
+    // taken off, keeps its Clear.
+    let (section, row) = find_row(sheet, "connection/kind.bus").expect("the heading");
+    assert!(
+        ew_viewmodel::properties::is_header(section, row) && row.actions.is_empty(),
+        "{:?}",
+        row.actions
+    );
+    let (_, plug) = find_row(sheet, "connection/kind.bus.plug_a").expect("the plug");
+    assert!(plug.actions.contains(&ew_viewmodel::properties::RowAction::Clear));
     let other = if before == "on" { "off" } else { "on" };
     done(&mut shell, "props.set", json!({"row": part, "value": other}));
     assert_eq!(shown(&shell, part).map(|(_, j)| j), Some(json!(other)));

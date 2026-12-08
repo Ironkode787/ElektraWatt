@@ -275,13 +275,30 @@ impl SectionCx<'_, '_> {
                 if let Some(cs) = self.catalogue.iter().find(|s| s.path == node) {
                     let from = out.len();
                     self.emit(cs, &format!("{rpath}.{member}"), depth.saturating_add(1), out);
-                    let rows = out.split_off(from).into_iter();
-                    out.extend(rows.filter(|b| {
-                        !matches!(
-                            b.row.ty.inner(),
-                            FieldType::Uuid | FieldType::Json | FieldType::Any | FieldType::Endpoint
-                        )
-                    }));
+                    let mut rows: Vec<Built> = (out.split_off(from).into_iter())
+                        .filter(|b| {
+                            !matches!(
+                                b.row.ty.inner(),
+                                FieldType::Uuid | FieldType::Json | FieldType::Any | FieldType::Endpoint
+                            )
+                        })
+                        .collect();
+                    // A member that is a group of parts with rows of their own is a heading over them, as a map is;
+                    // one that can be taken off (a bus line's plug) keeps its row, whose Clear takes it off.
+                    for i in 0..rows.len() {
+                        let within = format!("{}.", rows[i].row.path);
+                        let parts = rows[i + 1..]
+                            .iter()
+                            .any(|b| b.row.path.starts_with(&within) && b.row.route.is_editable());
+                        if parts
+                            && matches!(rows[i].row.ty.inner(), FieldType::Group(_))
+                            && !rows[i].row.actions.contains(&RowAction::Clear)
+                        {
+                            rows[i].row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
+                            rows[i].row.actions.clear();
+                        }
+                    }
+                    out.extend(rows);
                 }
             }
             // The cells of a map under free keys are rows of their own; the map itself is a heading.
