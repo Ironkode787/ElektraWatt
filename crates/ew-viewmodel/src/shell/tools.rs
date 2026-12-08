@@ -2087,14 +2087,15 @@ impl PreviewRefusal {
     }
 
     /// The session's refusal as the property grid, the tables and Find word it: `on` names the record an invalid
-    /// parameter sits on, and `name` gives the words of each record ID the sentence holds, kept with the refusal.
+    /// parameter sits on (its own words, or a keyed text worded when shown), and `name` gives the words of each record
+    /// ID the sentence holds, kept with the refusal.
     pub(super) fn on_records(
         error: CmdError,
-        on: Option<String>,
+        on: Option<ew_api::Text>,
         name: &dyn Fn(&str) -> Option<String>,
     ) -> PreviewRefusal {
         let named = std::cell::RefCell::new(Vec::new());
-        super::properties::replace_uuids(&on_records_sentence(&error, on.as_deref()), &|id| {
+        super::properties::replace_uuids(&on_records_sentence(&error, on.as_ref()), &|id| {
             named.borrow_mut().push((id.to_owned(), name(id)));
             String::new()
         });
@@ -2122,7 +2123,7 @@ impl PreviewRefusal {
         match &self.0 {
             Refusal::Command { error, .. } => command_error_message(error, params),
             Refusal::OnRecords { error, on, records } => {
-                super::properties::replace_uuids(&on_records_sentence(error, on.as_deref()), &|id| {
+                super::properties::replace_uuids(&on_records_sentence(error, on.as_ref()), &|id| {
                     records
                         .iter()
                         .find(|(r, _)| r == id)
@@ -2148,13 +2149,15 @@ impl PreviewRefusal {
 
 /// The grid's, the tables' and Find's sentence of `e` before its record IDs read as words: an invalid parameter under
 /// a record leads with that record's words (`on`, "on -101F1: …").
-fn on_records_sentence(e: &CmdError, on: Option<&str>) -> String {
+fn on_records_sentence(e: &CmdError, on: Option<&ew_api::Text>) -> String {
     match e {
         // The reason in the window's language.
         CmdError::InvalidParams { text, .. } => {
             let message = rejected_words("", Some(&**text));
             match on {
-                Some(record) => strings::format(key!("props-refused-on"), &[record, &message]),
+                Some(record) => {
+                    strings::format(key!("props-refused-on"), &[&strings::render(record), &message])
+                }
                 None => message,
             }
         }
@@ -2668,5 +2671,47 @@ mod ft779 {
         let nl = command_error_message(&e, &Value::Null);
         assert!(strings::set_locale("en"));
         assert_eq!(nl, "op een gegenereerde pagina kan niets worden geplakt");
+    }
+}
+
+#[cfg(test)]
+mod refused_card {
+    use super::*;
+
+    /// A kept preview of `fields.set` refused with `refusal`.
+    fn kept(refusal: PreviewRefusal) -> PreviewState {
+        PreviewState {
+            base_rev: 0,
+            command: Value::Null,
+            name: "fields.set".to_owned(),
+            result: Err(refusal),
+            derived: Default::default(),
+        }
+    }
+
+    /// An open refused card words its refusal when it is shown, so a language switch words it again, whole: the
+    /// grid's refusal of a target it has no section for names it "target 2" in English and "doel 2" in Dutch.
+    #[test]
+    fn a_refused_card_follows_a_language_switch() {
+        let mut shell = ShellModel::for_tests();
+        let error = CmdError::invalid_params(
+            "fields.set",
+            "/targets/1",
+            ew_commands::text!("refusal-params-target-twice"),
+        );
+        let grid = kept(shell.refusal(&error, None));
+        let english = grid.refusal_words();
+        assert!(strings::set_locale("nl"));
+        let dutch = grid.refusal_words();
+        assert!(strings::set_locale("en"));
+        assert_eq!(
+            english.as_deref(),
+            Some("on target 2: the target is listed twice")
+        );
+        assert_eq!(
+            dutch.as_deref(),
+            Some("op doel 2: het doel staat twee keer in de lijst")
+        );
+        shell.shutdown();
     }
 }

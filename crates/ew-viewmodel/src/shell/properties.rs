@@ -139,19 +139,24 @@ impl ShellModel {
     /// on a refusal only), page IDs as folios and other IDs left out.
     pub(super) fn refusal(&self, e: &CmdError, section: Option<&SheetSection>) -> PreviewRefusal {
         let rows = self.page_rows();
-        let label = |i: usize| -> String {
+        // A target's own words, else "target 2", worded when the refusal is shown.
+        let label = |i: usize| -> ew_api::Text {
             let target = section.and_then(|s| s.targets.get(i).copied());
             let single = section.is_some_and(|s| s.targets.len() == 1);
             match (target, &self.project) {
-                (Some(_), _) if single => self
-                    .props
-                    .sheet()
-                    .map_or(String::new(), |s| s.header.title.clone()),
+                (Some(_), _) if single => ew_api::Text::bare(
+                    self.props
+                        .sheet()
+                        .map_or(String::new(), |s| s.header.title.clone()),
+                ),
                 (Some(t), Some(p)) => {
                     bump(&self.calls, |c| c.property_sheet += 1);
-                    p.session.property_sheet(&[t]).header.title
+                    ew_api::Text::bare(p.session.property_sheet(&[t]).header.title)
                 }
-                _ => strings::format(key!("props-target-n"), &[&(i + 1).to_string()]),
+                _ => strings::keyed(
+                    key!("props-target-n"),
+                    vec![ew_api::TextArg::Plain((i + 1).to_string())],
+                ),
             }
         };
         // A parameter path `/targets/<i>` names the target by its label ("on -101F1: …").

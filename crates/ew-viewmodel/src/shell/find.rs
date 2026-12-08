@@ -423,14 +423,11 @@ impl ShellModel {
                             (Some("targets"), Some(k)) => k,
                             _ => 0,
                         };
-                        let target = entry["targets"][k]
-                            .as_str()
-                            .map(|u| {
-                                name(u).unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
-                            })
-                            .unwrap_or_default();
+                        // The record by its ID, which reads as its words (or "a record") as every record ID of the
+                        // sentence does, when the refusal is shown.
+                        let target = entry["targets"][k].as_str().unwrap_or_default();
                         let field = entry["path"].as_str().unwrap_or_default();
-                        Some(format!("{target} ({field})"))
+                        Some(ew_api::Text::bare(format!("{target} ({field})")))
                     }
                     _ => None,
                 }

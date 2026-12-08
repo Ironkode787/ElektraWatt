@@ -58,11 +58,11 @@ pub(crate) enum Refusal {
     /// leads the words (the macro card's, whose lead line shows the code after its sentence).
     Command { error: CmdError, rule_first: bool },
     /// The session refused the command; the property grid's, the tables' and Find's words: an invalid parameter names
-    /// the record it sits on (`on`: its words), and a record ID in the sentence reads as that record's words
-    /// (`records`: `None` for a record the shell cannot name).
+    /// the record it sits on (`on`: the record's own words, or a keyed text where the shell has none), and a record ID
+    /// in the sentence reads as that record's words (`records`: `None` for a record the shell cannot name).
     OnRecords {
         error: CmdError,
-        on: Option<String>,
+        on: Option<ew_api::Text>,
         records: Vec<(String, Option<String>)>,
     },
     /// The shell refused before a command ran: a keyed text with its arguments.
