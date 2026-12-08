@@ -1206,12 +1206,13 @@ impl ShellModel {
 
     /// Gives `devices` the location node `location`: one `fields.set` of `structure.location`, one undo step.
     fn give_location(&mut self, devices: &[Uuid], location: Uuid) -> Outcome {
-        self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
-            "kind": "device",
-            "targets": devices.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            "path": "structure.location",
-            "value": location.to_string(),
-        })))
+        self.commit_from_host(&SetFields {
+            kind: KindName::Device,
+            targets: devices.iter().copied().map(Id::from_uuid).collect(),
+            path: "structure.location".to_owned(),
+            value: Value::String(location.to_string()),
+            copies: Vec::new(),
+        })
     }
 
     /// `layout.locate_devices {location?, devices?}` (a layout page's Give location…: many devices at once,

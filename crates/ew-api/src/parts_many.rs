@@ -298,8 +298,12 @@ impl Session {
                 .moves
                 .split_first()
                 .map(|(first, also)| {
-                    let copies = docs.iter().filter_map(|d| serde_json::to_value(d).ok()).collect();
-                    AnyCommand::of(&crate::parts::keep_command(*first, also, copies))
+                    let copies: Result<Vec<serde_json::Value>, _> = docs.iter().map(serde_json::to_value).collect();
+                    AnyCommand::of(&crate::parts::keep_command(
+                        *first,
+                        also,
+                        copies.map_err(|e| crate::CmdError::internal(e.to_string()))?,
+                    ))
                 })
                 .transpose()
                 .map_err(|e| {

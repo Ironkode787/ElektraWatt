@@ -773,8 +773,9 @@ pub(crate) fn apply_command(
         lib: batch
             .lib
             .iter()
-            .map(|d| serde_json::to_value(d).unwrap_or_default())
-            .collect(),
+            .map(serde_json::to_value)
+            .collect::<Result<_, _>>()
+            .map_err(|e| ApplyError::Refused(ew_commands::CmdError::internal(e.to_string())))?,
         assets: batch.assets.clone(),
         run,
         checkpoint,

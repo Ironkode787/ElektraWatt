@@ -15,6 +15,11 @@ use crate::Session;
 use crate::commands::{ConductorSpec, CreateCable, KindName, SetFields, SetManyFields};
 use crate::output::Uuid;
 
+/// The JSON of the kind of a connection that is a core of `core`: `{"core": <the conductor>}`.
+fn core_kind(core: Id<Conductor>) -> serde_json::Value {
+    serde_json::json!({ "core": core.to_string() })
+}
+
 impl Session {
     /// The one command that swaps the cores `a` and `b` (`cable.swap_cores`): one `fields.set_many` setting the
     /// `kind` of every connection of `a` to `Core(b)` and of every connection of `b` to `Core(a)` (connections in id
@@ -50,7 +55,7 @@ impl Session {
                 kind: KindName::Connection,
                 targets,
                 path: "kind".to_owned(),
-                value: serde_json::to_value(ConnectionKind::Core(to)).unwrap_or_default(),
+                value: core_kind(to),
                 copies: Vec::new(),
             })
             .collect();
@@ -237,7 +242,7 @@ impl Session {
                 kind: KindName::Connection,
                 targets: vec![Id::from_uuid(*w)],
                 path: "kind".to_owned(),
-                value: serde_json::to_value(ConnectionKind::Core(core)).unwrap_or_default(),
+                value: core_kind(core),
                 copies: Vec::new(),
             })
             .collect();
