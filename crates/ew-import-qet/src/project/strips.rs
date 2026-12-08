@@ -219,7 +219,7 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
             loc,
             QetSay::TerminalsContinueStrip {
                 count: n.into(),
-                strip: format!("{structure}-{product}").into(),
+                strip: ew_interop_api::Datum::from_file(format!("{structure}-{product}")),
             },
         );
     }
@@ -246,7 +246,7 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                     Severity::Warning,
                     QetSay::TerminalsInferredStrip {
                         count: info.members.len().into(),
-                        folio: (&folio).into(),
+                        folio: ew_interop_api::Datum::from_file(&folio),
                     },
                 );
                 let page_key = mx.inp.pages.pages[*d].key.clone();

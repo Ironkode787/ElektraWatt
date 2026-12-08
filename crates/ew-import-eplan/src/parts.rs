@@ -572,8 +572,8 @@ fn pins(
                     Code::imp(202),
                     Severity::Warning,
                     EplanSay::FnDefNotMapped {
-                        definition: named.into(),
-                        part: article.attr("P_ARTICLE_PARTNR").into(),
+                        definition: ew_interop_api::Datum::from_file(named),
+                        part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
                     },
                     Some(member),
                     Some(article.line),
@@ -613,7 +613,7 @@ fn pins(
             Code::LIMIT,
             Severity::Warning,
             EplanSay::PartPinsLimit {
-                part: article.attr("P_ARTICLE_PARTNR").into(),
+                part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
                 skipped: skipped.into(),
             },
             Some(member),
@@ -685,8 +685,8 @@ fn draft(
                 Severity::Warning,
                 EplanSay::PartIdentNotValid {
                     ident: what,
-                    value: v.into(),
-                    part: pn.into(),
+                    value: ew_interop_api::Datum::from_file(v),
+                    part: ew_interop_api::Datum::from_file(pn),
                 },
                 Some(member),
                 at,
@@ -717,8 +717,8 @@ fn draft(
             Code::MALFORMED_ITEM,
             Severity::Warning,
             EplanSay::PartDescriptionLanguage {
-                value: lang.into(),
-                part: pn.into(),
+                value: ew_interop_api::Datum::from_file(lang),
+                part: ew_interop_api::Datum::from_file(pn),
             },
             Some(member),
             at,
@@ -760,8 +760,8 @@ fn draft(
                 Severity::Warning,
                 EplanSay::PartLengthBad {
                     dimension: member_name,
-                    value: v.into(),
-                    part: pn.into(),
+                    value: ew_interop_api::Datum::from_file(v),
+                    part: ew_interop_api::Datum::from_file(pn),
                 },
                 Some(member),
                 at,
@@ -781,8 +781,8 @@ fn draft(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 EplanSay::PartFreePropertyName {
-                    name: k.into(),
-                    part: pn.into(),
+                    name: ew_interop_api::Datum::from_file(k),
+                    part: ew_interop_api::Datum::from_file(pn),
                 },
                 Some(member),
                 at,
@@ -792,8 +792,8 @@ fn draft(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
                 EplanSay::PartFreePropertyTwice {
-                    name: k.into(),
-                    part: pn.into(),
+                    name: ew_interop_api::Datum::from_file(k),
+                    part: ew_interop_api::Datum::from_file(pn),
                 },
                 Some(member),
                 at,
@@ -850,7 +850,7 @@ fn draft(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
             EplanSay::PartVariants {
-                part: pn.into(),
+                part: ew_interop_api::Datum::from_file(pn),
                 count: article.variants.len().into(),
             },
             Some(member),
@@ -862,7 +862,7 @@ fn draft(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
             EplanSay::PartDrilling {
-                part: pn.into(),
+                part: ew_interop_api::Datum::from_file(pn),
                 count: article.drilling.into(),
             },
             Some(member),
@@ -873,7 +873,9 @@ fn draft(
         notes.push(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
-            EplanSay::PartPicture { part: pn.into() },
+            EplanSay::PartPicture {
+                part: ew_interop_api::Datum::from_file(pn),
+            },
             Some(member),
             at,
         );
@@ -1028,7 +1030,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                     management = true;
                     unit.per_unit = unit_nm(&u).ok_or_else(|| {
                         ImportError::unsupported(RefuseSay::EplanUnknownUnit {
-                            unit: u.trim().into(),
+                            unit: ew_interop_api::Datum::from_file(u.trim()),
                         })
                     })?;
                     if unit.per_unit != 1_000_000 {
@@ -1036,7 +1038,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                             Code::imp(205),
                             Severity::Info,
                             EplanSay::LengthUnitConverted {
-                                file_unit: u.trim().into(),
+                                file_unit: ew_interop_api::Datum::from_file(u.trim()),
                             },
                             member,
                             None,
@@ -1057,7 +1059,9 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
         if drafts.len() == before {
             return Err(ImportError::malformed(
                 match member {
-                    Some(m) => RefuseSay::EplanMemberNoPart { member: m.into() },
+                    Some(m) => RefuseSay::EplanMemberNoPart {
+                        member: ew_interop_api::Datum::from_file(m),
+                    },
                     None => RefuseSay::EplanFileNoPart,
                 },
                 None,

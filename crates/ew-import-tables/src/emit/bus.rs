@@ -198,7 +198,12 @@ pub(crate) fn emit_bus_ports(
             n => match (n.parse::<u8>(), &bus) {
                 (Ok(n), BusSystem::ProfibusDp) => AddrValue::Value(NetAddress::Profibus(n)),
                 _ => {
-                    cx.malformed(row, TablesSay::AddressInvalid { value: n.into() });
+                    cx.malformed(
+                        row,
+                        TablesSay::AddressInvalid {
+                            value: ew_interop_api::Datum::from_file(n),
+                        },
+                    );
                     continue;
                 }
             },
@@ -243,7 +248,7 @@ pub(crate) fn emit_bus_ports(
             cx.unresolved(
                 row,
                 TablesSay::FunctionDropped {
-                    value: row.key().into(),
+                    value: ew_interop_api::Datum::from_file(row.key()),
                 },
             );
             continue;

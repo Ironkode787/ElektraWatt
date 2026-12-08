@@ -258,7 +258,9 @@ pub(crate) fn emit_pages(cx: &mut Cx<'_>, table: Option<&Table>) {
         let grid = r.req("grid").and_then(|g| {
             let grid = grid_named(g);
             if grid.is_none() {
-                r.fail(TablesSay::GridBad { value: g.into() });
+                r.fail(TablesSay::GridBad {
+                    value: ew_interop_api::Datum::from_file(g),
+                });
             }
             grid
         });
@@ -522,18 +524,18 @@ fn parse_rect(s: &str) -> Result<Bounds, TablesSay> {
         .split(';')
         .map(|p| {
             p.parse::<i64>().map_err(|_| TablesSay::CellNotInt {
-                column: "embedded_rect".into(),
-                value: p.into(),
+                column: ew_interop_api::Datum::from_file("embedded_rect"),
+                value: ew_interop_api::Datum::from_file(p),
             })
         })
         .collect::<Result<_, _>>()?;
     let [x0, y0, x1, y1] = v[..] else {
-        return Err(TablesSay::RectBad { value: s.into() });
+        return Err(TablesSay::RectBad {
+            value: ew_interop_api::Datum::from_file(s),
+        });
     };
-    Bounds::new(Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))).map_err(|e| TablesSay::CellNotDec {
-        column: "embedded_rect".into(),
-        value: s.into(),
-        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+    Bounds::new(Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))).map_err(|_| TablesSay::RectReversed {
+        value: ew_interop_api::Datum::from_file(s),
     })
 }
 
@@ -544,29 +546,31 @@ const FORMAT_TOKENS: &[&str] = &["letter", "counter", "subcounter", "page", "col
 /// (the formatter adds it, doc 03 §8.2).
 fn check_format(col: &str, format: &str) -> Result<(), TablesSay> {
     if format.starts_with('-') {
-        return Err(TablesSay::FormatProductSign { column: col.into() });
+        return Err(TablesSay::FormatProductSign {
+            column: ew_interop_api::Datum::from_file(col),
+        });
     }
     let mut rest = format;
     while let Some(open) = rest.find('{') {
         let after = &rest[open + 1..];
         let close = after.find('}').ok_or_else(|| TablesSay::FormatUnclosed {
-            column: col.into(),
-            format: format.into(),
+            column: ew_interop_api::Datum::from_file(col),
+            format: ew_interop_api::Datum::from_file(format),
         })?;
         let token = &after[..close];
         if !FORMAT_TOKENS.contains(&token) {
             return Err(TablesSay::FormatUnknownToken {
-                column: col.into(),
-                token: token.into(),
-                format: format.into(),
+                column: ew_interop_api::Datum::from_file(col),
+                token: ew_interop_api::Datum::from_file(token),
+                format: ew_interop_api::Datum::from_file(format),
             });
         }
         rest = &after[close + 1..];
     }
     if rest.contains('}') {
         return Err(TablesSay::FormatStrayBrace {
-            column: col.into(),
-            format: format.into(),
+            column: ew_interop_api::Datum::from_file(col),
+            format: ew_interop_api::Datum::from_file(format),
         });
     }
     Ok(())
@@ -852,7 +856,9 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
         for page in r.list("changed_pages") {
             match cx.pages.get(page) {
                 Some(info) if notes.iter().any(|n| n.page == info.id) => {
-                    r.fail(TablesSay::ChangedPageTwice { value: page.into() });
+                    r.fail(TablesSay::ChangedPageTwice {
+                        value: ew_interop_api::Datum::from_file(page),
+                    });
                 }
                 Some(info) => notes.push(PageNote {
                     page: info.id,

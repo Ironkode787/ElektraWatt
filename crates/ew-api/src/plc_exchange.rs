@@ -104,63 +104,93 @@ pub enum PlcExchangeError {
     NoConfig(Option<String>, Vec<String>),
     /// No station of the configuration project has that tag.
     NoStation(String),
-    /// Symbols that are no IEC identifiers block the export (EW-PLC-005): the findings' texts.
-    InvalidSymbols(Vec<String>),
+    /// Symbols that are no IEC identifiers block the export (EW-PLC-005): the findings.
+    InvalidSymbols(Vec<ew_checks::Finding>),
     /// The reader refused the file (a limit, a file that is no table or no AML): what the program words in the reader's
     /// language ([`crate::import::Said`]).
     Refused(ew_interop_api::ImportError),
-    /// The file cannot be read: the reason the PLC reader gives (English).
-    Unreadable(String),
-    /// The workbook cannot be written: the reason.
-    Unwritable(String),
+    /// The sheet is no tag table.
+    TagTable(ew_plc::tia::TagTableError),
+    /// The table is no instrument list.
+    InstrumentList(ew_plc::instrument::InstrumentListError),
+    /// The tag table cannot be written as a workbook.
+    Unwritable(ew_reports::xlsx::XlsxError),
     /// Reading the file panicked; the model is as it was (NFR-REL-12).
     Panicked,
 }
 
-impl fmt::Display for PlcExchangeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PlcExchangeError {
+    /// The error as a text of the program's words; the findings of a blocked export in `lang`.
+    ///
+    /// Every variant is worded here, none by a fallback: a variant added to the error does not compile until it has its
+    /// words in both languages.
+    fn text(&self, lang: &str) -> crate::Text {
+        use ew_plc::instrument::InstrumentListError as I;
+        use ew_plc::tia::TagTableError as T;
+        use ew_reports::xlsx::XlsxError as X;
+        let unreadable = ew_checks::rules::imp::unreadable_with;
         match self {
-            PlcExchangeError::NoConfig(None, names) if names.is_empty() => {
-                f.write_str("the project has no PLC configuration project: there is nothing to exchange")
+            PlcExchangeError::NoConfig(None, names) if names.is_empty() => text!("plc-no-config"),
+            PlcExchangeError::NoConfig(None, names) => text!("plc-config-several", names.join(", ")),
+            PlcExchangeError::NoConfig(Some(name), names) if names.is_empty() => {
+                text!("plc-config-named-none", name.as_str())
             }
-            PlcExchangeError::NoConfig(None, names) => write!(
-                f,
-                "the project has several PLC configuration projects ({}); name one with --config",
-                names.join(", ")
-            ),
-            PlcExchangeError::NoConfig(Some(name), names) => write!(
-                f,
-                "the project has no PLC configuration project `{name}`; it has {}",
-                if names.is_empty() {
-                    "none".to_owned()
-                } else {
-                    names.join(", ")
-                }
-            ),
-            PlcExchangeError::NoStation(tag) => {
-                write!(f, "no station of the configuration project has the tag `{tag}`")
+            PlcExchangeError::NoConfig(Some(name), names) => {
+                text!("plc-config-named", name.as_str(), names.join(", "))
             }
-            PlcExchangeError::InvalidSymbols(findings) => {
-                write!(f, "the export is blocked by EW-PLC-005: {}", findings.join("; "))
-            }
-            PlcExchangeError::Refused(e) => write!(f, "the file cannot be read: {}", e.say()),
-            PlcExchangeError::Unreadable(why) => write!(f, "the file cannot be read: {why}"),
-            PlcExchangeError::Unwritable(why) => f.write_str(why),
-            PlcExchangeError::Panicked => f.write_str(
-                "reading the file failed inside the program; the project is unchanged: report the file",
+            PlcExchangeError::NoStation(tag) => text!("plc-no-station", tag.as_str()),
+            PlcExchangeError::InvalidSymbols(findings) => text!(
+                "plc-invalid-symbols",
+                findings
+                    .iter()
+                    .map(|f| ew_checks::messages::render(f, lang))
+                    .collect::<Vec<_>>()
+                    .join("; ")
             ),
+            PlcExchangeError::Refused(e) => unreadable(ew_checks::rules::imp::refusal_text(e)),
+            PlcExchangeError::TagTable(T::Empty) => unreadable(text!("plc-tag-table-empty")),
+            PlcExchangeError::TagTable(T::MissingColumns { name, address }) => {
+                unreadable(text!("plc-tag-table-columns", *name, *address))
+            }
+            PlcExchangeError::InstrumentList(I::Empty) => unreadable(text!("plc-instrument-empty")),
+            PlcExchangeError::InstrumentList(I::MissingColumns) => {
+                unreadable(text!("plc-instrument-columns", "tag", "signal type"))
+            }
+            PlcExchangeError::InstrumentList(I::BadSignal { row, tag, word }) => unreadable(text!(
+                "plc-instrument-signal",
+                row.to_string(),
+                tag.as_str(),
+                word.as_str()
+            )),
+            PlcExchangeError::InstrumentList(I::TagTwice { row, tag }) => {
+                unreadable(text!("plc-instrument-twice", row.to_string(), tag.as_str()))
+            }
+            PlcExchangeError::Unwritable(X::TooManyRows(_, rows)) => text!(
+                "plc-unwritable-rows",
+                rows.to_string(),
+                ew_reports::xlsx::MAX_SHEET_ROWS.to_string()
+            ),
+            PlcExchangeError::Unwritable(X::TooManyColumns(..) | X::Zip(_) | X::NoBaseDigest(_)) => {
+                text!("plc-unwritable")
+            }
+            PlcExchangeError::Panicked => text!("plc-panicked"),
         }
     }
 }
 
-/// A refusal of the reader in the words of `lang`; the rest as its `Display` reads (English).
+/// The words of the error in `lang`.
 impl crate::import::Said for PlcExchangeError {
     fn said(&self, lang: &str) -> String {
+        crate::import::text_in(&self.text(lang), lang)
+    }
+}
+
+/// The error for a log: a refusal of the reader as its plain kind line; the rest in the command line's words.
+impl fmt::Display for PlcExchangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PlcExchangeError::Refused(e) => {
-                ew_checks::messages::text(&ew_checks::rules::imp::unreadable_text(e), lang)
-            }
-            other => other.to_string(),
+            PlcExchangeError::Refused(e) => write!(f, "the file cannot be read: {}", e.say()),
+            other => f.write_str(&crate::import::Said::said_by_default(other)),
         }
     }
 }
@@ -332,9 +362,7 @@ impl Session {
         if format != PlcFormat::TiaXlsx {
             let findings = ew_checks::rules::plc_wiring::InvalidSymbol.run(&q, &ew_checks::Scope::Cfg(cfg));
             if !findings.is_empty() {
-                return Err(PlcExchangeError::InvalidSymbols(
-                    findings.into_iter().map(|f| f.message()).collect(),
-                ));
+                return Err(PlcExchangeError::InvalidSymbols(findings));
             }
         }
         let scope = (!stations.is_empty()).then_some(stations.as_slice());
@@ -392,7 +420,7 @@ impl Session {
                         second: 0,
                     },
                 )
-                .map_err(|e| PlcExchangeError::Unwritable(e.to_string()))?
+                .map_err(PlcExchangeError::Unwritable)?
             }
         };
         let (stamp_format, version) = format.stamp();
@@ -571,7 +599,7 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Refused`] or [`PlcExchangeError::Unreadable`] for a file that is no table or no instrument
+    /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Refused`], [`PlcExchangeError::InstrumentList`] for a file that is no table or no instrument
     /// list, with the reason; [`PlcExchangeError::Panicked`].
     pub fn instrument_list(
         &self,
@@ -593,7 +621,7 @@ impl Session {
                 _ => String::new(),
             };
             let table = read_rows(bytes, format, &sheet, &limits).map_err(|e| unreadable(&e))?;
-            ew_plc::instrument::read_rows(&table).map_err(PlcExchangeError::Unreadable)
+            ew_plc::instrument::read_rows(&table).map_err(PlcExchangeError::InstrumentList)
         })?;
         Ok(AnyCommand {
             name: "plc.apply_instrument_list".to_owned(),
@@ -625,7 +653,7 @@ fn read_exchange_file(
         let limits = ew_import_catalog::table_limits();
         let rows =
             read_rows(bytes, SourceFormat::Xlsx, ew_plc::tia::SHEET, &limits).map_err(|e| unreadable(&e))?;
-        let image = ew_plc::tia::read_tags(&rows, lang).map_err(PlcExchangeError::Unreadable)?;
+        let image = ew_plc::tia::read_tags(&rows, lang).map_err(PlcExchangeError::TagTable)?;
         return Ok((image, ExchangeFormat::TiaXlsx, None));
     }
     let image = read_aml(bytes, &Limits::default()).map_err(|e| unreadable(&e))?;

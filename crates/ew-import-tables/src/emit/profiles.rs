@@ -60,7 +60,9 @@ pub(crate) fn emit(
                 &file,
                 None,
                 None,
-                TablesSay::ProfileRowMissing { kind: kind.into() },
+                TablesSay::ProfileRowMissing {
+                    kind: ew_interop_api::Datum::from_file(kind),
+                },
             );
             continue;
         };
@@ -108,7 +110,12 @@ fn headers(cx: &mut Cx<'_>, table: Option<&Table>) -> BTreeMap<String, Header> {
         }
         let Some(kind) = kind else { continue };
         if out.contains_key(kind) {
-            cx.malformed(row, TablesSay::ProfileRepeats { kind: kind.into() });
+            cx.malformed(
+                row,
+                TablesSay::ProfileRepeats {
+                    kind: ew_interop_api::Datum::from_file(kind),
+                },
+            );
             continue;
         }
         seen.insert(row.key().to_owned(), ());
@@ -135,7 +142,9 @@ fn colour_header(r: &mut Rd<'_>, h: &mut Header) {
                     json!([{ "code": code, "base": base, "shade": shade, "export_as": code }]),
                 );
             }
-            _ => r.fail(TablesSay::DbuCodeBad { value: cell.into() }),
+            _ => r.fail(TablesSay::DbuCodeBad {
+                value: ew_interop_api::Datum::from_file(cell),
+            }),
         }
     }
 }
@@ -151,7 +160,7 @@ fn size_header(r: &mut Rd<'_>, h: &mut Header) {
                     h.insert(member.into(), v);
                 }
                 Err(e) => r.fail(TablesSay::CellNotJson {
-                    column: col.into(),
+                    column: ew_interop_api::Datum::from_file(col),
                     reason: ew_interop_api::ReaderSaid::of(e.to_string()),
                 }),
             }
@@ -189,7 +198,7 @@ fn colour_profile(cx: &mut Cx<'_>, table: &Table, header: Header) -> Option<Valu
             cx.malformed(
                 row,
                 TablesSay::CellEmpty {
-                    column: "code".into(),
+                    column: ew_interop_api::Datum::from_file("code"),
                 },
             );
             continue;
@@ -285,9 +294,9 @@ fn size_conflict(cx: &mut Cx<'_>, row: Row<'_>, class: &str, csa: &str, first: &
     cx.malformed(
         row,
         TablesSay::SizeDiffers {
-            class: class.into(),
-            size: csa.into(),
-            first: first.into(),
+            class: ew_interop_api::Datum::from_file(class),
+            size: ew_interop_api::Datum::from_file(csa),
+            first: ew_interop_api::Datum::from_file(first),
         },
     );
 }

@@ -91,7 +91,7 @@ impl TablesImporter {
             if by_name.insert(input.name(), input).is_some() {
                 return Err(ImportError::malformed(
                     ew_interop_api::RefuseSay::TablesFileTwice {
-                        file: input.name().into(),
+                        file: ew_interop_api::Datum::from_file(input.name()),
                     },
                     None,
                 ));
@@ -148,7 +148,7 @@ impl TablesImporter {
                         return Err(ImportError::LimitExceeded {
                             say: ew_interop_api::RefuseSay::LimitOf {
                                 limit_what: what,
-                                file: (*name).into(),
+                                file: ew_interop_api::Datum::from_file(*name),
                                 limit: limit.into(),
                             }
                             .into(),
@@ -173,9 +173,9 @@ impl TablesImporter {
         if ctx.project != nil && ctx.project != project_id {
             return Err(ImportError::malformed(
                 ew_interop_api::RefuseSay::TablesProjectMismatch {
-                    context: ctx.project.to_string().into(),
-                    key: project_key.as_str().into(),
-                    project: project_id.to_string().into(),
+                    context: ew_interop_api::Datum::from_file(ctx.project.to_string()),
+                    key: ew_interop_api::Datum::from_file(project_key.as_str()),
+                    project: ew_interop_api::Datum::from_file(project_id.to_string()),
                 },
                 Some(2),
             ));
@@ -323,9 +323,12 @@ pub(crate) fn table_refusal(
             },
             None,
         )),
-        CsvError::DuplicateColumn { ref name } => {
-            Ok((TablesSay::CsvDuplicateColumn { name: name.into() }, None))
-        }
+        CsvError::DuplicateColumn { ref name } => Ok((
+            TablesSay::CsvDuplicateColumn {
+                name: ew_interop_api::Datum::from_file(name),
+            },
+            None,
+        )),
         CsvError::NotUtf8 { line } => said(TablesSay::CsvNotUtf8 { line: line.into() }, line),
         CsvError::EmptyLine { line } => said(TablesSay::CsvEmptyLine { line: line.into() }, line),
         CsvError::StrayQuote { line, column } => said(

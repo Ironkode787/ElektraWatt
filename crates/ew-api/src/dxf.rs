@@ -29,30 +29,31 @@ pub enum DxfError {
     Apply(ApplyError),
     /// The project has no drawn page of this folio (an underlay's page).
     NoPage(String),
-    /// A source the user did not embed could not be kept in the underlay cache (the words).
-    Cache(String),
+    /// A source the user did not embed could not be kept in the underlay cache.
+    Cache,
 }
 
 impl DxfError {
-    /// Its words as a text a window renders in its language: the missing unit and the missing page by key, a refusal
-    /// of the front door by its message kind, the transaction's and the cache's words as they come (English).
+    /// Its words as a text a window renders in its language: every variant by a key or a message kind, none by a
+    /// fallback.
     pub fn text(&self) -> crate::Text {
         match self {
             DxfError::NoUnit => text!("dxf-no-unit"),
             DxfError::NoPage(folio) => text!("dxf-no-page", folio.as_str()),
             DxfError::Refused(r) => r.text(),
-            DxfError::Apply(e) => crate::Text::bare(e.to_string()),
-            DxfError::Cache(words) => crate::Text::bare(words.clone()),
+            DxfError::Apply(e) => e.text(),
+            DxfError::Cache => text!("dxf-cache"),
         }
     }
 }
 
-/// The error for a log: a refusal of the front door as its plain kind line, never as a sentence; the rest as its words.
+/// The error for a log: a refusal of the front door as its plain kind line, never as a sentence; the rest in the
+/// command line's words.
 impl std::fmt::Display for DxfError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DxfError::Refused(r) => write!(f, "{r:?}"),
-            other => write!(f, "{}", other.text()),
+            other => f.write_str(&crate::import::Said::said_by_default(other)),
         }
     }
 }
@@ -60,7 +61,7 @@ impl std::fmt::Display for DxfError {
 /// The error in the words of `lang`: its text, rendered.
 impl crate::import::Said for DxfError {
     fn said(&self, lang: &str) -> String {
-        ew_checks::messages::text(&self.text(), lang)
+        crate::import::text_in(&self.text(), lang)
     }
 }
 
@@ -435,8 +436,12 @@ pub const DWG_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120)
 pub enum DwgError {
     /// No converter is configured (EW-IMP-257's explanation: what the converter is and how to give it).
     NoConverter,
-    /// The converter could not be started or ended with an error, in words.
+    /// No working folder could be made for the conversion.
+    NoWorkFolder,
+    /// The converter could not be started or ended with an error: the system's own text (a file error, the exit status).
     Failed(String),
+    /// The DXF the converter wrote is larger than an import reads (the limit in bytes).
+    OutputTooLarge(u64),
     /// The converter ran longer than [`DWG_TIMEOUT`] and was stopped.
     TimedOut,
     /// The converter ended without writing a DXF.
@@ -451,6 +456,10 @@ impl DwgError {
         use ew_interop_api::RefuseSay as R;
         match self {
             DwgError::NoConverter => R::DwgNoConverter,
+            DwgError::NoWorkFolder => R::DwgNoWorkFolder,
+            DwgError::OutputTooLarge(limit) => R::DwgOutputTooLarge {
+                limit: (*limit).into(),
+            },
             DwgError::Failed(why) => R::DwgFailed {
                 why: ew_interop_api::ReaderSaid::of(why.as_str()),
             },
@@ -502,7 +511,7 @@ impl WorkDir {
                 return Ok(WorkDir(dir));
             }
         }
-        Err(DwgError::Failed("no working folder could be made".to_owned()))
+        Err(DwgError::NoWorkFolder)
     }
 }
 
@@ -635,9 +644,7 @@ fn convert_in(
         .and_then(|f| f.take(limit + 1).read_to_end(&mut out))
         .map_err(failed)?;
     if out.len() as u64 > limit {
-        return Err(DwgError::Failed(format!(
-            "its DXF is larger than the {limit} bytes an import reads"
-        )));
+        return Err(DwgError::OutputTooLarge(limit));
     }
     Ok(out)
 }
@@ -647,6 +654,8 @@ pub fn dwg_converted(name: &str) -> crate::import::ReportEntry {
     crate::import::ReportEntry::new(
         crate::import::Code::imp(257),
         crate::import::Severity::Info,
-        ew_interop_api::DxfSay::DwgConverted { name: name.into() },
+        ew_interop_api::DxfSay::DwgConverted {
+            name: ew_interop_api::Datum::from_file(name),
+        },
     )
 }

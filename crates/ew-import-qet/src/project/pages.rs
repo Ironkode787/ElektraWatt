@@ -254,9 +254,9 @@ pub(crate) fn lift(
                 Severity::Warning,
                 QetSay::PerFolioValueDiffers {
                     property_set,
-                    name: name.into(),
+                    name: ew_interop_api::Datum::from_file(name),
                     distinct: st.folios_per_value.len().into(),
-                    list: list.into(),
+                    list: ew_interop_api::Datum::from_file(list),
                 },
             );
         }
@@ -305,7 +305,7 @@ pub fn map(
                     Code::FOREIGN_VALUE,
                     Severity::Warning,
                     QetSay::FolioKeptAsFound {
-                        folio: (&e.printed).into(),
+                        folio: ew_interop_api::Datum::from_file(&e.printed),
                     },
                 )
                 .at(loc)
@@ -326,7 +326,7 @@ pub fn map(
             Severity::Warning,
             QetSay::DefaultFolioLabel {
                 count: default_formula.len().into(),
-                example: default_formula.first().map_or("", String::as_str).into(),
+                example: ew_interop_api::Datum::from_file(default_formula.first().map_or("", String::as_str)),
             },
         );
     }
@@ -564,7 +564,7 @@ pub fn map(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
             QetSay::TopLevelNotImported {
-                name: name.into(),
+                name: ew_interop_api::Datum::from_file(name),
                 count: (*n).into(),
             },
         );
@@ -655,14 +655,14 @@ fn xref_format(project: &QetProject, findings: &mut Findings) -> Option<Value> {
     let (master, slave) = best.map_or_else(|| (ip.clone(), "(%f-%l%c)".to_owned()), |(f, _)| f);
     let mut deviate = |say: QetSay| findings.file_level(Code::imp(9), Severity::Warning, say);
     for x in &project.xrefs {
-        let kind = || x.kind.as_str().into();
+        let kind = || ew_interop_api::Datum::from_file(x.kind.as_str());
         if shared(x) != (master.clone(), slave.clone()) {
             deviate(QetSay::XrefOwnFormulas {
                 kind: kind(),
-                own_master: (&x.master_label).into(),
-                own_slave: (&x.slave_label).into(),
-                master: (&master).into(),
-                slave: (&slave).into(),
+                own_master: ew_interop_api::Datum::from_file(&x.master_label),
+                own_slave: ew_interop_api::Datum::from_file(&x.slave_label),
+                master: ew_interop_api::Datum::from_file(&master),
+                slave: ew_interop_api::Datum::from_file(&slave),
             });
         }
         if x.display != "contacts" {
@@ -677,22 +677,24 @@ fn xref_format(project: &QetProject, findings: &mut Findings) -> Option<Value> {
         for (contact, text) in &x.prefixes {
             deviate(QetSay::XrefPrefixNotPrinted {
                 kind: kind(),
-                contact: contact.into(),
-                text: text.into(),
+                contact: ew_interop_api::Datum::from_file(contact),
+                text: ew_interop_api::Datum::from_file(text),
             });
         }
     }
     if !project.xrefs.is_empty() && master != ip {
         deviate(QetSay::XrefMastersFormat {
-            master: (&master).into(),
-            report: (&ip).into(),
+            master: ew_interop_api::Datum::from_file(&master),
+            report: ew_interop_api::Datum::from_file(&ip),
         });
     }
     if let Some(f) = [&ip, &slave].into_iter().find(|f| f.contains("%f")) {
         findings.file_level(
             Code::imp(117),
             Severity::Info,
-            QetSay::XrefFolioIndex { value: f.into() },
+            QetSay::XrefFolioIndex {
+                value: ew_interop_api::Datum::from_file(f),
+            },
         );
     }
     Some(serde_json::json!({

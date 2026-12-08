@@ -355,10 +355,14 @@ fn a_wrong_row_refuses_the_map_in_words() {
     let Err(e) = r else {
         panic!("a row that does not fit the element refuses the import")
     };
-    let e = e.said_by_default();
+    let (en, nl) = (e.said_by_default(), e.said("nl-NL"));
     assert!(
-        e.contains("symbol-map.csv, line 2: coil.elmt has 2 terminals; the row names 1 connection points"),
-        "{e}"
+        en.contains("symbol-map.csv, line 2: coil.elmt has 2 terminals; the row names 1 connection points"),
+        "{en}"
+    );
+    assert!(
+        nl.contains("symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen; de rij noemt 1 aansluitpunt"),
+        "{nl}"
     );
 }
 

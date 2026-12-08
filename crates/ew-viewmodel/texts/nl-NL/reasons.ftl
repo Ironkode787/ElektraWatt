@@ -569,7 +569,6 @@ error-import-panicked = De importfunctie is gestopt door een interne fout bij he
 error-import-cancelled = De import van { $p0 } is geannuleerd; er is niets geïmporteerd.
 error-import-dropped = De import van { $p0 } is vervallen: er werd een project geopend of gesloten terwijl het bestand werd gelezen; er is niets geïmporteerd.
 reason-no-import = Er wacht geen import om te worden toegepast
-error-reimport-foreign = { $p0 } is geen eerdere import van dit project; importeer het in een nieuw project.
 reason-no-reimport = Er wacht geen nieuwe import om te worden toegepast
 reason-no-lineage = Het project bevat geen import
 reason-no-cable-part = Er staat geen kabelartikel in het project of in een geïnstalleerde bibliotheek

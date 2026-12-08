@@ -32,17 +32,24 @@ pub fn terminal(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> 
         Some("s") => Dir4::Down,
         Some("w") => Dir4::Left,
         Some(other) => {
-            return Err(ItemError(QetSay::ItemTerminalOrientation { value: other.into() }));
+            return Err(ItemError(QetSay::ItemTerminalOrientation {
+                value: ew_interop_api::Datum::from_file(other),
+            }));
         }
         None => {
             return Err(ItemError(QetSay::ItemAttributeMissing {
-                name: "orientation".into(),
+                name: ew_interop_api::Datum::from_file("orientation"),
             }));
         }
     };
     let kind = node.attribute("type").unwrap_or("Generic");
     if !matches!(kind, "Generic" | "Inner" | "Outer") {
-        ctx.unsupported(node, QetSay::TerminalTypeUnsupported { value: kind.into() });
+        ctx.unsupported(
+            node,
+            QetSay::TerminalTypeUnsupported {
+                value: ew_interop_api::Datum::from_file(kind),
+            },
+        );
     }
     out.terminals.push(Terminal {
         pos,
@@ -128,7 +135,7 @@ mod tests {
         assert_eq!(
             ctx.entries[0].say,
             Say::from(QetSay::TerminalTypeUnsupported {
-                value: "Weird".into()
+                value: ew_interop_api::Datum::from_file("Weird")
             })
         );
     }

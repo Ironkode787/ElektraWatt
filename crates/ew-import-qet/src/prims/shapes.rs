@@ -62,8 +62,8 @@ fn style(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, extra: &mut Extra) -> StyleS
         ctx.unsupported(
             node,
             QetSay::StyleUnsupported {
-                name: k.into(),
-                value: v.into(),
+                name: ew_interop_api::Datum::from_file(k),
+                value: ew_interop_api::Datum::from_file(v),
             },
         );
         extra.insert(format!("qet.style.{k}"), serde_json::Value::String(v.clone()));
@@ -111,7 +111,12 @@ pub fn line(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> Resu
     for (attr, end, other, length) in [("end1", from, to, length1), ("end2", to, from, length2)] {
         let kind = node.attribute(attr).unwrap_or("none");
         if !matches!(kind, "none" | "simple" | "triangle" | "circle" | "diamond") {
-            ctx.unsupported(node, QetSay::LineEndUnsupported { value: kind.into() });
+            ctx.unsupported(
+                node,
+                QetSay::LineEndUnsupported {
+                    value: ew_interop_api::Datum::from_file(kind),
+                },
+            );
         }
         markers.extend(end_marker(kind, end, other, length, stroke.as_ref())?);
     }
@@ -374,8 +379,8 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
     let value = |name: String, v: &str| -> Result<Decimal, ItemError> {
         Decimal::parse(v).map_err(|e| {
             ItemError(QetSay::ItemAttributeBad {
-                name: name.into(),
-                value: v.into(),
+                name: ew_interop_api::Datum::from_file(name),
+                value: ew_interop_api::Datum::from_file(v),
                 why: e.word(),
             })
         })
@@ -389,7 +394,7 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
         let x = ctx.rel_x(value(format!("x{k}"), x)?)?;
         let y = y.ok_or_else(|| {
             ItemError(QetSay::ItemAttributeMissing {
-                name: format!("y{k}").into(),
+                name: ew_interop_api::Datum::from_file(format!("y{k}")),
             })
         })?;
         let y = ctx.rel_y(value(format!("y{k}"), y)?)?;
@@ -482,7 +487,9 @@ mod tests {
         let (r, out, _) = run(r#"<line x1="0" y1="0" x2="1"/>"#, line);
         assert_eq!(
             r.unwrap_err().0,
-            QetSay::ItemAttributeMissing { name: "y2".into() }
+            QetSay::ItemAttributeMissing {
+                name: ew_interop_api::Datum::from_file("y2")
+            }
         );
         assert!(out.graphics.is_empty());
         let (r, ..) = run(r#"<line x1="abc" y1="0" x2="1" y2="1"/>"#, line);
@@ -667,7 +674,7 @@ mod tests {
         assert_eq!(
             entries[0].say,
             Say::from(QetSay::LineEndUnsupported {
-                value: "square".into()
+                value: ew_interop_api::Datum::from_file("square")
             })
         );
     }
@@ -800,7 +807,9 @@ mod tests {
         let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="1"/>"#, polygon);
         assert_eq!(
             r.unwrap_err().0,
-            QetSay::ItemAttributeMissing { name: "y2".into() }
+            QetSay::ItemAttributeMissing {
+                name: ew_interop_api::Datum::from_file("y2")
+            }
         );
         let (r, out, _) = run(r#"<polygon x1="0" y1="0" x2="1" y2="1" x4="5" y4="5"/>"#, polygon);
         r.unwrap();
@@ -825,8 +834,8 @@ mod tests {
         assert_eq!(
             r.unwrap_err().0,
             QetSay::ItemAttributeBad {
-                name: "x2".into(),
-                value: "z".into(),
+                name: ew_interop_api::Datum::from_file("x2"),
+                value: ew_interop_api::Datum::from_file("z"),
                 why: ew_interop_api::DecimalWhy::Syntax
             }
         );
@@ -842,8 +851,8 @@ mod tests {
         assert_eq!(
             entries[0].say,
             Say::from(QetSay::StyleUnsupported {
-                name: "line-style".into(),
-                value: "wavy".into()
+                name: ew_interop_api::Datum::from_file("line-style"),
+                value: ew_interop_api::Datum::from_file("wavy")
             })
         );
         let Primitive::Rect(rc) = only_prim(&out) else {

@@ -222,7 +222,7 @@ fn plc_import_card(
     let why = refusal.map(
         |(e, _)| match crate::shell::tools::command_failed(e, &Value::Null) {
             Outcome::Failed { message } => message,
-            _ => e.to_string(),
+            _ => crate::shell::tools::command_error_words(e),
         },
     );
     let named: &[String] = refusal.map_or(&[], |(_, changes)| changes.as_slice());
@@ -531,7 +531,7 @@ impl ShellModel {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
-            return failed(key!("error-plc-export"), &[&e.to_string()]);
+            return failed(key!("error-plc-export"), &[&crate::jobs::io_cause(&e)]);
         }
         let out = export
             .record

@@ -75,7 +75,12 @@ pub(crate) fn emit_conductors(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(cable_id) = cx.devices.get(cable).filter(|d| d.cable).map(|d| d.id) else {
-            cx.unresolved(row, TablesSay::NotCableDevice { value: cable.into() });
+            cx.unresolved(
+                row,
+                TablesSay::NotCableDevice {
+                    value: ew_interop_api::Datum::from_file(cable),
+                },
+            );
             continue;
         };
         let id = record_id::<Conductor>("conductors", row.key());
@@ -163,7 +168,9 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
                 })
             }
             Some(other) => {
-                r.fail(TablesSay::KindUnsupported { value: other.into() });
+                r.fail(TablesSay::KindUnsupported {
+                    value: ew_interop_api::Datum::from_file(other),
+                });
                 None
             }
         };
@@ -239,8 +246,8 @@ pub(crate) fn emit_connections(cx: &mut Cx<'_>, table: Option<&Table>) {
                             cx.unresolved(
                                 row,
                                 TablesSay::NotCableDeviceIn {
-                                    value: key.into(),
-                                    column: "cable".into(),
+                                    value: ew_interop_api::Datum::from_file(key),
+                                    column: ew_interop_api::Datum::from_file("cable"),
                                 },
                             );
                             continue;
@@ -302,13 +309,16 @@ fn route_cells(r: &mut Rd<'_>) -> Vec<((i64, i64), i64, i64)> {
     let mut out = Vec::new();
     for item in r.list("route") {
         let px = |v: &str| {
-            v.parse::<i64>()
-                .map_err(|_| TablesSay::RoutePxBad { value: v.into() })
+            v.parse::<i64>().map_err(|_| TablesSay::RoutePxBad {
+                value: ew_interop_api::Datum::from_file(v),
+            })
         };
         let parsed = match item.split(' ').collect::<Vec<_>>().as_slice() {
             [cell] => parse_cell(cell).map(|c| (c, 0, 0)),
             [cell, dx, dy] => parse_cell(cell).and_then(|c| Ok((c, px(dx)?, px(dy)?))),
-            _ => Err(TablesSay::RouteItemBad { value: item.into() }),
+            _ => Err(TablesSay::RouteItemBad {
+                value: ew_interop_api::Datum::from_file(item),
+            }),
         };
         match parsed {
             Ok(c) => out.push(c),
@@ -343,7 +353,9 @@ fn stored_route(
                 .map(|(_, p)| *p),
             _ => None,
         }
-        .ok_or_else(|| TablesSay::RouteEndNotDrawn { value: text.into() })
+        .ok_or_else(|| TablesSay::RouteEndNotDrawn {
+            value: ew_interop_api::Datum::from_file(text),
+        })
     };
     // An end the tables do not place (a strip segment's terminal, drawn from derived queries: a CP of a function no
     // symbol or black box draws) is named by the route itself: its first item is end `a`'s point, its last end `b`'s
@@ -500,7 +512,9 @@ fn drop_junction(cx: &mut Cx<'_>, ix: &mut JunctionIndex, key: &str, id: Id<Junc
             CONNECTIONS_FILE,
             Some(conn_key),
             None,
-            TablesSay::JunctionDropped { value: key.into() },
+            TablesSay::JunctionDropped {
+                value: ew_interop_api::Datum::from_file(key),
+            },
         );
     }
     touched
@@ -529,18 +543,18 @@ fn check_sequence(
     for entry in sequence {
         let Some(conn) = cx.connections.get(*entry) else {
             return Err(Refusal::Unresolved(TablesSay::SequenceUnknownConnection {
-                value: (*entry).into(),
+                value: ew_interop_api::Datum::from_file(*entry),
             }));
         };
         if !ends_here(&conn.a) && !ends_here(&conn.b) {
             return Err(Refusal::Malformed(TablesSay::SequenceNotAtJunction {
-                connection: (*entry).into(),
-                junction: key.into(),
+                connection: ew_interop_api::Datum::from_file(*entry),
+                junction: ew_interop_api::Datum::from_file(key),
             }));
         }
         if !listed.insert(entry) {
             return Err(Refusal::Malformed(TablesSay::SequenceListedTwice {
-                connection: (*entry).into(),
+                connection: ew_interop_api::Datum::from_file(*entry),
             }));
         }
         ids.push(conn.id);
@@ -548,8 +562,8 @@ fn check_sequence(
     for conn_key in ix.ends.get(&id).map(Vec::as_slice).unwrap_or_default() {
         if cx.connections.contains_key(conn_key) && !listed.contains(conn_key.as_str()) {
             return Err(Refusal::Malformed(TablesSay::SequenceMissing {
-                connection: conn_key.into(),
-                junction: key.into(),
+                connection: ew_interop_api::Datum::from_file(conn_key),
+                junction: ew_interop_api::Datum::from_file(key),
             }));
         }
     }

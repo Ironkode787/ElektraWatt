@@ -220,13 +220,15 @@ impl<'a> PrimCtx<'a> {
     ///
     /// [`ItemError`] if it is missing or not a decimal.
     pub fn decimal(&self, node: Node<'_, '_>, name: &str) -> Result<Decimal, ItemError> {
-        let s = node
-            .attribute(name)
-            .ok_or_else(|| ItemError(QetSay::ItemAttributeMissing { name: name.into() }))?;
+        let s = node.attribute(name).ok_or_else(|| {
+            ItemError(QetSay::ItemAttributeMissing {
+                name: ew_interop_api::Datum::from_file(name),
+            })
+        })?;
         Decimal::parse(s).map_err(|e| {
             ItemError(QetSay::ItemAttributeBad {
-                name: name.into(),
-                value: s.into(),
+                name: ew_interop_api::Datum::from_file(name),
+                value: ew_interop_api::Datum::from_file(s),
                 why: e.word(),
             })
         })
@@ -304,7 +306,7 @@ impl<'a> PrimCtx<'a> {
 /// The item error of the value `what` (a QET attribute) that `error` refuses.
 pub fn value_bad(what: &str, error: crate::decimal::DecimalError) -> ItemError {
     ItemError(QetSay::ItemValueBad {
-        attribute: what.into(),
+        attribute: ew_interop_api::Datum::from_file(what),
         why: error.word(),
     })
 }
@@ -326,7 +328,12 @@ pub fn parse_description(description: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: 
             "input" => text::input(node, ctx, out),
             "terminal" => terminal::terminal(node, ctx, out),
             other => {
-                ctx.unsupported(node, QetSay::ElementUnsupported { name: other.into() });
+                ctx.unsupported(
+                    node,
+                    QetSay::ElementUnsupported {
+                        name: ew_interop_api::Datum::from_file(other),
+                    },
+                );
                 Ok(())
             }
         };

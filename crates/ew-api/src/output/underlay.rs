@@ -490,7 +490,7 @@ impl crate::Session {
                 UnderlaySource::Pdf { .. } => UnderlayFormat::Pdf,
                 UnderlaySource::Dxf(_) => UnderlayFormat::Dxf,
             };
-            keep_source(&sha, &format, &kept).map_err(DxfError::Cache)?;
+            keep_source(&sha, &format, &kept).map_err(|()| DxfError::Cache)?;
         }
         let mode = ew_interop_api::ImportMode::Lenient;
         let command =
@@ -505,17 +505,15 @@ impl crate::Session {
 ///
 /// # Errors
 ///
-/// The refusal in words when the cache directory is unknown or cannot be written.
-pub(crate) fn keep_source(sha: &[u8; 32], format: &UnderlayFormat, bytes: &[u8]) -> Result<(), String> {
-    let refused =
-        || "The underlay's file could not be kept in the underlay cache; embed it instead.".to_owned();
-    let dir = underlay_cache_dir().ok_or_else(refused)?;
-    std::fs::create_dir_all(&dir).map_err(|_| refused())?;
+/// `()` when the cache directory is unknown or cannot be written ([`DxfError::Cache`] says so in words).
+pub(crate) fn keep_source(sha: &[u8; 32], format: &UnderlayFormat, bytes: &[u8]) -> Result<(), ()> {
+    let dir = underlay_cache_dir().ok_or(())?;
+    std::fs::create_dir_all(&dir).map_err(|_| ())?;
     let path = dir.join(format!("{}.{}", hex(sha), ext(format)));
     if path.is_file() {
         return Ok(());
     }
-    ew_store::file::write_replacing(&path, bytes).map_err(|_| refused())
+    ew_store::file::write_replacing(&path, bytes).map_err(|_| ())
 }
 
 #[cfg(test)]

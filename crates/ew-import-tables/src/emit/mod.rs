@@ -260,7 +260,7 @@ impl<'l> Cx<'l> {
                     self.unresolved(
                         *row,
                         TablesSay::ParentDropped {
-                            parent: parent.into(),
+                            parent: ew_interop_api::Datum::from_file(parent),
                         },
                     );
                 }
@@ -290,7 +290,7 @@ impl<'l> Cx<'l> {
 
     /// The endpoint named by `text` in the endpoint notation of the README.
     pub(crate) fn endpoint(&self, text: &str) -> Result<Endpoint, TablesSay> {
-        let value = || -> ew_interop_api::Datum { text.into() };
+        let value = || -> ew_interop_api::Datum { ew_interop_api::Datum::from_file(text) };
         if let Some(j) = text.strip_prefix('@') {
             return self
                 .junctions
@@ -304,12 +304,13 @@ impl<'l> Cx<'l> {
                 .get(f)
                 .ok_or_else(|| TablesSay::unknown(ew_interop_api::Thing::InterruptionPoint, f))?;
             if !info.ip {
-                return Err(TablesSay::NotInterruptionPoint { value: f.into() });
+                return Err(TablesSay::NotInterruptionPoint {
+                    value: ew_interop_api::Datum::from_file(f),
+                });
             }
-            let cp = info
-                .cps
-                .first()
-                .ok_or_else(|| TablesSay::InterruptionPointNoCp { value: f.into() })?;
+            let cp = info.cps.first().ok_or_else(|| TablesSay::InterruptionPointNoCp {
+                value: ew_interop_api::Datum::from_file(f),
+            })?;
             return Ok(Endpoint::Cp(info.id, cp.idx));
         }
         let (owner, rest) = text
@@ -353,14 +354,14 @@ impl<'l> Cx<'l> {
         }
         match (nth, hits.len()) {
             (_, 0) => Err(TablesSay::DeviceNoCp {
-                device: owner.into(),
-                designation: designation.into(),
+                device: ew_interop_api::Datum::from_file(owner),
+                designation: ew_interop_api::Datum::from_file(designation),
             }),
             (None, 1) => Ok(hits.remove(0)),
             (None, n) => Err(TablesSay::EndpointAmbiguous {
                 value: value(),
                 count: n.into(),
-                designation: designation.into(),
+                designation: ew_interop_api::Datum::from_file(designation),
             }),
             (Some(k), n) if k <= n => Ok(hits.swap_remove(k - 1)),
             (Some(k), n) => Err(TablesSay::OccurrenceOf {
@@ -403,13 +404,13 @@ impl<'l> Cx<'l> {
         }
         match hits.len() {
             0 => Err(TablesSay::TerminalNoCp {
-                terminal: terminal.into(),
-                selector: sel.into(),
+                terminal: ew_interop_api::Datum::from_file(terminal),
+                selector: ew_interop_api::Datum::from_file(sel),
             }),
             1 => Ok(hits.remove(0)),
             n => Err(TablesSay::TerminalCpAmbiguous {
-                terminal: terminal.into(),
-                selector: sel.into(),
+                terminal: ew_interop_api::Datum::from_file(terminal),
+                selector: ew_interop_api::Datum::from_file(sel),
                 count: n.into(),
             }),
         }
@@ -427,8 +428,12 @@ const ROW_PX: i64 = 80;
 /// The cell `<row><column>` (`B8`: row B, column 8) as `(column, row)` indexes, columns 0–16, rows A–H.
 pub(crate) fn parse_cell(cell: &str) -> Result<(i64, i64), TablesSay> {
     let (row_bad, col_bad) = (
-        || TablesSay::FrameRowRange { cell: cell.into() },
-        || TablesSay::FrameColumnRange { cell: cell.into() },
+        || TablesSay::FrameRowRange {
+            cell: ew_interop_api::Datum::from_file(cell),
+        },
+        || TablesSay::FrameColumnRange {
+            cell: ew_interop_api::Datum::from_file(cell),
+        },
     );
     let mut chars = cell.chars();
     let row = chars.next().ok_or_else(row_bad)?;

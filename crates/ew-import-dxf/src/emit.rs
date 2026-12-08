@@ -353,7 +353,7 @@ pub fn convert(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
                 DxfSay::LayerHidden {
-                    layer: layer.into(),
+                    layer: ew_interop_api::Datum::from_file(layer),
                     count: u64::from(*n).into(),
                 },
             )
@@ -366,8 +366,8 @@ pub fn convert(
                 Code::imp(252),
                 Severity::Warning,
                 DxfSay::ShxSubstituted {
-                    font: font.into(),
-                    family: (*family).into(),
+                    font: ew_interop_api::Datum::from_file(font),
+                    family: ew_interop_api::Datum::from_file(*family),
                 },
             )
             .at(loc(None)),
@@ -379,7 +379,7 @@ pub fn convert(
                 Code::imp(253),
                 Severity::Info,
                 DxfSay::EntitiesUnsupported {
-                    entity: entity.into(),
+                    entity: ew_interop_api::Datum::from_file(entity),
                     count: u64::from(*n).into(),
                 },
             )
@@ -394,7 +394,9 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(254),
                 Severity::Info,
-                DxfSay::ExternalFile { name: name.into() },
+                DxfSay::ExternalFile {
+                    name: ew_interop_api::Datum::from_file(name),
+                },
             )
             .at(loc(None)),
         );
@@ -405,7 +407,7 @@ pub fn convert(
                 Code::imp(255),
                 Severity::Info,
                 DxfSay::HatchPattern {
-                    pattern: pattern.into(),
+                    pattern: ew_interop_api::Datum::from_file(pattern),
                     count: u64::from(*n).into(),
                 },
             )
@@ -432,7 +434,9 @@ fn layout_entities(d: &Drawing, conv: &mut Converter<'_>, name: &str) -> Result<
         .iter()
         .find(|l| l.name.eq_ignore_ascii_case(name))
         .ok_or_else(|| {
-            ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoLayout { name: name.into() })
+            ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoLayout {
+                name: ew_interop_api::Datum::from_file(name),
+            })
         })?;
     let record = layout.record.clone();
     let record_name = record

@@ -205,7 +205,7 @@ pub fn symbols(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
                 DxfSay::BlockNoPins {
-                    block: block.name.clone().into(),
+                    block: ew_interop_api::Datum::from_file(block.name.clone()),
                 },
             ));
         }
@@ -241,13 +241,13 @@ pub fn symbols(
                 Severity::Warning,
                 match factor {
                     Some(factor) => DxfSay::PinsSnappedScalable {
-                        block: name.into(),
-                        moved: moved.into(),
-                        factor: factor.into(),
+                        block: ew_interop_api::Datum::from_file(name),
+                        moved: ew_interop_api::Datum::from_file(moved),
+                        factor: ew_interop_api::Datum::from_file(factor),
                     },
                     None => DxfSay::PinsSnapped {
-                        block: name.into(),
-                        moved: moved.into(),
+                        block: ew_interop_api::Datum::from_file(name),
+                        moved: ew_interop_api::Datum::from_file(moved),
                     },
                 },
             ));

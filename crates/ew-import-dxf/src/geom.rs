@@ -1388,7 +1388,7 @@ impl<'d> Converter<'d> {
             self.notes.skipped.push((
                 key.to_owned(),
                 DxfSay::BlockTooDeep {
-                    block: block.name.clone().into(),
+                    block: ew_interop_api::Datum::from_file(block.name.clone()),
                     limit: MAX_NESTING.into(),
                 },
             ));

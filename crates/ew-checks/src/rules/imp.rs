@@ -258,7 +258,12 @@ pub fn refusal_text(e: &ew_interop_api::ImportError) -> Text {
 /// The words of a refusal of a file a plain read gives (an exchange file, a round trip's file): what is wrong
 /// ([`refusal_text`]) after "the file cannot be read".
 pub fn unreadable_text(e: &ew_interop_api::ImportError) -> Text {
-    keyed(key!("import-refusal-unreadable")).with("why", ew_l10n::TextArg::Text(refusal_text(e)))
+    unreadable_with(refusal_text(e))
+}
+
+/// `why` after "the file cannot be read": the one frame of a file that a plain read does not take, whoever says why.
+pub fn unreadable_with(why: Text) -> Text {
+    keyed(key!("import-refusal-unreadable")).with("why", ew_l10n::TextArg::Text(why))
 }
 
 impl Rule for ImportEntries {

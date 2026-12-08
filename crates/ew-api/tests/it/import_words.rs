@@ -234,7 +234,9 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         "De ODA File Converter was niet klaar binnen 120 seconden en is gestopt."
     );
     let said = |say: ew_interop_api::CatalogSay, lang| ew_api::import::said(&say.into(), lang);
-    let not_his = || ew_interop_api::CatalogSay::RejectNotHis { number: "P-1".into() };
+    let not_his = || ew_interop_api::CatalogSay::RejectNotHis {
+        number: ew_interop_api::Datum::from_file("P-1"),
+    };
     assert_eq!(
         said(not_his(), "en-GB"),
         "row rejected: `P-1` is not his to change"
@@ -452,8 +454,8 @@ fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
     let said = |member: &str, lang| {
         ew_api::import::said(
             &CatalogSay::MapColumnMissing {
-                header: "EAN".into(),
-                member: PartMember::of(member),
+                header: ew_interop_api::Datum::from_file("EAN"),
+                member: PartMember::of(&ew_api::catalog::Member::parse(member).expect("a member")),
             }
             .into(),
             lang,
@@ -481,4 +483,105 @@ fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
             format!("de kolom `EAN` ({nl}) van de koppeling staat niet in de tabel")
         );
     }
+}
+
+/// The errors of the program's own types (a decimal, a date, a colour, an image, a row of the symbol map) are words of the
+/// program, never the error's English quoted: each reads in Dutch with no English in it, in full.
+#[test]
+fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
+    use ew_interop_api::{ColourWhy, Datum, ImageWhy, NumberWhy, QetSay, RefuseSay, Say, TablesSay};
+    let nl = |say: Say| ew_api::import::said(&say, "nl-NL");
+    let from_file = Datum::from_file;
+    assert_eq!(
+        nl(TablesSay::CellNotDec {
+            column: from_file("parts"),
+            value: from_file("1.50"),
+            number_why: NumberWhy::NotCanonical,
+        }
+        .into()),
+        "rij overgeslagen: kolom `parts`: `1.50` is geen decimaal getal: het staat niet in de canonieke vorm (hoogstens 3 decimalen, geen nullen aan het eind, geen '+', geen '-0', geen voorloopnullen)"
+    );
+    assert_eq!(
+        nl(TablesSay::CellNotDate {
+            column: from_file("created"),
+            value: from_file("31-12-2026"),
+        }
+        .into()),
+        "rij overgeslagen: kolom `created`: `31-12-2026` is geen datum (JJJJ-MM-DD)"
+    );
+    assert_eq!(
+        nl(TablesSay::CellColourInvalid {
+            column: from_file("colour"),
+            value: from_file("BKBNRD"),
+            colour_why: ColourWhy::Count,
+        }
+        .into()),
+        "rij overgeslagen: kolom `colour`: `BKBNRD`: een kleur heeft een of twee codes"
+    );
+    assert_eq!(
+        nl(TablesSay::RectReversed {
+            value: from_file("10;10;0;0")
+        }
+        .into()),
+        "rij overgeslagen: kolom `embedded_rect`: `10;10;0;0` heeft een tweede hoek die kleiner is dan de eerste"
+    );
+    assert_eq!(
+        nl(QetSay::ImageRefused {
+            image_why: ImageWhy::TooManyPixels,
+        }
+        .into()),
+        "afbeelding overgeslagen: de afbeelding heeft meer pixels dan een tekening kan tonen; verklein hem en voeg hem opnieuw toe"
+    );
+    assert_eq!(
+        nl(RefuseSay::QetMapCpsCount {
+            line: 2u32.into(),
+            name: from_file("coil.elmt"),
+            terminals: 2u32.into(),
+            count: 1u32.into(),
+        }
+        .into()),
+        "symbol-map.csv, regel 2: coil.elmt heeft 2 aansluitingen; de rij noemt 1 aansluitpunt"
+    );
+}
+
+/// The three ways of a Dutch window that read English: a source key that is none (the map form), a drawing import that
+/// the transaction refuses or the cache cannot keep, and the library's own error; each is worded by its error's own words.
+#[test]
+fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
+    use ew_api::catalog::{CatalogError, map_path};
+    use ew_api::dxf::DxfError;
+    use ew_api::import::{ApplyError, Said};
+    let root = crate::common::Dir(ew_testdir::fresh_dir("walk-source-key"));
+    let Err(e) = map_path(&root.0, "a b/c") else {
+        panic!("a key that is no file name is refused")
+    };
+    assert!(matches!(e, CatalogError::SourceKey(_)));
+    assert_eq!(
+        e.said("nl-NL"),
+        "`a b/c` is geen bronsleutel (1 tot 64 van a-z, 0-9, `-`, `_`, `.`; niet beginnend met `.`)"
+    );
+    assert_eq!(
+        e.said("en-GB"),
+        "`a b/c` is not a source key (1 to 64 of a-z, 0-9, `-`, `_`, `.`; not starting with `.`)"
+    );
+    assert_eq!(
+        DxfError::Cache.said("nl-NL"),
+        "Het bestand van de ondergrond kon niet in de ondergrondcache worden bewaard; sluit het in plaats daarvan in."
+    );
+    let too_large = DxfError::Apply(ApplyError::TooLarge {
+        file: "plan.dxf".to_owned(),
+        records: 9,
+    });
+    assert_eq!(
+        too_large.said("nl-NL"),
+        "plan.dxf maakt meer records dan een import kan vastleggen (9); er is niets geïmporteerd."
+    );
+    assert_eq!(
+        DxfError::Apply(ApplyError::NoLineage).said("nl-NL"),
+        "De import noemt geen afstamming; er is niets geïmporteerd."
+    );
+    assert_eq!(
+        CatalogError::NeedsBump(vec!["line 2: A1 (1.0.0)".to_owned()]).said("nl-NL"),
+        "1 artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): line 2: A1 (1.0.0)"
+    );
 }

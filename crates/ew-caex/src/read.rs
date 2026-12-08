@@ -44,13 +44,13 @@ pub fn read_aml(bytes: &[u8], limits: &Limits) -> Result<ExchangeImage, ImportEr
     let root = parse(text, limits)?;
     if root.name != "CAEXFile" {
         return Err(unsupported(ew_interop_api::RefuseSay::CaexRoot {
-            root: root.name.to_string().into(),
+            root: ew_interop_api::Datum::from_file(&root.name),
         }));
     }
     let version = root.attr("SchemaVersion").unwrap_or("");
     if !(version == "2.15" || version.starts_with("3.")) {
         return Err(unsupported(ew_interop_api::RefuseSay::CaexVersion {
-            version: version.to_string().into(),
+            version: ew_interop_api::Datum::from_file(version),
         }));
     }
     let project = root
@@ -486,9 +486,9 @@ impl El {
         };
         text.parse().map(Some).map_err(|_| {
             malformed(ew_interop_api::RefuseSay::CaexAttributeNotNumber {
-                name: name.into(),
-                element: self.attr("Name").unwrap_or("").into(),
-                value: text.into(),
+                name: ew_interop_api::Datum::from_file(name),
+                element: ew_interop_api::Datum::from_file(self.attr("Name").unwrap_or("")),
+                value: ew_interop_api::Datum::from_file(text),
             })
         })
     }
@@ -562,7 +562,7 @@ fn parse(text: &str, limits: &Limits) -> Result<El, ImportError> {
                         b"quot" => '"',
                         other => {
                             return Err(malformed(ew_interop_api::RefuseSay::UnknownEntity {
-                                entity: String::from_utf8_lossy(other).into_owned().into(),
+                                entity: ew_interop_api::Datum::from_file(String::from_utf8_lossy(other)),
                             }));
                         }
                     },

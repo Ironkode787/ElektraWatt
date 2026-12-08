@@ -247,7 +247,7 @@ fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, I
             _ if closed => {
                 return Err(malformed(
                     ew_interop_api::RefuseSay::TextAfterQuote {
-                        text: c.to_string().into(),
+                        text: ew_interop_api::Datum::from_file(c.to_string()),
                     },
                     Some(line),
                 ));
@@ -666,7 +666,9 @@ mod tests {
         assert_eq!(
             csv("a,b\n\"x\"y,1\n"),
             Err(malformed(
-                ew_interop_api::RefuseSay::TextAfterQuote { text: "y".into() },
+                ew_interop_api::RefuseSay::TextAfterQuote {
+                    text: ew_interop_api::Datum::from_file("y")
+                },
                 Some(2)
             ))
         );

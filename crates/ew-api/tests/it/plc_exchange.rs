@@ -889,6 +889,88 @@ fn a_file_that_is_no_exchange_file_is_refused() {
     );
 }
 
+/// What a Dutch window shows when a PLC file or a project does not allow the exchange: every reason in Dutch with no
+/// English in it, and the command line's English beside it (the words come from the same kinds).
+#[test]
+fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
+    let s = exchange();
+    let date = ew_reports::xlsx::DateTime {
+        year: 2026,
+        month: 1,
+        day: 2,
+        hour: 0,
+        minute: 0,
+        second: 0,
+    };
+    let sheet = vec![
+        vec!["A".to_owned(), "B".to_owned()],
+        vec!["1".to_owned(), "2".to_owned()],
+    ];
+    let book = ew_reports::xlsx::plain_xlsx(ew_plc::tia::SHEET, &sheet, 2, date).unwrap();
+    let both = |e: &ew_api::plc_exchange::PlcExchangeError, en: &str, nl: &str| {
+        assert_eq!(e.said("en-GB"), en);
+        assert_eq!(e.said("nl-NL"), nl);
+    };
+    // A workbook without the columns of a tag table.
+    let e = s
+        .plc_import(&book, &PlcOptions::default())
+        .expect_err("no tag table");
+    both(
+        &e,
+        "the file cannot be read: the sheet has no column `Name` or no column `Logical Address`: it is not a tag table",
+        "het bestand kan niet worden gelezen: het blad heeft geen kolom `Name` of geen kolom `Logical Address`: het is geen PLC-kenmerkentabel",
+    );
+    // An instrument list without its columns, and one with a signal type that is none.
+    let e = s
+        .instrument_list(
+            None,
+            b"name,kind
+A,B
+",
+        )
+        .expect_err("no instrument list");
+    both(
+        &e,
+        "the file cannot be read: the table has no column `tag` or no column `signal type`: it is not an instrument list",
+        "het bestand kan niet worden gelezen: de tabel heeft geen kolom `tag` of geen kolom `signal type`: het is geen instrumentenlijst",
+    );
+    let e = s
+        .instrument_list(
+            None,
+            b"tag,signal type
+CV-V-40,relay
+",
+        )
+        .expect_err("no signal type");
+    both(
+        &e,
+        "the file cannot be read: row 2: the signal type of CV-V-40 is `relay`; it is DI, DO, AI or AO",
+        "het bestand kan niet worden gelezen: rij 2: het signaaltype van CV-V-40 is `relay`; het is DI, DO, AI of AO",
+    );
+    // A project that has no PLC configuration project, and a name it does not have.
+    let blank = common::new_project(7);
+    let e = blank
+        .plc_import(&book, &PlcOptions::default())
+        .expect_err("no configuration");
+    both(
+        &e,
+        "The project has no PLC configuration project: there is nothing to exchange.",
+        "Het project heeft geen PLC-configuratieproject: er is niets uit te wisselen.",
+    );
+    let named = PlcOptions {
+        config: Some("Line 9".to_owned()),
+        ..PlcOptions::default()
+    };
+    let e = blank
+        .plc_import(&book, &named)
+        .expect_err("no such configuration");
+    both(
+        &e,
+        "The project has no PLC configuration project `Line 9`; it has none.",
+        "Het project heeft geen PLC-configuratieproject `Line 9`; het heeft er geen.",
+    );
+}
+
 /// The function of -201K1 that carries its bus port.
 fn bus_function(s: &Session) -> Id<ew_schema::Function> {
     let q = s.query();

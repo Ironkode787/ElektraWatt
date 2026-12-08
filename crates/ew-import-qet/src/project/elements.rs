@@ -658,7 +658,7 @@ impl Mx<'_, '_> {
                 Code::imp(103),
                 Severity::Info,
                 QetSay::LabelShared {
-                    label: label.trim().into(),
+                    label: ew_interop_api::Datum::from_file(label.trim()),
                 },
             ),
             TagOutcome::Frozen => self.at_device(
@@ -667,7 +667,7 @@ impl Mx<'_, '_> {
                 Code::imp(103),
                 Severity::Info,
                 QetSay::LabelOffRule {
-                    label: label.trim().into(),
+                    label: ew_interop_api::Datum::from_file(label.trim()),
                 },
             ),
             TagOutcome::Unlabeled => *unlabeled.entry(e.diagram).or_default() += 1,
@@ -679,7 +679,7 @@ impl Mx<'_, '_> {
                     Code::FOREIGN_VALUE,
                     Severity::Warning,
                     QetSay::LabelNotIdent {
-                        label: label.trim().into(),
+                        label: ew_interop_api::Datum::from_file(label.trim()),
                     },
                 );
             }
@@ -1146,7 +1146,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
                     QetSay::ElementDroppedPosition
                 } else {
                     QetSay::ElementDroppedDefinition {
-                        path: (&el.type_path).into(),
+                        path: ew_interop_api::Datum::from_file(&el.type_path),
                     }
                 };
                 mx.findings
@@ -1469,7 +1469,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
         let loc = mx.findings.loc(Some(&folio), None, None);
         let say = QetSay::ElementsUnlabelled {
             count: n.into(),
-            letter: FALLBACK_LETTER.into(),
+            letter: ew_interop_api::Datum::from_file(FALLBACK_LETTER),
         };
         mx.findings.push(UNLABELED, Severity::Info, loc, say);
     }
@@ -1478,7 +1478,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
             Code::FOREIGN_VALUE,
             Severity::Warning,
             QetSay::ElementInfoKept {
-                name: name.into(),
+                name: ew_interop_api::Datum::from_file(name),
                 count: n.into(),
             },
         );
@@ -1598,9 +1598,9 @@ fn map_reports(
                 Code::imp(115),
                 Severity::Warning,
                 QetSay::FolioReportNamesDiffer {
-                    source: a.into(),
-                    target: b.into(),
-                    pair: name.as_str().into(),
+                    source: ew_interop_api::Datum::from_file(a),
+                    target: ew_interop_api::Datum::from_file(b),
+                    pair: ew_interop_api::Datum::from_file(name.as_str()),
                 },
             );
         }
@@ -1631,8 +1631,8 @@ fn map_reports(
                     Code::imp(115),
                     Severity::Warning,
                     QetSay::FolioReportSharesName {
-                        name: n.as_str().into(),
-                        named: name.as_str().into(),
+                        name: ew_interop_api::Datum::from_file(n.as_str()),
+                        named: ew_interop_api::Datum::from_file(name.as_str()),
                     },
                 );
                 name
@@ -1665,7 +1665,7 @@ fn map_reports(
             Code::imp(115),
             Severity::Warning,
             QetSay::IpNameExplicitPairs {
-                name: name.into(),
+                name: ew_interop_api::Datum::from_file(name),
                 count: pairs.len().into(),
             },
         );
@@ -1725,7 +1725,7 @@ fn map_reports(
             loc,
             QetSay::FolioReportNamesSynthesised {
                 count: n.into(),
-                folio: (&folio).into(),
+                folio: ew_interop_api::Datum::from_file(&folio),
             },
         );
     }

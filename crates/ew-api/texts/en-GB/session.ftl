@@ -1392,3 +1392,29 @@ member-eplan-structure = EPLAN structure
 field-word-logo = Company logo
 field-project-settings-wire-default = Wire default
 field-word-params = Parameters
+
+## A PLC exchange the project or the file does not allow
+
+plc-no-config = The project has no PLC configuration project: there is nothing to exchange.
+plc-config-several = The project has several PLC configuration projects ({ $p0 }); name one.
+plc-config-named = The project has no PLC configuration project `{ $p0 }`; it has { $p1 }.
+plc-config-named-none = The project has no PLC configuration project `{ $p0 }`; it has none.
+plc-no-station = No station of the configuration project has the tag `{ $p0 }`.
+plc-invalid-symbols = The export is blocked by EW-PLC-005: { $p0 }
+plc-tag-table-empty = the sheet is empty: a tag table starts with the header row
+plc-tag-table-columns = the sheet has no column `{ $p0 }` or no column `{ $p1 }`: it is not a tag table
+plc-instrument-empty = the table is empty: an instrument list starts with the header row
+plc-instrument-columns = the table has no column `{ $p0 }` or no column `{ $p1 }`: it is not an instrument list
+plc-instrument-signal = row { $p0 }: the signal type of { $p1 } is `{ $p2 }`; it is DI, DO, AI or AO
+plc-instrument-twice = row { $p0 }: the tag { $p1 } is in the list twice
+plc-unwritable-rows = The tag table would have { $p0 } rows; a sheet holds at most { $p1 }: export fewer stations.
+plc-unwritable = The tag table cannot be written as a workbook.
+plc-panicked = Reading the file failed inside the program; the project is unchanged: report the file.
+
+## An import that is not applied, a re-import of a file that is no earlier import, a parts import that needs a bump
+
+import-apply-too-large = { $p0 } makes more records than one import can record ({ $p1 }); nothing was imported.
+import-apply-no-lineage = The import names no lineage; nothing was imported.
+import-not-a-reimport = { $p0 } is not an earlier import of this project; import it into a new project instead.
+dxf-cache = The underlay's file could not be kept in the underlay cache; embed it instead.
+catalog-needs-bump = { $p0 } parts changed under their published version (give the import `--bump` to write them as the next patch version): { $p1 }

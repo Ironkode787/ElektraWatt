@@ -74,7 +74,7 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
                 todo.push((entry.path(), path, depth + 1));
             } else if meta.is_dir() {
                 let say = QetSay::CollectionTooDeep {
-                    path: path.as_str().into(),
+                    path: ew_interop_api::Datum::from_file(path.as_str()),
                     depth: MAX_DEPTH.into(),
                 };
                 too_deep.push((path, say.into()));
@@ -97,7 +97,7 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
         let len = std::fs::metadata(&file).map_err(|e| io(&file, e))?.len();
         if len > max {
             let say = QetSay::CollectionTooLarge {
-                path: path.as_str().into(),
+                path: ew_interop_api::Datum::from_file(path.as_str()),
                 limit: max.into(),
             };
             skipped.push((path, say.into()));
@@ -174,11 +174,13 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
     for (path, bytes) in &collection.elements {
         let file = path.rsplit('/').next().unwrap_or(path);
         let not_converted = |reason: Say| QetSay::CollectionNotConverted {
-            path: path.into(),
+            path: ew_interop_api::Datum::from_file(path),
             reason,
         };
         let result = std::str::from_utf8(bytes)
-            .map_err(|_| QetSay::CollectionNotUtf8 { path: path.into() })
+            .map_err(|_| QetSay::CollectionNotUtf8 {
+                path: ew_interop_api::Datum::from_file(path),
+            })
             .and_then(|xml| {
                 let src = ElementSource::new(file, Some(path)).map_err(|e| not_converted(Say::from(e)))?;
                 read_element(xml, &src, &lineage, project, &limits)
@@ -216,7 +218,9 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
             report.push(ReportEntry::new(
                 crate::import::Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                QetSay::CollectionElementTwice { path: path.into() },
+                QetSay::CollectionElementTwice {
+                    path: ew_interop_api::Datum::from_file(path),
+                },
             ));
             continue;
         }

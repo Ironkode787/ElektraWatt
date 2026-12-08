@@ -408,8 +408,13 @@ pub(crate) fn purposes(text: &str) -> (Vec<String>, Vec<String>) {
     (categories, kinds)
 }
 
-fn api_refusal(e: ApiError) -> Outcome {
+/// A library operation's refusal in the window's words: a refusal of the command by the window's own function for those,
+/// a reference that no library holds or an item at another version by its reason.
+pub(super) fn api_refusal(e: ApiError) -> Outcome {
     match e {
+        ApiError::Cmd(command) => Outcome::Failed {
+            message: crate::shell::tools::command_error_words(&command),
+        },
         ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-part-other-version")),
         ApiError::Library { .. } => Outcome::refused(key!("reason-part-not-installed")),
         ApiError::Strip(ew_api::output::StripEditError::Refused(reason_key)) => Outcome::Refused {

@@ -363,13 +363,13 @@ impl Session {
         let refuse = |why: SetRefusal| {
             let say = match &why {
                 SetRefusal::Field { column, .. } => CatalogSay::RejectFieldRefused {
-                    column: column.as_str().into(),
+                    column: ew_interop_api::Datum::from_file(column.as_str()),
                 },
                 SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown {
-                    part: n.as_str().into(),
+                    part: ew_interop_api::Datum::from_file(n.as_str()),
                 },
                 SetRefusal::NotHis { number, .. } => CatalogSay::RejectNotHis {
-                    number: number.as_str().into(),
+                    number: ew_interop_api::Datum::from_file(number.as_str()),
                 },
                 SetRefusal::Read(r) => r.say(),
             };
@@ -604,7 +604,7 @@ impl Session {
             Value::Object(o) => Ok(o),
             _ => Err(SetRefusal::Read(RowRefusal::Host(
                 CatalogSay::RejectFieldRefused {
-                    column: String::new().into(),
+                    column: ew_interop_api::Datum::from_file(String::new()),
                 },
             ))),
         }

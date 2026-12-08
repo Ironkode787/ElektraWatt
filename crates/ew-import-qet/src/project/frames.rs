@@ -231,7 +231,7 @@ pub fn build(
             report_once(
                 findings,
                 QetSay::TitleBlockTemplateMissing {
-                    name: attr("titleblocktemplate").unwrap_or_default().into(),
+                    name: ew_interop_api::Datum::from_file(attr("titleblocktemplate").unwrap_or_default()),
                 },
             );
         }
@@ -450,7 +450,9 @@ fn template(text: &str, ctx: &BTreeMap<String, Var>, report: &mut dyn FnMut(QetS
         }
         Var::Text(v) => {
             if PATHS.contains(&name) {
-                report(QetSay::TitleBlockPathVariable { name: name.into() });
+                report(QetSay::TitleBlockPathVariable {
+                    name: ew_interop_api::Datum::from_file(name),
+                });
             }
             literal(out, v);
         }
@@ -531,7 +533,7 @@ fn title_block(
         .collect();
     if cols.is_empty() || rows.is_empty() || cols.iter().chain(&rows).any(Option::is_none) {
         report(QetSay::TitleBlockGridBad {
-            template: (&t.name).into(),
+            template: ew_interop_api::Datum::from_file(&t.name),
         });
         return None;
     }
@@ -553,7 +555,7 @@ fn title_block(
         let (c0, r0) = (c.col as usize, c.row as usize);
         if c0 >= nc || r0 >= nr {
             report(QetSay::TitleBlockCellOutside {
-                template: (&t.name).into(),
+                template: ew_interop_api::Datum::from_file(&t.name),
             });
             continue;
         }
@@ -613,7 +615,7 @@ fn title_block(
                 match logo_image(t, logo, (x0, y0, x1, y1), assets) {
                     Ok(image) => logos.push(image),
                     Err(reason) => report(QetSay::LogoNotImported {
-                        logo: logo.into(),
+                        logo: ew_interop_api::Datum::from_file(logo),
                         logo_reason: reason,
                     }),
                 }

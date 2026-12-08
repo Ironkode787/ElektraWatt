@@ -151,7 +151,9 @@ fn drop_project(cx: &mut Cx<'_>, key: &str, id: Id<PlcConfigProject>) {
             "devices.csv",
             Some(device),
             None,
-            TablesSay::StationDropped { value: key.into() },
+            TablesSay::StationDropped {
+                value: ew_interop_api::Datum::from_file(key),
+            },
         );
     }
 }
@@ -162,7 +164,9 @@ fn drop_project(cx: &mut Cx<'_>, key: &str, id: Id<PlcConfigProject>) {
 /// One `position_map` item: `<solenoid>:<channel expression>` (`14:2p`), the expression stored as
 /// `MapSpec::Expr` like `bit_of` (the derivation parses it).
 fn parse_solenoid(item: &str) -> Result<SolenoidChannel, TablesSay> {
-    let bad = || TablesSay::SolenoidBad { value: item.into() };
+    let bad = || TablesSay::SolenoidBad {
+        value: ew_interop_api::Datum::from_file(item),
+    };
     let (solenoid, channel) = item.split_once(':').ok_or_else(bad)?;
     let (solenoid, channel) = (solenoid.trim(), channel.trim());
     if channel.is_empty() || channel.contains(':') {
@@ -180,7 +184,9 @@ fn parse_solenoid(item: &str) -> Result<SolenoidChannel, TablesSay> {
 fn parse_io(item: &str) -> Result<IoRange, TablesSay> {
     let mut parts = item.split(':');
     let (dir, bits, class, rest) = (parts.next(), parts.next(), parts.next(), parts.next());
-    let bad = || TablesSay::IoBad { value: item.into() };
+    let bad = || TablesSay::IoBad {
+        value: ew_interop_api::Datum::from_file(item),
+    };
     if rest.is_some() {
         return Err(bad());
     }
@@ -251,8 +257,8 @@ pub(crate) fn read_part_plc<'t>(
             None => {
                 if !map.is_empty() {
                     r.fail(TablesSay::ColumnNeeds {
-                        column: "position_map".into(),
-                        other: "positions".into(),
+                        column: ew_interop_api::Datum::from_file("position_map"),
+                        other: ew_interop_api::Datum::from_file("positions"),
                     });
                 }
                 None
@@ -268,23 +274,23 @@ pub(crate) fn read_part_plc<'t>(
             }),
             (Some(_), None) => {
                 r.fail(TablesSay::ColumnRequiredWith {
-                    column: "channel_kind".into(),
-                    other: "channel_count".into(),
+                    column: ew_interop_api::Datum::from_file("channel_kind"),
+                    other: ew_interop_api::Datum::from_file("channel_count"),
                 });
                 None
             }
             (None, Some(_)) => {
                 r.fail(TablesSay::ColumnNeeds {
-                    column: "channel_kind".into(),
-                    other: "channel_count".into(),
+                    column: ew_interop_api::Datum::from_file("channel_kind"),
+                    other: ew_interop_api::Datum::from_file("channel_count"),
                 });
                 None
             }
             (None, None) => {
                 if data_type.is_some() || designation.is_some() {
                     r.fail(TablesSay::ColumnsNeed {
-                        columns: "data_type, designation".into(),
-                        other: "channel_count".into(),
+                        columns: ew_interop_api::Datum::from_file("data_type, designation"),
+                        other: ew_interop_api::Datum::from_file("channel_count"),
                     });
                 }
                 None
@@ -379,7 +385,7 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
             cx.malformed(
                 row,
                 TablesSay::ChannelRepeats {
-                    module: module.into(),
+                    module: ew_interop_api::Datum::from_file(module),
                     number: number.into(),
                 },
             );

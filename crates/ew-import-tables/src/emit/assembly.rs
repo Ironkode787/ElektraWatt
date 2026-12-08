@@ -152,7 +152,7 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             cx.malformed(
                 row,
                 TablesSay::OrderCodeRepeats {
-                    assembly: assembly.into(),
+                    assembly: ew_interop_api::Datum::from_file(assembly),
                     n: n.into(),
                 },
             );
@@ -162,13 +162,15 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut problem = None;
         for (key, id) in &covered {
             if !distinct.insert(*id) {
-                problem = Some(TablesSay::CoversListedTwice { key: (*key).into() });
+                problem = Some(TablesSay::CoversListedTwice {
+                    key: ew_interop_api::Datum::from_file(*key),
+                });
                 break;
             }
             if !forest.within(assembly_id, *id) {
                 problem = Some(TablesSay::CoversNotDescendant {
-                    key: (*key).into(),
-                    assembly: assembly.into(),
+                    key: ew_interop_api::Datum::from_file(*key),
+                    assembly: ew_interop_api::Datum::from_file(assembly),
                 });
                 break;
             }

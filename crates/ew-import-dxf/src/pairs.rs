@@ -217,7 +217,7 @@ impl<'a> Pairs<'a> {
         let k = kind(code).ok_or_else(|| {
             malformed(
                 ew_interop_api::RefuseSay::DxfUnknownGroupCode {
-                    code: code.to_string().into(),
+                    code: ew_interop_api::Datum::from_file(code.to_string()),
                 },
                 at,
             )
@@ -231,7 +231,7 @@ impl<'a> Pairs<'a> {
                     .ok_or_else(|| {
                         malformed(
                             ew_interop_api::RefuseSay::DxfValueNotNumber {
-                                code: code.to_string().into(),
+                                code: ew_interop_api::Datum::from_file(code.to_string()),
                             },
                             at,
                         )
@@ -251,7 +251,7 @@ impl<'a> Pairs<'a> {
                     .ok_or_else(|| {
                         malformed(
                             ew_interop_api::RefuseSay::DxfValueNotInteger {
-                                code: code.to_string().into(),
+                                code: ew_interop_api::Datum::from_file(code.to_string()),
                             },
                             at,
                         )
@@ -295,7 +295,7 @@ impl<'a> Pairs<'a> {
         let k = kind(code).ok_or_else(|| {
             malformed(
                 ew_interop_api::RefuseSay::DxfUnknownGroupCode {
-                    code: code.to_string().into(),
+                    code: ew_interop_api::Datum::from_file(code.to_string()),
                 },
                 None,
             )

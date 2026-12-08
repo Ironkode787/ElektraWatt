@@ -440,7 +440,11 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<QetSay>), QetSay> {
                 GraphicShape::Polyline(p)
             }
         }
-        other => return Err(QetSay::ShapeTypeUnknown { value: other.into() }),
+        other => {
+            return Err(QetSay::ShapeTypeUnknown {
+                value: ew_interop_api::Datum::from_file(other),
+            });
+        }
     };
     let dash = match s.pen_style.as_str() {
         "" | "SolidLine" => LineDash::Solid,
@@ -452,7 +456,9 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<QetSay>), QetSay> {
             LineDash::DashDot
         }
         other => {
-            notes.push(QetSay::ShapePenStyle { value: other.into() });
+            notes.push(QetSay::ShapePenStyle {
+                value: ew_interop_api::Datum::from_file(other),
+            });
             LineDash::Solid
         }
     };
@@ -461,14 +467,16 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<QetSay>), QetSay> {
         "" | "#000000" | "#ff000000" | "black"
     ) {
         notes.push(QetSay::ShapePenColour {
-            value: (&s.pen_color).into(),
+            value: ew_interop_api::Datum::from_file(&s.pen_color),
         });
     }
     let fill = match s.brush_style.as_str() {
         "" | "NoBrush" => false,
         "SolidPattern" => true,
         other => {
-            notes.push(QetSay::ShapeBrush { value: other.into() });
+            notes.push(QetSay::ShapeBrush {
+                value: ew_interop_api::Datum::from_file(other),
+            });
             true
         }
     };
@@ -532,6 +540,24 @@ pub(crate) fn rounded(r: Rect, rx: i64, ry: i64) -> Vec<Pt2> {
     out
 }
 
+/// An image of a project that is not taken: the reason the asset rules give, each of them with its word (an exhaustive
+/// match, so a reason added to them has no way into the report before it has its words).
+fn image_refused(e: &ew_schema::AssetError) -> QetSay {
+    use ew_interop_api::ImageWhy as W;
+    use ew_schema::AssetError as A;
+    QetSay::ImageRefused {
+        image_why: match e {
+            A::UnknownFormat => W::UnknownFormat,
+            A::TooLarge { .. } => W::TooLarge,
+            A::TooManyNodes => W::TooManyNodes,
+            A::TooManyPixels { .. } => W::TooManyPixels,
+            A::Damaged(_) => W::Damaged,
+            A::Base64 => W::NotBase64,
+            A::UnsafeSvg(_) => W::UnsafeSvg,
+        },
+    }
+}
+
 impl ItemsOut {
     /// Takes an image file into the batch's assets, once per content, and returns its SHA-256 and its pixel
     /// size (`None` for an SVG without one). The bytes are held to the limits an image given as data to
@@ -549,11 +575,8 @@ impl ItemsOut {
                 limit: ew_schema::MAX_LOGO_BYTES.into(),
             });
         }
-        let refused = |e: &dyn std::fmt::Display| QetSay::ImageRefused {
-            reason: ew_interop_api::ReaderSaid::of(e.to_string()),
-        };
-        let (format, size) = ew_schema::sniff(&bytes).map_err(|e| refused(&e))?;
-        ew_schema::pixel_limit(format, size).map_err(|e| refused(&e))?;
+        let (format, size) = ew_schema::sniff(&bytes).map_err(|e| image_refused(&e))?;
+        ew_schema::pixel_limit(format, size).map_err(|e| image_refused(&e))?;
         let sha = Sha256(sha2::Sha256::digest(&bytes).into());
         if !self
             .assets
@@ -571,9 +594,7 @@ impl ItemsOut {
 /// at `(x, y)`.
 fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
     let (x, y) = i.x.zip(i.y).ok_or(QetSay::ImageBadPosition)?;
-    let bytes = ew_schema::base64_decode(&i.data).map_err(|e| QetSay::ImageRefused {
-        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
-    })?;
+    let bytes = ew_schema::base64_decode(&i.data).map_err(|e| image_refused(&e))?;
     let (sha, size) = out.store_image(bytes)?;
     let (w, h) = size.ok_or(QetSay::ImageNoSize)?;
     let scale = i.scale.unwrap_or(Decimal::from_int(1));
@@ -616,5 +637,34 @@ mod tests {
         assert!(p.iter().all(|q| r.contains(*q)), "{p:?}");
         let unique: BTreeSet<_> = p.iter().map(|q| (q.x, q.y)).collect();
         assert_eq!(unique.len(), p.len(), "no repeated point");
+    }
+
+    /// An image the asset rules refuse is refused by a word of the program, never by the rules' own English.
+    #[test]
+    fn an_image_the_asset_rules_refuse_names_its_reason_as_a_word() {
+        use ew_interop_api::{Arg, ImageWhy, Word};
+        let mut out = ItemsOut {
+            records: Vec::new(),
+            assets: Vec::new(),
+        };
+        let mut why = |bytes: Vec<u8>| match out.store_image(bytes) {
+            Err(say) => {
+                let say = ew_interop_api::Say::from(say);
+                assert_eq!(say.kind, "qet-image-refused");
+                match say.arg("image_why") {
+                    Some(Arg::Text(w)) => w.clone(),
+                    other => panic!("a word of the program, not {other:?}"),
+                }
+            }
+            Ok(_) => panic!("the image is refused"),
+        };
+        assert_eq!(why(b"not an image".to_vec()), ImageWhy::UnknownFormat.stored());
+        // The signature of a PNG file and nothing after it: a header cut short.
+        assert_eq!(why(b"\x89PNG\r\n\x1a\n".to_vec()), ImageWhy::Damaged.stored());
+        let bad = ew_schema::base64_decode("not base64!").expect_err("not base64");
+        assert_eq!(
+            ew_interop_api::Say::from(image_refused(&bad)).arg("image_why"),
+            Some(&Arg::Text(ImageWhy::NotBase64.stored().to_owned()))
+        );
     }
 }

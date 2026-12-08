@@ -130,6 +130,12 @@ impl Member {
     }
 }
 
+impl ew_interop_api::MemberName for Member {
+    fn member_name(&self) -> String {
+        self.name()
+    }
+}
+
 impl fmt::Display for Member {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.name())
@@ -174,25 +180,31 @@ pub enum MapError {
 impl MapError {
     /// What is wrong, as a message kind with arguments: the program words it in the reader's language.
     pub fn say(&self) -> ew_interop_api::Say {
-        use ew_interop_api::{PartMember, ReaderSaid, RefuseSay as R};
+        use ew_interop_api::{Datum, PartMember, ReaderSaid, RefuseSay as R};
         match self {
             MapError::Syntax(m) => R::MapSyntax {
                 reason: ReaderSaid::of(m.as_str()),
             },
             MapError::UnknownMember(m) => R::MapUnknownMember {
-                member: m.as_str().into(),
+                member: Datum::from_file(m),
             },
             MapError::BadKey(m) => R::MapBadKey {
-                member: m.as_str().into(),
+                member: Datum::from_file(m),
             },
             MapError::BadLanguage(l) => R::MapBadLanguage {
-                language: l.as_str().into(),
+                language: Datum::from_file(l),
             },
             MapError::Missing(m) => R::MapMissing {
-                member: PartMember::of(m),
+                member: PartMember::of(&Member::field(m)),
             },
-            MapError::EmptyHeader(m) => R::MapEmptyHeader {
-                member: PartMember::of(m),
+            // The member of an empty header was read as a member before; a text that is none is a member nobody knows.
+            MapError::EmptyHeader(m) => match Member::parse(m) {
+                Ok(member) => R::MapEmptyHeader {
+                    member: PartMember::of(&member),
+                },
+                Err(_) => R::MapUnknownMember {
+                    member: Datum::from_file(m),
+                },
             },
             MapError::MixedDescription => R::MapMixedDescription,
         }
@@ -302,15 +314,16 @@ impl ColumnMap {
 ///
 /// # Errors
 ///
-/// A message saying what is wrong.
-pub fn check_source_key(key: &str) -> Result<(), String> {
+/// The message kind that says the key is not one ([`ew_interop_api::RefuseSay::SourceKeyBad`]).
+pub fn check_source_key(key: &str) -> Result<(), ew_interop_api::Say> {
     let ok_chars = key
         .bytes()
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.'));
     if key.is_empty() || key.len() > 64 || !ok_chars || key.starts_with('.') {
-        return Err(format!(
-            "`{key}` is not a source key (1 to 64 of a-z, 0-9, `-`, `_`, `.`; not starting with `.`)"
-        ));
+        return Err(ew_interop_api::RefuseSay::SourceKeyBad {
+            key: ew_interop_api::Datum::from_file(key),
+        }
+        .into());
     }
     Ok(())
 }

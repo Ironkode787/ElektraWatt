@@ -76,10 +76,11 @@ pub use report::{
     Severity, SourceInfo, SourceLocation,
 };
 pub use say::{
-    ArchiveNameWhy, Arg, ArgClass, ArgType, Arrow, Breach, CatalogSay, Datum, DecimalWhy, Dimension,
-    Direction, DropReason, DxfSay, EndReason, EplanSay, FromSource, IdentWhy, LengthUnit, LimitWhat,
-    LogoReason, PartIdent, PartMember, PropertySet, QetSay, ReaderSaid, RefuseSay, ReportMember, Role,
-    RouteReason, RunLeaf, RunSay, Say, TableRows, TablesSay, Thing, Word, words,
+    ArchiveNameWhy, Arg, ArgClass, ArgType, Arrow, Breach, CatalogSay, ColourWhy, Datum, DecimalWhy,
+    Dimension, Direction, DropReason, DxfSay, EndReason, EplanSay, FromSource, IdentWhy, ImageWhy,
+    LengthUnit, LimitWhat, LogoReason, MemberName, NumberWhy, PartIdent, PartMember, PropertySet, QetSay,
+    ReaderSaid, RefuseSay, ReportMember, Role, RouteReason, RunLeaf, RunSay, Say, TableRows, TablesSay,
+    Thing, Word, words,
 };
 
 /// The library ID of EW's system library: the compiled-in starter `ew-starter`, the

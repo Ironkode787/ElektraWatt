@@ -114,7 +114,7 @@ fn load(name: &str, file: &str, text: &str, findings: &mut Findings) -> Result<O
             Err((what, limit)) => Err(ImportError::LimitExceeded {
                 say: ew_interop_api::RefuseSay::LimitOf {
                     limit_what: what,
-                    file: file.into(),
+                    file: ew_interop_api::Datum::from_file(file),
                     limit: limit.into(),
                 }
                 .into(),

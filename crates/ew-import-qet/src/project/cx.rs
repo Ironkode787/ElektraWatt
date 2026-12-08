@@ -121,7 +121,7 @@ impl Findings {
                     QetSay::ProjectFindingsCapped {
                         count: total.into(),
                         limit: self.cap.into(),
-                        per_code: per_code.into(),
+                        per_code: ew_interop_api::Datum::from_file(per_code),
                     },
                 )
                 .at(loc),

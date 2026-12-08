@@ -76,7 +76,9 @@ fn tag_scheme(r: &mut Rd<'_>) -> TagScheme {
         Some(s) => match s.strip_prefix("named:").map(|n| parse_ident("scheme", n)) {
             Some(Ok(name)) => TagScheme::Named(name),
             _ => {
-                r.fail(TablesSay::SchemeInvalid { value: s.into() });
+                r.fail(TablesSay::SchemeInvalid {
+                    value: ew_interop_api::Datum::from_file(s),
+                });
                 TagScheme::Default
             }
         },
@@ -99,7 +101,9 @@ fn strip_groups(r: &mut Rd<'_>) -> Vec<TerminalGroup> {
                 label: ew_mltext::MlText::neutral(label),
                 extra: Default::default(),
             }),
-            None => r.fail(TablesSay::StripGroupBad { value: item.into() }),
+            None => r.fail(TablesSay::StripGroupBad {
+                value: ew_interop_api::Datum::from_file(item),
+            }),
         }
     }
     out
@@ -161,7 +165,9 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
                 Some(s) => match parse_dec3("cable_length", s).ok().and_then(dec3_mm_to_nm) {
                     Some(nm) if nm.0 > 0 => LengthSource::Manual(nm),
                     _ => {
-                        r.fail(TablesSay::CableLengthBad { value: s.into() });
+                        r.fail(TablesSay::CableLengthBad {
+                            value: ew_interop_api::Datum::from_file(s),
+                        });
                         LengthSource::Missing
                     }
                 },
@@ -182,15 +188,15 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
             for column in ["plc_role", "plc_order"] {
                 if r.text(column).is_some() {
                     r.fail(TablesSay::ColumnNeeds {
-                        column: column.into(),
-                        other: "plc_station".into(),
+                        column: ew_interop_api::Datum::from_file(column),
+                        other: ew_interop_api::Datum::from_file("plc_station"),
                     });
                 }
             }
         } else if plc_role.is_none() {
             r.fail(TablesSay::ColumnRequiredWith {
-                column: "plc_role".into(),
-                other: "plc_station".into(),
+                column: ew_interop_api::Datum::from_file("plc_role"),
+                other: ew_interop_api::Datum::from_file("plc_station"),
             });
         }
         if let Err(e) = r.finish() {
@@ -325,7 +331,7 @@ pub(crate) fn emit_terminals(cx: &mut Cx<'_>, table: Option<&Table>) {
             && row.key() != format!("{s}:{d}")
         {
             r.fail(TablesSay::KeyMustBe {
-                key: format!("{s}:{d}").into(),
+                key: ew_interop_api::Datum::from_file(format!("{s}:{d}")),
             });
         }
         if let Err(e) = r.finish() {
@@ -341,7 +347,12 @@ pub(crate) fn emit_terminals(cx: &mut Cx<'_>, table: Option<&Table>) {
             .filter(|d| d.strip_field_side.is_some())
             .map(|d| d.id)
         else {
-            cx.unresolved(row, TablesSay::NotStrip { value: strip.into() });
+            cx.unresolved(
+                row,
+                TablesSay::NotStrip {
+                    value: ew_interop_api::Datum::from_file(strip),
+                },
+            );
             continue;
         };
         let id = record_id::<Device>("terminals", row.key());
@@ -448,16 +459,16 @@ fn function_cps(
                 ew_interop_api::Role::Aux
             };
             r.fail(TablesSay::TemplateOrigin {
-                part: part.into(),
+                part: ew_interop_api::Datum::from_file(part),
                 template: n.into(),
-                fndef: fndef.into(),
+                fndef: ew_interop_api::Datum::from_file(fndef),
                 role,
             });
         }
     } else if template.is_some() {
         r.fail(TablesSay::ColumnNeeds {
-            column: "template".into(),
-            other: "part".into(),
+            column: ew_interop_api::Datum::from_file("template"),
+            other: ew_interop_api::Datum::from_file("part"),
         });
     }
     // The CPs follow the entry `ew-derive` reads for a function without `template_entry`
@@ -591,7 +602,9 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
         let mut overrides = Vec::new();
         for item in r.list("cp_aliases") {
             let Some((d, alias)) = item.split_once('=') else {
-                r.fail(TablesSay::CpAliasBad { value: item.into() });
+                r.fail(TablesSay::CpAliasBad {
+                    value: ew_interop_api::Datum::from_file(item),
+                });
                 continue;
             };
             let hits: Vec<&CpInfo> = cps.iter().filter(|c| c.designation.as_str() == d).collect();
@@ -605,7 +618,9 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                     closure: None,
                     extra: Default::default(),
                 }),
-                _ => r.fail(TablesSay::CpAliasNoSingleCp { value: item.into() }),
+                _ => r.fail(TablesSay::CpAliasNoSingleCp {
+                    value: ew_interop_api::Datum::from_file(item),
+                }),
             }
         }
         if let Err(e) = r.finish() {
@@ -643,7 +658,12 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
             && role == FnRole::Main
             && !mains.insert(d.clone())
         {
-            cx.malformed(row, TablesSay::MainFunctionRepeats { device: d.into() });
+            cx.malformed(
+                row,
+                TablesSay::MainFunctionRepeats {
+                    device: ew_interop_api::Datum::from_file(d),
+                },
+            );
             continue;
         }
         let Ok(cp_overrides) = KeyedList::from_vec(overrides) else {
@@ -682,7 +702,12 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let Some(d) = &info.device
             && !mains.contains(d)
         {
-            cx.unresolved(row, TablesSay::NoMainFunction { device: d.into() });
+            cx.unresolved(
+                row,
+                TablesSay::NoMainFunction {
+                    device: ew_interop_api::Datum::from_file(d),
+                },
+            );
             continue;
         }
         if let Some(d) = &info.device {
@@ -751,17 +776,21 @@ fn slot_pos(r: &mut Rd<'_>) -> Vec<(u16, Pt2)> {
     let mut out = Vec::new();
     for item in r.list("slot_pos") {
         let px = |v: &str| -> Result<Nm, TablesSay> {
-            let n: i64 = v.parse().map_err(|_| TablesSay::RoutePxBad { value: v.into() })?;
+            let n: i64 = v.parse().map_err(|_| TablesSay::RoutePxBad {
+                value: ew_interop_api::Datum::from_file(v),
+            })?;
             Grid::QET_1PX.at(n).ok_or_else(|| TablesSay::CellOutOfRange {
-                column: "slot_pos".into(),
-                value: v.into(),
+                column: ew_interop_api::Datum::from_file("slot_pos"),
+                value: ew_interop_api::Datum::from_file(v),
             })
         };
         let parsed = match item.split(' ').collect::<Vec<_>>().as_slice() {
             [slot, x, y] => {
                 parse_uint::<u16>("slot_pos", slot).and_then(|slot| Ok((slot, Pt2::new(px(x)?, px(y)?))))
             }
-            _ => Err(TablesSay::SlotPosBad { value: item.into() }),
+            _ => Err(TablesSay::SlotPosBad {
+                value: ew_interop_api::Datum::from_file(item),
+            }),
         };
         match parsed {
             Ok(p) => out.push(p),
@@ -800,7 +829,9 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(l) => match "ABCDEFGH".find(l).filter(|_| l.len() == 1) {
                 Some(k) => Orient2::ALL[k],
                 None => {
-                    r.fail(TablesSay::OrientBad { value: l.into() });
+                    r.fail(TablesSay::OrientBad {
+                        value: ew_interop_api::Datum::from_file(l),
+                    });
                     Orient2::R0
                 }
             },
@@ -808,7 +839,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         let slot_pos = slot_pos(&mut r);
         if functions.is_empty() {
             r.fail(TablesSay::CellEmpty {
-                column: "functions".into(),
+                column: ew_interop_api::Datum::from_file("functions"),
             });
         }
         if let Err(e) = r.finish() {
@@ -850,7 +881,12 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         if let Some(f) = &ip_fn
             && ip_reps.contains(f)
         {
-            cx.malformed(row, TablesSay::InterruptionPointDrawnTwice { value: f.into() });
+            cx.malformed(
+                row,
+                TablesSay::InterruptionPointDrawnTwice {
+                    value: ew_interop_api::Datum::from_file(f),
+                },
+            );
             continue;
         }
         // The CPs of a drawn black box (rule of `black_box_geometry`): exactly one function, of kind
@@ -895,7 +931,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
                 TablesSay::InterruptionPointWrongArrow {
                     direction,
                     arrow,
-                    symbol: (&symbol).into(),
+                    symbol: ew_interop_api::Datum::from_file(&symbol),
                 },
             );
             continue;
@@ -909,8 +945,8 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
             cx.malformed(
                 row,
                 TablesSay::SymbolNoArrangement {
-                    symbol: (&symbol).into(),
-                    arrangement: name.as_str().into(),
+                    symbol: ew_interop_api::Datum::from_file(&symbol),
+                    arrangement: ew_interop_api::Datum::from_file(name.as_str()),
                 },
             );
             continue;
@@ -920,7 +956,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
         for (slot, pos) in slot_pos {
             if usize::from(slot) >= sym.item.text_slots.len() {
                 slot_problem = Some(TablesSay::SymbolNoTextSlot {
-                    symbol: (&symbol).into(),
+                    symbol: ew_interop_api::Datum::from_file(&symbol),
                     slot: slot.into(),
                 });
             } else if text_slots

@@ -215,6 +215,18 @@ impl Ids {
 
 /// The product designation of a designation such as `-X1031`, `=P01+J-E-2416-X1031` or `X1031`: after the last `-`,
 /// else the text itself; the part before is the structure prefix.
+/// The member `member` of a map as the target's own table names it (a map holds only members of the table, so the
+/// name of the table's entry is the member's; a name it does not hold, which a map read from a file refuses before this
+/// is asked, is told apart by being empty).
+fn report_member(target: &ReportTarget, member: &str) -> ew_interop_api::ReportMember {
+    let name = target
+        .members()
+        .iter()
+        .find(|(m, _)| *m == member)
+        .map_or("", |(m, _)| *m);
+    ew_interop_api::ReportMember::of(name)
+}
+
 fn split_dt(text: &str) -> (&str, &str) {
     let t = text.trim();
     match t.rfind('-') {
@@ -254,8 +266,8 @@ fn level_of(text: &str, end: &str, line: usize, notes: &mut Notes) -> u8 {
                 Severity::Warning,
                 line,
                 EplanSay::LevelNotNumber {
-                    level: text.into(),
-                    end: end.into(),
+                    level: ew_interop_api::Datum::from_file(text),
+                    end: ew_interop_api::Datum::from_file(end),
                 },
             );
         }
@@ -294,8 +306,8 @@ pub fn read_report(
             if required {
                 return Err(ImportError::malformed(
                     ew_interop_api::RefuseSay::ReportColumnMissing {
-                        header: header.as_str().into(),
-                        report_member: ew_interop_api::ReportMember::of(member),
+                        header: ew_interop_api::Datum::from_file(header.as_str()),
+                        report_member: report_member(&map.target, member),
                     },
                     None,
                 ));
@@ -314,7 +326,9 @@ pub fn read_report(
             })
             .ok_or_else(|| {
                 ImportError::malformed(
-                    ew_interop_api::RefuseSay::EplanFnDefMissing { key: k.into() },
+                    ew_interop_api::RefuseSay::EplanFnDefMissing {
+                        key: ew_interop_api::Datum::from_file(k),
+                    },
                     None,
                 )
             })
@@ -340,8 +354,8 @@ pub fn read_report(
             Severity::Warning,
             1,
             EplanSay::ReportColumnMissing {
-                header: header.into(),
-                report_member: ew_interop_api::ReportMember::of(member),
+                header: ew_interop_api::Datum::from_file(header),
+                report_member: report_member(&map.target, member),
             },
         );
     }
@@ -351,7 +365,9 @@ pub fn read_report(
                 Code::imp(206),
                 Severity::Warning,
                 1,
-                EplanSay::ReportColumnUnmapped { header: h.into() },
+                EplanSay::ReportColumnUnmapped {
+                    header: ew_interop_api::Datum::from_file(h),
+                },
             );
         }
     }
@@ -376,7 +392,7 @@ pub fn read_report(
                         Severity::Error,
                         line,
                         EplanSay::NotDesignation {
-                            value: designation.into(),
+                            value: ew_interop_api::Datum::from_file(designation),
                         },
                     );
                     dropped += 1;
@@ -388,7 +404,7 @@ pub fn read_report(
                         Code::DROPPED_BY_DESIGN,
                         Severity::Info,
                         line,
-                        EplanSay::ListedTwice { value: designation.into() },
+                        EplanSay::ListedTwice { value: ew_interop_api::Datum::from_file(designation) },
                     );
                     continue;
                 }
@@ -474,7 +490,7 @@ pub fn read_report(
                         Severity::Error,
                         line,
                         EplanSay::NotStripAndTerminal {
-                            value: format!("{strip}:{designation}").into(),
+                            value: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
                         },
                     );
                     dropped += 1;
@@ -554,7 +570,7 @@ pub fn read_report(
                         Severity::Info,
                         line,
                         EplanSay::LevelFolded {
-                            terminal: format!("{strip}:{designation}").into(),
+                            terminal: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
                             level: u64::from(level).into(),
                         },
                     );
@@ -571,7 +587,7 @@ pub fn read_report(
                             Severity::Info,
                             line,
                             EplanSay::ListedTwice {
-                                value: format!("{strip}:{designation}").into(),
+                                value: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
                             },
                         );
                     }
@@ -670,8 +686,8 @@ pub fn read_report(
                         Severity::Info,
                         *line,
                         EplanSay::MultiLevelTerminal {
-                            terminal: format!("{strip}:{designation}").into(),
-                            levels: list.join(", ").into(),
+                            terminal: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
+                            levels: ew_interop_api::Datum::from_file(list.join(", ")),
                         },
                     );
                 }
@@ -729,8 +745,8 @@ pub fn read_report(
                             Severity::Warning,
                             line,
                             EplanSay::ConnectionEndNotTerminal {
-                                from: from.into(),
-                                to: to.into(),
+                                from: ew_interop_api::Datum::from_file(from),
+                                to: ew_interop_api::Datum::from_file(to),
                             },
                         );
                         dropped += 1;
@@ -741,7 +757,9 @@ pub fn read_report(
                             Code::MALFORMED_ITEM,
                             Severity::Warning,
                             line,
-                            EplanSay::ConnectionToItself { value: from.into() },
+                            EplanSay::ConnectionToItself {
+                                value: ew_interop_api::Datum::from_file(from),
+                            },
                         );
                         dropped += 1;
                         continue;

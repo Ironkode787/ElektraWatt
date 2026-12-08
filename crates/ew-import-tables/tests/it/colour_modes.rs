@@ -94,9 +94,9 @@ fn strict_refuses_a_foreign_colour_code() {
     assert_eq!(
         found[0].say,
         Say::from(TablesSay::ColourForeignRefused {
-            column: "colour".into(),
-            alias: "BR".into(),
-            code: "BN".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            alias: ew_interop_api::Datum::from_file("BR"),
+            code: ew_interop_api::Datum::from_file("BN"),
         })
     );
     at(found[0], "conductors.csv", "-106W1:BN");
@@ -131,9 +131,9 @@ fn lenient_keeps_a_foreign_colour_code_with_a_quick_fix() {
     assert_eq!(
         e.say,
         Say::from(TablesSay::ColourForeign {
-            column: "colour".into(),
-            alias: "BR".into(),
-            code: "BN".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            alias: ew_interop_api::Datum::from_file("BR"),
+            code: ew_interop_api::Datum::from_file("BN"),
         })
     );
     at(e, "conductors.csv", "-106W1:BN");
@@ -141,7 +141,10 @@ fn lenient_keeps_a_foreign_colour_code_with_a_quick_fix() {
     assert_eq!(
         e.fix,
         Some(QuickFixProposal {
-            label: TablesSay::FixUseColours { codes: "BN".into() }.into(),
+            label: TablesSay::FixUseColours {
+                codes: ew_interop_api::Datum::from_file("BN")
+            }
+            .into(),
             command: "fields.set".into(),
             params: json!({"kind": "conductor", "targets": [id], "path": "colour", "value": ["BN"]}),
         })
@@ -188,16 +191,19 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     assert_eq!(
         found[0].say,
         Say::from(TablesSay::ColourForeign {
-            column: "colour".into(),
-            alias: "BR".into(),
-            code: "BN".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            alias: ew_interop_api::Datum::from_file("BR"),
+            code: ew_interop_api::Datum::from_file("BN"),
         })
     );
     let id = record_id::<Conductor>("conductors", "-1W1:0").to_string();
     assert_eq!(
         found[0].fix,
         Some(QuickFixProposal {
-            label: TablesSay::FixUseColours { codes: "BN".into() }.into(),
+            label: TablesSay::FixUseColours {
+                codes: ew_interop_api::Datum::from_file("BN")
+            }
+            .into(),
             command: "fields.set".into(),
             params: json!({"kind": "conductor", "targets": [id], "path": "colour", "value": ["BN", "WH"]}),
         })
@@ -206,15 +212,15 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     assert_eq!(
         found[1].say,
         Say::from(TablesSay::ColourForeignMany {
-            column: "colour".into(),
-            pairs: "`WS` → `WH`, `BR` → `BN`".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            pairs: ew_interop_api::Datum::from_file("`WS` → `WH`, `BR` → `BN`"),
         })
     );
     let fix = found[1].fix.as_ref().expect("a fix");
     assert_eq!(
         fix.label,
         Say::from(TablesSay::FixUseColours {
-            codes: "WH, BN".into()
+            codes: ew_interop_api::Datum::from_file("WH, BN")
         })
     );
     assert_eq!(fix.params["value"], json!(["WH", "BN"]));
@@ -226,8 +232,8 @@ fn a_two_chunk_cell_is_kept_lenient_and_maps_both_chunks() {
     assert_eq!(
         errors(&b)[1].say,
         Say::from(TablesSay::ColourForeignManyRefused {
-            column: "colour".into(),
-            pairs: "`WS` → `WH`, `BR` → `BN`".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            pairs: ew_interop_api::Datum::from_file("`WS` → `WH`, `BR` → `BN`"),
         })
     );
 }
@@ -274,16 +280,19 @@ fn a_connection_override_gets_a_quick_fix_on_overrides_colour() {
     assert_eq!(
         e.say,
         Say::from(TablesSay::ColourForeign {
-            column: "colour".into(),
-            alias: "GE".into(),
-            code: "YE".into(),
+            column: ew_interop_api::Datum::from_file("colour"),
+            alias: ew_interop_api::Datum::from_file("GE"),
+            code: ew_interop_api::Datum::from_file("YE"),
         })
     );
     at(e, "connections.csv", "W1");
     assert_eq!(
         e.fix,
         Some(QuickFixProposal {
-            label: TablesSay::FixUseColours { codes: "YE".into() }.into(),
+            label: TablesSay::FixUseColours {
+                codes: ew_interop_api::Datum::from_file("YE")
+            }
+            .into(),
             command: "fields.set".into(),
             params: json!({
                 "kind": "connection",
@@ -367,9 +376,9 @@ fn a_colour_profile_row_follows_the_mode() {
     assert_eq!(
         found[0].say,
         Say::from(TablesSay::ColourForeign {
-            column: "code".into(),
-            alias: "WS".into(),
-            code: "WH".into(),
+            column: ew_interop_api::Datum::from_file("code"),
+            alias: ew_interop_api::Datum::from_file("WS"),
+            code: ew_interop_api::Datum::from_file("WH"),
         })
     );
     assert_eq!(found[0].fix, None);

@@ -177,47 +177,42 @@ pub enum TableImportError {
     Panicked(String),
 }
 
+/// The error for a log: a refusal as its plain kind line; the rest in the command line's words.
 impl fmt::Display for TableImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TableImportError::Read(why) => {
-                write!(f, "the file cannot be read: {}", why.say())
-            }
-            TableImportError::CsvNoTable => f.write_str("a CSV names no table: give `--table <key>`"),
-            TableImportError::NoTable => f.write_str("the workbook names no table: give `--table <key>`"),
-            TableImportError::Format(format) => write!(
-                f,
-                "the workbook is of the format `{format}`, not `{EW_FORMAT}`: export the table again"
-            ),
-            TableImportError::OtherProject(id) => {
-                write!(f, "the file was exported from another project ({id})")
-            }
-            TableImportError::Table(e) => e.fmt(f),
-            TableImportError::NoIdColumn => f.write_str(
-                "the file has no `id` column, by which its rows are matched: export the table as XLSX, or as CSV \
-                 with `--preset excel-nl`, `excel-en` or `rfc4180`, and keep the column",
-            ),
-            TableImportError::TooManyCells(n) => write!(
-                f,
-                "{n} changed cells are more than the 10,000 one import applies; split the file"
-            ),
-            TableImportError::Panicked(file) => write!(
-                f,
-                "The table import stopped on an internal error while reading {file}; nothing was changed."
-            ),
+            TableImportError::Read(why) => write!(f, "the file cannot be read: {}", why.say()),
+            other => f.write_str(&crate::import::Said::said_by_default(other)),
         }
     }
 }
 
-/// A refusal of the reader in the words of `lang`, after the sentence's own words (English); the rest as its `Display`
-/// reads.
+/// The words of the error in `lang`. The window words every variant by its own texts (`table_file.rs`'s
+/// `import_error`); here a refusal of the reader is worded in `lang` and the rest, which only the command line shows
+/// (`ew import table`), in English, its language.
 impl crate::import::Said for TableImportError {
     fn said(&self, lang: &str) -> String {
         match self {
             TableImportError::Read(why) => {
-                ew_checks::messages::text(&ew_checks::rules::imp::unreadable_text(why), lang)
+                crate::import::text_in(&ew_checks::rules::imp::unreadable_text(why), lang)
             }
-            other => other.to_string(),
+            TableImportError::CsvNoTable => "a CSV names no table: give `--table <key>`".to_owned(),
+            TableImportError::NoTable => "the workbook names no table: give `--table <key>`".to_owned(),
+            TableImportError::Format(format) => format!(
+                "the workbook is of the format `{format}`, not `{EW_FORMAT}`: export the table again"
+            ),
+            TableImportError::OtherProject(id) => format!("the file was exported from another project ({id})"),
+            TableImportError::Table(e) => e.to_string(),
+            TableImportError::NoIdColumn => "the file has no `id` column, by which its rows are matched: export \
+                 the table as XLSX, or as CSV with `--preset excel-nl`, `excel-en` or `rfc4180`, and keep the \
+                 column"
+                .to_owned(),
+            TableImportError::TooManyCells(n) => {
+                format!("{n} changed cells are more than the 10,000 one import applies; split the file")
+            }
+            TableImportError::Panicked(file) => format!(
+                "The table import stopped on an internal error while reading {file}; nothing was changed."
+            ),
         }
     }
 }

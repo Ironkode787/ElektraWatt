@@ -54,7 +54,7 @@ pub fn read_project(xml: &str, findings: &mut Findings, limits: &Limits) -> Resu
     if root.tag_name().name() != "project" {
         return Err(ImportError::unsupported(
             ew_interop_api::RefuseSay::QetRootNotProject {
-                root: clip(root.tag_name().name()).into(),
+                root: ew_interop_api::Datum::from_file(clip(root.tag_name().name())),
             },
         ));
     }
@@ -202,7 +202,7 @@ impl Reader<'_> {
                             Severity::Info,
                             loc,
                             QetSay::ElementUnsupported {
-                                name: clip(other).into(),
+                                name: ew_interop_api::Datum::from_file(clip(other)),
                             },
                         );
                     }
@@ -334,7 +334,7 @@ impl Reader<'_> {
                         Severity::Warning,
                         loc,
                         QetSay::OrientationInvalid {
-                            value: clip(v).into(),
+                            value: ew_interop_api::Datum::from_file(clip(v)),
                         },
                     );
                     0

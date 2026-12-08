@@ -1371,3 +1371,29 @@ member-eplan-structure = EPLAN-structuur
 field-word-logo = Bedrijfslogo
 field-project-settings-wire-default = Standaard draadeigenschappen
 field-word-params = Parameters
+
+## A PLC exchange the project or the file does not allow
+
+plc-no-config = Het project heeft geen PLC-configuratieproject: er is niets uit te wisselen.
+plc-config-several = Het project heeft meerdere PLC-configuratieprojecten ({ $p0 }); noem er een.
+plc-config-named = Het project heeft geen PLC-configuratieproject `{ $p0 }`; het heeft { $p1 }.
+plc-config-named-none = Het project heeft geen PLC-configuratieproject `{ $p0 }`; het heeft er geen.
+plc-no-station = Geen station van het configuratieproject heeft het kenmerk `{ $p0 }`.
+plc-invalid-symbols = De export wordt geblokkeerd door EW-PLC-005: { $p0 }
+plc-tag-table-empty = het blad is leeg: een PLC-kenmerkentabel begint met de kopregel
+plc-tag-table-columns = het blad heeft geen kolom `{ $p0 }` of geen kolom `{ $p1 }`: het is geen PLC-kenmerkentabel
+plc-instrument-empty = de tabel is leeg: een instrumentenlijst begint met de kopregel
+plc-instrument-columns = de tabel heeft geen kolom `{ $p0 }` of geen kolom `{ $p1 }`: het is geen instrumentenlijst
+plc-instrument-signal = rij { $p0 }: het signaaltype van { $p1 } is `{ $p2 }`; het is DI, DO, AI of AO
+plc-instrument-twice = rij { $p0 }: het kenmerk { $p1 } staat twee keer in de lijst
+plc-unwritable-rows = De PLC-kenmerkentabel zou { $p0 } rijen hebben; een blad bevat er hoogstens { $p1 }: exporteer minder stations.
+plc-unwritable = De PLC-kenmerkentabel kan niet als werkmap worden geschreven.
+plc-panicked = Het bestand lezen is binnen het programma mislukt; het project is ongewijzigd: meld het bestand.
+
+## An import that is not applied, a re-import of a file that is no earlier import, a parts import that needs a bump
+
+import-apply-too-large = { $p0 } maakt meer records dan een import kan vastleggen ({ $p1 }); er is niets geïmporteerd.
+import-apply-no-lineage = De import noemt geen afstamming; er is niets geïmporteerd.
+import-not-a-reimport = { $p0 } is geen eerdere import van dit project; importeer het in een nieuw project.
+dxf-cache = Het bestand van de ondergrond kon niet in de ondergrondcache worden bewaard; sluit het in plaats daarvan in.
+catalog-needs-bump = { $p0 } artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): { $p1 }

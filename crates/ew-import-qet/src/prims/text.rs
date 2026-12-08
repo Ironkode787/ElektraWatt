@@ -98,7 +98,7 @@ fn rotation(node: Node<'_, '_>, ctx: &PrimCtx<'_>) -> Result<Angle2, ItemError> 
         .map_err(|e| value_bad("rotation", e))?;
     a.0.checked_neg().map(Angle2).ok_or_else(|| {
         ItemError(QetSay::ItemValueBad {
-            attribute: "rotation".into(),
+            attribute: ew_interop_api::Datum::from_file("rotation"),
             why: ew_interop_api::DecimalWhy::OutOfRange,
         })
     })
@@ -127,9 +127,9 @@ fn alignment(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>) -> Align {
             ctx.unsupported(
                 node,
                 QetSay::AlignmentUnsupported {
-                    attribute: "Halignment".into(),
-                    value: h.into(),
-                    used: "AlignLeft".into(),
+                    attribute: ew_interop_api::Datum::from_file("Halignment"),
+                    value: ew_interop_api::Datum::from_file(h),
+                    used: ew_interop_api::Datum::from_file("AlignLeft"),
                 },
             );
             0
@@ -143,9 +143,9 @@ fn alignment(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>) -> Align {
             ctx.unsupported(
                 node,
                 QetSay::AlignmentUnsupported {
-                    attribute: "Valignment".into(),
-                    value: v.into(),
-                    used: "AlignTop".into(),
+                    attribute: ew_interop_api::Datum::from_file("Valignment"),
+                    value: ew_interop_api::Datum::from_file(v),
+                    used: ew_interop_api::Datum::from_file("AlignTop"),
                 },
             );
             0
@@ -254,7 +254,12 @@ pub fn style_key(point_size: Decimal, bold: bool, italic: bool) -> String {
 /// (EW-IMP-004, info, [`QetSay::FontNotUnderstood`]) and gives `None`.
 pub fn font_style(node: Node<'_, '_>, font: &str, ctx: &mut PrimCtx<'_>) -> Option<Ident> {
     let Some(f) = parse_qt_font(font) else {
-        ctx.unsupported(node, QetSay::FontNotUnderstood { value: font.into() });
+        ctx.unsupported(
+            node,
+            QetSay::FontNotUnderstood {
+                value: ew_interop_api::Datum::from_file(font),
+            },
+        );
         return None;
     };
     if let Some(say) = substitution(&f.family)
@@ -271,7 +276,10 @@ pub fn substitution(family: &str) -> Option<QetSay> {
         return None;
     }
     let listed = SUBSTITUTED_FAMILIES.contains(&family);
-    let (family, by) = (family.into(), DEFAULT_FAMILY.into());
+    let (family, by) = (
+        ew_interop_api::Datum::from_file(family),
+        ew_interop_api::Datum::from_file(DEFAULT_FAMILY),
+    );
     Some(if listed {
         QetSay::FontSubstituted { family, by }
     } else {
@@ -354,7 +362,12 @@ pub fn size_style(node: Node<'_, '_>, size: &str, ctx: &mut PrimCtx<'_>) -> Opti
     match Decimal::parse(size.trim()) {
         Ok(d) if !d.is_zero() && !d.is_negative() => Ident::from_input(&style_key(d, false, false)).ok(),
         _ => {
-            ctx.unsupported(node, QetSay::SizeNotUnderstood { value: size.into() });
+            ctx.unsupported(
+                node,
+                QetSay::SizeNotUnderstood {
+                    value: ew_interop_api::Datum::from_file(size),
+                },
+            );
             None
         }
     }
@@ -394,7 +407,7 @@ fn user_prop(n: &str) -> Result<SlotKind, ItemError> {
         .map(SlotKind::UserProp)
         .map_err(|e| {
             ItemError(QetSay::ItemUserPropertyBad {
-                name: format!("qet.{n}").into(),
+                name: ew_interop_api::Datum::from_file(format!("qet.{n}")),
                 ident_why: ew_interop_api::IdentWhy::from(&e),
             })
         })
@@ -416,7 +429,12 @@ pub fn static_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) 
     if let Some(colour) = node.attribute("color")
         && !matches!(colour.to_ascii_lowercase().as_str(), "black" | "#000000")
     {
-        ctx.unsupported(node, QetSay::TextColourDropped { value: colour.into() });
+        ctx.unsupported(
+            node,
+            QetSay::TextColourDropped {
+                value: ew_interop_api::Datum::from_file(colour),
+            },
+        );
         put(&mut extra, "qet.color", colour);
     }
     // QET writes the baseline of the first line; each further line stands one line spacing lower in the text's
@@ -466,7 +484,7 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
     let text_from = node.attribute("text_from").unwrap_or("UserText");
     if !matches!(text_from, "UserText" | "ElementInfo" | "CompositeText") {
         return Err(ItemError(QetSay::ItemTextFromBad {
-            value: text_from.into(),
+            value: ew_interop_api::Datum::from_file(text_from),
         }));
     }
     let align = alignment(node, ctx);
@@ -809,15 +827,15 @@ mod tests {
                 (
                     Code::FONT_SUBSTITUTED,
                     Say::from(QetSay::FontSubstituted {
-                        family: "Arial".into(),
-                        by: "Noto Sans".into()
+                        family: ew_interop_api::Datum::from_file("Arial"),
+                        by: ew_interop_api::Datum::from_file("Noto Sans")
                     })
                 ),
                 (
                     Code::FONT_SUBSTITUTED,
                     Say::from(QetSay::FontSubstitutedNoTable {
-                        family: "Comic Sans".into(),
-                        by: "Noto Sans".into()
+                        family: ew_interop_api::Datum::from_file("Comic Sans"),
+                        by: ew_interop_api::Datum::from_file("Noto Sans")
                     })
                 ),
             ]
@@ -835,7 +853,7 @@ mod tests {
         assert_eq!(
             entries[0].say,
             Say::from(QetSay::FontNotUnderstood {
-                value: "garbage".into()
+                value: ew_interop_api::Datum::from_file("garbage")
             })
         );
         assert_eq!(text_of(&out).extra["qet.font"], s("garbage"));
@@ -861,7 +879,9 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(
             entries[0].say,
-            Say::from(QetSay::TextColourDropped { value: "red".into() })
+            Say::from(QetSay::TextColourDropped {
+                value: ew_interop_api::Datum::from_file("red")
+            })
         );
         let (r, out, entries) = run(r#"<text x="0" y="0" text="a" color="black"/>"#, static_text);
         r.unwrap();
@@ -970,7 +990,7 @@ mod tests {
         assert_eq!(
             r.unwrap_err().0,
             QetSay::ItemTextFromBad {
-                value: "Magic".into()
+                value: ew_interop_api::Datum::from_file("Magic")
             }
         );
         assert!(out.graphics.is_empty() && out.slots.is_empty());

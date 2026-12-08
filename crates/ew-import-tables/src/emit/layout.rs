@@ -101,7 +101,12 @@ fn emit_spaces(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) {
             continue;
         };
         if let Some(first) = by_location.get(&node) {
-            cx.malformed(row, TablesSay::LocationHasSpace { first: first.into() });
+            cx.malformed(
+                row,
+                TablesSay::LocationHasSpace {
+                    first: ew_interop_api::Datum::from_file(first),
+                },
+            );
             continue;
         }
         by_location.insert(node, row.key().to_owned());
@@ -167,7 +172,12 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             },
         };
         if let Some(first) = spaces_used.get(&space_id) {
-            cx.malformed(row, TablesSay::SpaceHasEnclosure { first: first.into() });
+            cx.malformed(
+                row,
+                TablesSay::SpaceHasEnclosure {
+                    first: ew_interop_api::Datum::from_file(first),
+                },
+            );
             continue;
         }
         spaces_used.insert(space_id, row.key().to_owned());
@@ -326,8 +336,8 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
                 cx.malformed(
                     row,
                     TablesSay::DeviceNotUsingPart {
-                        device: device.into(),
-                        part: p.into(),
+                        device: ew_interop_api::Datum::from_file(device),
+                        part: ew_interop_api::Datum::from_file(p),
                     },
                 );
                 continue;
@@ -348,7 +358,7 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             cx.malformed(
                 row,
                 TablesSay::CarrierIsDuct {
-                    carrier: carrier.into(),
+                    carrier: ew_interop_api::Datum::from_file(carrier),
                 },
             );
             continue;
@@ -358,8 +368,8 @@ fn emit_placements(cx: &mut Cx<'_>, table: Option<&Table>, keys: &LayoutKeys) {
             cx.malformed(
                 row,
                 TablesSay::DeviceAlreadyPlaced {
-                    device: device.into(),
-                    first: first.into(),
+                    device: ew_interop_api::Datum::from_file(device),
+                    first: ew_interop_api::Datum::from_file(first),
                 },
             );
             continue;

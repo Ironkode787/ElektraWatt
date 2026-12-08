@@ -250,15 +250,8 @@ impl QetProjectImporter {
             let binding = match binding {
                 Some((el, b)) => {
                     let name = d.path.rsplit('/').next().unwrap_or(&d.path);
-                    el.bind(&b, lineage.namespace, name).map_err(|message| {
-                        ImportError::malformed(
-                            ew_interop_api::RefuseSay::QetMapLine {
-                                line: b.line.into(),
-                                reason: ew_interop_api::ReaderSaid::of(message),
-                            },
-                            None,
-                        )
-                    })?;
+                    el.bind(&b, lineage.namespace, name)
+                        .map_err(|say| ImportError::malformed(say, None))?;
                     Some(b)
                 }
                 None => None,
@@ -296,14 +289,14 @@ impl QetProjectImporter {
                 Some(n) => {
                     used_builtins.insert(b.key.clone());
                     QetSay::SymbolMapBound {
-                        file: crate::MAP_FILE.into(),
+                        file: ew_interop_api::Datum::from_file(crate::MAP_FILE),
                         line: b.line.into(),
                         count: (*n).into(),
-                        key: (&b.key).into(),
+                        key: ew_interop_api::Datum::from_file(&b.key),
                     }
                 }
                 None => QetSay::SymbolMapUnused {
-                    file: crate::MAP_FILE.into(),
+                    file: ew_interop_api::Datum::from_file(crate::MAP_FILE),
                     line: b.line.into(),
                 },
             };

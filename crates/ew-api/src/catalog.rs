@@ -36,7 +36,7 @@ pub enum CatalogError {
     /// A file could not be read or written (its name, the error).
     Io(String, std::io::Error),
     /// A source key that is not a file name.
-    SourceKey(String),
+    SourceKey(ew_interop_api::Say),
     /// The column map is not usable.
     Map(MapError),
     /// The table was refused as a whole.
@@ -50,15 +50,23 @@ pub enum CatalogError {
     NeedsBump(Vec<String>),
 }
 
-/// A refusal of the table or of the column map in the words of `lang`, as a finding is worded; the rest (a file, a
-/// library, a bump) as its `Display` reads (English).
+/// The words of the error in `lang`, every variant by its own: a refusal of the table, a column map and a source key as
+/// a finding is worded; the operating system's own text for a file; a held version that needs a bump (only the command
+/// line writes a library from a table) by a text of its own. A library's error is the library's own English here: the
+/// window words it by `library_error` before it asks for these words.
 impl crate::import::Said for CatalogError {
     fn said(&self, lang: &str) -> String {
         match self {
             CatalogError::Import(e) => crate::import::refusal_said(e, lang),
             CatalogError::Refused(r) => r.said(lang),
             CatalogError::Map(e) => crate::import::said(&e.say(), lang),
-            other => other.to_string(),
+            CatalogError::SourceKey(say) => crate::import::said(say, lang),
+            CatalogError::Io(name, e) => format!("{name}: {e}"),
+            CatalogError::Library(e) => e.to_string(),
+            CatalogError::NeedsBump(rows) => crate::import::text_in(
+                &text!("catalog-needs-bump", rows.len().to_string(), rows.join("; ")),
+                lang,
+            ),
         }
     }
 }
@@ -67,17 +75,12 @@ impl std::fmt::Display for CatalogError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CatalogError::Io(name, e) => write!(f, "{name}: {e}"),
-            CatalogError::SourceKey(m) => f.write_str(m),
+            CatalogError::SourceKey(say) => write!(f, "{say}"),
             CatalogError::Map(e) => write!(f, "{e}"),
             CatalogError::Import(e) => write!(f, "{}", e.say()),
             CatalogError::Refused(r) => write!(f, "{r:?}"),
             CatalogError::Library(e) => write!(f, "{e}"),
-            CatalogError::NeedsBump(rows) => write!(
-                f,
-                "{} parts changed under their published version (give the import `--bump` to write them as the next patch version): {}",
-                rows.len(),
-                rows.join("; ")
-            ),
+            CatalogError::NeedsBump(_) => f.write_str(&crate::import::Said::said_by_default(self)),
         }
     }
 }
@@ -207,7 +210,7 @@ pub fn read_input(path: &Path, limits: &Limits) -> Result<ImportInput, CatalogEr
         return Err(CatalogError::Import(ImportError::LimitExceeded {
             say: ew_interop_api::RefuseSay::LimitOf {
                 limit_what: ew_interop_api::LimitWhat::FileSize,
-                file: name.as_str().into(),
+                file: ew_interop_api::Datum::from_file(name.as_str()),
                 limit: limits.max_input_bytes.into(),
             }
             .into(),

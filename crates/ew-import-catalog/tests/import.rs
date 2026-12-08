@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use ew_import_catalog::{
-    CatalogTarget, ColumnMap, PartsImport, RowStatus, SourceFormat, manufacturer_item, parse_parts, part_item,
+    CatalogTarget, ColumnMap, Member, PartsImport, RowStatus, SourceFormat, manufacturer_item, parse_parts,
+    part_item,
 };
 use ew_interop_api::ew_ids::Uuid;
 use ew_interop_api::ew_schema::{Date, LibCopy, LibDocument, Manufacturer, Part, PartKind};
@@ -143,9 +144,9 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     assert_eq!(split.len(), 2);
     let flagged: Vec<_> = i.report.with_code(Code::imp(5)).map(|e| e.say.clone()).collect();
     let want = Say::from(CatalogSay::PartNumberSplit {
-        number: "A9P52616 / A9P52620".into(),
+        number: ew_interop_api::Datum::from_file("A9P52616 / A9P52620"),
         count: 2usize.into(),
-        candidates: "A9P52616 / A9P52620".into(),
+        candidates: ew_interop_api::Datum::from_file("A9P52616 / A9P52620"),
     });
     assert!(flagged.contains(&want), "{flagged:?}");
     assert!(
@@ -162,9 +163,9 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     assert_eq!(
         aliases[0].say,
         Say::from(CatalogSay::MakerAliased {
-            maker: "Schneider".into(),
-            name: "Schneider Electric".into(),
-            key: "SE".into(),
+            maker: ew_interop_api::Datum::from_file("Schneider"),
+            name: ew_interop_api::Datum::from_file("Schneider Electric"),
+            key: ew_interop_api::Datum::from_file("SE"),
         })
     );
     let se = master()[0].item_id.as_uuid();
@@ -209,8 +210,8 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
         (
             Some(8),
             Say::from(CatalogSay::RejectKindUnknown {
-                column: "Art".into(),
-                kind: "gizmo".into(),
+                column: ew_interop_api::Datum::from_file("Art"),
+                kind: ew_interop_api::Datum::from_file("gizmo"),
             })
         )
     );
@@ -218,7 +219,7 @@ fn a_mapped_list_imports_with_a_report_of_every_row() {
     // The unmapped column is reported, not guessed.
     assert!(i.report.with_code(Code::DROPPED_BY_DESIGN).any(|e| e.say
         == Say::from(CatalogSay::ColumnUnmapped {
-            header: "Bemerkung".into()
+            header: ew_interop_api::Datum::from_file("Bemerkung")
         })));
 
     // The members of one part.
@@ -915,8 +916,8 @@ fn a_map_that_does_not_fit_the_table() {
     assert!(i.report.entries.iter().any(|e| e.severity == Severity::Warning
         && e.say
             == Say::from(CatalogSay::MapColumnMissing {
-                header: "EAN".into(),
-                member: PartMember::of("gtin"),
+                header: ew_interop_api::Datum::from_file("EAN"),
+                member: PartMember::of(&Member::field("gtin")),
             })));
 }
 

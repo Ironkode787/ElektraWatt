@@ -165,19 +165,25 @@ impl RowRefusal {
             RowRefusal::NoPartNumber => CatalogSay::RejectNoPartNumber,
             RowRefusal::NoManufacturer => CatalogSay::RejectNoManufacturer,
             RowRefusal::ErrorCell { column, error } => CatalogSay::RejectErrorCell {
-                column: column.into(),
-                error: error.into(),
+                column: ew_interop_api::Datum::from_file(column),
+                error: ew_interop_api::Datum::from_file(error),
             },
             RowRefusal::Value(say) => say.clone(),
             RowRefusal::Host(say) => say.clone(),
             RowRefusal::Ambiguous { maker, keys } => CatalogSay::RejectMakerAmbiguous {
-                maker: maker.into(),
-                keys: keys.join(", ").into(),
+                maker: ew_interop_api::Datum::from_file(maker),
+                keys: ew_interop_api::Datum::from_file(keys.join(", ")),
             },
-            RowRefusal::MakerWithoutLetters(t) => CatalogSay::RejectMakerNoLetters { maker: t.into() },
-            RowRefusal::NumberWithoutLetters(t) => CatalogSay::RejectNumberNoLetters { number: t.into() },
+            RowRefusal::MakerWithoutLetters(t) => CatalogSay::RejectMakerNoLetters {
+                maker: ew_interop_api::Datum::from_file(t),
+            },
+            RowRefusal::NumberWithoutLetters(t) => CatalogSay::RejectNumberNoLetters {
+                number: ew_interop_api::Datum::from_file(t),
+            },
             RowRefusal::Repeats { line } => CatalogSay::RejectRepeats { line: (*line).into() },
-            RowRefusal::NoNextVersion(v) => CatalogSay::RejectNoNextVersion { version: v.into() },
+            RowRefusal::NoNextVersion(v) => CatalogSay::RejectNoNextVersion {
+                version: ew_interop_api::Datum::from_file(v),
+            },
         }
     }
 }
@@ -472,9 +478,9 @@ impl<'m> Makers<'m> {
                         Code::ALIAS_MAPPED,
                         Severity::Info,
                         CatalogSay::MakerAliased {
-                            maker: text.into(),
-                            name: name.into(),
-                            key: (&m.key).into(),
+                            maker: ew_interop_api::Datum::from_file(text),
+                            name: ew_interop_api::Datum::from_file(name),
+                            key: ew_interop_api::Datum::from_file(&m.key),
                         },
                     )
                     .at(at.clone()),
@@ -504,7 +510,7 @@ impl<'m> Makers<'m> {
         }
         let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name})).map_err(|e| {
             RowRefusal::Value(CatalogSay::RejectMakerUnrecordable {
-                maker: text.into(),
+                maker: ew_interop_api::Datum::from_file(text),
                 reason: ew_interop_api::ReaderSaid::of(e.to_string()),
             })
         })?;
@@ -513,8 +519,8 @@ impl<'m> Makers<'m> {
                 Code::imp(5),
                 Severity::Warning,
                 CatalogSay::MakerNew {
-                    name: (&name).into(),
-                    key: (&key).into(),
+                    name: ew_interop_api::Datum::from_file(&name),
+                    key: ew_interop_api::Datum::from_file(&key),
                 },
             )
             .at(at.clone()),
@@ -566,9 +572,9 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
         Some(n) if !unit.is_empty() => {
             let Some(u) = Unit::named(unit) else {
                 return Err(CatalogSay::RejectTechUnit {
-                    column: column.into(),
-                    value: cell.into(),
-                    symbol: unit.into(),
+                    column: ew_interop_api::Datum::from_file(column),
+                    value: ew_interop_api::Datum::from_file(cell),
+                    symbol: ew_interop_api::Datum::from_file(unit),
                 });
             };
             json!({"value": n, "unit": u.spelling()})
@@ -578,8 +584,8 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
     let probe = json!({"key": key, "value": value});
     serde_json::from_value::<ew_interop_api::ew_schema::TechValue>(probe.clone()).map_err(|e| {
         CatalogSay::RejectTechValue {
-            column: column.into(),
-            value: cell.into(),
+            column: ew_interop_api::Datum::from_file(column),
+            value: ew_interop_api::Datum::from_file(cell),
             reason: ew_interop_api::ReaderSaid::of(e.to_string()),
         }
     })?;
@@ -616,8 +622,8 @@ fn kind(column: &str, cell: &str) -> Result<Option<&'static str>, CatalogSay> {
         .find(|n| **n == k)
         .map(|n| Some(*n))
         .ok_or_else(|| CatalogSay::RejectKindUnknown {
-            column: column.into(),
-            kind: cell.into(),
+            column: ew_interop_api::Datum::from_file(column),
+            kind: ew_interop_api::Datum::from_file(cell),
         })
 }
 
@@ -630,8 +636,8 @@ fn unit(column: &str, cell: &str) -> Result<Option<&'static str>, CatalogSay> {
         "set" => Some("set"),
         _ => {
             return Err(CatalogSay::RejectUnitUnknown {
-                column: column.into(),
-                order_unit: cell.into(),
+                column: ew_interop_api::Datum::from_file(column),
+                order_unit: ew_interop_api::Datum::from_file(cell),
             });
         }
     })
@@ -684,7 +690,7 @@ fn bind(
                     row: None,
                     line: None,
                     say: ew_interop_api::RefuseSay::ColumnTwice {
-                        header: header.into(),
+                        header: ew_interop_api::Datum::from_file(header),
                     }
                     .into(),
                 });
@@ -695,7 +701,7 @@ fn bind(
                     row: None,
                     line: None,
                     say: ew_interop_api::RefuseSay::MapColumnMissing {
-                        header: header.into(),
+                        header: ew_interop_api::Datum::from_file(header),
                         member: ew_interop_api::PartMember::of(member),
                     }
                     .into(),
@@ -706,7 +712,7 @@ fn bind(
                     Code::DROPPED_BY_DESIGN,
                     Severity::Warning,
                     CatalogSay::MapColumnMissing {
-                        header: header.into(),
+                        header: ew_interop_api::Datum::from_file(header),
                         member: ew_interop_api::PartMember::of(member),
                     },
                 )
@@ -724,7 +730,9 @@ fn bind(
                 ReportEntry::new(
                     Code::DROPPED_BY_DESIGN,
                     Severity::Info,
-                    CatalogSay::ColumnUnmapped { header: h.into() },
+                    CatalogSay::ColumnUnmapped {
+                        header: ew_interop_api::Datum::from_file(h),
+                    },
                 )
                 .at(SourceLocation {
                     file: file.to_owned(),
@@ -802,8 +810,8 @@ fn body(
     if let Some(g) = get("gtin") {
         if !(g.bytes().all(|b| b.is_ascii_digit()) && [8, 12, 13, 14].contains(&g.len())) {
             return Err(CatalogSay::RejectGtin {
-                column: col(&Member::field("gtin")).into(),
-                value: g.into(),
+                column: ew_interop_api::Datum::from_file(col(&Member::field("gtin"))),
+                value: ew_interop_api::Datum::from_file(g),
             });
         }
         out.insert("gtin".into(), json!(g));
@@ -1124,9 +1132,9 @@ impl<'a> Placer<'a> {
                     Code::imp(5),
                     Severity::Warning,
                     CatalogSay::PartNumberSplit {
-                        number: pn.into(),
+                        number: ew_interop_api::Datum::from_file(pn),
                         count: names.len().into(),
-                        candidates: names.join(" / ").into(),
+                        candidates: ew_interop_api::Datum::from_file(names.join(" / ")),
                     },
                 )
                 .at(at_pn),

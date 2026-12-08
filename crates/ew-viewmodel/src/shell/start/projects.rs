@@ -166,6 +166,15 @@ fn find_reimport(
     })
 }
 
+/// An import that was not applied, in the window's language: a refusal of the transaction is a command error, which the
+/// window words by its own function for those; the rest by the error's own words.
+pub(crate) fn apply_error_words(e: &ew_api::import::ApplyError) -> String {
+    match e {
+        ew_api::import::ApplyError::Refused(command) => crate::shell::tools::command_error_words(command),
+        other => other.said(strings::rule_language()),
+    }
+}
+
 /// The banner text of a refused import: an importer's refusal in "Cannot import <file>: <why>", the stop of an importer
 /// and a breach of the contract as the program words them (they name the file themselves).
 pub(crate) fn refusal_text(file: &str, refusal: &Refusal) -> String {
@@ -934,8 +943,8 @@ impl ShellModel {
     fn reimport_refused(&mut self, name: &str, e: &ReimportError) -> Outcome {
         let message = match e {
             ReimportError::Refused(r) => refusal_text(name, r),
-            ReimportError::NotAnImport { .. } => strings::format(key!("error-reimport-foreign"), &[name]),
-            ReimportError::Apply(e) => strings::format(key!("error-import"), &[name, &e.to_string()]),
+            ReimportError::NotAnImport { .. } => e.said(strings::rule_language()),
+            ReimportError::Apply(e) => strings::format(key!("error-import"), &[name, &apply_error_words(e)]),
         };
         self.banner = Some(message.clone());
         Outcome::Failed { message }
@@ -1104,7 +1113,7 @@ impl ShellModel {
                 Outcome::Done
             }
             Err(e) => {
-                let message = strings::format(key!("error-import"), &[&file, &e.to_string()]);
+                let message = strings::format(key!("error-import"), &[&file, &apply_error_words(&e)]);
                 self.banner = Some(message.clone());
                 Outcome::Failed { message }
             }

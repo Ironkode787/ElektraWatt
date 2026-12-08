@@ -106,18 +106,17 @@ import-tables-cell-not-ident = { -dropped } kolom `{ $column }`: `{ $value }` is
 import-tables-cell-not-uint = { -dropped } kolom `{ $column }`: `{ $value }` is geen geheel getal zonder teken
 import-tables-cell-out-of-range = { -dropped } kolom `{ $column }`: `{ $value }` ligt buiten het bereik
 import-tables-cell-not-int = { -dropped } kolom `{ $column }`: `{ $value }` is geen geheel getal
-import-tables-cell-not-dec = { -dropped } kolom `{ $column }`: `{ $value }` is geen decimaal getal: { $reason }
+import-tables-cell-not-dec = { -dropped } kolom `{ $column }`: `{ $value }` is geen decimaal getal: { $number_why }
 import-tables-cell-not-bool = { -dropped } kolom `{ $column }`: `{ $value }` is niet true of false
-import-tables-cell-not-date = { -dropped } kolom `{ $column }`: `{ $value }`: { $reason }
+import-tables-cell-not-date = { -dropped } kolom `{ $column }`: `{ $value }` is geen datum (JJJJ-MM-DD)
 import-tables-cell-list-malformed = { -dropped } kolom `{ $column }`: onjuiste lijst `{ $value }`
 import-tables-cell-not-one-of = { -dropped } kolom `{ $column }`: `{ $value }` is niet een van { $names }
 import-tables-cell-length-count = { -dropped } kolom `{ $column }`: { $expected } lengten in mm, niet { $found }
 import-tables-cell-not-point = { -dropped } kolom `{ $column }`: `{ $value }` is geen punt `u v`
 import-tables-cell-tech-malformed = { -dropped } kolom `{ $column }`: `{ $value }` is niet <sleutel>=<waarde>
-import-tables-cell-tech-unit = { -dropped } kolom `{ $column }`: `{ $symbol }` is geen eenheid: { $reason }
 import-tables-cell-tech-unit-unknown = { -dropped } kolom `{ $column }`: `{ $symbol }` is geen eenheid van het formaat
 import-tables-cell-key-repeated = { -dropped } kolom `{ $column }`: een sleutel komt dubbel voor
-import-tables-cell-colour-invalid = { -dropped } kolom `{ $column }`: `{ $value }`: { $reason }
+import-tables-cell-colour-invalid = { -dropped } kolom `{ $column }`: `{ $value }`: { $colour_why }
 import-tables-colour-foreign = kolom `{ $column }`: `{ $alias }` bewaard als vreemde kleurcode (IEC 60757: { $code })
 import-tables-colour-foreign-many = kolom `{ $column }`: { $pairs } bewaard als vreemde kleurcodes (IEC 60757)
 import-tables-colour-foreign-refused = { -dropped } kolom `{ $column }`: `{ $alias }` is een vreemde kleurcode (IEC 60757: { $code }); een strenge import bewaart geen vreemde code (EW-CORE-031)
@@ -233,6 +232,7 @@ import-tables-surface-view-needs-panel-layout = { -dropped } een vlakweergave ho
 import-tables-embedded-columns-go-together = { -dropped } embedded_page en embedded_rect horen bij elkaar
 import-tables-block-needs-first-folio = { -dropped } een paginagericht blok heeft first_folio nodig
 import-tables-rect-bad = { -dropped } kolom `embedded_rect`: `{ $value }` is niet x0;y0;x1;y1
+import-tables-rect-reversed = { -dropped } kolom `embedded_rect`: `{ $value }` heeft een tweede hoek die kleiner is dan de eerste
 import-tables-format-product-sign = { -dropped } kolom `{ $column }`: een formaat bevat nooit het productteken `-`
 import-tables-format-unclosed = { -dropped } kolom `{ $column }`: onafgesloten `{"{"}` in `{ $format }`
 import-tables-format-unknown-token = { -dropped } kolom `{ $column }`: onbekend teken `{"{"}{ $token }{"}"}` in `{ $format }`
@@ -305,7 +305,7 @@ import-qet-shape-pen-style = pennenstijl { $value } getekend als doorgetrokken
 import-qet-shape-pen-colour = penkleur { $value } getekend in zwart
 import-qet-shape-brush = penseel { $value } getekend als gevuld
 import-qet-image-too-large = afbeelding overgeslagen: het afbeeldingsbestand is { $size } bytes, meer dan de grens van { $limit }
-import-qet-image-refused = afbeelding overgeslagen: { $reason }
+import-qet-image-refused = afbeelding overgeslagen: { $image_why }
 import-qet-image-no-size = afbeelding overgeslagen: de afbeelding heeft geen eigen afmeting
 import-qet-image-bad-position = afbeelding overgeslagen: onjuiste x/y
 import-qet-image-out-of-range = afbeelding overgeslagen: { $why }
@@ -469,7 +469,21 @@ import-refused-qet-root-not-definition = het hoofdelement <{ $root }> is geen el
 import-refused-qet-root-not-project = het hoofdelement is <{ $root }>, niet <project>
 import-refused-qet-fndef-duplicate-cps = de gemaakte functiedefinitie heeft aansluitpunten dubbel
 import-refused-qet-symbol-duplicate-cps = het gemaakte symbool heeft aansluitpunten dubbel
-import-refused-qet-map-line = symbol-map.csv, regel { $line }: { $reason }
+import-refused-qet-map-cps-count = symbol-map.csv, regel { $line }: { $name } heeft { $terminals ->
+        [one] 1 aansluiting
+       *[other] { $terminals } aansluitingen
+    }; de rij noemt { $count ->
+        [one] 1 aansluitpunt
+       *[other] { $count } aansluitpunten
+    }
+import-refused-qet-map-cps-fewer = symbol-map.csv, regel { $line }: { $name } heeft { $terminals ->
+        [one] 1 aansluiting
+       *[other] { $terminals } aansluitingen
+    } en `{ $key }` { $count ->
+        [one] 1 aansluitpunt
+       *[other] { $count } aansluitpunten
+    }: noem ze in `cps`
+import-refused-qet-map-cps-duplicate = symbol-map.csv, regel { $line }: de rij geeft het symbool dubbele aansluitpunten
 import-refused-eplan-archive-method = het archief gebruikt versleuteling of een compressiemethode die deze lezer niet leest
 import-refused-eplan-archive-path = het archief noemt een onderdeel met een pad dat het niet mag gebruiken, of twee keer
 import-refused-eplan-binary-part = een artikelbestand is geen XML-tekst
@@ -586,6 +600,8 @@ import-refused-dwg-no-converter = DWG-bestanden worden gelezen met de ODA File C
 import-refused-dwg-failed = De ODA File Converter is mislukt: { $why }.
 import-refused-dwg-timed-out = De ODA File Converter was niet klaar binnen { $seconds } seconden en is gestopt.
 import-refused-dwg-no-output = De ODA File Converter schreef geen DXF voor de tekening.
+import-refused-dwg-no-work-folder = Er kon geen werkmap voor de DWG-omzetting worden gemaakt.
+import-refused-dwg-output-too-large = De DXF die de ODA File Converter schreef is groter dan de { $limit } bytes die een import leest.
 import-refused-dwg-cancelled = De omzetting is geannuleerd.
 
 import-refused-importer-panicked = De importfunctie is gestopt door een interne fout bij het lezen van { $file }; er is niets geïmporteerd.
@@ -612,3 +628,18 @@ import-word-ident_why-empty = de identificatie is leeg
 import-word-ident_why-surrounding-whitespace = de identificatie heeft witruimte aan het begin of einde
 import-word-ident_why-control-character = de identificatie bevat een stuurteken
 import-word-ident_why-other = het is geen identificatie
+import-word-number_why-malformed = het is geen goed gevormd decimaal getal
+import-word-number_why-not-canonical = het staat niet in de canonieke vorm (hoogstens 3 decimalen, geen nullen aan het eind, geen '+', geen '-0', geen voorloopnullen)
+import-word-number_why-out-of-range = het ligt buiten het bereik
+import-word-number_why-other = het is geen geldig decimaal getal
+import-word-colour_why-count = een kleur heeft een of twee codes
+import-word-colour_why-company-code-is-iec = een bedrijfskleurcode mag geen IEC 60757-code zijn
+import-word-colour_why-other = het is geen geldige kleur
+import-word-image_why-unknown-format = geen SVG-, PNG- of JPEG-bestand
+import-word-image_why-too-large = het bestand is groter dan een afbeelding mag zijn
+import-word-image_why-too-many-nodes = het SVG-bestand heeft meer elementen dan worden gelezen
+import-word-image_why-too-many-pixels = de afbeelding heeft meer pixels dan een tekening kan tonen; verklein hem en voeg hem opnieuw toe
+import-word-image_why-damaged = de kop van de afbeelding is beschadigd of afgekapt
+import-word-image_why-not-base64 = de afbeelding is geen base64-tekst
+import-word-image_why-unsafe-svg = het SVG-bestand bevat inhoud die wordt geweigerd voordat een lezer hem ziet
+import-refused-source-key-bad = `{ $key }` is geen bronsleutel (1 tot 64 van a-z, 0-9, `-`, `_`, `.`; niet beginnend met `.`)

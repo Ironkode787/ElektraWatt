@@ -146,7 +146,9 @@ impl Table {
                     file,
                     None,
                     Some(1),
-                    TablesSay::ColumnUnknown { column: name.into() },
+                    TablesSay::ColumnUnknown {
+                        column: ew_interop_api::Datum::from_file(name),
+                    },
                 );
             }
         }
@@ -164,7 +166,7 @@ impl Table {
                 None,
                 Some(1),
                 TablesSay::ColumnsMissing {
-                    columns: missing.join(", ").into(),
+                    columns: ew_interop_api::Datum::from_file(missing.join(", ")),
                 },
             );
             return None;
@@ -327,7 +329,9 @@ impl<'t> Rd<'t> {
     pub(crate) fn req(&mut self, col: &str) -> Option<&'t str> {
         let v = self.row.get(col);
         if v.is_none() {
-            self.fail(TablesSay::CellEmpty { column: col.into() });
+            self.fail(TablesSay::CellEmpty {
+                column: ew_interop_api::Datum::from_file(col),
+            });
         }
         v
     }
@@ -382,8 +386,8 @@ impl<'t> Rd<'t> {
         let v = self.text(col);
         self.parse(col, v, |col, s| {
             s.parse::<i64>().map_err(|_| TablesSay::CellNotInt {
-                column: col.into(),
-                value: s.into(),
+                column: ew_interop_api::Datum::from_file(col),
+                value: ew_interop_api::Datum::from_file(s),
             })
         })
     }
@@ -401,8 +405,8 @@ impl<'t> Rd<'t> {
             "true" => Ok(true),
             "false" => Ok(false),
             _ => Err(TablesSay::CellNotBool {
-                column: col.into(),
-                value: s.into(),
+                column: ew_interop_api::Datum::from_file(col),
+                value: ew_interop_api::Datum::from_file(s),
             }),
         })
         .unwrap_or(false)
@@ -412,10 +416,9 @@ impl<'t> Rd<'t> {
     pub(crate) fn date(&mut self, col: &str) -> Option<Date> {
         let v = self.text(col);
         self.parse(col, v, |col, s| {
-            s.parse::<Date>().map_err(|e| TablesSay::CellNotDate {
-                column: col.into(),
-                value: s.into(),
-                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+            s.parse::<Date>().map_err(|_| TablesSay::CellNotDate {
+                column: ew_interop_api::Datum::from_file(col),
+                value: ew_interop_api::Datum::from_file(s),
             })
         })
     }
@@ -428,8 +431,8 @@ impl<'t> Rd<'t> {
                 let items: Vec<&str> = s.split(';').collect();
                 if items.iter().any(|i| i.is_empty() || i.trim() != *i) {
                     self.fail(TablesSay::CellListMalformed {
-                        column: col.into(),
-                        value: s.into(),
+                        column: ew_interop_api::Datum::from_file(col),
+                        value: ew_interop_api::Datum::from_file(s),
                     });
                 }
                 items
@@ -448,9 +451,9 @@ impl<'t> Rd<'t> {
                 .ok_or_else(|| {
                     let names: Vec<&str> = table.iter().map(|(n, _)| *n).collect();
                     TablesSay::CellNotOneOf {
-                        column: col.into(),
-                        value: s.into(),
-                        names: names.join(", ").into(),
+                        column: ew_interop_api::Datum::from_file(col),
+                        value: ew_interop_api::Datum::from_file(s),
+                        names: ew_interop_api::Datum::from_file(names.join(", ")),
                     }
                 })
         })
@@ -459,7 +462,9 @@ impl<'t> Rd<'t> {
     /// A required choice.
     pub(crate) fn req_choice<T: Clone>(&mut self, col: &str, table: &[(&str, T)]) -> Option<T> {
         if self.row.get(col).is_none() {
-            self.fail(TablesSay::CellEmpty { column: col.into() });
+            self.fail(TablesSay::CellEmpty {
+                column: ew_interop_api::Datum::from_file(col),
+            });
             return None;
         }
         self.choice(col, table)
@@ -498,7 +503,7 @@ impl<'t> Rd<'t> {
         }
         if items.len() != n {
             self.fail(TablesSay::CellLengthCount {
-                column: col.into(),
+                column: ew_interop_api::Datum::from_file(col),
                 expected: n.into(),
                 found: items.len().into(),
             });
@@ -521,8 +526,8 @@ impl<'t> Rd<'t> {
             let p = item
                 .split_once(' ')
                 .ok_or_else(|| TablesSay::CellNotPoint {
-                    column: col.into(),
-                    value: item.into(),
+                    column: ew_interop_api::Datum::from_file(col),
+                    value: ew_interop_api::Datum::from_file(item),
                 })
                 .and_then(|(u, v)| Ok(Pt2::new(parse_mm(col, u)?, parse_mm(col, v)?)));
             match p {
@@ -550,7 +555,9 @@ impl<'t> Rd<'t> {
             }
         }
         KeyedList::from_vec(items).unwrap_or_else(|_| {
-            self.fail(TablesSay::CellKeyRepeated { column: col.into() });
+            self.fail(TablesSay::CellKeyRepeated {
+                column: ew_interop_api::Datum::from_file(col),
+            });
             KeyedList::default()
         })
     }
@@ -559,21 +566,21 @@ impl<'t> Rd<'t> {
 /// An identifier from the cell `s` of column `col` (already NFC and trimmed by the dialect).
 pub(crate) fn parse_ident(col: &str, s: &str) -> Result<Ident, TablesSay> {
     s.parse::<Ident>().map_err(|e| TablesSay::CellNotIdent {
-        column: col.into(),
-        value: s.into(),
+        column: ew_interop_api::Datum::from_file(col),
+        value: ew_interop_api::Datum::from_file(s),
         ident_why: ew_interop_api::IdentWhy::from(&e),
     })
 }
 
 pub(crate) fn parse_uint<T: TryFrom<u64>>(col: &str, s: &str) -> Result<T, TablesSay> {
     let out_of_range = || TablesSay::CellOutOfRange {
-        column: col.into(),
-        value: s.into(),
+        column: ew_interop_api::Datum::from_file(col),
+        value: ew_interop_api::Datum::from_file(s),
     };
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
         return Err(TablesSay::CellNotUint {
-            column: col.into(),
-            value: s.into(),
+            column: ew_interop_api::Datum::from_file(col),
+            value: ew_interop_api::Datum::from_file(s),
         });
     }
     let n: u64 = s.parse().map_err(|_| out_of_range())?;
@@ -583,29 +590,25 @@ pub(crate) fn parse_uint<T: TryFrom<u64>>(col: &str, s: &str) -> Result<T, Table
 /// One technical value `<key>=<decimal> <unit>` or `<key>=<identifier>`.
 fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
     let (key, value) = item.split_once('=').ok_or_else(|| TablesSay::CellTechMalformed {
-        column: col.into(),
-        value: item.into(),
+        column: ew_interop_api::Datum::from_file(col),
+        value: ew_interop_api::Datum::from_file(item),
     })?;
     let key = parse_ident(col, key)?;
-    let value =
-        match value.split_once(' ') {
-            Some((number, unit)) => {
-                let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned()))
-                    .map_err(|e| TablesSay::CellTechUnit {
-                        column: col.into(),
-                        symbol: unit.into(),
-                        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
-                    })?;
-                if matches!(parsed, Unit::Unknown(_)) {
-                    return Err(TablesSay::CellTechUnitUnknown {
-                        column: col.into(),
-                        symbol: unit.into(),
-                    });
-                }
-                TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))
+    let value = match value.split_once(' ') {
+        Some((number, unit)) => {
+            // A string reads as a unit of the format, or as one of a newer format that the next test refuses.
+            let parsed: Unit = serde_json::from_value(serde_json::Value::String(unit.to_owned()))
+                .unwrap_or_else(|_| Unit::Unknown(serde_json::Value::String(unit.to_owned())));
+            if matches!(parsed, Unit::Unknown(_)) {
+                return Err(TablesSay::CellTechUnitUnknown {
+                    column: ew_interop_api::Datum::from_file(col),
+                    symbol: ew_interop_api::Datum::from_file(unit),
+                });
             }
-            None => TechVal::Ident(parse_ident(col, value)?),
-        };
+            TechVal::Quantity(Quantity::new(parse_dec3(col, number)?, parsed))
+        }
+        None => TechVal::Ident(parse_ident(col, value)?),
+    };
     Ok(TechValue {
         key,
         value,
@@ -616,10 +619,33 @@ fn parse_tech_value(col: &str, item: &str) -> Result<TechValue, TablesSay> {
 /// A canonical `Dec3` cell.
 pub(crate) fn parse_dec3(col: &str, s: &str) -> Result<Dec3, TablesSay> {
     s.parse::<Dec3>().map_err(|e| TablesSay::CellNotDec {
-        column: col.into(),
-        value: s.into(),
-        reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+        column: ew_interop_api::Datum::from_file(col),
+        value: ew_interop_api::Datum::from_file(s),
+        number_why: number_why(&e),
     })
+}
+
+/// What is wrong with a decimal, by the error that says it; an error a decimal cannot meet is no reason of its own.
+fn number_why(e: &ew_units::UnitsError) -> ew_interop_api::NumberWhy {
+    use ew_interop_api::NumberWhy as W;
+    use ew_units::UnitsError as U;
+    match e {
+        U::InvalidDecimal => W::Malformed,
+        U::NonCanonicalDecimal => W::NotCanonical,
+        U::DecimalOverflow => W::OutOfRange,
+        _ => W::Other,
+    }
+}
+
+/// What is wrong with a colour specification, by the error that says it; any other error is no reason of its own.
+fn colour_why(e: &ew_schema::SchemaError) -> ew_interop_api::ColourWhy {
+    use ew_interop_api::ColourWhy as W;
+    use ew_schema::SchemaError as S;
+    match e {
+        S::ColourCount => W::Count,
+        S::CompanyCodeIsIec(_) => W::CompanyCodeIsIec,
+        _ => W::Other,
+    }
 }
 
 /// A length in millimetres given as a canonical `Dec3` (`58.6`), in nanometres (exact: a thousandth of a millimetre
@@ -629,8 +655,8 @@ pub(crate) fn parse_mm(col: &str, s: &str) -> Result<Nm, TablesSay> {
     d.0.checked_mul(1_000)
         .map(Nm)
         .ok_or_else(|| TablesSay::CellOutOfRange {
-            column: col.into(),
-            value: s.into(),
+            column: ew_interop_api::Datum::from_file(col),
+            value: ew_interop_api::Datum::from_file(s),
         })
 }
 
@@ -661,14 +687,14 @@ impl ForeignColour {
     fn say(&self, column: &str, strict: bool) -> TablesSay {
         match (self.aliases.as_slice(), strict) {
             ([(alias, code)], false) => TablesSay::ColourForeign {
-                column: column.into(),
-                alias: (*alias).into(),
-                code: code.as_str().into(),
+                column: ew_interop_api::Datum::from_file(column),
+                alias: ew_interop_api::Datum::from_file(*alias),
+                code: ew_interop_api::Datum::from_file(code.as_str()),
             },
             ([(alias, code)], true) => TablesSay::ColourForeignRefused {
-                column: column.into(),
-                alias: (*alias).into(),
-                code: code.as_str().into(),
+                column: ew_interop_api::Datum::from_file(column),
+                alias: ew_interop_api::Datum::from_file(*alias),
+                code: ew_interop_api::Datum::from_file(code.as_str()),
             },
             (aliases, strict) => {
                 let pairs = aliases
@@ -678,13 +704,13 @@ impl ForeignColour {
                     .join(", ");
                 if strict {
                     TablesSay::ColourForeignManyRefused {
-                        column: column.into(),
-                        pairs: pairs.into(),
+                        column: ew_interop_api::Datum::from_file(column),
+                        pairs: ew_interop_api::Datum::from_file(pairs),
                     }
                 } else {
                     TablesSay::ColourForeignMany {
-                        column: column.into(),
-                        pairs: pairs.into(),
+                        column: ew_interop_api::Datum::from_file(column),
+                        pairs: ew_interop_api::Datum::from_file(pairs),
                     }
                 }
             }
@@ -702,10 +728,10 @@ pub(crate) fn parse_colour(
     s: &str,
     mode: ImportMode,
 ) -> Result<(ColourSpec, Option<ForeignColour>), TablesSay> {
-    let invalid = |reason: String| TablesSay::CellColourInvalid {
-        column: col.into(),
-        value: s.into(),
-        reason: ew_interop_api::ReaderSaid::of(reason),
+    let invalid = |colour_why: ew_interop_api::ColourWhy| TablesSay::CellColourInvalid {
+        column: ew_interop_api::Datum::from_file(col),
+        value: ew_interop_api::Datum::from_file(s),
+        colour_why,
     };
     let bytes = s.as_bytes();
     if s.is_ascii() && bytes.len() % 2 == 0 && !bytes.is_empty() {
@@ -728,7 +754,7 @@ pub(crate) fn parse_colour(
                 .iter()
                 .filter_map(|(_, iec, alias)| alias.map(|a| (a, *iec)))
                 .collect();
-            let spec = |codes: Vec<ColourCode>| ColourSpec::new(codes).map_err(|e| invalid(e.to_string()));
+            let spec = |codes: Vec<ColourCode>| ColourSpec::new(codes).map_err(|e| invalid(colour_why(&e)));
             if aliases.is_empty() {
                 return Ok((spec(chunks.into_iter().map(|c| c.0).collect())?, None));
             }
@@ -743,7 +769,7 @@ pub(crate) fn parse_colour(
         }
     }
     let code = parse_ident(col, s)?;
-    let code = ColourCode::company(code).map_err(|e| invalid(e.to_string()))?;
+    let code = ColourCode::company(code).map_err(|e| invalid(colour_why(&e)))?;
     Ok((ColourSpec::one(code), None))
 }
 
@@ -780,7 +806,7 @@ impl Findings {
                 let codes: Vec<&str> = colour.aliases.iter().map(|(_, c)| c.as_str()).collect();
                 entry = entry.with_fix(QuickFixProposal {
                     label: TablesSay::FixUseColours {
-                        codes: codes.join(", ").into(),
+                        codes: ew_interop_api::Datum::from_file(codes.join(", ")),
                     }
                     .into(),
                     command: "fields.set".to_owned(),
@@ -909,9 +935,9 @@ mod tests {
             assert_eq!(
                 colour(alias, ImportMode::Strict).unwrap_err(),
                 TablesSay::ColourForeignRefused {
-                    column: "colour".into(),
-                    alias: alias.into(),
-                    code: iec.as_str().into(),
+                    column: ew_interop_api::Datum::from_file("colour"),
+                    alias: ew_interop_api::Datum::from_file(alias),
+                    code: ew_interop_api::Datum::from_file(iec.as_str()),
                 }
             );
             let (spec, found) = parse_colour("colour", alias, ImportMode::Lenient).unwrap();
@@ -942,9 +968,9 @@ mod tests {
         assert_eq!(
             err,
             TablesSay::ColourForeignRefused {
-                column: "colour".into(),
-                alias: "BR".into(),
-                code: "BN".into(),
+                column: ew_interop_api::Datum::from_file("colour"),
+                alias: ew_interop_api::Datum::from_file("BR"),
+                code: ew_interop_api::Datum::from_file("BN"),
             }
         );
         // Two aliases list each pair.
@@ -952,8 +978,8 @@ mod tests {
         assert_eq!(
             err,
             TablesSay::ColourForeignManyRefused {
-                column: "colour".into(),
-                pairs: "`BR` → `BN`, `WS` → `WH`".into(),
+                column: ew_interop_api::Datum::from_file("colour"),
+                pairs: ew_interop_api::Datum::from_file("`BR` → `BN`, `WS` → `WH`"),
             }
         );
         // Three chunks are no colour spec in either mode.

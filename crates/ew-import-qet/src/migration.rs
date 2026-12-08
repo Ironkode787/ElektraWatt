@@ -476,7 +476,7 @@ mod tests {
                     QetSay::ProjectFindingsCapped {
                         count: 9usize.into(),
                         limit: 1usize.into(),
-                        per_code: "".into(),
+                        per_code: ew_interop_api::Datum::from_file(""),
                     },
                 ),
             ]),

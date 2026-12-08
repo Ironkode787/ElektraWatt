@@ -196,7 +196,7 @@ pub(crate) fn read_on_stack(
     if root.tag_name().name() != "definition" || root.attribute("type") != Some("element") {
         return Err(ImportError::unsupported(
             ew_interop_api::RefuseSay::QetRootNotDefinition {
-                root: root.tag_name().name().into(),
+                root: ew_interop_api::Datum::from_file(root.tag_name().name()),
             },
         ));
     }
@@ -231,7 +231,12 @@ pub(crate) fn read_on_stack(
             let lang = name.attribute("lang").unwrap_or("");
             match LangTag::parse_lenient(lang) {
                 Ok(tag) => names.push((tag, text)),
-                Err(_) => ctx.unsupported(name, QetSay::NameLanguageDropped { value: lang.into() }),
+                Err(_) => ctx.unsupported(
+                    name,
+                    QetSay::NameLanguageDropped {
+                        value: ew_interop_api::Datum::from_file(lang),
+                    },
+                ),
             }
         }
     }
@@ -255,7 +260,12 @@ pub(crate) fn read_on_stack(
         match node.tag_name().name() {
             "description" => prims::parse_description(node, &mut ctx, &mut parsed),
             "uuid" | "names" | "kindInformations" | "informations" | "elementInformations" => {}
-            other => ctx.unsupported(node, QetSay::ElementUnsupported { name: other.into() }),
+            other => ctx.unsupported(
+                node,
+                QetSay::ElementUnsupported {
+                    name: ew_interop_api::Datum::from_file(other),
+                },
+            ),
         }
     }
 
@@ -472,30 +482,35 @@ impl ElementImport {
     ///
     /// # Errors
     ///
-    /// The refusal in words when the row's CPs do not fit the definition's terminals.
+    /// The refusal when the row's CPs do not fit the definition's terminals: a message kind with arguments.
     pub(crate) fn bind(
         &mut self,
         b: &crate::symbol_map::Binding,
         namespace: Uuid,
         name: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), ew_interop_api::RefuseSay> {
+        use ew_interop_api::RefuseSay as R;
         let terminals = self.symbol.item.cps.as_slice().len();
         let fn_cps: Vec<u16> = match &b.cps {
             Some(cps) if cps.len() == terminals => cps.clone(),
             Some(cps) => {
-                return Err(format!(
-                    "{name} has {terminals} terminals; the row names {} connection points",
-                    cps.len()
-                ));
+                return Err(R::QetMapCpsCount {
+                    line: b.line.into(),
+                    name: ew_interop_api::Datum::from_file(name),
+                    terminals: terminals.into(),
+                    count: cps.len().into(),
+                });
             }
             None => {
                 let own: Vec<u16> = b.fndef.item.cps.iter().map(|c| c.idx).collect();
                 if terminals > own.len() {
-                    return Err(format!(
-                        "{name} has {terminals} terminals and `{}` {} connection points: name them in `cps`",
-                        b.key,
-                        own.len()
-                    ));
+                    return Err(R::QetMapCpsFewer {
+                        line: b.line.into(),
+                        name: ew_interop_api::Datum::from_file(name),
+                        terminals: terminals.into(),
+                        key: ew_interop_api::Datum::from_file(b.key.as_str()),
+                        count: own.len().into(),
+                    });
                 }
                 own[..terminals].to_vec()
             }
@@ -512,7 +527,8 @@ impl ElementImport {
                 ..cp.clone()
             })
             .collect();
-        self.symbol.item.cps = KeyedList::from_vec(cps).map_err(|e| e.to_string())?;
+        self.symbol.item.cps =
+            KeyedList::from_vec(cps).map_err(|_| R::QetMapCpsDuplicate { line: b.line.into() })?;
         let mut extra = BTreeMap::new();
         extra.insert("key".to_owned(), Value::String(b.key.clone()));
         self.symbol.item.fndef = LibRef {

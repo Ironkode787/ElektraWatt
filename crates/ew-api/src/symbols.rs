@@ -102,7 +102,7 @@ impl ImportDetail {
     /// sentence an older build saved, as it was saved.
     pub fn words(&self, lang: &str) -> String {
         ew_checks::rules::imp::stored_text(self.kind.as_deref(), &self.message, &self.args)
-            .map_or_else(String::new, |text| ew_checks::messages::text(&text, lang))
+            .map_or_else(String::new, |text| crate::import::text_in(&text, lang))
     }
 }
 

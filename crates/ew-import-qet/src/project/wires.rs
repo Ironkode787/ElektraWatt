@@ -933,7 +933,9 @@ fn map_conductors_counted(
                             Code::FOREIGN_VALUE,
                             Severity::Warning,
                             loc,
-                            QetSay::WireNumberKept { value: num.into() },
+                            QetSay::WireNumberKept {
+                                value: ew_interop_api::Datum::from_file(num),
+                            },
                         );
                         extra.insert("qet.num".to_owned(), Value::String(num.to_owned()));
                         NumberSpec::Unassigned
@@ -970,7 +972,7 @@ fn map_conductors_counted(
                 Code::FOREIGN_VALUE,
                 Severity::Warning,
                 QetSay::ConductorFieldKept {
-                    name: (*name).into(),
+                    name: ew_interop_api::Datum::from_file(*name),
                     count: (*count).into(),
                     distinct: distinct.len().into(),
                 },

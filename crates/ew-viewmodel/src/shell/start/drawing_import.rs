@@ -453,11 +453,9 @@ fn read_drawing(
 fn drawing_why(e: &ew_api::dxf::DxfError, dxf: bool) -> String {
     use ew_api::dxf::DxfError;
     match e {
-        DxfError::NoUnit => strings::text(key!("dxf-no-unit")).to_owned(),
-        DxfError::NoPage(folio) => strings::format(key!("dxf-no-page"), &[folio]),
         DxfError::Refused(r) if dxf => refusal_why(r),
-        DxfError::Refused(r) => r.said(strings::rule_language()),
-        other => other.to_string(),
+        DxfError::Apply(apply) => super::projects::apply_error_words(apply),
+        other => other.said(strings::rule_language()),
     }
 }
 

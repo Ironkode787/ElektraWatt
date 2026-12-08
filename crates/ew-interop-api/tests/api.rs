@@ -139,7 +139,9 @@ fn a_refusal_is_a_kind_with_its_arguments() {
     assert_eq!(e.say().to_string(), "refused-xml-reader: reason=unclosed tag");
     let e = ImportError::malformed(RefuseSay::FileNoElement, None);
     assert_eq!(e.say().to_string(), "refused-file-no-element");
-    let e = ImportError::unsupported(RefuseSay::CaexVersion { version: "9".into() });
+    let e = ImportError::unsupported(RefuseSay::CaexVersion {
+        version: ew_interop_api::Datum::from_file("9"),
+    });
     assert_eq!(e.say().to_string(), "refused-caex-version: version=9");
 }
 
@@ -268,7 +270,7 @@ fn message_kinds_are_unique() {
 #[test]
 fn a_finding_survives_its_stored_form() {
     let say = Say::from(DxfSay::BlockTooDeep {
-        block: "B".into(),
+        block: ew_interop_api::Datum::from_file("B"),
         limit: 8usize.into(),
     });
     let (kind, args) = say.stored();

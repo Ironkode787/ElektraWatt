@@ -78,15 +78,40 @@ pub struct InstrumentRow {
     pub station: String,
 }
 
+/// Why rows are no instrument list.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum InstrumentListError {
+    /// The table has no rows: an instrument list starts with its header row.
+    Empty,
+    /// The header lacks the tag or the signal type column: it is not an instrument list.
+    MissingColumns,
+    /// A signal type that is none of DI, DO, AI and AO.
+    BadSignal {
+        /// The row, counted from the header as row 1.
+        row: usize,
+        /// The row's tag.
+        tag: String,
+        /// The signal type as the table has it.
+        word: String,
+    },
+    /// A tag that two rows carry.
+    TagTwice {
+        /// The row of the second one.
+        row: usize,
+        /// The tag.
+        tag: String,
+    },
+}
+
 /// The instrument rows of a table's `rows` (the header first). A row without a tag is skipped.
 ///
 /// # Errors
 ///
 /// The reason the rows are no instrument list: no header, no tag or signal-type column, a signal type that is none
 /// (with its row), a tag that two rows carry.
-pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, String> {
+pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentListError> {
     let Some(header) = rows.first() else {
-        return Err("the table is empty: an instrument list starts with the header row".to_owned());
+        return Err(InstrumentListError::Empty);
     };
     let column = |names: &[&str]| {
         header
@@ -94,10 +119,7 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, String> {
             .position(|h| names.iter().any(|n| h.trim().eq_ignore_ascii_case(n)))
     };
     let (Some(tag), Some(signal)) = (column(&["tag"]), column(&["signal type", "signal", "type"])) else {
-        return Err(
-            "the table has no column `tag` or no column `signal type`: it is not an instrument list"
-                .to_owned(),
-        );
+        return Err(InstrumentListError::MissingColumns);
     };
     let description = column(&["description"]);
     let range = column(&["range"]);
@@ -121,14 +143,15 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, String> {
             "AI" => Signal::Ai,
             "AO" | "AQ" => Signal::Ao,
             _ => {
-                return Err(format!(
-                    "row {}: the signal type of {tag} is `{word}`; it is DI, DO, AI or AO",
-                    n + 1
-                ));
+                return Err(InstrumentListError::BadSignal {
+                    row: n + 1,
+                    tag,
+                    word,
+                });
             }
         };
         if out.iter().any(|r| r.tag == tag) {
-            return Err(format!("row {}: the tag {tag} is in the list twice", n + 1));
+            return Err(InstrumentListError::TagTwice { row: n + 1, tag });
         }
         out.push(InstrumentRow {
             tag,

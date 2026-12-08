@@ -36,18 +36,25 @@ pub enum ArgClass {
 }
 
 /// The type of an argument of a message kind. An argument is one of: a number or text taken from the file ([`Datum`]),
-/// a library's own text ([`ReaderSaid`]), a nested [`Say`], or a word of the program (a value of a [`Word`] type).
-/// A bare `String` is none of them, so it cannot be an argument.
+/// a library's own text ([`ReaderSaid`]), a nested [`Say`], a member of a column map or a word of the program (a value of
+/// a [`Word`] type). A bare `String` is none of them, so it cannot be an argument.
 ///
-/// A sentence of the program is no argument, so an importer cannot hand one over in place of a refusal it nests (the
-/// refusal is a [`Say`], which the program words), nor English text in place of a word:
+/// No type can tell prose from data, so none claims to: text enters an argument by two named constructors only, the
+/// text exactly as the source file has it ([`Datum::from_file`]) and the text a library said ([`ReaderSaid::of`]), and a
+/// reader of a diff sees the claim at the call site. A sentence of the program does not become an argument by a
+/// conversion, and an importer cannot hand one over in place of a refusal it nests (a [`Say`], which the program words)
+/// nor English text in place of a word:
 ///
 /// ```compile_fail
 /// let _ = ew_interop_api::QetSay::DefinitionRefused { reason: "arc filling not supported".into() };
 /// ```
 ///
 /// ```compile_fail
-/// let _ = ew_interop_api::QetSay::ImageRefused { reason: "not an image".into() };
+/// let _ = ew_interop_api::QetSay::ImageRefused { image_why: "not an image" };
+/// ```
+///
+/// ```compile_fail
+/// let _: ew_interop_api::Datum = format!("arc filling is not supported").into();
 /// ```
 pub trait ArgType {
     /// How the program words an argument of this type.
@@ -58,38 +65,14 @@ pub trait ArgType {
     fn arg(self) -> Arg;
 }
 
-/// Text taken from the source file (a name, a value as typed, a path inside the archive): data a person wrote, which no
-/// language changes. It is the only way a `String` becomes an argument, and what is in it is never the program's own
-/// words.
+/// Text taken from the source file (a name, a value as typed, a path inside the archive): what a person wrote, which no
+/// language changes. It enters an argument by [`Datum::from_file`] and by nothing else, so that a reader of a diff sees at
+/// the call site the claim that the text is the file's and not the program's.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FromSource(String);
 
-impl FromSource {
-    /// The text `text` of the source file.
-    pub fn new(text: impl Into<String>) -> FromSource {
-        FromSource(text.into())
-    }
-}
-
-impl From<&str> for FromSource {
-    fn from(text: &str) -> FromSource {
-        FromSource(text.to_owned())
-    }
-}
-
-impl From<String> for FromSource {
-    fn from(text: String) -> FromSource {
-        FromSource(text)
-    }
-}
-
-impl From<&String> for FromSource {
-    fn from(text: &String) -> FromSource {
-        FromSource(text.clone())
-    }
-}
-
-/// A number or text taken from the file: the default type of an argument.
+/// A number or text taken from the file: the default type of an argument. A number converts (`From`); a text enters only by
+/// [`Datum::from_file`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Datum {
     /// A count, a line, a limit.
@@ -98,27 +81,11 @@ pub enum Datum {
     Text(FromSource),
 }
 
-impl From<FromSource> for Datum {
-    fn from(text: FromSource) -> Datum {
-        Datum::Text(text)
-    }
-}
-
-impl From<&str> for Datum {
-    fn from(text: &str) -> Datum {
-        Datum::Text(FromSource::from(text))
-    }
-}
-
-impl From<String> for Datum {
-    fn from(text: String) -> Datum {
-        Datum::Text(FromSource::from(text))
-    }
-}
-
-impl From<&String> for Datum {
-    fn from(text: &String) -> Datum {
-        Datum::Text(FromSource::from(text))
+impl Datum {
+    /// The text `text` exactly as the source file has it: a name, a path inside the source, a value as typed. Nothing
+    /// the program wrote is passed here.
+    pub fn from_file(text: impl AsRef<str>) -> Datum {
+        Datum::Text(FromSource(text.as_ref().to_owned()))
     }
 }
 
@@ -163,45 +130,59 @@ impl ArgType for ReaderSaid {
     }
 }
 
-/// Declares the members of a column map an importer names by an argument: a member is given by its name
-/// (`manufacturer`, `tech_data.rated_current`, `designation`), which the program words in the reader's language
-/// (`ew_derive::part_fields::member_text`), the one text the mapping form shows too.
-macro_rules! members {
-    ($($(#[$meta:meta])* pub struct $name:ident($arg:literal);)+) => {$(
-        $(#[$meta])*
-        #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-        pub struct $name(String);
-
-        impl $name {
-            /// The member `name` (as the importer's own member type shows it).
-            pub fn of(name: impl std::fmt::Display) -> $name {
-                $name(name.to_string())
-            }
-        }
-
-        impl ArgType for $name {
-            const CLASS: ArgClass = ArgClass::Member;
-            const NAME: &'static str = $arg;
-            fn arg(self) -> Arg {
-                Arg::Text(self.0)
-            }
-        }
-    )+};
+/// A member of a part, by the name its own type gives it (`manufacturer`, `tech_data.rated_current`): the type of the
+/// importer that reads the map implements this, so that a name is made from the member and never from prose.
+pub trait MemberName {
+    /// The member's name, as the program's own text for the member (`ew_derive::part_fields::member_text`) keys it.
+    fn member_name(&self) -> String;
 }
 
-members! {
-    /// A member of a part a parts table's column maps to.
-    pub struct PartMember("member");
-    /// A member of an EPLAN report a report's column maps to.
-    pub struct ReportMember("report_member");
+/// A member of a part that a column of a parts table maps to, which the program words as the mapping form words it (the
+/// one text of that member, in the reader's language).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PartMember(String);
+
+impl PartMember {
+    /// The member `member`, named by its own type.
+    pub fn of(member: &impl MemberName) -> PartMember {
+        PartMember(member.member_name())
+    }
+}
+
+impl ArgType for PartMember {
+    const CLASS: ArgClass = ArgClass::Member;
+    const NAME: &'static str = "member";
+    fn arg(self) -> Arg {
+        Arg::Text(self.0)
+    }
+}
+
+/// A member of an EPLAN report that a column of a report maps to, by the name of the program's own table of the members
+/// of a report (a `&'static str` of that table, never text read from a file).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReportMember(&'static str);
+
+impl ReportMember {
+    /// The member `name` of a report's table of members.
+    pub fn of(name: &'static str) -> ReportMember {
+        ReportMember(name)
+    }
+}
+
+impl ArgType for ReportMember {
+    const CLASS: ArgClass = ArgClass::Member;
+    const NAME: &'static str = "report_member";
+    fn arg(self) -> Arg {
+        Arg::Text(self.0.to_owned())
+    }
 }
 
 /// What a finding says: the name of its message kind and its arguments by name, in the order the kind declares them.
 ///
 /// ```
-/// use ew_interop_api::{DxfSay, Say};
+/// use ew_interop_api::{Datum, DxfSay, Say};
 ///
-/// let say = Say::from(DxfSay::DwgConverted { name: "plan.dwg".into() });
+/// let say = Say::from(DxfSay::DwgConverted { name: Datum::from_file("plan.dwg") });
 /// assert_eq!(say.kind, "dxf-dwg-converted");
 /// assert_eq!(say.args.len(), 1);
 /// ```
@@ -306,7 +287,7 @@ impl TablesSay {
     pub fn unknown(what: Thing, value: impl AsRef<str>) -> TablesSay {
         TablesSay::Unknown {
             what,
-            value: value.as_ref().into(),
+            value: Datum::from_file(value.as_ref()),
         }
     }
 
@@ -314,8 +295,8 @@ impl TablesSay {
     pub fn unknown_in(what: Thing, value: impl AsRef<str>, column: &str) -> TablesSay {
         TablesSay::UnknownIn {
             what,
-            value: value.as_ref().into(),
-            column: column.into(),
+            value: Datum::from_file(value.as_ref()),
+            column: Datum::from_file(column),
         }
     }
 }
@@ -488,6 +469,43 @@ words! {
         FolioProperty = "folio-property",
     }
 
+    /// What is wrong with a decimal cell of a table.
+    pub enum NumberWhy("number_why") {
+        /// Not a well-formed decimal.
+        Malformed = "malformed",
+        /// Well-formed, but not in the canonical form.
+        NotCanonical = "not-canonical",
+        /// Outside the range of the format.
+        OutOfRange = "out-of-range",
+        /// Another reason.
+        Other = "other",
+    }
+    /// What is wrong with a colour cell of a table.
+    pub enum ColourWhy("colour_why") {
+        /// A colour has one or two codes, not none or more.
+        Count = "count",
+        /// A company colour code is one of the IEC 60757 codes.
+        CompanyCodeIsIec = "company-code-is-iec",
+        /// Another reason.
+        Other = "other",
+    }
+    /// Why an image of a QElectroTech project is not taken.
+    pub enum ImageWhy("image_why") {
+        /// Not an SVG, PNG or JPEG file.
+        UnknownFormat = "unknown-format",
+        /// Larger than an image may be.
+        TooLarge = "too-large",
+        /// An SVG file with more elements than are read.
+        TooManyNodes = "too-many-nodes",
+        /// A raster image with more pixels than a drawing can show.
+        TooManyPixels = "too-many-pixels",
+        /// The header of a PNG or JPEG file is cut short or damaged.
+        Damaged = "damaged",
+        /// The picture's text is not base64.
+        NotBase64 = "not-base64",
+        /// An SVG file with content that is refused before any reader sees it.
+        UnsafeSvg = "unsafe-svg",
+    }
     /// Why an identifier is refused.
     pub enum IdentWhy("ident_why") {
         /// The text is not in Unicode Normalization Form C.
@@ -846,12 +864,12 @@ says! {
         CellOutOfRange { column, value } = "tables-cell-out-of-range",
         /// A cell is no integer.
         CellNotInt { column, value } = "tables-cell-not-int",
-        /// A cell is no decimal (`reason` is the decimal rule's own text).
-        CellNotDec { column, value, reason: ReaderSaid } = "tables-cell-not-dec",
+        /// A cell is no decimal (`number_why` says what is wrong with it).
+        CellNotDec { column, value, number_why: NumberWhy } = "tables-cell-not-dec",
         /// A cell is neither `true` nor `false`.
         CellNotBool { column, value } = "tables-cell-not-bool",
-        /// A cell is no date (`reason` is the date rule's own text).
-        CellNotDate { column, value, reason: ReaderSaid } = "tables-cell-not-date",
+        /// A cell is no calendar date `YYYY-MM-DD`.
+        CellNotDate { column, value } = "tables-cell-not-date",
         /// A list cell has an empty or padded item.
         CellListMalformed { column, value } = "tables-cell-list-malformed",
         /// A cell is none of the names its column takes (`names` joined by commas).
@@ -862,14 +880,12 @@ says! {
         CellNotPoint { column, value } = "tables-cell-not-point",
         /// An item of technical data is no `key=value`.
         CellTechMalformed { column, value } = "tables-cell-tech-malformed",
-        /// The unit of a technical value does not read (`reason` is the unit rule's own text).
-        CellTechUnit { column, symbol, reason: ReaderSaid } = "tables-cell-tech-unit",
         /// The unit of a technical value is not a unit of the format.
         CellTechUnitUnknown { column, symbol } = "tables-cell-tech-unit-unknown",
         /// A key of a keyed cell is repeated.
         CellKeyRepeated { column } = "tables-cell-key-repeated",
-        /// A colour cell does not read (`reason` is the colour rule's own text).
-        CellColourInvalid { column, value, reason: ReaderSaid } = "tables-cell-colour-invalid",
+        /// A colour cell does not read (`colour_why` says why).
+        CellColourInvalid { column, value, colour_why: ColourWhy } = "tables-cell-colour-invalid",
         /// A foreign colour code is kept (lenient import), with the IEC code it stands for.
         ColourForeign { column, alias, code } = "tables-colour-foreign",
         /// Several foreign colour codes are kept (`pairs` is `BR → BN, SW → BK`).
@@ -1098,6 +1114,8 @@ says! {
         BlockNeedsFirstFolio = "tables-block-needs-first-folio",
         /// A rectangle cell is no `x0;y0;x1;y1`.
         RectBad { value } = "tables-rect-bad",
+        /// A rectangle cell's second corner is smaller than its first.
+        RectReversed { value } = "tables-rect-reversed",
         /// A numbering format contains the product sign.
         FormatProductSign { column } = "tables-format-product-sign",
         /// A numbering format has an unclosed brace.
@@ -1238,8 +1256,8 @@ says! {
         ShapeBrush { value } = "qet-shape-brush",
         /// An image is skipped: the file is larger than the limit.
         ImageTooLarge { size, limit } = "qet-image-too-large",
-        /// An image is skipped: the file is refused (`reason` is the image reader's own text).
-        ImageRefused { reason: ReaderSaid } = "qet-image-refused",
+        /// An image is skipped: the file is refused (`image_why` says why).
+        ImageRefused { image_why: ImageWhy } = "qet-image-refused",
         /// An image is skipped: it has no size of its own.
         ImageNoSize = "qet-image-no-size",
         /// An image is skipped: bad position.
@@ -1560,8 +1578,13 @@ says! {
         QetFnDefDuplicateCps = "refused-qet-fndef-duplicate-cps",
         /// The symbol made for an element has connection points twice.
         QetSymbolDuplicateCps = "refused-qet-symbol-duplicate-cps",
-        /// A line of the symbol map does not read (`reason` is the map reader's own text).
-        QetMapLine { line, reason: ReaderSaid } = "refused-qet-map-line",
+        /// A row of the symbol map names other connection points than the element has terminals.
+        QetMapCpsCount { line, name, terminals, count } = "refused-qet-map-cps-count",
+        /// A row of the symbol map names no connection points, and the function definition has fewer than the element has
+        /// terminals.
+        QetMapCpsFewer { line, name, terminals, key, count } = "refused-qet-map-cps-fewer",
+        /// A row of the symbol map gives the symbol connection points twice.
+        QetMapCpsDuplicate { line } = "refused-qet-map-cps-duplicate",
         /// An archive uses encryption or a compression method that is not read.
         EplanArchiveMethod = "refused-eplan-archive-method",
         /// An archive names a member by a path it must not use, or twice.
@@ -1616,12 +1639,17 @@ says! {
         DxfBinaryEndsInString = "refused-dxf-binary-ends-in-string",
         /// No DWG converter is configured.
         DwgNoConverter = "refused-dwg-no-converter",
-        /// The DWG converter failed (`why` is the converter's or the system's own text).
+        /// The DWG converter failed (`why` is the system's own text: an error of the folder or the files, the converter's
+        /// exit status).
         DwgFailed { why: ReaderSaid } = "refused-dwg-failed",
         /// The DWG converter ran longer than it may.
         DwgTimedOut { seconds } = "refused-dwg-timed-out",
         /// The DWG converter wrote no DXF.
         DwgNoOutput = "refused-dwg-no-output",
+        /// No working folder could be made for the DWG conversion.
+        DwgNoWorkFolder = "refused-dwg-no-work-folder",
+        /// The DXF the DWG converter wrote is larger than an import reads.
+        DwgOutputTooLarge { limit } = "refused-dwg-output-too-large",
         /// The DWG conversion was cancelled.
         DwgCancelled = "refused-dwg-cancelled",
         /// The importer stopped on an internal error.
@@ -1650,6 +1678,8 @@ says! {
         ColumnTwice { header } = "refused-column-twice",
         /// A member of the map is read only where the part's fields are known.
         MapMemberNeedsFields { member: PartMember } = "refused-map-member-needs-fields",
+        /// A name for a saved column map is no source key.
+        SourceKeyBad { key } = "refused-source-key-bad",
         /// A column map file cannot be read.
         MapSyntax { reason: ReaderSaid } = "refused-map-syntax",
         /// A column map names a member that is no part member.

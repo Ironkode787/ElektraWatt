@@ -1067,3 +1067,50 @@ fn the_plc_section_of_a_part_is_read_or_the_row_dropped() {
     assert_eq!(plc.bit_of, Some(MapSpec::Expr("n".to_owned())));
     assert_eq!(plc.unbound, Some(ChannelState::Deactivated));
 }
+
+/// A cell that a value type of the program refuses (a decimal, a date, a colour, a rectangle) names the reason as a word of
+/// the program, not as the error's own English: the importer says which word, the program words it in either language.
+#[test]
+fn a_cell_a_value_type_refuses_names_its_reason_as_a_word() {
+    let reasons = |b: &ImportBatch, kind: &str, arg: &str| -> Vec<String> {
+        b.report
+            .entries
+            .iter()
+            .filter(|e| e.say.kind == kind)
+            .filter_map(|e| match e.say.arg(arg) {
+                Some(ew_interop_api::Arg::Text(t)) => Some(t.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let kinds = |b: &ImportBatch, kind: &str| b.report.entries.iter().filter(|e| e.say.kind == kind).count();
+    // A decimal that is not canonical, and one that is no decimal.
+    let b = run(&[(
+        "devices.csv",
+        "key,letter,counter,parts\n-1F1,F,1,PN-1*1.50\n-1F2,F,2,PN-1*x\n",
+    )]);
+    assert_eq!(
+        reasons(&b, "tables-cell-not-dec", "number_why"),
+        ["not-canonical", "malformed"]
+    );
+    // A date: its own words, no reason of an error's.
+    let b = run(&[("revisions.csv", "key,date,state\nA,31-12-2026,open\n")]);
+    assert_eq!(kinds(&b, "tables-cell-not-date"), 1, "{:#?}", b.report.entries);
+    // A colour of three codes.
+    let colours = "key,voltage_class,function,code\n1,24 VDC,Positive,BKBNRD\n";
+    let profiles = "key,profile,name,basis,dbu_code\nc.p,colour,P,company_convention,DBU:BU:dark\n";
+    let b = run(&[("colour_profile.csv", colours), ("profiles.csv", profiles)]);
+    assert_eq!(
+        reasons(&b, "tables-cell-colour-invalid", "colour_why"),
+        ["count"],
+        "{:#?}",
+        b.report.entries
+    );
+    // A rectangle whose second corner is smaller than the first.
+    let csv = format!(
+        "{BLOCK_HEAD}{}",
+        block_row("R1", FORM, "", "", "101", "10;10;0;0")
+    );
+    let b = run(&[("report_blocks.csv", &csv)]);
+    assert_eq!(kinds(&b, "tables-rect-reversed"), 1, "{:#?}", b.report.entries);
+}

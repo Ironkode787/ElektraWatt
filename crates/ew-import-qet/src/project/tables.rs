@@ -221,7 +221,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
                     Severity::Info,
                     loc,
                     QetSay::TableContinues {
-                        folio: (&f.folio).into(),
+                        folio: ew_interop_api::Datum::from_file(&f.folio),
                     },
                 );
             }

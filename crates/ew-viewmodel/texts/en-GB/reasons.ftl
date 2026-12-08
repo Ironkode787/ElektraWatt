@@ -607,7 +607,6 @@ error-import-panicked = The importer stopped on an internal error while reading 
 error-import-cancelled = The import of { $p0 } was cancelled; nothing was imported.
 error-import-dropped = The import of { $p0 } was dropped: a project was opened or closed while the file was read; nothing was imported.
 reason-no-import = No import is waiting to be applied
-error-reimport-foreign = { $p0 } is not an earlier import of this project; import it into a new project instead.
 reason-no-reimport = No re-import is waiting to be applied
 reason-no-lineage = The project holds no import
 reason-no-cable-part = No cable part is in the project or an installed library

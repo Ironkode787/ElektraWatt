@@ -23,11 +23,18 @@ pub use ew_interop_api::{
     Code, ImportBatch, ImportError, ImportReport, LimitWhat, ReportEntry, Say, Severity, SourceLocation,
 };
 
+/// A text of the session or of an import in the words of `lang` (`en-GB` or `nl-NL`): a key of this crate's text files, of
+/// the check messages' and of the domain's, and an argument that is a text of another of them, each by its own catalogue
+/// ([`ew_l10n::render::Catalogue::text_or_english`]).
+pub(crate) fn text_in(text: &crate::Text, lang: &str) -> String {
+    crate::catalogue().text_or_english(text, lang)
+}
+
 /// What a finding of an import says, in the words of `lang` (`en-GB` or `nl-NL`): the program's text for its kind with
 /// its arguments, a value of the source file as it is. The window words a finding in its language, the command line in
 /// the default one.
 pub fn said(say: &Say, lang: &str) -> String {
-    ew_checks::messages::text(&ew_checks::rules::imp::import_text(say), lang)
+    crate::import::text_in(&ew_checks::rules::imp::import_text(say), lang)
 }
 
 /// A finding of an import in the command line's words (the default language): what a report line prints.
@@ -38,7 +45,7 @@ pub fn said_by_default(say: &Say) -> String {
 /// A refusal of a whole file in the words of `lang`: what is wrong in the words of its category, with the pointer of a
 /// strict import's first finding (the file, the row's key, the line). The window words it in its language.
 pub fn refusal_said(e: &ImportError, lang: &str) -> String {
-    ew_checks::messages::text(&ew_checks::rules::imp::refusal_text(e), lang)
+    crate::import::text_in(&ew_checks::rules::imp::refusal_text(e), lang)
 }
 
 /// An error of a front door that a person reads: it words itself in `lang` (`en-GB` or `nl-NL`), a refusal by its message
@@ -114,7 +121,7 @@ impl From<ImportError> for Refusal {
 /// breach of the contract by theirs.
 impl Said for Refusal {
     fn said(&self, lang: &str) -> String {
-        ew_checks::messages::text(&self.text(), lang)
+        crate::import::text_in(&self.text(), lang)
     }
 }
 
@@ -125,13 +132,13 @@ impl Refusal {
             Refusal::Import(e) => ew_checks::rules::imp::refusal_text(e),
             Refusal::Panicked { file } => ew_checks::rules::imp::import_text(
                 &ew_interop_api::RefuseSay::ImporterPanicked {
-                    file: file.as_str().into(),
+                    file: ew_interop_api::Datum::from_file(file.as_str()),
                 }
                 .into(),
             ),
             Refusal::Contract { file, breach } => ew_checks::rules::imp::import_text(
                 &ew_interop_api::RefuseSay::ImportContract {
-                    file: file.as_str().into(),
+                    file: ew_interop_api::Datum::from_file(file.as_str()),
                     breach: breach.word(),
                 }
                 .into(),
@@ -686,16 +693,30 @@ pub enum ApplyError {
     NoLineage,
 }
 
+impl ApplyError {
+    /// Its words as a text a window renders in its language. A refusal of the transaction is the command layer's
+    /// own error: the window words it by its own function for command errors (`command_error_words`), so here it
+    /// reads as the command line prints it.
+    pub fn text(&self) -> crate::Text {
+        match self {
+            ApplyError::Refused(e) => crate::Text::bare(e.to_string()),
+            ApplyError::TooLarge { file, records } => {
+                text!("import-apply-too-large", file.as_str(), records.to_string())
+            }
+            ApplyError::NoLineage => text!("import-apply-no-lineage"),
+        }
+    }
+}
+
+impl Said for ApplyError {
+    fn said(&self, lang: &str) -> String {
+        crate::import::text_in(&self.text(), lang)
+    }
+}
+
 impl std::fmt::Display for ApplyError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ApplyError::Refused(e) => write!(f, "{e}"),
-            ApplyError::TooLarge { file, records } => write!(
-                f,
-                "{file} makes more records than one import can record ({records}); nothing was imported."
-            ),
-            ApplyError::NoLineage => f.write_str("the import names no lineage; nothing was imported"),
-        }
+        f.write_str(&self.said_by_default())
     }
 }
 
@@ -788,25 +809,25 @@ pub enum ReimportError {
     Apply(ApplyError),
 }
 
-/// A refusal of the front door in the words of `lang`; the rest as its `Display` reads.
+/// The words of the error in `lang`, every variant by its own.
 impl Said for ReimportError {
     fn said(&self, lang: &str) -> String {
         match self {
             ReimportError::Refused(r) => r.said(lang),
-            other => other.to_string(),
+            ReimportError::NotAnImport { file } => {
+                crate::import::text_in(&text!("import-not-a-reimport", file.as_str()), lang)
+            }
+            ReimportError::Apply(e) => e.said(lang),
         }
     }
 }
 
+/// The error for a log: a refusal as its plain kind line; the rest in the command line's words.
 impl std::fmt::Display for ReimportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ReimportError::Refused(r) => write!(f, "{r:?}"),
-            ReimportError::NotAnImport { file } => write!(
-                f,
-                "{file} is not an earlier import of this project; import it into a new project instead."
-            ),
-            ReimportError::Apply(e) => write!(f, "{e}"),
+            other => f.write_str(&other.said_by_default()),
         }
     }
 }
@@ -1308,17 +1329,19 @@ impl Said for PartsReadError {
         match self {
             PartsReadError::Import(e) => refusal_said(e, lang),
             PartsReadError::Refused(r) => r.said(lang),
-            other @ PartsReadError::Io(..) => other.to_string(),
+            // The operating system's own text says what is wrong with the file.
+            PartsReadError::Io(name, e) => format!("{name}: {e}"),
         }
     }
 }
 
+/// The error for a log: a refusal as its plain kind line; the rest as it is said in the default language.
 impl std::fmt::Display for PartsReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PartsReadError::Io(name, e) => write!(f, "{name}: {e}"),
             PartsReadError::Import(e) => write!(f, "{}", e.say()),
             PartsReadError::Refused(r) => write!(f, "{r:?}"),
+            other @ PartsReadError::Io(..) => f.write_str(&other.said_by_default()),
         }
     }
 }
@@ -1460,7 +1483,7 @@ pub fn read_parts_tables(path: &Path, session: &Session) -> Result<PartsImport, 
             return Err(PartsReadError::Import(ImportError::LimitExceeded {
                 say: ew_interop_api::RefuseSay::LimitOf {
                     limit_what: ew_interop_api::LimitWhat::FileSize,
-                    file: name(p).into(),
+                    file: ew_interop_api::Datum::from_file(name(p)),
                     limit: limit.into(),
                 }
                 .into(),
@@ -1528,34 +1551,34 @@ pub enum TablesError {
     Refused(Refusal),
 }
 
+/// The error for a log: a refusal as its plain kind line; the rest in the command line's words.
 impl std::fmt::Display for TablesError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TablesError::Read { path, error } => write!(f, "{}: {error}", path.display()),
-            TablesError::TooManyFiles { limit } => {
-                write!(
-                    f,
-                    "the directory holds more than {limit} CSV files; nothing was imported"
-                )
-            }
-            TablesError::TooLarge { limit } => write!(
-                f,
-                "the CSV files are larger than {limit} bytes together; nothing was imported"
-            ),
-            TablesError::Unreadable { file, error } => write!(f, "{file}: {error}; nothing was imported"),
-            TablesError::Library(e) => write!(f, "starter content: {e}"),
             TablesError::Import(e) => write!(f, "{}", e.say()),
             TablesError::Refused(r) => write!(f, "{r:?}"),
+            other => f.write_str(&other.said_by_default()),
         }
     }
 }
 
+/// The words of the error in `lang`, every variant by its own. Only the command line (`ew import csv`) reads a directory
+/// of tables, so a variant of the directory and of the starter content is worded in English, the command line's
+/// language; the operating system's and the CSV reader's own text name what is wrong with a file.
 impl Said for TablesError {
     fn said(&self, lang: &str) -> String {
         match self {
             TablesError::Import(e) => refusal_said(e, lang),
             TablesError::Refused(r) => r.said(lang),
-            other => other.to_string(),
+            TablesError::Read { path, error } => format!("{}: {error}", path.display()),
+            TablesError::TooManyFiles { limit } => {
+                format!("the directory holds more than {limit} CSV files; nothing was imported")
+            }
+            TablesError::TooLarge { limit } => {
+                format!("the CSV files are larger than {limit} bytes together; nothing was imported")
+            }
+            TablesError::Unreadable { file, error } => format!("{file}: {error}; nothing was imported"),
+            TablesError::Library(e) => format!("starter content: {e}"),
         }
     }
 }

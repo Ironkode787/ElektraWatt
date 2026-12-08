@@ -131,7 +131,7 @@ impl<'a> Archive<'a> {
             ew_interop_api::check_archive_name(&name).map_err(|e| {
                 bad(RefuseSay::ZipEntryName {
                     name_why: e.word(),
-                    name: name.escape_debug().to_string().into(),
+                    name: ew_interop_api::Datum::from_file(name.escape_debug().to_string()),
                 })
             })?;
             if u64::from(size) > limits.max_entry_bytes {
@@ -168,7 +168,7 @@ impl<'a> Archive<'a> {
             };
             if out.insert(name.clone(), entry).is_some() {
                 return Err(bad(RefuseSay::ZipEntryTwice {
-                    name: name.to_string().into(),
+                    name: ew_interop_api::Datum::from_file(&name),
                 }));
             }
             at += 46 + n + e + c;
@@ -187,7 +187,7 @@ impl<'a> Archive<'a> {
         }
         let broken = || {
             bad(RefuseSay::ZipEntryBroken {
-                name: name.to_string().into(),
+                name: ew_interop_api::Datum::from_file(name),
             })
         };
         let at = usize::try_from(entry.local).map_err(|_| broken())?;
@@ -213,7 +213,7 @@ impl<'a> Archive<'a> {
                         return Err(ImportError::LimitExceeded {
                             say: RefuseSay::LimitOf {
                                 limit_what: ew_interop_api::LimitWhat::UnpackedSize,
-                                file: name.to_string().into(),
+                                file: ew_interop_api::Datum::from_file(name),
                                 limit: entry.size.min(limits.max_input_bytes).into(),
                             }
                             .into(),
@@ -221,21 +221,21 @@ impl<'a> Archive<'a> {
                     }
                     Err(_) => {
                         return Err(bad(RefuseSay::ZipEntryInflate {
-                            name: name.to_string().into(),
+                            name: ew_interop_api::Datum::from_file(name),
                         }));
                     }
                 }
             }
             m => {
                 return Err(unsupported(RefuseSay::ZipCompression {
-                    method: m.to_string().into(),
-                    name: name.to_string().into(),
+                    method: ew_interop_api::Datum::from_file(m.to_string()),
+                    name: ew_interop_api::Datum::from_file(name),
                 }));
             }
         };
         if out.len() as u64 != entry.size {
             return Err(bad(RefuseSay::ZipEntrySize {
-                name: name.to_string().into(),
+                name: ew_interop_api::Datum::from_file(name),
                 actual: out.len().into(),
                 stated: entry.size.into(),
             }));
@@ -250,7 +250,7 @@ impl<'a> Archive<'a> {
         };
         let text = String::from_utf8(bytes).map_err(|_| {
             bad(RefuseSay::ZipEntryNotUtf8 {
-                name: name.to_string().into(),
+                name: ew_interop_api::Datum::from_file(name),
             })
         })?;
         Ok(Some(match text.strip_prefix('\u{feff}') {
@@ -314,7 +314,7 @@ fn walk(
                         b"quot" => '"',
                         other => {
                             return Err(bad(RefuseSay::UnknownEntity {
-                                entity: String::from_utf8_lossy(other).into_owned().into(),
+                                entity: ew_interop_api::Datum::from_file(String::from_utf8_lossy(other)),
                             }));
                         }
                     },
@@ -375,7 +375,7 @@ fn resolve(base: &str, target: &str) -> Result<String, ImportError> {
             ".." => {
                 parts.pop().ok_or_else(|| {
                     bad(RefuseSay::XlsxTargetLeaves {
-                        target: target.to_string().into(),
+                        target: ew_interop_api::Datum::from_file(target),
                     })
                 })?;
             }
@@ -483,7 +483,7 @@ fn display(t: &str, v: &str, inline: &str, strings: &[String]) -> Result<Cell, I
         "s" => {
             let i: usize = v.trim().parse().map_err(|_| {
                 bad(RefuseSay::XlsxSharedIndex {
-                    value: v.to_string().into(),
+                    value: ew_interop_api::Datum::from_file(v),
                 })
             })?;
             strings
@@ -523,7 +523,7 @@ fn workbook_sheets(
         .map_or_else(|| "xl/workbook.xml".to_owned(), |(t, _)| t.clone());
     let book_xml = book.text(&workbook, limits)?.ok_or_else(|| {
         bad(RefuseSay::XlsxNoWorkbookPart {
-            part: workbook.to_string().into(),
+            part: ew_interop_api::Datum::from_file(&workbook),
         })
     })?;
     let mut sheets: Vec<(String, String)> = Vec::new();
@@ -560,14 +560,14 @@ pub(crate) fn read(
     let (_, rid) = match sheet {
         Some(s) => sheets.iter().find(|(n, _)| n == s).ok_or_else(|| {
             bad(RefuseSay::WorkbookNoSheetNamed {
-                name: s.to_string().into(),
+                name: ew_interop_api::Datum::from_file(s),
             })
         })?,
         None => sheets.first().ok_or_else(|| bad(RefuseSay::WorkbookNoSheet))?,
     };
     let path = rels.get(rid).map(|(t, _)| t.clone()).ok_or_else(|| {
         bad(RefuseSay::XlsxSheetRelationship {
-            rid: rid.to_string().into(),
+            rid: ew_interop_api::Datum::from_file(rid),
         })
     })?;
     let strings_path = rels
@@ -583,7 +583,7 @@ pub(crate) fn read(
     };
     let xml = book.text(&path, limits)?.ok_or_else(|| {
         bad(RefuseSay::XlsxNoSheetPart {
-            path: path.to_string().into(),
+            path: ew_interop_api::Datum::from_file(&path),
         })
     })?;
     let text_budget = (xml.len() as u64)
@@ -604,7 +604,7 @@ pub(crate) fn read(
                     row = match attr(e, "r", false)? {
                         Some(r) => r.trim().parse().map_err(|_| {
                             bad(RefuseSay::XlsxRowNumber {
-                                value: r.to_string().into(),
+                                value: ew_interop_api::Datum::from_file(&r),
                             })
                         })?,
                         None => row.saturating_add(1),
@@ -615,7 +615,7 @@ pub(crate) fn read(
                     let column = match attr(e, "r", false)? {
                         Some(r) => column_of(&r).ok_or_else(|| {
                             bad(RefuseSay::XlsxCellReference {
-                                value: r.to_string().into(),
+                                value: ew_interop_api::Datum::from_file(&r),
                             })
                         })?,
                         None => next_column,

@@ -136,8 +136,8 @@ pub(super) fn run_import_eplan_report(a: &ImportEplanReportArgs, io: &mut Io<'_>
         (None, None) => return 2,
     };
     let key = a.key.clone().unwrap_or(default_key);
-    if let Err(e) = ew_api::catalog::check_source_key(&key) {
-        io.error(e);
+    if let Err(say) = ew_api::catalog::check_source_key(&key) {
+        io.error(ew_api::import::said_by_default(&say));
         return 2;
     }
     let input = match ew_api::catalog::read_input(&a.file, &ew_api::catalog::table_limits()) {

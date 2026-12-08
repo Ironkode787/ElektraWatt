@@ -599,6 +599,16 @@ pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Stri
     }
 }
 
+/// A parts table's error in the window's language: a library error as the window words every library error
+/// ([`library_error`]), any other by the error's own words.
+pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
+    use ew_api::import::Said;
+    match e {
+        ew_api::catalog::CatalogError::Library(library) => library_error(library),
+        other => other.said(strings::rule_language()),
+    }
+}
+
 /// The error of reading or writing a symbol file in the window's words: the reader's or the system's own message
 /// (a parser's line and column, an operating system's error text) gives way to `words`, which say what a person
 /// can do; a refusal that is already in words stays.

@@ -504,7 +504,8 @@ impl ShellModel {
     /// A table: its columns and the set read through the map pre-filled for it.
     fn import_table(&mut self, path: PathBuf, file: String) -> Outcome {
         let limits = catalog::table_limits();
-        let read = catalog::read_input(&path, &limits).map_err(|e| e.said(strings::rule_language()));
+        let read =
+            catalog::read_input(&path, &limits).map_err(|e| super::symbol_editor::catalog_error_words(&e));
         let (input, columns) = match read.and_then(|input| {
             catalog::table_columns(&input, None, &limits)
                 .map(|c| (input, c))
@@ -548,7 +549,7 @@ impl ShellModel {
                     Some(set)
                 }
                 Err(e) => {
-                    map.error = Some(e.said(strings::rule_language()));
+                    map.error = Some(super::symbol_editor::catalog_error_words(&e));
                     None
                 }
             },
@@ -713,11 +714,7 @@ impl ShellModel {
         };
         let plan = match project.session.update_parts_from_import(held) {
             Ok(u) => u.plan,
-            Err(e) => {
-                return Outcome::Failed {
-                    message: e.to_string(),
-                };
-            }
+            Err(e) => return super::part_dialog::api_refusal(e),
         };
         let Some(plan) = plan else {
             return Outcome::refused(key!("reason-eplan-no-change"));
@@ -755,7 +752,10 @@ impl ShellModel {
                 return failed(key!("error-part-no-my-parts"), &[]);
             }
             Err(ew_api::parts_set::SetSaveError::Catalog(e)) => {
-                return failed(key!("error-parts-import"), &[&e.said(strings::rule_language())]);
+                return failed(
+                    key!("error-parts-import"),
+                    &[&super::symbol_editor::catalog_error_words(&e)],
+                );
             }
         };
         // The map is saved with the set it read, not before. The parts are in My parts by now, so a map that cannot
@@ -764,7 +764,7 @@ impl ShellModel {
             (Some(map), Some(dir)) => match map.column_map() {
                 Ok(columns) => catalog::save_column_map(dir, &map.source, &columns)
                     .map(|_| ())
-                    .map_err(|e| e.said(strings::rule_language())),
+                    .map_err(|e| super::symbol_editor::catalog_error_words(&e)),
                 Err(_) => Ok(()),
             },
             _ => Ok(()),
@@ -935,11 +935,11 @@ impl ShellModel {
         if let Some(dir) = self.config.config_dir.as_deref()
             && let Err(e) = eplan::save_report_map(dir, &map.source, &report)
         {
-            return self.map_failed(e.said(strings::rule_language()));
+            return self.map_failed(super::symbol_editor::catalog_error_words(&e));
         }
         let input = match catalog::read_input(&map.path, &catalog::table_limits()) {
             Ok(i) => i,
-            Err(e) => return self.map_failed(e.said(strings::rule_language())),
+            Err(e) => return self.map_failed(super::symbol_editor::catalog_error_words(&e)),
         };
         let outcome = self.run_report_import(p, &map.file, &input, report, &map.source);
         if outcome == Outcome::Done && self.dialog.is_none() && self.prompt.is_none() {
@@ -1002,8 +1002,10 @@ impl ShellModel {
             }
             if let Some(source) = source {
                 let source = source.trim().to_owned();
-                if let Err(message) = catalog::check_source_key(&source) {
-                    return Outcome::Failed { message };
+                if let Err(say) = catalog::check_source_key(&source) {
+                    return Outcome::Failed {
+                        message: ew_api::import::said(&say, strings::rule_language()),
+                    };
                 }
                 if source != map.source {
                     map.source = source;

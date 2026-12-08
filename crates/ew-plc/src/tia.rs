@@ -83,6 +83,20 @@ pub fn tag_rows(projection: &Projection, lang: Option<&str>) -> Vec<Vec<String>>
     rows
 }
 
+/// Why rows are no tag table.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum TagTableError {
+    /// The sheet has no rows: a tag table starts with its header row.
+    Empty,
+    /// The header lacks a column the table needs: it is not a tag table.
+    MissingColumns {
+        /// The heading of the tag's name column.
+        name: &'static str,
+        /// The heading of the logical address column.
+        address: &'static str,
+    },
+}
+
 /// The image of a tag table's `rows` (the header first): one tag per row with a name. Columns are found by their
 /// header, without regard to case; a table without the columns `Name` and `Logical Address` is refused in words.
 /// The comment column is the comment in `lang` (else without a language); a row's ID column gives the tag the ID
@@ -91,16 +105,16 @@ pub fn tag_rows(projection: &Projection, lang: Option<&str>) -> Vec<Vec<String>>
 /// # Errors
 ///
 /// The reason the rows are no tag table.
-pub fn read_tags(rows: &[Vec<String>], lang: Option<&str>) -> Result<ExchangeImage, String> {
+pub fn read_tags(rows: &[Vec<String>], lang: Option<&str>) -> Result<ExchangeImage, TagTableError> {
     let Some(header) = rows.first() else {
-        return Err("the sheet is empty: a tag table starts with the header row".to_owned());
+        return Err(TagTableError::Empty);
     };
     let column = |name: &str| header.iter().position(|h| h.trim().eq_ignore_ascii_case(name));
     let (Some(name), Some(address)) = (column(COLUMNS[0]), column(COLUMNS[3])) else {
-        return Err(format!(
-            "the sheet has no column `{}` or no column `{}`: it is not a tag table",
-            COLUMNS[0], COLUMNS[3]
-        ));
+        return Err(TagTableError::MissingColumns {
+            name: COLUMNS[0],
+            address: COLUMNS[3],
+        });
     };
     let (data_type, comment, id) = (column(COLUMNS[2]), column(COLUMNS[4]), column(ID_COLUMN));
     let cell = |row: &[String], i: Option<usize>| -> Option<String> {

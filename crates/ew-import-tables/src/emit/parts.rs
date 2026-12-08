@@ -97,8 +97,8 @@ fn mech_cells(r: &mut Rd<'_>) -> MechCells {
     let plate_key = r.text("enclosure_plate").map(str::to_owned);
     if size.is_none() && plate_key.is_some() {
         r.fail(TablesSay::ColumnNeeds {
-            column: "enclosure_plate".into(),
-            other: "enclosure".into(),
+            column: ew_interop_api::Datum::from_file("enclosure_plate"),
+            other: ew_interop_api::Datum::from_file("enclosure"),
         });
     }
     MechCells {
@@ -126,8 +126,8 @@ pub(crate) fn parse_clamp(col: &str, s: &str) -> Result<ClampKey, TablesSay> {
     match (chars.next(), chars.next()) {
         (Some(c), None) if c.is_ascii_lowercase() => Ok(ClampKey::Clamp(c)),
         _ => Err(TablesSay::ClampBad {
-            column: col.into(),
-            value: s.into(),
+            column: ew_interop_api::Datum::from_file(col),
+            value: ew_interop_api::Datum::from_file(s),
         }),
     }
 }
@@ -168,7 +168,7 @@ fn by_part<'t>(
             None => cx.malformed(
                 row,
                 TablesSay::CellEmpty {
-                    column: "part".into(),
+                    column: ew_interop_api::Datum::from_file("part"),
                 },
             ),
         }
@@ -369,7 +369,9 @@ pub(crate) fn emit(
             for i in list {
                 match i.parse::<u16>() {
                     Ok(i) if pattern.contains_key(&i) => idxs.push(i),
-                    _ => r.fail(TablesSay::TemplateCpNotInPattern { value: i.into() }),
+                    _ => r.fail(TablesSay::TemplateCpNotInPattern {
+                        value: ew_interop_api::Datum::from_file(i),
+                    }),
                 }
             }
             if let Err(e) = r.finish() {
