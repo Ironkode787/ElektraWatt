@@ -4,7 +4,10 @@
 //! A group of fields is a heading, never an editor of its own: its members are the rows a person edits, and no row
 //! that is offered an editor takes JSON text.
 
-use ew_api::output::{EditRoute, PropRow, STANDARD_EDITORS, PropertySheet, RowAction, RowValue, catalogue_kinds, edit_offered, field_catalogue};
+use ew_api::output::{
+    EditRoute, PropRow, PropertySheet, RowAction, RowValue, STANDARD_EDITORS, catalogue_kinds, edit_offered,
+    field_catalogue,
+};
 use serde_json::{Value, json};
 
 fn find<'s>(sheet: &'s PropertySheet, key: &str) -> &'s PropRow {
@@ -19,14 +22,23 @@ fn find<'s>(sheet: &'s PropertySheet, key: &str) -> &'s PropRow {
 /// A heading offers no Edit (and no Clear for an absent one), every member row under it offers its own.
 fn heading_over_members(sheet: &PropertySheet, group: &str, members: &[&str], absent: bool) {
     let heading = find(sheet, group);
-    assert!(!heading.actions.contains(&RowAction::Edit), "{group} is a heading");
+    assert!(
+        !heading.actions.contains(&RowAction::Edit),
+        "{group} is a heading"
+    );
     assert_eq!(matches!(heading.value, RowValue::Absent), absent, "{group}");
     if absent {
-        assert!(!heading.actions.contains(&RowAction::Clear), "{group}: nothing to clear");
+        assert!(
+            !heading.actions.contains(&RowAction::Clear),
+            "{group}: nothing to clear"
+        );
     }
     for member in members {
         let key = format!("{group}.{member}");
-        assert!(find(sheet, &key).actions.contains(&RowAction::Edit), "{key} is edited by itself");
+        assert!(
+            find(sheet, &key).actions.contains(&RowAction::Edit),
+            "{key} is edited by itself"
+        );
     }
 }
 
@@ -36,30 +48,72 @@ fn heading_over_members(sheet: &PropertySheet, group: &str, members: &[&str], ab
 fn the_five_places_that_took_json_are_headings_over_member_rows() {
     let s = crate::common::sample();
     let q = s.query();
-    let potential = q.potential_defs().iter().next().map(|(id, _)| id.as_uuid()).expect("a potential");
+    let potential = q
+        .potential_defs()
+        .iter()
+        .next()
+        .map(|(id, _)| id.as_uuid())
+        .expect("a potential");
     let sheet = s.property_sheet(&[potential]);
-    heading_over_members(&sheet, "potential_def/env", &["ac_dc", "earthing", "frequency"], false);
-    heading_over_members(&sheet, "potential_def/props", &["colour", "csa", "function", "insulation", "wire_part"], false);
-    heading_over_members(&sheet, "potential_def/props.flags", &["shielded", "twisted"], true);
+    heading_over_members(
+        &sheet,
+        "potential_def/env",
+        &["ac_dc", "earthing", "frequency"],
+        false,
+    );
+    heading_over_members(
+        &sheet,
+        "potential_def/props",
+        &["colour", "csa", "function", "insulation", "wire_part"],
+        false,
+    );
+    heading_over_members(
+        &sheet,
+        "potential_def/props.flags",
+        &["shielded", "twisted"],
+        true,
+    );
 
     let device = s.resolve_reference("tag:-101Q1").expect("-101Q1");
     let sheet = s.property_sheet(&[device]);
     heading_over_members(
         &sheet,
         "device/structure",
-        &["document_kind", "functional_assignment", "installation_site", "type", "user_defined"],
+        &[
+            "document_kind",
+            "functional_assignment",
+            "installation_site",
+            "type",
+            "user_defined",
+        ],
         true,
     );
 
-    let wire = q.connections().iter().next().map(|(id, _)| id.as_uuid()).expect("a wire");
+    let wire = q
+        .connections()
+        .iter()
+        .next()
+        .map(|(id, _)| id.as_uuid())
+        .expect("a wire");
     let sheet = s.property_sheet(&[wire]);
-    heading_over_members(&sheet, "connection/overrides.flags", &["shielded", "twisted"], true);
+    heading_over_members(
+        &sheet,
+        "connection/overrides.flags",
+        &["shielded", "twisted"],
+        true,
+    );
 
     let sheet = s.property_sheet(&[q.project().id.as_uuid()]);
-    heading_over_members(&sheet, "project/parties[0].address", &["city", "country", "postcode", "street"], true);
+    heading_over_members(
+        &sheet,
+        "project/parties[0].address",
+        &["city", "country", "postcode", "street"],
+        true,
+    );
     // A member typed in words is the whole answer: the first one makes the group.
     assert_eq!(
-        s.parse_field_input("project", "parties[0].address.city", "Delft").map(|p| p.value),
+        s.parse_field_input("project", "parties[0].address.city", "Delft")
+            .map(|p| p.value),
         Ok(json!("Delft"))
     );
 }
@@ -77,7 +131,8 @@ fn a_row_that_is_offered_edit_never_takes_json() {
                 continue;
             }
             // A standard setting opens its own dialog, which reads no text.
-            if matches!(&field.route, EditRoute::SettingsMember { member } if STANDARD_EDITORS.contains(&member.as_str())) {
+            if matches!(&field.route, EditRoute::SettingsMember { member } if STANDARD_EDITORS.contains(&member.as_str()))
+            {
                 continue;
             }
             offered += 1;

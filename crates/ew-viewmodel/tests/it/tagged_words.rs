@@ -408,7 +408,11 @@ fn no_editor_opens_on_json_text() {
                     .map(|(x, r)| {
                         // One try per kind of row: the list items of a path are one.
                         let generic = format!("{}/{}", x.kind, r.path.split('[').next().unwrap_or(&r.path));
-                        (r.key.clone(), generic, r.actions.contains(&RowAction::Edit) || r.actions.contains(&RowAction::Override))
+                        (
+                            r.key.clone(),
+                            generic,
+                            r.actions.contains(&RowAction::Edit) || r.actions.contains(&RowAction::Override),
+                        )
                     })
                     .collect()
             })
@@ -419,7 +423,10 @@ fn no_editor_opens_on_json_text() {
             }
             let outcome = shell.dispatch("props.edit", &json!({ "row": key }));
             if !offered {
-                assert!(!matches!(outcome, Outcome::Done), "{key} offers no Edit but opens");
+                assert!(
+                    !matches!(outcome, Outcome::Done),
+                    "{key} offers no Edit but opens"
+                );
                 refused += 1;
                 continue;
             }
@@ -438,7 +445,10 @@ fn no_editor_opens_on_json_text() {
                 .edit()
                 .map(|e| e.buffer.clone())
                 .unwrap_or_default();
-            assert!(!buffer.starts_with(['{', '[', '"']), "{key} opens on JSON: {buffer}");
+            assert!(
+                !buffer.starts_with(['{', '[', '"']),
+                "{key} opens on JSON: {buffer}"
+            );
             done(shell, "props.cancel", json!({}));
         }
     };

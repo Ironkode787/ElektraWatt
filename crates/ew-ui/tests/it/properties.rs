@@ -1839,10 +1839,7 @@ fn every_member_label_reads_whole_in_the_properties_column() {
 
 /// Where each row of the sheet with a value ends its label column (the value starts after it), with the row's label.
 fn value_edges(h: &Harness<'_, App>) -> Vec<(f32, String)> {
-    let buttons: Vec<egui::Rect> = h
-        .get_all_by_role(egui::Role::Button)
-        .map(|b| b.rect())
-        .collect();
+    let buttons: Vec<egui::Rect> = h.get_all_by_role(egui::Role::Button).map(|b| b.rect()).collect();
     let mut edges = Vec::new();
     for group in h.get_all_by_role(egui::Role::Group) {
         // A row's description is "value; chip"; a row with no value has no value to line up.
@@ -1858,7 +1855,10 @@ fn value_edges(h: &Harness<'_, App>) -> Vec<(f32, String)> {
             .filter(|b| rect.contains_rect(**b) && b.width() > 20.0)
             .min_by(|a, b| a.left().total_cmp(&b.left()));
         if let Some(label) = label {
-            edges.push((label.right(), group.accesskit_node().label().unwrap_or_default().to_string()));
+            edges.push((
+                label.right(),
+                group.accesskit_node().label().unwrap_or_default().to_string(),
+            ));
         }
     }
     edges
@@ -1875,13 +1875,11 @@ fn every_value_on_a_sheet_starts_at_one_x() {
         dispatch(&mut h, "view.language", json!({ "value": language }));
         for refs in [json!(["-101Q1"]), json!(["-102S1", "-102S2"])] {
             dispatch(&mut h, "select.set", json!({ "refs": refs }));
-            for category in ["more"] {
-                dispatch(
-                    &mut h,
-                    "props.category",
-                    json!({"category": category, "kind": "device", "expanded": true}),
-                );
-            }
+            dispatch(
+                &mut h,
+                "props.category",
+                json!({"category": "more", "kind": "device", "expanded": true}),
+            );
             dispatch(&mut h, "props.show_advanced", json!({"on": true}));
             settle(&mut h);
             settle(&mut h);
@@ -1889,7 +1887,10 @@ fn every_value_on_a_sheet_starts_at_one_x() {
             assert!(edges.len() > 3, "{language} {refs}: rows with values: {edges:?}");
             let first = edges[0].0;
             for (x, name) in &edges {
-                assert!((x - first).abs() < 0.5, "{language} {refs}: `{name}` has its value at {x}, others at {first}");
+                assert!(
+                    (x - first).abs() < 0.5,
+                    "{language} {refs}: `{name}` has its value at {x}, others at {first}"
+                );
             }
         }
     }

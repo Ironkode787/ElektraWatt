@@ -221,7 +221,7 @@ fn pilot_steps(dir: &Path) -> Vec<(&'static str, Value)> {
         ),
         // The rest of §6.12: -101F1's part quantity and technical data; -102F1's function text, letter and counter;
         // -UC1's frozen tag unfrozen again; a terminal's designation; the wire's colour and cross-section reset (the
-        // sample sets no cross-section by hand); the name of 24V; a representation's arrangement and text slots; an interruption point
+        // sample sets no cross-section by hand); the name of 24V; a representation's arrangement (its text slots are a map no words type, so the grid does not set them); an interruption point
         // read-only.
         ("select.set", json!({"refs": ["tag:-101F1"]})),
         ("props.set", json!({"row": "device/parts[0].qty", "value": "2"})),
@@ -265,10 +265,6 @@ fn pilot_steps(dir: &Path) -> Vec<(&'static str, Value)> {
         (
             "props.set",
             json!({"row": "representation/arrangement", "value": "B"}),
-        ),
-        (
-            "props.set",
-            json!({"row": "representation/text_slots", "value": "[{\"slot\":0,\"visible\":false}]"}),
         ),
         ("page.goto", json!({"folio": "102"})),
         ("select.set", json!({"ids": [ip]})),
@@ -421,7 +417,6 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
         "page description_override",
         "potential_def name",
         "potential_def voltage",
-        "representation text_slots",
         "representation arrangement",
     ] {
         assert!(paths.iter().any(|p| p == want), "{want}: {paths:?}");

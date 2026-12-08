@@ -667,7 +667,10 @@ fn the_cable_length_is_typed_in_metres_or_words() {
     assert_eq!(value("Length missing"), json!("missing"));
     assert_eq!(value("from part"), json!("from_part"));
     // JSON is no reading of a length.
-    assert!(s.parse_field_input("device", "cable.length", r#"{"manual": 7}"#).is_err());
+    assert!(
+        s.parse_field_input("device", "cable.length", r#"{"manual": 7}"#)
+            .is_err()
+    );
     assert_eq!(value(".5 m"), json!({"manual": 500_000_000_i64}));
     assert_eq!(value("1250 mm"), json!({"manual": 1_250_000_000_i64}));
     for bad in ["1.2.3 m", "1.0000000001 m"] {
@@ -985,7 +988,11 @@ fn page_items_and_structure_boxes_have_property_sheets() {
     editable(&sheet, "page_item", "kind.free_text.text");
     let sheet = s.property_sheet(&[line]);
     // A shape is a group of parts: its heading offers no editor.
-    assert!(!row(&sheet, "page_item/kind.graphic.shape").actions.contains(&RowAction::Edit));
+    assert!(
+        !row(&sheet, "page_item/kind.graphic.shape")
+            .actions
+            .contains(&RowAction::Edit)
+    );
     let sheet = s.property_sheet(&[marker]);
     for path in ["connections", "connections[0]", "fields", "fields[0]"] {
         narrowed(&sheet, &format!("page_item/kind.wire_marker.{path}"), GROUP);
