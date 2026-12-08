@@ -82,10 +82,8 @@ pub(super) fn checks_set_command(a: &ChecksSetArgs) -> ew_api::AnyCommand {
     if let Some(s) = &a.release {
         params.insert("release_scheme".to_owned(), serde_json::Value::from(s.as_str()));
     }
-    ew_api::AnyCommand {
-        name: "project.checks.set".to_owned(),
-        params: serde_json::Value::Object(params),
-    }
+    // The scheme names are what the person typed: the engine reads and refuses them.
+    ew_api::AnyCommand::named::<ew_api::commands::SetCheckSchemes>(serde_json::Value::Object(params))
 }
 
 /// The scheme name the person types to confirm `a`: the active scheme's, else the release scheme's.

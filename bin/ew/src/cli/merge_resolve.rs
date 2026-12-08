@@ -4,6 +4,7 @@
 //! `ew merge resolve <project> --take ours|theirs [--kind <k>] [--field <path>]`: the conflict records a merge left,
 //! resolved in one transaction of `merge.resolve` and saved.
 
+use ew_api::commands::{ConflictChoice, ResolveConflicts, Take};
 use ew_api::{Conflict, ConflictBody};
 
 use super::MergeResolveArgs;
@@ -72,16 +73,16 @@ pub(super) fn run_merge_resolve(a: &MergeResolveArgs, io: &mut Io<'_>) -> i32 {
         Ok(s) => s,
         Err(code) => return code,
     };
-    let take = match a.take {
-        TakeArg::Theirs => "theirs",
-        TakeArg::Ours => "ours",
+    let (take, take_word) = match a.take {
+        TakeArg::Theirs => (Take::Theirs, "theirs"),
+        TakeArg::Ours => (Take::Ours, "ours"),
     };
-    let choices: Vec<serde_json::Value> = session
+    let choices: Vec<ConflictChoice> = session
         .query()
         .table::<Conflict>()
         .iter()
         .filter(|(_, c)| selects(a, c))
-        .map(|(id, _)| serde_json::json!({"conflict": id.to_string(), "take": take}))
+        .map(|(id, _)| ConflictChoice { conflict: id, take })
         .collect();
     if choices.is_empty() {
         io.error(format_args!("{}; nothing was changed", selection(a)));
@@ -89,10 +90,7 @@ pub(super) fn run_merge_resolve(a: &MergeResolveArgs, io: &mut Io<'_>) -> i32 {
         return 2;
     }
     let count = choices.len();
-    let command = ew_api::AnyCommand {
-        name: "merge.resolve".to_owned(),
-        params: serde_json::json!({ "choices": choices }),
-    };
+    let command = ResolveConflicts { choices };
     if let Err(e) = session.execute(&command) {
         io.error(e);
         session.close();
@@ -106,14 +104,14 @@ pub(super) fn run_merge_resolve(a: &MergeResolveArgs, io: &mut Io<'_>) -> i32 {
             let result = ew_api::cli_results::MergeResolveResult {
                 schema: ew_api::cli_results::MergeResolveResult::SCHEMA.to_owned(),
                 resolved: count,
-                take: take.to_owned(),
+                take: take_word.to_owned(),
             };
             out!(io, "{}", ew_api::cli_results::to_text(&result));
             0
         }
         Ok(_) => {
             let noun = if count == 1 { "conflict" } else { "conflicts" };
-            outln!(io, "{count} {noun} resolved, {take} taken; saved");
+            outln!(io, "{count} {noun} resolved, {take_word} taken; saved");
             0
         }
         Err(e) => {
