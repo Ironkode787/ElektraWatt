@@ -159,7 +159,10 @@ fn resolve_at<'a>(terminal: &TerminalRef, lk: &Lookup<'_>, key: &str, placed: &'
             if placed.terminals.len() == 1 {
                 0
             } else {
-                return Err(unresolved(ew_interop_api::EndReason::TerminalNotSpecified, Some(placed)));
+                return Err(unresolved(
+                    ew_interop_api::EndReason::TerminalNotSpecified,
+                    Some(placed),
+                ));
             }
         }
     };
@@ -262,13 +265,19 @@ fn resolve_end<'a>(end: &End, lk: &Lookup<'_>, reg: &'a Registry, ix: &CopyIndex
         }
         (None, TerminalRef::Id(id)) => {
             let Some((key, inst)) = lk.tids.get(id.trim()) else {
-                return Cand::One(Err(unresolved(ew_interop_api::EndReason::TerminalIdNotFound, None)));
+                return Cand::One(Err(unresolved(
+                    ew_interop_api::EndReason::TerminalIdNotFound,
+                    None,
+                )));
             };
             let Some(placed) = reg.get(&(lk.diagram.index, key.clone())) else {
                 return Cand::One(Err(unresolved(ew_interop_api::EndReason::ElementNotFound, None)));
             };
             let Some(index) = index_of_id(lk, placed, key, *inst) else {
-                return Cand::One(Err(unresolved(ew_interop_api::EndReason::TerminalNotFound, Some(placed))));
+                return Cand::One(Err(unresolved(
+                    ew_interop_api::EndReason::TerminalNotFound,
+                    Some(placed),
+                )));
             };
             Cand::One(bind(placed, index))
         }
@@ -593,14 +602,8 @@ fn wire_route(
     b: Option<(Pt2, Option<Dir4>)>,
     segments: &[Segment],
 ) -> (Vec<Pt2>, Option<QetSay>) {
-    let unrouted = |why: ew_interop_api::RouteReason| {
-        (
-            Vec::new(),
-            Some(QetSay::WireUnrouted {
-                route_reason: why,
-            }),
-        )
-    };
+    let unrouted =
+        |why: ew_interop_api::RouteReason| (Vec::new(), Some(QetSay::WireUnrouted { route_reason: why }));
     let (Some((pa, da)), Some((pb, db))) = (a, b) else {
         return unrouted(ew_interop_api::RouteReason::NoPosition);
     };
@@ -627,12 +630,7 @@ fn wire_route(
     };
     match (route_problem(&route, pa, pb), set_aside) {
         (None, None) => (route, None),
-        (None, Some(why)) => (
-            route,
-            Some(QetSay::WireStoredPathNotKept {
-                route_reason: why,
-            }),
-        ),
+        (None, Some(why)) => (route, Some(QetSay::WireStoredPathNotKept { route_reason: why })),
         (Some(why), _) => unrouted(set_aside.unwrap_or(why)),
     }
 }
@@ -1407,11 +1405,17 @@ mod tests {
     #[test]
     fn route_problems_are_named() {
         let (a, b) = (at(0, 0), at(100, 50));
-        assert_eq!(route_problem(&[a, b], a, b), Some(ew_interop_api::RouteReason::Slanted));
+        assert_eq!(
+            route_problem(&[a, b], a, b),
+            Some(ew_interop_api::RouteReason::Slanted)
+        );
         // A corner on the half grid (5 px) is one `connection.route` takes; one between its lines is not.
         assert_eq!(route_problem(&[a, at(55, 0), at(55, 50), b], a, b), None);
         let off = [a, at(53, 0), at(53, 50), b];
-        assert_eq!(route_problem(&off, a, b), Some(ew_interop_api::RouteReason::OffGrid));
+        assert_eq!(
+            route_problem(&off, a, b),
+            Some(ew_interop_api::RouteReason::OffGrid)
+        );
         // Out along y = 0, down, back along y = 50 past the start, up, and over the first segment again.
         let around = [
             at(0, 0),
@@ -1421,7 +1425,10 @@ mod tests {
             at(-50, 0),
             at(50, 0),
         ];
-        assert_eq!(route_problem(&around, at(0, 0), at(50, 0)), Some(ew_interop_api::RouteReason::Overlap));
+        assert_eq!(
+            route_problem(&around, at(0, 0), at(50, 0)),
+            Some(ew_interop_api::RouteReason::Overlap)
+        );
         assert_eq!(route_problem(&[a, at(100, 0), b], a, b), None);
     }
 

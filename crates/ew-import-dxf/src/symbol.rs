@@ -104,8 +104,9 @@ pub fn symbols(
 ) -> Result<Vec<BlockSymbol>, ImportError> {
     let d = parse(bytes, limits)?;
     let header = d.header_int("INSUNITS").and_then(Unit::from_insunits);
-    let unit = header.or(unit).ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
-    ))?;
+    let unit = header
+        .or(unit)
+        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit))?;
     let scale = unit.nm();
     let mut out = Vec::new();
     // What the blocks so far cost in the budget: the symbols stand together, so each block starts from it.
@@ -145,9 +146,7 @@ pub fn symbols(
             entries.push(ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                DxfSay::UnitChosen {
-                    unit: unit.word(),
-                },
+                DxfSay::UnitChosen { unit: unit.word() },
             ));
         }
         // Steps 2 and 3: the attribute definitions.
@@ -434,8 +433,7 @@ pub fn outline(bytes: &[u8], limits: &Limits, unit: Option<Unit>) -> Result<Vec<
         .header_int("INSUNITS")
         .and_then(Unit::from_insunits)
         .or(unit)
-        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
-        ))?;
+        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit))?;
     let scale = unit.nm();
     let mut conv = Converter::new(&d, TOLERANCE_NM / scale, None);
     conv.entities(d.entities.iter().filter(|e| !e.paper()), Affine::IDENTITY, "", 0)?;

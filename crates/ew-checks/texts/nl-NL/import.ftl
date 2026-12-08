@@ -586,3 +586,10 @@ import-refused-dwg-failed = De ODA File Converter is mislukt: { $why }.
 import-refused-dwg-timed-out = De ODA File Converter was niet klaar binnen { $seconds } seconden en is gestopt.
 import-refused-dwg-no-output = De ODA File Converter schreef geen DXF voor de tekening.
 import-refused-dwg-cancelled = De omzetting is geannuleerd.
+
+import-refused-importer-panicked = De importfunctie is gestopt door een interne fout bij het lezen van { $file }; er is niets geïmporteerd.
+import-refused-import-contract = De import van { $file } is geweigerd omdat { $breach }; er is niets geïmporteerd.
+import-word-breach-shared-identity = twee records dezelfde identiteit delen
+import-word-breach-identity-not-from-key = de identiteit van een record niet uit zijn bronsleutel volgt
+import-word-breach-other-lineage = een record een andere import noemt
+import-word-breach-out-of-order = de records in de verkeerde volgorde staan

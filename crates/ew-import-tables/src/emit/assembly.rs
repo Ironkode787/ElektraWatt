@@ -111,7 +111,10 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             .map(|d| d.id)
             .filter(|id| at.contains_key(id))
         else {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, assembly, "assembly"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, assembly, "assembly"),
+            );
             continue;
         };
         let part = match part {
@@ -119,7 +122,10 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.parts.get(key) {
                 Some(p) => Some(PartRef::new(p.id)),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::PART, key, "part"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::PART, key, "part"),
+                    );
                     continue;
                 }
             },
@@ -136,7 +142,10 @@ pub(crate) fn emit_assembly_configs(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(key) = unknown {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, "covers"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, "covers"),
+            );
             continue;
         }
         if configs.get(&assembly_id).is_some_and(|c| c.contains_key(&n)) {

@@ -664,7 +664,11 @@ fn logo_image(
     (x0, y0, x1, y1): (i64, i64, i64, i64),
     assets: &mut ItemsOut,
 ) -> Result<Primitive, ew_interop_api::LogoReason> {
-    let (_, storage, data) = t.logos.iter().find(|(n, _, _)| n == name).ok_or(ew_interop_api::LogoReason::NoLogo)?;
+    let (_, storage, data) = t
+        .logos
+        .iter()
+        .find(|(n, _, _)| n == name)
+        .ok_or(ew_interop_api::LogoReason::NoLogo)?;
     let bytes = match storage.as_str() {
         "base64" => ew_schema::base64_decode(data).map_err(|_| ew_interop_api::LogoReason::Refused)?,
         "xml" => data.as_bytes().to_vec(),
@@ -689,8 +693,8 @@ fn logo_image(
         i64::try_from(dh).map_err(|_| ew_interop_api::LogoReason::Geometry)?,
     );
     let (ox, oy) = (cx0 + (cx1 - cx0 - dw) / 2, cy0 + (cy1 - cy0 - dh) / 2);
-    let rect =
-        Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh))).map_err(|_| ew_interop_api::LogoReason::Geometry)?;
+    let rect = Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh)))
+        .map_err(|_| ew_interop_api::LogoReason::Geometry)?;
     Ok(Primitive::Image(ImagePrim {
         rect,
         asset,

@@ -64,7 +64,11 @@ fn slot(cx: &Cx<'_>, r: &mut Rd<'_>, col: &str) -> Option<Slot> {
     match cx.structure.get(key) {
         Some(id) => Some(Slot::Node(*id)),
         None => {
-            r.fail(TablesSay::unknown_in(ew_interop_api::Thing::STRUCTURE_NODE, key, col));
+            r.fail(TablesSay::unknown_in(
+                ew_interop_api::Thing::STRUCTURE_NODE,
+                key,
+                col,
+            ));
             None
         }
     }
@@ -367,7 +371,10 @@ pub(crate) fn emit_surface_views(cx: &mut Cx<'_>, table: Option<&Table>) {
             .iter()
             .any(|x| matches!(x, Record::MountingSurface(s) if s.id == id))
         {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, &surface, "view_surface"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, &surface, "view_surface"),
+            );
             continue;
         }
         cx.records.push(Record::PageItem(PageItem {
@@ -454,7 +461,10 @@ pub(crate) fn emit_report_blocks(cx: &mut Cx<'_>, table: Option<&Table>) {
             }
         }
         if let Some(k) = missing {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, &k, "include"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, &k, "include"),
+            );
             continue;
         }
         let embedded = match (embedded_page, rect) {
@@ -657,7 +667,11 @@ pub(crate) fn emit_project(
                         ..Default::default()
                     }),
                     None => {
-                        r.fail(TablesSay::unknown_in(ew_interop_api::Thing::EXTERNAL_REFERENCE, k, "supply_origin"));
+                        r.fail(TablesSay::unknown_in(
+                            ew_interop_api::Thing::EXTERNAL_REFERENCE,
+                            k,
+                            "supply_origin",
+                        ));
                         None
                     }
                 },
@@ -845,7 +859,11 @@ pub(crate) fn emit_revisions(cx: &mut Cx<'_>, table: Option<&Table>, parties: Op
                     description: MlText::default(),
                     extra: Default::default(),
                 }),
-                None => r.fail(TablesSay::unknown_in(ew_interop_api::Thing::PAGE, page, "changed_pages")),
+                None => r.fail(TablesSay::unknown_in(
+                    ew_interop_api::Thing::PAGE,
+                    page,
+                    "changed_pages",
+                )),
             }
         }
         if let Err(e) = r.finish() {

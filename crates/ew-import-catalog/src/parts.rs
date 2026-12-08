@@ -658,7 +658,10 @@ fn bind(
             file: file.to_owned(),
             row: None,
             line: None,
-            say: ew_interop_api::RefuseSay::MapMemberNeedsFields { member: member.to_string().into() }.into(),
+            say: ew_interop_api::RefuseSay::MapMemberNeedsFields {
+                member: member.to_string().into(),
+            }
+            .into(),
         });
     }
     let mut by_header: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -680,7 +683,10 @@ fn bind(
                     file: file.to_owned(),
                     row: None,
                     line: None,
-                    say: ew_interop_api::RefuseSay::ColumnTwice { header: header.into() }.into(),
+                    say: ew_interop_api::RefuseSay::ColumnTwice {
+                        header: header.into(),
+                    }
+                    .into(),
                 });
             }
             None if member.required() => {
@@ -907,7 +913,10 @@ pub fn parse_parts_built(
     let bytes = input.bytes();
     let size = bytes.len() as u64;
     if size > target.limits.max_input_bytes {
-        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, target.limits.max_input_bytes));
+        return Err(ImportError::limit(
+            ew_interop_api::LimitWhat::InputSize,
+            target.limits.max_input_bytes,
+        ));
     }
     let format = SourceFormat::detect(bytes);
     let sheet = match format {

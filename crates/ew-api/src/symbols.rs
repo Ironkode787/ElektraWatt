@@ -1460,9 +1460,7 @@ pub fn import_dxf(
     front_door(name, &[bytes.len() as u64], text!("dxf-input-limit"), || {
         let blocks =
             ew_import_dxf::symbols(bytes, &limits, unit, ew_units::Grid::MM4, name).map_err(|e| match e {
-                ref e if ew_import_dxf::is_no_unit(e) => {
-                    Error::Refused(text!("dxf-no-unit"))
-                }
+                ref e if ew_import_dxf::is_no_unit(e) => Error::Refused(text!("dxf-no-unit")),
                 ew_interop_api::ImportError::LimitExceeded { .. } => Error::Refused(text!("dxf-input-limit")),
                 _ => Error::Refused(text!("dxf-input-invalid")),
             })?;

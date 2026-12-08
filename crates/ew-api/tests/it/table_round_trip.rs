@@ -137,7 +137,10 @@ fn the_round_trip_refuses_in_words() {
         session
             .table_import(&huge, &ImportTableOptions::default())
             .unwrap_err(),
-        TableImportError::Read(ew_interop_api::ImportError::limit(ew_interop_api::LimitWhat::InputSize, limit))
+        TableImportError::Read(ew_interop_api::ImportError::limit(
+            ew_interop_api::LimitWhat::InputSize,
+            limit
+        ))
     );
     assert_eq!(
         refusal(&huge, Some(&key)),

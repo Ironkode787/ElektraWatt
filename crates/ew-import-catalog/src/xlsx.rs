@@ -44,7 +44,9 @@ const SHARED_STRINGS: &str = "/sharedStrings";
 
 /// A reader's own text as a refusal.
 fn unreadable(why: impl std::fmt::Display) -> ImportError {
-    bad(RefuseSay::XmlReader { reason: why.to_string().into() })
+    bad(RefuseSay::XmlReader {
+        reason: why.to_string().into(),
+    })
 }
 
 fn bad(say: RefuseSay) -> ImportError {
@@ -100,7 +102,10 @@ impl<'a> Archive<'a> {
         }
         let entries = usize::from(entries);
         if entries > usize::try_from(limits.max_archive_entries).unwrap_or(usize::MAX) {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::ArchiveEntryCount, u64::from(limits.max_archive_entries)));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::ArchiveEntryCount,
+                u64::from(limits.max_archive_entries),
+            ));
         }
         let mut at = usize::try_from(offset).map_err(|_| broken())?;
         let mut total: u64 = 0;
@@ -123,20 +128,36 @@ impl<'a> Archive<'a> {
             }
             let name = bytes.get(at + 46..at + 46 + n).ok_or_else(broken)?;
             let name = String::from_utf8_lossy(name).into_owned();
-            ew_interop_api::check_archive_name(&name)
-                .map_err(|e| bad(RefuseSay::ZipEntryName { name_why: e.word(), name: name.escape_debug().to_string().into() }))?;
+            ew_interop_api::check_archive_name(&name).map_err(|e| {
+                bad(RefuseSay::ZipEntryName {
+                    name_why: e.word(),
+                    name: name.escape_debug().to_string().into(),
+                })
+            })?;
             if u64::from(size) > limits.max_entry_bytes {
-                return Err(ImportError::limit(ew_interop_api::LimitWhat::ArchiveEntrySize, limits.max_entry_bytes));
+                return Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::ArchiveEntrySize,
+                    limits.max_entry_bytes,
+                ));
             }
             total = total.saturating_add(u64::from(size));
             if total > limits.max_expanded_bytes {
-                return Err(ImportError::limit(ew_interop_api::LimitWhat::ExpandedArchiveSize, limits.max_expanded_bytes));
+                return Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::ExpandedArchiveSize,
+                    limits.max_expanded_bytes,
+                ));
             }
             if total > limits.max_input_bytes {
-                return Err(ImportError::limit(ew_interop_api::LimitWhat::UnpackedWorkbookSize, limits.max_input_bytes));
+                return Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::UnpackedWorkbookSize,
+                    limits.max_input_bytes,
+                ));
             }
             if u64::from(size) > u64::from(compressed).saturating_mul(u64::from(limits.max_entry_ratio)) {
-                return Err(ImportError::limit(ew_interop_api::LimitWhat::ArchiveEntryExpansionRatio, u64::from(limits.max_entry_ratio)));
+                return Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::ArchiveEntryExpansionRatio,
+                    u64::from(limits.max_entry_ratio),
+                ));
             }
             let entry = Entry {
                 flags,
@@ -146,7 +167,9 @@ impl<'a> Archive<'a> {
                 local: u64::from(local),
             };
             if out.insert(name.clone(), entry).is_some() {
-                return Err(bad(RefuseSay::ZipEntryTwice { name: name.to_string().into() }));
+                return Err(bad(RefuseSay::ZipEntryTwice {
+                    name: name.to_string().into(),
+                }));
             }
             at += 46 + n + e + c;
         }
@@ -162,7 +185,11 @@ impl<'a> Archive<'a> {
         if entry.flags & 1 != 0 {
             return Err(unsupported(RefuseSay::ZipEncrypted));
         }
-        let broken = || bad(RefuseSay::ZipEntryBroken { name: name.to_string().into() });
+        let broken = || {
+            bad(RefuseSay::ZipEntryBroken {
+                name: name.to_string().into(),
+            })
+        };
         let at = usize::try_from(entry.local).map_err(|_| broken())?;
         if u32_at(self.bytes, at) != Some(0x0403_4b50) {
             return Err(broken());
@@ -192,10 +219,19 @@ impl<'a> Archive<'a> {
                             .into(),
                         });
                     }
-                    Err(_) => return Err(bad(RefuseSay::ZipEntryInflate { name: name.to_string().into() })),
+                    Err(_) => {
+                        return Err(bad(RefuseSay::ZipEntryInflate {
+                            name: name.to_string().into(),
+                        }));
+                    }
                 }
             }
-            m => return Err(unsupported(RefuseSay::ZipCompression { method: m.to_string().into(), name: name.to_string().into() })),
+            m => {
+                return Err(unsupported(RefuseSay::ZipCompression {
+                    method: m.to_string().into(),
+                    name: name.to_string().into(),
+                }));
+            }
         };
         if out.len() as u64 != entry.size {
             return Err(bad(RefuseSay::ZipEntrySize {
@@ -212,7 +248,11 @@ impl<'a> Archive<'a> {
         let Some(bytes) = self.read(name, limits)? else {
             return Ok(None);
         };
-        let text = String::from_utf8(bytes).map_err(|_| bad(RefuseSay::ZipEntryNotUtf8 { name: name.to_string().into() }))?;
+        let text = String::from_utf8(bytes).map_err(|_| {
+            bad(RefuseSay::ZipEntryNotUtf8 {
+                name: name.to_string().into(),
+            })
+        })?;
         Ok(Some(match text.strip_prefix('\u{feff}') {
             Some(rest) => rest.to_owned(),
             None => text,
@@ -246,7 +286,10 @@ fn walk(
             Event::Start(e) => {
                 depth += 1;
                 if depth > limits.max_xml_depth {
-                    return Err(ImportError::limit(ew_interop_api::LimitWhat::XmlDepth, u64::from(limits.max_xml_depth)));
+                    return Err(ImportError::limit(
+                        ew_interop_api::LimitWhat::XmlDepth,
+                        u64::from(limits.max_xml_depth),
+                    ));
                 }
                 on(Node::Start(&e, false))?;
             }
@@ -330,9 +373,11 @@ fn resolve(base: &str, target: &str) -> Result<String, ImportError> {
         match seg {
             "" | "." => {}
             ".." => {
-                parts
-                    .pop()
-                    .ok_or_else(|| bad(RefuseSay::XlsxTargetLeaves { target: target.to_string().into() }))?;
+                parts.pop().ok_or_else(|| {
+                    bad(RefuseSay::XlsxTargetLeaves {
+                        target: target.to_string().into(),
+                    })
+                })?;
             }
             s => parts.push(s),
         }
@@ -354,7 +399,12 @@ fn rels_of(path: &str) -> String {
 }
 
 /// Appends `text` to `buf`, refusing a value above `limits.max_text_bytes`.
-fn push_text(buf: &mut String, text: &str, limits: &Limits, refuse: &dyn Fn(u64) -> ImportError) -> Result<(), ImportError> {
+fn push_text(
+    buf: &mut String,
+    text: &str,
+    limits: &Limits,
+    refuse: &dyn Fn(u64) -> ImportError,
+) -> Result<(), ImportError> {
     if buf.len() + text.len() > limits.max_text_bytes as usize {
         return Err(refuse(u64::from(limits.max_text_bytes)));
     }
@@ -372,7 +422,10 @@ fn shared_strings(xml: &str, limits: &Limits) -> Result<Vec<String>, ImportError
             Node::Start(e, empty) => match e.local_name().as_ref() {
                 b"si" => {
                     if out.len() >= limits.max_xml_nodes as usize {
-                        return Err(ImportError::limit(ew_interop_api::LimitWhat::SharedStringCount, u64::from(limits.max_xml_nodes)));
+                        return Err(ImportError::limit(
+                            ew_interop_api::LimitWhat::SharedStringCount,
+                            u64::from(limits.max_xml_nodes),
+                        ));
                     }
                     current = Some(String::new());
                 }
@@ -385,7 +438,10 @@ fn shared_strings(xml: &str, limits: &Limits) -> Result<Vec<String>, ImportError
                     let s = current.take().unwrap_or_default();
                     total = total.saturating_add(s.len() as u64);
                     if total > limits.max_input_bytes {
-                        return Err(ImportError::limit(ew_interop_api::LimitWhat::SharedStringsSize, limits.max_input_bytes));
+                        return Err(ImportError::limit(
+                            ew_interop_api::LimitWhat::SharedStringsSize,
+                            limits.max_input_bytes,
+                        ));
                     }
                     out.push(s);
                 }
@@ -398,7 +454,9 @@ fn shared_strings(xml: &str, limits: &Limits) -> Result<Vec<String>, ImportError
                     && !phonetic
                     && let Some(s) = current.as_mut()
                 {
-                    push_text(s, t, limits, &|l| ImportError::limit(ew_interop_api::LimitWhat::SharedStringSize, l))?;
+                    push_text(s, t, limits, &|l| {
+                        ImportError::limit(ew_interop_api::LimitWhat::SharedStringSize, l)
+                    })?;
                 }
             }
         }
@@ -423,10 +481,11 @@ fn column_of(reference: &str) -> Option<usize> {
 fn display(t: &str, v: &str, inline: &str, strings: &[String]) -> Result<Cell, ImportError> {
     Ok(Cell::Text(match t {
         "s" => {
-            let i: usize = v
-                .trim()
-                .parse()
-                .map_err(|_| bad(RefuseSay::XlsxSharedIndex { value: v.to_string().into() }))?;
+            let i: usize = v.trim().parse().map_err(|_| {
+                bad(RefuseSay::XlsxSharedIndex {
+                    value: v.to_string().into(),
+                })
+            })?;
             strings
                 .get(i)
                 .cloned()
@@ -462,9 +521,11 @@ fn workbook_sheets(
         .values()
         .find(|(_, kind)| kind.ends_with(OFFICE_DOCUMENT))
         .map_or_else(|| "xl/workbook.xml".to_owned(), |(t, _)| t.clone());
-    let book_xml = book
-        .text(&workbook, limits)?
-        .ok_or_else(|| bad(RefuseSay::XlsxNoWorkbookPart { part: workbook.to_string().into() }))?;
+    let book_xml = book.text(&workbook, limits)?.ok_or_else(|| {
+        bad(RefuseSay::XlsxNoWorkbookPart {
+            part: workbook.to_string().into(),
+        })
+    })?;
     let mut sheets: Vec<(String, String)> = Vec::new();
     walk(&book_xml, limits, |node| {
         if let Node::Start(e, _) = node
@@ -497,18 +558,18 @@ pub(crate) fn read(
     let (workbook, sheets) = workbook_sheets(&book, limits)?;
     let rels = relationships(&book, &rels_of(&workbook), dir_of(&workbook), limits)?;
     let (_, rid) = match sheet {
-        Some(s) => sheets
-            .iter()
-            .find(|(n, _)| n == s)
-            .ok_or_else(|| bad(RefuseSay::WorkbookNoSheetNamed { name: s.to_string().into() }))?,
-        None => sheets
-            .first()
-            .ok_or_else(|| bad(RefuseSay::WorkbookNoSheet))?,
+        Some(s) => sheets.iter().find(|(n, _)| n == s).ok_or_else(|| {
+            bad(RefuseSay::WorkbookNoSheetNamed {
+                name: s.to_string().into(),
+            })
+        })?,
+        None => sheets.first().ok_or_else(|| bad(RefuseSay::WorkbookNoSheet))?,
     };
-    let path = rels
-        .get(rid)
-        .map(|(t, _)| t.clone())
-        .ok_or_else(|| bad(RefuseSay::XlsxSheetRelationship { rid: rid.to_string().into() }))?;
+    let path = rels.get(rid).map(|(t, _)| t.clone()).ok_or_else(|| {
+        bad(RefuseSay::XlsxSheetRelationship {
+            rid: rid.to_string().into(),
+        })
+    })?;
     let strings_path = rels
         .values()
         .find(|(_, kind)| kind.ends_with(SHARED_STRINGS))
@@ -520,9 +581,11 @@ pub(crate) fn read(
         },
         None => (Vec::new(), 0),
     };
-    let xml = book
-        .text(&path, limits)?
-        .ok_or_else(|| bad(RefuseSay::XlsxNoSheetPart { path: path.to_string().into() }))?;
+    let xml = book.text(&path, limits)?.ok_or_else(|| {
+        bad(RefuseSay::XlsxNoSheetPart {
+            path: path.to_string().into(),
+        })
+    })?;
     let text_budget = (xml.len() as u64)
         .saturating_add(strings_size)
         .saturating_mul(CELL_TEXT_FACTOR)
@@ -539,23 +602,29 @@ pub(crate) fn read(
             Node::Start(e, _) => match e.local_name().as_ref() {
                 b"row" => {
                     row = match attr(e, "r", false)? {
-                        Some(r) => r
-                            .trim()
-                            .parse()
-                            .map_err(|_| bad(RefuseSay::XlsxRowNumber { value: r.to_string().into() }))?,
+                        Some(r) => r.trim().parse().map_err(|_| {
+                            bad(RefuseSay::XlsxRowNumber {
+                                value: r.to_string().into(),
+                            })
+                        })?,
                         None => row.saturating_add(1),
                     };
                     next_column = 0;
                 }
                 b"c" => {
                     let column = match attr(e, "r", false)? {
-                        Some(r) => {
-                            column_of(&r).ok_or_else(|| bad(RefuseSay::XlsxCellReference { value: r.to_string().into() }))?
-                        }
+                        Some(r) => column_of(&r).ok_or_else(|| {
+                            bad(RefuseSay::XlsxCellReference {
+                                value: r.to_string().into(),
+                            })
+                        })?,
                         None => next_column,
                     };
                     if column >= max_columns(limits) {
-                        return Err(too_many(ew_interop_api::LimitWhat::ColumnCount, max_columns(limits)));
+                        return Err(too_many(
+                            ew_interop_api::LimitWhat::ColumnCount,
+                            max_columns(limits),
+                        ));
                     }
                     next_column = column + 1;
                     cell = Some(RawCell {
@@ -579,7 +648,10 @@ pub(crate) fn read(
                         };
                         text_total = text_total.saturating_add(size);
                         if text_total > text_budget {
-                            return Err(ImportError::limit(ew_interop_api::LimitWhat::CellTextSize, text_budget));
+                            return Err(ImportError::limit(
+                                ew_interop_api::LimitWhat::CellTextSize,
+                                text_budget,
+                            ));
                         }
                         if value != Cell::Text(String::new()) {
                             if !grid.contains_key(&row) && grid.len() > max_rows(limits) {
@@ -598,7 +670,11 @@ pub(crate) fn read(
             Node::Text(t) => {
                 if let Some(c) = cell.as_mut() {
                     let at = |l: u64| ImportError::LimitExceeded {
-                        say: RefuseSay::LimitCell { line: row.into(), limit: l.into() }.into(),
+                        say: RefuseSay::LimitCell {
+                            line: row.into(),
+                            limit: l.into(),
+                        }
+                        .into(),
                     };
                     if in_v {
                         push_text(&mut c.value, t, limits, &at)?;

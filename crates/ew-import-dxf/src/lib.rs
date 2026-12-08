@@ -130,7 +130,10 @@ pub fn import_page(
 ) -> Result<ImportBatch, ImportError> {
     let limits = ctx.limits;
     if input.bytes().len() as u64 > limits.max_input_bytes {
-        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
+        return Err(ImportError::limit(
+            ew_interop_api::LimitWhat::InputSize,
+            limits.max_input_bytes,
+        ));
     }
     let converted = convert(
         input.bytes(),

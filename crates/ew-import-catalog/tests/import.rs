@@ -861,10 +861,7 @@ fn oversized_inputs_are_refused_before_parsing() {
         ..CatalogTarget::new(TARGET)
     };
     let err = import_bytes("liste.csv", LIST.as_bytes().to_vec(), &small).unwrap_err();
-    assert_eq!(
-        err,
-        ImportError::limit(ew_interop_api::LimitWhat::InputSize, 64)
-    );
+    assert_eq!(err, ImportError::limit(ew_interop_api::LimitWhat::InputSize, 64));
     let book = xlsx(&[("Teile", list_rows())]);
     let packed = book.len() as u64;
     let tight = CatalogTarget {
@@ -955,24 +952,21 @@ fn a_cell_above_32_kib_refuses_the_table() {
 #[test]
 fn an_entry_name_outside_the_archive_refuses_the_workbook() {
     let cases = [
-        (
-            "../x",
-            "parent-segment",
-        ),
+        ("../x", "parent-segment"),
         ("/x", "absolute"),
         ("C:x", "colon"),
         ("a\\b", "backslash"),
-        (
-            "a\0b",
-            "control",
-        ),
+        ("a\0b", "control"),
     ];
     for (name, why) in cases {
         let bad = zip_with(&[(name, "x".to_owned())], false, &|_, s| s);
         let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
         assert_eq!(
             err.to_string(),
-            format!("refused-zip-entry-name: name_why={why}, name={}", name.escape_debug()),
+            format!(
+                "refused-zip-entry-name: name_why={why}, name={}",
+                name.escape_debug()
+            ),
             "{name:?}"
         );
     }
@@ -998,8 +992,5 @@ fn a_part_with_a_doctype_is_refused() {
     let rels = r#"<?xml version="1.0"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
     let bad = zip_with(&[("_rels/.rels", rels.to_owned())], false, &|_, s| s);
     let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "refused-xlsx-doctype"
-    );
+    assert_eq!(err.to_string(), "refused-xlsx-doctype");
 }

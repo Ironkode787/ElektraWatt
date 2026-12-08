@@ -94,7 +94,10 @@ fn emit_spaces(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) {
         }
         let Some(location) = location else { continue };
         let Some(node) = cx.structure.get(location).copied() else {
-            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::STRUCTURE_NODE, location));
+            cx.unresolved(
+                row,
+                TablesSay::unknown(ew_interop_api::Thing::STRUCTURE_NODE, location),
+            );
             continue;
         };
         if let Some(first) = by_location.get(&node) {
@@ -140,7 +143,10 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             continue;
         };
         let Some(space_id) = keys.spaces.get(space).copied() else {
-            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::LAYOUT_SPACE, space));
+            cx.unresolved(
+                row,
+                TablesSay::unknown(ew_interop_api::Thing::LAYOUT_SPACE, space),
+            );
             continue;
         };
         let Some(device_id) = cx.devices.get(device).map(|d| d.id) else {
@@ -152,7 +158,10 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             Some(p) => match cx.devices.get(p) {
                 Some(d) => Some(d.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, p, "plate_device"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, p, "plate_device"),
+                    );
                     continue;
                 }
             },
@@ -249,7 +258,10 @@ fn emit_carriers(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys) 
             continue;
         };
         let Some(surface_id) = keys.surfaces.get(surface).copied() else {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, surface, "surface"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::ENCLOSURE, surface, "surface"),
+            );
             continue;
         };
         let part = match part {

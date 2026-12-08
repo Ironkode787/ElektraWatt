@@ -65,13 +65,14 @@ pub enum ContractBreach {
 }
 
 impl ContractBreach {
-    /// The reason in T2's words.
-    pub fn reason(self) -> &'static str {
+    /// The reason as the word of the program that names it in a refusal.
+    pub fn word(self) -> ew_interop_api::Breach {
+        use ew_interop_api::Breach as B;
         match self {
-            ContractBreach::SharedIdentity => "two records share one identity",
-            ContractBreach::IdentityNotFromKey => "a record's identity does not follow from its source key",
-            ContractBreach::OtherLineage => "a record names another import",
-            ContractBreach::OutOfOrder => "the records are out of order",
+            ContractBreach::SharedIdentity => B::SharedIdentity,
+            ContractBreach::IdentityNotFromKey => B::IdentityNotFromKey,
+            ContractBreach::OtherLineage => B::OtherLineage,
+            ContractBreach::OutOfOrder => B::OutOfOrder,
         }
     }
 }
@@ -101,20 +102,24 @@ impl From<ImportError> for Refusal {
     }
 }
 
-impl std::fmt::Display for Refusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Refusal {
+    /// The words of the refusal in `lang` (`en-GB` or `nl-NL`): an importer's refusal by its kind and arguments, the
+    /// stop of an importer and a breach of the contract by theirs.
+    pub fn said(&self, lang: &str) -> String {
         match self {
-            Refusal::Import(e) => f.write_str(&refusal_said_by_default(e)),
-            Refusal::Panicked { file } => write!(
-                f,
-                "The importer stopped on an internal error while reading {file}; nothing was imported."
-            ),
-            Refusal::Contract { file, breach } => write!(
-                f,
-                "The import of {file} was refused because {}; nothing was imported.",
-                breach.reason()
+            Refusal::Import(e) => refusal_said(e, lang),
+            Refusal::Panicked { file } => said(&ew_interop_api::RefuseSay::ImporterPanicked { file: file.as_str().into() }.into(), lang),
+            Refusal::Contract { file, breach } => said(
+                &ew_interop_api::RefuseSay::ImportContract { file: file.as_str().into(), breach: breach.word() }.into(),
+                lang,
             ),
         }
+    }
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.said(ew_checks::messages::DEFAULT_LANGUAGE))
     }
 }
 
@@ -159,15 +164,25 @@ pub fn front_door<T: FrontDoorOutput>(
     lineage: Option<&LineageInfo>,
     run: impl FnOnce() -> Result<T, ImportError>,
 ) -> Result<T, Refusal> {
-    let limit = |what: ew_interop_api::LimitWhat, limit: u64| Refusal::Import(ImportError::limit(what, limit));
+    let limit =
+        |what: ew_interop_api::LimitWhat, limit: u64| Refusal::Import(ImportError::limit(what, limit));
     if sizes.len() as u64 > u64::from(limits.max_input_files) {
-        return Err(limit(ew_interop_api::LimitWhat::InputFileCount, u64::from(limits.max_input_files)));
+        return Err(limit(
+            ew_interop_api::LimitWhat::InputFileCount,
+            u64::from(limits.max_input_files),
+        ));
     }
     if sizes.iter().any(|&s| s > limits.max_input_bytes) {
-        return Err(limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
+        return Err(limit(
+            ew_interop_api::LimitWhat::InputSize,
+            limits.max_input_bytes,
+        ));
     }
     if sizes.iter().fold(0u64, |a, &s| a.saturating_add(s)) > limits.max_expanded_bytes {
-        return Err(limit(ew_interop_api::LimitWhat::ExpandedInputSize, limits.max_expanded_bytes));
+        return Err(limit(
+            ew_interop_api::LimitWhat::ExpandedInputSize,
+            limits.max_expanded_bytes,
+        ));
     }
     let out =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).map_err(|_| Refusal::Panicked {

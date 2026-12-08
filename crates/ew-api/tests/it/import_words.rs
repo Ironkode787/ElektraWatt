@@ -182,7 +182,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     );
     // The tables of the `ew` dialect: no project row.
     let devices = ImportInput::new("devices.csv", b"key,letter,counter\n-1F1,F,1\n".to_vec()).unwrap();
-    let Err(ew_api::import::TablesError::Import(e)) = import_tables(&[devices], &library(), ImportMode::Lenient)
+    let Err(ew_api::import::TablesError::Import(e)) =
+        import_tables(&[devices], &library(), ImportMode::Lenient)
     else {
         panic!("a refusal")
     };
@@ -224,13 +225,27 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     );
     // The host: a converter that did not finish, a row the set import refuses, a refused file name.
     let timed_out = ew_api::dxf::DwgError::TimedOut;
-    assert_eq!(timed_out.said("en-GB"), "The ODA File Converter did not finish within 120 seconds and was stopped.");
-    assert_eq!(timed_out.said("nl-NL"), "De ODA File Converter was niet klaar binnen 120 seconden en is gestopt.");
+    assert_eq!(
+        timed_out.said("en-GB"),
+        "The ODA File Converter did not finish within 120 seconds and was stopped."
+    );
+    assert_eq!(
+        timed_out.said("nl-NL"),
+        "De ODA File Converter was niet klaar binnen 120 seconden en is gestopt."
+    );
     let said = |say: ew_interop_api::CatalogSay, lang| ew_api::import::said(&say.into(), lang);
     let not_his = || ew_interop_api::CatalogSay::RejectNotHis { number: "P-1".into() };
-    assert_eq!(said(not_his(), "en-GB"), "row rejected: `P-1` is not his to change");
-    assert_eq!(said(not_his(), "nl-NL"), "rij geweigerd: `P-1` is niet aan hem om te wijzigen");
-    let e = ew_api::import::ImportError::unsupported(ew_interop_api::Say::from(ew_interop_api::InputNameError::NotAFileName));
+    assert_eq!(
+        said(not_his(), "en-GB"),
+        "row rejected: `P-1` is not his to change"
+    );
+    assert_eq!(
+        said(not_his(), "nl-NL"),
+        "rij geweigerd: `P-1` is niet aan hem om te wijzigen"
+    );
+    let e = ew_api::import::ImportError::unsupported(ew_interop_api::Say::from(
+        ew_interop_api::InputNameError::NotAFileName,
+    ));
     refused(
         &e,
         "unsupported input: not a file name (contains a path separator, ':' or NUL)",
@@ -242,7 +257,9 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
 /// source.
 #[test]
 fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages() {
-    let map = eplan::report_presets().remove("terminals-en").expect("a shipped preset");
+    let map = eplan::report_presets()
+        .remove("terminals-en")
+        .expect("a shipped preset");
     let input = ImportInput::new("terminals.csv", b"Other;Columns\n1;2\n".to_vec()).unwrap();
     let Err(ew_api::import::Refusal::Import(e)) = eplan::report_batch(&input, &map, "terminals-en") else {
         panic!("a refusal")
@@ -252,5 +269,30 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
         &e,
         "malformed input: the map's column `Terminal` (designation) is not in the table",
         "onjuiste invoer: de kolom `Terminal` (designation) van de koppeling staat niet in de tabel",
+    );
+}
+
+/// The stop of an importer and a breach of the importer contract are worded in both languages, the breach a word of the
+/// program and the file a name of the source.
+#[test]
+fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
+    use ew_api::import::{ContractBreach, Refusal};
+    let stopped = Refusal::Panicked { file: "plan.qet".to_owned() };
+    assert_eq!(
+        stopped.said("en-GB"),
+        "The importer stopped on an internal error while reading plan.qet; nothing was imported."
+    );
+    assert_eq!(
+        stopped.said("nl-NL"),
+        "De importfunctie is gestopt door een interne fout bij het lezen van plan.qet; er is niets geïmporteerd."
+    );
+    let broken = Refusal::Contract { file: "plan.qet".to_owned(), breach: ContractBreach::OutOfOrder };
+    assert_eq!(
+        broken.said("en-GB"),
+        "The import of plan.qet was refused because the records are out of order; nothing was imported."
+    );
+    assert_eq!(
+        broken.said("nl-NL"),
+        "De import van plan.qet is geweigerd omdat de records in de verkeerde volgorde staan; er is niets geïmporteerd."
     );
 }

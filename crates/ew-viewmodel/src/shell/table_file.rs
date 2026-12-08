@@ -286,7 +286,12 @@ impl ShellModel {
                     &[&name, &crate::jobs::io_cause(&e)],
                 );
             }
-            Err(e) => return failed(key!("error-table-import-read"), &[&e.said(strings::rule_language())]),
+            Err(e) => {
+                return failed(
+                    key!("error-table-import-read"),
+                    &[&e.said(strings::rule_language())],
+                );
+            }
         };
         let take_file = or_return!(bool_param(p, "take_file", false));
         let bytes = std::sync::Arc::new(input.bytes().to_vec());

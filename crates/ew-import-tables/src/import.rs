@@ -73,10 +73,15 @@ impl TablesImporter {
         if let Some(l) = ctx.lineage
             && l.namespace != ns
         {
-            return Err(ImportError::unsupported(ew_interop_api::RefuseSay::TablesLineageOnly));
+            return Err(ImportError::unsupported(
+                ew_interop_api::RefuseSay::TablesLineageOnly,
+            ));
         }
         if inputs.len() as u64 > u64::from(ctx.limits.max_input_files) {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::TableFiles, u64::from(ctx.limits.max_input_files)));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::TableFiles,
+                u64::from(ctx.limits.max_input_files),
+            ));
         }
         let max_total = ctx.limits.max_input_bytes;
         let mut total: u64 = 0;
@@ -85,13 +90,18 @@ impl TablesImporter {
             total = total.saturating_add(input.bytes().len() as u64);
             if by_name.insert(input.name(), input).is_some() {
                 return Err(ImportError::malformed(
-                    ew_interop_api::RefuseSay::TablesFileTwice { file: input.name().into() },
+                    ew_interop_api::RefuseSay::TablesFileTwice {
+                        file: input.name().into(),
+                    },
                     None,
                 ));
             }
         }
         if total > max_total {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, max_total));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::InputSize,
+                max_total,
+            ));
         }
         let limits = TableLimits {
             max_file_bytes: self.limits.max_file_bytes.min(max_total),
@@ -219,7 +229,10 @@ impl TablesImporter {
         let profiles = emit::profiles::emit(&mut cx, t("profiles"), t("colour_profile"), t("size_profile"));
         let project = emit::project::emit_project(&mut cx, t("project"), t("parties"), profiles);
         if project.is_none() {
-            return Err(ImportError::malformed(ew_interop_api::RefuseSay::TablesProjectUnusable, None));
+            return Err(ImportError::malformed(
+                ew_interop_api::RefuseSay::TablesProjectUnusable,
+                None,
+            ));
         }
         // The manifest digest: file names and SHA-256 of every input, in name order.
         let mut manifest = String::new();
@@ -292,7 +305,9 @@ impl TablesImporter {
 
 /// What a table that is not one of the dialect says: the finding and its line, or, for a limit the table exceeds, the
 /// limit's name and value (the whole import is refused).
-pub(crate) fn table_refusal(e: &CsvError) -> Result<(TablesSay, Option<u32>), (ew_interop_api::LimitWhat, u64)> {
+pub(crate) fn table_refusal(
+    e: &CsvError,
+) -> Result<(TablesSay, Option<u32>), (ew_interop_api::LimitWhat, u64)> {
     let said = |say: TablesSay, line: u32| Ok((say, Some(line)));
     match *e {
         CsvError::TooLarge { limit } => Err((ew_interop_api::LimitWhat::FileSize, limit)),

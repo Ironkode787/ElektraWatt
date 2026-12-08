@@ -127,7 +127,12 @@ fn import_error_display() {
     use ew_interop_api::{LimitWhat, RefuseSay};
     let e = ImportError::limit(LimitWhat::XmlDepth, 256);
     assert_eq!(e.to_string(), "refused-limit: limit_what=xml-depth, limit=256");
-    let e = ImportError::malformed(RefuseSay::XmlReader { reason: "unclosed tag".into() }, Some(7));
+    let e = ImportError::malformed(
+        RefuseSay::XmlReader {
+            reason: "unclosed tag".into(),
+        },
+        Some(7),
+    );
     assert_eq!(e.to_string(), "line 7: refused-xml-reader: reason=unclosed tag");
     let e = ImportError::malformed(RefuseSay::FileNoElement, None);
     assert_eq!(e.to_string(), "refused-file-no-element");

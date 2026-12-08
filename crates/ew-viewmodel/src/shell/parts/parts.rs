@@ -569,11 +569,11 @@ impl ShellModel {
     /// A table: its columns and the set read through the map pre-filled for it.
     fn import_table(&mut self, path: PathBuf, file: String) -> Outcome {
         let limits = catalog::table_limits();
-        let read = catalog::read_input(&path, &limits).map_err(|e| e.to_string());
+        let read = catalog::read_input(&path, &limits).map_err(|e| e.said(strings::rule_language()));
         let (input, columns) = match read.and_then(|input| {
             catalog::table_columns(&input, None, &limits)
                 .map(|c| (input, c))
-                .map_err(|e| e.to_string())
+                .map_err(|e| ew_api::import::refusal_said(&e, strings::rule_language()))
         }) {
             Ok(r) => r,
             Err(why) => return failed(key!("error-parts-import"), &[&why]),
@@ -613,7 +613,7 @@ impl ShellModel {
                     Some(set)
                 }
                 Err(e) => {
-                    map.error = Some(e.to_string());
+                    map.error = Some(e.said(strings::rule_language()));
                     None
                 }
             },
@@ -715,7 +715,7 @@ impl ShellModel {
                 }) as Finish);
             }
             let read = eplan::fndef_map(config_dir.as_deref()).and_then(|fndefs| {
-                let mut set = at.read_eplan(&input, &fndefs).map_err(|e| e.to_string())?;
+                let mut set = at.read_eplan(&input, &fndefs).map_err(|e| e.said(strings::rule_language()))?;
                 // An EDZ is read only past the terms notice, which its report logs first (EW-IMP-201, doc 14 §5).
                 if edz {
                     set.report.entries.insert(0, eplan::terms_entry(input.name()));
@@ -818,7 +818,7 @@ impl ShellModel {
                 return failed(key!("error-part-no-my-parts"), &[]);
             }
             Err(ew_api::parts_set::SetSaveError::Catalog(e)) => {
-                return failed(key!("error-parts-import"), &[&e.to_string()]);
+                return failed(key!("error-parts-import"), &[&e.said(strings::rule_language())]);
             }
         };
         // The map is saved with the set it read, not before. The parts are in My parts by now, so a map that cannot

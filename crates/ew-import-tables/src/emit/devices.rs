@@ -204,7 +204,11 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
                 None => {
                     cx.unresolved(
                         row,
-                        TablesSay::unknown_in(ew_interop_api::Thing::CONFIGURATION_PROJECT, key, "plc_station"),
+                        TablesSay::unknown_in(
+                            ew_interop_api::Thing::CONFIGURATION_PROJECT,
+                            key,
+                            "plc_station",
+                        ),
                     );
                     continue;
                 }
@@ -438,7 +442,11 @@ fn function_cps(
         if !cx.parts.contains_key(part) {
             r.fail(TablesSay::unknown_in(ew_interop_api::Thing::PART, part, "part"));
         } else if origin.is_none_or(|(k, m, _, _)| k != part || m != n) {
-            let role = if *role == FnRole::Main { ew_interop_api::Role::Main } else { ew_interop_api::Role::Aux };
+            let role = if *role == FnRole::Main {
+                ew_interop_api::Role::Main
+            } else {
+                ew_interop_api::Role::Aux
+            };
             r.fail(TablesSay::TemplateOrigin {
                 part: part.into(),
                 template: n.into(),
@@ -547,7 +555,11 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                 Some(k) => match cx.external_refs.get(k) {
                     Some(id) => Some(*id),
                     None => {
-                        r.fail(TablesSay::unknown_in(ew_interop_api::Thing::EXTERNAL_REFERENCE, k, "ip_external"));
+                        r.fail(TablesSay::unknown_in(
+                            ew_interop_api::Thing::EXTERNAL_REFERENCE,
+                            k,
+                            "ip_external",
+                        ));
                         None
                     }
                 },

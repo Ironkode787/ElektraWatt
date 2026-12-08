@@ -266,6 +266,17 @@ impl From<Thing> for Arg {
 }
 
 words! {
+    /// How a batch breaks the importer contract.
+    pub enum Breach("breach") {
+        /// Two records share one identity.
+        SharedIdentity = "shared-identity",
+        /// A record's identity does not follow from its source key.
+        IdentityNotFromKey = "identity-not-from-key",
+        /// A record names another import.
+        OtherLineage = "other-lineage",
+        /// The records are out of order.
+        OutOfOrder = "out-of-order",
+    }
     /// Why the name of an archive entry is refused.
     pub enum ArchiveNameWhy("name_why") {
         /// The name is empty.
@@ -1372,6 +1383,10 @@ says! {
         DwgNoOutput = "refused-dwg-no-output",
         /// The DWG conversion was cancelled.
         DwgCancelled = "refused-dwg-cancelled",
+        /// The importer stopped on an internal error.
+        ImporterPanicked { file } = "refused-importer-panicked",
+        /// The batch an importer made breaks the importer contract.
+        ImportContract { file, breach: Breach } = "refused-import-contract",
         /// The tables are imported into the fixed lineage only.
         TablesLineageOnly = "refused-tables-lineage-only",
         /// A table file is given twice.

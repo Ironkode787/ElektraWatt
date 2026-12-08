@@ -80,7 +80,8 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
                 too_deep.push((path, say.into()));
             } else if meta.is_file() && name.to_ascii_lowercase().ends_with(".elmt") {
                 if found.len() as u64 >= u64::from(limits.max_archive_entries) {
-                    return Err(too_many(ew_interop_api::LimitWhat::CollectionFiles,
+                    return Err(too_many(
+                        ew_interop_api::LimitWhat::CollectionFiles,
                         u64::from(limits.max_archive_entries),
                     ));
                 }
@@ -104,7 +105,10 @@ pub fn read_collection(dir: &Path) -> Result<Collection, CatalogError> {
         }
         total += len;
         if total > limits.max_input_bytes {
-            return Err(too_many(ew_interop_api::LimitWhat::CollectionSize, limits.max_input_bytes));
+            return Err(too_many(
+                ew_interop_api::LimitWhat::CollectionSize,
+                limits.max_input_bytes,
+            ));
         }
         elements.push((path, std::fs::read(&file).map_err(|e| io(&file, e))?));
     }

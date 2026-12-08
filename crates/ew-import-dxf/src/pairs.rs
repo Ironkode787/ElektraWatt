@@ -183,7 +183,10 @@ impl<'a> Pairs<'a> {
         let rest = &self.bytes[self.pos..];
         let end = rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len());
         if end > self.max_text {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::DxfLineLength, self.max_text as u64));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::DxfLineLength,
+                self.max_text as u64,
+            ));
         }
         let mut line = &rest[..end];
         if line.last() == Some(&b'\r') {
@@ -211,7 +214,14 @@ impl<'a> Pairs<'a> {
         let Some(value) = self.line()? else {
             return Err(malformed(ew_interop_api::RefuseSay::DxfEndsAfterGroupCode, at));
         };
-        let k = kind(code).ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfUnknownGroupCode { code: code.to_string().into() }, at))?;
+        let k = kind(code).ok_or_else(|| {
+            malformed(
+                ew_interop_api::RefuseSay::DxfUnknownGroupCode {
+                    code: code.to_string().into(),
+                },
+                at,
+            )
+        })?;
         let val = match k {
             Kind::Str | Kind::Bin => Val::Str(self.decode(value)),
             Kind::Num => Val::Num(
@@ -219,7 +229,12 @@ impl<'a> Pairs<'a> {
                     .ok()
                     .and_then(|s| s.trim().parse::<f64>().ok())
                     .ok_or_else(|| {
-                        malformed(ew_interop_api::RefuseSay::DxfValueNotNumber { code: code.to_string().into() }, at)
+                        malformed(
+                            ew_interop_api::RefuseSay::DxfValueNotNumber {
+                                code: code.to_string().into(),
+                            },
+                            at,
+                        )
                     })?,
             ),
             Kind::I16 | Kind::I32 | Kind::I64 | Kind::Bool => {
@@ -234,7 +249,12 @@ impl<'a> Pairs<'a> {
                             .map(|f| f as i64)
                     })
                     .ok_or_else(|| {
-                        malformed(ew_interop_api::RefuseSay::DxfValueNotInteger { code: code.to_string().into() }, at)
+                        malformed(
+                            ew_interop_api::RefuseSay::DxfValueNotInteger {
+                                code: code.to_string().into(),
+                            },
+                            at,
+                        )
                     })?;
                 Val::Int(i)
             }
@@ -272,7 +292,14 @@ impl<'a> Pairs<'a> {
                 }
             }
         };
-        let k = kind(code).ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfUnknownGroupCode { code: code.to_string().into() }, None))?;
+        let k = kind(code).ok_or_else(|| {
+            malformed(
+                ew_interop_api::RefuseSay::DxfUnknownGroupCode {
+                    code: code.to_string().into(),
+                },
+                None,
+            )
+        })?;
         let val = match k {
             Kind::Str => {
                 let rest = &self.bytes[self.pos..];
@@ -281,7 +308,10 @@ impl<'a> Pairs<'a> {
                     .position(|&c| c == 0)
                     .ok_or_else(|| malformed(ew_interop_api::RefuseSay::DxfBinaryEndsInString, None))?;
                 if end > self.max_text {
-                    return Err(ImportError::limit(ew_interop_api::LimitWhat::DxfStringLength, self.max_text as u64));
+                    return Err(ImportError::limit(
+                        ew_interop_api::LimitWhat::DxfStringLength,
+                        self.max_text as u64,
+                    ));
                 }
                 let s = self.take(end)?;
                 self.take(1)?;

@@ -818,7 +818,10 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(k) => match cx.connections.get(k) {
                 Some(c) => Some(c.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::CONNECTION, k, "via"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::CONNECTION, k, "via"),
+                    );
                     continue;
                 }
             },

@@ -570,7 +570,10 @@ impl Session {
         let read = TableImportError::Read;
         // The reader's size bound first, before any other refusal reads the bytes.
         if bytes.len() as u64 > limits.max_input_bytes {
-            return Err(read(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes)));
+            return Err(read(ImportError::limit(
+                ew_interop_api::LimitWhat::InputSize,
+                limits.max_input_bytes,
+            )));
         }
         let format = SourceFormat::detect(bytes);
         let mut notices = Vec::new();

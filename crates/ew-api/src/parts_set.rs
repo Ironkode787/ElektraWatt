@@ -362,9 +362,15 @@ impl Session {
         let likes_unused: RefCell<Vec<String>> = RefCell::new(Vec::new());
         let refuse = |why: SetRefusal| {
             let say = match &why {
-                SetRefusal::Field { column, .. } => CatalogSay::RejectFieldRefused { column: column.as_str().into() },
-                SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown { part: n.as_str().into() },
-                SetRefusal::NotHis { number, .. } => CatalogSay::RejectNotHis { number: number.as_str().into() },
+                SetRefusal::Field { column, .. } => CatalogSay::RejectFieldRefused {
+                    column: column.as_str().into(),
+                },
+                SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown {
+                    part: n.as_str().into(),
+                },
+                SetRefusal::NotHis { number, .. } => CatalogSay::RejectNotHis {
+                    number: number.as_str().into(),
+                },
                 SetRefusal::Read(r) => r.say(),
             };
             host.borrow_mut().push(HostRow::Refused(why));
@@ -596,7 +602,11 @@ impl Session {
         }
         match json {
             Value::Object(o) => Ok(o),
-            _ => Err(SetRefusal::Read(RowRefusal::Host(CatalogSay::RejectFieldRefused { column: String::new().into() }))),
+            _ => Err(SetRefusal::Read(RowRefusal::Host(
+                CatalogSay::RejectFieldRefused {
+                    column: String::new().into(),
+                },
+            ))),
         }
     }
 

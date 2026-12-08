@@ -194,10 +194,7 @@ fn an_external_entity_is_refused() {
     let xml = "<?xml version=\"1.0\"?><!DOCTYPE project [<!ENTITY e SYSTEM \"file:///etc/passwd\">]>\
                <project title=\"&e;\"/>";
     let err = import(xml).unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "line 1: refused-doctype"
-    );
+    assert_eq!(err.to_string(), "line 1: refused-doctype");
 }
 
 /// An `xi:include` is never followed: it is unknown content, reported and dropped, and the

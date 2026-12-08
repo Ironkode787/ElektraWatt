@@ -113,7 +113,8 @@ fn a_number_that_is_none_names_its_element() {
     );
     let e = refusal(aml.as_bytes(), &Limits::default());
     assert!(
-        e.to_string() == "refused-caex-attribute-not-number: name=PositionNumber, element=-201U3, value=first",
+        e.to_string()
+            == "refused-caex-attribute-not-number: name=PositionNumber, element=-201U3, value=first",
         "{e}"
     );
 }

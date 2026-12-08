@@ -278,7 +278,10 @@ impl ImportError {
 
     /// The input is not well-formed, at `line` where it is known.
     pub fn malformed(say: impl Into<Say>, line: Option<u32>) -> ImportError {
-        ImportError::Malformed { say: say.into(), line }
+        ImportError::Malformed {
+            say: say.into(),
+            line,
+        }
     }
 
     /// The input is of a kind or version this importer does not read.

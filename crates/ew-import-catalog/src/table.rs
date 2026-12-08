@@ -110,7 +110,10 @@ fn sheet_of(records: Vec<(u32, Vec<Cell>)>, limits: &Limits) -> Result<Sheet, Im
     };
     let headers: Vec<String> = header.iter().map(|c| c.text().trim().to_owned()).collect();
     if headers.len() > max_columns(limits) {
-        return Err(too_many(ew_interop_api::LimitWhat::ColumnCount, max_columns(limits)));
+        return Err(too_many(
+            ew_interop_api::LimitWhat::ColumnCount,
+            max_columns(limits),
+        ));
     }
     if headers.iter().all(String::is_empty) {
         return Err(malformed(ew_interop_api::RefuseSay::HeaderRowEmpty, Some(line)));
@@ -223,7 +226,10 @@ fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, I
             c if c == sep => {
                 cells.push(Cell::Text(std::mem::take(&mut field)));
                 if cells.len() > max_columns(limits) {
-                    return Err(too_many(ew_interop_api::LimitWhat::ColumnCount, max_columns(limits)));
+                    return Err(too_many(
+                        ew_interop_api::LimitWhat::ColumnCount,
+                        max_columns(limits),
+                    ));
                 }
                 (closed, started) = (false, false);
             }
@@ -240,7 +246,9 @@ fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, I
             }
             _ if closed => {
                 return Err(malformed(
-                    ew_interop_api::RefuseSay::TextAfterQuote { text: c.to_string().into() },
+                    ew_interop_api::RefuseSay::TextAfterQuote {
+                        text: c.to_string().into(),
+                    },
                     Some(line),
                 ));
             }
@@ -251,7 +259,10 @@ fn csv_records(bytes: &[u8], limits: &Limits) -> Result<Vec<(u32, Vec<Cell>)>, I
         }
     }
     if quoted {
-        return Err(malformed(ew_interop_api::RefuseSay::QuoteNotClosed, Some(quote_line)));
+        return Err(malformed(
+            ew_interop_api::RefuseSay::QuoteNotClosed,
+            Some(quote_line),
+        ));
     }
     if started || !cells.is_empty() {
         cells.push(Cell::Text(field));
@@ -294,7 +305,10 @@ pub fn table_columns(
 ) -> Result<Vec<TableColumn>, ImportError> {
     let bytes = input.bytes();
     if bytes.len() as u64 > limits.max_input_bytes {
-        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
+        return Err(ImportError::limit(
+            ew_interop_api::LimitWhat::InputSize,
+            limits.max_input_bytes,
+        ));
     }
     let sheet = match SourceFormat::detect(bytes) {
         SourceFormat::Csv => read_csv(bytes, limits)?,
@@ -330,7 +344,10 @@ pub struct SheetTable {
 /// The input size check of every reader: an input above `limits.max_input_bytes` is refused unread.
 fn check_size(bytes: &[u8], limits: &Limits) -> Result<(), ImportError> {
     if bytes.len() as u64 > limits.max_input_bytes {
-        return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
+        return Err(ImportError::limit(
+            ew_interop_api::LimitWhat::InputSize,
+            limits.max_input_bytes,
+        ));
     }
     Ok(())
 }
@@ -443,19 +460,22 @@ pub fn read_rows(
             return Err(too_many(ew_interop_api::LimitWhat::RowCount, max_rows(limits)));
         }
         if cells.len() > max_columns(limits) {
-            return Err(too_many(ew_interop_api::LimitWhat::ColumnCount, max_columns(limits)));
+            return Err(too_many(
+                ew_interop_api::LimitWhat::ColumnCount,
+                max_columns(limits),
+            ));
         }
         if cells
             .iter()
             .any(|c| c.text().len() > limits.max_text_bytes as usize)
         {
             return Err(ImportError::LimitExceeded {
-                    say: ew_interop_api::RefuseSay::LimitCell {
-                        line: line.into(),
-                        limit: u64::from(limits.max_text_bytes).into(),
-                    }
-                    .into(),
-                });
+                say: ew_interop_api::RefuseSay::LimitCell {
+                    line: line.into(),
+                    limit: u64::from(limits.max_text_bytes).into(),
+                }
+                .into(),
+            });
         }
         out.push(cells.iter().map(|c| sheet_text(c.text(), format)).collect());
     }
@@ -515,7 +535,11 @@ mod tests {
         assert_eq!(
             read_rows(b"a\n123\n", SourceFormat::Csv, "", &small),
             Err(ImportError::LimitExceeded {
-                say: ew_interop_api::RefuseSay::LimitCell { line: 2u32.into(), limit: 2u64.into() }.into()
+                say: ew_interop_api::RefuseSay::LimitCell {
+                    line: 2u32.into(),
+                    limit: 2u64.into()
+                }
+                .into()
             })
         );
     }
@@ -641,13 +665,19 @@ mod tests {
         );
         assert_eq!(
             csv("a,b\n\"x\"y,1\n"),
-            Err(malformed(ew_interop_api::RefuseSay::TextAfterQuote { text: "y".into() }, Some(2)))
+            Err(malformed(
+                ew_interop_api::RefuseSay::TextAfterQuote { text: "y".into() },
+                Some(2)
+            ))
         );
         assert_eq!(
             read_csv(b"a,b\n\xff,1\n", &Limits::default()),
             Err(malformed(ew_interop_api::RefuseSay::TableNotUtf8, Some(2)))
         );
-        assert_eq!(csv("\n\n"), Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None)));
+        assert_eq!(
+            csv("\n\n"),
+            Err(malformed(ew_interop_api::RefuseSay::NoHeaderRow, None))
+        );
     }
 
     #[test]

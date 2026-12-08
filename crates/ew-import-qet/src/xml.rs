@@ -243,7 +243,11 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
                     (None, b'=') => {
                         attrs = attrs.saturating_add(1);
                         if attrs > max_attrs_per_element {
-                            return Scan::stop(max, ew_interop_api::LimitWhat::XmlAttributesPerElement, max_attrs_per_element);
+                            return Scan::stop(
+                                max,
+                                ew_interop_api::LimitWhat::XmlAttributesPerElement,
+                                max_attrs_per_element,
+                            );
                         }
                     }
                     _ => {}
@@ -252,11 +256,19 @@ fn scan(xml: &str, limits: &Limits) -> Scan {
             }
             total_attrs += u64::from(attrs);
             if total_attrs > u64::from(limits.max_xml_attributes) {
-                return Scan::stop(max, ew_interop_api::LimitWhat::XmlAttributeCount, limits.max_xml_attributes);
+                return Scan::stop(
+                    max,
+                    ew_interop_api::LimitWhat::XmlAttributeCount,
+                    limits.max_xml_attributes,
+                );
             }
             work = work.saturating_add(u64::from(attrs) * u64::from(attrs));
             if work > limits.max_xml_attribute_work {
-                return Scan::stop_u64(max, ew_interop_api::LimitWhat::XmlAttributeWork, limits.max_xml_attribute_work);
+                return Scan::stop_u64(
+                    max,
+                    ew_interop_api::LimitWhat::XmlAttributeWork,
+                    limits.max_xml_attribute_work,
+                );
             }
             if let Some(stop) = count_node(max) {
                 return stop;
@@ -299,7 +311,9 @@ pub fn with_parser_stack<T: Send>(
             .stack_size(stack)
             .spawn_scoped(s, f)
             .map_err(|e| {
-                ImportError::unsupported(ew_interop_api::RefuseSay::ParserThread { reason: e.to_string().into() })
+                ImportError::unsupported(ew_interop_api::RefuseSay::ParserThread {
+                    reason: e.to_string().into(),
+                })
             })?;
         handle.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
     })
@@ -428,7 +442,10 @@ mod tests {
         assert!(prescan("<a x='1' y='2' z='3'><b u='1' v='2'/></a>", &limits).is_ok());
         assert_eq!(
             prescan("<a x='1' y='2' z='3'><b u='1' v='2'/><c w='1'/></a>", &limits),
-            Err(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeWork, 13))
+            Err(ImportError::limit(
+                ew_interop_api::LimitWhat::XmlAttributeWork,
+                13
+            ))
         );
         assert!(prescan("<a x='1' y='2' z='3' w='4'/>", &limits).is_err());
         // One element at the default per-element cap is exactly the default work.
@@ -499,7 +516,10 @@ mod tests {
         ] {
             assert_eq!(
                 prescan(over, &limits),
-                Err(ImportError::limit(ew_interop_api::LimitWhat::XmlMarkupCharacters, 10)),
+                Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::XmlMarkupCharacters,
+                    10
+                )),
                 "{over}"
             );
         }
@@ -513,7 +533,12 @@ mod tests {
         assert_eq!(depth, 256);
         let n = with_parser_stack(depth, || {
             let doc = roxmltree::Document::parse(&deep).map_err(|e| {
-                ImportError::malformed(ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() }, None)
+                ImportError::malformed(
+                    ew_interop_api::RefuseSay::XmlReader {
+                        reason: e.to_string().into(),
+                    },
+                    None,
+                )
             })?;
             Ok(doc.descendants().count())
         })
@@ -528,7 +553,10 @@ mod tests {
         let refused = |xml: &str| {
             assert_eq!(
                 prescan(xml, &limits),
-                Err(ImportError::limit(ew_interop_api::LimitWhat::XmlTextNode, 1_048_576))
+                Err(ImportError::limit(
+                    ew_interop_api::LimitWhat::XmlTextNode,
+                    1_048_576
+                ))
             );
         };
         // Exactly 1 MiB passes, one byte more is refused; in an element, before a tag, after a comment.

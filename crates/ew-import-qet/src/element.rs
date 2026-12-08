@@ -95,10 +95,15 @@ pub(crate) fn parse_xml<'i>(xml: &'i str, limits: &Limits) -> Result<Document<'i
         ..ParsingOptions::default()
     };
     let doc = Document::parse_with_options(xml, opts).map_err(|e| match e {
-        roxmltree::Error::NodesLimitReached => ImportError::limit(ew_interop_api::LimitWhat::XmlNodeCount, u64::from(limits.max_xml_nodes)),
+        roxmltree::Error::NodesLimitReached => ImportError::limit(
+            ew_interop_api::LimitWhat::XmlNodeCount,
+            u64::from(limits.max_xml_nodes),
+        ),
         roxmltree::Error::DtdDetected => ImportError::malformed(ew_interop_api::RefuseSay::Doctype, Some(1)),
         e => ImportError::malformed(
-            ew_interop_api::RefuseSay::XmlReader { reason: e.to_string().into() },
+            ew_interop_api::RefuseSay::XmlReader {
+                reason: e.to_string().into(),
+            },
             Some(e.pos().row),
         ),
     })?;
@@ -106,13 +111,19 @@ pub(crate) fn parse_xml<'i>(xml: &'i str, limits: &Limits) -> Result<Document<'i
     let mut stack = vec![(doc.root_element(), 1u32)];
     while let Some((node, depth)) = stack.pop() {
         if depth > limits.max_xml_depth {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::XmlDepth, u64::from(limits.max_xml_depth)));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::XmlDepth,
+                u64::from(limits.max_xml_depth),
+            ));
         }
         if node
             .attributes()
             .any(|a| a.value().len() > limits.max_attribute_bytes)
         {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeSize, limits.max_attribute_bytes as u64));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::XmlAttributeSize,
+                limits.max_attribute_bytes as u64,
+            ));
         }
         stack.extend(node.children().filter(Node::is_element).map(|c| (c, depth + 1)));
     }
@@ -183,9 +194,11 @@ pub(crate) fn read_on_stack(
     let doc = parse_xml(xml, limits)?;
     let root = doc.root_element();
     if root.tag_name().name() != "definition" || root.attribute("type") != Some("element") {
-        return Err(ImportError::unsupported(ew_interop_api::RefuseSay::QetRootNotDefinition {
-            root: root.tag_name().name().into(),
-        }));
+        return Err(ImportError::unsupported(
+            ew_interop_api::RefuseSay::QetRootNotDefinition {
+                root: root.tag_name().name().into(),
+            },
+        ));
     }
     let version = root.attribute("version").map(str::to_owned);
     let link_type = root.attribute("link_type").unwrap_or("simple").to_owned();
@@ -247,7 +260,12 @@ pub(crate) fn read_on_stack(
     }
 
     // CP indices are `u16`.
-    let too_many_terminals = || ImportError::limit(ew_interop_api::LimitWhat::TerminalsPerDefinition, u64::from(u16::MAX));
+    let too_many_terminals = || {
+        ImportError::limit(
+            ew_interop_api::LimitWhat::TerminalsPerDefinition,
+            u64::from(u16::MAX),
+        )
+    };
     if u16::try_from(parsed.terminals.len()).is_err() {
         return Err(too_many_terminals());
     }
@@ -343,7 +361,9 @@ pub(crate) fn read_on_stack(
             // closest importer error (ImportError has no internal-error variant).
             let cps = KeyedList::from_vec(cps).map_err(|e| {
                 ImportError::malformed(
-                    ew_interop_api::RefuseSay::QetFnDefDuplicateCps { reason: e.to_string().into() },
+                    ew_interop_api::RefuseSay::QetFnDefDuplicateCps {
+                        reason: e.to_string().into(),
+                    },
                     None,
                 )
             })?;
@@ -403,7 +423,9 @@ pub(crate) fn read_on_stack(
     // closest importer error (ImportError has no internal-error variant).
     let cps = KeyedList::from_vec(cps).map_err(|e| {
         ImportError::malformed(
-            ew_interop_api::RefuseSay::QetSymbolDuplicateCps { reason: e.to_string().into() },
+            ew_interop_api::RefuseSay::QetSymbolDuplicateCps {
+                reason: e.to_string().into(),
+            },
             None,
         )
     })?;
@@ -551,14 +573,19 @@ impl QetElementImporter {
         // context carrying the general defaults reads a standalone definition under the preset.
         let limits = ctx.limits.stricter(Limits::element_definition());
         if size > limits.max_input_bytes {
-            return Err(ImportError::limit(ew_interop_api::LimitWhat::InputSize, limits.max_input_bytes));
+            return Err(ImportError::limit(
+                ew_interop_api::LimitWhat::InputSize,
+                limits.max_input_bytes,
+            ));
         }
         let bytes = input
             .bytes()
             .strip_prefix(b"\xEF\xBB\xBF")
             .unwrap_or(input.bytes());
         let xml = std::str::from_utf8(bytes).map_err(|e| {
-            ImportError::unsupported(ew_interop_api::RefuseSay::NotUtf8At { byte: e.valid_up_to().into() })
+            ImportError::unsupported(ew_interop_api::RefuseSay::NotUtf8At {
+                byte: e.valid_up_to().into(),
+            })
         })?;
 
         let mut records = Vec::new();
@@ -587,9 +614,8 @@ impl QetElementImporter {
             }
         };
 
-        let src = ElementSource::new(input.name(), None).map_err(|e| {
-            ImportError::unsupported(ew_interop_api::Say::from(e))
-        })?;
+        let src = ElementSource::new(input.name(), None)
+            .map_err(|e| ImportError::unsupported(ew_interop_api::Say::from(e)))?;
         let el = read_element(xml, &src, &lineage, ctx.project, &limits)?;
 
         let mut report = ImportReport::new(

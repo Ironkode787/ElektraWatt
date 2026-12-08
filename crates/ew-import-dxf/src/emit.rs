@@ -273,8 +273,9 @@ pub fn convert(
 ) -> Result<Converted, ImportError> {
     let d = parse(bytes, limits)?;
     let header = d.header_int("INSUNITS").and_then(Unit::from_insunits);
-    let unit = header.or(unit).ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit
-    ))?;
+    let unit = header
+        .or(unit)
+        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoUnit))?;
     let scale = unit.nm();
     let mut conv = Converter::new(&d, TOLERANCE_NM / scale, Some(show));
     let layout;
@@ -314,9 +315,7 @@ pub fn convert(
             ReportEntry::new(
                 Code::imp(251),
                 Severity::Warning,
-                DxfSay::UnitChosen {
-                    unit: unit.word(),
-                },
+                DxfSay::UnitChosen { unit: unit.word() },
             )
             .at(loc(None)),
         );
@@ -432,8 +431,9 @@ fn layout_entities(d: &Drawing, conv: &mut Converter<'_>, name: &str) -> Result<
         .layouts
         .iter()
         .find(|l| l.name.eq_ignore_ascii_case(name))
-        .ok_or_else(|| ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoLayout { name: name.into() }
-        ))?;
+        .ok_or_else(|| {
+            ImportError::unsupported(ew_interop_api::RefuseSay::DxfNoLayout { name: name.into() })
+        })?;
     let record = layout.record.clone();
     let record_name = record
         .as_ref()

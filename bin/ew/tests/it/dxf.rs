@@ -317,7 +317,10 @@ fn a_dwg_imports_through_the_users_converter_and_without_one_the_refusal_says_ho
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(stderr(&out), format!("error: {}\n", ew_api::dxf::DwgError::NoConverter));
+    assert_eq!(
+        stderr(&out),
+        format!("error: {}\n", ew_api::dxf::DwgError::NoConverter)
+    );
     let converter = fake_converter(&t);
     let out = t.ew(&args([
         &"import",

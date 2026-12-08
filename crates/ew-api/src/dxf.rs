@@ -200,7 +200,9 @@ impl Session {
         converted: Option<Converted>,
     ) -> Result<ImportBatch, DxfError> {
         let input = ImportInput::new(name, bytes).map_err(|e| {
-            DxfError::Refused(Refusal::Import(ImportError::unsupported(ew_interop_api::Say::from(e))))
+            DxfError::Refused(Refusal::Import(ImportError::unsupported(
+                ew_interop_api::Say::from(e),
+            )))
         })?;
         let sha = input.sha256();
         let copy = self.import_copy(
@@ -417,7 +419,6 @@ impl crate::import::FrontDoorOutput for Outline {}
 /// How long the converter may run: 120 s (doc 14 §11).
 pub const DWG_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
-
 /// Why a DWG was not converted; nothing was imported.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum DwgError {
@@ -439,8 +440,12 @@ impl DwgError {
         use ew_interop_api::RefuseSay as R;
         match self {
             DwgError::NoConverter => R::DwgNoConverter,
-            DwgError::Failed(why) => R::DwgFailed { why: why.as_str().into() },
-            DwgError::TimedOut => R::DwgTimedOut { seconds: DWG_TIMEOUT.as_secs().into() },
+            DwgError::Failed(why) => R::DwgFailed {
+                why: why.as_str().into(),
+            },
+            DwgError::TimedOut => R::DwgTimedOut {
+                seconds: DWG_TIMEOUT.as_secs().into(),
+            },
             DwgError::NoOutput => R::DwgNoOutput,
             DwgError::Cancelled => R::DwgCancelled,
         }

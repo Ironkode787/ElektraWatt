@@ -133,7 +133,10 @@ fn hostile_polygon_is_refused_before_parsing() {
     let result = import(&text);
     assert_eq!(
         result.err(),
-        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributesPerElement, 8_192))
+        Some(ImportError::limit(
+            ew_interop_api::LimitWhat::XmlAttributesPerElement,
+            8_192
+        ))
     );
 }
 
@@ -189,7 +192,10 @@ fn attribute_flood_across_elements_is_refused() {
     let result = read(&text, &Limits::default());
     assert_eq!(
         result.err(),
-        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeCount, 1_048_576))
+        Some(ImportError::limit(
+            ew_interop_api::LimitWhat::XmlAttributeCount,
+            1_048_576
+        ))
     );
 }
 
@@ -243,7 +249,10 @@ fn attribute_work_flood_is_refused_before_parsing() {
     let result = read(&text, &Limits::default());
     assert_eq!(
         result.err(),
-        Some(ImportError::limit(ew_interop_api::LimitWhat::XmlAttributeWork, 67_108_864))
+        Some(ImportError::limit(
+            ew_interop_api::LimitWhat::XmlAttributeWork,
+            67_108_864
+        ))
     );
 }
 

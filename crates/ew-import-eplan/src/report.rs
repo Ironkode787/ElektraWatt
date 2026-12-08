@@ -313,15 +313,17 @@ pub fn read_report(
                 _ => None,
             })
             .ok_or_else(|| {
-                ImportError::malformed(ew_interop_api::RefuseSay::EplanFnDefMissing { key: k.into() }, None)
+                ImportError::malformed(
+                    ew_interop_api::RefuseSay::EplanFnDefMissing { key: k.into() },
+                    None,
+                )
             })
     };
     let (terminal, terminal_doc) = def(starter::FN_TERMINAL)?;
     let (terminal_pe, pe_doc) = def(starter::FN_TERMINAL_PE)?;
     let (blackbox, box_doc) = def(starter::FN_BLACKBOX)?;
-    let namespace =
-        v5::lineage_namespace(REPORT_IMPORTER_ID, &v5::LineageAnchor::Fixed(key))
-            .map_err(|_| ImportError::malformed(ew_interop_api::RefuseSay::MapKeyNotName, None))?;
+    let namespace = v5::lineage_namespace(REPORT_IMPORTER_ID, &v5::LineageAnchor::Fixed(key))
+        .map_err(|_| ImportError::malformed(ew_interop_api::RefuseSay::MapKeyNotName, None))?;
     let lineage_id: Id<ImportLineage> = v5::imported_id(namespace, "eplan:lineage");
     let ids = Ids {
         namespace,
@@ -789,7 +791,8 @@ pub fn read_report(
         importer: ident(REPORT_IMPORTER_ID).unwrap_or_else(|| unreachable!("a valid importer name")),
         source_name: file.to_owned(),
         anchor: LineageAnchor::Fixed(
-            ident(key).ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::MapKeyNotName, None))?,
+            ident(key)
+                .ok_or_else(|| ImportError::malformed(ew_interop_api::RefuseSay::MapKeyNotName, None))?,
         ),
         namespace: Id::from_uuid(namespace),
         last_source_sha256: Some(ew_interop_api::ew_schema::Sha256(sha256)),

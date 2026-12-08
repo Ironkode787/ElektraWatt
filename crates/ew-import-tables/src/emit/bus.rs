@@ -82,7 +82,10 @@ pub(crate) fn emit_logical_nets(cx: &mut Cx<'_>, table: Option<&Table>) -> BTree
             Some(key) => match cx.functions.get(key) {
                 Some(f) => Some(Endpoint::Cp(f.id, 0)),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "master"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "master"),
+                    );
                     continue;
                 }
             },
@@ -137,7 +140,10 @@ pub(crate) fn emit_physical_nets(
             }
         }
         if let Some(key) = missing {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "order_hint"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "order_hint"),
+            );
             continue;
         }
         seen.insert(row.key().to_owned(), ());
@@ -202,7 +208,10 @@ pub(crate) fn emit_bus_ports(
             Some(k) => match logical.get(k) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::LOGICAL_NET, k, "logical_net"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::LOGICAL_NET, k, "logical_net"),
+                    );
                     continue;
                 }
             },
@@ -212,13 +221,19 @@ pub(crate) fn emit_bus_ports(
             Some(k) => match physical.get(k) {
                 Some(id) => Some(*id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::PHYSICAL_NET, k, "physical_net"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::PHYSICAL_NET, k, "physical_net"),
+                    );
                     continue;
                 }
             },
         };
         let Some(function) = cx.functions.get(row.key()).map(|f| f.id) else {
-            cx.unresolved(row, TablesSay::unknown(ew_interop_api::Thing::FUNCTION, row.key()));
+            cx.unresolved(
+                row,
+                TablesSay::unknown(ew_interop_api::Thing::FUNCTION, row.key()),
+            );
             continue;
         };
         let Some(record) = cx.records.iter_mut().find_map(|rec| match rec {

@@ -103,7 +103,10 @@ pub(crate) fn emit_config_projects(cx: &mut Cx<'_>, pending: Vec<PendingProject<
             Some(key) => match cx.devices.get(key) {
                 Some(d) => Some(d.id),
                 None => {
-                    cx.unresolved(p.row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, "cpu"));
+                    cx.unresolved(
+                        p.row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, "cpu"),
+                    );
                     drop_project(cx, p.row.key(), p.id);
                     continue;
                 }
@@ -366,7 +369,10 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
             continue;
         };
         let Some(module_id) = cx.devices.get(module).map(|d| d.id) else {
-            cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, module, "module"));
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, module, "module"),
+            );
             continue;
         };
         if numbers.contains(&(module_id, number)) {
@@ -398,7 +404,10 @@ pub(crate) fn emit_channels(cx: &mut Cx<'_>, table: Option<&Table>) {
             Some(key) => match cx.functions.get(key) {
                 Some(f) => Some(f.id),
                 None => {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "target"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::FUNCTION, key, "target"),
+                    );
                     continue;
                 }
             },
@@ -460,7 +469,10 @@ pub(crate) fn emit_device_links(cx: &mut Cx<'_>, table: Option<&Table>) {
         for (slot, (column, key)) in ends.iter_mut().zip([("from", from), ("to", to)]) {
             *slot = cx.devices.get(key).map(|d| d.id);
             if slot.is_none() {
-                cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, column));
+                cx.unresolved(
+                    row,
+                    TablesSay::unknown_in(ew_interop_api::Thing::DEVICE, key, column),
+                );
             }
         }
         let [Some(from_id), Some(to_id)] = ends else {

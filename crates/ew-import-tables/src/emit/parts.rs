@@ -281,7 +281,10 @@ pub(crate) fn emit(
             None => None,
             Some((size, plate)) => {
                 if let Some(p) = plate.as_deref().filter(|p| !keys.contains_key(*p)) {
-                    cx.unresolved(row, TablesSay::unknown_in(ew_interop_api::Thing::PART, p, "enclosure_plate"));
+                    cx.unresolved(
+                        row,
+                        TablesSay::unknown_in(ew_interop_api::Thing::PART, p, "enclosure_plate"),
+                    );
                     continue;
                 }
                 Some(EnclosureSection {

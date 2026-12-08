@@ -88,7 +88,10 @@ fn the_importer_refuses_a_table_above_the_cell_budget() {
     let r = importer.import(&inputs, &common::context());
     match r {
         Err(ImportError::LimitExceeded { say }) => {
-            assert_eq!(say.to_string(), "refused-limit-of: limit_what=cell-count, file=project.csv, limit=3");
+            assert_eq!(
+                say.to_string(),
+                "refused-limit-of: limit_what=cell-count, file=project.csv, limit=3"
+            );
         }
         other => panic!("{other:?}"),
     }

@@ -509,7 +509,10 @@ impl<'d> Converter<'d> {
         key: &str,
     ) -> Result<(), ImportError> {
         if self.shapes.len() >= MAX_PRIMITIVES {
-            return Err(limit(ew_interop_api::LimitWhat::DxfBlockExpansion, MAX_PRIMITIVES));
+            return Err(limit(
+                ew_interop_api::LimitWhat::DxfBlockExpansion,
+                MAX_PRIMITIVES,
+            ));
         }
         // The points were charged where a curve made them; the rest is what the shape holds.
         let text = if let Geo::Text { text, .. } = &geo {
@@ -1322,7 +1325,10 @@ impl<'d> Converter<'d> {
         // An array larger than the expansion limit is refused before a cell is expanded (an empty block's cells cost
         // time though they add no shape).
         if usize::try_from(rows * cols).unwrap_or(usize::MAX) > MAX_PRIMITIVES {
-            return Err(limit(ew_interop_api::LimitWhat::DxfBlockExpansion, MAX_PRIMITIVES));
+            return Err(limit(
+                ew_interop_api::LimitWhat::DxfBlockExpansion,
+                MAX_PRIMITIVES,
+            ));
         }
         let ltype = e.str(6).map(|s| s.trim().to_ascii_uppercase());
         for r in 0..rows {
