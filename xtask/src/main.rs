@@ -87,12 +87,15 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "gen",
         section: Section::Loop,
-        args: "[--check]",
+        args: "[--check | --all]",
         does: "regenerates every generated file: the reference of the commands, rules, keymaps, CLI, queries and views \
                (target/reference, not committed), the book's contents and reference pages, the icon table, the lint \
-               list and the QET symbol edition; --check writes nothing and fails when a committed file that needs \
-               no build to compare is stale",
-        run: |args, root| with_check(args, "gen", |check| generate::run(root, check)),
+               list, the QET symbol edition, the format's schemas, the identifier tables and the sample. A step that \
+               costs a build (the workspace-hack crate, the tests that write a file) is skipped when its inputs and \
+               outputs are as its last run left them (target/gen-record.json), and each is reported in a line; --all \
+               runs every one; --check writes nothing and fails when a committed file that needs no build to \
+               compare is stale",
+        run: generate::command,
     },
     Command {
         name: "rules",
@@ -319,7 +322,7 @@ pub(crate) fn metadata() -> Result<cargo_metadata::Metadata> {
 
 /// Runs `cargo metadata --locked --all-features` for the workspace at `root`: the resolved graph with every
 /// optional dependency, as the licence boundary requires.
-fn metadata_all_features(root: &Path) -> Result<cargo_metadata::Metadata> {
+pub(crate) fn metadata_all_features(root: &Path) -> Result<cargo_metadata::Metadata> {
     cargo_metadata::MetadataCommand::new()
         .cargo_path(cargo())
         .manifest_path(root.join("Cargo.toml"))

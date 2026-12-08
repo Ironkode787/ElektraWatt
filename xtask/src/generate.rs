@@ -1,7 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `gen [--check]`: every generated file of the repository, written by one command in one order.
+//! `gen [--check | --all]`: every generated file of the repository, written by one command in one order.
+//!
+//! **Stages.** The three kinds of step that cost a build (the workspace-hack crate, the tests that write the
+//! reference, the tests that write a committed file) are stages: `gen` skips one whose inputs and outputs are as its
+//! last run left them (`stages.rs`: what its inputs are and how they are found), and says for each stage in one line
+//! whether it ran and why. `--all` runs every stage. A test that reads a repository file at run time, which the
+//! build does not include, names it in its `data`. The other steps (the book, the icons, the lint list, the QET
+//! symbols) read the tree directly, build nothing and take seconds: they run every time. What checks generated
+//! files (`--check`, `rules`, the `docs-gen` step of `check`) never skips.
 //!
 //! Two kinds of output:
 //! - **The reference** (`target/reference/`, never committed): what the product's registries say about themselves
@@ -14,10 +22,14 @@
 //!   The guide's translation catalogue is not among them: `cargo xtask book-po` makes it, when the guide is
 //!   translated and before a release.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result};
+
+mod stages;
+use stages::{Stage, Stages};
 
 /// Where the reference is written, relative to the root.
 pub(crate) const REFERENCE_DIR: &str = "target/reference";
@@ -94,60 +106,65 @@ const OWN: &[(&str, Own)] = &[
         }
     }),
     ("symbols-qet10", crate::symbols::run),
-    // Comparing needs a build: each test of [`BLESSED`] compares its files itself; here they are only written.
-    ("blessed", blessed),
     // Not here: the guide's translation catalogue (`cargo xtask book-po`). It is made when the guide is translated
     // and before a release, not with every change of a page: made here, every change of a page rewrote the
     // template and the translations in every branch, and they met at every merge.
 ];
 
-/// The tests that write a committed file from data of the tree when their variable is set, and otherwise fail while
-/// it differs: the variable, the package, then the arguments that choose the test target and the test.
-const BLESSED: &[(&str, &str, &[&str])] = &[
+/// A test that writes a committed file from data of the tree when its variable is set, and otherwise fails while it
+/// differs. Comparing needs a build, so `--check` leaves these to the tests themselves.
+struct Blessed {
+    /// The variable that makes it write.
+    var: &'static str,
+    package: &'static str,
+    /// The arguments that choose the test target and the test.
+    args: &'static [&'static str],
+    /// What it reads at run time that the build does not include (a folder of the repository, or a file), found in the
+    /// test; the files of its package are inputs already.
+    data: &'static [&'static str],
+    /// What it writes.
+    outputs: &'static [&'static str],
+}
+
+/// The tests that write a committed file.
+const BLESSED: &[Blessed] = &[
     // The project format's JSON Schemas, `schemas/<format>/`, from the record types.
-    (
-        "EW_SCHEMA_BLESS",
-        "ew-schema",
-        &[
+    Blessed {
+        var: "EW_SCHEMA_BLESS",
+        package: "ew-schema",
+        args: &[
             "--test",
             "it",
             "schemas::committed_schemas_match_the_generated_ones",
         ],
-    ),
-    // The identifier sets' tables, `crates/ew-rds/src/sets/data.rs`, from `data/identifier-sets.toml`.
-    (
-        "EW_RDS_BLESS",
-        "ew-rds",
-        &[
+        data: &[],
+        outputs: &["schemas"],
+    },
+    // The identifier sets' tables, `crates/ew-rds/src/sets/data.rs`, from `crates/ew-rds/data/identifier-sets.toml`.
+    Blessed {
+        var: "EW_RDS_BLESS",
+        package: "ew-rds",
+        args: &[
             "--test",
             "identifier_sets",
             "generated_tables_match_the_data_file",
         ],
-    ),
-    // The sample project's folder, `fixtures/sample/sample.ew`, from its UI script.
-    (
-        "EW_BLESS",
-        "ew-viewmodel",
-        &[
+        data: &[],
+        outputs: &["crates/ew-rds/src/sets/data.rs"],
+    },
+    // The sample project's folder, `fixtures/sample/sample.ew`, from its UI script `sample.uiscript` (`SCRIPT`).
+    Blessed {
+        var: "EW_BLESS",
+        package: "ew-viewmodel",
+        args: &[
             "--test",
             "it",
             "sample::the_committed_sample_is_what_its_script_makes",
         ],
-    ),
+        data: &["fixtures/sample"],
+        outputs: &["fixtures/sample/sample.ew"],
+    },
 ];
-
-/// `blessed`: runs each test of [`BLESSED`] with its variable set, which writes its files. In check mode they are up
-/// to date by definition: comparing needs a build, and each test compares its files.
-fn blessed(root: &Path, check: bool) -> Result<bool> {
-    if check {
-        return Ok(true);
-    }
-    let mut ok = true;
-    for (var, package, args) in BLESSED {
-        ok &= test_with(root, (var, "1".as_ref()), package, args)?;
-    }
-    Ok(ok)
-}
 
 /// `gen-maps`: the action map and the crate map under `target/map/`, read from the source. Not committed.
 pub(crate) fn maps(root: &Path) -> Result<bool> {
@@ -161,29 +178,129 @@ pub(crate) fn maps(root: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// `gen [--check]`.
-pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
+/// `gen [--check | --all]`.
+pub(crate) fn command(args: &[String], root: &Path) -> Result<bool> {
+    match args {
+        [] => run(root, false, false),
+        [flag] if flag == "--check" => run(root, true, false),
+        [flag] if flag == "--all" => run(root, false, true),
+        _ => crate::usage("gen takes only --check or --all"),
+    }
+}
+
+/// `gen`, `gen --check` and `gen --all` (every stage runs, the reference is emptied first).
+fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
     if check {
         return check_own(root);
     }
-    println!("==> gen: workspace-hack");
-    let mut ok = workspace_hack(root)?;
-    println!("==> gen: reference");
-    ok &= reference(root)?;
-    println!("==> gen: docs-gen");
+    let mut stages = Stages::read(root, all)?;
+    let mut built = BTreeSet::new();
+    let mut ok = true;
+
+    match hakari_version(root) {
+        Some(tool) => {
+            let stage = stages.hack_stage(HAKARI_CONFIG, tool)?;
+            ok &= staged(&mut stages, root, &stage, &mut built, || workspace_hack(root))?;
+        }
+        None => println!(
+            "==> gen: workspace-hack: skipped, cargo-hakari is not installed; ew-hack is left as it is"
+        ),
+    }
+
+    // The reference's stages are one a package: its tests and what they write.
+    let packages: BTreeSet<&str> = REFERENCE.iter().map(|r| r.0).collect();
+    let mut reference_stages = Vec::new();
+    for package in packages {
+        let entries = || REFERENCE.iter().filter(move |r| r.0 == package);
+        let tests = entries().map(|(p, args, _)| (*p, target_of(args))).collect();
+        let outputs = entries()
+            .map(|(_, _, writes)| format!("{REFERENCE_DIR}/{}", writes.trim_end_matches('/')))
+            .collect();
+        let name = format!("reference: {package}");
+        reference_stages.push((stages.test_stage(name, package, tests, &[], outputs)?, package));
+    }
+    let mut blessed_stages = Vec::new();
+    for b in BLESSED {
+        let name = format!("blessed: {}", b.package);
+        let outputs = b.outputs.iter().map(|o| (*o).to_owned()).collect();
+        let tests = vec![(b.package, target_of(b.args))];
+        blessed_stages.push((stages.test_stage(name, b.package, tests, b.data, outputs)?, b));
+    }
+
+    // Every test the stages that run need, built side by side before the first runs.
+    let due: Vec<&Stage> = reference_stages
+        .iter()
+        .map(|s| &s.0)
+        .chain(blessed_stages.iter().map(|s| &s.0))
+        .filter(|s| stages.why(s).is_some())
+        .collect();
+    let tests: Vec<_> = due.iter().flat_map(|s| s.tests.iter().copied()).collect();
+    built.extend(due.iter().map(|s| s.name.clone()));
+    if !tests.is_empty() {
+        stages.absorb(&build_tests(root, &tests, true)?)?;
+    }
+
+    if all {
+        let dir = root.join(REFERENCE_DIR);
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
+        }
+    }
+    for (stage, package) in &reference_stages {
+        ok &= staged(&mut stages, root, stage, &mut built, || {
+            reference_group(root, package)
+        })?;
+    }
+    println!("==> gen: docs-gen: runs every time (no build, seconds)");
     ok &= crate::docs_gen::run(root, false)?;
+    stages.wrote();
     for (name, step) in OWN {
-        println!("==> gen: {name}");
+        println!("==> gen: {name}: runs every time (no build, seconds)");
         ok &= step(root, false)?;
+        stages.wrote();
+    }
+    for (stage, b) in &blessed_stages {
+        ok &= staged(&mut stages, root, stage, &mut built, || {
+            test_with(root, (b.var, "1".as_ref()), b.package, b.args)
+        })?;
     }
     let changed = crate::repo::git(root, &["status", "--porcelain"])?;
     if changed.trim().is_empty() {
         println!("gen: nothing changed");
     } else {
         println!(
-            "gen: the working tree now differs from HEAD in:\n{}",
+            "gen: the working tree now differs from HEAD in:
+{}",
             changed.trim_end()
         );
+    }
+    Ok(ok)
+}
+
+/// Runs `body`, the work of `stage`, unless its inputs and outputs are as its last run left them; says which in one
+/// line, and writes the run down when it succeeded. `built` holds the stages whose tests are built already.
+fn staged(
+    stages: &mut Stages,
+    root: &Path,
+    stage: &Stage,
+    built: &mut BTreeSet<String>,
+    body: impl FnOnce() -> Result<bool>,
+) -> Result<bool> {
+    let Some(why) = stages.why(stage) else {
+        println!(
+            "==> gen: {}: skipped, its inputs and outputs are as its last run left them",
+            stage.name
+        );
+        return Ok(true);
+    };
+    println!("==> gen: {}: running, {why}", stage.name);
+    if !stage.tests.is_empty() && built.insert(stage.name.clone()) {
+        stages.absorb(&build_tests(root, &stage.tests, true)?)?;
+    }
+    let ok = body()?;
+    stages.wrote();
+    if ok {
+        stages.done(stage)?;
     }
     Ok(ok)
 }
@@ -210,8 +327,28 @@ pub(crate) fn reference(root: &Path) -> Result<bool> {
         std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
     }
     std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
-    build_reference_tests(root)?;
+    let tests: Vec<_> = REFERENCE
+        .iter()
+        .map(|(p, args, _)| (*p, target_of(args)))
+        .collect();
+    build_tests(root, &tests, false)?;
     for test in REFERENCE {
+        if !reference_test(root, &dir, test)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Writes what the tests of one package of [`REFERENCE`] write, over what there is: a folder they write is emptied
+/// first (before the first test: two tests of a package may write into one folder).
+fn reference_group(root: &Path, package: &str) -> Result<bool> {
+    let dir: PathBuf = root.join(REFERENCE_DIR);
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    for test in REFERENCE.iter().filter(|r| r.0 == package && r.2.ends_with('/')) {
+        let _ = std::fs::remove_dir_all(dir.join(test.2));
+    }
+    for test in REFERENCE.iter().filter(|r| r.0 == package) {
         if !reference_test(root, &dir, test)? {
             return Ok(false);
         }
@@ -309,54 +446,70 @@ fn tests_run(stdout: &str) -> usize {
         .sum()
 }
 
-/// Builds the test binaries of [`REFERENCE`] before the runs, one cargo invocation per kind of test target (`--test
-/// it`, `--lib`) with every package that has a test of that kind, so that they compile and link side by side. The
-/// runs that follow then find them built: run one after the other on a tree that changed, each waited for its own
-/// crate's compile and link in turn, which was most of the time `gen` took. Only the targets [`REFERENCE`] names are
-/// built: a crate's unit tests compile the whole crate once more, and the release's guide build has no cache. A
-/// failure here is left to the runs, which report it against their package.
-fn build_reference_tests(root: &Path) -> Result<()> {
-    let mut by_target: std::collections::BTreeMap<&[&str], Vec<&str>> = std::collections::BTreeMap::new();
-    for (package, args, _) in REFERENCE {
-        let target = if args[0] == "--test" {
-            &args[..2]
-        } else {
-            &args[..1]
-        };
+/// The arguments that choose the test target of a test's arguments: `--test <name>` or `--lib`.
+fn target_of(args: &'static [&'static str]) -> &'static [&'static str] {
+    if args[0] == "--test" {
+        &args[..2]
+    } else {
+        &args[..1]
+    }
+}
+
+/// Builds the test binaries of `tests` (package and test target) before the runs, one cargo invocation per kind of test
+/// target (`--test it`, `--lib`) with every package that has a test of that kind, so that they compile and link side by
+/// side. The runs that follow then find them built: run one after the other on a tree that changed, each waited for its
+/// own crate's compile and link in turn, which was most of the time `gen` took. Only the targets named are built: a
+/// crate's unit tests compile the whole crate once more, and the release's guide build has no cache. A failure here is
+/// left to the runs, which report it against their package. With `json`, what cargo says of the build (its artifacts
+/// and its build scripts' runs, as JSON lines) is returned for [`Stages::absorb`].
+fn build_tests(root: &Path, tests: &[(&str, &[&str])], json: bool) -> Result<Vec<u8>> {
+    let mut by_target: BTreeMap<&[&str], Vec<&str>> = BTreeMap::new();
+    for (package, target) in tests {
         let packages = by_target.entry(target).or_default();
         if !packages.contains(package) {
             packages.push(package);
         }
     }
+    let mut messages = Vec::new();
     for (target, packages) in by_target {
         let mut command = Command::new(crate::cargo());
         command
             .current_dir(root)
             .args(["test", "--quiet", "--no-run", "--all-features"]);
+        if json {
+            command.arg("--message-format=json-render-diagnostics");
+        }
         for package in packages {
             command.args(["-p", package]);
         }
-        command
+        let out = command
             .args(target)
-            .status()
-            .context("building the reference tests")?;
+            .stderr(std::process::Stdio::inherit())
+            .output()
+            .context("building the tests")?;
+        messages.extend(out.stdout);
     }
-    Ok(())
+    Ok(messages)
 }
 
-/// The workspace-hack crate `ew-hack` (`.config/hakari.toml`), which gives every `-p` build the same features of the
-/// third-party crates, so that changing the package set rebuilds none of them. Skipped with a note where
-/// cargo-hakari is not installed: a stale hack only costs build time.
-fn workspace_hack(root: &Path) -> Result<bool> {
-    let installed = Command::new(crate::cargo())
+/// The configuration of cargo-hakari, which names the workspace-hack crate.
+const HAKARI_CONFIG: &str = ".config/hakari.toml";
+
+/// The version of cargo-hakari; `None` where it is not installed (a stale hack only costs build time).
+fn hakari_version(root: &Path) -> Option<String> {
+    let out = Command::new(crate::cargo())
         .current_dir(root)
         .args(["hakari", "--version"])
         .output()
-        .is_ok_and(|o| o.status.success());
-    if !installed {
-        println!("gen: cargo-hakari is not installed; ew-hack is left as it is");
-        return Ok(true);
-    }
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The workspace-hack crate `ew-hack` (`.config/hakari.toml`), which gives every `-p` build the same features of the
+/// third-party crates, so that changing the package set rebuilds none of them.
+fn workspace_hack(root: &Path) -> Result<bool> {
     for args in [
         &["hakari", "generate"][..],
         &["hakari", "manage-deps", "--yes"][..],
