@@ -134,6 +134,42 @@ fn a_tagged_value_of_words_offers_its_words_as_choices() {
     assert_eq!(bare_words(&words), [&"default".to_owned()]);
 }
 
+/// A device numbered by the default scheme stores no scheme: its Scheme row opens with the words too, so a person who
+/// makes it a child finds the word in the list instead of typing it from memory.
+#[test]
+fn a_tagged_value_that_holds_none_offers_its_words() {
+    let tmp = Tmp::new("tagged-none");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "props.show_advanced", json!({"on": true}));
+    done(&mut shell, "select.set", json!({"refs": ["tag:-101Q1"]}));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (_, row) = find_row(sheet, "device/tag.scheme").expect("the row");
+    assert!(
+        matches!(
+            row.value,
+            RowValue::Absent
+                | RowValue::One {
+                    json: Value::Null,
+                    ..
+                }
+        ),
+        "{:?}",
+        row.value
+    );
+    done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
+    let choices = shell.properties().choices().expect("the words");
+    assert!(
+        choices
+            .items
+            .iter()
+            .any(|(w, v)| w == "Child" && *v == json!("child")),
+        "{:?}",
+        choices.items
+    );
+    shell.shutdown();
+}
+
 /// The header's fact line says a tagged value's form, not its members: a bus line is "Bus line", not its cable and plugs.
 #[test]
 fn the_fact_line_says_the_form_of_a_tagged_value_only() {

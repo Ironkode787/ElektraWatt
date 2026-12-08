@@ -150,14 +150,16 @@ pub(crate) const STYLE_ROW: &str = "page_item/kind.free_text.style";
 
 /// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles).
 pub fn opens_choices(row: &PropRow) -> bool {
-    // A tagged value that is one of its words offers them; one that holds more is typed (`1:5`).
+    // A tagged value that is one of its words, or that holds none (a device numbered by the default scheme), offers
+    // them; one that holds more is typed (`1:5`).
     let word = matches!(row.ty.inner(), FieldType::Variant(_))
         && matches!(
             &row.value,
-            RowValue::One {
-                json: Value::String(_),
-                ..
-            }
+            RowValue::Absent
+                | RowValue::One {
+                    json: Value::String(_) | Value::Null,
+                    ..
+                }
         )
         && !bare_words(&row.ty).is_empty();
     has_options(&row.ty) || word || row.key == GRID_ROW || row.key == STYLE_ROW
