@@ -343,7 +343,11 @@ impl ShellModel {
 
     /// Title of the open `cp.rename` form (`Rename connection point <label>`).
     pub(crate) fn cp_rename_title(&self) -> String {
-        let label = self.cp_renamed.as_ref().map_or("", |(_, _, l)| l.as_str());
+        let label = self
+            .properties
+            .cp_renamed
+            .as_ref()
+            .map_or("", |(_, _, l)| l.as_str());
         strings::format(key!("props-cp-rename-title"), &[label])
     }
 
@@ -370,7 +374,7 @@ impl ShellModel {
                 };
                 (id, idx)
             }
-            (Ok(None), None) if in_form => match self.cp_renamed {
+            (Ok(None), None) if in_form => match self.properties.cp_renamed {
                 Some((id, idx, _)) => (id, idx),
                 None => return failed(key!("error-missing-param"), &["function"]),
             },
@@ -388,7 +392,7 @@ impl ShellModel {
             let Some((label, current)) = project.session.cp_info(id, idx) else {
                 return Outcome::refused(key!("reason-action-not-offered"));
             };
-            self.cp_renamed = Some((id, idx, label));
+            self.properties.cp_renamed = Some((id, idx, label));
             return self.open_dialog(crate::shell::Dialog::Form(crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("props-cp-rename-title"),
@@ -411,7 +415,7 @@ impl ShellModel {
                 let out = self.commit_from_host(&cmd);
                 let out = self.form_done(ACTION, out);
                 if out == Outcome::Done {
-                    self.cp_renamed = None;
+                    self.properties.cp_renamed = None;
                 }
                 out
             }

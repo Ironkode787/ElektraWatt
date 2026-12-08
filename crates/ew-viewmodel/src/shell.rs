@@ -730,10 +730,8 @@ pub struct ShellModel {
     dialog: Option<Dialog>,
     /// The record an open settings form of a row (Symbol policy…, Safety data…, Mode and safety…) is for.
     form_target: Option<ew_api::output::Uuid>,
-    /// The key of the field of the project's own that the open Rename… form renames.
-    field_renamed: Option<String>,
-    /// The connection point (`(function, idx, label)`) that the open Rename connection point… form renames.
-    cp_renamed: Option<(ew_api::output::Uuid, u16, String)>,
+    /// What only the properties area names.
+    pub(in crate::shell) properties: properties::State,
     /// The title block's cell whose Shows asked New field of your own…: the field made is given to it.
     frame_field_cell: Option<usize>,
     /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
@@ -1289,8 +1287,7 @@ impl ShellModel {
             },
             dialog: None,
             form_target: None,
-            field_renamed: None,
-            cp_renamed: None,
+            properties: properties::State::default(),
             frame_field_cell: None,
             import: Box::default(),
             dialog_gen: 0,

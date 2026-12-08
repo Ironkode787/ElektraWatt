@@ -228,7 +228,7 @@ impl ShellModel {
             Err(e) => return e,
             Ok(Some(k)) => k.to_owned(),
             // The open form renames the field it was opened for.
-            Ok(None) => match self.field_renamed.clone() {
+            Ok(None) => match self.properties.field_renamed.clone() {
                 Some(f) if in_form => f,
                 _ => return failed(key!("error-missing-param"), &["key"]),
             },
@@ -248,7 +248,7 @@ impl ShellModel {
             let Some(now) = now else {
                 return Outcome::refused(key!("reason-field-gone"));
             };
-            self.field_renamed = Some(field);
+            self.properties.field_renamed = Some(field);
             return self.open_dialog(Dialog::Form(FormDialog {
                 action: FIELD_RENAME,
                 title_key: key!("action-field-rename"),
@@ -267,7 +267,7 @@ impl ShellModel {
             Outcome::Done => {
                 if in_form {
                     self.dialog = None;
-                    self.field_renamed = None;
+                    self.properties.field_renamed = None;
                 }
                 Outcome::Done
             }
