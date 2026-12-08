@@ -10,7 +10,7 @@
 //! **outputs**: the files it writes. The **identity** of a stage's inputs is a
 //! SHA-256 of the contents of its files (never a time: a fresh checkout resets those), together with the toolchain
 //! and the sources of `xtask` itself, which every stage counts as inputs. After a stage ran, `target/gen-record.json`
-//! keeps the identity of its inputs and of its outputs as they then were. A stage is skipped only when both are as
+//! keeps the identity of its inputs as its work started and of its outputs as its work left them. A stage is skipped only when both are as
 //! recorded: an input changed, or an output edited, deleted or added by hand, runs it.
 //!
 //! Nothing that *checks* generated files uses this: `gen --check`, `rules` and the `docs-gen` step of `check` compare
@@ -75,6 +75,12 @@ struct Entry {
     /// The identity of its outputs after it ran.
     outputs: String,
     /// What the compile of its crates read, beyond the folders read whole.
+    extra: Vec<String>,
+}
+
+/// The inputs of a stage as its work starts ([`Stages::start`]), written down when it succeeded.
+pub(super) struct Start {
+    inputs: String,
     extra: Vec<String>,
 }
 
@@ -276,8 +282,10 @@ impl<'a> Stages<'a> {
         }
     }
 
-    /// Writes down that `stage` ran: the identity of its inputs and outputs as they are now.
-    pub(super) fn done(&mut self, stage: &Stage) -> Result<()> {
+    /// What `stage` starts from, taken after its build and before its work: the files the compile of its crates read
+    /// beyond its paths, and the identity of every input. An input edited while the work runs then differs at the
+    /// next run, which runs the stage again.
+    pub(super) fn start(&mut self, stage: &Stage) -> Start {
         let mut extra: BTreeSet<String> = BTreeSet::new();
         for dir in &stage.dirs {
             extra.extend(self.read.get(dir).into_iter().flatten().cloned());
@@ -285,10 +293,19 @@ impl<'a> Stages<'a> {
         // What lies under an input read whole or under an output is counted already or not an input.
         extra.retain(|p| !stage.inputs.iter().chain(&stage.outputs).any(|d| under(p, d)));
         let extra: Vec<String> = extra.into_iter().collect();
-        let entry = Entry {
+        Start {
             inputs: self.inputs_identity(stage, &extra),
-            outputs: self.outputs_identity(stage),
             extra,
+        }
+    }
+
+    /// Writes down that `stage` ran from `start`: that identity of its inputs, and the identity of its outputs as they
+    /// are now.
+    pub(super) fn done(&mut self, stage: &Stage, start: Start) -> Result<()> {
+        let entry = Entry {
+            inputs: start.inputs,
+            outputs: self.outputs_identity(stage),
+            extra: start.extra,
         };
         self.record.insert(stage.name.clone(), entry);
         let text = serde_json::to_string_pretty(&self.record).context("writing the record of gen")?;
@@ -488,6 +505,49 @@ mod tests {
         assert_eq!(inside(root, r"C:\Users\x\.cargo\registry\src\a.rs"), None);
         assert_eq!(inside(root, "target/debug/build/x/out/a.rs"), None);
         assert_eq!(inside(root, "../outside.txt"), None);
+    }
+
+    /// An input edited while the stage's work runs runs the stage again next time: the record keeps the inputs as the
+    /// work started, not as it ended.
+    #[test]
+    fn an_input_edited_during_the_work_runs_the_stage_again() {
+        let root = std::env::temp_dir().join(format!("ew-xtask-gen-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("target")).unwrap();
+        std::fs::write(root.join("in.txt"), "before").unwrap();
+        std::fs::write(root.join("out.txt"), "made").unwrap();
+        let metadata: Metadata = serde_json::from_value(serde_json::json!({
+            "packages": [], "workspace_members": [], "resolve": null, "version": 1,
+            "workspace_root": root, "target_directory": root.join("target"),
+        }))
+        .unwrap();
+        let mut stages = Stages {
+            root: &root,
+            all: false,
+            metadata,
+            files: vec!["in.txt".to_owned(), "out.txt".to_owned()],
+            dirs: BTreeMap::new(),
+            common: Vec::new(),
+            toolchain: String::new(),
+            record: BTreeMap::new(),
+            read: BTreeMap::new(),
+            hashes: BTreeMap::new(),
+        };
+        let stage = Stage {
+            name: "s".to_owned(),
+            inputs: vec!["in.txt".to_owned()],
+            dirs: Vec::new(),
+            tests: Vec::new(),
+            outputs: vec!["out.txt".to_owned()],
+            text: String::new(),
+        };
+        let start = stages.start(&stage);
+        std::fs::write(root.join("in.txt"), "edited while it ran").unwrap();
+        stages.wrote();
+        stages.done(&stage, start).unwrap();
+        let why = stages.why(&stage);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(matches!(why, Some(Why::InputChanged)));
     }
 
     /// A folder holds what is under it and not what only starts with its name.

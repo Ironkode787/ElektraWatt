@@ -296,10 +296,11 @@ fn staged(
     if !stage.tests.is_empty() && built.insert(stage.name.clone()) {
         stages.absorb(&build_tests(root, &stage.tests, true)?)?;
     }
+    let start = stages.start(stage);
     let ok = body()?;
     stages.wrote();
     if ok {
-        stages.done(stage)?;
+        stages.done(stage, start)?;
     }
     Ok(ok)
 }
