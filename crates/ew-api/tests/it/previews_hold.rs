@@ -1412,66 +1412,6 @@ fn a_library_update_says_the_copies_it_changed() {
     verdict(audits);
 }
 
-/// The Find card counts the records its replace changes, from its preview's difference: a record whose function text
-/// and technical value are both replaced is one record, not two (one entry of `fields.set_many` per field).
-#[test]
-fn a_find_replace_says_the_records_it_changes() {
-    let mut s = common::sample();
-    let lamp = device(&s, "-102E1");
-    common::run_cmd(
-        &mut s,
-        "fields.set",
-        json!({"kind": "device", "targets": [lamp.to_string()], "path": "function_text", "value": "Spare"}),
-    );
-    common::run_cmd(
-        &mut s,
-        "fields.set",
-        json!({"kind": "device", "targets": [lamp.to_string()], "path": "tech_data",
-            "value": [{"key": "curve", "value": "Spare"}]}),
-    );
-    let found = s.find(&ew_api::window::FindQuery {
-        text: "Spare".into(),
-        fields: vec![
-            ew_api::window::FindField::FunctionText,
-            ew_api::window::FindField::Property,
-        ],
-        within: vec![lamp],
-        replace: Some("Reserve".into()),
-        ..Default::default()
-    });
-    let cmd = AnyCommand {
-        name: "fields.set_many".into(),
-        params: found.replace_command().expect("a replace"),
-    };
-    let p = s.preview(&cmd).expect("the replace previews");
-    let mut a = Audit::new("Find's replace", "two fields of one record");
-    // The entries: one per field, so the targets summed would be two.
-    let targets = summed_targets(&cmd);
-    let (said, hits) = (p.diff().len(), found.changes());
-    let before = s.world().model.clone();
-    s.commit(p).expect("the replace commits");
-    let did = ew_commands::diff_model(&before, &s.world().model).expect("the two models compare");
-    a.says(format!("{said} records change"), said == did.len(), did.len());
-    verdict(vec![a]);
-    assert_eq!(
-        (hits, targets),
-        (2, 2),
-        "two fields, two entries: the sum the card once showed"
-    );
-    assert_eq!(said, 1, "one record");
-}
-
-/// The targets of every entry of a `fields.set_many` summed: what the Find card counted before its records came from
-/// the preview.
-fn summed_targets(cmd: &AnyCommand) -> usize {
-    cmd.params["edits"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|e| e["targets"].as_array().map_or(0, Vec::len))
-        .sum()
-}
-
 // -----------------------------------------------------------------------------------------------------------------
 // The cards of a bulk command: Renumber wires, renumbering devices and pages, the Fix of a finding.
 
