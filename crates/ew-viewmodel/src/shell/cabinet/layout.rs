@@ -1002,6 +1002,7 @@ impl ShellModel {
                     pose: or_return!(layout_pose([clamp64(s_left + row.clip), 0, 0], q)),
                     mode: Some(place_mode(mode)),
                     part: None,
+                    added: None,
                 }
             }
             None => MovePlacement {
@@ -1017,6 +1018,7 @@ impl ShellModel {
                 )),
                 mode: None,
                 part: None,
+                added: None,
             },
         };
         let said = strings::format(key!("toast-layout-moved"), &[&row.tag]);
@@ -1053,6 +1055,7 @@ impl ShellModel {
                 )),
                 mode: None,
                 part: None,
+                added: None,
             },
             (ToolKey::MirrorX, true) => MovePlacement {
                 placement: Id::from_uuid(row.id),
@@ -1063,6 +1066,7 @@ impl ShellModel {
                 )),
                 mode: Some(PlaceMode::Free),
                 part: None,
+                added: None,
             },
             _ => {
                 let text = self.layout_turn_refusal();
