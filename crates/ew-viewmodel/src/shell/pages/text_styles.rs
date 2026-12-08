@@ -278,14 +278,15 @@ impl ShellModel {
             }
         }
         let value = serde_json::to_value(&value).unwrap_or(Value::Null);
-        let cmd = AnyCommand::named::<SetProjectSettings>(
-            serde_json::json!({ "member": "text_styles", "value": value }),
-        );
+        let cmd = SetProjectSettings {
+            member: "text_styles".to_owned(),
+            value,
+        };
         self.commit_noted(&cmd, Some(done))
     }
 
     /// Commits `cmd` in one step; the page's note is `done`, or why it did not commit.
-    fn commit_noted(&mut self, cmd: &AnyCommand, done: Option<String>) -> Outcome {
+    fn commit_noted(&mut self, cmd: &dyn ew_api::DynCommand, done: Option<String>) -> Outcome {
         let out = self.run_commit(cmd);
         // What the change did besides (a bus symbol drawn in the new sizes, its bus lines following): a toast with Undo.
         if out == Outcome::Done && !self.tools.commit_notices.is_empty() {

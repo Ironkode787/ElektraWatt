@@ -23,7 +23,7 @@
 //! In the window without its parameter each action opens its form; headless the parameter is required. A refusal stays
 //! under the fields, a success closes the form with a toast.
 
-use ew_api::output::Uuid;
+use ew_api::output::{Id, Uuid};
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
 
@@ -1133,7 +1133,9 @@ impl ShellModel {
             .find(|c| c.0 == cable)
             .map(|c| c.1)
             .unwrap_or_else(|| cable.to_string());
-        let cmd = ew_api::AnyCommand::named::<DeleteCable>(serde_json::json!({ "cable": cable.to_string() }));
+        let cmd = DeleteCable {
+            cable: Id::from_uuid(cable),
+        };
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-cable-deleted"), &[&label]), true);

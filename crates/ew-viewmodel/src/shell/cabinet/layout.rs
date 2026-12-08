@@ -1170,8 +1170,8 @@ impl ShellModel {
         if reps.is_empty() {
             return Outcome::refused(key!("reason-texts-not-moved"));
         }
-        let reps: Vec<String> = reps.iter().map(ToString::to_string).collect();
-        self.commit_from_host(&AnyCommand::named::<ResetRepTexts>(json!({ "reps": reps })))
+        let reps = reps.iter().copied().map(Id::from_uuid).collect();
+        self.commit_from_host(&ResetRepTexts { reps })
     }
 
     /// The selected symbols of a drawn page, in selection order; none on a panel layout.

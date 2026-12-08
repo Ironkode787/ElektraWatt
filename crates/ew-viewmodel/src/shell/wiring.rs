@@ -443,9 +443,10 @@ impl ShellModel {
             !self.crossings_hops()
         };
         let crossings = if on { json!("hops") } else { Value::Null };
-        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
-            json!({ "member": "drawing", "value": { "crossings": crossings } }),
-        );
+        let cmd = SetProjectSettings {
+            member: "drawing".to_owned(),
+            value: json!({ "crossings": crossings }),
+        };
         self.run_commit(&cmd)
     }
 
@@ -459,9 +460,10 @@ impl ShellModel {
         } else {
             !self.wire_numbers_on()
         };
-        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
-            json!({ "member": "drawing", "value": { "wire_numbers": if on { json!(true) } else { Value::Null } } }),
-        );
+        let cmd = SetProjectSettings {
+            member: "drawing".to_owned(),
+            value: json!({ "wire_numbers": if on { json!(true) } else { Value::Null } }),
+        };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             let said = if on {
@@ -484,10 +486,10 @@ impl ShellModel {
         } else {
             !self.wire_numbering_per_potential()
         };
-        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(json!({
-            "member": "drawing",
-            "value": { "wire_numbering": if on { json!("per_potential") } else { Value::Null } },
-        }));
+        let cmd = SetProjectSettings {
+            member: "drawing".to_owned(),
+            value: json!({ "wire_numbering": if on { json!("per_potential") } else { Value::Null } }),
+        };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
             let said = if on {
@@ -587,10 +589,10 @@ impl ShellModel {
         } else {
             !self.plc_addresses_at_terminals_on()
         };
-        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(json!({
-            "member": "drawing",
-            "value": { "plc_address_at_terminals": if on { json!(true) } else { Value::Null } },
-        }));
+        let cmd = SetProjectSettings {
+            member: "drawing".to_owned(),
+            value: json!({ "plc_address_at_terminals": if on { json!(true) } else { Value::Null } }),
+        };
         self.run_commit(&cmd)
     }
 

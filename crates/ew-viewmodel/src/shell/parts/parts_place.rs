@@ -13,7 +13,7 @@
 //! Symbols shelf lists the symbols to open.
 
 use ew_api::commands::KeepPart;
-use ew_api::output::{NavKind, NavRole, Uuid};
+use ew_api::output::{Id, NavKind, NavRole, Uuid};
 use ew_api::part_fields::{Group, Lack, PartLack};
 use ew_api::parts::{Lives, PartFound, PartScope, start_named};
 use ew_api::{OfferView, PartDraftError, PartOfferQuery, PartPick, PartSheet};
@@ -1941,9 +1941,9 @@ impl ShellModel {
         );
         match lives {
             Lives::OnlyHere => {
-                let cmd = ew_api::AnyCommand::named::<DeletePartCopy>(
-                    serde_json::json!({ "copy": copy.to_string() }),
-                );
+                let cmd = DeletePartCopy {
+                    copy: Id::from_uuid(copy),
+                };
                 let out = self.run_commit(&cmd);
                 if out == Outcome::Done {
                     if let Some(place) = self.parts.as_deref_mut() {

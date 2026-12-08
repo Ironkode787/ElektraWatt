@@ -15,7 +15,7 @@ use crate::tools::{
 };
 use ew_api::commands::PlaceBusSymbols;
 use ew_api::commands::SwapTerminalSides;
-use ew_api::output::{PlacedBy, Uuid};
+use ew_api::output::{Id, PlacedBy, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -993,9 +993,9 @@ impl ShellModel {
     /// turned. A refusal changes nothing and says nothing: the wire stands where it was drawn.
     fn swap_folded(&mut self, terminals: &[Uuid]) -> bool {
         let rev = self.revision();
-        let cmd = ew_api::AnyCommand::named::<SwapTerminalSides>(
-            json!({ "terminals": terminals.iter().map(ToString::to_string).collect::<Vec<_>>() }),
-        );
+        let cmd = SwapTerminalSides {
+            terminals: terminals.iter().copied().map(Id::from_uuid).collect(),
+        };
         let turned = self.run_commit(&cmd) == Outcome::Done && self.revision() != rev;
         if turned && let Some(p) = &mut self.project {
             p.session.fold_last_step();

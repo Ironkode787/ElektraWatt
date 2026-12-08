@@ -36,7 +36,7 @@
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Connect, ConnectMany, DeleteSelection, EndpointParam};
-use ew_api::output::Uuid;
+use ew_api::output::{Id, Uuid};
 use serde_json::{Value, json};
 
 use super::schematic::interruption::natural_cmp;
@@ -602,8 +602,8 @@ impl ShellModel {
         let Some(found) = self.selected_terminals() else {
             return Outcome::refused(key!("reason-bridge-selection"));
         };
-        let terminals: Vec<String> = found.iter().map(|(_, d)| d.to_string()).collect();
-        let cmd = AnyCommand::named::<SwapTerminalSides>(json!({ "terminals": terminals }));
+        let terminals = found.iter().map(|(_, d)| Id::from_uuid(*d)).collect();
+        let cmd = SwapTerminalSides { terminals };
         let outcome = self.commit_from_host(&cmd);
         if outcome == Outcome::Done {
             let text = strings::format_count(crate::count_key!("toast-sides-swapped"), found.len());

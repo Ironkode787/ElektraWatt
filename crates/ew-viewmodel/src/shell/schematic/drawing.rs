@@ -511,9 +511,10 @@ impl ShellModel {
         } else {
             json!(mode)
         };
-        let cmd = AnyCommand::named::<SetProjectSettings>(
-            json!({ "member": "drawing", "value": { "marker_mode": value } }),
-        );
+        let cmd = SetProjectSettings {
+            member: "drawing".to_owned(),
+            value: json!({ "marker_mode": value }),
+        };
         let outcome = self.run_commit(&cmd);
         if matches!(outcome, Outcome::Done) {
             self.notify_marker_count(true);

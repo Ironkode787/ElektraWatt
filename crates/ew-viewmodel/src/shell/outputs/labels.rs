@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 
 use ew_api::{LabelScope, ReworkBase, ReworkRelease};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::key;
 use crate::shell::{
@@ -531,9 +531,10 @@ impl ShellModel {
             Ok(v) => v,
             Err(_) => return failed(key!("error-bad-param"), &["delimiter"]),
         };
-        let cmd = ew_api::AnyCommand::named::<SetProjectSettings>(
-            json!({"member": "workshop.label_profile", "value": value}),
-        );
+        let cmd = SetProjectSettings {
+            member: "workshop.label_profile".to_owned(),
+            value,
+        };
         let out = match self.run_commit(&cmd) {
             Outcome::Done => {
                 self.notify(strings::text(key!("toast-label-columns")).to_owned(), true);

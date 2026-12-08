@@ -186,9 +186,10 @@ impl ShellModel {
             Ok((_, device, ..)) => device,
             Err(why) => return Outcome::refused(why),
         };
-        let out = self.run_commit(&ew_api::AnyCommand::named::<FaceCard>(
-            json!({ "card": device.to_string() }),
-        ));
+        let out = self.run_commit(&FaceCard {
+            card: Some(Id::from_uuid(device)),
+            strip: None,
+        });
         if out == Outcome::Done {
             let tag = self
                 .project_session()

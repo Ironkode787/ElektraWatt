@@ -1708,7 +1708,7 @@ impl ShellModel {
             .collect();
         drop(q);
         if !lacking.is_empty() {
-            let command = ew_api::AnyCommand::named::<EmbedLibraryCopies>(json!({ "copies": lacking }));
+            let command = EmbedLibraryCopies { copies: lacking };
             match self.run_commit(&command) {
                 Outcome::Done => {}
                 Outcome::Failed { message } => return Err(message),

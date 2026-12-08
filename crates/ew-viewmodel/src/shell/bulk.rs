@@ -24,7 +24,7 @@ use ew_api::commands::{
     RenumberDevices, RenumberOptions, RenumberPages, RenumberWires, UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
-use ew_api::{AnyCommand, DynCommand, PurgeError, Submit};
+use ew_api::{DynCommand, PurgeError, Submit};
 use serde_json::{Map, Value, json};
 
 use super::forms::{FormDialog, FormField};
@@ -903,7 +903,9 @@ impl ShellModel {
         let Some(Dialog::ConfirmPurge { assets, .. }) = &self.dialog else {
             return Outcome::refused(key!("reason-no-purge-dialog"));
         };
-        let cmd = AnyCommand::named::<PurgeAssets>(json!({ "assets": assets }));
+        let cmd = PurgeAssets {
+            assets: Some(assets.clone()),
+        };
         let origin = self.origin();
         let calls = &self.calls;
         let Some(project) = &mut self.project else {
