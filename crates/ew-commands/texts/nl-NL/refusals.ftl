@@ -257,6 +257,7 @@ refusal-inv-022 = de pagina van een pagina-element of een structuurkader staat i
 refusal-inv-023 = elke draad die een draadaanduiding noemt, ligt op de pagina van de aanduiding
 refusal-inv-024 = een slang verbindt fluïdumpoorten van één mediumfamilie
 refusal-inv-025 = een ventiel stuurt nooit zichzelf aan, noch de module of het ventieleiland dat het draagt
+refusal-inv-026 = de structuur van een sectie noemt per aspect een structuurknooppunt van dat aspect
 refusal-rel-label-format = het label { $p0 } volgt niet de revisielabelnotatie { $p1 } van het project; geef een label in die notatie{ $p2 }
 refusal-rel-label-follow = het label { $p0 } volgt niet op revisie { $p1 }: revisielabels lopen in natuurlijke volgorde op; geef een later label{ $p2 }
 refusal-rel-label-precede = het label { $p0 } gaat niet vooraf aan { $p1 }, het label van de open revisie: revisielabels lopen in natuurlijke volgorde op, de open revisie als laatste; geef een eerder label

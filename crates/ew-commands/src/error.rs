@@ -279,6 +279,7 @@ fn invariant_text(id: &str) -> Option<Text> {
         i::MARKER_CONNECTIONS => text!("refusal-inv-023"),
         i::FLUID_LINES => text!("refusal-inv-024"),
         i::DRIVES_TARGET => text!("refusal-inv-025"),
+        i::SECTION_STRUCTURE_ASPECT => text!("refusal-inv-026"),
         _ => return None,
     })
 }
@@ -586,6 +587,18 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every rule of the model's invariant catalogue has its statement in words, so its refusal reads as its
+    /// siblings' do, never as the code and the English message of the model error.
+    #[test]
+    fn every_invariant_has_its_words() {
+        let without: Vec<&str> = ew_model::RULES
+            .iter()
+            .map(|r| r.id)
+            .filter(|id| invariant_text(id).is_none())
+            .collect();
+        assert!(without.is_empty(), "{without:?}");
+    }
 
     /// Every asset refusal but an SVG hazard's keyed English is the error's own text, byte for byte.
     #[test]

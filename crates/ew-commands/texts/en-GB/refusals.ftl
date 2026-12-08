@@ -256,6 +256,7 @@ refusal-inv-022 = the page of a page item or a structure box is in the project
 refusal-inv-023 = every wire a wire annotation lists is on the annotation's page
 refusal-inv-024 = a tube joins fluid ports of one medium family
 refusal-inv-025 = a valve never drives itself or the module or valve terminal that holds it
+refusal-inv-026 = a section's structure names, for each aspect, a structure node of that aspect
 refusal-rel-label-format = the label { $p0 } is not in the project's revision label format { $p1 }; give a label in that format{ $p2 }
 refusal-rel-label-follow = the label { $p0 } does not follow revision { $p1 }: revision labels increase in natural order; give a later label{ $p2 }
 refusal-rel-label-precede = the label { $p0 } does not precede { $p1 }, the label of the open revision: revision labels increase in natural order, the open revision last; give an earlier label
