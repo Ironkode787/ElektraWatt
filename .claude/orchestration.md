@@ -49,7 +49,8 @@ work itself, which is the default for anything small or anything that needs judg
 
 Pass the model on every call. Haiku and Sonnet for lookups, surveys and mechanical edits; Opus where a mistake is
 costly or the work is open design. A survey's report is a lead, not a finding: check its numbers before you build on
-them.
+them. A builder runs one effort level above what its package would get by habit (a Sonnet or Opus lane at xhigh, a
+Haiku lane at high): a failed review pass costs more than the effort does (owner, 2026-12-08).
 
 ## What users see
 
