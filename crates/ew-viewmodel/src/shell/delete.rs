@@ -11,7 +11,6 @@
 
 use std::sync::Arc;
 
-use ew_api::AnyCommand;
 use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::ThingKind;
 use ew_api::output::{Id, PageTables};
@@ -121,7 +120,7 @@ impl ShellModel {
         // On a panel page the selected placements, carriers, legends and holes by hand, without the undrawn-device
         // step (a placement's device is never deleted by it).
         if page.panel.is_some() {
-            let list: Vec<Value> = crate::tools::page_selection_kinds(&self.tools.selection, &page)
+            let list: Vec<TargetRef> = crate::tools::page_selection_kinds(&self.tools.selection, &page)
                 .into_iter()
                 .filter(|(_, k)| {
                     matches!(
@@ -129,7 +128,7 @@ impl ShellModel {
                         EntityKind::Placement | EntityKind::Carrier | EntityKind::Block | EntityKind::Feature
                     )
                 })
-                .map(|(e, k)| json!({"kind": k.kind_name(), "id": e.0.to_string()}))
+                .map(|(e, k)| k.target(e))
                 .collect();
             if list.is_empty() {
                 return Outcome::refused(key!("reason-nothing-selected"));
@@ -143,7 +142,7 @@ impl ShellModel {
                 .filter_map(|t| t.of)
                 .filter_map(|d| self.project_session()?.device_tag(d.as_uuid()))
                 .collect();
-            let cmd = AnyCommand::named::<DeleteSelection>(json!({ "targets": list }));
+            let cmd = DeleteSelection { targets: list };
             let out = self.commit_from_host(&cmd);
             if out == Outcome::Done {
                 self.tools.selection.clear();
@@ -179,21 +178,14 @@ impl ShellModel {
         let wires = wires_at(&page.tables, &reps, &drawn);
         let mut cmd = transform::delete_command(&drawn, &page);
         if !unused.is_empty() || !wires.is_empty() {
-            let mut targets = match cmd.as_ref().map(|c| c.parse::<DeleteSelection>()) {
-                Some(Ok(Some(delete))) => delete.targets,
-                Some(Err(e)) => return super::tools::command_failed(&e, &Value::Null),
-                _ => Vec::new(),
-            };
+            let mut targets = cmd.map(|delete| delete.targets).unwrap_or_default();
             let target = |kind, id| TargetRef {
                 kind,
                 id: Id::from_uuid(id),
             };
             targets.extend(unused.iter().map(|e| target(KindName::Device, e.0)));
             targets.extend(wires.iter().map(|w| target(KindName::Connection, w.0)));
-            match AnyCommand::of(&DeleteSelection { targets }) {
-                Ok(made) => cmd = Some(Box::new(made)),
-                Err(e) => return super::tools::command_failed(&e, &Value::Null),
-            }
+            cmd = Some(DeleteSelection { targets });
         }
         let Some(cmd) = cmd else {
             return Outcome::refused(if elsewhere {
@@ -221,7 +213,7 @@ impl ShellModel {
             let undrawn = self.terminals_left_undrawn(&reps);
             delete_note(&reps, &page.tables, wires, unplaced, undrawn)
         };
-        let out = self.commit_from_host(cmd.as_ref());
+        let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
             self.tools.result_note = note;
         }

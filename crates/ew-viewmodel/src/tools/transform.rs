@@ -9,10 +9,10 @@
 
 use std::collections::BTreeSet;
 
-use ew_api::AnyCommand;
+use ew_api::DynCommand;
 use ew_api::geometry::orient_then;
+use ew_api::output::Id;
 use ew_dl::EntityRef;
-use serde_json::json;
 
 use super::{EntityKind, Selection, ToolKey, selection_kinds};
 use crate::canvas::CanvasPage;
@@ -102,7 +102,7 @@ pub fn next_variant_transform(o: u8) -> (u8, bool) {
 
 /// The `rep.transform` command of a transform key on `reps`; `None` for a key that is no transform, or for V on
 /// another number of representations than one (whose orientation is `orient`).
-pub fn transform_command(key: ToolKey, reps: &[EntityRef], orient: Option<u8>) -> Option<Box<AnyCommand>> {
+pub fn transform_command(key: ToolKey, reps: &[EntityRef], orient: Option<u8>) -> Option<Box<dyn DynCommand>> {
     if reps.is_empty() {
         return None;
     }
@@ -114,28 +114,24 @@ pub fn transform_command(key: ToolKey, reps: &[EntityRef], orient: Option<u8>) -
         ToolKey::NextVariant if reps.len() == 1 => next_variant_transform(orient?),
         _ => return None,
     };
-    let mut params = json!({
-        "reps": reps.iter().map(|e| e.0.to_string()).collect::<Vec<_>>(),
-        "rotate": rotate,
-    });
-    if mirror {
-        params["mirror"] = json!(true);
-    }
-    Some(Box::new(AnyCommand::named::<TransformReps>(params)))
+    Some(Box::new(TransformReps {
+        reps: reps.iter().map(|e| Id::from_uuid(e.0)).collect(),
+        rotate,
+        mirror,
+        variant: None,
+    }))
 }
 
 /// The `edit.delete` command of every entity of the selection the page tables resolve; `None` for none.
-pub fn delete_command(selection: &Selection, page: &CanvasPage) -> Option<Box<AnyCommand>> {
+pub fn delete_command(selection: &Selection, page: &CanvasPage) -> Option<DeleteSelection> {
     let targets: Vec<_> = selection_kinds(selection, &page.tables)
         .into_iter()
-        .map(|(e, k)| json!({"kind": k.kind_name(), "id": e.0.to_string()}))
+        .map(|(e, k)| k.target(e))
         .collect();
     if targets.is_empty() {
         return None;
     }
-    Some(Box::new(AnyCommand::named::<DeleteSelection>(
-        json!({ "targets": targets }),
-    )))
+    Some(DeleteSelection { targets })
 }
 
 #[cfg(test)]

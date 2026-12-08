@@ -18,11 +18,9 @@ use std::collections::BTreeSet;
 
 use ew_api::commands::{EndpointParam, HintCp, MoveHint, MoveReps, RouteConnection};
 use ew_api::output::{Id, PageTables, TableEnd};
-use ew_api::{AnyCommand, CmdError};
 use ew_dl::EntityRef;
 use ew_units::arith::div_round_ties_toward_zero;
 use ew_units::{Nm, Pt2, Rect};
-use serde_json::json;
 
 use super::{Anchor, Overlay, OverlayItem, Style, Token, ToolCx, clamp64};
 use crate::canvas::mm3;
@@ -262,11 +260,8 @@ pub fn release_command(
     moved: &[EntityRef],
     steps: (i64, i64),
     connect: bool,
-) -> Result<Box<AnyCommand>, CmdError> {
-    let cmd = move_command(&cx.page.tables, moved, steps);
-    let Some(mut moves) = cmd.parse::<MoveReps>()? else {
-        return Ok(cmd);
-    };
+) -> MoveReps {
+    let mut moves = move_command(&cx.page.tables, moved, steps);
     moves.routes = resolved_routes(cx, moved, steps);
     if connect {
         let tables = &cx.page.tables;
@@ -294,7 +289,7 @@ pub fn release_command(
             })
             .collect();
     }
-    AnyCommand::of(&moves).map(Box::new)
+    moves
 }
 
 /// The re-solved routes of a move of `moved` by `steps`, as `rep.move`'s `routes` entries (docs/design/06a-drafting.md
@@ -382,27 +377,20 @@ pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) 
 /// representations go to `reps` (always present, because the command requires it), those that are page items or
 /// structure boxes to `items`, each in `moved` order; `items` is serialised only when it is not empty, so a move of
 /// representations alone serialises exactly as before.
-pub fn move_command(tables: &PageTables, moved: &[EntityRef], steps: (i64, i64)) -> Box<AnyCommand> {
+pub fn move_command(tables: &PageTables, moved: &[EntityRef], steps: (i64, i64)) -> MoveReps {
     let is_rep = |e: &EntityRef| tables.reps.iter().any(|r| r.id == e.0);
     let is_item = |e: &EntityRef| {
         tables.items.iter().any(|i| i.id == e.0) || tables.structure_boxes.iter().any(|b| b.id == e.0)
     };
-    let reps: Vec<String> = moved
-        .iter()
-        .filter(|e| is_rep(e))
-        .map(|e| e.0.to_string())
-        .collect();
-    let items: Vec<String> = moved
-        .iter()
-        .filter(|e| is_item(e))
-        .map(|e| e.0.to_string())
-        .collect();
-    let mut params = json!({
-        "reps": reps,
-        "steps": [steps.0, steps.1],
-    });
-    if !items.is_empty() {
-        params["items"] = json!(items);
+    MoveReps {
+        reps: moved.iter().filter(|e| is_rep(e)).map(|e| Id::from_uuid(e.0)).collect(),
+        delta: Pt2::ORIGIN,
+        page: None,
+        steps: Some([steps.0, steps.1]),
+        items: moved.iter().filter(|e| is_item(e)).map(|e| Id::from_uuid(e.0)).collect(),
+        routes: Vec::new(),
+        connect: Vec::new(),
+        into: None,
+        keep: None,
     }
-    Box::new(AnyCommand::named::<MoveReps>(params))
 }

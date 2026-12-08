@@ -112,7 +112,8 @@ pub use wire::{WireTarget, WireTool};
 
 use crate::strings::Key;
 pub use ew_api::DynCommand;
-use ew_api::output::PageTables;
+use ew_api::commands::{KindName, TargetRef};
+use ew_api::output::{Id, PageTables};
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Rect};
 
@@ -1117,18 +1118,26 @@ pub enum EntityKind {
 }
 
 impl EntityKind {
-    /// The record kind's name as `edit.delete` takes it.
-    pub fn kind_name(self) -> &'static str {
+    /// The record kind as `edit.delete` takes it.
+    pub fn kind_name(self) -> KindName {
         match self {
-            EntityKind::Rep => "representation",
-            EntityKind::Connection => "connection",
-            EntityKind::Junction => "junction",
-            EntityKind::Item => "page_item",
-            EntityKind::StructureBox => "structure_box",
-            EntityKind::Placement => "placement",
-            EntityKind::Carrier => "carrier",
-            EntityKind::Block => "report_block",
-            EntityKind::Feature => "surface_feature",
+            EntityKind::Rep => KindName::Representation,
+            EntityKind::Connection => KindName::Connection,
+            EntityKind::Junction => KindName::Junction,
+            EntityKind::Item => KindName::PageItem,
+            EntityKind::StructureBox => KindName::StructureBox,
+            EntityKind::Placement => KindName::Placement,
+            EntityKind::Carrier => KindName::Carrier,
+            EntityKind::Block => KindName::ReportBlock,
+            EntityKind::Feature => KindName::SurfaceFeature,
+        }
+    }
+
+    /// The entity `e` of this kind as `edit.delete` names its record.
+    pub fn target(self, e: EntityRef) -> TargetRef {
+        TargetRef {
+            kind: self.kind_name(),
+            id: Id::from_uuid(e.0),
         }
     }
 }

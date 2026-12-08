@@ -681,7 +681,7 @@ impl ShellModel {
         let start = cursor(self);
         for (e, k) in order {
             let cmd = crate::tools::move_keys::move_command(&tables, &[*e], (*k, 0));
-            let out = self.commit_from_host(cmd.as_ref());
+            let out = self.commit_from_host(&cmd);
             if out != Outcome::Done {
                 return self.form_done(ACTION, out);
             }

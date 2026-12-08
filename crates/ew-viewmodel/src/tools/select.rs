@@ -62,9 +62,10 @@ use crate::key;
 use crate::pointer::{CLICK_SLOP_PT, GRIP_PT};
 use crate::strings::Key;
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, MoveReps, TransformReps};
+use ew_api::commands::{Command as _, KindName, MoveReps, TransformReps};
+use ew_api::output::Id;
 use ew_dl::{Destination, EntityRef};
-use ew_units::{Nm, Pt2, Rect};
+use ew_units::{Angle2, Nm, Pt2, Rect};
 
 use super::black_box;
 use super::move_keys::{move_command, move_overlay, moved_set, readout, release_command, steps_between};
@@ -72,8 +73,8 @@ use super::route_edit::{RoutePart, moved_part, part_at, part_overlay, part_steps
 use super::transform::{selected_movable, selected_reps, transform_command};
 use super::wire::PageGridMap;
 use super::{
-    Button, CanvasEvent, EntityKind, Ghost, Mods, Overlay, OverlayItem, SelectionChange, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput, entity_kind, rect_of,
+    Button, CanvasEvent, DynCommand, EntityKind, Ghost, Mods, Overlay, OverlayItem, SelectionChange, Style,
+    Token, Tool, ToolCx, ToolKey, ToolOutput, entity_kind, rect_of,
 };
 use ew_api::commands::EditCarrier;
 use ew_api::commands::EditFeature;
@@ -338,7 +339,7 @@ impl TextPress {
 
     /// The `rep.text_set` of the drop: the anchor in the symbol's coordinates and, when turned, the angle; for a cable
     /// mark's tag (`item`) the `fields.set` of its `tag_at`, upright.
-    fn command(&self, item: bool) -> Option<Box<ew_api::AnyCommand>> {
+    fn command(&self, item: bool) -> Option<Box<dyn DynCommand>> {
         let t = &self.text;
         let to = self.to?;
         let local = t.frame.orient.inverse().checked_apply(Pt2::new(
@@ -346,23 +347,24 @@ impl TextPress {
             Nm(to.1 - t.frame.origin.y.0),
         ))?;
         if item {
-            return Some(Box::new(ew_api::AnyCommand::named::<SetFields>(
-                serde_json::json!({
-                    "kind": "page_item",
-                    "targets": [t.rep.to_string()],
-                    "path": "kind.wire_marker.tag_at",
-                    "value": [local.x.0, local.y.0],
-                }),
-            )));
+            return Some(Box::new(SetFields {
+                kind: KindName::PageItem,
+                targets: vec![Id::from_uuid(t.rep)],
+                path: "kind.wire_marker.tag_at".to_owned(),
+                value: serde_json::json!([local.x.0, local.y.0]),
+                copies: Vec::new(),
+            }));
         }
-        let mut params =
-            serde_json::json!({"rep": t.rep.to_string(), "slot": t.slot, "pos": [local.x.0, local.y.0]});
-        if self.turns != 0 {
-            let angle =
-                (i64::from(t.angle.normalized().0) + i64::from(self.turns % 4) * 90_000).rem_euclid(360_000);
-            params["angle"] = serde_json::json!(angle);
-        }
-        Some(Box::new(ew_api::AnyCommand::named::<SetRepText>(params)))
+        let angle = (self.turns != 0).then(|| {
+            Angle2((t.angle.normalized().0 + i32::from(self.turns % 4) * 90_000).rem_euclid(360_000))
+        });
+        Some(Box::new(SetRepText {
+            rep: Id::from_uuid(t.rep),
+            slot: t.slot,
+            pos: Some(local),
+            angle,
+            visible: None,
+        }))
     }
 }
 
@@ -602,9 +604,10 @@ fn label_move(
     let (Ok(du), Ok(dv)) = (i64::try_from(u - cu), i64::try_from(v - cv)) else {
         return ToolOutput::Cancel;
     };
-    ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<MoveLayoutLabel>(
-        serde_json::json!({"placement": placement.id.to_string(), "at": [du, dv]}),
-    )))
+    ToolOutput::Commit(Box::new(MoveLayoutLabel {
+        placement: Id::from_uuid(placement.id),
+        at: Some(Pt2::new(Nm(du), Nm(dv))),
+    }))
 }
 
 /// The ghost of a label whose page box `bx` is dragged from `from` to `to` (sheet points).
@@ -1069,14 +1072,13 @@ impl SelectTool {
                     if r == b.rect {
                         return Some(ToolOutput::Cancel);
                     }
-                    return Some(ToolOutput::Commit(Box::new(
-                        ew_api::AnyCommand::named::<SetFields>(serde_json::json!({
-                            "kind": "report_block",
-                            "targets": [press.entity.0.to_string()],
-                            "path": "embedded.rect",
-                            "value": [[r.min().x.0, r.min().y.0], [r.max().x.0, r.max().y.0]],
-                        })),
-                    )));
+                    return Some(ToolOutput::Commit(Box::new(SetFields {
+                        kind: KindName::ReportBlock,
+                        targets: vec![Id::from_uuid(press.entity.0)],
+                        path: "embedded.rect".to_owned(),
+                        value: serde_json::json!([[r.min().x.0, r.min().y.0], [r.max().x.0, r.max().y.0]]),
+                        copies: Vec::new(),
+                    })));
                 }
                 // A label's drop moves it alone; a click on it selects its placement as before.
                 if let Some(bx) = press.label {
@@ -1099,13 +1101,10 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let things: Vec<String> = press.group.iter().map(|e| e.0.to_string()).collect();
-                    let by = [super::clamp64(d.0), super::clamp64(d.1)];
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
-                        ShiftThings,
-                    >(
-                        serde_json::json!({"things": things, "by": by}),
-                    ))));
+                    return Some(ToolOutput::Commit(Box::new(ShiftThings {
+                        things: press.group.iter().map(|e| Id::from_uuid(e.0)).collect(),
+                        by: Pt2::new(Nm(super::clamp64(d.0)), Nm(super::clamp64(d.1))),
+                    })));
                 }
                 // A hole's drop moves it there (`layout.feature.edit`), one undo step whose rules run as typing X and Y
                 // does; a click selects it.
@@ -1118,12 +1117,18 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let at = [i128::from(u) + d.0, i128::from(v) + d.1];
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
-                        EditFeature,
-                    >(
-                        serde_json::json!({"feature": press.entity.0.to_string(), "at": at}),
-                    ))));
+                    let at = Pt2::new(
+                        Nm(super::clamp64(i128::from(u) + d.0)),
+                        Nm(super::clamp64(i128::from(v) + d.1)),
+                    );
+                    return Some(ToolOutput::Commit(Box::new(EditFeature {
+                        feature: Id::from_uuid(press.entity.0),
+                        at: Some(at),
+                        kind: None,
+                        size: None,
+                        purpose: None,
+                        for_cable: None,
+                    })));
                 }
                 // A carrier's drop translates its path (`layout.carrier.edit`).
                 if press.moved.is_some() {
@@ -1134,20 +1139,24 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let path: Vec<serde_json::Value> = carrier
+                    let path: Vec<Pt2> = carrier
                         .path
                         .iter()
                         .map(|p| {
-                            let u = i64::try_from(i128::from(p.0) + d.0).unwrap_or(p.0);
-                            let v = i64::try_from(i128::from(p.1) + d.1).unwrap_or(p.1);
-                            serde_json::json!([u, v])
+                            Pt2::new(
+                                Nm(super::clamp64(i128::from(p.0) + d.0)),
+                                Nm(super::clamp64(i128::from(p.1) + d.1)),
+                            )
                         })
                         .collect();
-                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand::named::<
-                        EditCarrier,
-                    >(
-                        serde_json::json!({"carrier": carrier.id.to_string(), "path": path}),
-                    ))));
+                    return Some(ToolOutput::Commit(Box::new(EditCarrier {
+                        carrier: Id::from_uuid(carrier.id),
+                        surface: None,
+                        part: None,
+                        path: Some(path),
+                        params: None,
+                        pe_bond: None,
+                    })));
                 }
                 match press.gesture.as_mut() {
                     Some(g) => {
@@ -1577,10 +1586,7 @@ impl SelectTool {
                 } else {
                     // The re-solved routes, and the proposals unless Alt is held at the release.
                     let connect = cx.connect_on_move && !(held.alt || mods.alt);
-                    match release_command(cx, &moved, steps, connect) {
-                        Ok(cmd) => ToolOutput::Commit(cmd),
-                        Err(e) => ToolOutput::CommandFailed(e),
-                    }
+                    ToolOutput::Commit(Box::new(release_command(cx, &moved, steps, connect)))
                 }
             }
             moving @ State::Moving { .. } => {
@@ -1814,10 +1820,7 @@ impl Tool for SelectTool {
                     return if steps == (0, 0) {
                         ToolOutput::Cancel
                     } else {
-                        match release_command(cx, &moved, steps, cx.connect_on_move) {
-                            Ok(cmd) => ToolOutput::Commit(cmd),
-                            Err(e) => ToolOutput::CommandFailed(e),
-                        }
+                        ToolOutput::Commit(Box::new(release_command(cx, &moved, steps, cx.connect_on_move)))
                     };
                 }
                 let Some(at) = self.cursor else {
@@ -1833,7 +1836,7 @@ impl Tool for SelectTool {
                 State::Dragging { moved, steps, .. } | State::Moving { moved, steps, .. }
                     if *steps != (0, 0) =>
                 {
-                    ToolOutput::Preview(move_command(&cx.page.tables, moved, *steps))
+                    ToolOutput::Preview(Box::new(move_command(&cx.page.tables, moved, *steps)))
                 }
                 State::Segment {
                     connection,
