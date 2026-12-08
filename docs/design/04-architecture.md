@@ -308,8 +308,9 @@ size, the time of a frame); anything a script must be able to do is an action.
   code, which its lead line shows apart, read from the error, not parsed out of its words.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 - **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
-  `ShellModel` holds as one field; the frame's functions reach it only by the one method a `State` has for a reset the
-  frame does (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of `ShellModel`.
+  `ShellModel` holds as one field. The frame never names a `State`'s fields: it calls the area's functions (the print
+  build's end, `ShellModel::stop_print`), or a `State`'s method named for what it does
+  (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of `ShellModel`.
 
 ### 9.2 What a tool owns
 
