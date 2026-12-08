@@ -80,18 +80,41 @@ fn tagged_variants(root: &Value, branches: &[Value], depth: usize, units: bool) 
     variants.filter(|v| !v.is_empty())
 }
 
+/// The branches of the `oneOf` that `node` is, through a `$ref`.
+fn branches_of<'a>(root: &'a Value, node: &'a Value, depth: usize) -> Option<&'a [Value]> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
+    let node = ref_name(node)
+        .and_then(|n| root.get("$defs").and_then(|d| d.get(n)))
+        .unwrap_or(node);
+    node.get("oneOf").and_then(Value::as_array).map(Vec::as_slice)
+}
+
+/// The forms of a `oneOf` of words and one-member objects (`"dot"`, `{"bevel": {…}}`); `None` for any other branch.
+fn forms(root: &Value, branches: &[Value], depth: usize) -> Option<Vec<Form>> {
+    branches
+        .iter()
+        .map(|b| match b.get("const").and_then(Value::as_str) {
+            Some(word) => Some(Form {
+                name: word.to_owned(),
+                payload: None,
+            }),
+            None => {
+                let props = b.get("properties").and_then(Value::as_object)?;
+                let (tag, payload) = props.iter().next().filter(|_| props.len() == 1)?;
+                Some(Form {
+                    name: tag.clone(),
+                    payload: Some(node_type(root, payload, depth + 1)),
+                })
+            }
+        })
+        .collect()
+}
+
 /// Whether `node` (through a `$ref`) is such a tagged enum.
 fn is_tagged_enum(root: &Value, node: &Value, depth: usize) -> bool {
-    if depth > MAX_DEPTH {
-        return false;
-    }
-    let node = match ref_name(node).and_then(|n| root.get("$defs").and_then(|d| d.get(n))) {
-        Some(def) => def,
-        None => node,
-    };
-    node.get("oneOf")
-        .and_then(Value::as_array)
-        .is_some_and(|b| tagged_variants(root, b, depth, false).is_some())
+    branches_of(root, node, depth).is_some_and(|b| tagged_variants(root, b, depth, false).is_some())
 }
 
 /// The schema type of `node`.
@@ -113,6 +136,7 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             "PartRef" => FieldType::Link { kind: "part".into() },
             "Slot" => FieldType::Slot,
             "Uuid" => FieldType::Uuid,
+            "Endpoint" => FieldType::Endpoint,
             other => match root.get("$defs").and_then(|d| d.get(other)) {
                 Some(def) if UNIT_VARIANT_GROUPS.contains(&other) => def
                     .get("oneOf")
@@ -138,6 +162,23 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             _ => {}
         }
     }
+    // Two types or more, told apart by the JSON type of the value (a technical value).
+    if let Some(branches) = node.get("anyOf").and_then(Value::as_array) {
+        let is_null = |b: &Value| b.get("type").and_then(Value::as_str) == Some("null");
+        let types: Vec<FieldType> = branches
+            .iter()
+            .filter(|b| !is_null(b))
+            .map(|b| node_type(root, b, depth + 1))
+            .collect();
+        if types.len() >= 2 {
+            let either = FieldType::Either(types);
+            return if branches.iter().any(is_null) {
+                FieldType::Optional(Box::new(either))
+            } else {
+                either
+            };
+        }
+    }
     if let Some(branches) = node.get("oneOf").and_then(Value::as_array) {
         if let Some(variants) = tagged_variants(root, branches, depth, false) {
             return FieldType::Group(variants);
@@ -148,7 +189,7 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             .collect();
         return match options {
             Some(options) if !options.is_empty() => FieldType::Enum { options },
-            _ => FieldType::Json,
+            _ => forms(root, branches, depth).map_or(FieldType::Json, FieldType::Variant),
         };
     }
     match node.get("type") {
@@ -169,13 +210,34 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
                 min: node.get("minimum").and_then(Value::as_i64),
                 max: node.get("maximum").and_then(Value::as_i64),
             },
-            "string" if node.get("const").is_none() => FieldType::Text,
-            "array" => match node.get("items") {
-                // A list of tagged-enum values (a black box's inner graphics) stays JSON: its items are not rows.
-                Some(items) if is_tagged_enum(root, items, depth) => {
-                    FieldType::List(Box::new(FieldType::Json))
+            "string" => match node.get("enum").and_then(Value::as_array) {
+                Some(words) => FieldType::Enum {
+                    options: words
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect(),
+                },
+                None if node.get("const").is_none() => FieldType::Text,
+                None => FieldType::Json,
+            },
+            "array" => match (
+                node.get("prefixItems").and_then(Value::as_array),
+                node.get("items"),
+            ) {
+                (Some(items), _) => {
+                    FieldType::Tuple(items.iter().map(|i| node_type(root, i, depth + 1)).collect())
                 }
-                Some(items) if items.is_object() => FieldType::List(Box::new(node_type(root, items, depth))),
+                // A list of tagged-enum values (a black box's inner graphics) is a list of one variant type: its
+                // items are not rows.
+                (None, Some(items)) if is_tagged_enum(root, items, depth) => branches_of(root, items, depth)
+                    .and_then(|b| forms(root, b, depth))
+                    .map_or(FieldType::Json, |f| {
+                        FieldType::List(Box::new(FieldType::Variant(f)))
+                    }),
+                (None, Some(items)) if items.is_object() => {
+                    FieldType::List(Box::new(node_type(root, items, depth)))
+                }
                 _ => FieldType::Json,
             },
             "object" => match node.get("properties").and_then(Value::as_object) {
@@ -189,10 +251,24 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
                         })
                         .collect(),
                 ),
-                _ => FieldType::Json,
+                // Members under free keys: each of the type the schema gives, else any.
+                _ => FieldType::Map(Box::new(match node.get("additionalProperties") {
+                    Some(values) if values.is_object() => node_type(root, values, depth + 1),
+                    _ => FieldType::Any,
+                })),
             },
             _ => FieldType::Json,
         },
+        // A schema that says nothing of the value (`true`, `{}`, a description alone): any JSON value.
+        None if node.as_bool() == Some(true)
+            || node.as_object().is_some_and(|m| {
+                !["type", "$ref", "anyOf", "oneOf", "allOf", "const", "enum"]
+                    .iter()
+                    .any(|k| m.contains_key(*k))
+            }) =>
+        {
+            FieldType::Any
+        }
         _ => FieldType::Json,
     }
 }
@@ -499,7 +575,7 @@ pub(super) fn walk_kind(
             // The rows that exist even when absent, after the listed members of `settings`.
             for fixed in FIXED_SETTINGS {
                 let path = format!("settings.{fixed}");
-                out.push(spec(name, &path, FieldType::Json, category, exposure));
+                out.push(spec(name, &path, FieldType::Any, category, exposure));
             }
         }
     }
@@ -512,7 +588,7 @@ pub(super) fn walk_kind(
             let structured = out.iter().any(|f| f.path.starts_with(&inner));
             out.retain(|f| !f.path.starts_with(&inner));
             if structured && let Some(f) = out.iter_mut().find(|f| f.path == path) {
-                f.ty = FieldType::Json;
+                f.ty = FieldType::Any;
             }
         }
         // Notice (`[ew.company].notice`) lives under `ew.company` in `extra` and edits cleanly via `project.company.set`.
@@ -631,6 +707,13 @@ fn push_node(
             }
         }
         FieldType::List(item) => push_node(kind, &format!("{path}[]"), item, category, exposure, out),
+        // The members of a form's payload are nodes too, so that each has its label.
+        FieldType::Variant(forms) => {
+            for (form, payload) in forms.iter().filter_map(|f| Some((f, f.payload.as_ref()?))) {
+                let form_path = format!("{path}.{}", segment(&form.name));
+                push_node(kind, &form_path, payload, category, exposure, out);
+            }
+        }
         _ => {}
     }
 }

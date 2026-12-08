@@ -132,6 +132,12 @@ impl DisplayCx for SheetCx<'_> {
         crate::output::layout_edit::comma(self.q)
     }
 
+    fn endpoint_text(&self, endpoint: &serde_json::Value) -> Option<String> {
+        let endpoint: ew_schema::Endpoint = serde_json::from_value(endpoint.clone()).ok()?;
+        let cp = ew_derive::CpRef::of(ew_model::EndpointKey::of(&endpoint)?)?;
+        Some(ew_derive::cp_label(self.q, cp))
+    }
+
     fn cable_length(&self, source: &ew_schema::LengthSource) -> Option<String> {
         let opts = ew_reports::render::RenderOptions {
             lang: ew_derive::print_language(self.q),

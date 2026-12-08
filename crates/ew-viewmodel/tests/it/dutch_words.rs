@@ -1631,3 +1631,43 @@ fn why_a_narrowed_row_is_read_only_reads_in_dutch() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// A tagged value reads in the window's language, in its form's word and its members' labels, never as its stored
+/// words (`bevel orient r90`): a junction's bevel.
+#[test]
+fn a_tagged_value_reads_in_the_window_s_language() {
+    use ew_viewmodel::properties::{RowValue, find_row};
+    let tmp = Tmp::new("tagged-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let folios: Vec<String> = shell.page_rows().iter().map(|r| r.folio.clone()).collect();
+    let mut bevel = None;
+    for folio in folios {
+        done(&mut shell, "page.goto", json!({ "folio": folio }));
+        let ids: Vec<String> = shell
+            .canvas()
+            .map(|c| c.page().tables.junctions.iter().map(|j| j.id.to_string()).collect())
+            .unwrap_or_default();
+        for id in ids {
+            done(&mut shell, "select.set", json!({"ids": [id.clone()]}));
+            let sheet = shell.properties().sheet().expect("a sheet");
+            if let Some((_, row)) = find_row(sheet, "junction/style")
+                && matches!(&row.value, RowValue::One { json, .. } if json["bevel"]["orient"] == "r90")
+            {
+                bevel = Some(id);
+            }
+        }
+    }
+    let bevel = bevel.expect("a junction with a bevel turned 90 degrees");
+    done(&mut shell, "select.set", json!({"ids": [bevel]}));
+    for (language, words) in [
+        ("en", "Bevel (Orientation Rotated 90° clockwise)"),
+        ("nl", "Schuin (Oriëntatie 90° rechtsom gedraaid)"),
+    ] {
+        done(&mut shell, "view.language", json!({ "value": language }));
+        let sheet = shell.properties().sheet().expect("a sheet");
+        let (_, row) = find_row(sheet, "junction/style").expect("the row");
+        assert_eq!(ew_viewmodel::properties::value_text(row), words, "{language}");
+    }
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}

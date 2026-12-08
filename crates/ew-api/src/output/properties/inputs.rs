@@ -302,7 +302,7 @@ fn last_member(row_path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The type of a row: the catalogue's, a derived row's partner's, or `Json` for an unlisted member.
+/// The type of a row: the catalogue's, a derived row's partner's, or `Any` for an unlisted member.
 fn row_type(kind: &str, row_path: &str) -> Option<FieldType> {
     catalogue_kind(kind)?;
     let catalogue = field_catalogue(kind)?;
@@ -310,5 +310,5 @@ fn row_type(kind: &str, row_path: &str) -> Option<FieldType> {
         return Some(spec.ty.clone());
     }
     // An unlisted member (a derived row's partner such as `overrides.flags.shielded` is a catalogue node).
-    Some(FieldType::Json)
+    Some(FieldType::Any)
 }

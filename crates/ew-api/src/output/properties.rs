@@ -23,8 +23,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DeviceTag, DisplayedTag, MainRep, PageOrder, PageRef, PropSource, Q, RepAnchorCell, TagSource, cp_label,
-    short_tag,
+    DeviceTag, DisplayedTag, MainRep, PageOrder, PageRef, PropSource, Q, RepAnchorCell, TagSource, short_tag,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -619,6 +618,11 @@ impl Session {
         prop_via(q, source, potential, class).to_string()
     }
 
+    /// A value of type `ty` as a row of the property grid words it (a record by its title, a length in millimetres).
+    pub fn field_value_words(&self, ty: &FieldType, value: &Value) -> String {
+        format_with(&SheetCx::new(&self.query(), self), ty, value)
+    }
+
     /// A member value of a re-import's conflict row in words: as the property grid shows the
     /// member `path` of a `kind` record (a link by its record's title, a quantity with its unit), `-` for an absent
     /// value, a record ID by the record's title, and any other member the grid does not list by
@@ -630,7 +634,7 @@ impl Session {
         let q = self.query();
         let ty = field_catalogue(kind).and_then(|c| spec_of(&c, path).map(|s| s.ty.clone()));
         if let Some(ty) = ty {
-            return format_with(&SheetCx::new(&q, self), &ty, value);
+            return self.field_value_words(&ty, value);
         }
         value
             .as_str()
@@ -855,28 +859,6 @@ fn added_numbers_read_only(built: &mut [Built]) {
     for b in built.iter_mut().filter(|b| added(&b.row.path)) {
         b.row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
         b.row.actions = Vec::new();
-    }
-}
-
-/// The Defined at row of one potential definition: its point as pages print it (`S51:1`), never its JSON; a
-/// junction keeps its text.
-fn definition_point_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
-    let [def] = targets else {
-        return;
-    };
-    let Some(label) = q
-        .potential_defs()
-        .get(Id::from_uuid(*def))
-        .and_then(|d| EndpointKey::of(&d.at))
-        .and_then(ew_derive::CpRef::of)
-        .map(|cp| cp_label(q, cp))
-    else {
-        return;
-    };
-    for b in built.iter_mut().filter(|b| b.row.path == "at") {
-        if let RowValue::One { text, .. } = &mut b.row.value {
-            text.clone_from(&label);
-        }
     }
 }
 

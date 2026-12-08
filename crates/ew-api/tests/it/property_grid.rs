@@ -119,9 +119,9 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
                 member: s.name().to_owned()
             }
         );
-        // a member of the JSON shape, or a text member (`process_tag_scheme`)
+        // a member of the JSON shape (any value, or a map of values), or a text member (`process_tag_scheme`)
         assert!(
-            matches!(&node.ty, FieldType::Json)
+            matches!(&node.ty, FieldType::Any | FieldType::Map(_))
                 || matches!(&node.ty, FieldType::Optional(t) if **t == FieldType::Text),
             "{}: {:?}",
             s.name(),
@@ -567,7 +567,7 @@ fn the_project_has_its_settings_rows_and_d06_shows_its_finding() {
         "checks",
     ] {
         let r = row(&sheet, &format!("project/settings.{member}"));
-        assert_eq!(r.ty, FieldType::Json);
+        assert_eq!(r.ty, FieldType::Any);
         if member == "xref_format" || member == "checks" {
             assert_eq!(r.value, RowValue::Absent, "{member}");
         }

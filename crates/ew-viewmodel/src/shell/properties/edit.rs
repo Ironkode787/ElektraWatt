@@ -118,7 +118,7 @@ impl ShellModel {
                 // A JSON value shown in words (a scale's `1:10`, a length's `12.5 m`, a scheme's `child`) is edited
                 // in those words where its parser reads them back; else (a tagged value's words) as its JSON.
                 (RowValue::One { json, text }, None)
-                    if matches!(row.ty.inner(), crate::properties::FieldType::Json)
+                    if row.ty.inner().is_json_valued()
                         && serde_json::from_str::<Value>(text).ok().as_ref() != Some(json)
                         && self.project.as_ref().is_some_and(|p| {
                             p.session
@@ -129,7 +129,7 @@ impl ShellModel {
                     text.clone()
                 }
                 (RowValue::One { json, text }, None) => {
-                    if row.ty.is_container() || matches!(row.ty.inner(), crate::properties::FieldType::Json) {
+                    if row.ty.is_container() || row.ty.inner().is_json_valued() {
                         json.to_string()
                     } else {
                         text.clone()

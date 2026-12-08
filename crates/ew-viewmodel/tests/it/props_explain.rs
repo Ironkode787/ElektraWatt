@@ -7,16 +7,19 @@
 use std::collections::BTreeSet;
 
 use crate::common::{Tmp, done};
-use ew_viewmodel::properties::{LabelPath as _, PropRow, SheetSection, row_label};
+use ew_viewmodel::ew_api::output::json_words;
+use ew_viewmodel::properties::{FieldType, LabelPath as _, PropRow, RowValue, SheetSection, row_label};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use serde_json::json;
 
-/// What the walk gathers: every row's `(kind, label path, label)`, and the rows whose label is made from their path.
+/// What the walk gathers: every row's `(kind, label path, label)`, the rows whose label is made from their path and the
+/// rows of a tagged value, a tuple, a map or a technical value that show the stored value's raw words.
 #[derive(Default)]
 struct Rows {
     all: BTreeSet<(String, String, String)>,
     unworded: BTreeSet<String>,
+    raw: BTreeSet<String>,
 }
 
 /// Whether the label of `row` is a text of the program, not its path made into words: a technical value's by its name
@@ -61,6 +64,19 @@ fn rows_on_show(s: &ShellModel, out: &mut Rows) {
             if !worded(section, row) {
                 out.unworded
                     .insert(format!("{} {generic} ({label})", section.kind));
+            }
+            if let (
+                FieldType::Variant(_)
+                | FieldType::Tuple(_)
+                | FieldType::Map(_)
+                | FieldType::Either(_)
+                | FieldType::Endpoint,
+                RowValue::One { json, text },
+            ) = (row.ty.inner(), &row.value)
+                && (json.is_object() || json.is_string())
+                && *text == json_words(json)
+            {
+                out.raw.insert(format!("{} {generic} = {text}", section.kind));
             }
             out.all.insert((section.kind.clone(), generic, label));
         }
@@ -122,5 +138,10 @@ fn every_row_of_the_sample_explains_itself_in_both_languages() {
         rows.unworded,
         BTreeSet::<String>::new(),
         "every row's label is a text"
+    );
+    assert_eq!(
+        rows.raw,
+        BTreeSet::<String>::new(),
+        "no row shows a stored value as the words of its keys"
     );
 }

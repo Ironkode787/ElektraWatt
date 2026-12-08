@@ -16,13 +16,13 @@ use ew_model::EndpointKey;
 use ew_schema::Kind;
 use serde_json::Value;
 
-use super::bus_rows::{binding_in_words, bus_address_in_words, plc_addresses_in_words};
+use super::bus_rows::{bus_address_in_words, plc_addresses_in_words};
 use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::fluid_line_rows;
 use super::{
-    DerivedRow, PropRow, Provenance, RowAction, RowValue, SheetSection, added_numbers_read_only,
-    definition_point_in_words, json_at, lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
+    DerivedRow, PropRow, Provenance, RowAction, RowValue, SheetSection, added_numbers_read_only, json_at,
+    lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
 };
 use crate::Session;
 use crate::commands::SetFields;
@@ -239,7 +239,7 @@ impl SectionCx<'_, '_> {
         }
     }
 
-    /// The members of the object at `rpath` that the schema does not list, as `Json` rows, in byte order of
+    /// The members of the object at `rpath` that the schema does not list, as `Any` rows, in byte order of
     /// their names; for the project's `settings` the fixed rows too.
     fn emit_unlisted(
         &self,
@@ -285,7 +285,7 @@ impl SectionCx<'_, '_> {
                     FieldSpec {
                         kind: self.kind.to_owned(),
                         path: path.clone(),
-                        ty: FieldType::Json,
+                        ty: FieldType::Any,
                         category: if rpath.is_empty() {
                             Category::Extra
                         } else {
@@ -826,13 +826,7 @@ impl Session {
         if matches!(kind, Kind::Device | Kind::Function) {
             added_numbers_read_only(&mut built);
         }
-        if kind == Kind::Channel || kind == Kind::LogicalNet {
-            binding_in_words(q, &mut built);
-        }
         plc_addresses_in_words(q, cx, kind, &targets, &mut built);
-        if kind == Kind::PotentialDef {
-            definition_point_in_words(q, &targets, &mut built);
-        }
         if kind == Kind::PlcConfigProject && targets.len() == 1 {
             profile_chooser(q, &mut built);
         }

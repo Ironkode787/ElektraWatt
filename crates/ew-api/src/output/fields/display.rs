@@ -172,7 +172,13 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
         },
         // A unit variant of a tagged enum (a function's `black_box`) is its word.
         FieldType::Group(_) => value.as_str().map(str::to_owned).unwrap_or_default(),
-        FieldType::Json => length_source_text(cx, value)
+        FieldType::Endpoint => cx.endpoint_text(value).unwrap_or_else(|| json_words(value)),
+        FieldType::Variant(_)
+        | FieldType::Tuple(_)
+        | FieldType::Map(_)
+        | FieldType::Either(_)
+        | FieldType::Any
+        | FieldType::Json => length_source_text(cx, value)
             .or_else(|| scale_text(value))
             .or_else(|| rect_text(value))
             // A connection that is a cable's core by its cable and core (`-1W1 BN`), as the strip editor
@@ -185,8 +191,9 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
 /// A JSON value no typed field names in words, never as its JSON: a word as it is (`child`, `dot`), two whole numbers
 /// as their range (`100–199`), a tagged value by its tag and what it holds (`bevel`, `bevel orient r90`), another
 /// object by its members, a list by its items, or their count when they are not plain values. `input::json_words_input`
-/// reads a word and a range back.
-fn json_words(value: &Value) -> String {
+/// reads a word and a range back. It is the text of a row whose value no other words reach (a window words such a row
+/// in its language).
+pub fn json_words(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
         Value::Array(items) => match items.as_slice() {

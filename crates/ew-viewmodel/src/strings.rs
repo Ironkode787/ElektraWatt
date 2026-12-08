@@ -740,39 +740,35 @@ pub fn scheme_text(name: &'static str) -> &'static str {
 /// text (`.` and `_` as `-`, a list item as `-item`), where one word means two things in two fields (a terminal
 /// level's `main` is no main function), else [`choice_text`].
 pub fn field_choice_text(kind: &str, path: &str, value: &str) -> String {
-    let generic = generic_field_path(path);
-    let own = format!(
-        "choice-{}-{}-{}",
-        kind.replace('_', "-"),
-        generic.replace("[]", "-item").replace(['.', '_'], "-"),
-        value.replace('_', "-")
-    );
-    match lookup(&own) {
+    match lookup(&field_choice_keys(kind, path, value)[0]) {
         Some(text) if !value.is_empty() => text.to_owned(),
         _ => choice_text(value),
     }
 }
 
+/// The keys of the words of the choice `value` of the field `path` of `kind`, in the order they are tried: the field's
+/// own `choice-<kind>-<path>-<value>` (`.` and `_` as `-`, a list item as `-item`), then the value's `choice-<value>`.
+fn field_choice_keys(kind: &str, path: &str, value: &str) -> [String; 2] {
+    [
+        format!(
+            "choice-{}-{}-{}",
+            kind.replace('_', "-"),
+            generic_field_path(path)
+                .replace("[]", "-item")
+                .replace(['.', '_'], "-"),
+            value.replace('_', "-")
+        ),
+        format!("choice-{}", value.replace('_', "-")),
+    ]
+}
+
 /// The words of the choice `value` of the field `path` of `kind` in every shipped language, as
 /// [`field_choice_text`] picks them (a table cell copied in one language and pasted in the other).
 pub fn field_choice_texts(kind: &str, path: &str, value: &str) -> Vec<&'static str> {
-    let own = format!(
-        "choice-{}-{}-{}",
-        kind.replace('_', "-"),
-        generic_field_path(path)
-            .replace("[]", "-item")
-            .replace(['.', '_'], "-"),
-        value.replace('_', "-")
-    );
-    let generic = format!("choice-{}", value.replace('_', "-"));
+    let keys = field_choice_keys(kind, path, value);
     [en_gb(), nl_nl()]
         .into_iter()
-        .filter_map(|l| {
-            l.texts
-                .get(own.as_str())
-                .or_else(|| l.texts.get(generic.as_str()))
-                .copied()
-        })
+        .filter_map(|l| keys.iter().find_map(|k| l.texts.get(k.as_str()).copied()))
         .collect()
 }
 
@@ -1331,52 +1327,11 @@ mod tests {
         out
     }
 
-    /// The keys of the nl-NL file.
-    fn nl_keys() -> BTreeSet<&'static str> {
-        sources("nl-NL")
-            .flat_map(str::lines)
-            .filter_map(|l| l.split_once(" = ").map(|(k, _)| k))
-            .collect()
-    }
-
-    /// Every field label the property grid, the collision dialog or a tool shows comes from one
-    /// source, a key of both languages: the field's own `field-<kind>-<path>` text, else its last member's
-    /// `field-word-<member>`. The en-GB labels are the ones of before;
-    /// nl-NL's are its own.
+    /// The label of a field the property grid, the collision dialog or a tool shows is its own `field-<kind>-<path>`
+    /// text, else its last member's `field-word-<member>`, in en-GB and in nl-NL's own words (that every field has one
+    /// is `no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value`); a key of an open set is humanised.
     #[test]
-    fn every_field_label_has_a_key_in_both_languages() {
-        let fields = catalogue_fields();
-        assert!(
-            fields
-                .iter()
-                .any(|(k, p, _)| k == "device" && p == "function_text")
-        );
-        let nl = nl_keys();
-        let mut missing = BTreeSet::new();
-        for (kind, path, _) in &fields {
-            let generic = path.replace("[]", "-item").replace(['.', '_'], "-");
-            let own = format!("field-{}-{generic}", kind.replace('_', "-"));
-            let last = path
-                .trim_end_matches("[]")
-                .rsplit(['.', '['])
-                .find(|s| !s.is_empty())
-                .unwrap_or(path)
-                .trim_end_matches(']');
-            let member = last.replace('_', "-");
-            let words = [
-                own,
-                format!("field-word-{member}"),
-                format!("choice-{member}"),
-                format!("column-{member}"),
-            ];
-            if !words.iter().any(|k| has_key(k)) {
-                missing.insert(format!("en-GB: {kind} {path}"));
-            }
-            if !words.iter().any(|k| nl.contains(k.as_str())) {
-                missing.insert(format!("nl-NL: {kind} {path}"));
-            }
-        }
-        assert_eq!(missing, BTreeSet::new());
+    fn a_field_label_reads_in_each_language() {
         assert_eq!(field_label("device", "function_text"), "Function text");
         assert_eq!(field_label("connection", "overrides.colour"), "Colour override");
         assert_eq!(field_label("function", "cps[1]"), "Connection point 2");
@@ -1458,6 +1413,52 @@ mod tests {
         assert!(set_locale("en"));
     }
 
+    /// What reaches a person from the property grid of every record kind (the kinds of the schemas, so no kind and no
+    /// field is listed here) is named in words of both languages: no field has the type JSON, no label is made from
+    /// the field's path, and every reason a row is read-only is a keyed text.
+    #[test]
+    fn no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value() {
+        use ew_api::output::{EditRoute, FieldReadOnly, FieldType};
+        fn json(ty: &FieldType) -> bool {
+            match ty {
+                FieldType::Json => true,
+                FieldType::Optional(inner) | FieldType::List(inner) => json(inner),
+                _ => false,
+            }
+        }
+        let mut named = BTreeSet::new();
+        for kind in ew_api::output::catalogue_kinds().map(|k| k.name()) {
+            for s in ew_api::output::field_catalogue(kind)
+                .iter()
+                .flat_map(|c| c.iter())
+            {
+                let field = format!("{kind} {}", s.path);
+                if json(&s.ty) {
+                    named.insert(format!("{field}: a JSON value"));
+                }
+                match field_label_key(kind, &s.path) {
+                    None => {
+                        named.insert(format!("{field}: no label text"));
+                    }
+                    Some(key) if !nl_nl().texts.contains_key(key.as_str()) => {
+                        named.insert(format!("{field}: no Dutch label text ({key})"));
+                    }
+                    Some(_) => {}
+                }
+                let reason = match &s.route {
+                    EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => Some(why),
+                    EditRoute::ReadOnly(FieldReadOnly::HumanOnly { step, .. }) => Some(step),
+                    EditRoute::ReadOnly(FieldReadOnly::Command { action, .. }) => action.as_ref(),
+                    _ => None,
+                };
+                if reason.is_some_and(|r| r.is_bare() || shipped_renders(r).len() != 2) {
+                    named.insert(format!("{field}: a reason that is no keyed text"));
+                }
+            }
+        }
+        assert_eq!(named, BTreeSet::new());
+    }
+
     /// One English word, two things: a fluid port's closure `plug` is a blanking plug ("Blindstop"), a clamp type's
     /// `plug` a plug-in clamp ("Stekker"); each by the path the field catalogue gives its field.
     #[test]
@@ -1479,35 +1480,39 @@ mod tests {
         assert_eq!((nl.as_str(), clamp.as_str()), ("Blindstop", "Stekker"));
     }
 
-    /// Every word of the format's enumerated fields has its `choice-<value>` in en-GB and nl-NL, so
-    /// the Properties pane's choices and values read in the UI language.
+    /// Every word of the format's enumerated fields and tagged values has its own `choice-<kind>-<path>-<value>` or its
+    /// `choice-<value>` in en-GB and nl-NL, so that the Properties pane's choices and values read in the UI language;
+    /// the words of a report kind are the report kind's names.
     #[test]
     fn every_enumerated_field_word_has_a_choice_text_in_both_languages() {
+        /// The words of one field's own type: the payloads and the members of a group are fields of their own.
         fn words(t: &ew_api::output::FieldType, out: &mut BTreeSet<String>) {
             use ew_api::output::FieldType as F;
             match t {
                 F::Enum { options } => out.extend(options.iter().cloned()),
-                F::Optional(i) | F::List(i) => words(i, out),
-                F::Group(nodes) => nodes.iter().for_each(|n| words(&n.ty, out)),
+                F::Optional(i) | F::List(i) | F::Map(i) => words(i, out),
+                F::Tuple(items) | F::Either(items) => items.iter().for_each(|i| words(i, out)),
+                F::Variant(forms) => out.extend(forms.iter().map(|f| f.name.clone())),
                 _ => {}
             }
         }
         let mut all = BTreeSet::new();
-        for (_, _, ty) in catalogue_fields() {
-            words(&ty, &mut all);
+        for (kind, path, ty) in catalogue_fields() {
+            let mut own = BTreeSet::new();
+            words(&ty, &mut own);
+            all.extend(own.into_iter().map(|w| (kind.clone(), path.clone(), w)));
         }
-        assert!(all.contains("l_plus"), "{all:?}");
-        let nl = nl_keys();
-        let mut missing = BTreeSet::new();
-        for w in &all {
-            let key = format!("choice-{}", w.replace('_', "-"));
-            if !has_key(&key) {
-                missing.insert(format!("en-GB: {key}"));
-            }
-            if !nl.contains(key.as_str()) {
-                missing.insert(format!("nl-NL: {key}"));
-            }
-        }
+        assert!(all.iter().any(|(_, _, w)| w == "l_plus"), "{all:?}");
+        let report_kind = |w: &str| {
+            ["en-GB", "nl-NL"]
+                .iter()
+                .all(|l| ew_api::report_kind_name(w, l).is_some())
+        };
+        let missing: BTreeSet<String> = all
+            .iter()
+            .filter(|(kind, path, w)| field_choice_texts(kind, path, w).len() != 2 && !report_kind(w))
+            .map(|(kind, path, w)| format!("{kind} {path}: {w}"))
+            .collect();
         assert_eq!(missing, BTreeSet::new());
         assert_eq!(
             ["l_plus", "tn_c_s", "multi_line"].map(choice_text),

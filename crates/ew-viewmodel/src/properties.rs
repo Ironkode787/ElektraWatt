@@ -1047,25 +1047,6 @@ pub fn ends_in_words(
             }
         }
     }
-    // A potential definition's point: `ew-api` gives a connection point's label; a junction's in words, never its ID.
-    for row in sheet
-        .sections
-        .iter_mut()
-        .filter(|s| s.kind == "potential_def")
-        .flat_map(|s| s.rows.iter_mut())
-        .filter(|r| r.path == "at")
-    {
-        if let RowValue::One { json, text } = &mut row.value
-            && json.get("cp").is_none()
-        {
-            let end = if json.get("junction").is_some() {
-                ew_api::output::WireEnd::Junction
-            } else {
-                ew_api::output::WireEnd::Unknown
-            };
-            *text = crate::status::end_words(&end);
-        }
-    }
 }
 
 /// A choice of a row its own command commits in the UI language's words (W51 finding J): a panel page's Label
@@ -1382,15 +1363,15 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
             *text = strings::format_count(crate::count_key!("props-items"), items.len());
         }
         // Only where no pass before worded the row (the Frames row's "Default: …"): its text is still `ew-api`'s.
-        (FieldType::Json, RowValue::One { json, text })
+        (FieldType::Any, RowValue::One { json, text })
             if project
                 && (json.is_object() || json.is_array())
-                && *text == ew_api::output::format_field_value(&FieldType::Json, json) =>
+                && *text == ew_api::output::format_field_value(&FieldType::Any, json) =>
         {
             *text = json_words(json);
         }
         (
-            FieldType::Json,
+            FieldType::Any,
             RowValue::One {
                 json: Value::Null,
                 text,
@@ -1399,6 +1380,135 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
             *text = strings::text(key!("choice-xref-qet")).to_owned();
         }
         _ => {}
+    }
+}
+
+/// Writes the rows of a tagged value, a tuple, a map and a technical value in the UI language's words (a wire number
+/// "Numbered (Counter 3)", a hole "Round (Diameter 22 mm)", a scale "Not to scale") where `ew-api` has no words of its own
+/// for them: its text is the stored value's raw words ([`ew_api::output::json_words`]), or the word of a form that holds
+/// nothing. A form is worded by its choice text, a member by its label ([`strings::field_label`]), any other value by
+/// `leaf` (as the grid words it: a record by its title, a length in millimetres). The JSON values are unchanged.
+pub fn shapes_in_words(sheet: &mut PropertySheet, leaf: &dyn Fn(&FieldType, &Value) -> String) {
+    for section in &mut sheet.sections {
+        for row in &mut section.rows {
+            let (ty, path) = (row.ty.inner(), row.path.as_str());
+            let RowValue::One { json, text } = &mut row.value else {
+                continue;
+            };
+            let bare_word = match (ty, &*json) {
+                (FieldType::Variant(forms), Value::String(word)) => {
+                    forms.iter().any(|f| f.name == *word && f.payload.is_none())
+                }
+                _ => false,
+            };
+            let raw = if bare_word {
+                ew_api::output::format_field_value(ty, json)
+            } else {
+                ew_api::output::json_words(json)
+            };
+            let shaped = matches!(
+                ty,
+                FieldType::Variant(_)
+                    | FieldType::Tuple(_)
+                    | FieldType::Map(_)
+                    | FieldType::Either(_)
+                    | FieldType::Endpoint
+            );
+            if shaped && *text == raw {
+                *text = shape_words(&section.kind, path, ty, json, leaf);
+            }
+        }
+    }
+}
+
+/// The words of `json` as a value of type `ty` of the field `path` of `kind` ([`shapes_in_words`]).
+fn shape_words(
+    kind: &str,
+    path: &str,
+    ty: &FieldType,
+    json: &Value,
+    leaf: &dyn Fn(&FieldType, &Value) -> String,
+) -> String {
+    let count = |n: usize| strings::format_count(count_key!("props-items"), n);
+    // The members of a group, each its label and its words; a member the value does not hold is left out.
+    let members = |nodes: &[ew_api::output::FieldNode], path: &str, value: &Value| {
+        nodes
+            .iter()
+            .filter_map(|n| {
+                let member = format!("{path}.{}", n.name);
+                let words = shape_words(kind, &member, &n.ty, value.get(&n.name)?, leaf);
+                let label = strings::field_label(kind, &member);
+                Some(match n.ty.inner() {
+                    FieldType::Group(_) => format!("{label} ({words})"),
+                    _ => format!("{label} {words}"),
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match (ty, json) {
+        (_, Value::Null) => String::new(),
+        (FieldType::Optional(inner), _) => shape_words(kind, path, inner, json, leaf),
+        (FieldType::Enum { .. } | FieldType::Variant(_), Value::String(word)) => {
+            strings::field_choice_text(kind, path, word)
+        }
+        (FieldType::Variant(forms), Value::Object(m)) => match m.iter().next().filter(|_| m.len() == 1) {
+            Some((tag, payload)) => {
+                let word = strings::field_choice_text(kind, path, tag);
+                let form_path = format!("{path}.{tag}");
+                match forms
+                    .iter()
+                    .find(|f| f.name == *tag)
+                    .and_then(|f| f.payload.as_ref())
+                {
+                    Some(FieldType::Group(nodes)) => match members(nodes, &form_path, payload).as_str() {
+                        "" => word,
+                        inner => format!("{word} ({inner})"),
+                    },
+                    Some(payload_ty) => {
+                        format!(
+                            "{word} {}",
+                            shape_words(kind, &form_path, payload_ty, payload, leaf)
+                        )
+                    }
+                    None => word,
+                }
+            }
+            None => ew_api::output::json_words(json),
+        },
+        (FieldType::Group(nodes), Value::Object(_)) => members(nodes, path, json),
+        // A range of two whole numbers (a section's folios) reads `100–199`, as its editor reads it back.
+        (FieldType::Tuple(items), Value::Array(values))
+            if matches!(items.as_slice(), [FieldType::Int { .. }, FieldType::Int { .. }])
+                && values.len() == 2 =>
+        {
+            ew_api::output::json_words(json)
+        }
+        (FieldType::Tuple(items), Value::Array(values)) if items.len() == values.len() => items
+            .iter()
+            .zip(values)
+            .map(|(t, v)| shape_words(kind, path, t, v, leaf))
+            .collect::<Vec<_>>()
+            .join(", "),
+        (FieldType::Map(_), Value::Object(m)) => count(m.len()),
+        (FieldType::List(_), Value::Array(items)) => count(items.len()),
+        // The type that the JSON type of the value tells.
+        (FieldType::Either(types), _) => types
+            .iter()
+            .find(|t| match t {
+                FieldType::Quantity | FieldType::Group(_) | FieldType::Map(_) => json.is_object(),
+                FieldType::Text | FieldType::Ident | FieldType::Enum { .. } => json.is_string(),
+                _ => true,
+            })
+            .map_or_else(
+                || ew_api::output::json_words(json),
+                |t| shape_words(kind, path, t, json, leaf),
+            ),
+        (FieldType::Endpoint, Value::Object(m)) if m.contains_key("junction") => {
+            crate::status::end_words(&ew_api::output::WireEnd::Junction)
+        }
+        (FieldType::Endpoint, _) => crate::status::end_words(&ew_api::output::WireEnd::Unknown),
+        _ => leaf(ty, json),
     }
 }
 

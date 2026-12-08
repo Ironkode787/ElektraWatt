@@ -37,7 +37,7 @@ pub use display::*;
 pub use input::*;
 
 /// The deepest `$ref` nesting the walker follows; below it a node is [`FieldType::Json`].
-const MAX_DEPTH: usize = 8;
+const MAX_DEPTH: usize = 12;
 
 /// A field's value type: what its editor parses and how it is displayed.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -91,8 +91,33 @@ pub enum FieldType {
     List(Box<FieldType>),
     /// An object with these members.
     Group(Vec<FieldNode>),
-    /// Anything else: strict JSON.
+    /// A fixed number of values of their own types (a pose's `[x, y, z]`).
+    Tuple(Vec<FieldType>),
+    /// One of several forms: a word (`"dot"`) or an object with one member that names the form and holds its
+    /// payload (`{"bevel": {"orient": "r90"}}`).
+    Variant(Vec<Form>),
+    /// Members under free keys, each of the inner type (a conflict's members, a page's digests).
+    Map(Box<FieldType>),
+    /// One of several types, told apart by the JSON type of the value (a technical value: a quantity or an
+    /// identifier).
+    Either(Vec<FieldType>),
+    /// One end of a connection, a definition or a bond: a connection point or a junction.
+    Endpoint,
+    /// Any JSON value, by design: the schema says nothing of its shape (an open setting, a command's parameters, the
+    /// members the schema does not list). Strict JSON in the editor.
+    Any,
+    /// A shape the walker does not know: strict JSON. The field catalogue test refuses it in a field the grid
+    /// shows, so a field is typed, or its shape is taught to the walker.
     Json,
+}
+
+/// One form of a [`FieldType::Variant`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Form {
+    /// The form's name: the word, or the member that names it.
+    pub name: String,
+    /// What the form holds; `None` for a bare word.
+    pub payload: Option<FieldType>,
 }
 
 /// A member of a [`FieldType::Group`].
@@ -144,8 +169,42 @@ impl FieldType {
             FieldType::Optional(t) => format!("{}?", t.word()),
             FieldType::List(t) => format!("list<{}>", t.word()),
             FieldType::Group(_) => "group".into(),
+            FieldType::Tuple(items) => format!(
+                "tuple({})",
+                items.iter().map(FieldType::word).collect::<Vec<_>>().join(",")
+            ),
+            FieldType::Variant(forms) => format!(
+                "variant({})",
+                forms
+                    .iter()
+                    .map(|f| f.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join("|")
+            ),
+            FieldType::Map(t) => format!("map<{}>", t.word()),
+            FieldType::Either(types) => format!(
+                "either({})",
+                types.iter().map(FieldType::word).collect::<Vec<_>>().join("|")
+            ),
+            FieldType::Endpoint => "endpoint".into(),
+            FieldType::Any => "any".into(),
             FieldType::Json => "json".into(),
         }
+    }
+
+    /// Whether the value is shown and edited as JSON in words (a tagged value's words, a range, a scale): the types
+    /// that hold a shape no other editor takes.
+    pub fn is_json_valued(&self) -> bool {
+        matches!(
+            self,
+            FieldType::Variant(_)
+                | FieldType::Tuple(_)
+                | FieldType::Map(_)
+                | FieldType::Either(_)
+                | FieldType::Endpoint
+                | FieldType::Any
+                | FieldType::Json
+        )
     }
 
     /// Whether this is a group or a list (the editor is its child rows).
@@ -473,6 +532,10 @@ pub(crate) trait DisplayCx {
     }
     /// A cable's length source as the project's lists print it; `None` without a project.
     fn cable_length(&self, _source: &ew_schema::LengthSource) -> Option<String> {
+        None
+    }
+    /// A connection point as pages print it (`-K1:13`); `None` for a junction, another value or without a project.
+    fn endpoint_text(&self, _endpoint: &Value) -> Option<String> {
         None
     }
     /// Whether the project writes a decimal comma (a length's `7,5 mm`); a point without a project.

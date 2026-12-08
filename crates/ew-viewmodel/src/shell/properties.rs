@@ -488,6 +488,7 @@ impl ShellModel {
         crate::properties::report_source_in_words(&mut sheet);
         self.wire_numbers_in_row(&mut sheet);
         crate::properties::values_in_words(&mut sheet);
+        crate::properties::shapes_in_words(&mut sheet, &|ty, value| p.session.field_value_words(ty, value));
         self.made_from_in_words(&mut sheet);
         Self::people_in_rows(&mut sheet);
         self.own_fields_in_rows(&mut sheet);

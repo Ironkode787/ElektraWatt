@@ -328,13 +328,13 @@ pub(crate) fn parse_input(
     text: &str,
 ) -> Result<ParsedInput, InputError> {
     // A scale is typed as it shows ("1:5").
-    if matches!(ty, FieldType::Json)
+    if ty.is_json_valued()
         && let Some(scale) = scale_input(text)
     {
         return scale.and_then(plain);
     }
     // A rectangle is typed as it shows ("20, 15 mm · 60 × 40 mm").
-    if matches!(ty, FieldType::Json)
+    if ty.is_json_valued()
         && let Some(rect) = rect_input(text)
     {
         return rect.and_then(plain);
@@ -406,10 +406,18 @@ pub(crate) fn parse_input(
         FieldType::List(_) if ty.is_part_uses() && !text.trim_start().starts_with('[') => {
             parse_part_uses(cx, text)
         }
-        FieldType::List(_) | FieldType::Group(_) | FieldType::Json => match ew_schema::parse_value(text) {
+        FieldType::List(_)
+        | FieldType::Group(_)
+        | FieldType::Tuple(_)
+        | FieldType::Variant(_)
+        | FieldType::Map(_)
+        | FieldType::Either(_)
+        | FieldType::Endpoint
+        | FieldType::Any
+        | FieldType::Json => match ew_schema::parse_value(text) {
             Ok(value) => plain(value),
             // A value shown in words is typed in them.
-            Err(e) => match json_words_input(text).filter(|_| matches!(ty, FieldType::Json)) {
+            Err(e) => match json_words_input(text).filter(|_| ty.is_json_valued()) {
                 Some(value) => plain(value),
                 None => Err(invalid(text!("refusal-input-json", crate::schema_error_text(&e)))),
             },

@@ -19,22 +19,6 @@ use super::{Provenance, RowAction, RowValue, device_tag_text};
 use crate::Session;
 use crate::output::fields::{Category, EditRoute, FieldType, InputError, ParsedInput};
 
-/// A channel's binding row and a logical net's master row in words: the pin as the canvas names it (`-1A2:1`), never
-/// the endpoint's JSON; a value that names no CP keeps its text.
-pub(super) fn binding_in_words(q: &Q, built: &mut [Built]) {
-    for b in built
-        .iter_mut()
-        .filter(|b| b.row.path == "binding" || b.row.path == "master")
-    {
-        if let RowValue::One { json, text } = &mut b.row.value
-            && let Ok(ew_schema::Endpoint::Cp(f, idx)) =
-                serde_json::from_value::<ew_schema::Endpoint>(json.clone())
-        {
-            *text = ew_derive::cp_label(q, ew_derive::CpRef::new(f, idx));
-        }
-    }
-}
-
 /// The PLC address rows in words: a module's Start address rows (input and output) and a channel's Address row print
 /// the address the profile renders ("I10.0"), never the stored value's JSON; an automatic one prints the address the
 /// module or the channel has, derived ("automatic"), as the sheet marks a proposed value; `excluded` and `TBD` as they

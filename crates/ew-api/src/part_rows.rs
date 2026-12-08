@@ -709,7 +709,7 @@ impl Session {
     /// size, a text of several languages in the project's language (doc 09 §4.7); a member the schema does not type as
     /// compact JSON; empty for none.
     pub(crate) fn member_text(&self, q: &Q, path: &str, v: &Value) -> String {
-        let ty = field_type(path).unwrap_or(FieldType::Json);
+        let ty = field_type(path).unwrap_or(FieldType::Any);
         if v.is_null() {
             String::new()
         } else if path.ends_with(&format!("[].{HOLE}")) {
@@ -1214,9 +1214,15 @@ mod tests {
         let own = schema["properties"].as_object().expect("the part's members");
         let member = |path: &str| own.contains_key(path.split(['.', '[']).next().unwrap_or(path));
         let part_ref = |path: &str| catalogue.iter().any(|f| f.path == path && is_part_ref(&f.ty));
+        // The payload of a tagged value is read and entered with its value, not as a member of its own.
+        let tagged = |path: &str| {
+            catalogue.iter().any(|f| {
+                matches!(f.ty.inner(), FieldType::Variant(_)) && path.starts_with(&format!("{}.", f.path))
+            })
+        };
         for f in catalogue
             .iter()
-            .filter(|f| member(&f.path) && !f.ty.is_container())
+            .filter(|f| member(&f.path) && !f.ty.is_container() && !tagged(&f.path))
         {
             let parent = f.path.rsplit_once('.').map(|(p, _)| p).filter(|p| part_ref(p));
             let rows = PART_FIELDS
