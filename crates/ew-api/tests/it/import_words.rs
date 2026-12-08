@@ -277,7 +277,9 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
 #[test]
 fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
     use ew_api::import::{ContractBreach, Refusal};
-    let stopped = Refusal::Panicked { file: "plan.qet".to_owned() };
+    let stopped = Refusal::Panicked {
+        file: "plan.qet".to_owned(),
+    };
     assert_eq!(
         stopped.said("en-GB"),
         "The importer stopped on an internal error while reading plan.qet; nothing was imported."
@@ -286,7 +288,10 @@ fn a_stopped_importer_and_a_broken_contract_are_worded_in_both_languages() {
         stopped.said("nl-NL"),
         "De importfunctie is gestopt door een interne fout bij het lezen van plan.qet; er is niets geïmporteerd."
     );
-    let broken = Refusal::Contract { file: "plan.qet".to_owned(), breach: ContractBreach::OutOfOrder };
+    let broken = Refusal::Contract {
+        file: "plan.qet".to_owned(),
+        breach: ContractBreach::OutOfOrder,
+    };
     assert_eq!(
         broken.said("en-GB"),
         "The import of plan.qet was refused because the records are out of order; nothing was imported."

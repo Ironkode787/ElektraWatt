@@ -108,9 +108,19 @@ impl Refusal {
     pub fn said(&self, lang: &str) -> String {
         match self {
             Refusal::Import(e) => refusal_said(e, lang),
-            Refusal::Panicked { file } => said(&ew_interop_api::RefuseSay::ImporterPanicked { file: file.as_str().into() }.into(), lang),
+            Refusal::Panicked { file } => said(
+                &ew_interop_api::RefuseSay::ImporterPanicked {
+                    file: file.as_str().into(),
+                }
+                .into(),
+                lang,
+            ),
             Refusal::Contract { file, breach } => said(
-                &ew_interop_api::RefuseSay::ImportContract { file: file.as_str().into(), breach: breach.word() }.into(),
+                &ew_interop_api::RefuseSay::ImportContract {
+                    file: file.as_str().into(),
+                    breach: breach.word(),
+                }
+                .into(),
                 lang,
             ),
         }
