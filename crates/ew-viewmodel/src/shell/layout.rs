@@ -1335,7 +1335,7 @@ impl ShellModel {
             "form": form,
             "layout_page": page.to_string(),
             "columns": columns,
-            "title": { "en-GB": LEGEND_TITLE.0, "nl-NL": LEGEND_TITLE.1 },
+            "title": strings::shipped_render_map(&strings::keyed(key!("layout-legend-title"), Vec::new())),
         });
         if let Some(copies) = copies {
             params["form_copies"] = copies;
@@ -1556,10 +1556,6 @@ impl ShellModel {
         }
     }
 }
-
-/// The title of a legend page, in the languages the program ships (doc 12 §5.4): `{layout}` prints the layout page's
-/// folio, so a renumbered layout renames its legend.
-const LEGEND_TITLE: (&str, &str) = ("Legend of layout {layout}", "Legenda bij layout {layout}");
 
 /// The printed columns of a legend a person makes ([`ew_api::output::LEGEND_COLUMNS`]) as `report_block.create`
 /// takes them.

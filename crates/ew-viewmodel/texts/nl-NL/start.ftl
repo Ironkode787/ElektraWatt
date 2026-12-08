@@ -341,3 +341,15 @@ wizard-xref-cards-hint = Klik op een kaart om te kiezen hoe contacten naar hun s
 wizard-xref-coil = -102K1
 wizard-xref-qet-note = Pagina, rij en kolom gescheiden door een streepje
 wizard-xref-eplan-note = Voorloop-slash, pagina, rij en kolom met een punt
+
+# De paginatitels van de standaard rapportblokken, die een blok in elke geleverde taal bewaart (doc 09 §3.8); `{n}`
+# telt de pagina's van een blok, wat het afdrukken invult.
+wizard-title-toc = Inhoudsopgave { "{" }n{ "}" }
+wizard-title-parts-summary = Stuklijst { "{" }n{ "}" }
+wizard-title-terminal-diagram = Klemmenschema { "{" }n{ "}" }
+wizard-title-cable-overview-diagrams = Kabeloverzicht en kabelschema's
+wizard-title-wire-list = Draadlijst { "{" }n{ "}" }
+wizard-title-plc-overview = PLC-overzicht { "{" }n{ "}" }
+wizard-title-potential-overview = Potentiaaloverzicht
+wizard-title-structure-overview = Kenmerkenoverzicht { "{" }n{ "}" }
+wizard-title-revision-overview = Revisieoverzicht

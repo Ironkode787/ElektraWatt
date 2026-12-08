@@ -875,8 +875,6 @@ impl Draft {
                 .unwrap_or_else(|| fallback.to_owned())
         };
         let fallback = codes.join(" / ");
-        let en_name = lang_name("en-GB", &fallback);
-        let nl_name = lang_name("nl-NL", &fallback);
         let Some(row) = profile
             .get_mut("rows")
             .and_then(Value::as_array_mut)
@@ -885,10 +883,16 @@ impl Draft {
             return Err(key!("wizard-error-colour-row").into());
         };
         row["colour"] = json!(codes);
-        row["colour_name"] = json!({
-            "en": en_name,
-            "nl": nl_name,
-        });
+        // The name in each shipped language, under the language's short tag (`en`, `nl`).
+        row["colour_name"] = Value::Object(
+            strings::shipped_tags()
+                .into_iter()
+                .map(|tag| {
+                    let short = tag.split('-').next().unwrap_or(tag).to_owned();
+                    (short, Value::from(lang_name(tag, &fallback)))
+                })
+                .collect(),
+        );
         Ok(())
     }
 
@@ -1031,7 +1035,7 @@ impl Draft {
                 "child_separator": "-",
                 "format": self.get("device_format"),
                 "key": "page-based",
-                "name": { "en-GB": "Page-based", "nl-NL": "Per pagina" },
+                "name": strings::shipped_render_map(&strings::keyed(key!("choice-page-based"), Vec::new())),
                 "rules": [{ "format": self.get("strip_format"), "select": { "aspect": "strip" } }],
             }],
         })
@@ -1127,13 +1131,13 @@ impl Draft {
         };
         STANDARD_REPORT_LAYOUT
             .iter()
-            .map(|(kind, folio, english, dutch)| {
+            .map(|(kind, folio, title)| {
                 let mut params = json!({
                     "source": { "kind": kind },
                     "form": form,
                     "form_copies": copies,
                     "first_folio": folio,
-                    "title": { "en-GB": english, "nl-NL": dutch },
+                    "title": strings::shipped_render_map(&strings::keyed(*title, Vec::new())),
                 });
                 if let Some(s) = sections.iter().find(|s| s.first <= *folio && *folio <= s.last) {
                     params["section"] = json!({ "ref": format!("section:{}", s.number) });
@@ -1505,7 +1509,7 @@ impl Draft {
                 return out;
             }
         };
-        let reports: &[(ReportKind, u32, &str, &str)] = if self.get("report_blocks") == "standard" {
+        let reports: &[(ReportKind, u32, Key<'static>)] = if self.get("report_blocks") == "standard" {
             &STANDARD_REPORT_LAYOUT
         } else {
             &[]
@@ -1513,8 +1517,8 @@ impl Draft {
         let page = |folio: &u32, title: &str| format!("    {folio} {}", title.replace(" {n}", ""));
         let outside: Vec<String> = reports
             .iter()
-            .filter(|(_, folio, _, _)| !sections.iter().any(|s| s.first <= *folio && *folio <= s.last))
-            .map(|(_, folio, title, _)| page(folio, title))
+            .filter(|(_, folio, _)| !sections.iter().any(|s| s.first <= *folio && *folio <= s.last))
+            .map(|(_, folio, title)| page(folio, strings::text(*title)))
             .collect();
         if !outside.is_empty() {
             out.push(strings::text(key!("wizard-example-outside")).to_owned());
@@ -1537,8 +1541,8 @@ impl Draft {
             out.extend(
                 reports
                     .iter()
-                    .filter(|(_, folio, _, _)| s.first <= *folio && *folio <= s.last)
-                    .map(|(_, folio, title, _)| page(folio, title)),
+                    .filter(|(_, folio, _)| s.first <= *folio && *folio <= s.last)
+                    .map(|(_, folio, title)| page(folio, strings::text(*title))),
             );
         }
         out
@@ -1550,7 +1554,7 @@ impl Draft {
         let mut out: Vec<String> = if self.get("report_blocks") == "standard" {
             STANDARD_REPORT_LAYOUT
                 .iter()
-                .map(|(kind, folio, _, _)| {
+                .map(|(kind, folio, _)| {
                     strings::format(
                         key!("wizard-example-report"),
                         &[
@@ -1999,7 +2003,7 @@ mod tests {
             assert!(strings::lookup(s.hint_key().as_str()).is_some());
             assert!(strings::lookup(s.later_key().as_str()).is_some());
         }
-        for (kind, _, _, _) in STANDARD_REPORT_LAYOUT {
+        for (kind, _, _) in STANDARD_REPORT_LAYOUT {
             let kind = kind.name().unwrap_or_default();
             assert!(
                 strings::lookup(&format!("wizard-report-{kind}")).is_some(),

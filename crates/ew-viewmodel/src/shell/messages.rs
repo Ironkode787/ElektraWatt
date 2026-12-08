@@ -107,7 +107,7 @@ impl ShellModel {
         // online report with this fingerprint.
         let lang = strings::rule_language();
         d.hint = ew_api::checks::messages::hint(&d.rule, lang);
-        if lang != "en-GB"
+        if lang != ew_l10n::render::DEFAULT_LANGUAGE
             && let Some(project) = &self.project
         {
             let report = project

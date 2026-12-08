@@ -455,10 +455,20 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         .copied()
 }
 
+/// The languages the program ships, by their tags (`en-GB` first), each loaded: the one place that says which they are.
+fn shipped() -> [(&'static str, &'static Locale); 2] {
+    [("en-GB", en_gb()), ("nl-NL", nl_nl())]
+}
+
+/// The tags of the languages the program ships, `en-GB` first.
+pub fn shipped_tags() -> [&'static str; 2] {
+    shipped().map(|(tag, _)| tag)
+}
+
 /// The text of `key` in each shipped language that has it, by its tag (`en-GB` first): a text the program writes into
 /// the project for its pages to print in the project's language (a list's title, doc 09 §3.8).
 pub fn shipped_texts(key: &str) -> Vec<(&'static str, &'static str)> {
-    [("en-GB", en_gb()), ("nl-NL", nl_nl())]
+    shipped()
         .into_iter()
         .filter_map(|(tag, l)| Some((tag, *l.texts.get(key)?)))
         .collect()
@@ -473,11 +483,12 @@ pub fn shipped_renders(text: &ew_api::Text) -> Vec<String> {
         .collect()
 }
 
-/// Renders `text` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object for default titles stored
-/// in the project (a panel layout page's title, a cabinet surface page's title).
+/// Renders `text` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object: the one way a text the program
+/// stores in the project in several languages is made (a panel layout page's title, a legend's, a scheme's name);
+/// `cargo xtask rules` refuses a language tag written out in the shell's source.
 pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
     let mut map = serde_json::Map::new();
-    for (tag, locale) in [("en-GB", en_gb()), ("nl-NL", nl_nl())] {
+    for (tag, locale) in shipped() {
         if let Some(rendered) = locale
             .language
             .as_ref()
@@ -1655,6 +1666,15 @@ mod tests {
         let title = shipped_render_map(&keyed(key!("enclosure-layout-title"), vec!["CAB".into()]));
         assert_eq!(title["en-GB"], "Cabinet layout CAB");
         assert_eq!(title["nl-NL"], "Paneellayout CAB");
+    }
+
+    /// A title the program stores for its pages to print keeps the placeholder the printing fills in, in each language:
+    /// a legend's `{layout}` is the folio of its layout page.
+    #[test]
+    fn a_stored_title_keeps_its_printing_placeholder() {
+        let title = shipped_render_map(&keyed(key!("layout-legend-title"), Vec::new()));
+        assert_eq!(title["en-GB"], "Legend of layout {layout}");
+        assert_eq!(title["nl-NL"], "Legenda bij layout {layout}");
     }
 
     #[test]

@@ -23,6 +23,8 @@ pub const SIZE_PROFILE_SAMPLE: &str = include_str!("../../../content/profiles/si
 /// same copies.
 pub use ew_api::output::{A3_GRID_FRAME, GRID_FRAME, NOGRID_FRAME, SHIPPED_FORMS, TITLE_BLOCK};
 
+use crate::key;
+use crate::strings::Key;
 use ew_api::ReportKind;
 
 /// The shipped colour profiles of `content/profiles/colour` (doc 16 section 9.2, step 3), by the choice of
@@ -40,50 +42,40 @@ pub const SHIPPED_COLOUR_PROFILES: [(&str, &str); 2] = [
     ),
 ];
 
-/// The standard layout of the report blocks (doc 16 section 9.2, step 9): report kind, first folio and page
-/// title in English and in Dutch, which the block holds as one multi-language title so that its pages print it in the
+/// The standard layout of the report blocks (doc 16 section 9.2, step 9): report kind, first folio and the key of the page
+/// title, which the block holds in every shipped language as one multi-language title so that its pages print it in the
 /// project's language (doc 09 §3.8). The sample project's blocks are these, on the shipped frame without the grid; its
 /// three terminal-diagram blocks 903 to 905 select one strip each, which a basic project has none of, so the basic
 /// project holds one terminal-diagram block at 903 over every strip (its pages continue as 903.1, 903.2), and the
 /// titles that name the strip or the device of a selection (`{strip}`, `{device}`) count pages instead (`{n}`).
-pub const STANDARD_REPORT_LAYOUT: [(ReportKind, u32, &str, &str); 9] = [
-    (ReportKind::Toc, 2, "Table of Contents {n}", "Inhoudsopgave {n}"),
-    (ReportKind::PartsSummary, 901, "Partlist {n}", "Stuklijst {n}"),
+pub const STANDARD_REPORT_LAYOUT: [(ReportKind, u32, Key<'static>); 9] = [
+    (ReportKind::Toc, 2, key!("wizard-title-toc")),
+    (ReportKind::PartsSummary, 901, key!("wizard-title-parts-summary")),
     (
         ReportKind::TerminalDiagram,
         903,
-        "Terminal Diagram {n}",
-        "Klemmenschema {n}",
+        key!("wizard-title-terminal-diagram"),
     ),
     (
         ReportKind::CableOverviewDiagrams,
         906,
-        "Cable Overview and Diagrams",
-        "Kabeloverzicht en kabelschema's",
+        key!("wizard-title-cable-overview-diagrams"),
     ),
-    (ReportKind::WireList, 907, "Wire List {n}", "Draadlijst {n}"),
-    (
-        ReportKind::PlcOverview,
-        908,
-        "PLC Overview {n}",
-        "PLC-overzicht {n}",
-    ),
+    (ReportKind::WireList, 907, key!("wizard-title-wire-list")),
+    (ReportKind::PlcOverview, 908, key!("wizard-title-plc-overview")),
     (
         ReportKind::PotentialOverview,
         909,
-        "Potential Overview",
-        "Potentiaaloverzicht",
+        key!("wizard-title-potential-overview"),
     ),
     (
         ReportKind::StructureOverview,
         910,
-        "Device Tag Overview {n}",
-        "Kenmerkenoverzicht {n}",
+        key!("wizard-title-structure-overview"),
     ),
     (
         ReportKind::RevisionOverview,
         911,
-        "Revision Overview",
-        "Revisieoverzicht",
+        key!("wizard-title-revision-overview"),
     ),
 ];

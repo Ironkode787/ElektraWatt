@@ -497,3 +497,7 @@ choice-a4 = A4
 choice-a3 = A3
 canvas-keep-as-hole = Keep it as a hole
 reason-unknown-surface = No surface with that name exists in this project.
+
+# The title of a legend page, which the block stores in every shipped language (doc 12 §5.4): `{layout}` prints the
+# layout page's folio, so a renumbered layout renames its legend.
+layout-legend-title = Legend of layout { "{" }layout{ "}" }

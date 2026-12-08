@@ -58,7 +58,7 @@ fn pick<'a>(pairs: &'a [(String, String)], locale: &str) -> Option<&'a str> {
     pairs
         .iter()
         .find(|(l, _)| l == locale)
-        .or_else(|| pairs.iter().find(|(l, _)| l == "en-GB"))
+        .or_else(|| pairs.iter().find(|(l, _)| l == ew_l10n::render::DEFAULT_LANGUAGE))
         .map(|(_, t)| t.as_str())
 }
 
@@ -108,7 +108,7 @@ pub fn parse(text: &str) -> Result<Vec<Term>, String> {
                         .ok_or_else(|| format!("glossary: `{ew}`.{key}.{l} is not a string"))
                 })
                 .collect::<Result<_, _>>()?;
-            if !pairs.iter().any(|(l, _)| l == "en-GB") {
+            if !pairs.iter().any(|(l, _)| l == ew_l10n::render::DEFAULT_LANGUAGE) {
                 return Err(format!("glossary: `{ew}`.{key} has no en-GB"));
             }
             Ok(pairs)

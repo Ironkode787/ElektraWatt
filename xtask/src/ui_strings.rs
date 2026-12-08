@@ -13,6 +13,11 @@
 //! passed by name is out of its reach. A literal without a letter outside its `format!` placeholders and its escapes
 //! passes (`"{}"`, `"{} / {}: {}"`, `"\u{2605}"`, `", "`): symbols, separators and digits are no words. A
 //! `#[cfg(test)]` module, comments and the test tool's own files are not scanned.
+//!
+//! A second check keeps a text the program stores in several languages made from a text key: no string literal in
+//! `crates/ew-ui/src` or `crates/ew-viewmodel/src` is the tag of a shipped language (a folder of
+//! `crates/ew-viewmodel/texts`: `en-GB`, `nl-NL`), outside `strings.rs`, which loads the languages. Such a text is
+//! `strings::shipped_render_map` of a key, and a loop over the languages is `strings::shipped_tags`.
 
 use std::path::Path;
 
@@ -20,6 +25,15 @@ use anyhow::{Context, Result};
 
 /// The scanned directory.
 const SCANNED: &str = "crates/ew-ui/src";
+
+/// The directories whose source names no language tag.
+const TAGLESS: [&str; 2] = ["crates/ew-ui/src", "crates/ew-viewmodel/src"];
+
+/// The file that loads the shipped languages and so names them.
+const TAGS_HOME: &str = "crates/ew-viewmodel/src/strings.rs";
+
+/// The folder of the shell's texts, one folder per shipped language.
+const TEXTS: &str = "crates/ew-viewmodel/texts";
 
 /// The calls whose arguments reach a text of the window.
 const TEXT_CALLS: &[&str] = &[
@@ -251,17 +265,43 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) -> Result<()> {
     Ok(())
 }
 
+/// The string literals of `src` that are one of the language `tags`: (line, literal).
+fn tag_findings<'s>(src: &'s str, tags: &[String]) -> Vec<(usize, &'s str)> {
+    tokens(src)
+        .into_iter()
+        .filter_map(|t| match t {
+            Tok::Str(lit, line) if tags.iter().any(|tag| tag == lit) => Some((line, lit)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The tags of the shipped languages: the folders of the shell's texts.
+fn shipped_tags(root: &Path) -> Result<Vec<String>> {
+    let dir = root.join(TEXTS);
+    let mut tags = Vec::new();
+    for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+        let entry = entry?;
+        if entry.path().is_dir() {
+            tags.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    Ok(tags)
+}
+
 /// The violations of the UI-text rule in the repository at `root`: each literal with its file and line.
 pub(crate) fn check(root: &Path) -> Result<Vec<String>> {
+    let relative = |path: &Path| {
+        path.strip_prefix(root)
+            .unwrap_or(path)
+            .to_string_lossy()
+            .replace('\\', "/")
+    };
     let mut files = Vec::new();
     rust_files(&root.join(SCANNED), &mut files)?;
     let mut out = Vec::new();
     for path in files {
-        let rel = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
+        let rel = relative(&path);
         // The test tool's frames and messages (`--visual`) reach no egui text call.
         if rel.ends_with("/visual.rs") {
             continue;
@@ -272,6 +312,25 @@ pub(crate) fn check(root: &Path) -> Result<Vec<String>> {
                 "{rel}:{line}: the literal \"{lit}\" reaches an egui text call; give it a key in \
                  a file of crates/ew-viewmodel/texts/en-GB/"
             ));
+        }
+    }
+    let tags = shipped_tags(root)?;
+    for dir in TAGLESS {
+        let mut files = Vec::new();
+        rust_files(&root.join(dir), &mut files)?;
+        for path in files {
+            let rel = relative(&path);
+            if rel == TAGS_HOME {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).with_context(|| format!("reading {rel}"))?;
+            for (line, lit) in tag_findings(&src, &tags) {
+                out.push(format!(
+                    "{rel}:{line}: the language tag \"{lit}\" is written out; make a text stored in several \
+                     languages with strings::shipped_render_map of a key in crates/ew-viewmodel/texts, and loop \
+                     over the languages with strings::shipped_tags"
+                ));
+            }
         }
     }
     Ok(out)
@@ -391,6 +450,27 @@ fn f(ui: &mut Ui) {
         assert_eq!(
             found(src),
             [(4, "In the menu"), (6, "Section"), (7, "In the section")]
+        );
+    }
+
+    /// A literal that is a shipped tag is found, whether it is a map key or a pair's first part; a longer text that holds
+    /// one, a comment and the test module are not.
+    #[test]
+    fn a_language_tag_literal_is_found() {
+        let tags = ["en-GB".to_owned(), "nl-NL".to_owned()];
+        let src = r##"
+fn f() {
+    let a = json!({ "en-GB": english, "nl-NL": dutch });
+    let b = [("en-GB", x)];
+    let c = "has no en-GB";
+    // "en-GB"
+}
+#[cfg(test)]
+mod tests { fn t() { let _ = "nl-NL"; } }
+"##;
+        assert_eq!(
+            tag_findings(src, &tags),
+            [(3, "en-GB"), (3, "nl-NL"), (4, "en-GB")]
         );
     }
 

@@ -12,6 +12,7 @@
 //! the typed text, case-folded, lies in one of its texts. An EPLAN or QET cell the file leaves empty stays empty.
 
 use ew_api::output::nav_tokens;
+use ew_l10n::render::DEFAULT_LANGUAGE;
 use serde_json::{Map, Value};
 
 use super::{Outcome, ShellModel, string_param};
@@ -42,23 +43,14 @@ pub struct GlossaryRow {
     pub actions: Vec<String>,
 }
 
-/// The glossary's locale of the UI language (`nl` reads `nl-NL`; every other language `en-GB`).
-fn glossary_locale() -> &'static str {
-    if crate::strings::locale() == "nl" {
-        "nl-NL"
-    } else {
-        "en-GB"
-    }
-}
-
 /// Whether `term` matches the typed `filter` in the UI language `locale` or in English.
 fn matches(term: &Term, locale: &str, filter: &str) -> bool {
     let texts: Vec<&str> = [
         term.label(locale),
-        term.label("en-GB"),
+        term.label(DEFAULT_LANGUAGE),
         term.ew.as_str(),
         term.definition(locale),
-        term.definition("en-GB"),
+        term.definition(DEFAULT_LANGUAGE),
     ]
     .into_iter()
     .chain(term.eplan.iter().map(String::as_str))
@@ -87,7 +79,7 @@ impl ShellModel {
 
     /// The glossary rows the search text matches, in file order.
     pub fn glossary_rows(&self) -> Vec<GlossaryRow> {
-        let locale = glossary_locale();
+        let locale = crate::strings::rule_language();
         terms()
             .iter()
             .filter(|t| matches(t, locale, &self.glossary.filter))

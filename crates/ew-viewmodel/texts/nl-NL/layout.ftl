@@ -496,3 +496,7 @@ choice-a4 = A4
 choice-a3 = A3
 canvas-keep-as-hole = Als gat houden
 reason-unknown-surface = Er bestaat geen vlak met die naam in dit project.
+
+# De titel van een legendapagina, die het blok in elke geleverde taal bewaart (doc 12 §5.4): `{layout}` drukt het
+# folio van de layoutpagina af, zodat een hernummerde layout zijn legenda hernoemt.
+layout-legend-title = Legenda bij layout { "{" }layout{ "}" }

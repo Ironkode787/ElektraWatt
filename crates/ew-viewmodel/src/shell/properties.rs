@@ -524,7 +524,7 @@ impl ShellModel {
         // The header's finding chips in the UI language, as the Messages detail renders
         // them, for the online report's finding of the chip's rule and message.
         let lang = strings::rule_language();
-        if lang != "en-GB" && !sheet.header.findings.is_empty() {
+        if lang != ew_l10n::render::DEFAULT_LANGUAGE && !sheet.header.findings.is_empty() {
             let report = p
                 .session
                 .check(p.session.online_scheme(), ew_api::checks::CheckMode::Online);
