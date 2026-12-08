@@ -1453,7 +1453,11 @@ fn a_find_replace_says_the_records_it_changes() {
     let did = ew_commands::diff_model(&before, &s.world().model).expect("the two models compare");
     a.says(format!("{said} records change"), said == did.len(), did.len());
     verdict(vec![a]);
-    assert_eq!((hits, targets), (2, 2), "two fields, two entries: the sum the card once showed");
+    assert_eq!(
+        (hits, targets),
+        (2, 2),
+        "two fields, two entries: the sum the card once showed"
+    );
     assert_eq!(said, 1, "one record");
 }
 

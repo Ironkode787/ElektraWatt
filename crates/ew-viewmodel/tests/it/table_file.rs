@@ -701,7 +701,11 @@ fn apply_commits_the_preview_the_card_showed() {
     let tmp = Tmp::new("tfk");
     let mut headless = strips(&tmp);
     let out = tmp.0.join("x.xlsx");
-    done(&mut headless, "navigator.export_table", json!({"path": text(&out)}));
+    done(
+        &mut headless,
+        "navigator.export_table",
+        json!({"path": text(&out)}),
+    );
     let file = tmp.0.join("y.xlsx");
     let bytes = std::fs::read(&out).unwrap();
     std::fs::write(&file, edited(&bytes, "Function text", &[(3, "Valve")])).unwrap();
@@ -719,7 +723,10 @@ fn apply_commits_the_preview_the_card_showed() {
         "the command is not previewed again"
     );
     assert_eq!(steps(&shell), before.1 + 1, "one step");
-    assert_eq!(shell.toast().unwrap().text, "Imported 1 changed cell from y.xlsx.");
+    assert_eq!(
+        shell.toast().unwrap().text,
+        "Imported 1 changed cell from y.xlsx."
+    );
     shell.shutdown();
 }
 
