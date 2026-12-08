@@ -102,8 +102,7 @@ impl ShellModel {
         };
         let card = arrange_card(session, &folio, scope, &plan, &unticked, &listed);
         let out = self.preview_host_card_as(
-            "layout.apply",
-            params,
+            &params,
             key!("reason-arrange"),
             CardOrigin::Arrange(Box::new(card)),
         );

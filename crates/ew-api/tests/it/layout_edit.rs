@@ -96,7 +96,7 @@ fn run(s: &mut Session, cmd: &AnyCommand) {
 
 fn refusal(r: Result<AnyCommand, LayoutEditError>) -> String {
     match r {
-        Err(e @ LayoutEditError::Refused(_)) => e.to_string(),
+        Err(e @ (LayoutEditError::Refused(_) | LayoutEditError::Command(_))) => e.to_string(),
         Ok(c) => panic!("compiled {} {}", c.name, c.params),
     }
 }

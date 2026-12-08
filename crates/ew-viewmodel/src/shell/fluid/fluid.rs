@@ -8,7 +8,12 @@
 //! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
-use ew_api::output::Uuid;
+use ew_api::commands::{
+    DrawSlots, DrawValves, OccupancyParam, PlaceSymbol, PlaceTarget, SetValveOccupancy, ValveStateParam,
+};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::{Ident, MlText};
+use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -31,14 +36,14 @@ impl ShellModel {
                 Err(reason) => return Outcome::refused(reason),
             }
         };
-        let Some(mut params) = self.project_session().and_then(|s| s.overview_params(station)) else {
+        let Some(mut command) = self.project_session().and_then(|s| s.overview_params(station)) else {
             return Outcome::refused(key!("reason-overview-no-page"));
         };
         // A new overview page names the terminal it shows.
         if let Some(tag) = self.project_session().and_then(|s| s.device_tag(station)) {
-            params["title"] = Value::String(strings::format(key!("overview-page-title"), &[&tag]));
+            command.title = MlText::neutral(&strings::format(key!("overview-page-title"), &[&tag]));
         }
-        self.preview_bulk("valve_terminal.generate_overview", params)
+        self.preview_bulk(&command)
     }
 
     /// The valve terminal the selection is (one device whose `fluid_menu` says so); else the reason in words: select
@@ -70,15 +75,18 @@ impl ShellModel {
         let Some(part) = session.fluid_menu(module).valve_part else {
             return Outcome::refused(key!("reason-valve-no-part"));
         };
-        let mut params = json!({
-            "module": module.to_string(), "position": position,
-            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
+        let Ok(slot) = u32::try_from(position) else {
+            return failed(key!("error-bad-param"), &["position"]);
+        };
+        let out = self.run_logged(&SetValveOccupancy {
+            module: Id::from_uuid(module),
+            position: slot,
+            occupancy: OccupancyParam::Valve {
+                state: ValveStateParam::Used,
+                part: Some(Id::from_uuid(part)),
+            },
+            copies: valve_copies(session, module, part),
         });
-        let copies = valve_copies(session, module, part);
-        if !copies.is_empty() {
-            params["copies"] = Value::Array(copies);
-        }
-        let out = self.run_logged("valve.set_occupancy".to_owned(), params);
         if out != Outcome::Done {
             return out;
         }
@@ -126,17 +134,17 @@ impl ShellModel {
     /// of `valve_terminal.draw_slots`, committed from it as one undo step.
     pub(crate) fn act_fluid_draw_slots(&mut self, p: &Map<String, Value>) -> Outcome {
         let rep = or_return!(self.record_param(p, "rep"));
-        let mut params = json!({ "rep": rep.to_string() });
+        let mut command = DrawSlots {
+            rep: Id::from_uuid(rep),
+            copies: Vec::new(),
+        };
         // Its valves and its supply drawn on no page are drawn in it, with their symbols.
         if let (Some(session), Some(c)) = (self.project_session(), self.canvas()) {
             let tables = &c.page().tables;
             let terminal = tables.reps.iter().find(|r| r.id == rep).and_then(|r| r.device);
-            let copies = session.cell_copies(terminal, &[], Some(tables.page));
-            if !copies.is_empty() {
-                params["copies"] = Value::Array(copies);
-            }
+            command.copies = session.cell_copies(terminal, &[], Some(tables.page));
         }
-        self.preview_bulk("valve_terminal.draw_slots", params)
+        self.preview_bulk(&command)
     }
 
     /// `fluid.draw_valves {terminal}`: Draw its valves in the terminal: `valve_terminal.draw_valves` with the
@@ -146,8 +154,7 @@ impl ShellModel {
         let terminal = or_return!(self.record_param(p, "terminal"));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let tag = session.device_tag(terminal).unwrap_or_default();
-        let params = draw_valves_params(session, terminal);
-        let out = self.run_logged("valve_terminal.draw_valves".to_owned(), params);
+        let out = self.run_logged(&draw_valves_params(session, terminal));
         if out == Outcome::Done {
             self.notify(
                 strings::format(key!("toast-terminal-valves-drawn"), &[&tag]),
@@ -239,23 +246,34 @@ impl ShellModel {
         let Some(symbol) = symbol else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
-        let mut params = json!({
-            "page": c.page().tables.page.to_string(),
-            "symbol": symbol.to_string(),
-            "pos": [fill.at.0, fill.at.1],
-            "target": {"from_part": {"part": part.to_string(), "template": f.index,
-                "letter": row.letter.clone().unwrap_or_else(|| "Q".to_owned())}},
-            "into": fill.terminal.to_string(),
-        });
-        if fill.replace {
-            params["replace"] = Value::Bool(true);
-        }
-        match project.session.starter_embed_part(part, &key) {
-            Ok(Some(embed)) => params["copies"] = embed["copies"].clone(),
-            Ok(None) => {}
+        let Ok(letter) = Ident::from_input(row.letter.as_deref().unwrap_or("Q")) else {
+            return failed(key!("error-bad-param"), &["letter"]);
+        };
+        let copies = match project.session.starter_embed_part(part, &key) {
+            Ok(embed) => embed.map(|e| e.copies).unwrap_or_default(),
             Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
-        }
-        self.run_logged("device.place".to_owned(), params)
+        };
+        let page = c.page().tables.page;
+        let command = PlaceSymbol {
+            page: Id::from_uuid(page),
+            symbol: Id::from_uuid(symbol),
+            pos: Pt2::new(Nm(fill.at.0), Nm(fill.at.1)),
+            orient: Default::default(),
+            rep_type: None,
+            variant: 0,
+            target: PlaceTarget::FromPart {
+                part: Id::from_uuid(part),
+                template: f.index,
+                letter,
+                part_variant: None,
+                device: None,
+            },
+            connect: Vec::new(),
+            copies,
+            into: Some(Id::from_uuid(fill.terminal)),
+            replace: fill.replace,
+        };
+        self.run_logged(&command)
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
@@ -554,13 +572,11 @@ pub(crate) fn extend_copies(copies: &mut Vec<Value>, more: Vec<Value>) {
     }
 }
 
-/// The parameters of `valve_terminal.draw_valves` for `terminal`, with the symbols it draws with: its menu's
+/// The `valve_terminal.draw_valves` for `terminal`, with the symbols it draws with: its menu's
 /// Draw its valves in the terminal and EW-CORE-047's fix run it.
-pub(crate) fn draw_valves_params(session: &ew_api::Session, terminal: Uuid) -> Value {
-    let mut params = json!({ "terminal": terminal.to_string() });
-    let copies = session.cell_copies(Some(terminal), &[], None);
-    if !copies.is_empty() {
-        params["copies"] = Value::Array(copies);
+pub(crate) fn draw_valves_params(session: &ew_api::Session, terminal: Uuid) -> DrawValves {
+    DrawValves {
+        terminal: Id::from_uuid(terminal),
+        copies: session.cell_copies(Some(terminal), &[], None),
     }
-    params
 }

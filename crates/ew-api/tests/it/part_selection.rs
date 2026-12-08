@@ -559,7 +559,7 @@ fn wizard_with_parts() -> Session {
         &mut s,
         &AnyCommand {
             name: ew_api::import::PARTS_IMPORT.into(),
-            params: parts.params(),
+            params: serde_json::json!(parts.params()),
         },
     );
     s

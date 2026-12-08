@@ -53,7 +53,7 @@ fn place(s: &mut Session, number: &str, slot: i64, pins: bool) -> Uuid {
     let copies = s
         .starter_embed_part(part, BLACKBOX)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(BLACKBOX).expect("a starter symbol");
     let page = first_page(s);
     let cps: Vec<Value> = if pins {
@@ -80,7 +80,7 @@ fn place(s: &mut Session, number: &str, slot: i64, pins: bool) -> Uuid {
                 "pos": [12 * STEP * slot, 12 * STEP],
                 "box": {"outline": [[0, 0], [5 * STEP, 0], [5 * STEP, 8 * STEP], [0, 8 * STEP]], "cps": cps},
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         );
     })
@@ -203,7 +203,7 @@ fn a_starter_coil_bound_to_an_output_channel_prints_its_address() {
     let mut s = fresh(23);
     place(&mut s, "EW-GEN-CPU-1", 1, false);
     let dout = place(&mut s, "EW-GEN-DO-1", 2, false);
-    let copies = s.starter_embed(COIL).expect("the coil is not embedded");
+    let copies = s.starter_embed(COIL).expect("the coil is not embedded").copies;
     let symbol = s.starter_symbol_copy(COIL).expect("a starter symbol");
     let page = first_page(&s);
     let coil = new_device(&mut s, |s| {
@@ -215,7 +215,7 @@ fn a_starter_coil_bound_to_an_output_channel_prints_its_address() {
                 "symbol": symbol.to_string(),
                 "pos": [36 * STEP, 24 * STEP],
                 "target": {"new_device": {"letter": "K"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         );
     });

@@ -35,9 +35,9 @@ pub struct PendingEdit {
 }
 
 impl PendingEdit {
-    /// The command `name` with `params` that a host action built, not an edit of a row: no row, kind, path, targets,
-    /// base or typed text, read-only by its route.
-    pub fn for_command(name: &str, params: Value) -> PendingEdit {
+    /// The `command` that a host action built, not an edit of a row: no row, kind, path, targets, base or typed text,
+    /// read-only by its route.
+    pub fn for_command(command: AnyCommand) -> PendingEdit {
         PendingEdit {
             row: String::new(),
             kind: String::new(),
@@ -46,10 +46,7 @@ impl PendingEdit {
             targets: Vec::new(),
             leaf: None,
             base: None,
-            command: AnyCommand {
-                name: name.to_owned(),
-                params,
-            },
+            command,
             typed: String::new(),
             label: String::new(),
         }

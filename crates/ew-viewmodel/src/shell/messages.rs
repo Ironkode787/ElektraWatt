@@ -13,11 +13,11 @@
 use ew_api::checks::{CheckMode, FindingState};
 use ew_api::commands::{Command as _, DrawValves, FixAll};
 use ew_api::output::{NavKind, NavTable};
-use ew_api::{AnyCommand, Submit};
+use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
-use super::tools::Kept;
+use super::tools::{Kept, command_of};
 use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::canvas::PageId;
 use crate::key;
@@ -895,7 +895,15 @@ impl ShellModel {
         let rule = finding.rule.to_owned();
         let targets = finding.targets.len();
         let params = fix_params(&project.session, &fix);
-        self.preview_fix(fix.command, params, rule, targets)
+        // A quick fix names its command as text (`ew-checks` stands below the commands).
+        self.preview_fix(
+            &AnyCommand {
+                name: fix.command,
+                params,
+            },
+            rule,
+            targets,
+        )
     }
 
     /// The finding of fingerprint `fp` in the run the Messages pane lists (the migration report's, or the online
@@ -1065,22 +1073,18 @@ impl ShellModel {
                 false,
             );
         }
-        self.preview_fix(
-            "check.fix_all".to_owned(),
-            serde_json::json!({ "fixes": fixes }),
-            rule,
-            n,
-        )
+        let all = or_return!(command_of::<FixAll>(serde_json::json!({ "fixes": fixes })));
+        self.preview_fix(&all, rule, n)
     }
 
     /// Previews a quick fix's command and shows its card (`CardOrigin::QuickFix`).
-    fn preview_fix(&mut self, name: String, params: Value, rule: String, targets: usize) -> Outcome {
+    fn preview_fix(&mut self, cmd: &dyn DynCommand, rule: String, targets: usize) -> Outcome {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        let cmd = AnyCommand {
-            name: name.clone(),
-            params: params.clone(),
+        let command = match super::tools::kept_of(cmd) {
+            Ok(command) => command,
+            Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(self.origin());
         let calls = &self.calls;
@@ -1088,19 +1092,19 @@ impl ShellModel {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let result = project.session.preview_with(&cmd, submit);
+        let result = project.session.preview_with(cmd, submit);
         let derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
         let changes = result.as_ref().map_or(0, |p| p.diff().len());
-        let edit = PendingEdit::for_command(&name, params.clone());
+        let edit = PendingEdit::for_command(command.clone());
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 result: result.map_err(PreviewRefusal::command),
-                command: params,
-                name,
+                command: command.params,
+                name: command.name,
                 derived,
             },
             edit,
@@ -1125,19 +1129,10 @@ impl ShellModel {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev != rev {
-            return self.preview_fix(
-                card.edit.command.name,
-                card.edit.command.params,
-                rule,
-                card.targets,
-            );
+            return self.preview_fix(&card.edit.command, rule, card.targets);
         }
         let Card { preview, edit, .. } = card;
-        let out = self.commit(
-            edit.command.name.clone(),
-            edit.command.params.clone(),
-            Kept::Card(preview, None),
-        );
+        let out = self.commit(&edit.command, Kept::Card(preview, None));
         // Fix all says what it did, with Undo: "29 pins marked not used."
         if out == Outcome::Done
             && edit.command.name == FixAll::NAME
@@ -1305,7 +1300,11 @@ fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Valu
         params: fix.params.clone(),
     };
     match command.parse::<DrawValves>() {
-        Ok(Some(draw)) => super::fluid::fluid::draw_valves_params(session, draw.terminal.as_uuid()),
+        Ok(Some(draw)) => serde_json::to_value(super::fluid::fluid::draw_valves_params(
+            session,
+            draw.terminal.as_uuid(),
+        ))
+        .unwrap_or(command.params),
         // Another fix, or one the reader refuses: the commit refuses it in words.
         _ => command.params,
     }

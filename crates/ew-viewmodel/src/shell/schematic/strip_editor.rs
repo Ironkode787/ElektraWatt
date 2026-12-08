@@ -365,6 +365,7 @@ impl ShellModel {
             StripEditError::Invalid(message) => Outcome::Failed {
                 message: crate::shell::tools::rejected_words("", Some(&message)),
             },
+            StripEditError::Command(e) => crate::shell::tools::command_failed(&e, &Value::Null),
             StripEditError::Ambiguous(choices) => failed(
                 key!("error-accessory-part-ambiguous"),
                 &[&choices
@@ -463,6 +464,9 @@ impl ShellModel {
                 return Some(Outcome::Failed {
                     message: crate::shell::tools::rejected_words("", Some(&message)),
                 });
+            }
+            Err(StripEditError::Command(e)) => {
+                return Some(crate::shell::tools::command_failed(&e, &Value::Null));
             }
             Err(StripEditError::Ambiguous(_)) => return Some(failed(key!("error-bad-param"), &["rows"])),
         };
@@ -649,6 +653,7 @@ impl ShellModel {
                     message: crate::shell::tools::rejected_words("", Some(&message)),
                 };
             }
+            Err(StripEditError::Command(e)) => return crate::shell::tools::command_failed(&e, &Value::Null),
             Err(StripEditError::Ambiguous(choices)) => {
                 let list = choices
                     .iter()

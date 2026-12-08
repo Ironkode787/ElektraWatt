@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::{ApplyLayout, Command as _};
+use ew_api::commands::ApplyLayout;
 use ew_api::output::PageRow;
 use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
@@ -26,16 +26,8 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{CanvasEvent, EntityKind, JunctionEditor, Tool, WireTool, selection_kinds};
 
-/// The routes of a Route card's `layout.apply`, by connection, as points in page nm (the card's ghost). A plan the
-/// reader refuses (it was written by the session) has none.
-fn route_ghost(params: &Value) -> Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)> {
-    let command = ew_api::AnyCommand {
-        name: ApplyLayout::NAME.to_owned(),
-        params: params.clone(),
-    };
-    let Ok(Some(plan)) = command.parse::<ApplyLayout>() else {
-        return Vec::new();
-    };
+/// The routes of a Route card's `layout.apply`, by connection, as points in page nm (the card's ghost).
+fn route_ghost(plan: &ApplyLayout) -> Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)> {
     (plan.routes.iter())
         .map(|r| {
             (
@@ -930,8 +922,7 @@ impl ShellModel {
             );
             let ghost = route_ghost(&params);
             return self.preview_host_card_as(
-                "layout.apply",
-                params,
+                &params,
                 key!("reason-route"),
                 crate::properties::CardOrigin::Route {
                     lead,
@@ -942,10 +933,7 @@ impl ShellModel {
                 },
             );
         }
-        let out = self.run_commit(&ew_api::AnyCommand {
-            name: "layout.apply".into(),
-            params,
-        });
+        let out = self.run_commit(&params);
         if out != Outcome::Done {
             return out;
         }
@@ -995,8 +983,7 @@ impl ShellModel {
         let lead = strings::format_counted(crate::count_key!("route-preview-lead-his"), routed, &[&page]);
         let ghost = route_ghost(&params);
         self.preview_host_card_as(
-            "layout.apply",
-            params,
+            &params,
             key!("reason-route"),
             crate::properties::CardOrigin::Route {
                 lead,

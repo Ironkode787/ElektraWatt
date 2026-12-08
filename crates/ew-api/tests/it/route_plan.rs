@@ -87,18 +87,15 @@ fn a_plan_is_stored_by_one_command_that_a_replay_repeats_and_no_junction_changes
         .expect("folio 101");
     let params = plan.params.clone().expect("a plan that routes the three wires");
     assert!(plan.plan.unrouted.is_empty(), "{:?}", plan.plan.unrouted);
-    let cmd = AnyCommand {
-        name: "layout.apply".into(),
-        params,
-    };
-    s.execute(&cmd).expect("layout.apply");
+    s.execute(&params).expect("layout.apply");
     let routed = routes(&s, "101");
     assert!(routed.iter().all(|(_, r)| !r.is_empty()), "every wire routed");
     assert_eq!(junctions(&s, &folios), before, "no junction changes");
     // The same commands on the project as it was store the same routes: a replay stores, it does not route.
     let mut again = crate::common::sample();
-    for c in unroute.iter().chain([&cmd]) {
+    for c in &unroute {
         again.execute(c).expect("replayed");
     }
+    again.execute(&params).expect("replayed");
     assert_eq!(routes(&again, "101"), routed);
 }

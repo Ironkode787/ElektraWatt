@@ -1079,7 +1079,7 @@ impl Draft {
         };
         Some((
             "project.settings.set",
-            json!({ "member": "frames", "value": ew_api::shipped_frames(default)? }),
+            serde_json::to_value(ew_api::shipped_frames(default)?).ok()?,
         ))
     }
 

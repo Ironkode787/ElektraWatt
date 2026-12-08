@@ -48,7 +48,7 @@ fn wired_wrong() -> (Session, Uuid) {
     )
     .expect("deleted");
     if let Some(embed) = s.starter_embed("ew.iec.terminal@qet10") {
-        run(&mut s, "library.embed", embed).expect("embedded");
+        run(&mut s, "library.embed", json!(embed)).expect("embedded");
     }
     let symbol = s
         .starter_symbol_copy("ew.iec.terminal@qet10")

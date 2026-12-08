@@ -212,9 +212,12 @@ pub(crate) fn select_step(records: &[ew_api::output::Uuid]) -> (&'static str, se
     ("select.set", serde_json::json!({ "ids": ids }))
 }
 
-/// The step of a generic offer that commits the command `cmd` with `params` (`command.run`).
-pub(crate) fn command_step(cmd: &str, params: serde_json::Value) -> (&'static str, serde_json::Value) {
-    ("command.run", serde_json::json!({ "cmd": cmd, "params": params }))
+/// The step of a generic offer that commits the command `cmd` (`command.run`).
+pub(crate) fn command_step(cmd: &ew_api::AnyCommand) -> (&'static str, serde_json::Value) {
+    (
+        "command.run",
+        serde_json::json!({ "cmd": cmd.name, "params": cmd.params }),
+    )
 }
 
 /// A notification before it is shown: its sentences, which the log joins with a space in their order, its key, the
@@ -686,10 +689,10 @@ mod tests {
                     "connect",
                     key!("note-action-connect"),
                     Validity::SymbolDraft,
-                    vec![command_step(
-                        "connection.draw",
-                        serde_json::json!({ "wire": wire }),
-                    )],
+                    vec![command_step(&ew_api::AnyCommand {
+                        name: "connection.draw".to_owned(),
+                        params: serde_json::json!({ "wire": wire }),
+                    })],
                 )
                 .once(),
             )

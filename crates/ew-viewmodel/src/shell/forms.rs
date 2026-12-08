@@ -9,7 +9,7 @@
 //! Not here: the forms themselves (New page…, New section…, the settings forms, …) and their actions are in
 //! `shell/creation.rs`; other dialogs (the part dialog, the print dialog) in their own files.
 
-use ew_api::{AnyCommand, DynCommand};
+use ew_api::DynCommand;
 use serde_json::{Map, Value};
 
 use super::choices::ClosedChoices;
@@ -598,20 +598,16 @@ impl ShellModel {
 
     /// One command through the host with a preview (module documentation): `Session::preview_with` once, kept as the
     /// host keeps a tool's preview, then the host's commit. A refusal of the preview is the outcome's message.
-    pub(super) fn host_create(&mut self, name: &str, params: Value) -> Outcome {
-        self.host_create_noticed(name, params).0
+    pub(super) fn host_create(&mut self, cmd: &dyn DynCommand) -> Outcome {
+        self.host_create_noticed(cmd).0
     }
 
     /// [`ShellModel::host_create`] with the notices of the command's outcome (what it left out instead of refusing),
     /// read on its preview (Auto-fill rail's toast).
-    pub(super) fn host_create_noticed(&mut self, name: &str, params: Value) -> (Outcome, Vec<String>) {
-        let cmd = AnyCommand {
-            name: name.into(),
-            params,
-        };
+    pub(super) fn host_create_noticed(&mut self, cmd: &dyn DynCommand) -> (Outcome, Vec<String>) {
         let json = match cmd.to_json() {
             Ok(v) => v,
-            Err(e) => return (super::tools::command_failed(&e, &cmd.params), Vec::new()),
+            Err(e) => return (super::tools::command_failed(&e, &Value::Null), Vec::new()),
         };
         let refused = || (Outcome::refused(key!("reason-no-project")), Vec::new());
         let Some(base_rev) = self.revision() else {
@@ -621,7 +617,7 @@ impl ShellModel {
         let Some(project) = &mut self.project else {
             return refused();
         };
-        let result = project.session.preview_with(&cmd, submit);
+        let result = project.session.preview_with(cmd, submit);
         self.count(|c| c.preview_with += 1);
         let preview = match result {
             Ok(p) => p,
@@ -636,11 +632,11 @@ impl ShellModel {
         let tool_preview = self.tools.preview.replace(PreviewState {
             base_rev,
             command: json,
-            name: name.to_owned(),
+            name: cmd.name().to_owned(),
             result: Ok(preview),
             derived: Default::default(),
         });
-        let out = self.run_commit(&cmd);
+        let out = self.run_commit(cmd);
         self.tools.preview = tool_preview;
         (out, notices)
     }

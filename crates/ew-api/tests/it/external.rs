@@ -639,7 +639,7 @@ fn ew_core_013_renumbers_the_newer_after_a_merge() {
     if let Some(embed) = s.starter_embed(key) {
         s.execute(&AnyCommand {
             name: "library.embed".into(),
-            params: embed,
+            params: json!(embed),
         })
         .expect("the symbol embeds");
     }

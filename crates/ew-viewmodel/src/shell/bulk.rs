@@ -19,9 +19,12 @@
 //! **The purge step** lists `Session::purge_preview`'s files in a confirmation and commits `project.assets.purge` with
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
-use ew_api::commands::{Command as _, FreezeAddresses, MoveLayoutSpace, Readdress, UpdateLibraryCopies};
-use ew_api::output::Uuid;
-use ew_api::{AnyCommand, PurgeError, Submit};
+use ew_api::commands::{
+    Command as _, DeviceScope, FreezeAddresses, MoveLayoutSpace, NumberingScheme, PageScope, Readdress,
+    RenumberDevices, RenumberOptions, RenumberPages, RenumberWires, UpdateLibraryCopies, WireScope,
+};
+use ew_api::output::{Id, Uuid};
+use ew_api::{AnyCommand, DynCommand, PurgeError, Submit};
 use serde_json::{Map, Value, json};
 
 use super::forms::{FormDialog, FormField};
@@ -336,28 +339,28 @@ impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The bulk card
 
-    /// Previews the `Bulk` command `name` with `params` through the host's path and shows its `bulk` card; a refused
+    /// Previews the `Bulk` command `cmd` through the host's path and shows its `bulk` card; a refused
     /// preview opens no card and is the outcome's message.
-    pub(super) fn preview_bulk(&mut self, name: &str, params: Value) -> Outcome {
-        self.preview_host_card(name, params, key!("reason-bulk"))
+    pub(super) fn preview_bulk(&mut self, cmd: &dyn DynCommand) -> Outcome {
+        self.preview_host_card(cmd, key!("reason-bulk"))
     }
 
-    /// Previews the command `name` that a host action built (a renumber dialog, Draw ▸ Bond) and shows its card with
+    /// Previews the command `cmd` that a host action built (a renumber dialog, Draw ▸ Bond) and shows its card with
     /// the reason `reason`; Apply goes through [`ShellModel::apply_bulk_card`]. A refused preview opens no card and is
     /// the outcome's message.
-    pub(super) fn preview_host_card(&mut self, name: &str, params: Value, reason: Key<'static>) -> Outcome {
+    pub(super) fn preview_host_card(&mut self, cmd: &dyn DynCommand, reason: Key<'static>) -> Outcome {
         let origin = CardOrigin::Bulk {
             rows: Vec::new(),
             lead: None,
         };
-        self.preview_host_card_as(name, params, reason, origin)
+        self.preview_host_card_as(cmd, reason, origin)
     }
 
     /// A value of the company standard set in its own form (Colour profile, Wire cross-sections, Numbering): committed
     /// at once when its whole effect is that value (the project record alone, no tag, cross-reference text or wire
     /// number changes), as a Properties row is; else its card, which names what else changes.
-    pub(super) fn set_standard(&mut self, name: &str, params: Value, reason: Key<'static>) -> Outcome {
-        let out = self.preview_host_card(name, params, reason);
+    pub(super) fn set_standard(&mut self, cmd: &dyn DynCommand, reason: Key<'static>) -> Outcome {
+        let out = self.preview_host_card(cmd, reason);
         let alone = self.props.card().is_some_and(|c| {
             c.changes <= 1
                 && c.preview.derived.is_empty()
@@ -378,17 +381,16 @@ impl ShellModel {
     /// [`ShellModel::preview_host_card`] with the card's origin (the part card).
     pub(super) fn preview_host_card_as(
         &mut self,
-        name: &str,
-        params: Value,
+        cmd: &dyn DynCommand,
         reason: Key<'static>,
         origin: CardOrigin,
     ) -> Outcome {
         let Some(rev) = self.revision() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let cmd = AnyCommand {
-            name: name.to_owned(),
-            params: params.clone(),
+        let command = match super::tools::kept_of(cmd) {
+            Ok(command) => command,
+            Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(super::ShellModel::origin_of(
             self.mode,
@@ -400,19 +402,19 @@ impl ShellModel {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let preview = match project.session.preview_with(&cmd, submit) {
+        let preview = match project.session.preview_with(cmd, submit) {
             Ok(p) => p,
             // A refusal in the window's language, as every command error shows
-            Err(e) => return super::tools::command_failed(&e, &cmd.params),
+            Err(e) => return super::tools::command_failed(&e, &command.params),
         };
         let derived = project.session.derived_diff(&preview);
         let changes = preview.diff().len();
-        let edit = PendingEdit::for_command(name, params.clone());
+        let edit = PendingEdit::for_command(command.clone());
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                command: params,
-                name: name.to_owned(),
+                command: command.params,
+                name: command.name,
                 result: Ok(preview),
                 derived,
             },
@@ -442,11 +444,7 @@ impl ShellModel {
                 .or_else(|| self.libraries_update_toast(&card));
             let moved_to = self.moved_to(&card);
             let Card { preview, edit, .. } = card;
-            let out = self.commit(
-                edit.command.name.clone(),
-                edit.command.params.clone(),
-                Kept::Card(preview, None),
-            );
+            let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done
                 && let Some(text) = toast
             {
@@ -459,12 +457,7 @@ impl ShellModel {
             }
             return out;
         }
-        self.preview_host_card_as(
-            &card.edit.command.name,
-            card.edit.command.params,
-            card.reason,
-            card.origin,
-        )
+        self.preview_host_card_as(&card.edit.command, card.reason, card.origin)
     }
 
     /// Completion toast after `library.update` applies, counting the library copies it changed
@@ -648,7 +641,7 @@ impl ShellModel {
         let keep_gaps = or_return!(bool_text_param(p, "keep_gaps", false));
         let pages = or_return!(self.section_pages(section));
         let scope = if section == "front" {
-            json!({ "pages": pages.iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>() })
+            PageScope::Pages(pages.iter().map(|(id, _)| Id::from_uuid(*id)).collect())
         } else {
             let number: u16 = section.parse().unwrap_or(u16::MAX);
             let id = self.project.as_ref().and_then(|pr| {
@@ -657,17 +650,19 @@ impl ShellModel {
                     .sections()
                     .iter()
                     .find(|(_, s)| s.number == number)
-                    .map(|(id, _)| id.as_uuid().to_string())
+                    .map(|(id, _)| id)
             });
             let Some(id) = id else {
                 return failed(key!("error-no-section"), &[section]);
             };
-            json!({ "section": id })
+            PageScope::Section(id)
         };
-        self.preview_bulk(
-            "page.renumber",
-            json!({ "scope": scope, "start": start, "step": step, "keep_gaps": keep_gaps }),
-        )
+        self.preview_bulk(&RenumberPages {
+            scope,
+            start,
+            step,
+            keep_gaps,
+        })
     }
 
     /// `devices.renumber {scope?, scheme?, include_frozen?, only_nonconforming?}` (Tools, Renumber devices…):
@@ -748,13 +743,13 @@ impl ShellModel {
 
     /// The `numbering.renumber` of [`ShellModel::act_devices_renumber`] once its scheme is known.
     fn renumber_devices(&mut self, scope: &str, scheme: &str, p: &Map<String, Value>) -> Outcome {
-        if !SCHEMES.contains(&scheme) {
+        let Ok(scheme) = serde_json::from_value::<NumberingScheme>(Value::String(scheme.to_owned())) else {
             return failed(key!("error-bad-param"), &["scheme"]);
-        }
+        };
         let include_frozen = or_return!(bool_text_param(p, "include_frozen", false));
         let only = or_return!(bool_text_param(p, "only_nonconforming", true));
         let scope = match scope {
-            "project" => json!("project"),
+            "project" => DeviceScope::Project,
             "page" => {
                 let page = self
                     .current_page()
@@ -762,7 +757,7 @@ impl ShellModel {
                     .map(|i| &self.page_rows()[i])
                     .filter(|r| !r.generated);
                 match page {
-                    Some(r) => json!({ "pages": [r.id.to_string()] }),
+                    Some(r) => DeviceScope::Pages(vec![Id::from_uuid(r.id)]),
                     None => {
                         return Outcome::refused(key!("reason-no-page"));
                     }
@@ -773,19 +768,25 @@ impl ShellModel {
                 if devices.is_empty() {
                     return Outcome::refused(key!("reason-no-devices-selected"));
                 }
-                json!({ "selection": devices })
+                DeviceScope::Selection(
+                    devices
+                        .iter()
+                        .filter_map(|d| d.parse().ok())
+                        .map(Id::from_uuid)
+                        .collect(),
+                )
             }
             _ => return failed(key!("error-bad-param"), &["scope"]),
         };
-        self.preview_bulk(
-            "numbering.renumber",
-            json!({
-                "scope": scope,
-                "scheme": scheme,
-                "include_frozen": include_frozen,
-                "options": { "only_nonconforming": only },
-            }),
-        )
+        self.preview_bulk(&RenumberDevices {
+            scope,
+            scheme,
+            include_frozen,
+            options: RenumberOptions {
+                only_nonconforming: only,
+                ..RenumberOptions::default()
+            },
+        })
     }
 
     /// `wires.renumber {scope?, include_frozen?}` (Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…, doc 08 §5.4):
@@ -819,18 +820,19 @@ impl ShellModel {
             },
         };
         let include_frozen = or_return!(bool_text_param(p, "include_frozen", open.is_some_and(|(_, f)| f)));
-        let scope_json = match (scope, &page) {
+        let wire_scope = match (scope, &page) {
             ("selection", _) if selected.is_empty() => {
                 return Outcome::refused(key!("reason-no-wires-selected"));
             }
-            ("selection", _) => {
-                json!({ "selection": selected.iter().map(Uuid::to_string).collect::<Vec<_>>() })
-            }
-            ("page", Some((id, _))) => json!({ "pages": [id.to_string()] }),
+            ("selection", _) => WireScope::Selection(selected.iter().copied().map(Id::from_uuid).collect()),
+            ("page", Some((id, _))) => WireScope::Pages(vec![Id::from_uuid(*id)]),
             ("page", None) => return Outcome::refused(key!("reason-no-page")),
-            _ => json!("project"),
+            _ => WireScope::Project,
         };
-        let params = json!({ "scope": scope_json, "include_frozen": include_frozen });
+        let command = RenumberWires {
+            scope: wire_scope,
+            include_frozen,
+        };
         let mut lines = Vec::new();
         if let Some(label) = self.released_labels().last() {
             lines.push(strings::format(key!("wires-renumber-released"), &[label]));
@@ -846,12 +848,7 @@ impl ShellModel {
             lines,
             lead: String::new(),
         };
-        let out = self.preview_host_card_as(
-            "numbering.renumber_wires",
-            params,
-            key!("reason-bulk"),
-            CardOrigin::Wires(Box::new(card)),
-        );
+        let out = self.preview_host_card_as(&command, key!("reason-bulk"), CardOrigin::Wires(Box::new(card)));
         // The lead counts what the plan changes: the numbers, the rows of the wire list and the wire markers.
         let lead = self.props.card().and_then(|c| {
             let preview = c.preview.result.as_ref().ok()?;

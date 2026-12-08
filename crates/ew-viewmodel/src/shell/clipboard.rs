@@ -23,9 +23,9 @@ use crate::key;
 use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdit};
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
-use ew_api::DerivedDiff;
-use ew_api::commands::PasteFragment;
+use ew_api::commands::{Command as _, PasteFragment};
 use ew_api::output::Uuid;
+use ew_api::{AnyCommand, DerivedDiff};
 
 impl ShellModel {
     /// The shell's clipboard.
@@ -323,7 +323,10 @@ impl ShellModel {
             .collect::<Vec<_>>()
             .join(", ");
         let message = strings::keyed(key!("reason-paste-versions"), vec![ew_api::TextArg::Plain(list)]);
-        let edit = PendingEdit::for_command("edit.paste", Value::Null);
+        let edit = PendingEdit::for_command(AnyCommand {
+            name: PasteFragment::NAME.to_owned(),
+            params: Value::Null,
+        });
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
@@ -416,8 +419,7 @@ impl ShellModel {
                     Ok(plan) => {
                         self.props.card = None;
                         self.preview_host_card_as(
-                            &plan.command.name,
-                            plan.command.params,
+                            &plan.command,
                             key!("reason-library-update"),
                             CardOrigin::PasteUpdate { text: pending.text },
                         )
@@ -594,10 +596,7 @@ impl ShellModel {
         });
         if let Some(params) = plan.as_ref().and_then(|p| p.params.clone()) {
             let rev = self.revision();
-            let routed = self.run_commit(&ew_api::AnyCommand {
-                name: "layout.apply".into(),
-                params,
-            });
+            let routed = self.run_commit(&params);
             if routed == Outcome::Done
                 && self.revision() != rev
                 && let Some(p) = &mut self.project

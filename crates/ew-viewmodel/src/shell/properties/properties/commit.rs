@@ -23,7 +23,7 @@ use ew_api::commands::{
 use ew_api::output::Id;
 use ew_api::output::table_edit::compose_row;
 use ew_api::output::{InputError, ParsedInput};
-use ew_api::{AnyCommand, Exposure};
+use ew_api::{AnyCommand, DynCommand, Exposure};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
@@ -402,6 +402,11 @@ impl ShellModel {
                 self.error_under_row(row.key.clone(), message.clone());
                 return Outcome::Failed { message };
             }
+            Err(ew_api::output::LayoutEditError::Command(e)) => {
+                let message = crate::shell::tools::command_error_message(&e, &Value::Null);
+                self.error_under_row(row.key.clone(), message.clone());
+                return Outcome::Failed { message };
+            }
         };
         // The usual medium is made and defined at those ports in one step (`fluid.medium.edit {set, at}`).
         // A define the reader refuses (a person's medium ID) goes on to the commit, which refuses it in words.
@@ -748,11 +753,7 @@ impl ShellModel {
         let things = (self.props.sheet())
             .filter(|s| s.header.thing.is_some())
             .map(|s| s.header.title.clone());
-        let outcome = self.commit(
-            edit.command.name.clone(),
-            edit.command.params.clone(),
-            Kept::Card(state, section.as_ref()),
-        );
+        let outcome = self.commit(&edit.command, Kept::Card(state, section.as_ref()));
         match &outcome {
             Outcome::Done => {
                 self.props.edit = None;
@@ -906,8 +907,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-tag-proposal"));
         }
         let section = self.props_find(&proposal.row).map(|(s, _)| s);
-        let (outcome, notices) =
-            self.run_logged_or_commit(&proposal.command.name, &proposal.command.params, section.as_ref());
+        let (outcome, notices) = self.run_logged_or_commit(&proposal.command, section.as_ref());
         if outcome == Outcome::Done {
             self.props.edit = None;
             self.props.error = None;
@@ -1040,8 +1040,7 @@ impl ShellModel {
     /// notices of the command's outcome (what it dropped instead of refusing), read on its preview.
     pub(in crate::shell) fn run_logged_or_commit(
         &mut self,
-        name: &str,
-        params: &Value,
+        cmd: &dyn DynCommand,
         section: Option<&SheetSection>,
     ) -> (Outcome, Vec<String>) {
         let Some(rev) = self.revision() else {
@@ -1050,23 +1049,23 @@ impl ShellModel {
         if !self.is_writable() {
             return (Outcome::refused(key!("reason-read-only")), Vec::new());
         }
-        let cmd = AnyCommand {
-            name: name.to_owned(),
-            params: params.clone(),
+        let command = match crate::shell::tools::kept_of(cmd) {
+            Ok(command) => command,
+            Err(e) => return (crate::shell::tools::command_failed(&e, &Value::Null), Vec::new()),
         };
         let submit = self.tool_submit();
         let Some(project) = &mut self.project else {
             return (Outcome::Done, Vec::new());
         };
-        let result = project.session.preview_with(&cmd, submit);
+        let result = project.session.preview_with(cmd, submit);
         let derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
         let state = PreviewState {
             base_rev: rev,
-            command: params.clone(),
-            name: name.to_owned(),
+            command: command.params.clone(),
+            name: command.name.clone(),
             result: result.map_err(|e| self.refusal(&e, section)),
             derived,
         };
@@ -1081,10 +1080,7 @@ impl ShellModel {
                 );
             }
         };
-        (
-            self.commit(name.to_owned(), params.clone(), Kept::Card(state, section)),
-            notices,
-        )
+        (self.commit(&command, Kept::Card(state, section)), notices)
     }
 
     /// `props.choose`: `index` of the choices under a field (an ambiguous reading, the multi-language switch, a choice
@@ -1174,7 +1170,9 @@ impl ShellModel {
                     let port = self
                         .props_find(&row)
                         .and_then(|(s, _)| s.targets.first().copied());
-                    let value = port.and_then(|p| self.project.as_ref()?.session.next_free_address(p));
+                    let value = port
+                        .and_then(|p| self.project.as_ref()?.session.next_free_address(p))
+                        .and_then(|address| serde_json::to_value(address).ok());
                     match value {
                         Some(value) => self.commit_value(&row, value, String::new(), Vec::new()),
                         None => Outcome::refused(key!("reason-action-not-offered")),

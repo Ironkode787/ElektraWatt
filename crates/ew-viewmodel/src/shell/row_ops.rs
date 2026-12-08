@@ -28,7 +28,8 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::output::{InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
+use ew_api::commands::{DeleteSelection, KindName, TargetRef};
+use ew_api::output::{Id, InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
 use serde_json::{Map, Value, json};
 
 use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
@@ -76,41 +77,50 @@ fn rename_route(kind: NavKind, node: Option<&NavNode>) -> Option<RenameRoute> {
 }
 
 /// The record a row stands for when it is deleted, as `edit.delete`'s target; `None` for a row that stands for none.
-fn delete_target(node: &NavNode) -> Option<Value> {
+fn delete_target(node: &NavNode) -> Option<TargetRef> {
     let (kind, record) = match node.role {
-        NavRole::Page => ("page", node.records.first()),
+        NavRole::Page => (KindName::Page, node.records.first()),
         NavRole::Device
         | NavRole::Strip
         | NavRole::Terminal
         | NavRole::Cable
         | NavRole::Station
-        | NavRole::Module => ("device", node.records.first()),
-        NavRole::Function => ("function", node.records.first()),
-        NavRole::Representation => ("representation", node.records.first()),
-        NavRole::Connection => ("connection", node.records.first()),
-        NavRole::Conductor => ("conductor", node.records.get(1)),
+        | NavRole::Module => (KindName::Device, node.records.first()),
+        NavRole::Function => (KindName::Function, node.records.first()),
+        NavRole::Representation => (KindName::Representation, node.records.first()),
+        NavRole::Connection => (KindName::Connection, node.records.first()),
+        NavRole::Conductor => (KindName::Conductor, node.records.get(1)),
         NavRole::Potential => {
             let defined = node.kinds.first().is_some_and(|k| k == "potential_def");
-            ("potential_def", node.records.first().filter(|_| defined))
+            (KindName::PotentialDef, node.records.first().filter(|_| defined))
         }
-        NavRole::StructureNode => ("structure_node", node.records.first()),
-        NavRole::ReportBlock => ("report_block", node.records.first()),
+        NavRole::StructureNode => (KindName::StructureNode, node.records.first()),
+        NavRole::ReportBlock => (KindName::ReportBlock, node.records.first()),
         _ => return None,
     };
-    record.map(|r| json!({"kind": kind, "id": r.to_string()}))
+    record.map(|r| TargetRef {
+        kind,
+        id: Id::from_uuid(*r),
+    })
 }
 
 /// What Delete removes for the Pages rows `rows`, each once: a drawn page itself, a generated page its report block (a
 /// page of a list cannot go alone); a section's divider page refuses, as it goes with its section.
-pub(super) fn page_delete_targets(rows: &[PageRow]) -> Result<Vec<Value>, Outcome> {
-    let mut out: Vec<Value> = Vec::new();
+pub(super) fn page_delete_targets(rows: &[PageRow]) -> Result<Vec<TargetRef>, Outcome> {
+    let mut out: Vec<TargetRef> = Vec::new();
     for r in rows {
         let target = match r.block {
             _ if r.kind == ew_api::PageType::SectionDivider => {
                 return Err(Outcome::refused(key!("reason-divider-delete")));
             }
-            Some(block) => json!({"kind": "report_block", "id": block.to_string()}),
-            None => json!({"kind": "page", "id": r.id.to_string()}),
+            Some(block) => TargetRef {
+                kind: KindName::ReportBlock,
+                id: Id::from_uuid(block),
+            },
+            None => TargetRef {
+                kind: KindName::Page,
+                id: Id::from_uuid(r.id),
+            },
         };
         if !out.contains(&target) {
             out.push(target);
@@ -334,7 +344,7 @@ impl ShellModel {
         if !self.is_writable() {
             return Outcome::refused(key!("reason-read-only"));
         }
-        let targets: Vec<Value> = if kind == NavKind::Pages && self.generic(NavKind::Pages).is_none() {
+        let targets: Vec<TargetRef> = if kind == NavKind::Pages && self.generic(NavKind::Pages).is_none() {
             let rows = or_return!(self.marked_rows());
             or_return!(page_delete_targets(&rows))
         } else {
@@ -364,11 +374,7 @@ impl ShellModel {
             }
             targets
         };
-        self.preview_host_card(
-            "edit.delete",
-            json!({ "targets": targets }),
-            key!("reason-nav-delete"),
-        )
+        self.preview_host_card(&DeleteSelection { targets }, key!("reason-nav-delete"))
     }
 
     /// `navigator.rename {kind?, text?, cancel?}`: opens the cursor row's label editor, commits `text` to the

@@ -184,13 +184,12 @@ impl Session {
     /// next free station address ([`crate::checks::rules::bus::next_free_address`], the rule by which EW-BUS-001's
     /// quick fix gives an open port one), whatever it holds now; `None` for a port of a bus without station numbers
     /// or a range without a free address.
-    pub fn next_free_address(&self, function: Uuid) -> Option<Value> {
+    pub fn next_free_address(&self, function: Uuid) -> Option<ew_schema::AddrValue> {
         let q = self.query();
         let address = crate::checks::rules::bus::next_free_address(&q, Id::from_uuid(function))?;
-        serde_json::to_value(ew_schema::AddrValue::Value(ew_schema::NetAddress::Profibus(
+        Some(ew_schema::AddrValue::Value(ew_schema::NetAddress::Profibus(
             address,
         )))
-        .ok()
     }
 }
 

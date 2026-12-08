@@ -8,6 +8,7 @@
 
 use crate::common;
 
+use ew_api::commands::{KindName, SetManyFields};
 use ew_api::window::{FindError, FindField, FindQuery, FindResults};
 use ew_api::{AnyCommand, Session};
 use serde_json::{Value, json};
@@ -27,12 +28,8 @@ fn spare(folios: &[&str]) -> FindQuery {
     }
 }
 
-/// Commits `fields.set_many` with `params` through preview and commit (a bulk command may not `execute`).
-fn commit(s: &mut Session, params: Value) {
-    let cmd = AnyCommand {
-        name: "fields.set_many".into(),
-        params,
-    };
+/// Commits `cmd` through preview and commit (a bulk command may not `execute`).
+fn commit(s: &mut Session, cmd: SetManyFields) {
     let preview = s.preview(&cmd).expect("the replace previews");
     s.commit(preview).expect("the replace commits");
 }
@@ -227,8 +224,8 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
     assert_eq!(h.replaceable, Ok(()));
     assert_eq!(h.after.as_deref(), Some("-UC2"));
     let cmd = frozen.replace_command().expect("one entry");
-    assert_eq!(cmd["edits"][0]["path"], "tag.frozen");
-    assert_eq!(cmd["edits"][0]["value"]["text"], "UC2");
+    assert_eq!(cmd.edits[0].path, "tag.frozen");
+    assert_eq!(cmd.edits[0].value["text"], "UC2");
 }
 
 /// The scopes: `within` keeps the records named and the records they reach.
@@ -255,18 +252,13 @@ fn a_replace_is_one_set_many_and_one_undo_step() {
         ..spare(&["201"])
     });
     let cmd = r.replace_command().expect("a replace");
-    let edits = cmd["edits"].as_array().unwrap();
-    assert_eq!(edits.len(), 1, "one value for every device: {cmd}");
-    assert_eq!(edits[0]["kind"], "device");
-    assert_eq!(edits[0]["path"], "function_text");
-    assert_eq!(edits[0]["value"], "Reserve");
-    assert_eq!(edits[0]["targets"].as_array().unwrap().len(), 2);
-    let targets: Vec<&str> = edits[0]["targets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t.as_str().unwrap())
-        .collect();
+    let edits = &cmd.edits;
+    assert_eq!(edits.len(), 1, "one value for every device: {cmd:?}");
+    assert_eq!(edits[0].kind, KindName::Device);
+    assert_eq!(edits[0].path, "function_text");
+    assert_eq!(edits[0].value, "Reserve");
+    assert_eq!(edits[0].targets.len(), 2);
+    let targets = edits[0].targets.clone();
     let mut sorted = targets.clone();
     sorted.sort_unstable();
     assert_eq!(targets, sorted, "targets ascending");
@@ -329,7 +321,7 @@ fn a_technical_value_is_replaced_in_its_list() {
     assert_eq!(r.hits[0].after.as_deref(), Some("curve=B"));
     let cmd = r.replace_command().unwrap();
     assert_eq!(
-        cmd["edits"][0]["value"],
+        cmd.edits[0].value,
         json!([{"key": "In", "value": {"value": "16", "unit": "A"}}, {"key": "curve", "value": "B"}])
     );
     commit(&mut s, cmd);
@@ -383,7 +375,7 @@ fn the_replacement_is_taken_in_nfc() {
         r.hits[0]
     );
     let cmd = r.replace_command().unwrap();
-    assert_eq!(cmd["edits"][0]["value"], "Caf\u{e9}");
+    assert_eq!(cmd.edits[0].value, "Caf\u{e9}");
 }
 
 /// A replacement that NFC would merge with the unchanged `key=` is not written: `=` and a combining slash are `≠`.

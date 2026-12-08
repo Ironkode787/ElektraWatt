@@ -20,11 +20,13 @@
 //! one point, with the name, type and voltage of its parameter form.
 
 use ew_api::AnyCommand;
+use ew_api::commands::{CreateBond, EndpointParam};
 use ew_api::output::table_edit::potential_input;
-use ew_api::output::{InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
+use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::tools::command_of;
 use crate::shell::{Outcome, PaletteState, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -33,11 +35,16 @@ use crate::tools::{EntityKind, selection_kinds};
 /// The bond kinds `bond.create` takes, in the order the Bond submenu lists them; the first is the default.
 pub const BOND_KINDS: [&str; 4] = ["pelv_0v_pe", "fe_pe", "equipotential", "shield"];
 
-/// The command parameters of an endpoint of the page tables.
-fn end_param(e: TableEnd) -> Value {
+/// The command parameter of an endpoint of the page tables.
+fn end_param(e: TableEnd) -> EndpointParam {
     match e {
-        TableEnd::Cp { function, idx } => json!({"cp": {"function": function.to_string(), "idx": idx}}),
-        TableEnd::Junction { id } => json!({"junction": {"junction": id.to_string()}}),
+        TableEnd::Cp { function, idx } => EndpointParam::Cp {
+            function: Id::from_uuid(function),
+            idx,
+        },
+        TableEnd::Junction { id } => EndpointParam::Junction {
+            junction: Id::from_uuid(id),
+        },
     }
 }
 
@@ -137,7 +144,8 @@ impl ShellModel {
         if let Some(via) = via {
             params["via"] = Value::String(via.to_string());
         }
-        self.preview_host_card("bond.create", params, key!("reason-bond"))
+        let command = or_return!(command_of::<CreateBond>(params));
+        self.preview_host_card(&command, key!("reason-bond"))
     }
 
     /// The point of the selection a potential is defined at: a selected junction; a selected wire's

@@ -6,9 +6,7 @@
 
 use crate::common;
 
-use ew_api::AnyCommand;
 use ew_schema::PageType;
-use serde_json::json;
 
 /// The sample's CPU station in a band one overview module wide: its three members (the head and the two cards) stand
 /// one a page, on three new pages after its page 104.
@@ -17,14 +15,9 @@ fn an_overview_over_several_pages_numbers_them_as_siblings() {
     let mut s = common::sample();
     let station = s.resolve_reference("tag:-104A1").expect("the CPU");
     let mut params = s.overview_params(station).expect("the parameters");
-    let left = params["left"].as_i64().expect("left");
     // The wide overview module is 42.333 mm wide: one fits, a second does not.
-    params["right"] = json!(left + 42_333_333 + 7_937_500);
-    let cmd = AnyCommand {
-        name: "valve_terminal.generate_overview".into(),
-        params,
-    };
-    let preview = s.preview(&cmd).expect("the preview");
+    params.right = ew_units::Nm(params.left.0 + 42_333_333 + 7_937_500);
+    let preview = s.preview(&params).expect("the preview");
     s.commit(preview).expect("the overview");
     let labels = s.page_labels();
     let q = s.query();

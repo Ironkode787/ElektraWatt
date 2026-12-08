@@ -15,8 +15,8 @@
 //! A part is changed and made in Parts ([`super::parts_place`]); this module keeps what both use: a part's words, its
 //! card's changed members in words, the presets of a new station's part and a new plug's description.
 
-use ew_api::commands::{AssignPart, OnRail};
-use ew_api::output::{NavKind, Uuid};
+use ew_api::commands::{AssignPart, KindName, OnRail, SetFields};
+use ew_api::output::{Id, NavKind, Uuid};
 use ew_api::{
     AnyCommand, ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick,
     PartTarget,
@@ -411,6 +411,9 @@ fn api_refusal(e: ApiError) -> Outcome {
         ApiError::Strip(ew_api::output::StripEditError::Refused(reason_key)) => Outcome::Refused {
             reason: Key::run_time(reason_key).into(),
         },
+        ApiError::Strip(ew_api::output::StripEditError::Command(e)) => {
+            crate::shell::tools::command_failed(&e, &Value::Null)
+        }
         other => Outcome::Failed {
             message: other.to_string(),
         },
@@ -951,13 +954,14 @@ impl ShellModel {
             return failed(key!("error-bad-param"), &["index"]);
         }
         uses.remove(index);
-        let params = serde_json::json!({
-            "kind": "device",
-            "targets": section.targets.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            "path": "parts",
-            "value": uses,
-        });
-        let (out, notices) = self.run_logged_or_commit("fields.set", &params, None);
+        let command = SetFields {
+            kind: KindName::Device,
+            targets: section.targets.iter().copied().map(Id::from_uuid).collect(),
+            path: "parts".to_owned(),
+            value: Value::Array(uses),
+            copies: Vec::new(),
+        };
+        let (out, notices) = self.run_logged_or_commit(&command, None);
         if out == Outcome::Done {
             let sentences: Vec<String> = notices.iter().map(|n| strings::sentence(n)).collect();
             let text = if sentences.is_empty() {

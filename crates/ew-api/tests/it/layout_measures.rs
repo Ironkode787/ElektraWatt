@@ -174,7 +174,7 @@ fn rk1_page(coils: &[(i64, i64)]) -> (Session, String, Vec<String>) {
     let mut s = common::sample();
     let page = s.page_tables("103").expect("folio 103").page.to_string();
     if let Some(embed) = s.starter_embed("ew.iec.coil@qet10") {
-        run(&mut s, "library.embed", embed);
+        run(&mut s, "library.embed", serde_json::json!(embed));
     }
     let coil = s
         .starter_symbol_copy("ew.iec.coil@qet10")
@@ -462,7 +462,7 @@ fn starter_marks_stack_two_steps_apart_without_their_texts_meeting() {
     let (mut s, page, _) = rk1_page(&[]);
     for key in ["ew.gen.ip@qet10", "ew.gen.ip-target@qet10"] {
         if let Some(embed) = s.starter_embed(key) {
-            run(&mut s, "library.embed", embed);
+            run(&mut s, "library.embed", serde_json::json!(embed));
         }
     }
     let (source, target) = (
@@ -519,7 +519,7 @@ fn marks_one_step_apart_with_several_continuations_keep_their_texts_apart() {
     let (mut s, page, _) = rk1_page(&[]);
     for key in ["ew.gen.ip@qet10", "ew.gen.ip-target@qet10"] {
         if let Some(embed) = s.starter_embed(key) {
-            run(&mut s, "library.embed", embed);
+            run(&mut s, "library.embed", serde_json::json!(embed));
         }
     }
     let (source, target) = (
@@ -631,7 +631,7 @@ fn a_wire_through_an_interruption_point_names_it_in_each_language() {
     use ew_api::checks::rules::page::{LayoutWire, TextOwner, wire_through_text};
     let (mut s, page, k) = rk1_page(&[(52, 20), (70, 20)]);
     if let Some(embed) = s.starter_embed("ew.gen.ip@qet10") {
-        run(&mut s, "library.embed", embed);
+        run(&mut s, "library.embed", serde_json::json!(embed));
     }
     let ip = s
         .starter_symbol_copy("ew.gen.ip@qet10")

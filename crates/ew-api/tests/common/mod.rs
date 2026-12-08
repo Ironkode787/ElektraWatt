@@ -235,7 +235,7 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
     let closure = s
         .starter_embed_part(starter, key)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let mut own = s
         .library_parts()
         .into_iter()
@@ -250,13 +250,7 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
     own["meta"]["key"] = json!("OWN-MCB-1P");
     let parsed = LibDocument::from_value(own.clone()).expect("a part document");
     own["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
-    let mut docs: Vec<Value> = closure["copies"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|d| d["$k"] != "part")
-        .collect();
+    let mut docs: Vec<Value> = closure.iter().filter(|d| d["$k"] != "part").cloned().collect();
     docs.push(own);
     run_cmd(&mut s, "library.embed", json!({ "copies": docs }));
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
@@ -275,7 +269,7 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
             "device.place",
             json!({"page": pages[i].to_string(), "symbol": symbol.to_string(), "pos": [79_375_000, 238_125_000],
                 "target": {"from_part": {"part": own_id.to_string(), "template": 0, "letter": "F"}},
-                "copies": closure["copies"]}),
+                "copies": closure}),
         );
         let after: std::collections::BTreeSet<Uuid> =
             s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
@@ -457,7 +451,7 @@ pub fn import_test_parts(s: &mut Session) {
     let parts = ew_api::import::read_parts_tables(&path, s).expect("the test tables' parts read");
     let cmd = ew_api::AnyCommand {
         name: ew_api::import::PARTS_IMPORT.into(),
-        params: parts.params(),
+        params: serde_json::json!(parts.params()),
     };
     let preview = s
         .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))

@@ -39,7 +39,7 @@ use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawing_area, page_fitting_scale};
 use crate::commands::{KindName, SetFields, SetManyFields};
-use crate::{AnyCommand, DynCommand, Session};
+use crate::{AnyCommand, CmdError, DynCommand, Session};
 
 mod rows;
 mod things;
@@ -77,12 +77,16 @@ pub enum LayoutEditError {
     /// The text does not read: why, as a text of the session ("Type a length in millimetres, such as 158.5."), which
     /// the window renders in its language.
     Refused(crate::Text),
+    /// The command the text compiles to cannot be kept: the refusal of the command, which the window words as it words
+    /// every refused command.
+    Command(CmdError),
 }
 
 impl std::fmt::Display for LayoutEditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LayoutEditError::Refused(t) => write!(f, "{t}"),
+            LayoutEditError::Command(e) => write!(f, "{e}"),
         }
     }
 }
@@ -513,9 +517,7 @@ impl Session {
                 params,
             })
         };
-        let typed = |cmd: &dyn DynCommand| {
-            AnyCommand::of(cmd).map_err(|e| LayoutEditError::Refused(crate::Text::bare(e.to_string())))
-        };
+        let typed = |cmd: &dyn DynCommand| AnyCommand::of(cmd).map_err(LayoutEditError::Command);
         match (edit.kind.as_str(), name) {
             ("function", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
                 let Some(idx) = cp[3..cp.len() - 1].parse::<u16>().ok() else {
@@ -675,6 +677,7 @@ impl Session {
                 })
                 .map_err(|e| match e {
                     super::StripEditError::Invalid(t) => LayoutEditError::Refused(t),
+                    super::StripEditError::Command(e) => LayoutEditError::Command(e),
                     super::StripEditError::Refused(_) | super::StripEditError::Ambiguous(_) => {
                         LayoutEditError::Refused(text!("refusal-strip-nothing"))
                     }

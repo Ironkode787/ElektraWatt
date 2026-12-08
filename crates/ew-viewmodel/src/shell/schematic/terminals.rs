@@ -10,12 +10,14 @@
 
 use std::sync::Arc;
 
-use ew_api::output::{CatalogueSymbol, PageTables, PlaceCatalogue, PlacedBy, Uuid};
+use ew_api::commands::{CreateDevice, JoinDevice, KindName, SetFields};
+use ew_api::output::{CatalogueSymbol, Id, PageTables, PlaceCatalogue, PlacedBy, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
 use super::editing::Pick;
 use crate::key;
+use crate::shell::tools::command_of;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
@@ -209,7 +211,11 @@ impl ShellModel {
                 }
             }
         }
-        let out = self.host_commit("device.create", params);
+        let command = match command_of::<CreateDevice>(params) {
+            Ok(command) => command,
+            Err(out) => return self.strip_form_done(out),
+        };
+        let out = self.host_commit(&command);
         let out = self.strip_form_done(out);
         if out != Outcome::Done {
             return out;
@@ -999,18 +1005,27 @@ impl ShellModel {
             .clone()
             .flat_map(|b| b[1..].iter().map(|t| (b[0].1, t.2)))
             .collect();
-        let parted: Vec<String> = blocks
-            .flat_map(|b| b[1..].iter().filter(|t| t.3).map(|t| t.1.to_string()))
+        let parted: Vec<Id<()>> = blocks
+            .flat_map(|b| b[1..].iter().filter(|t| t.3).map(|t| Id::from_uuid(t.1)))
             .collect();
         if !parted.is_empty() {
-            let params = json!({"kind": "device", "targets": parted, "path": "parts", "value": []});
-            if self.run_logged_or_commit("fields.set", &params, None).0 != Outcome::Done {
+            let clear = SetFields {
+                kind: KindName::Device,
+                targets: parted,
+                path: "parts".to_owned(),
+                value: json!([]),
+                copies: Vec::new(),
+            };
+            if self.run_logged_or_commit(&clear, None).0 != Outcome::Done {
                 return;
             }
         }
         for (block, rep) in pairs {
-            let params = json!({"rep": rep.to_string(), "device": block.to_string()});
-            if self.run_logged_or_commit("rep.join_device", &params, None).0 != Outcome::Done {
+            let join = JoinDevice {
+                rep: Id::from_uuid(rep),
+                device: Id::from_uuid(block),
+            };
+            if self.run_logged_or_commit(&join, None).0 != Outcome::Done {
                 break;
             }
         }

@@ -1229,10 +1229,7 @@ impl ShellModel {
             return;
         };
         let rev = self.revision();
-        let routed = self.run_commit(&AnyCommand {
-            name: "layout.apply".into(),
-            params,
-        });
+        let routed = self.run_commit(&params);
         if routed == Outcome::Done
             && self.revision() != rev
             && let Some(pr) = &mut self.project
@@ -1642,22 +1639,23 @@ impl ShellModel {
                 key!("reason-no-project")
             });
         }
-        let json = match cmd.to_json() {
-            Ok(v) => v,
+        // By its canonical name and its JSON form, as the tool's preview keeps it ([`ShellModel::run_preview`]).
+        let any = match AnyCommand::of(cmd) {
+            Ok(any) => any,
             Err(e) => return command_failed(&e, &Value::Null),
         };
-        self.commit(cmd.name().to_owned(), json, Kept::Tool(cmd))
+        self.commit(&any, Kept::Tool(cmd))
     }
 
     /// The one commit path of the shell, for the tool host and the cards alike: headless a one-line command log
     /// through `Session::run_script`, exactly `command.run`'s path, so the exposure rules and `--record` apply; in the
     /// window `Session::commit` of the preview `kept` names, else `Session::execute_with` of the tool's command (a
     /// preview and its commit for a bulk command). A committed step joins the record, and the rows refresh.
-    pub(super) fn commit(&mut self, name: String, json: Value, kept: Kept<'_>) -> Outcome {
+    pub(super) fn commit(&mut self, cmd: &AnyCommand, kept: Kept<'_>) -> Outcome {
         // Another commit ends a Terminal… row's single step for Undo and Redo.
         self.tools.row_steps = None;
         if self.mode == Mode::Headless {
-            return self.run_logged(name, json);
+            return self.run_logged(cmd);
         }
         // A card's section, which its refusal names a target of (`None` for the tool host's commit), and the tool's
         // kept preview when it is fresh.
@@ -1666,7 +1664,10 @@ impl ShellModel {
             Kept::Tool(_) => {
                 let rev = self.revision();
                 let fresh = self.tools.preview.as_ref().is_some_and(|p| {
-                    Some(p.base_rev) == rev && p.name == name && p.command == json && p.result.is_ok()
+                    Some(p.base_rev) == rev
+                        && p.name == cmd.name
+                        && p.command == cmd.params
+                        && p.result.is_ok()
                 });
                 (None, if fresh { self.tools.preview.take() } else { None })
             }
@@ -1725,17 +1726,17 @@ impl ShellModel {
                     .and_then(|v| v.as_str().map(str::to_owned));
                 self.record.undone.clear();
                 self.record.steps.push(RecordedCommand {
-                    cmd: name,
-                    params: json,
+                    cmd: cmd.name.clone(),
+                    params: cmd.params.clone(),
                 });
                 Outcome::Done
             }
             Err(e) => {
                 let out = match card {
                     Some(section) => Outcome::Failed {
-                        message: self.refusal(&e, section).words(&json),
+                        message: self.refusal(&e, section).words(&cmd.params),
                     },
-                    None => command_failed(&e, &json),
+                    None => command_failed(&e, &cmd.params),
                 };
                 self.command_refused(&e, out)
             }
@@ -2110,6 +2111,30 @@ fn seats_into(command: &AnyCommand) -> bool {
 pub(super) fn command_failed(e: &CmdError, params: &Value) -> Outcome {
     Outcome::Failed {
         message: command_error_message(e, params),
+    }
+}
+
+/// The command `cmd` as the shell keeps it (a card's, the record's): an untyped command as it was named, a typed one by
+/// its JSON form ([`AnyCommand::of`]).
+pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {
+    match cmd.as_any_command() {
+        Some(any) => Ok(any.clone()),
+        None => AnyCommand::of(cmd),
+    }
+}
+
+/// The command `C` that the members `params` name, read as the registry reads a command, for a host action that
+/// assembles its members as JSON: a member the command's type refuses is refused in the command's own words
+/// ([`command_failed`]).
+pub(super) fn command_of<C: ew_api::commands::Command>(params: Value) -> Result<C, Outcome> {
+    let any = AnyCommand {
+        name: C::NAME.to_owned(),
+        params,
+    };
+    match any.parse::<C>() {
+        Ok(Some(cmd)) => Ok(cmd),
+        Ok(None) => Err(failed(key!("error-bad-param"), &[C::NAME])),
+        Err(e) => Err(command_failed(&e, &any.params)),
     }
 }
 
@@ -2765,7 +2790,10 @@ mod refused_card {
                 result: Err(refusal),
                 derived: Default::default(),
             },
-            edit: PendingEdit::for_command(name, Value::Null),
+            edit: PendingEdit::for_command(AnyCommand {
+                name: name.to_owned(),
+                params: Value::Null,
+            }),
             targets: 0,
             changes: 0,
             reason: key!("reason-macro-insert"),

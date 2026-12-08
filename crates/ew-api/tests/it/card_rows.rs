@@ -59,8 +59,8 @@ fn draw(s: &mut Session, station: Uuid, card: Uuid, at: i64, pins: &[u16]) -> Re
     s.execute(&AnyCommand {
         name: "plc.draw_station".into(),
         params: json!({
-            "station": station.to_string(), "page": page.to_string(), "symbol": params["symbol"],
-            "copies": params.get("copies").cloned().unwrap_or_else(|| json!([])),
+            "station": station.to_string(), "page": page.to_string(), "symbol": params.symbol.to_string(),
+            "copies": params.copies,
             "boxes": [{"device": card.to_string(), "pos": [at * STEP3, 20 * STEP3],
                 "box": {"outline": [[0, 0], [w, 0], [w, 2 * STEP3], [0, 2 * STEP3]], "cps": cps}}],
         }),
@@ -88,14 +88,15 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
     let page = first_page(&s);
     draw(&mut s, station, card, 2, &[0, 1, 2, 3]).expect("the first box");
     assert_eq!(s.cards_drawn_in_part(station), [card]);
-    let offered = s.station_draw_params(station, page).expect("the page's frame")["devices"].clone();
+    let offered = s
+        .station_draw_params(station, page)
+        .expect("the page's frame")
+        .devices;
     assert!(
         offered
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|d| d[0] == card.to_string() && d[2] == json!([0, 1, 2, 3])),
-        "the rest of the card with its pins drawn: {offered}"
+            .iter()
+            .any(|d| d.device == card && d.drawn == [0, 1, 2, 3]),
+        "the rest of the card with its pins drawn: {offered:?}"
     );
     draw(&mut s, station, card, 10, &[4, 5, 6, 7]).expect("the further box");
     assert_eq!(drawings(&s, card), 2, "two drawings of the card");

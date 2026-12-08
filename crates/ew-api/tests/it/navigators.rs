@@ -140,7 +140,7 @@ fn an_earth_connection_s_row_says_so() {
     if let Some(embed) = s.starter_embed(key) {
         s.execute(&AnyCommand {
             name: "library.embed".into(),
-            params: embed,
+            params: json!(embed),
         })
         .expect("the symbol embeds");
     }

@@ -87,7 +87,7 @@ fn place_terminal(s: &mut Session, at: (i64, i64)) -> Uuid {
     let copies = s
         .starter_embed_part(part, &key)
         .expect("closure")
-        .unwrap_or(json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(&key).expect("the black box");
     let page = fluid_page(s);
     let count = s.part_positions(part).expect("the terminal's positions");
@@ -98,7 +98,7 @@ fn place_terminal(s: &mut Session, at: (i64, i64)) -> Uuid {
             "box.black",
             json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1], "box": b,
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "K"}},
-            "copies": copies["copies"]}),
+            "copies": copies}),
         )
         .expect("the terminal");
     });
@@ -133,7 +133,7 @@ fn place_into(
     let copies = s
         .starter_embed_part(part, &key)
         .expect("closure")
-        .unwrap_or(json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(&key).expect("the symbol");
     let page = fluid_page(s);
     let snapped = s.slot_box(page, at, 1).expect("a point").0;
@@ -144,7 +144,7 @@ fn place_into(
             "device.place",
             json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [snapped.0, snapped.1],
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}},
-            "copies": copies["copies"], "into": terminal.to_string()}),
+            "copies": copies, "into": terminal.to_string()}),
         );
     });
     out.map(|()| made[0])
@@ -268,7 +268,7 @@ fn a_free_box_is_redrawn_as_its_positions_with_its_valves_and_tubes() {
     let copies = s
         .starter_embed_part(part, &key)
         .expect("closure")
-        .unwrap_or(json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(&key).expect("the black box");
     let (pos, _) = s.slot_box(page, (60_000_000, 40_000_000), 1).expect("a point");
     let grid = s
@@ -285,7 +285,7 @@ fn a_free_box_is_redrawn_as_its_positions_with_its_valves_and_tubes() {
             json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1],
             "box": {"outline": [[0, 0], [at(40), 0], [at(40), at(20)], [0, at(20)]]},
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "K"}},
-            "copies": copies["copies"]}),
+            "copies": copies}),
         )
         .expect("a free box");
     });
@@ -391,7 +391,7 @@ fn place_terminal_of(s: &mut Session, number: &str, at: (i64, i64)) -> Uuid {
     let copies = s
         .starter_embed_part(part, &key)
         .expect("closure")
-        .unwrap_or(json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(&key).expect("the black box");
     let page = fluid_page(s);
     let count = s.part_positions(part).expect("the terminal's positions");
@@ -402,7 +402,7 @@ fn place_terminal_of(s: &mut Session, number: &str, at: (i64, i64)) -> Uuid {
             "box.black",
             json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1], "box": b,
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "K"}},
-            "copies": copies["copies"]}),
+            "copies": copies}),
         )
         .expect("the terminal");
     });
@@ -490,10 +490,7 @@ fn draw_box(s: &mut Session, page: Uuid, function: Uuid, kx: i64, ky: i64) -> Ve
         .map(|((_, idx), k)| json!({"idx": idx, "pos": [at(kx + k) - at(kx), 0], "dir": "up"}))
         .collect();
     let (w, h) = (at(kx + n + 1) - at(kx), at(ky + 4) - at(ky));
-    let copies = s
-        .starter_embed(&key)
-        .map(|e| e["copies"].clone())
-        .unwrap_or(json!([]));
+    let copies = s.starter_embed(&key).map(|e| e.copies).unwrap_or_default();
     run(
         s,
         "box.black",
@@ -699,7 +696,7 @@ fn place_drawn_terminal(s: &mut Session, at: (i64, i64)) -> Uuid {
     let copies = s
         .starter_embed_part(part, &key)
         .expect("closure")
-        .map(|c| c["copies"].as_array().cloned().unwrap_or_default())
+        .map(|c| c.copies)
         .unwrap_or_default();
     let copies = merged(copies, s.cell_copies(None, &[], Some(page)));
     let symbol = s.starter_symbol_copy(&key).expect("the black box");
@@ -968,7 +965,7 @@ fn a_project_made_before_draws_its_valves_in_the_terminal() {
     run(&mut s, "page.create", json!({"kind": "fluid", "number": 202})).expect("page 202");
     let page202 = s.page_tables("202").expect("page 202").page;
     let key = edition(&s, "ew.iso.valve-5-2-sol-spring");
-    let embed = s.starter_embed(&key).unwrap_or(json!({"copies": []}));
+    let embed = s.starter_embed(&key).map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(&key).expect("the valve symbol");
     let function = ew_derive::valve_functions(&s.query(), Id::from_uuid(b))[0];
     let at = s
@@ -979,7 +976,7 @@ fn a_project_made_before_draws_its_valves_in_the_terminal() {
         &mut s,
         "device.place",
         json!({"page": page202.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
-        "target": {"existing_function": {"function": function.as_uuid().to_string()}}, "copies": embed["copies"]}),
+        "target": {"existing_function": {"function": function.as_uuid().to_string()}}, "copies": embed}),
     )
     .expect("b on page 202");
     let mut params = fix.params.clone();

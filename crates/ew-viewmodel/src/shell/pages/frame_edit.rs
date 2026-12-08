@@ -1373,13 +1373,9 @@ impl ShellModel {
             &facts.frame_forks
         };
         grid.forks = forks.iter().map(|u| Id::from_uuid(*u)).collect();
-        let command = match AnyCommand::of(&grid) {
-            Ok(command) => command,
-            Err(e) => return Some(crate::shell::tools::command_failed(&e, &Value::Null)),
-        };
         self.props.edit = None;
         self.props.choices = None;
-        let out = self.preview_host_card(SetFrameGrid::NAME, command.params, key!("reason-frame-grid"));
+        let out = self.preview_host_card(&grid, key!("reason-frame-grid"));
         // The rows show the card's values.
         self.props.key = None;
         Some(out)
@@ -1496,7 +1492,7 @@ impl ShellModel {
         if in_form {
             self.dialog = None;
         }
-        self.preview_host_card("frames.adopt", params, key!("reason-frame-adopt"))
+        self.preview_host_card(&params, key!("reason-frame-adopt"))
     }
 }
 

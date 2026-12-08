@@ -245,7 +245,7 @@ fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() 
         json!({"after": after.to_string(), "grid": {"num": 4_000_000, "den": 1}}),
     );
     let embed = s.starter_embed("ew.iec.mcb-1p").expect("the 4 mm symbol");
-    common::run_cmd(&mut s, "library.embed", embed);
+    common::run_cmd(&mut s, "library.embed", json!(embed));
     let symbol_of = |s: &Session, key: &str| -> Uuid {
         (s.query().symbols().iter())
             .find(|(_, c)| c.item.meta.key.as_ref().is_some_and(|k| k.as_str() == key))
@@ -368,7 +368,7 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
     let fndefs: Vec<serde_json::Value> = s
         .starter_embed_part(mcb2.id.as_uuid(), "ew.iec.mcb-1pn@qet10")
         .expect("resolves")
-        .and_then(|c| c["copies"].as_array().cloned())
+        .map(|c| c.copies)
         .unwrap_or_default()
         .into_iter()
         .filter(|d| d["$k"] == "fndef")

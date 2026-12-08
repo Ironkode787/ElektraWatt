@@ -34,7 +34,7 @@ fn import(s: &mut Session) -> ew_api::Receipt {
     assert_eq!(parts.siblings.len(), 4, "every sibling table lies beside it");
     let cmd = AnyCommand {
         name: PARTS_IMPORT.into(),
-        params: parts.params(),
+        params: serde_json::json!(parts.params()),
     };
     let preview = s
         .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))
@@ -137,7 +137,7 @@ fn a_bom_prefixed_parts_table_imports_the_same_copies() {
     let mut s = session();
     let cmd = AnyCommand {
         name: PARTS_IMPORT.into(),
-        params: marked.params(),
+        params: serde_json::json!(marked.params()),
     };
     let preview = s
         .preview_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))

@@ -1717,8 +1717,12 @@ impl ShellModel {
         let goes = super::row_ops::page_delete_targets(marked);
         let label = match &goes {
             Ok(targets) => {
-                let count = |kind: &str| targets.iter().filter(|t| t["kind"] == kind).count();
-                let (pages, blocks) = (count("page"), count("report_block"));
+                let count =
+                    |kind: ew_api::commands::KindName| targets.iter().filter(|t| t.kind == kind).count();
+                let (pages, blocks) = (
+                    count(ew_api::commands::KindName::Page),
+                    count(ew_api::commands::KindName::ReportBlock),
+                );
                 let mut parts = Vec::new();
                 if pages > 0 {
                     parts.push(strings::format_count(count_key!("canvas-marking-pages"), pages));

@@ -135,7 +135,7 @@ happened. A command the engine kept (a preview's, a history step's) was read and
 by hand and not yet committed may hold a person's input the reader refuses, and the site that reads it back goes on to
 the commit, where the engine refuses in words. A site that rewrites a command it has read goes on with the command as it
 was built when `parse` refuses, and refuses with the error of `AnyCommand::of` (worded as every refused command is) only
-when the rewritten command cannot be written. A command's canonical form is what its struct writes: a member
+when the rewritten command cannot be written. A helper through which the shell or the session sends a command takes the command (the `DynCommand` the session's own door takes, which a struct and an `AnyCommand` both are), never a name and JSON, and a function that gives the parameters of a command gives its struct, or the type of the member it gives a value for. A command's canonical form is what its struct writes: a member
 the struct skips at its default is left out, one it always writes is written, and a reader takes a missing member as
 its default. The journal and the history keep this form; a shell site that still writes its parameters by hand
 records them as written until it builds the struct. Aliases resolve to one command: the

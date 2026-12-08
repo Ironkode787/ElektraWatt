@@ -12,6 +12,7 @@ use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
+use ew_api::commands::SetProjectSettings;
 use serde_json::{Map, Value, json};
 
 impl ShellModel {
@@ -795,8 +796,10 @@ impl ShellModel {
             patch_size_profile(existing, &control, &mains)
         };
         let out = self.set_standard(
-            "project.settings.set",
-            json!({ "member": "size_profile", "value": value }),
+            &SetProjectSettings {
+                member: "size_profile".to_owned(),
+                value,
+            },
             key!("wizard-field-size"),
         );
         self.form_done(ACTION, out)
@@ -832,8 +835,10 @@ impl ShellModel {
             }
         };
         let out = self.set_standard(
-            "project.settings.set",
-            json!({ "member": "colour_profile", "value": value }),
+            &SetProjectSettings {
+                member: "colour_profile".to_owned(),
+                value,
+            },
             key!("wizard-field-colour"),
         );
         self.form_done(ACTION, out)
@@ -867,8 +872,10 @@ impl ShellModel {
         let existing = self.project_setting_extra("numbering");
         let value = patch_numbering(existing, &device_format, &strip_format);
         let out = self.set_standard(
-            "project.settings.set",
-            json!({ "member": "numbering", "value": value }),
+            &SetProjectSettings {
+                member: "numbering".to_owned(),
+                value,
+            },
             key!("wizard-step-numbering"),
         );
         self.form_done(ACTION, out)

@@ -846,10 +846,8 @@ fn starter_embed_part_names_every_missing_fndef() {
         .starter_embed_part(part, "ew.iec.contact-no@qet10")
         .expect("the starter symbol and its FnDef")
         .expect("the symbol and its FnDef");
-    let keys = |v: &Value| -> Vec<String> {
-        v["copies"]
-            .as_array()
-            .expect("copies")
+    let keys = |v: &ew_api::commands::EmbedLibraryCopies| -> Vec<String> {
+        v.copies
             .iter()
             .map(|c| c["meta"]["key"].as_str().expect("a key").to_owned())
             .collect()
@@ -889,7 +887,7 @@ fn starter_embed_part_names_every_missing_fndef() {
     );
     // Embedding the first leaves the contact nothing to embed and the black box its symbol only; embedding that leaves
     // both calls nothing.
-    run(&mut s, "library.embed", first);
+    run(&mut s, "library.embed", json!(first));
     assert!(
         s.starter_embed_part(part, "ew.iec.contact-no@qet10")
             .expect("nothing more")
@@ -900,7 +898,7 @@ fn starter_embed_part_names_every_missing_fndef() {
         .expect("the black-box symbol")
         .expect("the black-box symbol");
     assert_eq!(keys(&symbol_only), ["ew.gen.blackbox@qet10"]);
-    run(&mut s, "library.embed", symbol_only);
+    run(&mut s, "library.embed", json!(symbol_only));
     assert!(
         s.starter_embed_part(part, "ew.gen.blackbox@qet10")
             .expect("nothing more")

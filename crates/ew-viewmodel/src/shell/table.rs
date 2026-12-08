@@ -241,6 +241,7 @@ impl ShellModel {
             Err(StripEditError::Invalid(message)) => Err(Outcome::Failed {
                 message: super::tools::rejected_words("", Some(&message)),
             }),
+            Err(StripEditError::Command(e)) => Err(super::tools::command_failed(&e, &Value::Null)),
             Err(StripEditError::Ambiguous(choices)) => Err(failed(
                 key!("error-accessory-part-ambiguous"),
                 &[&choices
@@ -472,6 +473,9 @@ impl ShellModel {
             Err(StripEditError::Invalid(message)) => {
                 CellValue::Invalid(super::tools::rejected_words("", Some(&message)))
             }
+            Err(StripEditError::Command(e)) => {
+                CellValue::Invalid(super::tools::command_error_message(&e, &Value::Null))
+            }
             Err(StripEditError::Ambiguous(choices)) => {
                 CellValue::Ambiguous(choices.into_iter().map(|c| (c.text, c.value)).collect())
             }
@@ -681,7 +685,10 @@ impl ShellModel {
         let edit = PendingEdit {
             kind,
             label: gesture.column_labels(),
-            ..PendingEdit::for_command(&name, params.clone())
+            ..PendingEdit::for_command(AnyCommand {
+                name: name.clone(),
+                params: params.clone(),
+            })
         };
         self.close_edit(gesture.nav);
         self.props.card = Some(Card {
@@ -704,7 +711,11 @@ impl ShellModel {
 
     /// Commits a kept, fresh preview of a gesture's command and shows the toast.
     fn commit_gesture(&mut self, state: PreviewState, c: &Compiled, gesture: &Gesture) -> Outcome {
-        let out = self.commit(c.name.to_owned(), c.params.clone(), Kept::Card(state, None));
+        let command = AnyCommand {
+            name: c.name.to_owned(),
+            params: c.params.clone(),
+        };
+        let out = self.commit(&command, Kept::Card(state, None));
         match &out {
             Outcome::Done => {
                 self.close_edit(gesture.nav);

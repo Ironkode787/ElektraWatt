@@ -12,7 +12,8 @@
 //! station on a page (Draw on a page…, Place here, the To do list's next step) in `station/draw.rs`; the fluid
 //! commands in `shell/fluid/fluid.rs`, the PLC import and export in `shell/plc/plc_exchange.rs`.
 
-use ew_api::output::Uuid;
+use ew_api::commands::{OccupancyParam, SetValveOccupancy};
+use ew_api::output::{Id, Uuid};
 use serde_json::{Value, json};
 
 use crate::area::{StationCursor, StationTab};
@@ -211,21 +212,26 @@ impl ShellModel {
         ))
     }
 
-    /// The `command.run` parameters that set position `position` of valve module `module` to `occupancy`
-    /// (`valve.set_occupancy`), with the copies a library valve part needs and the symbols that draw it in its cell.
-    pub fn occupancy_params(&self, module: Uuid, position: u32, occupancy: Value) -> Value {
-        let mut params =
-            json!({ "module": module.to_string(), "position": position, "occupancy": occupancy });
-        let part = params["occupancy"]["valve"]["part"]
-            .as_str()
-            .and_then(|p| p.parse::<Uuid>().ok());
-        if let (Some(part), Some(session)) = (part, self.project_session()) {
-            let copies = valve_copies(session, module, part);
-            if !copies.is_empty() {
-                params["copies"] = Value::Array(copies);
+    /// The `valve.set_occupancy` that sets position `position` of valve module `module` to `occupancy`, with the copies
+    /// a library valve part needs and the symbols that draw it in its cell.
+    pub fn occupancy_params(
+        &self,
+        module: Uuid,
+        position: u32,
+        occupancy: OccupancyParam,
+    ) -> SetValveOccupancy {
+        let copies = match (&occupancy, self.project_session()) {
+            (OccupancyParam::Valve { part: Some(part), .. }, Some(session)) => {
+                valve_copies(session, module, part.as_uuid())
             }
+            _ => Vec::new(),
+        };
+        SetValveOccupancy {
+            module: Id::from_uuid(module),
+            position,
+            occupancy,
+            copies,
         }
-        json!({ "cmd": "valve.set_occupancy", "params": params })
     }
 
     /// The station view of the focused group's active tab; `None` while that tab shows a page.

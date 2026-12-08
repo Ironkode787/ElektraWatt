@@ -50,7 +50,7 @@ fn after_one_symbol_is_moved_a_second_press_offers_nothing() {
                 let Some(params) = plan(&s).params else {
                     continue;
                 };
-                s.execute(&cmd("layout.apply", params)).expect("layout.apply");
+                s.execute(&params).expect("layout.apply");
                 let again = plan(&s);
                 assert!(
                     again.params.is_none(),

@@ -14,6 +14,7 @@
 
 use std::sync::Arc;
 
+use ew_api::commands::{Command as _, SetManyFields};
 use ew_api::{AnyCommand, Exposure, Submit};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value};
@@ -300,13 +301,13 @@ impl ShellModel {
         if results.truncated {
             return Outcome::refused(key!("reason-find-truncated"));
         }
-        let Some(params) = results.replace_command() else {
+        let Some(command) = results.replace_command() else {
             return Outcome::refused(key!("reason-find-nothing"));
         };
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
-        let name = "fields.set_many";
+        let name = SetManyFields::NAME;
         match project.session.command_meta(name) {
             Some(meta) if meta.exposure == Exposure::Edit => {}
             Some(_) => {
@@ -321,24 +322,17 @@ impl ShellModel {
             return Outcome::Done;
         };
         let hits = results.changes();
-        let edits = params["edits"].as_array().cloned().unwrap_or_default();
-        let targets: Vec<String> = edits
+        let targets: Vec<String> = command
+            .edits
             .iter()
-            .flat_map(|e| e["targets"].as_array().cloned().unwrap_or_default())
-            .filter_map(|t| t.as_str().map(str::to_owned))
+            .flat_map(|e| e.targets.iter().map(ToString::to_string))
             .collect();
-        let first = edits.first();
-        let kind = first
-            .and_then(|e| e["kind"].as_str())
-            .unwrap_or("device")
-            .to_owned();
-        let path = first
-            .and_then(|e| e["path"].as_str())
-            .unwrap_or_default()
-            .to_owned();
-        let cmd = AnyCommand {
-            name: name.to_owned(),
-            params: params.clone(),
+        let first = command.edits.first();
+        let kind = first.map_or("device", |e| e.kind.kind().name()).to_owned();
+        let path = first.map(|e| e.path.clone()).unwrap_or_default();
+        let cmd = match AnyCommand::of(&command) {
+            Ok(cmd) => cmd,
+            Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(super::ShellModel::origin_of(
             self.mode,
@@ -350,7 +344,7 @@ impl ShellModel {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let result = project.session.preview_with(&cmd, submit);
+        let result = project.session.preview_with(&command, submit);
         let derived = match &result {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
@@ -358,7 +352,7 @@ impl ShellModel {
         // The records the replace changes, from the preview's difference: one entry of `fields.set_many` is made per
         // (kind, path, value), so the entries' targets summed would count a record twice for two replaced fields.
         let records = result.as_ref().map_or(0, |p| p.diff().len());
-        let result = result.map_err(|e| self.refusal_for_find(&e, &params));
+        let result = result.map_err(|e| self.refusal_for_find(&e, &command));
         let edit = PendingEdit {
             row: String::new(),
             kind: kind.clone(),
@@ -377,7 +371,7 @@ impl ShellModel {
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                command: params,
+                command: edit.command.params.clone(),
                 name: name.to_owned(),
                 result,
                 derived,
@@ -398,7 +392,7 @@ impl ShellModel {
     /// A command refusal of the replace as the pane shows it (the refusal per field): a pointer below
     /// `/edits/<i>` names the entry's record by its subject in the results and the field by its path ("on -201U5-Q1
     /// (function_text): ..."); other IDs as folios or "a record".
-    fn refusal_for_find(&self, e: &ew_api::CmdError, params: &Value) -> PreviewRefusal {
+    fn refusal_for_find(&self, e: &ew_api::CmdError, command: &SetManyFields) -> PreviewRefusal {
         let subject = |uuid: &str| {
             self.find.results().and_then(|r| {
                 r.hits
@@ -420,15 +414,18 @@ impl ShellModel {
                 let mut parts = path.trim_start_matches('/').split('/');
                 match (parts.next(), parts.next().and_then(|i| i.parse::<usize>().ok())) {
                     (Some("edits"), Some(i)) => {
-                        let entry = &params["edits"][i];
+                        let entry = command.edits.get(i);
                         let k = match (parts.next(), parts.next().and_then(|k| k.parse::<usize>().ok())) {
                             (Some("targets"), Some(k)) => k,
                             _ => 0,
                         };
                         // The record by its ID, which reads as its words (or "a record") as every record ID of the
                         // sentence does, when the refusal is shown.
-                        let target = entry["targets"][k].as_str().unwrap_or_default();
-                        let field = entry["path"].as_str().unwrap_or_default();
+                        let target = entry
+                            .and_then(|e| e.targets.get(k))
+                            .map(ToString::to_string)
+                            .unwrap_or_default();
+                        let field = entry.map_or("", |e| e.path.as_str());
                         Some(ew_api::Text::bare(format!("{target} ({field})")))
                     }
                     _ => None,
@@ -456,11 +453,7 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            let outcome = self.commit(
-                edit.command.name.clone(),
-                edit.command.params.clone(),
-                Kept::Card(preview, None),
-            );
+            let outcome = self.commit(&edit.command, Kept::Card(preview, None));
             if outcome == Outcome::Done {
                 self.find.note = Some(strings::format(key!("find-replaced"), &[&hits.to_string()]));
             }

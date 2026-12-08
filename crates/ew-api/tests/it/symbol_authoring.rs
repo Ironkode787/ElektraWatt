@@ -223,12 +223,7 @@ fn authored_symbol_closure_is_carried_when_placing_a_part_without_a_template() {
         .starter_embed_part(id, &address)
         .unwrap()
         .expect("authored symbol closure");
-    session
-        .execute(&AnyCommand {
-            name: "library.embed".into(),
-            params,
-        })
-        .unwrap();
+    session.execute(&params).unwrap();
     assert!(session.query().symbols().contains(symbol.id));
     assert!(session.starter_embed_part(id, &address).unwrap().is_none());
 }

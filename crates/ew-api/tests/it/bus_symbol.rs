@@ -423,7 +423,7 @@ fn a_station_placed_on_a_bus_page_gets_a_port_function_per_interface() {
     let mut copies: Vec<Value> = s
         .starter_embed_part(part.id.as_uuid(), key)
         .expect("the closure")
-        .map(|c| c["copies"].as_array().cloned().unwrap_or_default())
+        .map(|c| c.copies)
         .unwrap_or_default();
     let fndefs: Vec<Uuid> = ew_api::output::part_interfaces(&part.item)
         .iter()

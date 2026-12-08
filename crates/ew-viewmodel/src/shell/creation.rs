@@ -23,8 +23,9 @@
 //! **After a page is created** the focused tab shows it: a person who creates a page works on it next, and a page
 //! change ends a modal tool like any other.
 
-use ew_api::AnyCommand;
-use ew_api::output::PageRow;
+use ew_api::commands::SetPageGrid;
+use ew_api::output::{Id, PageRow};
+use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use super::forms::{Field, FormDialog, Spec, field, text_param};
@@ -58,16 +59,18 @@ pub const PAGE_TYPES: &[&str] = &[
 /// `Grid::QET_10PX`. The action's signature names this set (`enum(@PAGE_GRIDS)`).
 pub const PAGE_GRIDS: &[&str] = &["mm4", "qet_10px"];
 
-/// The grid of a word of [`PAGE_GRIDS`] as `page.create` takes it (`{num, den}` nanometres per step).
-pub(crate) fn page_grid_value(word: &str) -> Option<Value> {
+/// The grid of a word of [`PAGE_GRIDS`].
+pub(crate) fn page_grid(word: &str) -> Option<Grid> {
     match word {
-        "mm4" => Some(json!({"num": 4_000_000, "den": 1})),
-        "qet_10px" => {
-            let qet = ew_units::Grid::QET_10PX;
-            Some(json!({"num": qet.num(), "den": qet.den()}))
-        }
+        "mm4" => Some(Grid::MM4),
+        "qet_10px" => Some(Grid::QET_10PX),
         _ => None,
     }
+}
+
+/// The grid of a word of [`PAGE_GRIDS`] as a row's value takes it (`{num, den}` nanometres per step).
+pub(crate) fn page_grid_value(word: &str) -> Option<Value> {
+    serde_json::to_value(page_grid(word)?).ok()
 }
 
 /// The word of [`PAGE_GRIDS`] of a grid of `num` nanometres per `den` steps, `None` for any other grid.
@@ -588,18 +591,19 @@ impl ShellModel {
             .count()
     }
 
-    /// `page.set_grid`'s parameters for page `page` and the grid `grid`, with the page's drawing area as the router
+    /// `page.set_grid` for page `page` and the grid `grid`, with the page's drawing area as the router
     /// reads it (`Session::page_area_nm`), so that the fit keeps a pin's wire its way to the edge
     /// (doc 06 §8 item 3).
-    fn set_grid_params(&self, page: ew_api::output::Uuid, grid: Value) -> Value {
-        let mut params = json!({"page": page.to_string(), "grid": grid});
+    fn set_grid(&self, page: ew_api::output::Uuid, grid: Grid) -> SetPageGrid {
         let area = self
             .tables_of_page(page)
-            .and_then(|(folio, _)| Some(json!(self.project.as_ref()?.session.page_area_nm(&folio)?)));
-        if let (Some(area), Some(p)) = (area, params.as_object_mut()) {
-            p.insert("area".into(), area);
+            .and_then(|(folio, _)| self.project.as_ref()?.session.page_area_nm(&folio))
+            .map(|[a, b]| (Pt2::new(Nm(a[0]), Nm(a[1])), Pt2::new(Nm(b[0]), Nm(b[1]))));
+        SetPageGrid {
+            page: Id::from_uuid(page),
+            grid,
+            area,
         }
-        params
     }
 
     /// Counts what moves when the question's page takes the grid `word` (`page.set_grid`'s preview), for its foot.
@@ -608,10 +612,7 @@ impl ShellModel {
             return;
         };
         let moved = (|| {
-            let cmd = AnyCommand {
-                name: "page.set_grid".into(),
-                params: self.set_grid_params(page, page_grid_value(word)?),
-            };
+            let cmd = self.set_grid(page, page_grid(word)?);
             let submit = self.tool_submit();
             let preview = self.project.as_mut()?.session.preview_with(&cmd, submit).ok()?;
             Some(Self::grid_fit_moved(preview.diff()))
@@ -660,7 +661,7 @@ impl ShellModel {
         if word.is_empty() {
             return self.form_missing(&PAGE_GRID_FIT, p, "grid");
         }
-        let Some(value) = page_grid_value(&word) else {
+        let Some(grid) = page_grid(&word) else {
             return self.form_failed(
                 PAGE_GRID_FIT.action,
                 strings::format(key!("error-page-grid"), &[&word, &PAGE_GRIDS.join(", ")]),
@@ -673,7 +674,7 @@ impl ShellModel {
         else {
             return Outcome::refused(key!("reason-no-page"));
         };
-        let out = self.host_create("page.set_grid", self.set_grid_params(page, value));
+        let out = self.host_create(&self.set_grid(page, grid));
         let out = self.form_done(PAGE_GRID_FIT.action, out);
         if out != Outcome::Done {
             return out;
@@ -691,10 +692,7 @@ impl ShellModel {
         });
         if let Some(params) = plan.as_ref().and_then(|p| p.params.clone()) {
             let rev = self.revision();
-            let routed = self.run_commit(&AnyCommand {
-                name: "layout.apply".into(),
-                params,
-            });
+            let routed = self.run_commit(&params);
             if routed == Outcome::Done
                 && self.revision() != rev
                 && let Some(pr) = &mut self.project

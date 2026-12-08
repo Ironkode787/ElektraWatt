@@ -4,6 +4,9 @@
 //! The holes of a surface in the window (doc 12 §10.6, doc 13 §9.2): Add hole here… (`layout.feature_add`), the form
 //! of a hole by hand on the focused panel page's surface, and Hole tables (`lists.holes`), the project's hole table.
 
+use ew_api::commands::{AddFeature, PlaceGlands};
+use ew_api::output::Id;
+use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -95,16 +98,13 @@ impl ShellModel {
         let (Ok(u), Ok(v)) = (i64::try_from(u), i64::try_from(v)) else {
             return self.form_failed(ACTION, strings::text(key!("feature-form-xy")).to_owned());
         };
-        let mut params = json!({
-            "surface": tables.surface.to_string(),
-            "at": [u, v],
-            "kind": kind,
-            "size": size,
+        let out = self.host_create(&AddFeature {
+            surface: Id::from_uuid(tables.surface),
+            at: Pt2::new(Nm(u), Nm(v)),
+            kind: kind.to_owned(),
+            size: size.to_owned(),
+            purpose: text(PURPOSE).map(str::to_owned),
         });
-        if let Some(purpose) = text(PURPOSE) {
-            params["purpose"] = json!(purpose);
-        }
-        let out = self.host_create("layout.feature.add", params);
         self.layout_form_done(ACTION, out)
     }
 
@@ -136,26 +136,22 @@ impl ShellModel {
         &self,
         surface: ew_api::output::Uuid,
         list: Option<&str>,
-    ) -> Result<Vec<String>, Outcome> {
+    ) -> Result<Vec<ew_api::output::Uuid>, Outcome> {
         let Some(session) = self.project.as_ref().map(|x| &x.session) else {
             return Err(Outcome::refused(key!("reason-no-project")));
         };
-        let cables: Vec<String> = match list {
+        let cables: Vec<ew_api::output::Uuid> = match list {
             Some(list) => {
                 let mut out = Vec::new();
                 for r in list.split(',').map(str::trim).filter(|r| !r.is_empty()) {
                     match session.resolve_reference(r) {
-                        Ok(id) => out.push(id.to_string()),
+                        Ok(id) => out.push(id),
                         Err(why) => return Err(Outcome::Refused { reason: why }),
                     }
                 }
                 out
             }
-            None => session
-                .waiting_glands(surface)
-                .iter()
-                .map(ToString::to_string)
-                .collect(),
+            None => session.waiting_glands(surface).to_vec(),
         };
         if cables.is_empty() {
             let reason: ew_api::Text = if list.is_none() {
@@ -248,7 +244,7 @@ impl ShellModel {
             Ok(c) => c,
             Err(out) => return out,
         };
-        let ids: Vec<ew_api::output::Uuid> = cables.iter().filter_map(|c| c.parse().ok()).collect();
+        let ids = cables;
         let session = self.project.as_ref().map(|x| &x.session);
         let row = session
             .map(|s| s.gland_row(tables.surface, &ids))
@@ -293,10 +289,7 @@ impl ShellModel {
         let dropped =
             dropped.and_then(|s| Some(tables.to_surface(self.canvas()?.page().snapper.sheet_to_page(s))));
         let (u, v) = match (dropped, cables.as_slice()) {
-            (Some(at), [one]) => match one.parse() {
-                Ok(cable) => session.gland_snap(tables.surface, cable, at),
-                Err(_) => at,
-            },
+            (Some(at), [one]) => session.gland_snap(tables.surface, *one, at),
             (Some(at), _) => at,
             (None, _) => {
                 let at = (measured.0.unwrap_or(40_000_000), measured.1.unwrap_or(40_000_000));
@@ -306,10 +299,11 @@ impl ShellModel {
         let (Ok(u), Ok(v)) = (i64::try_from(u), i64::try_from(v)) else {
             return failed(key!("error-bad-param"), &["x"]);
         };
-        self.host_create(
-            "layout.glands_place",
-            json!({"surface": tables.surface.to_string(), "at": [u, v], "cables": cables}),
-        )
+        self.host_create(&PlaceGlands {
+            surface: Id::from_uuid(tables.surface),
+            at: Pt2::new(Nm(u), Nm(v)),
+            cables: cables.into_iter().map(Id::from_uuid).collect(),
+        })
     }
 
     /// How many cables' glands wait to be placed in the cabinet of `surface`, and whether `surface` takes them (a side,

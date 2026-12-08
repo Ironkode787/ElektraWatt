@@ -15,12 +15,20 @@
 //!
 //! Not here: what the view shows is in `shell/plc/station.rs`; drawing the station on a page in `station/draw.rs`.
 
-use ew_api::output::Uuid;
+use ew_api::DynCommand;
+use ew_api::commands::{
+    AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage,
+    OccupancyParam, RemoveFromRack, SetFields, SetManyFields, TargetRef, ValveStateParam,
+};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::MlText;
+use ew_units::Pt2;
 use serde_json::{Map, Value, json};
 
 use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
 use crate::key;
+use crate::shell::tools::command_of;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -152,17 +160,21 @@ impl ShellModel {
         // and taken in one step (`rep.move_to_new_page`); the toast names it.
         if folio == "new" {
             let before: Vec<Uuid> = self.page_rows().iter().map(|r| r.id).collect();
-            let reps: Vec<String> = drawings.iter().map(|(rep, _)| rep.to_string()).collect();
-            let title = strings::text(key!("rack-draw-page-title"));
-            let mut params = json!({"reps": reps, "title": title});
+            let mut command = MoveRepsToNewPage {
+                reps: drawings.iter().map(|(rep, _)| Id::from_uuid(*rep)).collect(),
+                title: MlText::neutral(strings::text(key!("rack-draw-page-title"))),
+                number: None,
+                new_section: None,
+                keep: self.move_keep(),
+            };
             if let Some((_, on)) = drawings.first() {
-                self.new_page_folio(*on, &mut params);
+                (command.number, command.new_section) = self.new_page_folio(*on);
             }
-            if let Some(card) = self.move_card("rep.move_to_new_page", &mut params, None, false) {
+            if let Some(card) = self.move_card(&command, None, false) {
                 return card;
             }
-            let makes = params.get("new_section").is_some();
-            let out = self.rack_commit(cursor, "rep.move_to_new_page", params);
+            let makes = command.new_section.is_some();
+            let out = self.rack_commit(cursor, &command);
             if out != Outcome::Done {
                 return out;
             }
@@ -201,10 +213,10 @@ impl ShellModel {
         let Some(page) = page else {
             return failed(key!("error-bad-param"), &["folio"]);
         };
-        let reps: Vec<String> = drawings
+        let reps: Vec<Id<_>> = drawings
             .into_iter()
             .filter(|(_, on)| *on != page)
-            .map(|(rep, _)| rep.to_string())
+            .map(|(rep, _)| Id::from_uuid(rep))
             .collect();
         if reps.is_empty() {
             return self.rack_refuse(
@@ -212,11 +224,21 @@ impl ShellModel {
                 strings::text(key!("reason-rack-move-same-page")).to_owned(),
             );
         }
-        let mut params = json!({"reps": reps, "page": page.to_string()});
-        if let Some(card) = self.move_card("rep.move", &mut params, None, false) {
+        let command = MoveReps {
+            reps,
+            delta: Pt2::ORIGIN,
+            page: Some(Id::from_uuid(page)),
+            steps: None,
+            items: Vec::new(),
+            routes: Vec::new(),
+            connect: Vec::new(),
+            into: None,
+            keep: self.move_keep(),
+        };
+        if let Some(card) = self.move_card(&command, None, false) {
             return card;
         }
-        let out = self.rack_commit(cursor, "rep.move", params);
+        let out = self.rack_commit(cursor, &command);
         if out == Outcome::Done {
             let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
         }
@@ -534,18 +556,14 @@ impl ShellModel {
 
     /// Commits a change of the station on show: a refusal stays at `place` of its rack, a change clears it; a change
     /// that moved addresses says so under the rack (the rack's order is the truth for slots and addresses).
-    fn rack_commit(&mut self, place: Option<StationCursor>, name: &str, params: Value) -> Outcome {
+    fn rack_commit(&mut self, place: Option<StationCursor>, cmd: &dyn DynCommand) -> Outcome {
         let addresses = |s: &Self| -> Vec<(Option<Uuid>, String)> {
             s.shown_rack()
                 .map(|v| v.rows.into_iter().map(|r| (r.module, r.addresses)).collect())
                 .unwrap_or_default()
         };
         let before = addresses(self);
-        let cmd = ew_api::AnyCommand {
-            name: name.to_owned(),
-            params,
-        };
-        let out = self.run_commit(&cmd);
+        let out = self.run_commit(cmd);
         let error = match &out {
             Outcome::Done => None,
             Outcome::Failed { message } => Some(message.clone()),
@@ -624,9 +642,12 @@ impl ShellModel {
                 return self.rack_refuse(cursor, strings::format(key!("rack-no-free-position"), &[&tag]));
             };
             let place = StationCursor::Position { module, position };
-            let occupancy = json!({ "valve": { "state": "used", "part": part.copy.to_string() } });
+            let occupancy = OccupancyParam::Valve {
+                state: ValveStateParam::Used,
+                part: Some(Id::from_uuid(part.copy)),
+            };
             let run = self.occupancy_params(module, position, occupancy);
-            let out = self.rack_commit(Some(place), "valve.set_occupancy", run["params"].clone());
+            let out = self.rack_commit(Some(place), &run);
             if out == Outcome::Done {
                 self.rack_cursor(Some(place));
             }
@@ -728,7 +749,8 @@ impl ShellModel {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        let out = self.rack_commit(Some(place), "plc.add_module", params);
+        let add = or_return!(command_of::<AddModule>(params));
+        let out = self.rack_commit(Some(place), &add);
         if out == Outcome::Done {
             self.rack_cursor(Some(place));
         }
@@ -771,9 +793,12 @@ impl ShellModel {
         if other.is_some_and(|o| o.module == Some(module)) {
             return Outcome::Done;
         }
-        let set = |m: Uuid, rack: u16, slot: u32| {
-            json!({"kind": "device", "targets": [m.to_string()], "path": "plc_module.slot",
-                "value": {"rack": {"rack": rack, "slot": slot}}})
+        let set = |m: Uuid, rack: u16, slot: u32| SetFields {
+            kind: KindName::Device,
+            targets: vec![Id::from_uuid(m)],
+            path: "plc_module.slot".to_owned(),
+            value: json!({"rack": {"rack": rack, "slot": slot}}),
+            copies: Vec::new(),
         };
         let out = match other {
             Some(o) if row.positional && o.positional => {
@@ -791,20 +816,33 @@ impl ShellModel {
                 };
                 self.rack_commit(
                     Some(place),
-                    "assembly.attach",
-                    json!({"parent": station.to_string(), "children": [
-                        {"device": module.to_string(), "position": b},
-                        {"device": other.to_string(), "position": a}]}),
+                    &AttachChildren {
+                        parent: Id::from_uuid(station),
+                        children: vec![
+                            ChildSpec {
+                                device: Id::from_uuid(module),
+                                position: Some(b),
+                            },
+                            ChildSpec {
+                                device: Id::from_uuid(other),
+                                position: Some(a),
+                            },
+                        ],
+                        swap: false,
+                    },
                 )
             }
             Some(o) => self.rack_commit(
                 Some(place),
-                "fields.set_many",
-                json!({"edits": [
-                    set(module, rack, slot),
-                    set(o.module.unwrap_or_default(), row.rack, row.slot)]}),
+                &SetManyFields {
+                    edits: vec![
+                        set(module, rack, slot),
+                        set(o.module.unwrap_or_default(), row.rack, row.slot),
+                    ],
+                    copies: Vec::new(),
+                },
             ),
-            None => self.rack_commit(Some(place), "fields.set", set(module, rack, slot)),
+            None => self.rack_commit(Some(place), &set(module, rack, slot)),
         };
         if out == Outcome::Done {
             self.rack_cursor_on(module);
@@ -917,15 +955,16 @@ impl ShellModel {
             // A valve position: emptied, blanked or given another valve.
             StationCursor::Position { module, position } => {
                 let occupancy = match (op.as_str(), &part) {
-                    ("empty", _) => json!("empty"),
-                    ("blank", _) => json!({ "blank": {} }),
-                    ("replace", Some(x)) => {
-                        json!({ "valve": { "state": "used", "part": x.copy.to_string() } })
-                    }
+                    ("empty", _) => OccupancyParam::Empty,
+                    ("blank", _) => OccupancyParam::Blank { part: None },
+                    ("replace", Some(x)) => OccupancyParam::Valve {
+                        state: ValveStateParam::Used,
+                        part: Some(Id::from_uuid(x.copy)),
+                    },
                     _ => return Outcome::refused(key!("reason-rack-position")),
                 };
                 let run = self.occupancy_params(module, position, occupancy);
-                return self.rack_commit(Some(cursor), "valve.set_occupancy", run["params"].clone());
+                return self.rack_commit(Some(cursor), &run);
             }
             StationCursor::Head => {
                 return match op.as_str() {
@@ -966,13 +1005,18 @@ impl ShellModel {
             }
             "empty" if row.drawn => self.rack_commit(
                 Some(cursor),
-                "plc.remove_from_rack",
-                json!({"device": module.to_string()}),
+                &RemoveFromRack {
+                    device: Id::from_uuid(module),
+                },
             ),
             "empty" => self.rack_commit(
                 Some(cursor),
-                "edit.delete",
-                json!({"targets": [{"kind": "device", "id": module.to_string()}]}),
+                &DeleteSelection {
+                    targets: vec![TargetRef {
+                        kind: KindName::Device,
+                        id: Id::from_uuid(module),
+                    }],
+                },
             ),
             "replace" => {
                 let Some(part) = part else {
@@ -984,9 +1028,13 @@ impl ShellModel {
                     .unwrap_or_default();
                 self.rack_commit(
                     Some(cursor),
-                    "fields.set",
-                    json!({"kind": "device", "targets": [module.to_string()], "path": "parts",
-                        "value": [{"part": {"copy": part.copy.to_string()}, "qty": "1"}], "copies": copies}),
+                    &SetFields {
+                        kind: KindName::Device,
+                        targets: vec![Id::from_uuid(module)],
+                        path: "parts".to_owned(),
+                        value: json!([{"part": {"copy": part.copy.to_string()}, "qty": "1"}]),
+                        copies,
+                    },
                 )
             }
             "blank" => Outcome::refused(key!("reason-rack-position")),
@@ -1040,7 +1088,8 @@ impl ShellModel {
         {
             params["tag"] = parsed.value;
         }
-        let out = self.rack_commit(Some(StationCursor::Head), "plc.add_station", params);
+        let add = or_return!(command_of::<AddStation>(params));
+        let out = self.rack_commit(Some(StationCursor::Head), &add);
         if out != Outcome::Done {
             return out;
         }

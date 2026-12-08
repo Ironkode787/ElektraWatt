@@ -785,11 +785,7 @@ impl ShellModel {
         let Some(plan) = plan else {
             return Outcome::refused(key!("reason-eplan-no-change"));
         };
-        self.preview_host_card(
-            &plan.command.name,
-            plan.command.params,
-            key!("reason-library-update"),
-        )
+        self.preview_host_card(&plan.command, key!("reason-library-update"))
     }
 
     /// Save of the set (Save n to My parts): its new and changed parts written into My parts, read again as My parts is

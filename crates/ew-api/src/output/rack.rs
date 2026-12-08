@@ -16,6 +16,7 @@ use ew_units::{Nm, Pt2};
 use super::Uuid;
 use crate::Session;
 use crate::checks::{Finding, Rule, Scope};
+use crate::commands::GenerateOverview;
 
 /// One slot of the editor.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -52,6 +53,40 @@ pub struct RackRow {
     pub positional: bool,
     /// A valve terminal module's positions in order (1 … n), each with what holds it (one row each).
     pub positions: Vec<RackPosition>,
+}
+
+/// One device of [`StationDraw`]: a station or a module of it that "Draw on a page" draws.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct StationDevice {
+    /// The device.
+    pub device: Uuid,
+    /// Its part copy.
+    pub part: Uuid,
+    /// The function CP indices of it that electrical pages draw already (none: all of it is still to draw).
+    pub drawn: Vec<u16>,
+}
+
+/// What a station's `plc.draw_station` is laid out from ([`Session::station_draw_params`]): the place and the room of
+/// the page, the devices still to draw, and the starter black box that draws them. The shell lays the boxes out
+/// ([`crate::commands::DrawStation`]'s `boxes`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct StationDraw {
+    /// The station.
+    pub station: Uuid,
+    /// The page.
+    pub page: Uuid,
+    /// The starter black-box symbol copy of the page's grid.
+    pub symbol: Uuid,
+    /// The next free place of the page (page nm).
+    pub at: (i64, i64),
+    /// The drawing area's right edge, where a row wraps.
+    pub right: i64,
+    /// The drawing area's foot, where a card of inputs stands.
+    pub foot: i64,
+    /// The station and its modules in slot order that are still to draw.
+    pub devices: Vec<StationDevice>,
+    /// The library documents (`lib/` JSON form) the symbol needs embedded first; none when the project holds them.
+    pub copies: Vec<serde_json::Value>,
 }
 
 /// One valve position of a [`RackRow`].
@@ -977,14 +1012,14 @@ impl Session {
             .any(|m| ew_derive::overview_rep(&q, m).is_some())
     }
 
-    /// The parameters of `valve_terminal.generate_overview` for `station` (doc 11 §5.5, FR-FLU-033): the band is the
+    /// The `valve_terminal.generate_overview` for `station` (doc 11 §5.5, FR-FLU-033): the band is the
     /// drawing area of the frame on the page the overview starts from (`ew_derive::overview_start_page`: the first page
     /// of a member's overview representation, else the terminal's fluid page, else its own page), the row's y that of
     /// the first overview representation, else a
     /// third down the drawing area; the starter wide overview module (`ew.ovw.module-wide`, in the page grid's family) for the
     /// members not drawn yet, embedded with the command. `None` for an unknown or unplaced station or a page without a
     /// frame grid.
-    pub fn overview_params(&self, station: Uuid) -> Option<serde_json::Value> {
+    pub fn overview_params(&self, station: Uuid) -> Option<GenerateOverview> {
         let q = self.query();
         let head: Id<Device> = Id::from_uuid(station);
         q.devices().get(head)?;
@@ -1001,23 +1036,27 @@ impl Session {
         let y = drawn
             .first()
             .map_or(min.y.0 + (max.y.0 - min.y.0) / 3, |r| r.pos.y.0);
-        let mut params = serde_json::json!({
-            "station": station.to_string(), "left": min.x.0, "right": max.x.0, "y": y,
-        });
+        let mut overview = GenerateOverview {
+            station: head,
+            left: min.x,
+            right: max.x,
+            y: Nm(y),
+            symbol: None,
+            copies: Vec::new(),
+            title: Default::default(),
+        };
         if drawn.len() < members.len() {
             // The wide module: its texts (the part numbers, the valve glyphs' part numbers above it) keep their size on
             // every grid, and the QET edition of the narrow one, two thirds of it, had no room for the starter parts'
             // numbers.
             let grid = q.pages().get(page)?.grid;
             let key = ew_schema::starter::for_grid(ew_schema::starter::OVW_MODULE_WIDE, grid);
-            if let Some(symbol) = self.starter_symbol_copy(&key) {
-                params["symbol"] = serde_json::json!(symbol.to_string());
-            }
+            overview.symbol = self.starter_symbol_copy(&key).map(Id::from_uuid);
             if let Some(embed) = self.starter_embed(&key) {
-                params["copies"] = embed["copies"].clone();
+                overview.copies = embed.copies;
             }
         }
-        Some(params)
+        Some(overview)
     }
 
     /// What `plc.draw_station` needs for `station` on page `page` (Draw on this page): `at`, the next free place
@@ -1025,10 +1064,10 @@ impl Session {
     /// `right`, the drawing area's right, where the row wraps; `foot`, its foot, where a card of inputs stands
     /// (docs/design/06a-drafting.md §7.5); `devices`, the station and its modules in slot order that no electrical page
     /// draws yet ([`Session::off_electrical_pages`]) and the cards drawn in part ([`Session::cards_drawn_in_part`]), each
-    /// `[device, part copy, the function CP indices of it drawn already]`; the starter black box of the page's grid as
+    /// with its part copy and the function CP indices of it drawn already; the starter black box of the page's grid as
     /// `symbol`, with its `copies`. `None` for a page without a frame grid, a device that is no station, or no starter
     /// symbol.
-    pub fn station_draw_params(&self, station: Uuid, page: Uuid) -> Option<serde_json::Value> {
+    pub fn station_draw_params(&self, station: Uuid, page: Uuid) -> Option<StationDraw> {
         let q = self.query();
         let page_id: Id<ew_schema::Page> = Id::from_uuid(page);
         let (area, _) = super::scale_fit::drawing_area(&q, page_id)?;
@@ -1055,25 +1094,27 @@ impl Session {
         let symbol = self.starter_symbol_copy(&key)?;
         // The station, then its modules in slot order, each that no electrical page draws yet or draws in part, with its
         // part and its pins drawn.
-        let devices: Vec<serde_json::Value> = to_draw(&q, Id::from_uuid(station))?
+        let devices: Vec<StationDevice> = to_draw(&q, Id::from_uuid(station))?
             .into_iter()
             .filter_map(|(d, drawn)| {
                 let part = q.devices().get(d)?.own_part()?.part.copy;
-                Some(serde_json::json!([
-                    d.as_uuid().to_string(),
-                    part.as_uuid().to_string(),
-                    drawn
-                ]))
+                Some(StationDevice {
+                    device: d.as_uuid(),
+                    part: part.as_uuid(),
+                    drawn,
+                })
             })
             .collect();
-        let mut params = serde_json::json!({
-            "station": station.to_string(), "page": page.to_string(), "symbol": symbol.to_string(),
-            "at": [x, y], "right": max.x.0 - gap, "foot": max.y.0 - gap, "devices": devices,
-        });
-        if let Some(embed) = self.starter_embed(&key) {
-            params["copies"] = embed["copies"].clone();
-        }
-        Some(params)
+        Some(StationDraw {
+            station,
+            page,
+            symbol,
+            at: (x, y),
+            right: max.x.0 - gap,
+            foot: max.y.0 - gap,
+            devices,
+            copies: self.starter_embed(&key).map(|e| e.copies).unwrap_or_default(),
+        })
     }
 
     /// The station `station` and its modules, in slot order, that no electrical page (multi-line or single-line) draws

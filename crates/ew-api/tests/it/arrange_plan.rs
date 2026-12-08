@@ -64,8 +64,8 @@ fn an_arranged_page_is_one_command_and_one_undo_restores_every_place_and_route()
         .expect("a drawn page");
     assert!(!plan.moves.is_empty(), "symbols move on this page");
     let params = plan.params.clone().expect("a plan that changes the page");
-    assert_eq!(params["parts"].as_array().map(Vec::len), Some(plan.moves.len()));
-    s.execute(&apply(params)).expect("layout.apply");
+    assert_eq!(params.parts.len(), plan.moves.len());
+    s.execute(&params).expect("layout.apply");
     let after = drawing(&s, folio);
     let moved: Vec<_> = after.0.iter().filter(|r| !before.0.contains(r)).collect();
     assert_eq!(
@@ -152,7 +152,7 @@ fn every_plan_arrange_offers_is_stored_by_its_command() {
             continue;
         };
         let before = shapes(&s, &folio);
-        if let Err(e) = s.execute(&apply(params)) {
+        if let Err(e) = s.execute(&params) {
             panic!("folio {folio}: {e}");
         }
         stored |= !plan.moves.is_empty();

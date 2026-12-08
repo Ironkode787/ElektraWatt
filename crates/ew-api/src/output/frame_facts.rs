@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use super::view::PageBindingsOf;
 use crate::Session;
+use crate::commands::AdoptFrames;
 
 /// A rectangle on the sheet, nm: `[x0, y0, x1, y1]`.
 pub type SheetRect = [i64; 4];
@@ -309,7 +310,7 @@ impl Session {
 }
 
 impl Session {
-    /// The parameters of `frames.adopt` that take the frames of the template in `dir` (doc 09 §3.9, Use the frames of a
+    /// The `frames.adopt` that takes the frames of the template in `dir` (doc 09 §3.9, Use the frames of a
     /// template…): its frame and title-block copies, and the report forms its lists print on, in their `lib/` JSON
     /// form; its frame defaults; the form of its lists; its fields of its own and their values of the whole project; its
     /// company notice and logo. The template is read and nothing of it written.
@@ -317,7 +318,7 @@ impl Session {
     /// # Errors
     ///
     /// The template cannot be opened.
-    pub fn adopt_frames_params(dir: &std::path::Path) -> Result<Value, crate::OpenError> {
+    pub fn adopt_frames_params(dir: &std::path::Path) -> Result<AdoptFrames, crate::OpenError> {
         let (template, _) = Session::open_read_only(dir, "frames")?;
         let q = template.query();
         let project = q.project();
@@ -354,28 +355,26 @@ impl Session {
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes))
             .collect();
         let company = project.extra.get(ew_schema::COMPANY_MEMBER);
-        let notice = company.and_then(|c| c.get("notice")).cloned();
+        let notice = company
+            .and_then(|c| c.get("notice"))
+            .and_then(|n| serde_json::from_value(n.clone()).ok());
         let logo = ew_schema::company_logo(&project.extra, |sha| q.logo_asset(sha))
             .and_then(|r| template.asset(&r.sha256))
             .map(|(_, bytes)| ew_schema::base64_encode(&bytes));
-        let mut params = serde_json::json!({
-            "forms": forms,
-            "frames": project.settings.extra.get("frames").cloned().unwrap_or(serde_json::json!({})),
-            "fields": project.user_prop_defs,
-            "values": project.user_props,
-        });
-        if let Some(form) = lists_form {
-            params["lists_form"] = Value::String(form.to_string());
-        }
-        if let Some(n) = notice {
-            params["notice"] = n;
-        }
-        if let Some(l) = logo {
-            params["logo"] = Value::String(l);
-        }
-        if !pictures.is_empty() {
-            params["pictures"] = serde_json::json!(pictures);
-        }
-        Ok(params)
+        Ok(AdoptFrames {
+            forms,
+            frames: project
+                .settings
+                .extra
+                .get("frames")
+                .cloned()
+                .unwrap_or(serde_json::json!({})),
+            lists_form,
+            fields: project.user_prop_defs.clone(),
+            values: project.user_props.clone(),
+            notice,
+            logo,
+            pictures,
+        })
     }
 }

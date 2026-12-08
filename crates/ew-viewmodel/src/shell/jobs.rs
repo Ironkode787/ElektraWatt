@@ -11,11 +11,14 @@
 
 use std::path::{Path, PathBuf};
 
+use ew_api::commands::{
+    AttachChildren, ChildSpec, DeleteSelection, KindName, SetFields, SetManyFields, TargetRef,
+};
 #[cfg(debug_assertions)]
 use ew_api::ew_jobs::Gate;
 use ew_api::ew_jobs::{JobEnd, Waker};
-use ew_api::output::ExportOptions;
-use ew_api::{Recovery, Session};
+use ew_api::output::{ExportOptions, Id};
+use ew_api::{AnyCommand, Recovery, Session};
 use serde_json::{Map, Value};
 
 use super::{
@@ -508,11 +511,14 @@ impl ShellModel {
                 let Some((parent, position)) = seat else {
                     return Outcome::refused(key!("reason-action-expired"));
                 };
-                self.run_logged(
-                    "assembly.attach".to_owned(),
-                    serde_json::json!({ "parent": parent.to_string(), "swap": true,
-                        "children": [{ "device": device.to_string(), "position": position }] }),
-                )
+                self.run_logged(&AttachChildren {
+                    parent: Id::from_uuid(parent),
+                    children: vec![ChildSpec {
+                        device: Id::from_uuid(device),
+                        position: Some(position),
+                    }],
+                    swap: true,
+                })
             }
             Run::Steps { steps, once, keeps } => {
                 if !keeps {
@@ -537,13 +543,16 @@ impl ShellModel {
     /// paste) as it read, both valid while the paste is the next undo step. Keep is left out when no tag can be read
     /// back as typed; its label names the tag when it keeps one.
     pub(super) fn notify_keep_tags(&mut self, text: String, kept: &[(ew_api::output::Uuid, String)]) {
-        let edits: Vec<Value> = self.project_session().map_or_else(Vec::new, |s| {
+        let edits: Vec<SetFields> = self.project_session().map_or_else(Vec::new, |s| {
             kept.iter()
                 .filter_map(|(d, tag)| {
                     let parsed = s.parse_field_input("device", "tag.frozen", tag).ok()?;
-                    (!parsed.value.is_null()).then(|| {
-                        serde_json::json!({"kind": "device", "targets": [d.to_string()], "path": "tag.frozen",
-                            "value": parsed.value})
+                    (!parsed.value.is_null()).then(|| SetFields {
+                        kind: KindName::Device,
+                        targets: vec![Id::from_uuid(*d)],
+                        path: "tag.frozen".to_owned(),
+                        value: parsed.value,
+                        copies: Vec::new(),
                     })
                 })
                 .collect()
@@ -557,8 +566,14 @@ impl ShellModel {
             [(_, tag)] => strings::format(key!("note-action-keep-tag"), &[tag]),
             _ => strings::text(key!("note-action-keep-tags")).to_owned(),
         };
-        let step =
-            crate::notifications::command_step("fields.set_many", serde_json::json!({ "edits": edits }));
+        let Ok(keep_all) = AnyCommand::of(&SetManyFields {
+            edits,
+            copies: Vec::new(),
+        }) else {
+            self.notify(text, true);
+            return;
+        };
+        let step = crate::notifications::command_step(&keep_all);
         let keep = self.undo_validity().map(|v| {
             Offer::steps("keep_tag", key!("note-action-keep-tags"), v, vec![step])
                 .once()
@@ -570,14 +585,15 @@ impl ShellModel {
 
     /// The `edit.delete` of the terminals `terminals` and of each strip that would keep none of its terminals and draws
     /// nothing itself (a strip's segment), in one step.
-    pub(super) fn removal_command(&self, terminals: &[ew_api::output::Uuid]) -> Option<Value> {
+    pub(super) fn removal_command(&self, terminals: &[ew_api::output::Uuid]) -> Option<DeleteSelection> {
         let session = self.project_session()?;
         let q = session.query();
         let idx = q.idx();
-        let mut targets: Vec<Value> = terminals
-            .iter()
-            .map(|t| serde_json::json!({"kind": "device", "id": t.to_string()}))
-            .collect();
+        let device = |id: ew_api::output::Uuid| TargetRef {
+            kind: KindName::Device,
+            id: Id::from_uuid(id),
+        };
+        let mut targets: Vec<TargetRef> = terminals.iter().map(|t| device(*t)).collect();
         let strips: std::collections::BTreeSet<_> = terminals
             .iter()
             .filter_map(|t| {
@@ -597,10 +613,10 @@ impl ShellModel {
                 .functions_of_device(strip)
                 .any(|f| idx.reps_of_function(f).next().is_some());
             if emptied && !drawn {
-                targets.push(serde_json::json!({"kind": "device", "id": strip.as_uuid().to_string()}));
+                targets.push(device(strip.as_uuid()));
             }
         }
-        (!targets.is_empty()).then(|| serde_json::json!({ "targets": targets }))
+        (!targets.is_empty()).then_some(DeleteSelection { targets })
     }
 
     /// Shows the toast that the parts list leaves out the devices without a part, when there are any:

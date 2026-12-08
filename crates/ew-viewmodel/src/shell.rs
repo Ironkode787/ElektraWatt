@@ -15,7 +15,9 @@ use std::path::{Path, PathBuf};
 
 use ew_api::commands::{Command as _, SetProfile};
 use ew_api::output::{ExportOptions, ExportPages, PageRow, PageSelection, Uuid};
-use ew_api::{CmdError, CmdLog, CmdLogError, IdSource, OpenError, OpenReport, Origin, Session};
+use ew_api::{
+    AnyCommand, CmdError, CmdLog, CmdLogError, DynCommand, IdSource, OpenError, OpenReport, Origin, Session,
+};
 use serde_json::{Map, Value, json};
 
 use crate::actions;
@@ -2248,13 +2250,18 @@ impl ShellModel {
             Some(v @ Value::Object(_)) => v.clone(),
             Some(_) => return failed(key!("error-bad-param"), &["params"]),
         };
-        self.run_logged(cmd, params)
+        // The one place a command is named by text: the script's step `command.run`.
+        self.run_logged(&AnyCommand { name: cmd, params })
     }
 
     /// One command-log line through the session's own replay: reference resolution, preview and commit for bulk
     /// commands, one undo step, origin CmdLog; a committed step joins the record. The
     /// path of `command.run` and of the tool host's headless commits.
-    fn run_logged(&mut self, cmd: String, params: Value) -> Outcome {
+    fn run_logged(&mut self, cmd: &dyn DynCommand) -> Outcome {
+        let AnyCommand { name: cmd, params } = match tools::kept_of(cmd) {
+            Ok(any) => any,
+            Err(e) => return tools::command_failed(&e, &Value::Null),
+        };
         let text = format!(
             "{}\n{}\n",
             json!({"$schema": ew_api::CMDLOG_SCHEMA, "label": self.origin_file}),

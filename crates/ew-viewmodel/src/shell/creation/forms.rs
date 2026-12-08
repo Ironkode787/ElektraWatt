@@ -11,9 +11,15 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
+use crate::shell::tools::command_of;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
+use ew_api::commands::{
+    CreateExternalRef, CreateReportBlock, EditMedium, KindName, MediumParam, SetFields, SetManyFields,
+    SetProjectSettings,
+};
+use ew_api::output::Id;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -145,7 +151,17 @@ impl ShellModel {
             .project_session()
             .map(|s| s.media().into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default();
-        let out = self.host_create("fluid.medium.edit", json!({ "set": set }));
+        let Ok(set) = serde_json::from_value::<MediumParam>(set) else {
+            return self.form_failed(
+                MEDIUM_NEW.action,
+                strings::format(key!("error-medium-pressure"), &[p_nom.trim()]),
+            );
+        };
+        let out = self.host_create(&EditMedium {
+            medium: None,
+            set: Some(set),
+            at: Vec::new(),
+        });
         if out == Outcome::Done {
             self.notify(strings::format(key!("toast-medium-new"), &[name.trim()]), true);
         }
@@ -511,10 +527,10 @@ impl ShellModel {
         } else {
             Value::String(scheme)
         };
-        let out = self.host_create(
-            "project.settings.set",
-            json!({"member": "process_tag_scheme", "value": value}),
-        );
+        let out = self.host_create(&SetProjectSettings {
+            member: "process_tag_scheme".to_owned(),
+            value,
+        });
         self.form_done(PROCESS_TAG_SCHEME.action, out)
     }
 
@@ -643,7 +659,10 @@ impl ShellModel {
         } else {
             Value::Object(fluid)
         };
-        let out = self.host_create("project.settings.set", json!({"member": "fluid", "value": value}));
+        let out = self.host_create(&SetProjectSettings {
+            member: "fluid".to_owned(),
+            value,
+        });
         if out == Outcome::Done {
             self.notify(toast, true);
         }
@@ -740,11 +759,13 @@ impl ShellModel {
         if let Some(strict) = given_flag(p, "strict_iec") {
             value.insert("strict_iec".into(), json!(strict));
         }
-        let out = self.host_create(
-            "fields.set",
-            json!({"kind": "plc_config_project", "targets": [id.to_string()], "path": "symbols",
-                "value": Value::Object(value)}),
-        );
+        let out = self.host_create(&SetFields {
+            kind: KindName::PlcConfigProject,
+            targets: vec![Id::from_uuid(id)],
+            path: "symbols".to_owned(),
+            value: Value::Object(value),
+            copies: Vec::new(),
+        });
         self.form_done(SYMBOL_POLICY.action, out)
     }
 
@@ -795,10 +816,13 @@ impl ShellModel {
         } else {
             Value::Null
         };
-        let out = self.host_create(
-            "fields.set",
-            json!({"kind": "device", "targets": [id.to_string()], "path": "plc_module.safety", "value": value}),
-        );
+        let out = self.host_create(&SetFields {
+            kind: KindName::Device,
+            targets: vec![Id::from_uuid(id)],
+            path: "plc_module.safety".to_owned(),
+            value,
+            copies: Vec::new(),
+        });
         self.form_done(MODULE_SAFETY.action, out)
     }
 
@@ -844,19 +868,22 @@ impl ShellModel {
             }
             Value::Object(s)
         };
-        let target = json!([id.to_string()]);
         let mode = if mode.is_empty() {
             Value::Null
         } else {
             Value::String(mode)
         };
-        let out = self.host_create(
-            "fields.set_many",
-            json!({"edits": [
-                {"kind": "channel", "targets": target, "path": "mode", "value": mode},
-                {"kind": "channel", "targets": target, "path": "safety", "value": safety},
-            ]}),
-        );
+        let set = |path: &str, value: Value| SetFields {
+            kind: KindName::Channel,
+            targets: vec![Id::from_uuid(id)],
+            path: path.to_owned(),
+            value,
+            copies: Vec::new(),
+        };
+        let out = self.host_create(&SetManyFields {
+            edits: vec![set("mode", mode), set("safety", safety)],
+            copies: Vec::new(),
+        });
         self.form_done(CHANNEL_SETTINGS.action, out)
     }
 
@@ -962,7 +989,8 @@ impl ShellModel {
         if !project.is_empty() {
             params["project"] = Value::String(project);
         }
-        let out = self.host_create("external_ref.create", params);
+        let command = or_return!(command_of::<CreateExternalRef>(params));
+        let out = self.host_create(&command);
         if out == Outcome::Done {
             // The label `ip.external` takes (item 8).
             let label = if connection.is_empty() {
@@ -1102,7 +1130,8 @@ impl ShellModel {
             params["section"] = Value::String(id);
         }
         let had = self.list_pages_of(&kind);
-        let out = self.host_create("report_block.create", params);
+        let command = or_return!(command_of::<CreateReportBlock>(params));
+        let out = self.host_create(&command);
         // A list of that kind already a page of the set:
         // the toast says where, with Go to page beside Undo.
         if out == Outcome::Done
@@ -1239,7 +1268,8 @@ impl ShellModel {
                         Outcome::refused(key!("reason-cover-no-room"))
                     };
                 };
-                let out = self.host_create("report_block.create", params);
+                let command = or_return!(command_of::<CreateReportBlock>(params));
+                let out = self.host_create(&command);
                 if out == Outcome::Done {
                     self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
                 }
@@ -1270,7 +1300,8 @@ impl ShellModel {
                 if let Some(id) = section_of(self, number) {
                     params["section"] = Value::String(id);
                 }
-                let out = self.host_create("report_block.create", params);
+                let command = or_return!(command_of::<CreateReportBlock>(params));
+                let out = self.host_create(&command);
                 if out == Outcome::Done {
                     let words = report_kind_words("profile_tables");
                     self.notify(

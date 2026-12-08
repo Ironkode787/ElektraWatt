@@ -568,8 +568,7 @@ impl ShellModel {
         let mut new_notice = None;
         let mut name_party = |role: &str, text: String| name_party(&mut parties, role, text);
         // The values of the fields of the project's own, each list written whole (doc 09 §2.10).
-        let props = |v: &Value| v.as_array().cloned().unwrap_or_default();
-        let (mut page_props, mut project_props) = (props(&facts.page_props), props(&facts.project_props));
+        let (mut page_props, mut project_props) = (facts.page_props.clone(), facts.project_props.clone());
         let (mut page_props_changed, mut project_props_changed) = (false, false);
         for f in &fields {
             let text = match string_param(p, &f.name) {
@@ -686,14 +685,19 @@ impl ShellModel {
             edits.push(edit("project", &project, "parties", Value::Array(parties)));
         }
         if page_props_changed {
-            edits.push(edit("page", &page, "user_props", Value::Array(page_props)));
+            edits.push(edit(
+                "page",
+                &page,
+                "user_props",
+                serde_json::to_value(&page_props).unwrap_or_default(),
+            ));
         }
         if project_props_changed {
             edits.push(edit(
                 "project",
                 &project,
                 "user_props",
-                Value::Array(project_props),
+                serde_json::to_value(&project_props).unwrap_or_default(),
             ));
         }
         let mut committed = false;

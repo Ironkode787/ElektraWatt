@@ -44,7 +44,7 @@ fn two_rows() -> Session {
     .expect("a new project");
     let page = s.page_tables("1").expect("page 1").page.to_string();
     if let Some(embed) = s.starter_embed("ew.iec.coil@qet10") {
-        run(&mut s, "library.embed", embed);
+        run(&mut s, "library.embed", json!(embed));
     }
     let coil = s
         .starter_symbol_copy("ew.iec.coil@qet10")
@@ -114,7 +114,7 @@ fn route_all(s: &mut Session, folio: &str) {
         .route_plan(folio, &RouteScope::Selection(ids))
         .expect("a drawn page");
     assert_eq!(plan.plan.unrouted, [], "every wire finds a way");
-    run(s, "layout.apply", plan.params.expect("the routes"));
+    run(s, "layout.apply", json!(plan.params.expect("the routes")));
     let t = s.page_tables(folio).expect("a drawn page");
     assert!(t.connections.iter().all(|c| c.stored_route), "every wire routed");
 }

@@ -246,10 +246,9 @@ impl ShellModel {
                 &[&route.cabinet],
             )
         };
-        let params = route.command.params.clone();
+        let command = route.command.clone();
         self.preview_host_card_as(
-            "layout.route",
-            params,
+            &command,
             key!("reason-route"),
             CardOrigin::Cabinet(Box::new(CabinetCard {
                 route,

@@ -35,7 +35,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ew_commands::{AnyCommand, CmdError};
+use ew_commands::{AnyCommand, CmdError, DynCommand};
 use ew_format::{self, EntryKind, Limits, Manifest};
 use ew_ids::{Id, IdSource, Uuid, V7Generator, v5};
 use ew_mltext::MlText;
@@ -49,6 +49,7 @@ use ew_store::{OpenError, Store, StoreOptions};
 use ew_units::Grid;
 use serde_json::Value;
 
+use crate::commands::{EmbedLibraryCopies, SetProjectSettings};
 use crate::output::{COVER_FRAME, GRID_FRAME, NOGRID_FRAME, SHIPPED_FORMS};
 use crate::{Session, SessionOptions};
 
@@ -170,11 +171,11 @@ impl IdSource for ByRef<'_> {
     }
 }
 
-/// The value of `project.settings.set`'s member `frames` that puts a project's pages on the shipped frames ([`SHIPPED_FORMS`]): the frame
+/// The `project.settings.set` of the member `frames` that puts a project's pages on the shipped frames ([`SHIPPED_FORMS`]): the frame
 /// of key `default` for drawn pages, the cover frame for title pages, and for the table of contents and the section
 /// dividers the A4 frame without the grid when `default` is an A4 one, else `default` itself (the A3 frame has no
 /// variant without the grid, doc 09 §3.8); `None` when a shipped form does not parse.
-pub fn shipped_frames(default: &str) -> Option<Value> {
+pub fn shipped_frames(default: &str) -> Option<SetProjectSettings> {
     let id = |key: &str| {
         SHIPPED_FORMS.iter().find_map(|text| {
             let form: Value = serde_json::from_str(text).ok()?;
@@ -188,14 +189,17 @@ pub fn shipped_frames(default: &str) -> Option<Value> {
         default
     };
     let (default, cover, nogrid) = (id(default)?, id(COVER_FRAME)?, id(plain)?);
-    Some(serde_json::json!({
-        "default": default,
-        "per_page_type": [
-            { "page_type": "title_page", "form": cover },
-            { "page_type": "table_of_contents", "form": nogrid },
-            { "page_type": "section_divider", "form": nogrid },
-        ],
-    }))
+    Some(SetProjectSettings {
+        member: "frames".to_owned(),
+        value: serde_json::json!({
+            "default": default,
+            "per_page_type": [
+                { "page_type": "title_page", "form": cover },
+                { "page_type": "table_of_contents", "form": nogrid },
+                { "page_type": "section_divider", "form": nogrid },
+            ],
+        }),
+    })
 }
 
 /// `model` with the shipped frames embedded and named in its frame defaults ([`shipped_frames`], the frame with the
@@ -209,18 +213,8 @@ fn with_shipped_frames(model: Model) -> Result<Model, OpenError> {
     let frames = shipped_frames(GRID_FRAME)
         .ok_or_else(|| OpenError::Format("a shipped frame does not parse".to_owned()))?;
     let mut scratch = Session::new(model, SessionOptions::default());
-    for (name, params) in [
-        ("library.embed", serde_json::json!({ "copies": copies })),
-        (
-            "project.settings.set",
-            serde_json::json!({ "member": "frames", "value": frames }),
-        ),
-    ] {
-        let cmd = AnyCommand {
-            name: name.into(),
-            params,
-        };
-        let preview = scratch.preview(&cmd).map_err(refused)?;
+    for cmd in [&EmbedLibraryCopies { copies } as &dyn DynCommand, &frames] {
+        let preview = scratch.preview(cmd).map_err(refused)?;
         scratch.commit(preview).map_err(refused)?;
     }
     Ok(scratch.engine.model().clone())

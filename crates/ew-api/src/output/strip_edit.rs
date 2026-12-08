@@ -31,7 +31,7 @@ use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, par
 use super::navigators::Uuid;
 use super::properties::SheetCx;
 use crate::commands::{KindName, SetFields, SetManyFields};
-use crate::{AnyCommand, DynCommand, Session};
+use crate::{AnyCommand, CmdError, DynCommand, Session};
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -134,6 +134,9 @@ pub enum StripEditError {
     Invalid(crate::Text),
     /// Several part copies fit: every one as a choice, its value the text `id:<uuid>` that resolves to it.
     Ambiguous(Vec<FieldChoice>),
+    /// The command the gesture compiles to cannot be kept: the refusal of the command, which the window words as it
+    /// words every refused command.
+    Command(CmdError),
 }
 
 /// The words an accessory row shows for the kind's parameter word (`end_clamp` → `End bracket`), for the shell, which
@@ -434,8 +437,7 @@ impl Session {
                 }
             }
         }
-        AnyCommand::of(&*work.command())
-            .map_err(|e| StripEditError::Invalid(crate::Text::bare(e.to_string())))
+        AnyCommand::of(&*work.command()).map_err(StripEditError::Command)
     }
 }
 

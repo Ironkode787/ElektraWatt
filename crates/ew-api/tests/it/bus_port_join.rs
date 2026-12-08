@@ -49,7 +49,7 @@ fn place_cpu(s: &mut Session) -> (Uuid, Vec<String>) {
     let copies = s
         .starter_embed_part(part, BLACKBOX)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(BLACKBOX).expect("a starter symbol");
     let page = first_page(s);
     let r = s
@@ -61,7 +61,7 @@ fn place_cpu(s: &mut Session) -> (Uuid, Vec<String>) {
                 "pos": [12 * STEP, 12 * STEP],
                 "box": {"outline": [[0, 0], [5 * STEP, 0], [5 * STEP, 8 * STEP], [0, 8 * STEP]]},
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         })
         .unwrap_or_else(|e| panic!("box.black: {e:?}"));
@@ -80,9 +80,7 @@ fn place_cpu(s: &mut Session) -> (Uuid, Vec<String>) {
 /// The `device.place` of the starter DP-port symbol joining `device` as an auxiliary function, with the symbol's
 /// closure in `copies`, on the bus topology page `page`.
 fn place_port_command(s: &Session, page: Uuid, device: Uuid) -> AnyCommand {
-    let copies = s
-        .starter_embed(DP_PORT)
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+    let copies = s.starter_embed(DP_PORT).map_or_else(Vec::new, |c| c.copies);
     let symbol = s.starter_symbol_copy(DP_PORT).expect("a starter symbol");
     AnyCommand {
         name: "device.place".into(),
@@ -215,9 +213,7 @@ fn a_port_symbol_joins_a_device_with_a_free_bus_port() {
         .expect("page.create bus_topology");
     let page = r.outcome.primary.expect("the new page").1.as_uuid();
     let place_alone = |s: &mut Session, x: i64| {
-        let copies = s
-            .starter_embed(DP_PORT)
-            .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+        let copies = s.starter_embed(DP_PORT).map_or_else(Vec::new, |c| c.copies);
         let symbol = s.starter_symbol_copy(DP_PORT).expect("a starter symbol");
         let r = s
             .execute(&AnyCommand {
@@ -266,7 +262,7 @@ fn place_station(s: &mut Session, number: &str, page: Uuid, x: i64) -> Uuid {
     let copies = s
         .starter_embed_part(part, BLACKBOX)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(BLACKBOX).expect("a starter symbol");
     let r = s
         .execute(&AnyCommand {
@@ -277,7 +273,7 @@ fn place_station(s: &mut Session, number: &str, page: Uuid, x: i64) -> Uuid {
                 "pos": [x * STEP, 12 * STEP],
                 "box": {"outline": [[0, 0], [5 * STEP, 0], [5 * STEP, 8 * STEP], [0, 8 * STEP]]},
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         })
         .unwrap_or_else(|e| panic!("box.black {number}: {e:?}"));
@@ -290,9 +286,7 @@ fn place_station(s: &mut Session, number: &str, page: Uuid, x: i64) -> Uuid {
 
 /// Places the port symbol `key` joined to `device` at `x` steps on `page`; the new function.
 fn place_port(s: &mut Session, key: &str, page: Uuid, device: Uuid, x: i64) -> Id<Function> {
-    let copies = s
-        .starter_embed(key)
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
     let r = s
         .execute(&AnyCommand {

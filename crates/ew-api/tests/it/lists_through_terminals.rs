@@ -83,7 +83,7 @@ fn place(s: &mut Session, number: &str, key: &str, mut target: Value, x: i64) ->
     let copies = s
         .starter_embed_part(part, key)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
     if let Some(t) = target.as_object_mut().and_then(|t| t.values_mut().next()) {
         t["part"] = json!(part.to_string());
@@ -93,7 +93,7 @@ fn place(s: &mut Session, number: &str, key: &str, mut target: Value, x: i64) ->
         s,
         "device.place",
         json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [x, 30 * STEP],
-            "target": target, "copies": copies["copies"]}),
+            "target": target, "copies": copies}),
     );
     made(before, devices(s))
 }

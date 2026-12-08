@@ -7,10 +7,12 @@
 //! page's location, its view fitted to the sheet and its legend page. Without a face it asks which, in a chooser of the cabinet's faces with
 //! their sizes and pages (`Session::surface_offers`).
 
+use ew_api::commands::AddSurface;
 use ew_api::output::SurfaceOffer;
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::tools::command_of;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 
@@ -143,7 +145,7 @@ impl ShellModel {
                 .page_structure_from(plate_page, page)
         });
         if let Some(cmd) = structure {
-            let out = self.host_create(&cmd.name, cmd.params);
+            let out = self.host_create(&cmd);
             if out != Outcome::Done {
                 self.take_back(steps);
                 return self.layout_form_done(ACTION, out);
@@ -195,7 +197,8 @@ impl ShellModel {
                     .collect()
             })
             .unwrap_or_default();
-        let out = self.host_create("layout.surface.add", params);
+        let command = command_of::<AddSurface>(params)?;
+        let out = self.host_create(&command);
         if out != Outcome::Done {
             return Err(out);
         }
@@ -250,7 +253,7 @@ impl ShellModel {
                     .page_structure_from(plate_page, page)
             })
         {
-            let out = self.host_create(&cmd.name, cmd.params);
+            let out = self.host_create(&cmd);
             if out != Outcome::Done {
                 self.take_back(steps);
                 return out;

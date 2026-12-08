@@ -12,18 +12,21 @@
 
 use std::sync::Arc;
 
-use ew_api::AnyCommand;
 use ew_api::checks::{CheckMode, FindingState};
-use ew_api::commands::{Command as _, ShiftThings};
-use ew_api::output::{Fit, PanelPlacement, PanelTables, SnapMode, Uuid, fits_rail};
+use ew_api::commands::{
+    Command as _, LockPlacement, MoveLayoutLabel, MovePlacement, PlaceMode, ResetLayoutLabels, ShiftThings,
+};
+use ew_api::output::{Fit, Id, PanelPlacement, PanelTables, SnapMode, Uuid, fits_rail};
+use ew_api::{AnyCommand, DynCommand};
 use ew_dl::EntityRef;
+use ew_units::{Nm, Pose3, Pt2, Quat9};
 use serde_json::{Map, Value, json};
 
 use crate::shell::navigation::bump;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::layout::{Step, Stop, Waiting, mode_word, nudge_stop, quarter_quat};
+use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, quarter_quat};
 use crate::tools::{
     CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64,
     page_entity_kind,
@@ -805,12 +808,15 @@ impl ShellModel {
     /// region, and the move in words ("Moved 10 mm down: 4 devices, 3 cable glands."). A held arrow is one undo step.
     fn shift_selected(&mut self, things: &[ew_api::output::FaceThing], (dx, dy): (i64, i64)) -> Outcome {
         let grid = self.tools.layout_options.grid();
-        let ids: Vec<String> = things
+        let ids: Vec<Id<()>> = things
             .iter()
-            .map(|t| ew_api::output::thing_uuid(t.record).to_string())
+            .map(|t| Id::from_uuid(ew_api::output::thing_uuid(t.record)))
             .collect();
         // The page's y grows downwards, the surface's v upwards.
-        let by = [clamp64(i128::from(dx) * grid), clamp64(-i128::from(dy) * grid)];
+        let by = Pt2::new(
+            Nm(clamp64(i128::from(dx) * grid)),
+            Nm(clamp64(-i128::from(dy) * grid)),
+        );
         let mut kinds: Vec<(ew_api::output::ThingKind, usize)> = Vec::new();
         for t in things {
             match kinds.iter_mut().find(|(k, _)| *k == t.kind) {
@@ -835,11 +841,7 @@ impl ShellModel {
         );
         let before = self.revision();
         let edge_before: Vec<_> = self.over_edge(things).iter().map(|t| t.record).collect();
-        let out = self.commit_layout_said(
-            "layout.shift",
-            json!({"things": ids, "by": by}),
-            Some(said.clone()),
-        );
+        let out = self.commit_layout_said(&ShiftThings { things: ids, by }, Some(said.clone()));
         let after = self.revision();
         match out {
             Outcome::Done if after != before => {
@@ -977,27 +979,32 @@ impl ShellModel {
                 } else {
                     SnapMode::Free
                 };
-                json!({
-                    "placement": row.id.to_string(),
-                    "pose": {"t": [clamp64(s_left + row.clip), 0, 0], "q": q},
-                    "mode": mode_word(mode),
-                })
+                MovePlacement {
+                    placement: Id::from_uuid(row.id),
+                    carrier: None,
+                    pose: or_return!(layout_pose([clamp64(s_left + row.clip), 0, 0], q)),
+                    mode: Some(place_mode(mode)),
+                    part: None,
+                }
             }
-            None => json!({
-                "placement": row.id.to_string(),
-                "pose": {
-                    "t": [
+            None => MovePlacement {
+                placement: Id::from_uuid(row.id),
+                carrier: None,
+                pose: or_return!(layout_pose(
+                    [
                         clamp64(i128::from(row.pose.0) + i128::from(dx) * grid),
                         clamp64(i128::from(row.pose.1) - i128::from(dy) * grid),
                         0
                     ],
-                    "q": q,
-                },
-            }),
+                    q,
+                )),
+                mode: None,
+                part: None,
+            },
         };
         let said = strings::format(key!("toast-layout-moved"), &[&row.tag]);
         let before = self.revision();
-        let out = self.commit_layout_said("layout.move", cmd, Some(said));
+        let out = self.commit_layout_said(&cmd, Some(said));
         let after = self.revision();
         if out == Outcome::Done && after != before {
             self.fold_nudge(row.id, (dx, dy), before, after);
@@ -1020,22 +1027,33 @@ impl ShellModel {
         };
         let on_rail = row.carrier.and_then(|c| panel.carrier(c)).is_some();
         let cmd = match (key, on_rail) {
-            (ToolKey::RotateCw, false) => json!({
-                "placement": row.id.to_string(),
-                "pose": {"t": [row.pose.0, row.pose.1, 0], "q": quarter_quat((row.pose.2 + 1) % 4)},
-            }),
-            (ToolKey::MirrorX, true) => json!({
-                "placement": row.id.to_string(),
-                "pose": {"t": [row.pose.0, 0, 0], "q": quarter_quat(if row.pose.2 == 2 { 0 } else { 2 })},
-                "mode": "free",
-            }),
+            (ToolKey::RotateCw, false) => MovePlacement {
+                placement: Id::from_uuid(row.id),
+                carrier: None,
+                pose: or_return!(layout_pose(
+                    [row.pose.0, row.pose.1, 0],
+                    quarter_quat((row.pose.2 + 1) % 4)
+                )),
+                mode: None,
+                part: None,
+            },
+            (ToolKey::MirrorX, true) => MovePlacement {
+                placement: Id::from_uuid(row.id),
+                carrier: None,
+                pose: or_return!(layout_pose(
+                    [row.pose.0, 0, 0],
+                    quarter_quat(if row.pose.2 == 2 { 0 } else { 2 })
+                )),
+                mode: Some(PlaceMode::Free),
+                part: None,
+            },
             _ => {
                 let text = self.layout_turn_refusal();
                 return self.refuse_with(text, key!("reason-layout-turn"));
             }
         };
         let said = strings::format(key!("toast-layout-turned"), &[&row.tag]);
-        self.commit_layout_said("layout.move", cmd, Some(said))
+        self.commit_layout_said(&cmd, Some(said))
     }
 
     /// The words of a refused turn (R on a rail, X on the plate) with the keys of the keymap: the text of
@@ -1057,10 +1075,10 @@ impl ShellModel {
         let Some((_, row)) = self.selected_placement() else {
             return Outcome::refused(key!("reason-no-placement"));
         };
-        self.commit_layout(
-            "layout.lock",
-            json!({ "placement": row.id.to_string(), "locked": locked }),
-        )
+        self.commit_layout(&LockPlacement {
+            placement: Id::from_uuid(row.id),
+            locked,
+        })
     }
 
     /// The one selected symbol and its texts where the page prints them; `None` unless exactly one representation is
@@ -1203,7 +1221,10 @@ impl ShellModel {
         let Some((_, row)) = self.selected_placement() else {
             return Outcome::refused(key!("reason-no-placement"));
         };
-        self.commit_layout("layout.label_move", json!({ "placement": row.id.to_string() }))
+        self.commit_layout(&MoveLayoutLabel {
+            placement: Id::from_uuid(row.id),
+            at: None,
+        })
     }
 
     /// `layout.labels {show}` (Labels: Tags, Item numbers or Both in a panel page's menu): the page's Labels row set
@@ -1242,8 +1263,8 @@ impl ShellModel {
         if moved.is_empty() {
             return Outcome::refused(key!("reason-labels-not-moved"));
         }
-        let ids: Vec<String> = moved.iter().map(ToString::to_string).collect();
-        self.commit_layout("layout.labels_reset", json!({ "placements": ids }))
+        let placements = moved.iter().copied().map(Id::from_uuid).collect();
+        self.commit_layout(&ResetLayoutLabels { placements })
     }
 
     /// `layout.fit_sheet` (Fit the layout to the sheet, in a panel page's menu and Page ▸ Order): the focused page's
@@ -1453,20 +1474,16 @@ impl ShellModel {
     }
 
     /// Commits a `layout.*` command built by the host ([`ShellModel::commit_layout_said`] without words of its own).
-    fn commit_layout(&mut self, name: &str, params: Value) -> Outcome {
-        self.commit_layout_said(name, params, None)
+    fn commit_layout(&mut self, cmd: &dyn DynCommand) -> Outcome {
+        self.commit_layout_said(cmd, None)
     }
 
     /// Commits a `layout.*` command built by the host. A commit that leaves ways of the cabinet's wires no longer
     /// holding says so, after `said` (what the step did: "Turned -X1031."), with Undo and Route (doc 12-3d §12.5:
     /// "Turned -X1031. The ways of 5 wires no longer hold.").
-    fn commit_layout_said(&mut self, name: &str, params: Value, said: Option<String>) -> Outcome {
-        let cmd = AnyCommand {
-            name: name.into(),
-            params,
-        };
+    fn commit_layout_said(&mut self, cmd: &dyn DynCommand, said: Option<String>) -> Outcome {
         let before = self.stale_ways();
-        let out = self.commit_from_host(&cmd);
+        let out = self.commit_from_host(cmd);
         self.tools.layout_announce |= out == Outcome::Done;
         if out == Outcome::Done {
             self.say_stale_ways(before, said);
@@ -1655,5 +1672,20 @@ fn blocked_text(panel: &PanelTables, by: Option<Uuid>) -> String {
     match by.and_then(|p| panel.placement(p)) {
         Some(n) => strings::format(key!("layout-blocked"), &[&n.tag]),
         None => strings::text(key!("layout-rail-end")).to_owned(),
+    }
+}
+
+/// A placement's pose from its translation (nm) and the stored quaternion of a quarter turn ([`quarter_quat`]).
+fn layout_pose(t: [i64; 3], q: [i64; 4]) -> Result<Pose3, Outcome> {
+    let q = Quat9::new(q[0], q[1], q[2], q[3]).map_err(|_| Outcome::refused(key!("reason-no-placement")))?;
+    Ok(Pose3 { t: t.map(Nm), q })
+}
+
+/// The command's mode of the sticky snap mode.
+fn place_mode(mode: SnapMode) -> PlaceMode {
+    match mode {
+        SnapMode::Free => PlaceMode::Free,
+        SnapMode::Push => PlaceMode::Push,
+        SnapMode::Swap => PlaceMode::Swap,
     }
 }

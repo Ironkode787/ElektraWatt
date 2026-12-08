@@ -8,7 +8,6 @@
 //! cabinet's plate (doc 12 §8.5) it routes the cabinet: its plan ([`ew_api::Session::cabinet_route`]) is stored as
 //! one `layout.route`.
 
-use ew_api::AnyCommand;
 use ew_api::cli_results as results;
 use ew_api::drafting::{InTheWay, Reason, Side};
 use ew_api::routing::{RoutePlan, RouteScope};
@@ -133,11 +132,7 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
         if !a.dry_run
             && let Some(params) = plan.params.clone()
         {
-            let cmd = AnyCommand {
-                name: "layout.apply".to_owned(),
-                params,
-            };
-            if let Err(e) = session.execute(&cmd) {
+            if let Err(e) = session.execute(&params) {
                 io.error(format_args!("folio {folio}: {e}; nothing was saved"));
                 return 2;
             }

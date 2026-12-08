@@ -5,9 +5,12 @@
 //! first, which a PLC card's Move to page shares when it keeps a wire to what stays behind as a pair of interruption
 //! points or leaves selected texts and boxes on the page.
 
-use ew_api::commands::{Command as _, MoveReps, MoveRepsToNewPage};
-use ew_api::output::Uuid;
-use serde_json::{Map, Value, json};
+use ew_api::DynCommand;
+use ew_api::commands::{Command as _, CreateSection, KeepAsIps, MoveReps, MoveRepsToNewPage};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::MlText;
+use ew_units::Pt2;
+use serde_json::{Map, Value};
 
 use crate::key;
 use crate::properties::CardOrigin;
@@ -19,10 +22,10 @@ use crate::tools::{EntityKind, selection_kinds};
 const PAIR: &str = "notice-rep-move-keep-pair";
 
 impl ShellModel {
-    /// The folio `rep.move_to_new_page` gives the page it makes after the page `after` (`params`' `number`), where
+    /// The folio `rep.move_to_new_page` gives the page it makes after the page `after` (`number`), where
     /// a made page of that page's kind goes ([`ShellModel::new_page_proposal`]), with the section it makes for it where
-    /// no section is for the kind (`new_section`).
-    pub(super) fn new_page_folio(&self, after: Uuid, params: &mut Value) {
+    /// no section is for the kind (`new_section`); neither where the proposal is no number.
+    pub(super) fn new_page_folio(&self, after: Uuid) -> (Option<u32>, Option<CreateSection>) {
         let kind = self
             .page_rows()
             .iter()
@@ -30,42 +33,41 @@ impl ShellModel {
             .map(|r| ew_api::output::page_kind_name(&r.kind));
         let (folio, _) = self.new_page_proposal(Some(&format!("p:{after}")), kind.as_deref());
         let Ok(number) = folio.parse::<u32>() else {
-            return;
+            return (None, None);
         };
-        params["number"] = json!(number);
-        if let Some((_, section)) = kind.and_then(|k| self.new_section_for(&k, number)) {
-            params["new_section"] = section;
-        }
+        let section = kind
+            .and_then(|k| self.new_section_for(&k, number))
+            .map(|(_, section)| section);
+        (Some(number), section)
     }
 
-    /// A cross-page move (`rep.move` or `rep.move_to_new_page` with `params`) with `keep`, the interruption-point
-    /// forms of the page shown: when the move keeps a wire to what stays behind as a pair of interruption points, or
+    /// What a cross-page move keeps a wire to what stays behind with, as a pair of interruption points: the forms of
+    /// the page shown (`keep` of `rep.move` and `rep.move_to_new_page`); `None` where the page has none.
+    pub(super) fn move_keep(&mut self) -> Option<KeepAsIps> {
+        let (source, target, copies) = self.ip_forms().ok()?;
+        let target = target.as_ref().unwrap_or(&source);
+        Some(KeepAsIps {
+            source: Id::from_uuid(source.copy),
+            target: Id::from_uuid(target.copy),
+            copies,
+        })
+    }
+
+    /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `cmd`, with its `keep` of [`ShellModel::move_keep`]):
+    /// when the move keeps a wire to what stays behind as a pair of interruption points, or
     /// leaves selected texts and boxes on the page (`stays`, the line that says so), or `always`, the preview card that
     /// lists the pairs and that line under its lead, which says how many symbols move to which page (Apply moves);
     /// `None` otherwise, the caller then commits the move as it is, `keep` in it.
     pub(super) fn move_card(
         &mut self,
-        name: &str,
-        params: &mut Value,
+        cmd: &dyn DynCommand,
         stays: Option<String>,
         always: bool,
     ) -> Option<Outcome> {
-        if let Ok((source, target, copies)) = self.ip_forms() {
-            let target = target.as_ref().unwrap_or(&source);
-            params["keep"] = json!({
-                "source": source.copy.to_string(),
-                "target": target.copy.to_string(),
-                "copies": copies,
-            });
-        }
-        let cmd = ew_api::AnyCommand {
-            name: name.to_owned(),
-            params: params.clone(),
-        };
         let notices = self
             .project
             .as_mut()
-            .and_then(|p| p.session.preview(&cmd).ok())
+            .and_then(|p| p.session.preview(cmd).ok())
             .map(|preview| preview.outcome().notices.clone())
             .unwrap_or_default();
         let pairs = notices.iter().any(|n| n.key() == PAIR);
@@ -81,21 +83,28 @@ impl ShellModel {
             .map(crate::preview::PreviewNotice::line)
             .collect();
         // What moves where: the card's summary leads with it and says what its count of items is made of.
-        let symbols = params["reps"].as_array().map_or(0, Vec::len);
-        let lead = match (name, params["number"].as_u64(), params["page"].as_str()) {
-            ("rep.move_to_new_page", number, _) => strings::format_counted(
+        let command = super::tools::kept_of(cmd).ok()?;
+        let lead = match (command.parse::<MoveRepsToNewPage>(), command.parse::<MoveReps>()) {
+            (Ok(Some(new)), _) => strings::format_counted(
                 crate::count_key!("preview-move-lead-new"),
-                symbols,
-                &[&number.map(|n| n.to_string()).unwrap_or_default()],
+                new.reps.len(),
+                &[&new.number.map(|n| n.to_string()).unwrap_or_default()],
             ),
-            (_, _, Some(page)) => {
+            (
+                _,
+                Ok(Some(MoveReps {
+                    reps,
+                    page: Some(page),
+                    ..
+                })),
+            ) => {
                 let folio = self
                     .page_rows()
                     .iter()
-                    .find(|r| r.id.to_string() == page)
+                    .find(|r| r.id == page.as_uuid())
                     .map(|r| r.folio.clone())
                     .unwrap_or_default();
-                strings::format_counted(crate::count_key!("preview-move-lead"), symbols, &[&folio])
+                strings::format_counted(crate::count_key!("preview-move-lead"), reps.len(), &[&folio])
             }
             _ => String::new(),
         };
@@ -103,7 +112,7 @@ impl ShellModel {
             rows,
             lead: Some(lead).filter(|l| !l.is_empty()),
         };
-        Some(self.preview_host_card_as(name, params.clone(), reason, origin))
+        Some(self.preview_host_card_as(cmd, reason, origin))
     }
 
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
@@ -122,9 +131,9 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-pages"));
         };
         let here = page.tables.page;
-        let reps: Vec<String> = crate::tools::transform::selected_reps(&self.tools.selection, page)
+        let reps: Vec<Id<_>> = crate::tools::transform::selected_reps(&self.tools.selection, page)
             .into_iter()
-            .map(|e| e.0.to_string())
+            .map(|e| Id::from_uuid(e.0))
             .collect();
         if reps.is_empty() {
             return Outcome::refused(key!("reason-move-select-symbols"));
@@ -136,10 +145,23 @@ impl ShellModel {
             .count();
         let stays = (left > 0)
             .then(|| strings::format_counted(crate::count_key!("preview-move-stays"), left, &[&page.folio]));
-        let (name, mut params) = if folio == "new" {
-            let mut params = json!({ "reps": reps });
-            self.new_page_folio(here, &mut params);
-            ("rep.move_to_new_page", params)
+        let (number, new_section) = if folio == "new" {
+            self.new_page_folio(here)
+        } else {
+            (None, None)
+        };
+        let keep = self.move_keep();
+        // Its question says that a preview follows (the action `previews`): every move shows its card first.
+        let (to_new, to_page);
+        let command: &dyn DynCommand = if folio == "new" {
+            to_new = MoveRepsToNewPage {
+                reps,
+                title: MlText::default(),
+                number,
+                new_section,
+                keep,
+            };
+            &to_new
         } else {
             let Some(to) = self
                 .page_rows()
@@ -149,11 +171,20 @@ impl ShellModel {
             else {
                 return failed(key!("error-bad-param"), &["page"]);
             };
-            ("rep.move", json!({ "reps": reps, "page": to.to_string() }))
+            to_page = MoveReps {
+                reps,
+                delta: Pt2::ORIGIN,
+                page: Some(Id::from_uuid(to)),
+                steps: None,
+                items: Vec::new(),
+                routes: Vec::new(),
+                connect: Vec::new(),
+                into: None,
+                keep,
+            };
+            &to_page
         };
-        // Its question says that a preview follows (the action `previews`): every move shows its card first.
-        self.move_card(name, &mut params, stays, true)
-            .unwrap_or(Outcome::Done)
+        self.move_card(command, stays, true).unwrap_or(Outcome::Done)
     }
 
     /// The page a move's card leaves on show after its Apply (`rep.move`'s page, the page `rep.move_to_new_page`

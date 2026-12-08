@@ -60,7 +60,7 @@ fn fixture(seed: u64) -> Fixture {
     let copies = s
         .starter_embed_part(part, BLACKBOX)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(BLACKBOX).expect("a starter symbol");
     let page = {
         let q = s.query();
@@ -77,7 +77,7 @@ fn fixture(seed: u64) -> Fixture {
             "pos": [12 * STEP, 12 * STEP],
             "box": {"outline": [[0, 0], [5 * STEP, 0], [5 * STEP, 8 * STEP], [0, 8 * STEP]]},
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-            "copies": copies["copies"],
+            "copies": copies,
         }),
     );
     let created = |kind: Kind| -> Uuid {
@@ -95,9 +95,7 @@ fn fixture(seed: u64) -> Fixture {
             "value": {"en": "Controller"}}),
     );
     let coil = s.starter_symbol_copy(COIL).expect("a starter coil");
-    let coil_copies = s
-        .starter_embed(COIL)
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+    let coil_copies = s.starter_embed(COIL).map_or_else(Vec::new, |c| c.copies);
     run(
         &mut s,
         "device.place",

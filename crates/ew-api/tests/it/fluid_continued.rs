@@ -35,9 +35,7 @@ fn created(r: &ew_api::Receipt, kind: Kind) -> String {
 
 /// Places the starter symbol `key` on `page` at (`x`, `y`) steps as a new device; its function.
 fn place(s: &mut Session, page: &str, key: &str, x: i64, y: i64) -> String {
-    let copies = s
-        .starter_embed(key)
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
     let r = run(
         s,
@@ -98,11 +96,11 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
     let valve = place(&mut s, &pages[0], "ew.iso.valve-5-2-sol-spring@qet10", 12, 12);
     // The outgoing form on the valve's page, named F1.
     if let Some(embed) = s.starter_embed("ew.iso.ip-target@qet10") {
-        run(&mut s, "library.embed", embed);
+        run(&mut s, "library.embed", json!(embed));
     }
     let copies = s
         .starter_embed("ew.iso.ip@qet10")
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+        .map_or_else(Vec::new, |c| c.copies);
     let ip = s
         .starter_symbol_copy("ew.iso.ip@qet10")
         .expect("the fluid interruption point");

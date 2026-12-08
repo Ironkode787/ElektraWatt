@@ -63,7 +63,7 @@ fn place(s: &mut Session, number: &str, symbol_key: &str, template: usize, slot:
     let copies = s
         .starter_embed_part(part, symbol_key)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(symbol_key).expect("a starter symbol");
     let page = {
         let q = s.query();
@@ -81,7 +81,7 @@ fn place(s: &mut Session, number: &str, symbol_key: &str, template: usize, slot:
             "pos": [12 * STEP * slot, 12 * STEP],
             "box": {"outline": [[0, 0], [5 * STEP, 0], [5 * STEP, 8 * STEP], [0, 8 * STEP]], "cps": []},
             "target": {"from_part": {"part": part.to_string(), "template": template, "letter": "A"}},
-            "copies": copies["copies"],
+            "copies": copies,
         }),
     );
     let q = s.query();

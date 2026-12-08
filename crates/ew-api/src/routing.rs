@@ -20,9 +20,9 @@ use ew_ids::{Id, Uuid};
 /// The conversion of a page between nm and the layout's ticks, which the window's tools use too.
 pub use ew_scene::ticks::Ticks;
 use ew_units::Grid;
-use serde_json::{Value, json};
 
 use crate::Session;
+use crate::commands::{ApplyLayout, JunctionPlace, MarkerPlace, PartMove, RouteConnection};
 use crate::geometry::Dir;
 use crate::output::{PageTables, TableEnd};
 
@@ -45,8 +45,8 @@ pub struct RoutePlan {
     /// The symbols Arrange and route leaves where they stand against a rule, each with the side of its host's pin
     /// where its place is and what was in the way of that place; none for Route.
     pub left: Vec<(PartId, Side, InTheWay)>,
-    /// The parameters of the `layout.apply` that stores it; `None` for a plan that changes nothing.
-    pub params: Option<Value>,
+    /// The `layout.apply` that stores it; `None` for a plan that changes nothing.
+    pub params: Option<ApplyLayout>,
     /// The page's routed wires a page-wide Route leaves alone as the person's (no `computed` mark, no fault), by ID;
     /// empty for a selection.
     pub kept: Vec<Uuid>,
@@ -238,49 +238,52 @@ pub fn layout_apply_params(
     plan: &Plan,
     moves: &[(PartId, Pt)],
     marker_at: &dyn Fn(Uuid) -> Option<(i64, i64)>,
-) -> Option<Value> {
+) -> Option<ApplyLayout> {
     if plan.is_empty() && moves.is_empty() {
         return None;
     }
     let ticks = Ticks::new(tables.grid);
-    let parts: Vec<Value> = part_moves(tables, moves)
-        .into_iter()
-        .map(|(r, steps, _)| json!({"rep": r.to_string(), "steps": steps}))
-        .collect();
-    let junctions: Vec<Value> = plan
-        .junctions
-        .iter()
-        .map(|(j, p)| json!({"junction": j.0.to_string(), "at": [ticks.nm(p.x), ticks.nm(p.y)]}))
-        .collect();
-    let routes: Vec<Value> = plan_routes(tables, plan, moves)
-        .into_iter()
-        .map(|(id, route)| {
-            let points: Vec<Value> = route.iter().map(|p| json!([p.0, p.1])).collect();
-            json!({"connection": id.to_string(), "route": points})
-        })
-        .collect();
-    let markers: Vec<Value> = plan
-        .marks
-        .iter()
-        .filter_map(|(m, d)| {
-            let at = marker_at(m.0)?;
-            Some(json!({"item": m.0.to_string(), "at": [at.0 + ticks.nm(d.x), at.1 + ticks.nm(d.y)]}))
-        })
-        .collect();
-    let mut params = json!({"page": tables.page.to_string()});
-    if !parts.is_empty() {
-        params["parts"] = Value::Array(parts);
-    }
-    if !junctions.is_empty() {
-        params["junctions"] = Value::Array(junctions);
-    }
-    if !routes.is_empty() {
-        params["routes"] = Value::Array(routes);
-    }
-    if !markers.is_empty() {
-        params["markers"] = Value::Array(markers);
-    }
-    Some(params)
+    let nm = |x: i64, y: i64| ew_units::Pt2 {
+        x: ew_units::Nm(x),
+        y: ew_units::Nm(y),
+    };
+    Some(ApplyLayout {
+        page: Id::from_uuid(tables.page),
+        parts: part_moves(tables, moves)
+            .into_iter()
+            .map(|(r, steps, _)| PartMove {
+                rep: Id::from_uuid(r),
+                steps,
+            })
+            .collect(),
+        junctions: plan
+            .junctions
+            .iter()
+            .map(|(j, p)| JunctionPlace {
+                junction: Id::from_uuid(j.0),
+                at: nm(ticks.nm(p.x), ticks.nm(p.y)),
+                orient: None,
+            })
+            .collect(),
+        routes: plan_routes(tables, plan, moves)
+            .into_iter()
+            .map(|(id, route)| RouteConnection {
+                connection: Id::from_uuid(id),
+                route: route.iter().map(|p| nm(p.0, p.1)).collect(),
+            })
+            .collect(),
+        markers: plan
+            .marks
+            .iter()
+            .filter_map(|(m, d)| {
+                let at = marker_at(m.0)?;
+                Some(MarkerPlace {
+                    item: Id::from_uuid(m.0),
+                    at: nm(at.0 + ticks.nm(d.x), at.1 + ticks.nm(d.y)),
+                })
+            })
+            .collect(),
+    })
 }
 
 impl Session {
@@ -361,7 +364,12 @@ impl Session {
 
     /// The `layout.apply` of `plan` with the symbol moves `moves` on the page of `tables` ([`layout_apply_params`]),
     /// the markers' anchors read from the project.
-    pub fn plan_params(&self, tables: &PageTables, plan: &Plan, moves: &[(PartId, Pt)]) -> Option<Value> {
+    pub fn plan_params(
+        &self,
+        tables: &PageTables,
+        plan: &Plan,
+        moves: &[(PartId, Pt)],
+    ) -> Option<ApplyLayout> {
         let q = self.query();
         let items = q.page_items();
         let marker_at = |id: Uuid| match &items.get(Id::from_uuid(id))?.kind {

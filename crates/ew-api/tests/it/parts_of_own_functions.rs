@@ -77,7 +77,7 @@ fn a_template_names_a_function_definition_of_the_projects_own_library() {
         .preview_with(
             &AnyCommand {
                 name: PARTS_IMPORT.into(),
-                params: read.params(),
+                params: serde_json::json!(read.params()),
             },
             ew_api::Submit::from(ew_api::Origin::Gui),
         )

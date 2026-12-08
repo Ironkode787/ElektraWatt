@@ -419,8 +419,13 @@ impl ShellModel {
                 }
                 out
             }
-            Err(ew_api::output::LayoutEditError::Refused(reason)) => {
-                let message = crate::shell::text_words(&reason);
+            Err(e) => {
+                let message = match e {
+                    ew_api::output::LayoutEditError::Refused(reason) => crate::shell::text_words(&reason),
+                    ew_api::output::LayoutEditError::Command(e) => {
+                        crate::shell::tools::command_error_message(&e, &Value::Null)
+                    }
+                };
                 if in_form {
                     self.form_failed(ACTION, message)
                 } else {

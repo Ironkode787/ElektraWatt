@@ -195,16 +195,11 @@ fn the_overview_breaks_onto_a_new_page_where_the_band_is_full() {
     };
     let before = pages(&s);
     let mut params = s.overview_params(station(&s)).expect("the parameters");
-    let left = params["left"].as_i64().expect("left");
     // The wide overview module is 42.333 mm wide; two fit, a third does not.
-    params["right"] = json!(left + 2 * 42_333_333 + 7_937_500);
+    params.right = ew_units::Nm(params.left.0 + 2 * 42_333_333 + 7_937_500);
     // A bulk command: previewed, then committed.
     let run = |s: &mut Session| {
-        let cmd = AnyCommand {
-            name: "valve_terminal.generate_overview".into(),
-            params: params.clone(),
-        };
-        let preview = s.preview(&cmd).expect("the preview");
+        let preview = s.preview(&params).expect("the preview");
         s.commit(preview).expect("the overview")
     };
     let receipt = run(&mut s);

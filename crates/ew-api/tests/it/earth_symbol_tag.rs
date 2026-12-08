@@ -17,7 +17,7 @@ fn place_earth(s: &mut Session, x: i64) -> Id<Device> {
     if let Some(embed) = s.starter_embed(key) {
         s.execute(&AnyCommand {
             name: "library.embed".into(),
-            params: embed,
+            params: json!(embed),
         })
         .expect("the symbol embeds");
     }

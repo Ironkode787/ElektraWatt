@@ -1838,7 +1838,7 @@ fn own_project_with(made_here: bool) -> (Session, Uuid) {
         let copies = s
             .starter_embed_part(library, key)
             .expect("the closure resolves")
-            .unwrap_or_else(|| json!({"copies": []}));
+            .map_or_else(Vec::new, |e| e.copies);
         let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
         let part = part.unwrap_or(library);
         let before: BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
@@ -1847,7 +1847,7 @@ fn own_project_with(made_here: bool) -> (Session, Uuid) {
             "device.place",
             json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [x, 30 * STEP],
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "F"}},
-                "copies": copies["copies"]}),
+                "copies": copies}),
         );
         let after: BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
         *after.difference(&before).next().expect("a new device")
@@ -1858,7 +1858,7 @@ fn own_project_with(made_here: bool) -> (Session, Uuid) {
         .starter_embed_part(library, "ew.iec.mcb-1p@qet10")
         .expect("resolves");
     if let Some(c) = closure {
-        let docs: Vec<Value> = c["copies"].as_array().cloned().unwrap_or_default();
+        let docs: Vec<Value> = c.copies;
         let fndefs: Vec<Value> = docs.into_iter().filter(|d| d["$k"] != "part").collect();
         embed(&mut s, fndefs);
     }
@@ -1926,7 +1926,7 @@ fn own_project_with(made_here: bool) -> (Session, Uuid) {
         let library = common::library_part(&s, "EW-GEN-MCB-3");
         s.starter_embed_part(library, "ew.iec.mcb-3p@qet10")
             .expect("resolves")
-            .and_then(|c| c["copies"].as_array().cloned())
+            .map(|c| c.copies)
             .unwrap_or_default()
             .into_iter()
             .filter(|d| d["$k"] == "fndef")

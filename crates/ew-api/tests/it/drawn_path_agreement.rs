@@ -241,7 +241,7 @@ fn ew_term_006_s_row_names_the_terminal_once() {
     let page = s.page_tables("103").expect("folio 103").page.to_string();
     for key in ["ew.iec.terminal@qet10", "ew.iec.coil@qet10"] {
         if let Some(embed) = s.starter_embed(key) {
-            run(&mut s, "library.embed", embed);
+            run(&mut s, "library.embed", json!(embed));
         }
     }
     let symbol = |key: &str| s.starter_symbol_copy(key).expect("a starter symbol").to_string();

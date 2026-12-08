@@ -4,7 +4,7 @@
 //! Use the frames of a template… (doc 09 §3.9, the journey's step 9): a customer's logo put into the template's title
 //! block with A picture… comes with the block into a project made before it.
 
-use ew_api::{AnyCommand, Session, StoreOptions};
+use ew_api::{Session, StoreOptions};
 use serde_json::json;
 
 #[test]
@@ -37,11 +37,7 @@ fn the_templates_title_block_brings_the_picture_put_into_it() {
 
     let params = Session::adopt_frames_params(&dir).expect("the template's frames");
     let mut older = crate::common::sample();
-    let cmd = AnyCommand {
-        name: "frames.adopt".to_owned(),
-        params,
-    };
-    let preview = older.preview(&cmd).expect("the frames preview");
+    let preview = older.preview(&params).expect("the frames preview");
     older.commit(preview).expect("the frames are taken");
     let q = older.query();
     let pictures: Vec<ew_schema::Sha256> = q

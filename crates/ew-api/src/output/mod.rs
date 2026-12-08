@@ -211,7 +211,7 @@ pub use properties::{
 pub(crate) use rack::card_pins;
 pub use rack::{
     CardPins, FluidMenu, PlcOffer, RackCell, RackChannel, RackPosition, RackRow, RackView, SolenoidSeat,
-    TerminalKind, TerminalPlug, TerminalSeat, ValveSolenoid, gives_text,
+    StationDevice, StationDraw, TerminalKind, TerminalPlug, TerminalSeat, ValveSolenoid, gives_text,
 };
 pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
 pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};

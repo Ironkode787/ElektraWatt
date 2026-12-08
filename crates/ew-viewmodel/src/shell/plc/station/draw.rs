@@ -11,8 +11,8 @@
 //! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox};
-use ew_api::output::Uuid;
+use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, StationBox};
+use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
 use crate::area::StationTab;
@@ -21,7 +21,13 @@ use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 
-/// A laid-out box as `plc.draw_station` takes it, and its bounds `[x0, y0, x1, y1]` (page nm).
+/// A laid-out box of `device` as `plc.draw_station` takes it, and its bounds `[x0, y0, x1, y1]` (page nm).
+fn laid_box(device: Uuid, laid: crate::tools::black_box::BoxLayout) -> Option<(StationBox, [i64; 4])> {
+    let (json, rect) = box_json(&device.to_string(), laid);
+    Some((serde_json::from_value(json).ok()?, rect))
+}
+
+/// [`laid_box`] with the box as JSON.
 fn box_json(device: &str, (pos, outline, cps): crate::tools::black_box::BoxLayout) -> (Value, [i64; 4]) {
     let (w, h) = outline.iter().fold((0, 0), |(w, h), p| (w.max(p.0), h.max(p.1)));
     let json = json!({
@@ -121,26 +127,26 @@ impl ShellModel {
             return Outcome::refused(key!("reason-rack-no-frame"));
         };
         let grid = crate::tools::wire::PageGridMap::new(page_grid);
-        let right = draw["right"].as_i64().unwrap_or(i64::MAX);
+        let right = draw.right;
         let room = grid.index(right).saturating_sub(grid.index(rep.pos.0));
         // As the Place tool lays a card's boxes: each a gap under the one before.
         let Some(column) = crate::tools::black_box::card_column(&pins.boxes(room), page_grid, rep.pos) else {
             return Outcome::refused(key!("reason-not-older-card"));
         };
-        let boxes: Vec<Value> = column
+        let Some(boxes) = column
             .into_iter()
-            .map(|laid| box_json(&device.to_string(), laid).0)
-            .collect();
-        let mut params = json!({
-            "station": station.to_string(), "page": page.to_string(), "symbol": draw["symbol"],
-            "boxes": boxes, "replace": [rep.id.to_string()],
-        });
-        if let Some(copies) = draw.get("copies") {
-            params["copies"] = copies.clone();
-        }
-        let out = self.run_commit(&ew_api::AnyCommand {
-            name: "plc.draw_station".into(),
-            params,
+            .map(|laid| laid_box(device, laid).map(|(b, _)| b))
+            .collect::<Option<Vec<StationBox>>>()
+        else {
+            return Outcome::refused(key!("reason-not-older-card"));
+        };
+        let out = self.run_commit(&DrawStation {
+            station: Id::from_uuid(station),
+            page: Id::from_uuid(page),
+            symbol: Id::from_uuid(draw.symbol),
+            boxes,
+            copies: draw.copies,
+            replace: vec![Id::from_uuid(rep.id)],
         });
         if out == Outcome::Done {
             // The new box is selected in the old one's place.
@@ -202,7 +208,12 @@ impl ShellModel {
     /// no room is named under `left` and waits for another page. A device whose part has no
     /// black-box entry is left out. With `keep` only those devices are laid out (a page of their own). `None` without the
     /// page shown, its frame or the catalogue.
-    fn station_boxes(&mut self, station: Uuid, page: Uuid, keep: Option<&[Uuid]>) -> Option<Value> {
+    fn station_boxes(
+        &mut self,
+        station: Uuid,
+        page: Uuid,
+        keep: Option<&[Uuid]>,
+    ) -> Option<(DrawStation, Vec<Uuid>)> {
         use ew_api::part_box::BoxSteps;
         const SIZE: (i64, i64, i64) = (39_687_500, 31_750_000, 7_937_500);
         /// One box to lay out: a box of a device that is no card, by its pins, or a card's.
@@ -210,13 +221,9 @@ impl ShellModel {
             Plain(Vec<(u16, String)>),
             Card(BoxSteps),
         }
-        let mut params = self.project_session()?.station_draw_params(station, page)?;
-        if let (Some(keep), Some(devices)) = (keep, params["devices"].as_array_mut()) {
-            devices.retain(|d| {
-                d[0].as_str()
-                    .and_then(|d| d.parse::<Uuid>().ok())
-                    .is_some_and(|d| keep.contains(&d))
-            });
+        let mut draw = self.project_session()?.station_draw_params(station, page)?;
+        if let Some(keep) = keep {
+            draw.devices.retain(|d| keep.contains(&d.device));
         }
         let page_grid = self.canvas()?.page().tables.grid;
         let grid = crate::tools::wire::PageGridMap::new(page_grid);
@@ -254,47 +261,31 @@ impl ShellModel {
         };
         let session = self.project_session()?;
         let snap = |v: i64| grid.coord(grid.index(v));
-        let at = |i: usize| params["at"][i].as_i64().unwrap_or(0);
-        let (x0, y0, right) = (
-            snap(at(0)),
-            snap(at(1)),
-            params["right"].as_i64().unwrap_or(i64::MAX),
-        );
-        let foot = params["foot"].as_i64().unwrap_or(i64::MAX);
+        let (x0, y0, right) = (snap(draw.at.0), snap(draw.at.1), draw.right);
+        let foot = draw.foot;
         let room = grid.index(right) - grid.index(x0);
         // The boxes in slot order, each with its device and whether it stands at the foot.
         let mut pieces: Vec<(String, Piece, bool)> = Vec::new();
-        for d in params["devices"].as_array().cloned().unwrap_or_default() {
-            let (Some(device), Some(part)) =
-                (d[0].as_str(), d[1].as_str().and_then(|p| p.parse::<Uuid>().ok()))
-            else {
+        for d in &draw.devices {
+            let device = d.device.to_string();
+            let Some((_, entry, layout)) = entries.iter().find(|(copy, ..)| *copy == d.part) else {
                 continue;
             };
-            let Some((_, entry, layout)) = entries.iter().find(|(copy, ..)| *copy == part) else {
-                continue;
-            };
-            let drawn: Vec<u64> = d[2]
-                .as_array()
-                .map(|a| a.iter().filter_map(Value::as_u64).collect())
-                .unwrap_or_default();
             let cps: Vec<(u16, String)> = entry
                 .iter()
-                .filter(|(i, _)| !drawn.contains(&u64::from(*i)))
+                .filter(|(i, _)| !d.drawn.contains(i))
                 .cloned()
                 .collect();
             // A part whose device box is laid out is drawn as it lays it out, one box.
             if let Some(layout) = layout {
                 let pins: Vec<u16> = cps.iter().map(|c| c.0).collect();
                 let s = ew_api::part_box::steps(&pins, &[], Some(layout), grid.step().max(1));
-                pieces.push((device.to_owned(), Piece::Card(s), false));
+                pieces.push((device.clone(), Piece::Card(s), false));
                 continue;
             }
-            let pins = device
-                .parse::<Uuid>()
-                .map(|id| session.card_pins(id, &cps))
-                .unwrap_or_default();
+            let pins = session.card_pins(d.device, &cps);
             if pins.inputs.is_empty() && pins.outputs.is_empty() {
-                pieces.push((device.to_owned(), Piece::Plain(cps), false));
+                pieces.push((device.clone(), Piece::Plain(cps), false));
                 continue;
             }
             // The card's first box of each row; the rest of a row wider than the page waits for a page of its own.
@@ -305,7 +296,7 @@ impl ShellModel {
                 if std::mem::replace(seen, true) {
                     continue;
                 }
-                pieces.push((device.to_owned(), Piece::Card(steps), up));
+                pieces.push((device.clone(), Piece::Card(steps), up));
             }
         }
         let to_json = box_json;
@@ -470,17 +461,18 @@ impl ShellModel {
             }
         }
         boxes.sort_by_key(|b| b.0);
-        if let Some(m) = params.as_object_mut() {
-            for k in ["at", "right", "foot", "devices"] {
-                m.remove(k);
-            }
-            m.insert(
-                "boxes".into(),
-                Value::Array(boxes.into_iter().map(|b| b.1).collect()),
-            );
-            m.insert("left".into(), json!(left));
-        }
-        Some(params)
+        let command = DrawStation {
+            station: Id::from_uuid(draw.station),
+            page: Id::from_uuid(draw.page),
+            symbol: Id::from_uuid(draw.symbol),
+            boxes: boxes
+                .into_iter()
+                .map(|b| serde_json::from_value(b.1).ok())
+                .collect::<Option<Vec<StationBox>>>()?,
+            copies: draw.copies,
+            replace: Vec::new(),
+        };
+        Some((command, left.iter().filter_map(|d| d.parse().ok()).collect()))
     }
 
     /// Draws devices of `station` not drawn yet on a schematic page with one `plc.draw_station`: all of them (`only`
@@ -540,24 +532,18 @@ impl ShellModel {
             s.rack_refuse(cursor, why)
         };
         let page = self.page_rows().get(self.page_index()).map(|r| r.id);
-        let Some(mut params) = page.and_then(|page| self.station_boxes(station, page, None)) else {
+        let Some((mut command, left)) = page.and_then(|page| self.station_boxes(station, page, None)) else {
             return back(self, strings::text(key!("reason-rack-no-frame")).to_owned());
         };
         // The cards that find no room on the page, by their tags (`station_boxes`).
-        let mut left: Vec<String> = params
-            .as_object_mut()
-            .and_then(|m| m.remove("left"))
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(Value::as_str)
-            .filter_map(|d| d.parse::<Uuid>().ok())
+        let mut left: Vec<String> = left
+            .into_iter()
             .filter(|d| only.is_none_or(|m| m == *d))
             .filter_map(|d| self.project_session()?.device_tag(d))
             .collect();
         left.dedup();
-        if let (Some(module), Some(boxes)) = (only, params["boxes"].as_array_mut()) {
-            boxes.retain(|b| b["device"].as_str() == Some(module.to_string().as_str()));
+        if let Some(module) = only {
+            command.boxes.retain(|b| b.device.as_uuid() == module);
         }
         let folio = self
             .page_rows()
@@ -565,14 +551,13 @@ impl ShellModel {
             .map(|r| r.folio.clone())
             .unwrap_or_default();
         let no_room = strings::format(key!("rack-card-no-room"), &[&left.join(", "), &folio]);
-        if params["boxes"].as_array().is_some_and(Vec::is_empty) && !left.is_empty() {
+        if command.boxes.is_empty() && !left.is_empty() {
             return back(self, no_room);
         }
-        let command = ew_api::AnyCommand {
-            name: "plc.draw_station".into(),
-            params,
+        let retag = match AnyCommand::of(&command) {
+            Ok(any) => self.redrawn_tags(&any),
+            Err(e) => return back(self, crate::shell::tools::command_error_message(&e, &Value::Null)),
         };
-        let retag = self.redrawn_tags(&command);
         let out = self.run_commit(&command);
         match out {
             Outcome::Done => {
@@ -719,18 +704,11 @@ impl ShellModel {
                 opened,
                 page.and_then(|p| self.station_boxes(station, p, Some(&devices))),
             ) {
-                (Outcome::Done, Some(mut params)) => {
-                    let left = params
-                        .as_object_mut()
-                        .and_then(|m| m.remove("left"))
-                        .and_then(|v| v.as_array().cloned())
-                        .unwrap_or_default();
+                (Outcome::Done, Some((command, left))) => {
                     if left.is_empty() {
-                        let command = ew_api::AnyCommand {
-                            name: "plc.draw_station".into(),
-                            params,
-                        };
-                        retag.extend(self.redrawn_tags(&command));
+                        if let Ok(any) = AnyCommand::of(&command) {
+                            retag.extend(self.redrawn_tags(&any));
+                        }
                         self.run_commit(&command)
                     } else {
                         Outcome::Failed {
@@ -986,10 +964,10 @@ impl ShellModel {
             .find(|r| r.copy == part)
             .and_then(|r| r.functions.iter().find(|f| f.black_box))
             .map(|f| (f.cps.clone(), f.layout.clone()));
-        let (Some((cps, layout)), Some(symbol)) = (entry, params["symbol"].as_str()) else {
+        let Some((cps, layout)) = entry else {
             return Outcome::refused(key!("reason-place-no-box"));
         };
-        let copies = params["copies"].as_array().cloned().unwrap_or_default();
+        let (symbol, copies) = (params.symbol.to_string(), params.copies);
         // A card is laid out as Draw on a page lays it (doc 10 §3.6).
         let card = self.project_session().map(|s| s.card_pins(device, &cps));
         let target = crate::tools::black_box::BoxTarget::Station {
@@ -1003,7 +981,7 @@ impl ShellModel {
         self.tools.picker = None;
         // Placed as a device, as Place and Insert device place a part: one click.
         self.activate_tool(Box::new(
-            crate::tools::black_box::BlackBoxTool::new(symbol.to_owned(), target)
+            crate::tools::black_box::BlackBoxTool::new(symbol, target)
                 .with_copies(copies)
                 .with_drawn_as_box(true),
         ));

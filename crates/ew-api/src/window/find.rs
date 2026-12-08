@@ -29,9 +29,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::{Cell, DeviceTag, MainRep, PageOrder, PageRef, Q, RepAnchorCell, TagSource};
 use ew_ids::{Id, Uuid};
 use ew_schema::{Device, Function, Kind, Page, Representation};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::Session;
+use crate::commands::{SetFields, SetManyFields};
 use crate::output::{FieldType, format_field_value};
 
 /// The most hits a search returns; beyond, the results are `truncated` and replace is refused.
@@ -114,8 +115,8 @@ pub struct FindResults {
     pub truncated: bool,
     /// The query could not run (a pattern that does not compile or is too long, an unknown folio): no hits.
     pub error: Option<FindError>,
-    /// The `fields.set_many` parameters of the replace, computed with the hits.
-    command: Option<Value>,
+    /// The `fields.set_many` of the replace, computed with the hits.
+    command: Option<SetManyFields>,
 }
 
 impl FindHit {
@@ -131,11 +132,11 @@ impl FindResults {
         self.hits.iter().filter(|h| h.changes()).count()
     }
 
-    /// The parameters of the one `fields.set_many` that writes every replaceable hit's `after`: one entry per
+    /// The one `fields.set_many` that writes every replaceable hit's `after`: one entry per
     /// (kind, path, value) holding every record that gets that value, entries ordered by (kind rank, path, first
     /// target ID); hits on one record and member are merged into one value first. `None` when no hit has `after`,
     /// when the results are truncated or in error, or when the replace would change nothing.
-    pub fn replace_command(&self) -> Option<Value> {
+    pub fn replace_command(&self) -> Option<SetManyFields> {
         self.command.clone()
     }
 }
@@ -711,8 +712,8 @@ impl Session {
     }
 }
 
-/// The `fields.set_many` parameters of the replaceable hits with `after`, or `None` when nothing changes.
-fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<Value> {
+/// The `fields.set_many` of the replaceable hits with `after`, or `None` when nothing changes.
+fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<SetManyFields> {
     // The new value of each (record, member), starting from the record's current member, hits applied in order.
     let mut members: BTreeMap<(Uuid, &'static str), (Kind, Value, Value)> = BTreeMap::new();
     for (c, hit) in found {
@@ -767,14 +768,23 @@ fn replace_params(q: &Q, found: &[(Candidate, FindHit)]) -> Option<Value> {
         e.3.sort();
     }
     entries.sort_by(|a, b| (a.0.rank(), a.1, a.3.first()).cmp(&(b.0.rank(), b.1, b.3.first())));
-    let edits: Vec<Value> = entries
+    let edits: Vec<SetFields> = entries
         .into_iter()
-        .map(|(kind, member, value, targets)| {
-            let targets: Vec<String> = targets.iter().map(ToString::to_string).collect();
-            json!({"kind": kind.name(), "targets": targets, "path": member, "value": value})
+        .filter_map(|(kind, member, value, targets)| {
+            Some(SetFields {
+                // The record kinds a find reaches are named by `fields.set` as they are by the registry.
+                kind: serde_json::from_value(Value::String(kind.name().to_owned())).ok()?,
+                targets: targets.into_iter().map(Id::from_uuid).collect(),
+                path: member.to_owned(),
+                value,
+                copies: Vec::new(),
+            })
         })
         .collect();
-    Some(json!({ "edits": edits }))
+    Some(SetManyFields {
+        edits,
+        copies: Vec::new(),
+    })
 }
 
 /// The JSON of `member` (a dotted path) of the record `id`, `null` when absent.

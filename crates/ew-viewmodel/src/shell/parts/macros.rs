@@ -719,7 +719,7 @@ impl ShellModel {
             .map(|p| project.session.derived_diff(p))
             .unwrap_or_default();
         let changes = result.as_ref().map_or(0, |p| p.diff().len());
-        let edit = PendingEdit::for_command(&cmd.name, cmd.params.clone());
+        let edit = PendingEdit::for_command(cmd.clone());
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
@@ -801,11 +801,7 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            return self.commit(
-                edit.command.name.clone(),
-                edit.command.params.clone(),
-                Kept::Card(preview, None),
-            );
+            return self.commit(&edit.command, Kept::Card(preview, None));
         }
         let CardOrigin::Macro(m) = card.origin else {
             return Outcome::Done;
@@ -873,12 +869,7 @@ impl ShellModel {
             ));
         }
         let origin = crate::properties::CardOrigin::Bulk { rows, lead: None };
-        self.preview_host_card_as(
-            &plan.command.name,
-            plan.command.params,
-            key!("reason-library-update"),
-            origin,
-        )
+        self.preview_host_card_as(&plan.command, key!("reason-library-update"), origin)
     }
 
     /// How many copies the Libraries pane's Update… would update now (`libraries.update` without keys): the

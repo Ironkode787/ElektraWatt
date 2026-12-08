@@ -139,7 +139,7 @@ fn build_release_min(dir: &Path, state: &Path) {
             "target": {"from_part": {"part": part.copy.to_string(), "template": 0, "letter": letter}},
         });
         if let Some(embed) = s.starter_embed_part(part.copy, &key).expect("the part's closure") {
-            params["copies"] = embed["copies"].clone();
+            params["copies"] = serde_json::json!(embed.copies);
         }
         let before: BTreeSet<_> = s.query().functions().ids().collect();
         run(&mut s, "device.place", params);
@@ -169,7 +169,7 @@ fn build_release_min(dir: &Path, state: &Path) {
         .expect("folio 1");
     assert_eq!(plan.plan.unrouted, []);
     let params = plan.params.expect("the two routes");
-    run(&mut s, "layout.apply", params);
+    run(&mut s, "layout.apply", serde_json::json!(params));
     run(
         &mut s,
         "revision.create",

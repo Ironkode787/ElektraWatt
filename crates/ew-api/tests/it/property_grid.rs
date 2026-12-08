@@ -1104,7 +1104,7 @@ fn a_templated_function_shows_its_part_function() {
             "symbol": symbol.to_string(),
             "pos": [30 * step, 30 * step],
             "target": {"from_part": {"part": part, "template": 0, "letter": "K"}},
-            "copies": copies["copies"],
+            "copies": copies.copies,
         }),
     })
     .expect("device.place");

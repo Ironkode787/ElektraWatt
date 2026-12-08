@@ -134,6 +134,9 @@ fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> St
         Err(ew_api::output::StripEditError::Ambiguous(c)) => {
             c.iter().map(|x| x.text.as_str()).collect::<Vec<_>>().join("; ")
         }
+        Err(ew_api::output::StripEditError::Command(e)) => {
+            crate::shell::tools::command_error_message(e, &Value::Null)
+        }
         Ok(_) => String::new(),
     }
 }
@@ -980,6 +983,26 @@ pub(in crate::shell) mod tests {
     use super::*;
     use crate::properties::{EditRoute, PendingEdit};
     use crate::shell::Mode;
+
+    /// A strip edit whose command cannot be kept is refused as every refused command is, in the window's language
+    /// (it was a bare English sentence in both).
+    #[test]
+    fn a_strip_edit_whose_command_cannot_be_kept_reads_in_the_windows_language() {
+        let refused = Err(ew_api::output::StripEditError::Command(CmdError::internal(
+            "device.set: the parameters have no JSON form",
+        )));
+        assert_eq!(
+            message_of(&refused),
+            "An internal error stopped the command: device.set: the parameters have no JSON form"
+        );
+        assert!(strings::set_locale("nl"));
+        let nl = message_of(&refused);
+        assert!(strings::set_locale("en"));
+        assert_eq!(
+            nl,
+            "Een interne fout stopte de opdracht: device.set: the parameters have no JSON form"
+        );
+    }
 
     /// A typed tag that changes only the letter or only the counter goes to that row; anything else to the
     /// Tag row.

@@ -7,7 +7,6 @@
 
 use crate::common;
 
-use ew_api::AnyCommand;
 use ew_api::routing::RouteScope;
 use ew_schema::Record;
 
@@ -59,11 +58,7 @@ fn a_page_wide_route_draws_a_route_that_misses_its_end_to_it() {
         plan.plan.his
     );
     let params = plan.params.expect("a plan");
-    s.execute(&AnyCommand {
-        name: "layout.apply".into(),
-        params,
-    })
-    .expect("layout.apply");
+    s.execute(&params).expect("layout.apply");
     let t = s.page_tables(&folio).expect("a drawn page");
     let c = t.connections.iter().find(|c| c.id == id).expect("the wire");
     let draft = s.page_draft(&folio).expect("a drawn page");

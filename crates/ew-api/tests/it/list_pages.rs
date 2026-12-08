@@ -392,11 +392,7 @@ fn a_new_list_starts_on_the_frame_most_pages_print_on() {
     assert!(!rest.is_empty());
     // Frame defaults on a starter frame: a new list starts on the starter frame.
     let starter = ew_api::shipped_frames(ew_api::output::GRID_FRAME).expect("the shipped frames");
-    common::run_cmd(
-        &mut s,
-        "project.settings.set",
-        json!({ "member": "frames", "value": starter }),
-    );
+    common::run_cmd(&mut s, "project.settings.set", json!(starter));
     assert_eq!(s.new_list_form(), None);
 }
 
@@ -448,11 +444,7 @@ fn after_the_first_change_of_the_title_block_a_new_list_starts_on_the_frame_with
 fn a_set_on_a3_prints_its_lists_on_a3() {
     let mut s = common::sample();
     let a3 = ew_api::shipped_frames(ew_api::output::A3_GRID_FRAME).expect("the shipped frames");
-    common::run_cmd(
-        &mut s,
-        "project.settings.set",
-        json!({ "member": "frames", "value": a3 }),
-    );
+    common::run_cmd(&mut s, "project.settings.set", json!(a3));
     let q = s.query();
     let page = pages_of(&s, 907)[0];
     let frame = q.get::<PageFrameOf>(page).as_ref().clone().expect("a frame");

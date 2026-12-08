@@ -30,7 +30,7 @@ pub(crate) fn place(s: &mut Session, number: &str, slot: i64) -> Uuid {
     let copies = s
         .starter_embed_part(part, BLACKBOX)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = symbol_id(s);
     let page = first_page(s);
     let before: Vec<Uuid> = s.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
@@ -45,7 +45,7 @@ pub(crate) fn place(s: &mut Session, number: &str, slot: i64) -> Uuid {
                 "pos": [12 * step * slot, 12 * step],
                 "box": {"outline": [[0, 0], [5 * step, 0], [5 * step, 8 * step], [0, 8 * step]]},
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         })
         .unwrap_or_else(|e| panic!("box.black {number}: {e:?}"));
@@ -189,7 +189,7 @@ fn a_second_cpu_joins_plc1() {
 fn a_card_without_one_station_stays_unattached() {
     let mut s = fresh(13);
     let part = library_part(&s, "EW-GEN-DI-1");
-    let copies = s.starter_embed_part(part, BLACKBOX).unwrap().unwrap();
+    let copies = s.starter_embed_part(part, BLACKBOX).unwrap().unwrap().copies;
     let symbol = symbol_id(&s);
     let page = first_page(&s);
     let r = s
@@ -199,7 +199,7 @@ fn a_card_without_one_station_stays_unattached() {
                 "page": page.to_string(), "symbol": symbol.to_string(), "pos": [7_937_500, 7_937_500],
                 "box": {"outline": [[0, 0], [39_687_500, 0], [39_687_500, 63_500_000], [0, 63_500_000]]},
                 "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "A"}},
-                "copies": copies["copies"],
+                "copies": copies,
             }),
         })
         .expect("the card");

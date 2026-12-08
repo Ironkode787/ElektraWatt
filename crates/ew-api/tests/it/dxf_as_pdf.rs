@@ -272,9 +272,7 @@ fn tag(s: &Session, d: Uuid) -> String {
 fn place(s: &mut Session, page: Uuid, key: &str, (x, y): (i64, i64), target: Value) -> ew_api::Receipt {
     const STEP: i64 = 7_937_500;
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
-    let copies = s
-        .starter_embed(key)
-        .map_or_else(Vec::new, |c| c["copies"].as_array().cloned().unwrap_or_default());
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
     run(
         s,
         "device.place",
@@ -324,14 +322,14 @@ fn a_small_projects_dxf_carries_its_devices_texts_links_and_logo() {
     let copies = s
         .starter_embed_part(part, terminal)
         .expect("the closure resolves")
-        .unwrap_or_else(|| json!({"copies": []}));
+        .map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(terminal).expect("a starter terminal");
     run(
         &mut s,
         "device.place",
         json!({"page": first.to_string(), "symbol": symbol.to_string(), "pos": [40 * 7_937_500, 24 * 7_937_500],
             "target": {"new_terminal": {"strip": strip.to_string(), "designation": "1", "part": part.to_string()}},
-            "copies": copies["copies"]}),
+            "copies": copies}),
     );
     let logo = common::red_png(8, 4);
     run(

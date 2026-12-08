@@ -9,8 +9,10 @@ use super::{
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField, text_param};
+use crate::shell::tools::command_of;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
+use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
 use serde_json::{Map, Value, json};
 
 impl ShellModel {
@@ -146,7 +148,7 @@ impl ShellModel {
                     params["section"] = Value::String(id.to_string());
                 }
                 Err(why) => match to_make {
-                    Some((n, made)) if n.to_string() == section.trim() => params["new_section"] = made,
+                    Some((n, made)) if n.to_string() == section.trim() => params["new_section"] = json!(made),
                     _ => {
                         return self.form_failed(
                             PAGE_NEW.action,
@@ -161,7 +163,7 @@ impl ShellModel {
             target_section_id = Some(id.clone());
             params["section"] = Value::String(id);
         } else if let Some((_, made)) = to_make {
-            params["new_section"] = made;
+            params["new_section"] = json!(made);
         }
         let section_has_location = target_section_id
             .as_deref()
@@ -207,7 +209,8 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let (out, notices) = self.host_create_noticed("page.create", params);
+        let command = or_return!(command_of::<CreatePage>(params));
+        let (out, notices) = self.host_create_noticed(&command);
         let out = self.form_done(PAGE_NEW.action, out);
         if out == Outcome::Done
             && let Some(id) = self.tools.last_primary.clone()
@@ -335,7 +338,8 @@ impl ShellModel {
         if !structure_map.is_empty() {
             params["structure"] = Value::Object(structure_map);
         }
-        let out = self.host_create("section.create", params);
+        let command = or_return!(command_of::<CreateSection>(params));
+        let out = self.host_create(&command);
         if out == Outcome::Done {
             self.notify(
                 strings::format(
@@ -582,7 +586,8 @@ impl ShellModel {
         if !description.trim().is_empty() {
             params["description"] = Value::String(description.trim().to_owned());
         }
-        let out = self.host_create("structure.create_node", params);
+        let command = or_return!(command_of::<CreateStructureNode>(params));
+        let out = self.host_create(&command);
         if out == Outcome::Done {
             // The node as a person reads it: its aspect's word and its designation with the aspect's sign.
             let sign = SIGNS.iter().find(|(_, of)| *of == kind).map_or("", |(s, _)| *s);

@@ -5,6 +5,9 @@
 //! cabinet's other part, Auto-fill rail and Give location, each a dialog whose refusal reads as a sentence.
 
 use super::*;
+use crate::shell::tools::command_of;
+use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
+use ew_api::output::Id;
 
 /// A command's refusal as a sentence under a set-up dialog's fields: without the command's name before it
 /// (`layout.enclosure.create_from_part: location J-E-2416 already has …` reads "Location J-E-2416 already has …."),
@@ -450,10 +453,12 @@ impl ShellModel {
         let (location_id, location_code) = match target {
             Ok(found) => found,
             Err(code) => {
-                let out = self.host_create(
-                    "structure.create_node",
-                    json!({"aspect": "location", "code": code}),
-                );
+                let command =
+                    match command_of::<CreateStructureNode>(json!({"aspect": "location", "code": code})) {
+                        Ok(command) => command,
+                        Err(out) => return self.layout_form_done(ACTION, out),
+                    };
+                let out = self.host_create(&command);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);
                 }
@@ -468,16 +473,14 @@ impl ShellModel {
                 node
             }
         };
-        let mut params = json!({
-            "location": location_id.to_string(),
-            "part": offer.part.to_string(),
-        });
-        if let Some(f) = function {
-            params["function"] = Value::String(f.to_string());
-        }
-        if !offer.copies.is_empty() {
-            params["copies"] = Value::Array(offer.copies);
-        }
+        let command = CreateEnclosureFromPart {
+            location: Id::from_uuid(location_id),
+            part: Id::from_uuid(offer.part),
+            copies: offer.copies,
+            function: function.map(Id::from_uuid),
+            pose: None,
+            pe_bond: None,
+        };
         let before = self
             .project
             .as_ref()
@@ -500,7 +503,7 @@ impl ShellModel {
             true
         };
         let page = if paged { self.focused_page_id() } else { page };
-        let out = self.host_create("layout.enclosure.create_from_part", params);
+        let out = self.host_create(&command);
         // All or nothing: a refused enclosure takes back the layout page and the location node made for it.
         if out != Outcome::Done {
             for _ in 0..(usize::from(made) + usize::from(paged)) {
@@ -706,8 +709,7 @@ impl ShellModel {
             held: Vec::new(),
         };
         self.preview_host_card_as(
-            &plan.command.name,
-            plan.command.params,
+            &plan.command,
             key!("reason-enclosure-set-part"),
             crate::properties::CardOrigin::Part(Box::new(card)),
         )
@@ -1073,9 +1075,9 @@ impl ShellModel {
                 }
             };
         };
-        if order != "schematic" && order != "dt" {
+        let Ok(order) = serde_json::from_value::<FillOrder>(Value::String(order)) else {
             return failed(key!("error-bad-param"), &["order"]);
-        }
+        };
         let devices: Vec<Uuid> = match p.get("devices") {
             None | Some(Value::Null) => offer.iter().filter(|o| o.2).map(|o| o.0).collect(),
             Some(Value::Array(items)) => {
@@ -1158,12 +1160,11 @@ impl ShellModel {
             }
             _ => false,
         };
-        let params = json!({
-            "carrier": rail.to_string(),
-            "order": order,
-            "devices": devices.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        let (out, notices) = self.host_create_noticed(&AutoFill {
+            carrier: Id::from_uuid(rail),
+            devices: Some(devices.iter().copied().map(Id::from_uuid).collect()),
+            order,
         });
-        let (out, notices) = self.host_create_noticed("layout.auto_fill", params);
         if located {
             // All or nothing: one undo takes back the location with the fill, and a refused fill takes it back.
             if out == Outcome::Done {

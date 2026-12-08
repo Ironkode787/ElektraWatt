@@ -21,8 +21,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, Uuid};
-use ew_api::{AnyCommand, Submit};
+use ew_api::commands::{CreateSection, ReorderPages};
+use ew_api::output::{Drawable, Id, NavKind, NavNode, NavRole, PageRow, Uuid};
+use ew_api::symbols::MlText;
+use ew_api::{DynCommand, Submit};
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value, json};
 
@@ -41,9 +43,6 @@ use crate::tools::{OverlayItem, PreviewState, SelectionChange};
 
 /// The most chips the line "Not on this page" shows (doc 16a §6.24).
 pub const MAX_CHIPS: usize = 12;
-
-/// The command `pages.reorder` builds.
-const REORDER: &str = "page.reorder";
 
 /// The page kinds whose place is the front matter (doc 06 §2.3, "Where a made page goes").
 const FRONT_KINDS: [&str; 2] = ["title_page", "table_of_contents"];
@@ -920,13 +919,19 @@ impl ShellModel {
     }
 
     /// The section a page of `kind` at folio number `number` makes (`page.create`'s and `rep.move_to_new_page`'s
-    /// `new_section`), titled with the kind's name: its number and the parameter, where the kind's place is a section to
+    /// `new_section`), titled with the kind's name: its number and the command's, where the kind's place is a section to
     /// make that holds the number.
-    pub(super) fn new_section_for(&self, kind: &str, number: u32) -> Option<(u32, Value)> {
+    pub(super) fn new_section_for(&self, kind: &str, number: u32) -> Option<(u32, CreateSection)> {
         match self.page_place(kind) {
             PagePlace::Make(n, first, last) if (first..=last).contains(&number) => Some((
                 n,
-                json!({ "number": n, "folio_range": [first, last], "title": strings::choice_text(kind) }),
+                CreateSection {
+                    number: u16::try_from(n).ok()?,
+                    folio_range: (first, last),
+                    title: MlText::neutral(&strings::choice_text(kind)),
+                    divider: false,
+                    structure: Default::default(),
+                },
             )),
             _ => None,
         }
@@ -2128,14 +2133,18 @@ impl ShellModel {
 
     /// Previews `page.reorder` of `pages` before `before` (else to the end of their section) and shows the card.
     fn reorder(&mut self, pages: &[PageRow], before: Option<&PageRow>) -> Outcome {
-        let mut params = json!({ "pages": pages.iter().map(|r| r.id.to_string()).collect::<Vec<_>>() });
+        let mut command = ReorderPages {
+            pages: pages.iter().map(|r| Id::from_uuid(r.id)).collect(),
+            before: None,
+            section: None,
+        };
         match before {
-            Some(b) => params["before"] = Value::String(b.id.to_string()),
+            Some(b) => command.before = Some(Id::from_uuid(b.id)),
             None => {
                 if let Some((n, _)) = pages.first().and_then(|r| r.section.clone()) {
                     let project = or_return!(crate::shell::gated(&self.project));
                     match project.session.resolve_reference(&format!("section:{n}")) {
-                        Ok(id) => params["section"] = Value::String(id.to_string()),
+                        Ok(id) => command.section = Some(Id::from_uuid(id)),
                         Err(why) => {
                             return Outcome::Failed {
                                 message: super::tools::rejected_words("", Some(&why)),
@@ -2145,17 +2154,17 @@ impl ShellModel {
                 }
             }
         }
-        self.preview_reorder(params, pages.len())
+        self.preview_reorder(&command, pages.len())
     }
 
-    /// Previews `page.reorder` with `params` (a Bulk command: always the card) and shows the card.
-    fn preview_reorder(&mut self, params: Value, moved: usize) -> Outcome {
+    /// Previews `page.reorder` as `cmd` (a Bulk command: always the card) and shows the card.
+    fn preview_reorder(&mut self, cmd: &dyn DynCommand, moved: usize) -> Outcome {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        let cmd = AnyCommand {
-            name: REORDER.to_owned(),
-            params: params.clone(),
+        let command = match super::tools::kept_of(cmd) {
+            Ok(command) => command,
+            Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(self.origin());
         let calls = &self.calls;
@@ -2163,23 +2172,23 @@ impl ShellModel {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let preview = match project.session.preview_with(&cmd, submit) {
+        let preview = match project.session.preview_with(cmd, submit) {
             Ok(p) => p,
             // A refused reorder opens no card: its reason is the outcome, in the window's language.
-            Err(e) => return super::tools::command_failed(&e, &cmd.params),
+            Err(e) => return super::tools::command_failed(&e, &command.params),
         };
         let derived = project.session.derived_diff(&preview);
         let notices = super::tools::notices_words(&preview.outcome().notices);
         let edit = PendingEdit {
             kind: "page".to_owned(),
-            ..PendingEdit::for_command(REORDER, params.clone())
+            ..PendingEdit::for_command(command.clone())
         };
         let changes = notices.len();
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                command: params,
-                name: REORDER.to_owned(),
+                command: command.params,
+                name: command.name,
                 result: Ok(preview),
                 derived,
             },
@@ -2203,17 +2212,13 @@ impl ShellModel {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            let out = self.commit(
-                edit.command.name.clone(),
-                edit.command.params.clone(),
-                Kept::Card(preview, None),
-            );
+            let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
                 self.navigator.marked.clear();
             }
             return out;
         }
-        self.preview_reorder(card.edit.command.params, card.targets)
+        self.preview_reorder(&card.edit.command, card.targets)
     }
 
     /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)

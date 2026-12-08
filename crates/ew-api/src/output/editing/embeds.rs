@@ -15,6 +15,7 @@ use ew_schema::{LibCopy, LibDocument, LibRef, SymbolDef};
 
 use super::catalogue::{starter_docs, starter_symbol};
 use crate::Session;
+use crate::commands::EmbedLibraryCopies;
 use crate::output::join::fndef_copy;
 
 impl Session {
@@ -32,11 +33,11 @@ impl Session {
             })
     }
 
-    /// The `library.embed` parameters (`{"copies": [...]}`) that embed the starter symbol `key` and its function
+    /// The `library.embed` that embeds the starter symbol `key` and its function
     /// definition, leaving out what the project has embedded already (by copy ID, which names the item at any
     /// version); `None` when `key` is not a starter symbol or both are embedded. The host commits it through the
     /// normal path.
-    pub fn starter_embed(&self, key: &str) -> Option<serde_json::Value> {
+    pub fn starter_embed(&self, key: &str) -> Option<EmbedLibraryCopies> {
         let q = self.query();
         let symbol = starter_symbol(key)?;
         let item = |id: Uuid| starter::items().iter().find(|i| starter_id(i.json) == Some(id));
@@ -53,14 +54,14 @@ impl Session {
         if copies.is_empty() {
             return None;
         }
-        Some(serde_json::json!({ "copies": copies }))
+        Some(EmbedLibraryCopies { copies })
     }
 
     /// Documents needed to place a starter key or qualified installed-library symbol.
     ///
     /// # Errors
     /// A library reference cannot be read, or its closure conflicts with a project-held version.
-    pub fn symbol_embed(&self, key: &str) -> Result<Option<serde_json::Value>, crate::ApiError> {
+    pub fn symbol_embed(&self, key: &str) -> Result<Option<EmbedLibraryCopies>, crate::ApiError> {
         if let Some(symbol) = self.installed_symbol(key) {
             let reference = LibRef {
                 library: symbol.library_id,
@@ -68,13 +69,17 @@ impl Session {
                 version_req: format!("={}", symbol.version),
                 extra: ew_schema::Extra::new(),
             };
-            let copies = self.closure_docs(&[reference])?;
-            return Ok((!copies.is_empty()).then(|| serde_json::json!({"copies":copies})));
+            let copies: Vec<serde_json::Value> = self
+                .closure_docs(&[reference])?
+                .iter()
+                .filter_map(|d| serde_json::to_value(d).ok())
+                .collect();
+            return Ok((!copies.is_empty()).then_some(EmbedLibraryCopies { copies }));
         }
         Ok(self.starter_embed(key))
     }
 
-    /// The `library.embed` parameters (`{"copies": [...]}`) that make part copy `part`'s function template
+    /// The `library.embed` that makes part copy `part`'s function template
     /// placeable with the catalogue symbol `symbol`: first the starter symbol `symbol` and its FnDef, each
     /// when `symbol` names a starter symbol and the project does not embed it (as [`Session::starter_embed`]
     /// gives them), then, in template order, the FnDef of every `function_template` entry that the project
@@ -93,7 +98,7 @@ impl Session {
         &self,
         part: Uuid,
         symbol: &str,
-    ) -> Result<Option<serde_json::Value>, Vec<String>> {
+    ) -> Result<Option<EmbedLibraryCopies>, Vec<String>> {
         let q = self.query();
         let library = if q.parts().contains(Id::from_uuid(part)) {
             None
@@ -112,14 +117,13 @@ impl Session {
         let mut copies: Vec<serde_json::Value> = Vec::new();
         let mut seen: BTreeSet<Uuid> = BTreeSet::new();
         if self.installed_symbol(symbol).is_some()
-            && let Some(params) = self.symbol_embed(symbol).map_err(|e| vec![e.to_string()])?
-            && let Some(documents) = params["copies"].as_array()
+            && let Some(embed) = self.symbol_embed(symbol).map_err(|e| vec![e.to_string()])?
         {
-            for document in documents {
+            for document in embed.copies {
                 let id = serde_json::from_value::<Uuid>(document["id"].clone())
                     .map_err(|e| vec![e.to_string()])?;
                 if seen.insert(id) {
-                    copies.push(document.clone());
+                    copies.push(document);
                 }
             }
         }
@@ -181,7 +185,7 @@ impl Session {
         if copies.is_empty() {
             return Ok(None);
         }
-        Ok(Some(serde_json::json!({ "copies": copies })))
+        Ok(Some(EmbedLibraryCopies { copies }))
     }
 
     /// The library documents of `copies` (`lib/` JSON form) that the project does not hold, by copy ID, in their

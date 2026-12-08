@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::view::{PageFrameOf, neutral};
 use crate::Session;
+use crate::commands::{KindName, SetFields};
 
 /// The facts of a page's title block for its fields form.
 #[derive(Clone, PartialEq, Debug)]
@@ -47,10 +48,10 @@ pub struct TitleBlockFacts {
     /// The fields of the project's own the page's frame and title block print (doc 09 §2.10), the page's first, then
     /// the project's, each in the order of their cells.
     pub own_fields: Vec<OwnField>,
-    /// The page's values of the fields of the project's own, in their JSON form (`fields.set` writes the list whole).
-    pub page_props: Value,
-    /// The project's values of its fields of its own, in their JSON form.
-    pub project_props: Value,
+    /// The page's values of the fields of the project's own (`fields.set` writes the list whole).
+    pub page_props: Vec<UserPropValue>,
+    /// The project's values of its fields of its own.
+    pub project_props: Vec<UserPropValue>,
     /// When the shown page is a section divider (`PageRef::Divider`), its section's ID and title; `None` for a drawn
     /// page.
     pub section: Option<(Uuid, String)>,
@@ -182,10 +183,8 @@ impl Session {
         }
         Some(TitleBlockFacts {
             own_fields,
-            page_props: record.as_ref().map_or(Value::Null, |r| {
-                serde_json::to_value(&r.user_props).unwrap_or(Value::Null)
-            }),
-            project_props: serde_json::to_value(&project.user_props).unwrap_or(Value::Null),
+            page_props: record.as_ref().map(|r| r.user_props.clone()).unwrap_or_default(),
+            project_props: project.user_props.clone(),
             section,
             generated,
             fields,
@@ -278,7 +277,7 @@ impl Session {
         key: &str,
         text: &str,
         language: Option<&str>,
-    ) -> Vec<Value> {
+    ) -> Vec<SetFields> {
         let q = self.query();
         let project = q.project();
         let lists: Vec<(Uuid, Vec<UserPropValue>)> = if page {
@@ -290,27 +289,35 @@ impl Session {
         } else {
             vec![(project.id.as_uuid(), project.user_props.clone())]
         };
-        let kind = if page { "page" } else { "project" };
+        let kind = if page { KindName::Page } else { KindName::Project };
         lists
             .into_iter()
-            .map(|(target, values)| {
-                let values: Vec<Value> = values.iter().filter_map(|v| serde_json::to_value(v).ok()).collect();
-                let list = typed_own_values(&values, key, text, language);
-                serde_json::json!({"kind": kind, "targets": [target.to_string()], "path": "user_props", "value": list})
+            .map(|(target, values)| SetFields {
+                kind,
+                targets: vec![Id::from_uuid(target)],
+                path: "user_props".to_owned(),
+                value: serde_json::to_value(typed_own_values(&values, key, text, language))
+                    .unwrap_or(Value::Null),
+                copies: Vec::new(),
             })
             .collect()
     }
 }
 
-/// A record's values of the fields of the project's own (`user_props`, in their JSON form) with the field `key` given
+/// A record's values of the fields of the project's own (`user_props`) with the field `key` given
 /// the text `text` typed in `language` (the window's, `nl-NL`) (doc 09 §2.10): a value of several languages keeps the
 /// others and takes `text` as that language's, an empty text removing that language; any other value becomes the
 /// neutral text `text`; a value left empty goes. The one rule of a field's row in Properties and of Title block
 /// fields….
-pub fn typed_own_values(values: &[Value], key: &str, text: &str, language: Option<&str>) -> Vec<Value> {
+pub fn typed_own_values(
+    values: &[UserPropValue],
+    key: &str,
+    text: &str,
+    language: Option<&str>,
+) -> Vec<UserPropValue> {
     let text = text.trim();
-    let at = values.iter().position(|v| v["key"] == key);
-    let old: Option<MlText> = at.and_then(|i| serde_json::from_value(values[i]["value"].clone()).ok());
+    let at = values.iter().position(|v| v.key.as_str() == key);
+    let old: Option<MlText> = at.map(|i| values[i].value.clone());
     let tag = language.and_then(|l| l.parse::<ew_mltext::LangTag>().ok());
     let new = match (old, tag) {
         (Some(mut m), Some(tag)) if !m.is_neutral() => {
@@ -320,17 +327,24 @@ pub fn typed_own_values(values: &[Value], key: &str, text: &str, language: Optio
         _ => MlText::neutral(text),
     };
     let mut out = values.to_vec();
-    let entry = serde_json::json!({"key": key, "value": new});
     match (at, new.is_empty()) {
         (Some(i), true) => {
             out.remove(i);
         }
         (Some(i), false) => {
             // The record's other members of the value (a newer format's) stay.
-            out[i]["value"] = entry["value"].clone();
+            out[i].value = new;
         }
         (None, true) => {}
-        (None, false) => out.push(entry),
+        (None, false) => {
+            if let Ok(key) = ew_mltext::Ident::from_input(key) {
+                out.push(UserPropValue {
+                    key,
+                    value: new,
+                    extra: Default::default(),
+                });
+            }
+        }
     }
     out
 }

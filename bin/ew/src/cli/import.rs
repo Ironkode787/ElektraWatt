@@ -358,12 +358,8 @@ pub(super) fn run_import_parts(a: &ImportPartsArgs, io: &mut Io<'_>) -> i32 {
             return 2;
         }
     };
-    let cmd = ew_api::AnyCommand {
-        name: ew_api::import::PARTS_IMPORT.into(),
-        params: parts.params(),
-    };
     let receipt = match session
-        .preview_with(&cmd, ew_api::Submit::from(origin))
+        .preview_with(&parts.params(), ew_api::Submit::from(origin))
         .and_then(|preview| session.commit(preview))
     {
         Ok(r) => r,

@@ -17,8 +17,9 @@
 
 use std::sync::Arc;
 
-use ew_api::output::{CatalogueSymbol, PageTables, PlaceCatalogue, SymbolShape, Uuid};
-use ew_api::{AnyCommand, Session};
+use ew_api::commands::{Connect, EndpointParam};
+use ew_api::output::{CatalogueSymbol, Id, PageTables, PlaceCatalogue, SymbolShape, Uuid};
+use ew_api::{AnyCommand, DynCommand, Session};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
@@ -142,14 +143,24 @@ fn far_offer(
     far: &((i64, i64), String, Uuid, u16),
     cps: &[&ew_api::output::TableCp],
     now: &PageTables,
-) -> Option<(String, Value)> {
+) -> Option<(String, Connect)> {
     let (at, label, function, idx) = far;
     let own = cps.iter().find(|c| c.at == *at)?;
-    let wire = json!({
-        "a": {"cp": {"function": own.function.to_string(), "idx": own.idx}},
-        "b": {"cp": {"function": function.to_string(), "idx": idx}},
-        "page": now.page.to_string(),
-    });
+    let wire = Connect {
+        a: EndpointParam::Cp {
+            function: Id::from_uuid(own.function),
+            idx: own.idx,
+        },
+        b: EndpointParam::Cp {
+            function: Id::from_uuid(*function),
+            idx: *idx,
+        },
+        page: Some(Id::from_uuid(now.page)),
+        route: Vec::new(),
+        kind: Default::default(),
+        computed: false,
+        dot: false,
+    };
     Some((
         strings::format(key!("toast-connect-offer"), &[&own.label, label]),
         wire,
@@ -509,15 +520,18 @@ impl ShellModel {
             (Some((question, wire)), without) => {
                 sentences.extend(without);
                 sentences.push(question);
-                let connect = self.undo_validity().map(|v| {
-                    Offer::steps(
-                        "connect",
-                        key!("note-action-connect"),
-                        v,
-                        vec![crate::notifications::command_step("connection.draw", wire)],
-                    )
-                    .once()
-                });
+                let connect = self
+                    .undo_validity()
+                    .zip(AnyCommand::of(&wire).ok())
+                    .map(|(v, wire)| {
+                        Offer::steps(
+                            "connect",
+                            key!("note-action-connect"),
+                            v,
+                            vec![crate::notifications::command_step(&wire)],
+                        )
+                        .once()
+                    });
                 let undo = self.undo_offer();
                 self.notes
                     .push(Note::of("edit", sentences).offering([undo, connect]));
@@ -613,12 +627,13 @@ impl ShellModel {
             let label =
                 strings::format_count(crate::count_key!("note-action-remove-undrawn"), terminals.len());
             let removal = self.removal_command(&terminals);
-            let remove = self.undo_validity().zip(removal).map(|(v, params)| {
+            let removal = removal.and_then(|r| AnyCommand::of(&r).ok());
+            let remove = self.undo_validity().zip(removal).map(|(v, delete)| {
                 Offer::steps(
                     "remove_undrawn",
                     key!("note-action-remove-undrawn"),
                     v,
-                    vec![crate::notifications::command_step("edit.delete", params)],
+                    vec![crate::notifications::command_step(&delete)],
                 )
                 .once()
                 .labelled(label)
@@ -821,14 +836,13 @@ impl ShellModel {
     // Host commits
 
     /// A host commit: the tool's commit path; a failure shows its message in the banner.
-    pub(in crate::shell) fn host_commit(&mut self, name: &str, params: Value) -> Outcome {
-        let cmd = AnyCommand {
-            name: name.into(),
-            params,
-        };
-        let out = self.run_commit(&cmd);
+    pub(in crate::shell) fn host_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {
+        let out = self.run_commit(cmd);
         if let Outcome::Failed { message } = &out {
-            self.banner = Some(strings::format(key!("banner-host-commit"), &[name, message]));
+            self.banner = Some(strings::format(
+                key!("banner-host-commit"),
+                &[cmd.name(), message],
+            ));
         }
         out
     }
@@ -883,7 +897,6 @@ const BLACK_BOX_TOOL: (Key<'static>, Key<'static>) = (
 const NOT_BLACK_BOX: (Key<'static>, Key<'static>) =
     (key!("reason-not-black-box"), key!("reason-not-black-box-unbound"));
 
-/// The library documents of a `{"copies": [...]}` parameter object.
 /// The library documents a placement of symbol `key` carries (the embedding travels in the placement itself,
 /// one undo step, and the recorded command replays without a library): with the part copy `part`, every FnDef its
 /// template needs and a library part's closure, else the starter symbol with its FnDef. A part whose FnDefs the
@@ -892,24 +905,14 @@ fn embedding(session: &Session, key: &str, part: Option<Uuid>) -> Result<Vec<Val
     match part {
         Some(part) => match session.starter_embed_part(part, key) {
             Err(keys) => Err(failed(key!("error-part-fndef-missing"), &[&keys.join(", ")])),
-            Ok(params) => Ok(params.map(copies_of).unwrap_or_default()),
+            Ok(embed) => Ok(embed.map(|e| e.copies).unwrap_or_default()),
         },
         None => match session.symbol_embed(key) {
-            Ok(params) => Ok(params.map(copies_of).unwrap_or_default()),
+            Ok(embed) => Ok(embed.map(|e| e.copies).unwrap_or_default()),
             Err(error) => Err(Outcome::Failed {
                 message: error.to_string(),
             }),
         },
-    }
-}
-
-fn copies_of(params: Value) -> Vec<Value> {
-    match params {
-        Value::Object(mut m) => match m.remove("copies") {
-            Some(Value::Array(copies)) => copies,
-            _ => Vec::new(),
-        },
-        _ => Vec::new(),
     }
 }
 

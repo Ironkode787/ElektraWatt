@@ -1247,7 +1247,7 @@ pub(crate) fn cp_designation_command(
         value,
         copies: Vec::new(),
     })
-    .map_err(|e| crate::output::LayoutEditError::Refused(crate::Text::bare(e.to_string())))
+    .map_err(crate::output::LayoutEditError::Command)
 }
 
 /// The Bus symbol rows' Drawn with of a device's bus symbol selected on a page (doc 10 §2.7): with what a bus page

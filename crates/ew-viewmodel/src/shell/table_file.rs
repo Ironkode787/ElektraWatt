@@ -16,11 +16,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ew_api::Submit;
 use ew_api::output::{
     CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableImportError,
     TableRow, with_base_digest,
 };
+use ew_api::{AnyCommand, Submit};
 use serde_json::{Map, Value};
 
 use super::jobs::{absolute_target, bool_param, inside};
@@ -376,7 +376,10 @@ impl ShellModel {
             },
             edit: PendingEdit {
                 label: source.clone(),
-                ..PendingEdit::for_command(COMMAND, params)
+                ..PendingEdit::for_command(AnyCommand {
+                    name: COMMAND.to_owned(),
+                    params,
+                })
             },
             targets: changes,
             changes,
@@ -417,11 +420,7 @@ impl ShellModel {
         }
         let (changed, source) = (c.import.counts().changed, c.source.clone());
         let Card { preview, edit, .. } = card;
-        let out = self.commit(
-            edit.command.name.clone(),
-            edit.command.params.clone(),
-            Kept::Card(preview, None),
-        );
+        let out = self.commit(&edit.command, Kept::Card(preview, None));
         if out == Outcome::Done {
             let toast =
                 strings::format_counted(crate::count_key!("toast-table-imported"), changed, &[&source]);

@@ -135,7 +135,7 @@ impl ShellModel {
             return self.form_failed(NEW, message);
         };
         let cores = offer_cores(&cmd);
-        match self.host_create(&cmd.name, cmd.params) {
+        match self.host_create(&cmd) {
             Outcome::Done => {
                 let tag = self
                     .tools

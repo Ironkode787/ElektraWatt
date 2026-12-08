@@ -231,11 +231,7 @@ fn stays(map: &str) {
         .arrange_plan(&folio, &RouteScope::Page, &[])
         .and_then(|plan| plan.params)
     {
-        s.execute(&ew_api::AnyCommand {
-            name: "layout.apply".into(),
-            params: params.clone(),
-        })
-        .unwrap_or_else(|e| panic!("{e}: {params}"));
+        s.execute(&params).unwrap_or_else(|e| panic!("{e}: {params:?}"));
     }
     assert_eq!(texts(&s.query(), p), before, "Arrange and route keep them");
 }

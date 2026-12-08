@@ -217,13 +217,13 @@ fn a_new_project_lists_starter_rows_only_and_embeds_a_starter_symbol_once() {
         .clone();
     // The closure: the symbol and its FnDef.
     let params = s.starter_embed(&key).expect("nothing embedded yet");
-    let copies = params["copies"].as_array().unwrap();
+    let copies = &params.copies;
     assert_eq!(copies.len(), 2);
     assert_eq!(copies[0]["$k"], "symbol");
     assert_eq!(copies[1]["$k"], "fndef");
     s.execute(&AnyCommand {
         name: "library.embed".into(),
-        params: params.clone(),
+        params: serde_json::json!(params),
     })
     .unwrap();
     assert!(s.starter_embed(&key).is_none(), "both embedded");
@@ -238,7 +238,7 @@ fn a_new_project_lists_starter_rows_only_and_embeds_a_starter_symbol_once() {
         "ew.iec.mcb-1pn"
     };
     let params = s.starter_embed(other).unwrap();
-    assert_eq!(params["copies"].as_array().unwrap().len(), 2);
+    assert_eq!(params.copies.len(), 2);
     // Not a starter symbol, or a FnDef key: none.
     assert!(s.starter_embed("ew.fn.mcb-1p").is_none());
     assert!(s.starter_embed("no.such.symbol").is_none());

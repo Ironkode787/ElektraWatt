@@ -1200,10 +1200,11 @@ pub struct PartsImport {
 }
 
 impl PartsImport {
-    /// The parameters of `parts.import`: `{"copies": [...]}`, the part copies, then the manufacturer copies.
-    pub fn params(&self) -> serde_json::Value {
-        let copies: Vec<&serde_json::Value> = self.copies.iter().chain(&self.manufacturers).collect();
-        serde_json::json!({ "copies": copies })
+    /// The `parts.import` of the part copies, then the manufacturer copies.
+    pub fn params(&self) -> crate::commands::ImportParts {
+        crate::commands::ImportParts {
+            copies: self.copies.iter().chain(&self.manufacturers).cloned().collect(),
+        }
     }
 }
 

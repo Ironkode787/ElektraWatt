@@ -33,7 +33,8 @@ impl ShellModel {
             Err(e) => return e,
         };
         let params = p.get("params").cloned().unwrap_or_else(|| json!({}));
-        self.preview_bulk(&name, params)
+        // The step names its command by text: one of the three previewed addressing commands.
+        self.preview_bulk(&ew_api::AnyCommand { name, params })
     }
 
     /// `plc.instrument_list {config, path?}` (FR-PLC-050, doc 10 §4.7): a configuration project row's Import instrument
@@ -59,7 +60,7 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(e) => return failed(key!("error-plc-import-file"), &[&file, &e.to_string()]),
         };
-        self.preview_bulk(&cmd.name, cmd.params)
+        self.preview_bulk(&cmd)
     }
 }
 

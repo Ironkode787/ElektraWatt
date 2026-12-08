@@ -45,7 +45,7 @@ fn wires_to_terminals_cut_and_pasted_two_steps_aside_end_at_their_pins() {
     let page = s.page_tables("1").expect("page 1").page.to_string();
     for key in ["ew.iec.terminal@qet10", "ew.iec.lamp@qet10"] {
         if let Some(embed) = s.starter_embed(key) {
-            common::run_cmd(&mut s, "library.embed", embed);
+            common::run_cmd(&mut s, "library.embed", json!(embed));
         }
     }
     let symbol = |s: &Session, key: &str| s.starter_symbol_copy(key).expect("a starter symbol").to_string();
