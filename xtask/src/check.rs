@@ -249,27 +249,54 @@ fn resolve_base(root: &Path, name: &str) -> Result<String> {
 /// The paths a change touches, and those not yet committed. The committed ones are those between the commit the
 /// caller named (`base`, resolved) and `HEAD`; without one, those of the commits no remote holds yet, and in a copy
 /// without a remote only those of the last commit, never the whole history. A branch that is pushed was checked
-/// before its push, so what it holds is no change.
+/// before its push, so what it holds is no change. Paths are read verbatim (`-z`), a renamed file as both its paths
+/// and a merge as all it brings in, so a path that asks for the replay is never quoted, hidden or left out.
 fn touched_paths(root: &Path, base: Option<&str>) -> Result<Vec<String>> {
-    let git = |args: &[&str]| crate::repo::git(root, args);
-    let committed = match base {
-        Some(base) => git(&["diff", "--name-only", "--no-renames", &format!("{base}...HEAD")])?,
-        None if git(&["for-each-ref", "--count=1", "refs/remotes"])?.is_empty() => {
-            git(&["log", "-1", "--name-only", "--format=", "HEAD"])?
-        }
-        None => git(&["log", "--name-only", "--format=", "HEAD", "--not", "--remotes"])?,
+    let git = |args: &[&str]| crate::repo::git_output(root, args).map(|out| crate::repo::nul_paths(&out));
+    let mut out = match base {
+        Some(base) => git(&[
+            "diff",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            &format!("{base}...HEAD"),
+        ])?,
+        None if git(&["for-each-ref", "--count=1", "refs/remotes"])?.is_empty() => git(&[
+            "log",
+            "-1",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            "--diff-merges=first-parent",
+            "--format=",
+            "HEAD",
+        ])?,
+        None => git(&[
+            "log",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            "--format=",
+            "HEAD",
+            "--not",
+            "--remotes",
+        ])?,
     };
-    let mut out: Vec<String> = committed
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(str::to_owned)
-        .collect();
-    for line in git(&["status", "--porcelain", "--untracked-files=all"])?.lines() {
-        // `XY path` or `XY old -> new`.
-        if let Some(path) = line.get(3..) {
-            out.push(path.rsplit(" -> ").next().unwrap_or(path).to_owned());
-        }
-    }
+    // `XY path`, each a path of its own, as `--no-renames` gives no `XY new old` pair.
+    let status = git(&[
+        "status",
+        "-z",
+        "--porcelain",
+        "--no-renames",
+        "--untracked-files=all",
+    ])?;
+    out.extend(
+        status
+            .iter()
+            .filter_map(|entry| entry.get(3..))
+            .map(str::to_owned),
+    );
+    out.retain(|p| !p.is_empty());
     out.sort();
     out.dedup();
     Ok(out)
@@ -759,6 +786,30 @@ mod tests {
         let error = resolve_base(&repo.0, "no-such-commit").unwrap_err().to_string();
         assert!(error.contains("`no-such-commit`"), "{error}");
         assert!(resolve_base(&repo.0, "--bogus").is_err());
+    }
+
+    /// A path of the change is read as it is: a file moved out of `xtask/` by its old path too, a name git would quote,
+    /// and what a merge as the last commit brings in. Without this each of them escapes the replay.
+    #[test]
+    fn the_paths_of_a_change_are_read_verbatim() {
+        let repo = Repo(ew_testdir::Tmp::new("ew-xtask-check-verbatim"));
+        repo.git(&["init", "-q"]);
+        repo.commit("xtask/a.rs");
+        let paths = || touched_paths(&repo.0, None).unwrap();
+        repo.git(&["mv", "xtask/a.rs", "a.rs"]);
+        assert!(paths().contains(&"xtask/a.rs".to_owned()));
+        repo.git(&["commit", "-q", "-m", "move"]);
+        assert!(paths().contains(&"xtask/a.rs".to_owned()));
+
+        let quoted = "content/\u{fc} b.txt".to_owned();
+        repo.write(&quoted);
+        assert!(paths().contains(&quoted));
+        repo.git(&["checkout", "-q", "-b", "side"]);
+        repo.commit(&quoted);
+        repo.git(&["checkout", "-q", "-"]);
+        repo.commit("b.rs");
+        repo.git(&["merge", "-q", "--no-edit", "side"]);
+        assert!(paths().contains(&quoted));
     }
 
     #[test]
