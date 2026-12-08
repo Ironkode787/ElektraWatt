@@ -517,8 +517,8 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     assert_eq!([english, dutch], ["Point 1", "Punt 1"]);
 }
 
-/// The connection points of a symbol of two functions, one section each, read as their field is named, "Connection
-/// point 1" ("Aansluitpunt 1"), not as a device's pins.
+/// The connection points of a bus symbol of two port functions, one section each, read as their field is named,
+/// "Connection point 1" ("Aansluitpunt 1"); those of a symbol of one function read as its pins, "Pin 1".
 #[test]
 fn a_functions_connection_points_read_as_their_field_in_both_languages() {
     let tmp = Tmp::new("props-function-cps");
@@ -526,20 +526,23 @@ fn a_functions_connection_points_read_as_their_field_in_both_languages() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     let folios: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
-    let cps = |sheet: &ew_viewmodel::properties::PropertySheet| -> Vec<(SheetSection, PropRow)> {
+    // The connection point rows of each function section of a sheet.
+    let cps = |sheet: &ew_viewmodel::properties::PropertySheet| -> Vec<Vec<(SheetSection, PropRow)>> {
         sheet
             .sections
             .iter()
             .filter(|sec| sec.kind == "function")
-            .flat_map(|sec| {
+            .map(|sec| {
                 sec.rows
                     .iter()
                     .filter(|r| r.path_for_label().starts_with("derived.cp["))
                     .map(|r| (sec.clone(), r.clone()))
+                    .collect::<Vec<_>>()
             })
+            .filter(|rows| !rows.is_empty())
             .collect()
     };
-    let mut found = Vec::new();
+    let (mut ports, mut one) = (Vec::new(), Vec::new());
     'pages: for folio in folios {
         done(&mut s, "page.goto", json!({ "folio": folio }));
         let Some(tables) = s.canvas().map(|c| std::sync::Arc::clone(&c.page().tables)) else {
@@ -547,20 +550,32 @@ fn a_functions_connection_points_read_as_their_field_in_both_languages() {
         };
         for rep in &tables.reps {
             done(&mut s, "select.set", json!({"ids": [rep.id.to_string()]}));
-            found = s.properties().sheet().map(cps).unwrap_or_default();
-            if !found.is_empty() {
+            let sections = s.properties().sheet().map(cps).unwrap_or_default();
+            match sections.len() {
+                0 => {}
+                1 if one.is_empty() => one = sections.concat(),
+                1 => {}
+                _ if ports.is_empty() => ports = sections.concat(),
+                _ => {}
+            }
+            if !ports.is_empty() && !one.is_empty() {
                 break 'pages;
             }
         }
     }
-    assert!(!found.is_empty(), "the sample has a symbol of two functions");
-    for (language, word) in [("en", "Connection point "), ("nl", "Aansluitpunt ")] {
+    assert!(!ports.is_empty(), "the sample has a bus symbol of two ports");
+    assert!(!one.is_empty(), "the sample has a symbol of one function");
+    for (language, port, pin) in [
+        ("en", "Connection point ", "Pin "),
+        ("nl", "Aansluitpunt ", "Aansluitpunt "),
+    ] {
         assert!(strings::set_locale(language));
-        let labels: Vec<String> = found.iter().map(|(sec, r)| row_label(sec, r)).collect();
-        assert!(
-            labels.iter().all(|l| l.starts_with(word)),
-            "{language}: {labels:?}"
-        );
+        let labels = |rows: &[(SheetSection, PropRow)]| -> Vec<String> {
+            rows.iter().map(|(sec, r)| row_label(sec, r)).collect()
+        };
+        let (ports, one) = (labels(&ports), labels(&one));
+        assert!(ports.iter().all(|l| l.starts_with(port)), "{language}: {ports:?}");
+        assert!(one.iter().all(|l| l.starts_with(pin)), "{language}: {one:?}");
     }
     assert!(strings::set_locale("en"));
 }

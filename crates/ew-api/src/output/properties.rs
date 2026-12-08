@@ -1214,6 +1214,16 @@ impl Session {
                         if let Some(rest) = row.key.strip_prefix(&format!("{}/", section.kind)) {
                             row.key = format!("{key}/{rest}");
                         }
+                        // A port's connection points read by their field, "Connection point 1" by the index, where a
+                        // function of one symbol reads its pins.
+                        if let Some(n) = row
+                            .path
+                            .strip_prefix("derived.cp[")
+                            .and_then(|r| r.strip_suffix(']'))
+                            .and_then(|n| n.parse::<usize>().ok())
+                        {
+                            row.label = RowLabel::numbered(text!("field-word-cp-item"), n + 1);
+                        }
                     }
                     sections.push(section);
                 }
