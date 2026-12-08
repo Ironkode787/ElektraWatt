@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
-use crate::properties::{EditRoute, FieldType, PropRow, PropertySheet, RowAction, RowValue};
+use crate::properties::{EditRoute, FieldType, PropRow, PropertySheet, RowAction, RowLabel, RowValue};
 use crate::strings;
 
 /// The row path of a field of the project's own: `own.<key>`.
@@ -67,7 +67,7 @@ impl ShellModel {
             let Some(model) = section.rows.first().cloned() else {
                 continue;
             };
-            let row = |key: String, label: String, value: RowValue| PropRow {
+            let row = |key: String, label: RowLabel, value: RowValue| PropRow {
                 key: format!("{}/{OWN}{key}", section.key()),
                 path: format!("{OWN}{key}"),
                 depth: 0,
@@ -81,7 +81,7 @@ impl ShellModel {
                 identifier: false,
                 source: None,
                 named_reference: false,
-                label: Some(label),
+                label,
                 link: None,
                 note: None,
                 words: Vec::new(),
@@ -105,12 +105,12 @@ impl ShellModel {
                         texts: many.to_vec(),
                     },
                 };
-                rows.push(row(field.key, words(ew_api::TextArg::Ml(field.label)), value));
+                rows.push(row(field.key, RowLabel::stored(ew_api::TextArg::Ml(field.label)), value));
             }
             if !page {
                 let mut new = row(
                     "new".to_owned(),
-                    strings::text(key!("action-field-new")).to_owned(),
+                    ew_api::Text::from(key!("action-field-new")).into(),
                     RowValue::Absent,
                 );
                 new.key = OWN_NEW_ROW.to_owned();

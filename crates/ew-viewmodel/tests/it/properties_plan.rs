@@ -445,7 +445,7 @@ fn a_row_no_line_names_stands_under_more() {
     let mut row = sheet.sections[0].rows[0].clone();
     row.key = "device/brand_new".to_owned();
     row.path = "brand_new".to_owned();
-    row.label = Some("Brand new".to_owned());
+    row.label = ew_viewmodel::properties::RowLabel::stored("Brand new");
     sheet.sections[0].rows.push(row);
     let face = face_of(&sheet);
     let more: BTreeSet<String> = ["device/more".to_owned()].into();

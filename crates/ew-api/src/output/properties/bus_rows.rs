@@ -122,6 +122,7 @@ pub(super) fn sockets_row(q: &Q, targets: &[Uuid]) -> Option<Built> {
     Some(derived(DerivedRow {
         kind: "function",
         name: "sockets",
+        label: text!("field-function-derived-sockets").into(),
         partner: None,
         category: Category::Other,
         ty: FieldType::Text,
@@ -138,12 +139,27 @@ pub(super) fn sockets_row(q: &Q, targets: &[Uuid]) -> Option<Built> {
 
 /// A bus port's address row in words, as reports print it (`ew_derive::net_address_text`): `TBD` for the
 /// open item, nothing for a port without an address, `3`, `cpx-1 192.168.0.10`, `pos 2 alias 1001`, `port 3`.
+///
+/// The row is named by what the address is on its bus: the device name and IP on PROFINET, the station address on
+/// PROFIBUS.
 pub(super) fn bus_address_in_words(built: &mut [Built]) {
+    let bus = built
+        .iter()
+        .find(|b| b.row.path == "bus_port.bus")
+        .and_then(|b| match &b.row.value {
+            RowValue::One { json, .. } => json.as_str().map(str::to_owned),
+            _ => None,
+        });
     for b in built.iter_mut().filter(|b| b.row.path == "bus_port.address") {
         if let RowValue::One { json, text } = &mut b.row.value
             && let Ok(address) = serde_json::from_value::<ew_schema::AddrValue>(json.clone())
         {
             *text = ew_derive::bus_address(&address).unwrap_or_default();
+        }
+        match bus.as_deref() {
+            Some("profinet") => b.row.label = text!("props-address-profinet").into(),
+            Some("profibus_dp") => b.row.label = text!("props-address-profibus").into(),
+            _ => {}
         }
     }
 }
@@ -320,11 +336,12 @@ pub(super) fn bus_line_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -
     let route = || EditRoute::Command {
         command: "bus.cable".to_owned(),
     };
-    let row = |name: &str, per| {
+    let row = |name: &str, label: crate::Text, per| {
         let (value, provenance) = merge(cx, &FieldType::Text, per);
         derived(DerivedRow {
             kind: "connection",
             name,
+            label: label.into(),
             partner: Some((&format!("derived.{name}"), route(), false)),
             category: Category::Part,
             ty: FieldType::Text,
@@ -333,5 +350,8 @@ pub(super) fn bus_line_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -
             actions: vec![RowAction::Edit],
         })
     };
-    vec![row("bus_cable", cable_per), row("bus_plugs", plug_per)]
+    vec![
+        row("bus_cable", text!("field-connection-derived-bus-cable"), cable_per),
+        row("bus_plugs", text!("field-connection-derived-bus-plugs"), plug_per),
+    ]
 }

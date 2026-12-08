@@ -562,7 +562,7 @@ mod tests {
             identifier: false,
             source: None,
             named_reference: false,
-            label: None,
+            label: ew_viewmodel::properties::RowLabel::Field,
             link: None,
             note: None,
             words: Vec::new(),

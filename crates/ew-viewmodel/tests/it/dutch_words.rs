@@ -795,13 +795,14 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
             })
             .collect()
     };
-    for (language, kind, page, route) in [
-        ("en", "Line kind: Working", "Page: 201 Pneumatics", "Route: "),
+    for (language, kind, page, route, point) in [
+        ("en", "Line kind: Working", "Page: 201 Pneumatics", "Route: ", "Point "),
         (
             "nl",
             "Leidingsoort: Werkleiding",
             "Pagina: 201 Pneumatics",
             "Route: ",
+            "Punt ",
         ),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
@@ -811,7 +812,8 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
         }
         assert!(!main.iter().any(|r| r.starts_with(route)), "{language}: {main:?}");
         let advanced = rows(&shell, true);
-        let points: Vec<&String> = advanced.iter().filter(|r| r.starts_with("Route ")).collect();
+        // A point of the route is headed by the singular of its list with its number.
+        let points: Vec<&String> = advanced.iter().filter(|r| r.starts_with(point)).collect();
         assert!(!points.is_empty(), "{language}: {advanced:?}");
         // Every point of the route is a frame cell (a letter and a number), never nanometres.
         for p in points {
@@ -1434,6 +1436,17 @@ fn a_misfit_sentence_writes_its_sizes_in_the_windows_language() {
 /// languages (the marker carrier is no "strip marker"), and the end brackets' row, which counts the pair, by its plural.
 #[test]
 fn a_strips_accessory_rows_take_the_kinds_word() {
+    let tmp = Tmp::new("accessory-labels");
+    let mut s = tmp.sample_shell("102");
+    done(&mut s, "select.set", json!({"refs": ["tag:-X1021"]}));
+    let sheet = s.properties().sheet().expect("the strip's sheet").clone();
+    let rows: Vec<_> = sheet
+        .sections
+        .iter()
+        .flat_map(|sec| sec.rows.iter().map(move |row| (sec, row)))
+        .filter(|(_, row)| row.key.starts_with("device/derived.accessory."))
+        .collect();
+    assert!(!rows.is_empty(), "the strip has accessory rows");
     for (locale, marker, brackets) in [
         ("en", "Marker carrier", "End brackets"),
         ("nl", "Markeringsdrager", "Eindsteunen"),
@@ -1443,11 +1456,20 @@ fn a_strips_accessory_rows_take_the_kinds_word() {
             strings::render(&ew_api::output::accessory_kind_word("marker")),
             marker
         );
-        assert_eq!(strings::field_label("device", "derived.accessory.marker"), marker);
         assert_eq!(
-            strings::field_label("device", "derived.accessory.end_clamp"),
+            strings::render(&ew_api::output::accessory_kind_words("end_clamp")),
             brackets
         );
+        // Each row is named by its kind's word, the end brackets' row by the plural, in the window's language now.
+        for (sec, row) in &rows {
+            let kind = row.key.trim_start_matches("device/derived.accessory.");
+            let word = if kind == "end_clamp" {
+                ew_api::output::accessory_kind_words(kind)
+            } else {
+                ew_api::output::accessory_kind_word(kind)
+            };
+            assert_eq!(ew_viewmodel::properties::row_label(sec, row), strings::render(&word));
+        }
         assert!(strings::field_help("device", "derived.accessory.marker").is_some());
     }
     assert!(strings::set_locale("en"));

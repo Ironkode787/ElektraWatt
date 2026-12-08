@@ -213,9 +213,8 @@ pub struct PropRow {
     /// Whether its text names its stored value, a reference a window says on hover (an address profile by its
     /// name).
     pub named_reference: bool,
-    /// Its label in a person's own words (a field of the project's own, doc 09 §2.10), which stands for the label its
-    /// path gives; `None` for every other row.
-    pub label: Option<String>,
+    /// Its label ([`RowLabel`]).
+    pub label: RowLabel,
     /// A link the row offers beside its value (doc 12-3d §12.5: a duct's Wires row "Select them", a wire's Way row
     /// "Show on 902"); `None` for every other row.
     pub link: Option<RowLink>,
@@ -226,6 +225,45 @@ pub struct PropRow {
     /// §18: a text stays a text until the window renders it; `value`'s text is their English, which the command line
     /// prints): a duct's Fill, a placement's Ways. Empty for a value that is no phrase.
     pub words: Vec<crate::Text>,
+}
+
+/// A row's label: what the row is called, a text of the program or a name that data holds, worded where the row is
+/// drawn, in the window's language, so a language switch needs no new row.
+///
+/// Every row is made with one of the three; there is no label made from a `String` anywhere else. The sets a name
+/// of the program does not cover are **open**: the fields of the project's own (a person types their names), a part's
+/// technical values and a record's members the schema does not list; only they take [`RowLabel::stored`].
+#[derive(Clone, PartialEq, Debug)]
+pub enum RowLabel {
+    /// A field of the catalogue (a member of a record by its path): the shell words it from the text the field's kind
+    /// and path name (`field-<kind>-<path>`), and the check over every kind refuses a field without one in both
+    /// languages. The text cannot be made here, since a key is a literal of the crate that owns its files.
+    Field,
+    /// The words of a row the program makes (a derived row, a layout row, a row of the shell's own): a keyed text.
+    Words(crate::Text),
+    /// A name that a person or a part's data gave (open sets); never for a field the program names. Made by
+    /// [`RowLabel::stored`] only.
+    Stored(crate::Text),
+}
+
+impl RowLabel {
+    /// The label of a name that data holds (a field of the project's own, a technical value of a part's own key): shown
+    /// as it was written, in the reader's language where it was written in several. The one door a name enters a label
+    /// by; a field the program knows has a key and takes [`RowLabel::Words`] or [`RowLabel::Field`].
+    pub fn stored(name: impl Into<crate::TextArg>) -> RowLabel {
+        RowLabel::Stored(crate::Text::bare(name))
+    }
+
+    /// A word with the number of the item it names ("Wire 2", "Pin 3"): the label of one of several of a kind.
+    pub fn numbered(word: crate::Text, number: usize) -> RowLabel {
+        RowLabel::Words(text!("row-numbered", word, number.to_string()))
+    }
+}
+
+impl From<crate::Text> for RowLabel {
+    fn from(words: crate::Text) -> RowLabel {
+        RowLabel::Words(words)
+    }
 }
 
 /// A link a Properties row offers beside its value: its words, and the window's actions it runs, in order (the page to
@@ -252,6 +290,8 @@ pub(crate) struct DerivedRow<'a> {
     pub category: Category,
     /// The value type.
     pub ty: FieldType,
+    /// Its label.
+    pub label: RowLabel,
     /// The value over the targets.
     pub value: RowValue,
     /// Where it comes from.
@@ -289,7 +329,7 @@ impl DerivedRow<'_> {
             identifier,
             source: None,
             named_reference: false,
-            label: None,
+            label: self.label,
             link: None,
             note: None,
             words: Vec::new(),
@@ -581,7 +621,7 @@ fn tag_provenance(q: &Q, device: Id<Device>, tag: Option<&ew_derive::Tag>) -> Pr
             }
         }
         Some(TagSource::Scheme { key, .. }) => Provenance::Derived {
-            via: text!("via-numbering-scheme", key.as_str()),
+            via: text!("via-numbering-scheme", scheme_words(q, key)),
         },
         Some(TagSource::EarthConnection) => Provenance::Derived {
             via: text!("via-earth-connection"),
@@ -589,6 +629,16 @@ fn tag_provenance(q: &Q, device: Id<Device>, tag: Option<&ew_derive::Tag>) -> Pr
         None => Provenance::Derived {
             via: text!("via-numbering"),
         },
+    }
+}
+
+/// A numbering scheme by its words: the program's own scheme (the profile's) has them; one the project made is named as
+/// its key says.
+fn scheme_words(q: &Q, key: &str) -> crate::Text {
+    if key == q.profile().numbering.key {
+        text!("choice-page-based")
+    } else {
+        crate::Text::bare(key)
     }
 }
 
@@ -721,6 +771,7 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     if let Some(text) = built.iter().find(|b| b.row.key == "device/function_text") {
         let mut row = text.row.clone();
         row.key = "device/derived.printed_label".to_owned();
+        row.label = text!("field-device-derived-printed-label").into();
         row.category = Category::Terminal;
         row.depth = depth;
         rows.push(Built { row, derived: true });
@@ -747,6 +798,7 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     let mut group = derived(DerivedRow {
         kind: "device",
         name: "group",
+        label: text!("field-word-group").into(),
         partner: Some((
             "derived.group",
             EditRoute::FieldsSet {
@@ -792,6 +844,7 @@ fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
     let mut row = derived(DerivedRow {
         kind: "device",
         name: "bridge",
+        label: text!("field-device-derived-bridge").into(),
         partner: None,
         category: Category::Terminal,
         ty: FieldType::Text,
@@ -1227,6 +1280,7 @@ mod tests {
         let built = derived(DerivedRow {
             kind: "device",
             name: "tag",
+            label: text!("field-word-tag").into(),
             partner: Some(("tag.frozen", EditRoute::ReadOnly(FieldReadOnly::NoCommand), true)),
             category: Category::Identity,
             ty: FieldType::Ident,
@@ -1238,6 +1292,7 @@ mod tests {
         let built = derived(DerivedRow {
             kind: "device",
             name: "tag",
+            label: text!("field-word-tag").into(),
             partner: Some((
                 "tag.frozen",
                 EditRoute::FieldsSet {

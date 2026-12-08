@@ -1622,6 +1622,50 @@ field-help-connection-kind-bus-plug-b = The plug at the second end of the bus li
 field-help-connection-kind-bus-plug-a-part = The part of the plug at the first end.
 field-help-connection-kind-bus-plug-b-part = The part of the plug at the second end.
 
+# The singular of a list, which heads one of its items with the item's number ("Party 5"): `field-word-<list>-item`, for a list
+# whose items have no name of their own.
+field-word-accessories-item = Accessory
+field-word-aliases-item = Alias
+field-word-changed-pages-item = Changed page
+field-word-configs-item = Configuration
+field-word-connections-item = Connection
+field-word-cp-overrides-item = Connection point change
+field-word-covers-item = Covered position
+field-word-entries-item = Entry
+field-word-exclude-item = Left-out row
+field-word-fields-item = Field
+field-word-functions-item = Function
+field-word-groups-item = Group
+field-word-hole-choices-item = Hole choice
+field-word-include-item = Added row
+field-word-inner-item = Shape
+field-word-levels-item = Level
+field-word-lines-item = Line of text
+field-word-line-kind-tubes-item = Tube of a line kind
+field-word-members-item = Member
+field-word-order-hint-item = Order hint
+field-word-outline-item = Corner
+field-word-packs-item = Rule pack
+field-word-page-notes-item = Page note
+field-word-parties-item = Party
+field-word-path-item = Point
+field-word-pin-map-item = Pin assignment
+field-word-points-item = Point
+field-word-route-item = Point
+field-word-rule-packs-item = Rule pack
+field-word-scope-item = Scope
+field-word-sequence-item = Step
+field-word-sort-item = Sort rule
+field-word-tech-data-item = Technical value
+field-word-targets-item = Target
+field-word-text-slots-item = Text slot
+field-word-translations-item = Translation
+field-word-unlocked-item = Unlocked area
+field-word-usable-item = Point
+field-word-user-prop-defs-item = Field of your own
+field-word-user-props-item = Field of your own
+field-word-waivers-ack-item = Acknowledged waiver
+
 # The explanations of the rows the layout makes of its records (a placement, a carrier, a mounting surface, a hole): the tooltip of the
 # row's label and its entry in the properties reference.
 field-help-mounting-surface-derived-width = The width of this plate, door or wall as the devices are laid out on it, in millimetres; type another to resize it.

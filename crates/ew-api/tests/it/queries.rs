@@ -367,7 +367,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
     section Wiring Definition (rev 0)
     structure node +CAB (rev 0)
     project settings · identifier set, numbering rules, master data and derivation profile (rev 0)
-  provenance numbering scheme 'page-based'
+  provenance numbering scheme 'Page-based'
 "
     );
     let e = a.explain.unwrap();
@@ -376,7 +376,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
         (e.hit, e.verified_at, e.changed_at),
         (Some(false), Some(0), Some(0))
     );
-    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'page-based'"));
+    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'Page-based'"));
 }
 
 /// The hit flag reads the memo store as the query found it: a second query of one session finds the memo.

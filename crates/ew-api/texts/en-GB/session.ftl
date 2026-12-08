@@ -1242,6 +1242,7 @@ where-edited-own-rows = Rows of your own… (Output)
 
 # The labels of the rows the program makes in the property grid (a derived row, a layout row): one key per row, worded where
 # the row is drawn. Their explanations (`field-help-...`) stay with the shell's field texts.
+row-numbered = { $p0 } { $p1 }
 field-word-cable-core = Cable core
 field-device-derived-plug = Plug
 field-representation-derived-solenoid-of = Valve
@@ -1350,6 +1351,8 @@ props-port = Port { $p0 }
 props-signal = Signal { $p0 }
 props-address-profinet = Device name and IP
 props-address-profibus = Station address
+field-word-product = Product
+field-word-place = Place
 field-word-notice = Notice
 field-device-derived-printed-label = Printed label
 choice-page-based = Page-based

@@ -450,7 +450,7 @@ fn the_transcript_and_describe_members() {
     // The rows only a rare case needs wait in More, closed.
     assert!(d.contains("  topic \"More\" closed"), "{d}");
     assert!(
-        d.contains("    row \"device/derived.tag\" \"Tag\" \"-101F1\" derived \"numbering scheme 'page-based'\" actions edit freeze"),
+        d.contains("    row \"device/derived.tag\" \"Tag\" \"-101F1\" derived \"numbering scheme 'Page-based'\" actions edit freeze"),
         "{d}"
     );
     // No UUID in the new members and lines.

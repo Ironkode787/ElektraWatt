@@ -12,7 +12,7 @@ use ew_ids::Id;
 use ew_schema::{Channel, Connection, Device};
 
 use super::sections::{Built, derived};
-use super::{DerivedRow, Provenance, RowValue};
+use super::{DerivedRow, Provenance, RowLabel, RowValue};
 use crate::output::fields::{Category, FieldType};
 
 /// What is selected: the one device, connection or channel of the sheet.
@@ -57,6 +57,7 @@ pub(super) fn signal_rows(
         out.push(derived(DerivedRow {
             kind,
             name: &name,
+            label: text!("props-signal", address(way)).into(),
             partner: None,
             category: Category::Signal,
             ty: FieldType::Text,
@@ -120,17 +121,18 @@ fn way_rows(
         count(|s| matches!(s, WayStation::Terminal { .. })),
         count(|s| matches!(s, WayStation::Core { .. })),
     );
-    let name = |member: &str, k: usize, of: usize| {
+    // A station's row name and its label: the station's word, numbered where the way has several of its kind.
+    let name = |member: &str, word: crate::Text, k: usize, of: usize| {
         if of > 1 {
-            format!("{prefix}.{member}[{k}]")
+            (format!("{prefix}.{member}[{k}]"), RowLabel::numbered(word, k + 1))
         } else {
-            format!("{prefix}.{member}")
+            (format!("{prefix}.{member}"), word.into())
         }
     };
     let (mut w, mut t, mut c) = (0, 0, 0);
     let mut out = Vec::new();
     for station in way {
-        let (name, text, place, here) = match station {
+        let ((name, label), text, place, here) = match station {
             WayStation::Channel {
                 channel: ch,
                 pin,
@@ -143,7 +145,7 @@ fn way_rows(
                     format!("{address} \u{b7} {pin_text}")
                 };
                 (
-                    format!("{prefix}.channel"),
+                    (format!("{prefix}.channel"), text!("field-word-channel").into()),
                     text,
                     at_pin(pin),
                     channel == Some(*ch),
@@ -152,12 +154,17 @@ fn way_rows(
             WayStation::Wire { wire, number } => {
                 w += 1;
                 let text = number.clone().unwrap_or_else(|| "\u{2014}".to_owned());
-                (name("wire", w - 1, wires), text, at_wire(*wire), carries(*wire))
+                (
+                    name("wire", text!("field-word-wire"), w - 1, wires),
+                    text,
+                    at_wire(*wire),
+                    carries(*wire),
+                )
             }
             WayStation::Terminal { pin } => {
                 t += 1;
                 (
-                    name("terminal", t - 1, terminals),
+                    name("terminal", text!("field-word-terminal"), t - 1, terminals),
                     cp_label(q, *pin),
                     at_pin(pin),
                     device.is_some() && device_of(pin) == device,
@@ -171,14 +178,14 @@ fn way_rows(
                     .map(|k| format!("{} {}", ew_derive::short_tag(q, k.cable), k.core.as_str()))
                     .unwrap_or_default();
                 (
-                    name("cable_core", c - 1, cores),
+                    name("cable_core", text!("field-word-cable-core"), c - 1, cores),
                     text,
                     at_wire(*wire),
                     carries(*wire),
                 )
             }
             WayStation::Device { pin } => (
-                format!("{prefix}.device"),
+                (format!("{prefix}.device"), text!("field-word-device").into()),
                 cp_label(q, *pin),
                 at_pin(pin),
                 device.is_some() && device_of(pin) == device,
@@ -192,6 +199,7 @@ fn way_rows(
         let mut row = derived(DerivedRow {
             kind,
             name: &name,
+            label,
             partner: None,
             category: Category::Signal,
             ty,

@@ -421,7 +421,15 @@ One path, from the place a thing is found to the words on a screen or a page.
 6. **One word, one key.** A thing of the domain (a field, a choice, a column, a record kind) has one key, whichever
    surface shows it. A count and an optional clause are selectors over a numeric argument, not a second key. A
    field's label is a key of its own (`field-word-<member>` or `field-<kind>-<path>`): the word of a choice or a
-   column names a value or a column, never a field.
+   column names a value or a column, never a field. A Properties row carries its label as a `RowLabel`, worded where
+   the row is drawn, so a language switch needs no new row: a field of the catalogue is `Field`, worded from the key
+   its kind and path name (the one test over every kind refuses a field without one in both languages); a row the
+   program makes (a derived row, a layout row, a row of the shell's own) is `Words`, a keyed text its maker gives, so
+   the compiler names every maker without one; a name that data holds is `Stored`, made by `RowLabel::stored` alone.
+   The open sets that take it are the fields of the project's own, a part's technical values of a key the program has
+   no word for, a member the schema does not list, and the item of a list that a person named. The heading over one
+   item of a list is that name, else the list's singular with its number (`field-word-<list>-item`: "Party 5"),
+   never its plural. A row's explanation is its own key (`field-help-<kind>-<path>`), shown as the label's tooltip.
 7. **What the text files never hold:** what a person typed in several languages (`MlText`, project content), and
    values (a tag, a number, an address: printed by `ew_derive::text`). A text is never built from an identifier,
    a raw key or a path. A text the program itself stores in the project in several languages (a default title, a

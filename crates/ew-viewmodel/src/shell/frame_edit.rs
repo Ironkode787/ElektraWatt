@@ -538,7 +538,12 @@ impl ShellModel {
         let facts = self.frame_facts()?;
         let read_only = self.read_only_reason().map(str::to_owned);
         let row =
-            |key: &str, label: String, ty: FieldType, text: String, json: Value, editable: bool| PropRow {
+            |key: &str,
+             label: crate::strings::Key<'static>,
+             ty: FieldType,
+             text: String,
+             json: Value,
+             editable: bool| PropRow {
                 key: format!("{FRAME_KIND}/{key}"),
                 path: key.to_owned(),
                 category: Category::Other,
@@ -561,7 +566,7 @@ impl ShellModel {
                 identifier: false,
                 source: None,
                 named_reference: false,
-                label: Some(label),
+                label: ew_api::Text::from(label).into(),
                 link: None,
                 note: None,
                 words: Vec::new(),
@@ -601,7 +606,7 @@ impl ShellModel {
                 vec![
                     row(
                         "cell.text",
-                        text(key!("frame-row-text")),
+                        key!("frame-row-text"),
                         FieldType::Text,
                         label.clone(),
                         json!(label),
@@ -609,7 +614,7 @@ impl ShellModel {
                     ),
                     row(
                         "cell.shows",
-                        text(key!("frame-row-shows")),
+                        key!("frame-row-shows"),
                         FieldType::Enum { options: Vec::new() },
                         shows.clone(),
                         json!(shows),
@@ -617,7 +622,7 @@ impl ShellModel {
                     ),
                     row(
                         "cell.size",
-                        text(key!("frame-row-size")),
+                        key!("frame-row-size"),
                         FieldType::Enum { options: Vec::new() },
                         style_name,
                         json!(style),
@@ -625,7 +630,7 @@ impl ShellModel {
                     ),
                     row(
                         "cell.align",
-                        text(key!("frame-row-align")),
+                        key!("frame-row-align"),
                         FieldType::Enum {
                             options: ALIGNS.iter().map(|(a, _)| (*a).to_owned()).collect(),
                         },
@@ -635,7 +640,7 @@ impl ShellModel {
                     ),
                     row(
                         "cell.typed_in",
-                        text(key!("frame-row-typed-in")),
+                        key!("frame-row-typed-in"),
                         FieldType::Text,
                         text(key!("frame-typed-in")),
                         Value::Null,
@@ -643,7 +648,7 @@ impl ShellModel {
                     ),
                     row(
                         "cell.size_mm",
-                        text(key!("frame-row-size-mm")),
+                        key!("frame-row-size-mm"),
                         FieldType::Text,
                         strings::format(key!("frame-size-mm"), &[&mm(cell.size.0), &mm(cell.size.1)]),
                         Value::Null,
@@ -657,7 +662,7 @@ impl ShellModel {
                     crate::count_key!("frame-pages"),
                     facts.frame_pages.len(),
                 ));
-                let typed = |key: &str, label: String, ty: FieldType, text: String, json: Value| {
+                let typed = |key: &str, label: crate::strings::Key<'static>, ty: FieldType, text: String, json: Value| {
                     row(key, label, ty, text, json, true)
                 };
                 self.ruler_rows(&facts, &typed)
@@ -679,7 +684,7 @@ impl ShellModel {
                 let mut rows = vec![
                     row(
                         "frame.paper",
-                        text(key!("frame-row-paper")),
+                        key!("frame-row-paper"),
                         FieldType::Text,
                         strings::format(
                             key!("frame-size-mm"),
@@ -690,7 +695,7 @@ impl ShellModel {
                     ),
                     row(
                         "frame.title_block",
-                        text(key!("frame-row-title-block")),
+                        key!("frame-row-title-block"),
                         FieldType::Enum { options: Vec::new() },
                         block,
                         json!(if own { "own" } else { "shared" }),
@@ -698,7 +703,7 @@ impl ShellModel {
                     ),
                     row(
                         "frame.own_frame",
-                        text(key!("frame-row-own-frame")),
+                        key!("frame-row-own-frame"),
                         FieldType::Text,
                         text(if facts.page_own {
                             key!("frame-block-own")
@@ -719,7 +724,7 @@ impl ShellModel {
                         };
                     rows.push(row(
                         "frame.rulers",
-                        text(key!("frame-row-rulers")),
+                        key!("frame-row-rulers"),
                         FieldType::Text,
                         format!(
                             "{}, {}",
@@ -732,7 +737,7 @@ impl ShellModel {
                 }
                 rows.push(row(
                     "frame.adopt",
-                    text(key!("frame-row-adopt")),
+                    key!("frame-row-adopt"),
                     FieldType::Text,
                     text(key!("action-frame-adopt")),
                     Value::Null,
@@ -1137,7 +1142,7 @@ impl ShellModel {
     fn ruler_rows(
         &self,
         facts: &FrameFacts,
-        row: &dyn Fn(&str, String, FieldType, String, Value) -> PropRow,
+        row: &dyn Fn(&str, crate::strings::Key<'static>, FieldType, String, Value) -> PropRow,
     ) -> Vec<PropRow> {
         let pending = self.grid_pending();
         let text = |k: crate::strings::Key<'static>| strings::text(k).to_owned();
@@ -1181,21 +1186,21 @@ impl ShellModel {
             };
             rows.push(row(
                 &format!("{axis}.count"),
-                text(key!("frame-how-many")),
+                key!("frame-how-many"),
                 FieldType::Text,
                 count.clone(),
                 json!(count),
             ));
             rows.push(row(
                 &format!("{axis}.counting"),
-                text(key!("frame-counted-with")),
+                key!("frame-counted-with"),
                 FieldType::Enum { options: Vec::new() },
                 text(counting),
                 json!(if letters { "letters" } else { "numbers" }),
             ));
             rows.push(row(
                 &format!("{axis}.first"),
-                text(key!("frame-first")),
+                key!("frame-first"),
                 FieldType::Text,
                 first.clone(),
                 json!(first),
@@ -1204,7 +1209,7 @@ impl ShellModel {
                 let yes = if skip { key!("frame-yes") } else { key!("frame-no") };
                 rows.push(row(
                     "rows.skip_io",
-                    text(key!("frame-skip-io")),
+                    key!("frame-skip-io"),
                     FieldType::Enum { options: Vec::new() },
                     text(yes),
                     json!(skip),
@@ -1214,7 +1219,7 @@ impl ShellModel {
         let drawn = pending.as_ref().and_then(|g| g.drawn).unwrap_or(facts.drawn);
         rows.push(row(
             "both.drawn",
-            text(key!("frame-drawn")),
+            key!("frame-drawn"),
             FieldType::Enum { options: Vec::new() },
             text(if drawn {
                 key!("frame-yes")
@@ -1230,7 +1235,7 @@ impl ShellModel {
             let mm = self.frame_mm(h);
             rows.push(row(
                 "both.block_height",
-                text(key!("frame-block-height")),
+                key!("frame-block-height"),
                 FieldType::Text,
                 mm.clone(),
                 json!(mm),

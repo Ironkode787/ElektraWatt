@@ -90,7 +90,7 @@ fn device_tag_prints_its_text_and_its_json_result() {
         e.policy,
         "Memo · device_tag · verified at rev 0 (miss) · changed at rev 0"
     );
-    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'page-based'"));
+    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'Page-based'"));
     assert!(
         e.depends_on
             .contains(&"main representation of -101F1 on folio 101 (rev 0)".to_owned()),

@@ -259,7 +259,7 @@ impl ShellModel {
             };
             let at = section.rows.iter().position(|r| r.path == "parties").unwrap_or(0);
             let rows: Vec<PropRow> = people()
-                .map(|(role, _)| {
+                .map(|(role, label)| {
                     let name = parties
                         .iter()
                         .find(|p| p["role"] == role)
@@ -290,20 +290,13 @@ impl ShellModel {
                         identifier: false,
                         source: None,
                         named_reference: false,
+                        label: ew_api::Text::from(label).into(),
                         ..list.clone()
                     }
                 })
                 .collect();
             section.rows.splice(at..at, rows);
         }
-    }
-
-    /// The label of a person's row ([`ShellModel::people_in_rows`]); `None` for another row.
-    pub fn person_label(key: &str) -> Option<&'static str> {
-        let role = key.strip_prefix(PEOPLE)?;
-        people()
-            .find(|(r, _)| *r == role)
-            .map(|(_, label)| strings::text(label))
     }
 
     /// A name typed into a person's row: the party of that role named so, in one `fields.set` of the parties.

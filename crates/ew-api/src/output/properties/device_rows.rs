@@ -16,10 +16,12 @@ use ew_schema::{Device, Kind};
 use serde_json::Value;
 
 use super::DerivedRow;
-use super::context::{SheetCx, member_of_aspect};
+use super::context::{SheetCx, aspect_label, member_of_aspect};
 use super::fluid_rows::{fluid_port_rows, source_medium_row};
 use super::sections::{Built, derived, merge};
-use super::{Provenance, RowAction, RowValue, device_tag_text, folio_of, main_location, tag_provenance};
+use super::{
+    Provenance, RowAction, RowLabel, RowValue, device_tag_text, folio_of, main_location, tag_provenance,
+};
 use crate::Session;
 use crate::commands::{KindName, SetFields};
 use crate::output::fields::{Category, EditRoute, FieldType};
@@ -286,6 +288,37 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         .collect()
 }
 
+/// The label of a connection point's row: its pin, with the kind of function it belongs to where the device has several
+/// ("Pin 3", "Coil · pin 3").
+pub(super) fn pin_label(pin: usize, function: Option<crate::Text>) -> RowLabel {
+    match function {
+        Some(kind) => text!("props-cp-pin-of", kind, pin.to_string()).into(),
+        None => text!("props-cp-pin", pin.to_string()).into(),
+    }
+}
+
+/// The label of a strip's accessory row (`accessory.<kind>`): the accessory kind's own word, which the end brackets'
+/// row, standing for the pair at the strip's two ends, gives in the plural.
+fn accessory_label(name: &str) -> RowLabel {
+    let kind = name.strip_prefix("accessory.").unwrap_or(name);
+    if kind == "end_clamp" {
+        crate::output::accessory_kind_words(kind).into()
+    } else {
+        crate::output::accessory_kind_word(kind).into()
+    }
+}
+
+/// The label of the technical value `key`: its word where the program has one, else the name the part's data gave it (an
+/// open set).
+fn tech_label(key: &str) -> RowLabel {
+    let word = ew_derive::part_fields::tech_word(key);
+    if word.is_bare() {
+        RowLabel::stored(key)
+    } else {
+        word.into()
+    }
+}
+
 /// The technical rows of `devices` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`]: the values
 /// every one of them has a row for, in the first one's order, each one value where they agree, else "varies".
 fn tech_rows(q: &Q, cx: &SheetCx<'_>, devices: &[Id<Device>]) -> Vec<Built> {
@@ -308,6 +341,7 @@ fn tech_rows(q: &Q, cx: &SheetCx<'_>, devices: &[Id<Device>]) -> Vec<Built> {
             derived(DerivedRow {
                 kind: "device",
                 name: &name,
+                label: tech_label(key),
                 partner: Some((
                     &path,
                     EditRoute::Command {
@@ -437,6 +471,7 @@ impl Session {
         out.push(derived(DerivedRow {
             kind: "device",
             name: "tag",
+            label: text!("field-word-tag").into(),
             partner: Some(("tag.frozen", editable("tag.frozen"), true)),
             category: Category::Identity,
             ty: FieldType::Ident,
@@ -516,6 +551,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: &format!("structure.{member}"),
+                label: aspect_label(aspect, true).into(),
                 partner: Some((&path, editable(&path), false)),
                 category: Category::Structure,
                 ty: FieldType::Slot,
@@ -566,6 +602,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: "position",
+                label: text!("field-device-derived-position").into(),
                 partner: Some((
                     "derived.position",
                     EditRoute::Command {
@@ -600,6 +637,7 @@ impl Session {
                 out.push(derived(DerivedRow {
                     kind: "device",
                     name: "valve_positions",
+                    label: text!("field-device-derived-valve-positions").into(),
                     partner: None,
                     category: Category::Structure,
                     ty: FieldType::Text,
@@ -624,6 +662,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: "variant",
+                label: text!("field-device-derived-variant").into(),
                 partner: Some((
                     "derived.variant",
                     EditRoute::Command {
@@ -659,6 +698,7 @@ impl Session {
                 out.push(derived(DerivedRow {
                     kind: "device",
                     name: &name,
+                    label: accessory_label(&name),
                     partner: Some((
                         &name,
                         EditRoute::Command {
@@ -690,6 +730,7 @@ impl Session {
             let mut row = derived(DerivedRow {
                 kind: "device",
                 name: "gland",
+                label: text!("field-device-derived-gland").into(),
                 partner: Some((
                     "derived.gland",
                     EditRoute::Command {
@@ -716,6 +757,7 @@ impl Session {
             let mut row = derived(DerivedRow {
                 kind: "device",
                 name: "gland",
+                label: text!("field-device-derived-gland").into(),
                 partner: Some((
                     "derived.gland",
                     EditRoute::Command {
@@ -757,6 +799,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: "gland_hole",
+                label: text!("field-device-derived-gland-hole").into(),
                 partner: None,
                 category: Category::Part,
                 ty: FieldType::Text,
@@ -782,6 +825,7 @@ impl Session {
                 derived(DerivedRow {
                     kind: "device",
                     name: "plc",
+                    label: text!("field-device-derived-plc").into(),
                     partner,
                     category: Category::Identity,
                     ty: FieldType::Enum { options },
@@ -865,6 +909,7 @@ impl Session {
                 out.push(derived(DerivedRow {
                     kind: "device",
                     name: &format!("solenoid[{k}]"),
+                    label: text!("props-solenoid", s.name.clone()).into(),
                     partner: None,
                     category: Category::Structure,
                     ty: FieldType::Link {
@@ -888,6 +933,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: "plug",
+                label: text!("field-device-derived-plug").into(),
                 partner: None,
                 category: Category::Structure,
                 ty: FieldType::Link { kind: "plug".into() },
@@ -910,6 +956,7 @@ impl Session {
         out.push(derived(DerivedRow {
             kind: "device",
             name: "main_location",
+            label: text!("field-device-derived-main-location").into(),
             partner: None,
             category: Category::Placement,
             ty: FieldType::Text,
@@ -949,6 +996,7 @@ impl Session {
                 let mut built = derived(DerivedRow {
                     kind: "device",
                     name: &format!("cp[{n}]"),
+                    label: pin_label(entry.pin_num, entry.fn_kind.clone()),
                     partner: Some((
                         &format!("derived.cp[{n}]"),
                         EditRoute::Command {
@@ -1008,6 +1056,7 @@ impl Session {
                 out.push(derived(DerivedRow {
                     kind: "device",
                     name: &format!("cp[{n}]"),
+                    label: pin_label(n + 1, None),
                     partner: None,
                     category: Category::ConnectionPoints,
                     ty: FieldType::Text,
@@ -1241,6 +1290,7 @@ pub(super) fn bus_symbol_row(q: &Q, device: Id<Device>) -> Option<Built> {
     let mut row = derived(DerivedRow {
         kind: "representation",
         name: "bus_symbol",
+        label: text!("field-representation-derived-bus-symbol").into(),
         partner: None,
         category: Category::BusSymbol,
         ty: FieldType::Text,

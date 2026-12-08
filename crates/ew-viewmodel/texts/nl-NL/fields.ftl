@@ -1611,6 +1611,50 @@ field-help-connection-kind-bus-plug-b = De stekker aan het tweede uiteinde van d
 field-help-connection-kind-bus-plug-a-part = Het artikel van de stekker aan het eerste uiteinde.
 field-help-connection-kind-bus-plug-b-part = Het artikel van de stekker aan het tweede uiteinde.
 
+# Het enkelvoud van een lijst, dat een onderdeel ervan met zijn nummer kopt ("Partij 5"): `field-word-<lijst>-item`, voor een lijst
+# waarvan de onderdelen geen eigen naam hebben.
+field-word-accessories-item = Toebehoren
+field-word-aliases-item = Alias
+field-word-changed-pages-item = Gewijzigde pagina
+field-word-configs-item = Configuratie
+field-word-connections-item = Verbinding
+field-word-cp-overrides-item = Aanpassing aansluitpunt
+field-word-covers-item = Afgedekte plaats
+field-word-entries-item = Melding
+field-word-exclude-item = Weggelaten regel
+field-word-fields-item = Veld
+field-word-functions-item = Functie
+field-word-groups-item = Groep
+field-word-hole-choices-item = Gatkeuze
+field-word-include-item = Toegevoegde regel
+field-word-inner-item = Vorm
+field-word-levels-item = Niveau
+field-word-lines-item = Tekstregel
+field-word-line-kind-tubes-item = Slang van een leidingsoort
+field-word-members-item = Deel
+field-word-order-hint-item = Volgordehint
+field-word-outline-item = Hoekpunt
+field-word-packs-item = Regelpakket
+field-word-page-notes-item = Paginanotitie
+field-word-parties-item = Partij
+field-word-path-item = Punt
+field-word-pin-map-item = Pintoewijzing
+field-word-points-item = Punt
+field-word-route-item = Punt
+field-word-rule-packs-item = Regelpakket
+field-word-scope-item = Bereik
+field-word-sequence-item = Stap
+field-word-sort-item = Sorteerregel
+field-word-tech-data-item = Technische waarde
+field-word-targets-item = Doel
+field-word-text-slots-item = Tekstpositie
+field-word-translations-item = Vertaling
+field-word-unlocked-item = Ontgrendeld gebied
+field-word-usable-item = Punt
+field-word-user-prop-defs-item = Eigen veld
+field-word-user-props-item = Eigen veld
+field-word-waivers-ack-item = Erkende vrijstelling
+
 # De uitleg bij de rijen die de layout van haar records maakt (een plaatsing, een drager, een montagevlak, een gat): de tooltip van
 # het label van de rij en zijn regel in het eigenschappenoverzicht.
 field-help-mounting-surface-derived-width = De breedte van deze montageplaat, deur of wand waarop de apparaten staan, in millimeters; typ een andere om hem aan te passen.

@@ -110,7 +110,10 @@ pub(crate) fn things_section(
     let free: Vec<&&FaceThing> = chosen.iter().filter(|t| t.held == Held::Free).collect();
     let rows = if free.len() == chosen.len() {
         let mut rows = Vec::new();
-        for (name, axis) in [("centre_x", 0), ("centre_y", 1)] {
+        for (name, label, axis) in [
+            ("centre_x", text!("field-word-centre-x"), 0),
+            ("centre_y", text!("field-word-centre-y"), 1),
+        ] {
             let values: BTreeSet<i128> = free
                 .iter()
                 .filter_map(|t| t.centre.map(|c| if axis == 0 { c.0 } else { c.1 }))
@@ -119,6 +122,7 @@ pub(crate) fn things_section(
             let mut r = text_row(
                 k,
                 name,
+                label,
                 texts.first().cloned().unwrap_or_default(),
                 Provenance::Authored,
                 Some("layout.centre"),
@@ -158,7 +162,7 @@ pub(crate) fn things_section(
             ),
         };
         // The sentence is the line under the row, which wraps; the row holds the action that narrows the selection.
-        let mut r = phrase_row(k, "place", Vec::new(), Provenance::Authored);
+        let mut r = phrase_row(k, "place", text!("field-word-place"), Vec::new(), Provenance::Authored);
         r.category = Category::Place;
         r.note = Some(sentence);
         if !free.is_empty() {

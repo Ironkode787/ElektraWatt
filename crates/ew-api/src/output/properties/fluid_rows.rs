@@ -138,6 +138,7 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     let medium = derived(DerivedRow {
         kind: "connection",
         name: "medium",
+        label: text!("field-word-medium").into(),
         partner: Some((
             "derived.medium",
             EditRoute::Command {
@@ -155,6 +156,7 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     let tube = derived(DerivedRow {
         kind: "connection",
         name: "tube",
+        label: text!("field-word-tube").into(),
         partner: None,
         category: Category::Part,
         ty: FieldType::Text,
@@ -244,6 +246,7 @@ pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> 
     Some(derived(DerivedRow {
         kind: "device",
         name: "medium",
+        label: text!("field-word-medium").into(),
         partner: Some((
             "derived.medium",
             EditRoute::Command {
@@ -400,6 +403,7 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
             let mut b = derived(DerivedRow {
                 kind: "device",
                 name: &format!("port[{n}]"),
+                label: text!("props-port", designation.clone()).into(),
                 partner: None,
                 category: Category::Part,
                 ty: FieldType::Text,

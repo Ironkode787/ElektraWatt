@@ -118,6 +118,7 @@ pub(super) fn potential_row(q: &Q, cx: &SheetCx<'_>, kind: &str, ends: &[Vec<End
     let mut built = derived(DerivedRow {
         kind,
         name: "potential",
+        label: text!("field-word-potential").into(),
         partner: None,
         category: Category::Electrical,
         ty: FieldType::Text,
@@ -180,31 +181,54 @@ impl Session {
                 })
             };
         }
-        let props: [(&str, &str, FieldType, Getter); 7] = [
-            ("csa", "overrides.csa", FieldType::Csa, |e| prov!(e.csa)),
-            ("colour", "overrides.colour", FieldType::Colour, |e| {
-                prov!(e.colour)
+        let props: [(&str, crate::Text, &str, FieldType, Getter); 7] = [
+            ("csa", text!("field-word-csa"), "overrides.csa", FieldType::Csa, |e| {
+                prov!(e.csa)
             }),
             (
+                "colour",
+                text!("field-word-colour"),
+                "overrides.colour",
+                FieldType::Colour,
+                |e| prov!(e.colour),
+            ),
+            (
                 "wire_part",
+                text!("field-word-wire-part"),
                 "overrides.wire_part",
                 FieldType::Link { kind: "part".into() },
                 |e| prov!(e.wire_part),
             ),
-            ("insulation", "overrides.insulation", FieldType::Ident, |e| {
-                prov!(e.insulation)
-            }),
-            ("function", "overrides.function", FieldType::Ident, |e| {
-                prov!(e.function)
-            }),
-            ("shielded", "overrides.flags.shielded", FieldType::Bool, |e| {
-                prov!(e.shielded)
-            }),
-            ("twisted", "overrides.flags.twisted", FieldType::Bool, |e| {
-                prov!(e.twisted)
-            }),
+            (
+                "insulation",
+                text!("field-word-insulation"),
+                "overrides.insulation",
+                FieldType::Ident,
+                |e| prov!(e.insulation),
+            ),
+            (
+                "function",
+                text!("field-word-function"),
+                "overrides.function",
+                FieldType::Ident,
+                |e| prov!(e.function),
+            ),
+            (
+                "shielded",
+                text!("field-word-shielded"),
+                "overrides.flags.shielded",
+                FieldType::Bool,
+                |e| prov!(e.shielded),
+            ),
+            (
+                "twisted",
+                text!("field-word-twisted"),
+                "overrides.flags.twisted",
+                FieldType::Bool,
+                |e| prov!(e.twisted),
+            ),
         ];
-        for (name, path, ty, get) in props {
+        for (name, label, path, ty, get) in props {
             let mut per = Vec::new();
             let mut can_override = false;
             let mut can_reset = false;
@@ -318,6 +342,7 @@ impl Session {
             let mut built = derived(DerivedRow {
                 kind: "connection",
                 name,
+                label: label.into(),
                 partner: Some((path, route, false)),
                 category: Category::Electrical,
                 ty,
@@ -403,6 +428,7 @@ impl Session {
         let mut built = derived(DerivedRow {
             kind: "connection",
             name: "number",
+            label: text!("field-connection-derived-number").into(),
             partner: Some(("number", editable("number"), true)),
             category: Category::Identity,
             ty: FieldType::Ident,
@@ -560,6 +586,7 @@ fn length_row(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Built {
     let mut built = derived(DerivedRow {
         kind: "connection",
         name: "length",
+        label: text!("field-word-length").into(),
         partner: (!shared).then(|| {
             (
                 "derived.length",
@@ -600,8 +627,24 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
     let one_wire = wires.len() == 1 && conns.iter().all(|c| wire_of(c).is_some());
     let mut out = Vec::new();
     for (i, category, names) in [
-        (0, Category::FromEnd, ("from_end", "from_part", "from_marker")),
-        (1, Category::ToEnd, ("to_end", "to_part", "to_marker")),
+        (
+            0,
+            Category::FromEnd,
+            [
+                ("from_end", text!("field-connection-derived-from-end")),
+                ("from_part", text!("field-connection-derived-from-part")),
+                ("from_marker", text!("field-connection-derived-from-marker")),
+            ],
+        ),
+        (
+            1,
+            Category::ToEnd,
+            [
+                ("to_end", text!("field-connection-derived-to-end")),
+                ("to_part", text!("field-connection-derived-to-part")),
+                ("to_marker", text!("field-connection-derived-to-marker")),
+            ],
+        ),
     ] {
         let (mut ends, mut parts, mut markers) = (Vec::new(), Vec::new(), Vec::new());
         let (mut by_hand_end, mut by_hand_part, mut by_hand_marker, mut holder) =
@@ -682,11 +725,12 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
         }));
         let part = FieldType::Optional(Box::new(FieldType::Link { kind: "part".into() }));
         let editable = one_wire && holder;
-        for (name, ty, per, by_hand) in [
-            (names.0, treatment, ends, by_hand_end),
-            (names.1, part, parts, by_hand_part),
+        let [(end_name, end_label), (part_name, part_label), (marker_name, marker_label)] = names;
+        for ((name, label), ty, per, by_hand) in [
+            ((end_name, end_label), treatment, ends, by_hand_end),
+            ((part_name, part_label), part, parts, by_hand_part),
             (
-                names.2,
+                (marker_name, marker_label),
                 FieldType::Optional(Box::new(FieldType::Text)),
                 markers,
                 by_hand_marker,
@@ -704,6 +748,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
             out.push(derived(DerivedRow {
                 kind: "connection",
                 name,
+                label: label.into(),
                 partner: editable.then(|| {
                     (
                         path.as_str(),
@@ -834,6 +879,7 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
     let mut built = derived(DerivedRow {
         kind: "connection",
         name: "way",
+        label: text!("field-connection-derived-way").into(),
         partner: None,
         category: Category::Electrical,
         ty: FieldType::Text,

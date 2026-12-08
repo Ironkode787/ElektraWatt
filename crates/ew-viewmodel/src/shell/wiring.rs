@@ -557,7 +557,7 @@ impl ShellModel {
                 identifier: false,
                 source: None,
                 named_reference: false,
-                label: None,
+                label: ew_api::Text::from(key!("field-project-settings-drawing-wire-numbers")).into(),
                 link: None,
                 note: None,
                 words: Vec::new(),

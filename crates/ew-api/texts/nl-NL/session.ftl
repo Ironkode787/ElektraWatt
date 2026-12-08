@@ -1224,6 +1224,7 @@ where-edited-own-rows = Eigen rijen… (Uitvoer)
 
 # De labels van de rijen die het programma zelf in het eigenschappenraster maakt (een afgeleide rij, een indelingsrij): een
 # sleutel per rij, in de taal van het venster geschreven waar de rij getekend wordt.
+row-numbered = { $p0 } { $p1 }
 field-word-cable-core = Kabelader
 field-device-derived-plug = Stekker
 field-representation-derived-solenoid-of = Ventiel
@@ -1332,6 +1333,8 @@ props-port = Aansluiting { $p0 }
 props-signal = Signaal { $p0 }
 props-address-profinet = Apparaatnaam en IP
 props-address-profibus = Stationsadres
+field-word-product = Product
+field-word-place = Plaats
 field-word-notice = Mededeling
 field-device-derived-printed-label = Gedrukt label
 choice-page-based = Per pagina

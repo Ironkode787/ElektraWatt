@@ -21,7 +21,8 @@ use crate::canvas::PageId;
 use crate::strings::Key;
 use crate::{count_key, key};
 pub use ew_api::output::{
-    Category, EditRoute, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction, RowValue,
+    Category, EditRoute, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction, RowLabel,
+    RowValue,
     SheetSection, SheetWhat, SourceLink,
 };
 use serde_json::Value;
@@ -467,90 +468,16 @@ impl LabelPath for PropRow {
     }
 }
 
-/// The English label of a row (`Function text`, `Cross-section`).
+/// The label of a row in the UI language (`Function text`, `Cross-section`): the words its [`RowLabel`] holds, rendered
+/// now, so a language switch needs no new row; a field of the catalogue by the text its kind and path name
+/// ([`strings::field_words`]).
 pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
-    // A field of the project's own by its name as the person typed it.
-    if let Some(label) = &row.label {
-        return label.clone();
+    match &row.label {
+        RowLabel::Words(words) | RowLabel::Stored(words) => strings::render(words),
+        // A field the check over every kind leaves without a text shows the name it is stored by, not a name made of it.
+        RowLabel::Field => strings::field_words(&section.kind, &row.path_for_label())
+            .unwrap_or_else(|| row.path_for_label()),
     }
-    // A person of the project by the role's word (Designer, Checker).
-    if let Some(label) = crate::shell::ShellModel::person_label(&row.key) {
-        return label.to_owned();
-    }
-    // A valve's solenoid row is named by its solenoid ("Solenoid 14"), not by its position in the list.
-    if row.key.starts_with("device/derived.solenoid[")
-        && let RowValue::One { json, .. } = &row.value
-        && let Some(name) = json.get("name").and_then(Value::as_str)
-    {
-        return strings::format(key!("props-solenoid"), &[name]);
-    }
-    // One of several signals a thing lies on is named by its channel's address ("Signal I0.1"), its stations under it.
-    if row
-        .path
-        .strip_prefix("derived.signal[")
-        .is_some_and(|r| !r.contains('.'))
-        && let RowValue::One { json, .. } = &row.value
-        && let Some(address) = json.get("address").and_then(Value::as_str)
-    {
-        return strings::format(key!("props-signal"), &[address]);
-    }
-    // A device's technical value is named as Parts names a part's ("rated_current" reads "Rated current").
-    if let Some(key) = row.key.strip_prefix("device/derived.tech.") {
-        return crate::shell::part_dialog::field_label(&format!("tech:{key}"));
-    }
-    // A fluid device's port row is named by its port ("Port 2").
-    if row.key.starts_with("device/derived.port[")
-        && let RowValue::One { json, .. } = &row.value
-        && let Some(name) = json.get("designation").and_then(Value::as_str)
-    {
-        return strings::format(key!("props-port"), &[name]);
-    }
-    // A bus port's address is named by what it is on its bus: the device name and IP on PROFINET, the station address
-    // on PROFIBUS.
-    if section.kind == "function" && row.path == "bus_port.address" {
-        let bus = section
-            .rows
-            .iter()
-            .find(|r| r.path == "bus_port.bus")
-            .and_then(|r| match &r.value {
-                RowValue::One { json, .. } => json.as_str(),
-                _ => None,
-            });
-        match bus {
-            Some("profinet") => return strings::text(key!("props-address-profinet")).to_owned(),
-            Some("profibus_dp") => return strings::text(key!("props-address-profibus")).to_owned(),
-            _ => {}
-        }
-    }
-    // A function's or device's connection point row: Pin {n} / {fn_kind} · pin {n}.
-    if row.key.starts_with("function/derived.cp[") {
-        let n = section
-            .rows
-            .iter()
-            .filter(|r| r.key.starts_with("function/derived.cp["))
-            .position(|r| r.key == row.key)
-            .map_or(1, |i| i + 1);
-        return strings::format(key!("props-cp-pin"), &[&n.to_string()]);
-    }
-    if let Some(rest) = row.key.strip_prefix("device/derived.cp[") {
-        let n = rest
-            .strip_suffix(']')
-            .and_then(|s| s.parse::<usize>().ok())
-            .map_or(1, |i| i + 1);
-        let pin = match &row.value {
-            RowValue::One { json, .. } => json
-                .get("pin")
-                .and_then(Value::as_u64)
-                .and_then(|p| usize::try_from(p).ok())
-                .unwrap_or(n),
-            _ => n,
-        };
-        if let Some(fk) = row.words.first() {
-            return strings::format(key!("props-cp-pin-of"), &[&strings::render(fk), &pin.to_string()]);
-        }
-        return strings::format(key!("props-cp-pin"), &[&pin.to_string()]);
-    }
-    strings::field_label(&section.kind, &row.path_for_label())
 }
 
 /// Writes a connection's Kind in words (never as `{"bus":{}}`): its variant, as a word or the one member of

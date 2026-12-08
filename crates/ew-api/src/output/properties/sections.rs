@@ -21,7 +21,7 @@ use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::fluid_line_rows;
 use super::{
-    DerivedRow, PropRow, Provenance, RowAction, RowValue, SheetSection, added_numbers_read_only, json_at,
+    DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue, SheetSection, added_numbers_read_only, json_at,
     lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
 };
 use crate::Session;
@@ -30,6 +30,22 @@ use crate::output::fields::{
     Category, EditRoute, FIXED_SETTINGS, FieldReadOnly, FieldSpec, FieldType, absent_place,
     another_kind_of_thing, field_catalogue, format_with, made_by_a_member, route_of, segment,
 };
+
+/// The members of a list's item that hold the name a person gave it, in the order they are tried.
+const NAME_MEMBERS: [&str; 4] = ["name", "label", "title", "heading"];
+
+/// The name a person gave the list item `item`, which heads its row ([`RowLabel::stored`]): its first name member
+/// ([`NAME_MEMBERS`]) that holds words, a text or a text in several languages; `None` for an item without one.
+fn item_name(item: &Value) -> Option<crate::TextArg> {
+    NAME_MEMBERS.iter().find_map(|member| match item.get(member)? {
+        Value::String(s) if !s.trim().is_empty() => Some(crate::TextArg::Plain(s.clone())),
+        object @ Value::Object(_) => serde_json::from_value::<ew_mltext::MlText>(object.clone())
+            .ok()
+            .filter(|ml| ml.neutral_or_first().is_some_and(|t| !t.trim().is_empty()))
+            .map(crate::TextArg::Ml),
+        _ => None,
+    })
+}
 
 /// One row before the category order: whether it is derived.
 pub(super) struct Built {
@@ -228,7 +244,7 @@ impl SectionCx<'_, '_> {
                 identifier: spec.identifier,
                 source: None,
                 named_reference: false,
-                label: None,
+                label: RowLabel::Field,
                 link: None,
                 note: None,
                 words: Vec::new(),
@@ -275,8 +291,14 @@ impl SectionCx<'_, '_> {
                 };
                 let gchild = format!("{}[]", spec.path);
                 if let Some(cs) = self.catalogue.iter().find(|s| s.path == gchild) {
-                    for i in 0..items.len() {
+                    for (i, item) in items.iter().enumerate() {
+                        let first = out.len();
                         self.emit(cs, &format!("{rpath}[{i}]"), depth.saturating_add(1), out);
+                        // The heading of one item is the name a person gave it, else the list's singular with its number
+                        // (the shell's: "Party 5").
+                        if let (Some(name), Some(heading)) = (item_name(item), out.get_mut(first)) {
+                            heading.row.label = RowLabel::stored(name);
+                        }
                     }
                 }
             }
@@ -418,7 +440,14 @@ impl SectionCx<'_, '_> {
                     }
                 }
             };
+            let first = out.len();
             self.emit(&spec, &path, depth, out);
+            // A member the schema does not list is a name of the record's data: its label is the name it was stored by.
+            if fixed.is_none() {
+                for b in &mut out[first..] {
+                    b.row.label = RowLabel::stored(name.clone());
+                }
+            }
         }
     }
 }
@@ -591,6 +620,7 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
     let mut row = derived(DerivedRow {
         kind: "project",
         name: "label_file",
+        label: text!("field-project-settings-workshop-label-profile").into(),
         partner: Some((PATH, Session::editable(Kind::Project, PATH), false)),
         category,
         ty: FieldType::Text,
@@ -657,7 +687,7 @@ fn company_notice_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
             identifier: false,
             source: None,
             named_reference: false,
-            label: None,
+            label: text!("field-word-notice").into(),
             link: None,
             note: None,
             words: Vec::new(),
@@ -693,6 +723,7 @@ fn company_name_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
     built.push(derived(DerivedRow {
         kind: "project",
         name: "company_name",
+        label: text!("field-project-derived-company-name").into(),
         partner: Some(("party.panel_builder.name", route, false)),
         category: Category::Identity,
         ty: FieldType::MlText,
@@ -997,6 +1028,7 @@ impl Session {
             built.push(derived(DerivedRow {
                 kind: "report_block",
                 name: "kind",
+                label: text!("field-word-kind").into(),
                 partner: None,
                 category: Category::Identity,
                 ty: FieldType::Enum {
@@ -1139,9 +1171,19 @@ impl Session {
                                 places.push(node.code.as_str().to_owned());
                             }
                         }
-                        for (name, text, ty) in [
-                            ("supply_place", place, FieldType::Enum { options: places }),
-                            ("supply_device", device, FieldType::Text),
+                        for (name, label, text, ty) in [
+                            (
+                                "supply_place",
+                                text!("field-function-derived-supply-place"),
+                                place,
+                                FieldType::Enum { options: places },
+                            ),
+                            (
+                                "supply_device",
+                                text!("field-function-derived-supply-device"),
+                                device,
+                                FieldType::Text,
+                            ),
                         ] {
                             let route = EditRoute::Command {
                                 command: "ip.supply_in".to_owned(),
@@ -1149,6 +1191,7 @@ impl Session {
                             out.push(derived(DerivedRow {
                                 kind: "function",
                                 name,
+                                label: label.into(),
                                 partner: Some((&format!("derived.{name}"), route, false)),
                                 category: Category::Structure,
                                 ty,
@@ -1172,7 +1215,7 @@ impl Session {
                             .device
                             .map(|d| super::device_tag_text(q, d))
                             .unwrap_or_default();
-                        for cp in q.get::<ew_derive::FunctionCps>(func_id).iter() {
+                        for (cp_order, cp) in q.get::<ew_derive::FunctionCps>(func_id).iter().enumerate() {
                             let label = ew_derive::cp_label(
                                 q,
                                 ew_derive::CpRef {
@@ -1205,6 +1248,7 @@ impl Session {
                             let mut built = derived(DerivedRow {
                                 kind: "function",
                                 name: &format!("cp[{}]", cp.idx),
+                                label: super::device_rows::pin_label(cp_order + 1, None),
                                 partner: Some((
                                     &format!("derived.cp[{}]", cp.idx),
                                     EditRoute::Command {

@@ -173,6 +173,23 @@ fn aspect_of_member(member: &str) -> Option<Aspect> {
     })
 }
 
+/// The label of the row of an aspect's structure assignment; a device's function and location rows say they are the
+/// effective ones (`effective`), a page's are the assignments themselves.
+pub(super) fn aspect_label(aspect: Aspect, effective: bool) -> crate::Text {
+    match aspect {
+        Aspect::FunctionalAssignment => text!("field-word-functional-assignment"),
+        Aspect::Function if effective => text!("field-device-derived-structure-function"),
+        Aspect::Function => text!("field-word-function"),
+        Aspect::InstallationSite => text!("field-word-installation-site"),
+        Aspect::Location if effective => text!("field-device-derived-structure-location"),
+        Aspect::Location => text!("field-word-location"),
+        Aspect::DocumentKind => text!("field-word-document-kind"),
+        Aspect::UserDefined => text!("field-word-user-defined"),
+        Aspect::Type => text!("field-word-type"),
+        Aspect::Product => text!("field-word-product"),
+    }
+}
+
 /// The structure-assignment member of an aspect.
 pub(super) fn member_of_aspect(aspect: Aspect) -> &'static str {
     match aspect {

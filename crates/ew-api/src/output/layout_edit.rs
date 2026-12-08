@@ -36,7 +36,7 @@ use serde_json::{Value, json};
 
 use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
-use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowValue};
+use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawing_area, page_fitting_scale};
 use crate::commands::{KindName, SetFields, SetManyFields};
 use crate::{AnyCommand, DynCommand, Session};

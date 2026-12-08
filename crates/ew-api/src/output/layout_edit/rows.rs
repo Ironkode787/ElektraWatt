@@ -10,6 +10,7 @@ use super::*;
 fn row(
     kind: &str,
     name: &str,
+    label: impl Into<RowLabel>,
     ty: FieldType,
     json: Value,
     text: String,
@@ -20,6 +21,7 @@ fn row(
     DerivedRow {
         kind,
         name,
+        label: label.into(),
         partner: command.map(|c| {
             (
                 path.as_str(),
@@ -45,19 +47,28 @@ fn row(
 pub(super) fn text_row(
     kind: &str,
     name: &str,
+    label: impl Into<RowLabel>,
     text: String,
     provenance: Provenance,
     command: Option<&str>,
 ) -> PropRow {
     let json = Value::String(text.clone());
-    row(kind, name, FieldType::Text, json, text, provenance, command)
+    row(kind, name, label, FieldType::Text, json, text, provenance, command)
 }
 
-fn choice_row(kind: &str, name: &str, text: String, options: Vec<String>, command: Option<&str>) -> PropRow {
+fn choice_row(
+    kind: &str,
+    name: &str,
+    label: impl Into<RowLabel>,
+    text: String,
+    options: Vec<String>,
+    command: Option<&str>,
+) -> PropRow {
     let json = Value::String(text.clone());
     row(
         kind,
         name,
+        label,
         FieldType::Enum { options },
         json,
         text,
@@ -66,12 +77,13 @@ fn choice_row(kind: &str, name: &str, text: String, options: Vec<String>, comman
     )
 }
 
-fn bool_row(kind: &str, name: &str, on: bool, command: &str) -> PropRow {
+fn bool_row(kind: &str, name: &str, label: impl Into<RowLabel>, on: bool, command: &str) -> PropRow {
     // The grid's yes and no, which a window words in its language.
     let text = if on { "yes" } else { "no" }.to_owned();
     row(
         kind,
         name,
+        label,
         FieldType::Bool,
         Value::Bool(on),
         text,
@@ -104,6 +116,7 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
             vec![text_row(
                 "enclosure",
                 "position",
+                text!("field-word-position"),
                 format!("{text} mm"),
                 Provenance::Authored,
                 Some("layout.enclosure.edit"),
@@ -116,6 +129,7 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
             vec![row(
                 "layout_space",
                 "name",
+                text!("field-word-name"),
                 FieldType::Text,
                 json,
                 name.unwrap_or_default(),
@@ -186,8 +200,8 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     let mm = |n: ew_units::Nm| mm_with_unit(i128::from(n.0), comma(q));
     let mut rows = Vec::new();
     if let Some((w, h)) = ew_derive::layout::sheet_size(s) {
-        rows.push(text_row(k, "width", mm(w), Provenance::Authored, cmd));
-        rows.push(text_row(k, "height", mm(h), Provenance::Authored, cmd));
+        rows.push(text_row(k, "width", text!("field-word-width"), mm(w), Provenance::Authored, cmd));
+        rows.push(text_row(k, "height", text!("field-word-height"), mm(h), Provenance::Authored, cmd));
     }
     if s.kind == ew_schema::SurfaceKind::Door {
         let hinge = match s.hinge {
@@ -197,6 +211,7 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
         rows.push(choice_row(
             k,
             "hinge",
+            text!("field-word-hinge"),
             hinge.to_owned(),
             vec!["left".to_owned(), "right".to_owned()],
             cmd,
@@ -210,6 +225,7 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
         rows.push(row(
             k,
             "edge_margin",
+            text!("field-word-edge-margin"),
             FieldType::Text,
             json,
             margin,
@@ -228,12 +244,13 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     let options = std::iter::once(project)
         .chain(CORNERS.iter().map(|c| (*c).to_owned()))
         .collect();
-    rows.push(choice_row(k, "measured_from", current, options, cmd));
-    rows.push(bool_row(k, "pe_bond", s.pe_bond, "layout.surface.edit"));
+    rows.push(choice_row(k, "measured_from", text!("field-word-measured-from"), current, options, cmd));
+    rows.push(bool_row(k, "pe_bond", text!("field-word-pe-bond"), s.pe_bond, "layout.surface.edit"));
     let holes = q.get::<ew_derive::layout::SurfaceFeatures>(id).len();
     rows.push(text_row(
         k,
         "holes",
+        text!("field-mounting-surface-derived-holes"),
         holes.to_string(),
         derived_of(text!("via-hole-table")),
         None,
@@ -267,16 +284,16 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         None if f.for_cable => text!("hole-made-for-gone-cable"),
         None => text!("hole-made-by-hand"),
     };
-    let mut made = phrase_row(k, "made", vec![made_words], Provenance::Authored);
+    let mut made = phrase_row(k, "made", text!("field-surface-feature-derived-made"), vec![made_words], Provenance::Authored);
     made.link = cable.map(|c| crate::output::properties::RowLink {
         label: text!("hole-cable-select"),
         actions: vec![("select.set", json!({ "ids": [c.as_uuid().to_string()] }))],
     });
     let mut rows = place_rows(q, k, s, centre, None);
     let mut hole = vec![
-        choice_row(k, "kind", kind.to_owned(), kinds, cmd),
-        text_row(k, "size", f.hole.to_string(), Provenance::Authored, cmd),
-        text_row(k, "purpose", purpose, Provenance::Authored, cmd),
+        choice_row(k, "kind", text!("field-surface-feature-derived-kind"), kind.to_owned(), kinds, cmd),
+        text_row(k, "size", text!("field-surface-feature-derived-size"), f.hole.to_string(), Provenance::Authored, cmd),
+        text_row(k, "purpose", text!("field-surface-feature-derived-purpose"), purpose, Provenance::Authored, cmd),
         made,
     ];
     // A cable's gland names its part as the cable's Gland row does ("proposed for 11 mm" where the program chose it by
@@ -286,6 +303,7 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         hole.push(text_row(
             k,
             "gland",
+            text!("field-surface-feature-derived-gland"),
             part,
             via.map_or(Provenance::Authored, derived_of),
             None,
@@ -319,12 +337,16 @@ fn place_rows(
     centre: (i128, i128),
     many: Option<usize>,
 ) -> Vec<PropRow> {
-    let mut rows: Vec<PropRow> = [("centre_x", centre.0), ("centre_y", centre.1)]
-        .into_iter()
-        .map(|(name, v)| {
+    let mut rows: Vec<PropRow> = [
+        ("centre_x", text!("field-word-centre-x"), centre.0),
+        ("centre_y", text!("field-word-centre-y"), centre.1),
+    ]
+    .into_iter()
+    .map(|(name, label, v)| {
             let mut r = text_row(
                 k,
                 name,
+                label,
                 mm_with_unit(v, comma(q)),
                 Provenance::Authored,
                 Some("layout.centre"),
@@ -367,6 +389,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             let mut r = text_row(
                 k,
                 "position",
+                text!("field-word-position"),
                 mm_with_unit(s, comma(q)),
                 Provenance::Authored,
                 Some("layout.move"),
@@ -388,6 +411,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     rows.push(row(
         k,
         "device",
+        text!("field-word-device"),
         FieldType::Link {
             kind: "device".to_owned(),
         },
@@ -413,7 +437,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         }
     }
     let current = realised.map(|c| part_number(q, c)).unwrap_or_default();
-    let mut part_row = choice_row(k, "realised_part", current, options, Some("layout.move"));
+    let mut part_row = choice_row(k, "realised_part", text!("field-word-realised-part"), current, options, Some("layout.move"));
     if p.part.is_none() {
         part_row.provenance = derived_of(text!("via-primary-part"));
     }
@@ -450,7 +474,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         // A carrier of a newer format: no words.
         CarrierRef::Unknown(_) => (String::new(), false, None),
     };
-    let mut carrier_row = text_row(k, "carrier", carrier_text, Provenance::Authored, None);
+    let mut carrier_row = text_row(k, "carrier", text!("field-word-carrier"), carrier_text, Provenance::Authored, None);
     if let (Some(v), RowValue::One { json, .. }) = (value, &mut carrier_row.value) {
         *json = Value::String(v.to_string());
     }
@@ -473,24 +497,25 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                     mm_text(q, i128::from(h.0))
                 )
             };
-            rows.push(text_row(k, "front", text, derived_of(text!("via-part")), None));
+            rows.push(text_row(k, "front", text!("field-word-front"), text, derived_of(text!("via-part")), None));
         }
         // What reaches inside the cabinet: behind a door, its inside depth on a bottom, a top or a side.
-        let inside = if s.kind == ew_schema::SurfaceKind::Door {
-            "behind_door"
+        let (inside, inside_label) = if s.kind == ew_schema::SurfaceKind::Door {
+            ("behind_door", text!("field-word-behind-door"))
         } else {
-            "inside_depth"
+            ("inside_depth", text!("field-placement-derived-inside-depth"))
         };
         match ew_derive::layout::behind_door(q, id) {
             Some(d) => {
                 let text = mm_with_unit(i128::from(d.0), comma(q));
-                rows.push(text_row(k, inside, text, derived_of(text!("via-part")), None));
+                rows.push(text_row(k, inside, inside_label, text, derived_of(text!("via-part")), None));
             }
             // A device in a door without a depth (doc 12 §7): the closed door is not checked for it.
             None if s.kind == ew_schema::SurfaceKind::Door => {
                 rows.push(phrase_row(
                     k,
                     "behind_door",
+                    text!("field-word-behind-door"),
                     vec![depth_unknown()],
                     derived_of(text!("via-part")),
                 ));
@@ -509,8 +534,8 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             ROTATIONS.iter().map(|s| (*s).to_owned()).collect(),
         )
     };
-    rows.push(choice_row(k, "rotation", rotation, options, Some("layout.move")));
-    rows.push(bool_row(k, "locked", p.locked, "layout.lock"));
+    rows.push(choice_row(k, "rotation", text!("field-word-rotation"), rotation, options, Some("layout.move")));
+    rows.push(bool_row(k, "locked", text!("field-word-locked"), p.locked, "layout.lock"));
     // Derived rows with provenance. The label as the first panel page, in page order, whose surface view shows the
     // placement's surface prints it; no row without one.
     if let Some(page) = showing_page(q, &p.carrier) {
@@ -518,6 +543,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         rows.push(text_row(
             k,
             "label",
+            text!("field-word-label"),
             (*label).clone(),
             derived_of(text!("via-layout-label")),
             None,
@@ -534,6 +560,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         rows.push(text_row(
             k,
             "footprint",
+            text!("field-word-footprint"),
             text,
             derived_of(text!("via-part")),
             None,
@@ -561,6 +588,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         rows.push(phrase_row(
             k,
             "clearance",
+            text!("field-word-clearance"),
             vec![words],
             derived_of(text!("via-part")),
         ));
@@ -584,6 +612,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             rows.push(phrase_row(
                 k,
                 "reaches",
+                text!("field-word-reaches"),
                 vec![reach],
                 derived_of(text!("via-part")),
             ));
@@ -671,6 +700,17 @@ fn hole_rows(
         let omitted = choice.is_some_and(|c| c.omit);
         let feature = features.iter().find(|f| f.owners.contains(&me));
         let name = format!("holes[{i}]");
+        let (hole_word, omit_word) = match owner {
+            HoleOwner::Placement(_) => (
+                text!("field-placement-derived-holes-item"),
+                text!("field-placement-derived-holes-item-omit"),
+            ),
+            HoleOwner::Carrier(_) => (
+                text!("field-carrier-derived-holes-item"),
+                text!("field-carrier-derived-holes-item-omit"),
+            ),
+        };
+        let label = RowLabel::numbered(hole_word, i + 1);
         let mut r = if let (Some(f), false) = (feature, omitted) {
             let (x, y) = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
             let text = format!("{}{}{} mm", mm_text(q, x), list_sep(q), mm_text(q, y));
@@ -682,12 +722,13 @@ fn hole_rows(
             } else {
                 derived_of(via)
             };
-            text_row(kind, &name, text, provenance, cmd)
+            text_row(kind, &name, label, text, provenance, cmd)
         } else {
             let _ = at;
             text_row(
                 kind,
                 &name,
+                label,
                 String::new(),
                 Provenance::Overridden {
                     note: text!("via-hole-left-out"),
@@ -702,6 +743,7 @@ fn hole_rows(
         rows.push(bool_row(
             kind,
             &format!("holes[{i}].omit"),
+            omit_word,
             omitted,
             "layout.hole_choice",
         ));
@@ -799,6 +841,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
     let mut rows = vec![choice_row(
         k,
         "part",
+        text!("field-word-part"),
         current,
         options,
         Some("layout.carrier.edit"),
@@ -816,10 +859,14 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         let end_pt = (start_pt.0 + du, start_pt.1 + dv);
         let (sx, sy) = to_datum(start_pt);
         let (ex, ey) = to_datum(end_pt);
-        for (name, v) in [("start_x", sx), ("start_y", sy)] {
+        for (name, label, v) in [
+            ("start_x", text!("field-word-start-x"), sx),
+            ("start_y", text!("field-word-start-y"), sy),
+        ] {
             rows.push(text_row(
                 k,
                 name,
+                label,
                 mm_with_unit(v, comma(q)),
                 Provenance::Authored,
                 Some("layout.carrier.edit"),
@@ -828,6 +875,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         rows.push(text_row(
             k,
             "length",
+            text!("field-word-length"),
             mm_with_unit(a.length, comma(q)),
             if length_editable {
                 Provenance::Authored
@@ -839,6 +887,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         rows.push(text_row(
             k,
             "end_x",
+            text!("field-word-end-x"),
             mm_with_unit(ex, comma(q)),
             derived_of(text!("via-path")),
             None,
@@ -846,6 +895,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         let mut end_y = text_row(
             k,
             "end_y",
+            text!("field-word-end-y"),
             mm_with_unit(ey, comma(q)),
             derived_of(text!("via-path")),
             None,
@@ -858,6 +908,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             rows.push(phrase_row(
                 k,
                 "profile",
+                text!("field-word-profile"),
                 vec![ew_derive::text::mount_kind(&r.profile)],
                 Provenance::Authored,
             ));
@@ -868,6 +919,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 rows.push(text_row(
                     k,
                     "free_length",
+                    text!("field-word-free-length"),
                     mm_with_unit(free, comma(q)),
                     derived_of(text!("via-rail-length")),
                     None,
@@ -878,6 +930,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             rows.push(text_row(
                 k,
                 "width",
+                text!("field-word-width"),
                 mm_with_unit(i128::from(d.width.0), comma(q)),
                 Provenance::Authored,
                 Some("layout.carrier.edit"),
@@ -885,6 +938,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             rows.push(text_row(
                 k,
                 "height",
+                text!("field-word-height"),
                 mm_with_unit(i128::from(d.height.0), comma(q)),
                 Provenance::Authored,
                 Some("layout.carrier.edit"),
@@ -897,6 +951,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                     rows.push(text_row(
                         k,
                         "start_x",
+                        text!("field-word-start-x"),
                         mm_with_unit(sx, comma(q)),
                         Provenance::Authored,
                         Some("layout.carrier.edit"),
@@ -904,6 +959,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                     let mut start_y = text_row(
                         k,
                         "start_y",
+                        text!("field-word-start-y"),
                         mm_with_unit(sy, comma(q)),
                         Provenance::Authored,
                         Some("layout.carrier.edit"),
@@ -914,6 +970,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 rows.push(text_row(
                     k,
                     "length",
+                    text!("field-word-length"),
                     mm_with_unit(length, comma(q)),
                     derived_of(text!("via-path")),
                     None,
@@ -923,7 +980,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         }
         _ => {}
     }
-    rows.push(bool_row(k, "pe_bond", c.pe_bond, "layout.carrier.edit"));
+    rows.push(bool_row(k, "pe_bond", text!("field-word-pe-bond"), c.pe_bond, "layout.carrier.edit"));
     if let Some(s) = q.table::<MountingSurface>().get(c.surface) {
         let pattern = ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop);
         rows.extend(hole_rows(
@@ -951,6 +1008,7 @@ fn fill_rows(q: &Q, id: Id<Carrier>, d: &ew_schema::DuctParams) -> Vec<PropRow> 
     let mut wires = text_row(
         k,
         "wires",
+        text!("field-word-wires"),
         fill.wires.len().to_string(),
         derived_of(text!("via-stored-ways")),
         None,
@@ -963,12 +1021,14 @@ fn fill_rows(q: &Q, id: Id<Carrier>, d: &ew_schema::DuctParams) -> Vec<PropRow> 
         phrase_row(
             k,
             "inner_area",
+            text!("field-word-inner-area"),
             vec![duct_inner_words(q, &fill, d)],
             derived_of(text!("via-part")),
         ),
         phrase_row(
             k,
             "fill",
+            text!("field-word-fill"),
             fill_phrases(&fill),
             derived_of(text!("via-stored-ways")),
         ),
@@ -998,6 +1058,7 @@ fn fill_phrases(fill: &ew_derive::layout::DuctFillV) -> Vec<crate::Text> {
 pub(super) fn phrase_row(
     kind: &str,
     name: &str,
+    label: impl Into<RowLabel>,
     phrases: Vec<crate::Text>,
     provenance: Provenance,
 ) -> PropRow {
@@ -1006,7 +1067,7 @@ pub(super) fn phrase_row(
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(" · ");
-    let mut row = text_row(kind, name, english, provenance, None);
+    let mut row = text_row(kind, name, label, english, provenance, None);
     row.words = phrases;
     row
 }
@@ -1018,6 +1079,7 @@ fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     let mut row = phrase_row(
         "placement",
         "ways",
+        text!("field-word-ways"),
         vec![text],
         derived_of(text!("via-stored-ways")),
     );
@@ -1118,6 +1180,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
     let mut surface = choice_row(
         k,
         "surface",
+        text!("field-word-surface"),
         String::new(),
         options,
         Some("page.surface_view.set"),
@@ -1139,6 +1202,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
         rows.push(choice_row(
             k,
             "label_mode",
+            text!("field-word-label-mode"),
             mode.to_owned(),
             vec!["Abbreviated".to_owned(), "Full".to_owned()],
             Some("page.surface_view.set"),
@@ -1146,6 +1210,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
         rows.push(choice_row(
             k,
             "labels",
+            text!("field-word-labels"),
             labels_word(v.show).to_owned(),
             LABELS.iter().map(|(_, w)| (*w).to_owned()).collect(),
             Some("page.surface_view.set"),
@@ -1154,6 +1219,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
         rows.push(text_row(
             k,
             "datum",
+            text!("field-word-datum"),
             format!(
                 "{}{}{} mm",
                 mm_text(q, i128::from(d.x.0)),

@@ -520,26 +520,13 @@ const LABEL_WORDS: &[(&str, &str)] = &[
 /// field's own `field-<kind>-<path>` text (`.` and `_` as `-`, a list item as `-item`; a row whose humanised name would
 /// not read well, "Wire number", "Colour override"), else its last member's `field-word-<member>` text ("Number",
 /// "Nummer"), else that member humanised (underscores to spaces, the word list applied, the first letter capitalised:
-/// an open set's key, a part's technical data). A list item carries its position (`Connection point 2`).
+/// a key of an open set that no row shows). A list item carries its position (`Connection point 2`).
 pub fn field_label(kind: &str, path: &str) -> String {
-    // A strip's accessory row by the accessory kind's own word (one thing, one word); the end brackets' row counts the
-    // pair at the strip's two ends, so its word is the plural.
-    if kind == "device"
-        && let Some(word) = path.strip_prefix("derived.accessory.")
-    {
-        let text = if word == "end_clamp" {
-            ew_api::output::accessory_kind_words(word)
-        } else {
-            ew_api::output::accessory_kind_word(word)
-        };
-        return render(&text);
+    if let Some(label) = field_words(kind, path) {
+        return label;
     }
     let (generic, item) = label_path(path);
-    // A list item carries its position (`Connection point 2`), so the items of a list differ.
     let item = item.map(|n| format!(" {}", n + 1)).unwrap_or_default();
-    if let Some(label) = label_key(kind, &generic, !item.is_empty()).and_then(|k| lookup(&k)) {
-        return format!("{label}{item}");
-    }
     let last = last_member(&generic);
     let words: Vec<String> = last
         .split('_')
@@ -564,6 +551,17 @@ pub fn field_label(kind: &str, path: &str) -> String {
     }
     out.push_str(&item);
     out
+}
+
+/// The text the field `path` of `kind` is named by ([`field_label`]'s first two tries), `None` for a field that has
+/// none: the label of a row of the catalogue ([`ew_api::output::RowLabel::Field`]), which never makes one from the path.
+pub fn field_words(kind: &str, path: &str) -> Option<String> {
+    let (generic, item) = label_path(path);
+    // A list item carries its position (`Connection point 2`), so the items of a list differ.
+    let item = item.map(|n| format!(" {}", n + 1)).unwrap_or_default();
+    label_key(kind, &generic, !item.is_empty())
+        .and_then(|k| lookup(&k))
+        .map(|label| format!("{label}{item}"))
 }
 
 /// The generic form of a field path (list indices as `[]`) and the index of the list item it ends on, if it does.
@@ -606,12 +604,13 @@ fn label_keys(kind: &str, generic: &str, item: bool) -> Vec<String> {
     );
     let member = last_member(generic).replace('_', "-");
     let word = format!("field-word-{member}");
-    // A list's item by its singular where the list has one ("Connection point 2"). A choice's or a column's word names a
-    // value or a column, not a field: it is never a field's label.
-    [Some(own), item.then(|| format!("{word}-item")), Some(word)]
-        .into_iter()
-        .flatten()
-        .collect()
+    // A list's item by its singular ("Connection point 2"), never by the list's plural: the plural is the list's own
+    // label. A choice's or a column's word names a value or a column, not a field: it is never a field's label.
+    if item {
+        vec![own, format!("{word}-item")]
+    } else {
+        vec![own, word]
+    }
 }
 
 /// The label of the field `path` of `kind` in each shipped language that has a text for it (`en-GB` first): a field
@@ -1437,7 +1436,8 @@ mod tests {
 
     /// What reaches a person from the property grid of every record kind (the kinds of the schemas, so no kind and no
     /// field is listed here) is named in words of both languages: no field has the type JSON, no label is made from
-    /// the field's path, and every reason a row is read-only is a keyed text.
+    /// the field's path, every list has the singular that heads its items, and every reason a row is read-only is a
+    /// keyed text.
     #[test]
     fn no_field_of_any_kind_reaches_a_person_as_a_raw_key_or_value() {
         use ew_api::output::{EditRoute, FieldReadOnly, FieldType};
@@ -1464,6 +1464,12 @@ mod tests {
                 }
                 if field_label_texts(kind, &s.path).len() != 2 {
                     named.insert(format!("{field}: no label text in both languages"));
+                }
+                // A list's item is headed by the list's singular with its number, never by its plural.
+                if let Some(list) = s.path.strip_suffix("[]")
+                    && field_label_texts(kind, &format!("{list}[0]")).len() != 2
+                {
+                    named.insert(format!("{field}: no singular, in both languages, to head an item"));
                 }
                 let reason = match &s.route {
                     EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => Some(why),

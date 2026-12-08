@@ -16,7 +16,7 @@ use ew_schema::{Kind, Slot};
 use serde_json::Value;
 
 use super::DerivedRow;
-use super::context::{SheetCx, member_of_aspect};
+use super::context::{SheetCx, aspect_label, member_of_aspect};
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, ml_text};
 use crate::Session;
@@ -74,6 +74,7 @@ impl Session {
         let mut built = derived(DerivedRow {
             kind: "page",
             name: "description",
+            label: text!("field-word-description").into(),
             partner: Some(("description_override", editable("description_override"), false)),
             category: Category::Texts,
             ty: FieldType::MlText,
@@ -193,6 +194,7 @@ impl Session {
             let mut row = derived(DerivedRow {
                 kind: "page",
                 name: &path,
+                label: aspect_label(aspect, false).into(),
                 partner: Some((&path, editable(&path), false)),
                 category: Category::Structure,
                 ty: FieldType::Slot,
@@ -257,6 +259,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "representation",
                 name: "xref",
+                label: text!("field-representation-derived-xref").into(),
                 partner: None,
                 category: Category::Texts,
                 ty: FieldType::Text,
@@ -282,6 +285,7 @@ impl Session {
             out.push(derived(DerivedRow {
                 kind: "representation",
                 name: "solenoid_of",
+                label: text!("field-representation-derived-solenoid-of").into(),
                 partner: None,
                 category: Category::Structure,
                 ty: FieldType::Link { kind: "valve".into() },
