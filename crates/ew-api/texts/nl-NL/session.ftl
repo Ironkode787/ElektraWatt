@@ -1263,6 +1263,7 @@ field-word-locked = Vergrendeld
 field-word-medium = Medium
 field-word-pe-bond = PE-potentiaalverbinding
 field-word-position = Positie
+field-word-cp-item = Aansluitpunt
 field-word-profile = Profiel
 field-word-shielded = Afgeschermd
 field-word-start-x = Begin X

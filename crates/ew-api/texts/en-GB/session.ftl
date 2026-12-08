@@ -1281,6 +1281,8 @@ field-word-locked = Locked
 field-word-medium = Medium
 field-word-pe-bond = PE bond
 field-word-position = Position
+# A function's and a device's derived connection points (`derived.cp[n]`).
+field-word-cp-item = Connection point
 field-word-profile = Profile
 field-word-shielded = Shielded
 field-word-start-x = Start X

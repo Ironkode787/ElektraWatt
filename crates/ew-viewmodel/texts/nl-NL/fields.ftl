@@ -535,7 +535,6 @@ field-word-covers = Afdekkingen
 field-word-cp-overrides = Aansluitpunten overschreven
 field-word-cps = Aansluitpunten
 field-word-cps-item = Aansluitpunt
-field-word-cp-item = Aansluitpunt
 field-word-created = Aangemaakt
 field-word-dash = Streeppatroon
 field-word-date = Datum

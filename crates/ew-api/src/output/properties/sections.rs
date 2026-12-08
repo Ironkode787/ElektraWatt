@@ -1297,7 +1297,7 @@ impl Session {
                             .device
                             .map(|d| super::device_tag_text(q, d))
                             .unwrap_or_default();
-                        for (cp_order, cp) in q.get::<ew_derive::FunctionCps>(func_id).iter().enumerate() {
+                        for cp in q.get::<ew_derive::FunctionCps>(func_id).iter() {
                             let label = ew_derive::cp_label(
                                 q,
                                 ew_derive::CpRef {
@@ -1330,7 +1330,8 @@ impl Session {
                             let mut built = derived(DerivedRow {
                                 kind: "function",
                                 name: &format!("cp[{}]", cp.idx),
-                                label: super::device_rows::pin_label(cp_order + 1, None),
+                                // As its field is named: "Connection point 1", the number its index's.
+                                label: RowLabel::numbered(text!("field-word-cp-item"), usize::from(cp.idx) + 1),
                                 partner: Some((
                                     &format!("derived.cp[{}]", cp.idx),
                                     EditRoute::Command {

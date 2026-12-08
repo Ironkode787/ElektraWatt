@@ -370,6 +370,51 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     assert_eq!(dutch, "Partij 1");
 }
 
+/// The connection points of a symbol of two functions, one section each, read as their field is named, "Connection
+/// point 1" ("Aansluitpunt 1"), not as a device's pins.
+#[test]
+fn a_functions_connection_points_read_as_their_field_in_both_languages() {
+    let tmp = Tmp::new("props-function-cps");
+    let mut s = tmp.open_sample(false);
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "props.show_advanced", json!({"on": true}));
+    let folios: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
+    let cps = |sheet: &ew_viewmodel::properties::PropertySheet| -> Vec<(SheetSection, PropRow)> {
+        sheet
+            .sections
+            .iter()
+            .filter(|sec| sec.kind == "function")
+            .flat_map(|sec| {
+                sec.rows
+                    .iter()
+                    .filter(|r| r.path_for_label().starts_with("derived.cp["))
+                    .map(|r| (sec.clone(), r.clone()))
+            })
+            .collect()
+    };
+    let mut found = Vec::new();
+    'pages: for folio in folios {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        let Some(tables) = s.canvas().map(|c| std::sync::Arc::clone(&c.page().tables)) else {
+            continue;
+        };
+        for rep in &tables.reps {
+            done(&mut s, "select.set", json!({"ids": [rep.id.to_string()]}));
+            found = s.properties().sheet().map(cps).unwrap_or_default();
+            if !found.is_empty() {
+                break 'pages;
+            }
+        }
+    }
+    assert!(!found.is_empty(), "the sample has a symbol of two functions");
+    for (language, word) in [("en", "Connection point "), ("nl", "Aansluitpunt ")] {
+        assert!(strings::set_locale(language));
+        let labels: Vec<String> = found.iter().map(|(sec, r)| row_label(sec, r)).collect();
+        assert!(labels.iter().all(|l| l.starts_with(word)), "{language}: {labels:?}");
+    }
+    assert!(strings::set_locale("en"));
+}
+
 /// A member of the project's settings that the program writes itself (the drawing settings, the frame defaults) is a field
 /// with its words, in both languages, not the name it is stored by.
 #[test]

@@ -543,8 +543,6 @@ field-word-covers = Covers
 field-word-cp-overrides = Connection point overrides
 field-word-cps = Connection points
 field-word-cps-item = Connection point
-# A device's derived connection points (`derived.cp[n]`).
-field-word-cp-item = Connection point
 field-word-created = Created
 field-word-dash = Dash
 field-word-date = Date
