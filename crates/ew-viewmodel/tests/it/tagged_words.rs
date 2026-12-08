@@ -368,17 +368,21 @@ fn a_plug_taken_off_keeps_its_heading_naming_the_plugs_row() {
         shell.properties_row().as_deref(),
         Some("connection/kind.bus.plug_b.part")
     );
-    done(&mut shell, "props.action", json!({"row": plug_a, "action": "clear"}));
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": plug_a, "action": "clear"}),
+    );
     let sheet = shell.properties().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, plug_a).expect("the plug's heading stays");
-    assert!(
-        row.value == RowValue::Absent && row.actions.is_empty(),
-        "{row:?}"
-    );
+    assert!(row.value == RowValue::Absent && row.actions.is_empty(), "{row:?}");
     assert!(find_row(sheet, &format!("{plug_a}.termination")).is_none());
     for (language, place) in [
         ("en", "the Plugs row, which opens the bus line's cable form"),
-        ("nl", "de rij Stekkers, die het kabelformulier van de busleiding opent"),
+        (
+            "nl",
+            "de rij Stekkers, die het kabelformulier van de busleiding opent",
+        ),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
         done(&mut shell, "props.row", json!({"to": plug_a}));

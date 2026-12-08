@@ -151,7 +151,10 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
                 == EditRoute::SupplyMember {
                     path: (*path).to_owned()
                 }
-                || matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(_), .. })),
+                || matches!(
+                    &node.route,
+                    EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(_), .. })
+                ),
             "supply.{path}: {:?}",
             node.route
         );

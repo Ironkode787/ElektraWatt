@@ -1894,7 +1894,10 @@ fn every_value_on_a_sheet_starts_at_one_x() {
             settle(&mut h);
             settle(&mut h);
             let edges = value_edges(&h);
-            assert!(edges.len() > 3, "{language} {selection}: rows with values: {edges:?}");
+            assert!(
+                edges.len() > 3,
+                "{language} {selection}: rows with values: {edges:?}"
+            );
             let first = edges[0].0;
             for (x, name) in &edges {
                 assert!(
