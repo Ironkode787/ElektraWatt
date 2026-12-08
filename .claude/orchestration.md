@@ -29,7 +29,8 @@ work itself, which is the default for anything small or anything that needs judg
    the merged tip, the lane's crates and both programs.
 4. **Review.** A change to the file format, to saving and loading, to a core crate or to what a release ships gets
    one independent `reviewer`. The reviewer fixes its own minor findings; a major goes back to the author. A fix
-   is not reviewed again.
+   is not reviewed again. A package that fails its review with a major for the third time goes to a lane one
+   step up in model or effort for its next mend (owner, 2026-12-08).
 5. **Merge** onto the working branch. A mend is taken with a test for each other kind of the same thing (every
    kind of part, every form or path that makes it), not for the reported case alone; a built design is compared
    with the pictures that were chosen. The slot goes back to the working branch's tip, detached
