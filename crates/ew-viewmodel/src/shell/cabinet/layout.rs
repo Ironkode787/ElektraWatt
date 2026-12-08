@@ -26,7 +26,7 @@ use crate::shell::navigation::bump;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, quarter_quat};
+use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, place_mode, quarter_quat};
 use crate::tools::{
     CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64,
     page_entity_kind,
@@ -40,6 +40,7 @@ use ew_api::commands::DeleteSelection;
 use ew_api::commands::ResetRepTexts;
 use ew_api::commands::SetFields;
 use ew_api::commands::SetRepText;
+use ew_api::commands::{KindName, TargetRef};
 use setup::in_words;
 pub(in crate::shell) use setup::new_location_field;
 
@@ -916,11 +917,10 @@ impl ShellModel {
             let last = self.record.steps.pop();
             let earlier = self.record.steps.pop();
             self.record.steps.extend(last.map(|mut l| {
-                let shift_of =
-                    |params: &Value| AnyCommand::named::<ShiftThings>(params.clone()).parse::<ShiftThings>();
+                let shift_of = |params: &Value| serde_json::from_value::<ShiftThings>(params.clone());
                 if l.cmd == ShiftThings::NAME
                     && let Some(e) = earlier.filter(|e| e.cmd == l.cmd)
-                    && let (Ok(Some(was)), Ok(Some(now))) = (shift_of(&e.params), shift_of(&l.params))
+                    && let (Ok(was), Ok(now)) = (shift_of(&e.params), shift_of(&l.params))
                 {
                     let sum = |a: ew_units::Nm, b: ew_units::Nm| {
                         ew_units::Nm(clamp64(i128::from(a.0) + i128::from(b.0)))
@@ -999,7 +999,7 @@ impl ShellModel {
                 MovePlacement {
                     placement: Id::from_uuid(row.id),
                     carrier: None,
-                    pose: or_return!(layout_pose([clamp64(s_left + row.clip), 0, 0], q)),
+                    pose: layout_pose([clamp64(s_left + row.clip), 0, 0], q),
                     mode: Some(place_mode(mode)),
                     part: None,
                     added: None,
@@ -1008,14 +1008,14 @@ impl ShellModel {
             None => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: or_return!(layout_pose(
+                pose: layout_pose(
                     [
                         clamp64(i128::from(row.pose.0) + i128::from(dx) * grid),
                         clamp64(i128::from(row.pose.1) - i128::from(dy) * grid),
                         0
                     ],
                     q,
-                )),
+                ),
                 mode: None,
                 part: None,
                 added: None,
@@ -1049,10 +1049,7 @@ impl ShellModel {
             (ToolKey::RotateCw, false) => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: or_return!(layout_pose(
-                    [row.pose.0, row.pose.1, 0],
-                    quarter_quat((row.pose.2 + 1) % 4)
-                )),
+                pose: layout_pose([row.pose.0, row.pose.1, 0], quarter_quat((row.pose.2 + 1) % 4)),
                 mode: None,
                 part: None,
                 added: None,
@@ -1060,10 +1057,7 @@ impl ShellModel {
             (ToolKey::MirrorX, true) => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: or_return!(layout_pose(
-                    [row.pose.0, 0, 0],
-                    quarter_quat(if row.pose.2 == 2 { 0 } else { 2 })
-                )),
+                pose: layout_pose([row.pose.0, 0, 0], quarter_quat(if row.pose.2 == 2 { 0 } else { 2 })),
                 mode: Some(PlaceMode::Free),
                 part: None,
                 added: None,
@@ -1158,9 +1152,16 @@ impl ShellModel {
         let Some(slot) = p.get("slot").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["slot"]);
         };
-        self.commit_from_host(&AnyCommand::named::<SetRepText>(
-            json!({"rep": rep.to_string(), "slot": slot, "visible": false}),
-        ))
+        let Ok(slot) = u16::try_from(slot) else {
+            return failed(key!("error-bad-param"), &["slot"]);
+        };
+        self.commit_from_host(&SetRepText {
+            rep: Id::from_uuid(rep),
+            slot,
+            pos: None,
+            angle: None,
+            visible: Some(false),
+        })
     }
 
     /// `rep.reset_texts` (Put the text back in the canvas context menu over a text or a symbol): `rep.texts_reset` of the
@@ -1204,7 +1205,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-keep-in-place-no-symbol"));
         }
         let keep = !reps.iter().all(|r| r.locked);
-        let targets: Vec<String> = reps.iter().map(|r| r.id.to_string()).collect();
+        let targets: Vec<Id<()>> = reps.iter().map(|r| Id::from_uuid(r.id)).collect();
         let mut names: Vec<String> = Vec::new();
         for r in &reps {
             let name = r
@@ -1216,9 +1217,13 @@ impl ShellModel {
                 names.push(name);
             }
         }
-        let out = self.commit_from_host(&AnyCommand::named::<SetFields>(
-            json!({"kind": "representation", "targets": targets, "path": "locked", "value": keep}),
-        ));
+        let out = self.commit_from_host(&SetFields {
+            kind: KindName::Representation,
+            targets,
+            path: "locked".to_owned(),
+            value: Value::Bool(keep),
+            copies: Vec::new(),
+        });
         if out == Outcome::Done {
             let (count, names) = (names.len(), names.join(", "));
             let text = if keep {
@@ -1444,9 +1449,12 @@ impl ShellModel {
         if out != Outcome::Done {
             return out;
         }
-        let gone = self.commit_from_host(&AnyCommand::named::<DeleteSelection>(
-            json!({ "targets": [{"kind": "report_block", "id": block.to_string()}] }),
-        ));
+        let gone = self.commit_from_host(&DeleteSelection {
+            targets: vec![TargetRef {
+                kind: KindName::ReportBlock,
+                id: Id::from_uuid(block),
+            }],
+        });
         if gone != Outcome::Done {
             let _ = self.act_undo();
             return gone;
@@ -1692,17 +1700,7 @@ fn blocked_text(panel: &PanelTables, by: Option<Uuid>) -> String {
     }
 }
 
-/// A placement's pose from its translation (nm) and the stored quaternion of a quarter turn ([`quarter_quat`]).
-fn layout_pose(t: [i64; 3], q: [i64; 4]) -> Result<Pose3, Outcome> {
-    let q = Quat9::new(q[0], q[1], q[2], q[3]).map_err(|_| Outcome::refused(key!("reason-no-placement")))?;
-    Ok(Pose3 { t: t.map(Nm), q })
-}
-
-/// The command's mode of the sticky snap mode.
-fn place_mode(mode: SnapMode) -> PlaceMode {
-    match mode {
-        SnapMode::Free => PlaceMode::Free,
-        SnapMode::Push => PlaceMode::Push,
-        SnapMode::Swap => PlaceMode::Swap,
-    }
+/// A placement's pose from its translation (nm) and the quaternion of a quarter turn ([`quarter_quat`]).
+fn layout_pose(t: [i64; 3], q: Quat9) -> Pose3 {
+    Pose3 { t: t.map(Nm), q }
 }

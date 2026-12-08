@@ -129,7 +129,7 @@ impl ShellModel {
             .map(|o| crate::tools::DrawPart {
                 part: o.part,
                 number: o.number,
-                profile: o.profile.and_then(|p| serde_json::to_value(p).ok()),
+                profile: o.profile,
                 size: o.size,
                 copies: o.copies,
             })

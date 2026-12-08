@@ -14,13 +14,12 @@
 use crate::key;
 use std::sync::Arc;
 
-use ew_api::AnyCommand;
 use ew_api::commands::ExchangeSymbol;
 use ew_api::geometry::orient_point;
-use ew_api::output::{SymbolShape, exchange_map};
+use ew_api::output::{Id, SymbolShape, exchange_map};
 use ew_dl::EntityRef;
 use ew_units::{Nm, Pt2, Rect};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{
     Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolOutput,
@@ -128,12 +127,13 @@ impl ExchangeTool {
         Overlay::new(items)
     }
 
-    fn command(&self) -> Box<AnyCommand> {
-        let mut params = json!({"rep": self.rep.0.to_string(), "symbol": self.shape.copy.to_string()});
-        if !self.copies.is_empty() {
-            params["copies"] = Value::Array(self.copies.clone());
-        }
-        Box::new(AnyCommand::named::<ExchangeSymbol>(params))
+    fn command(&self) -> Box<ExchangeSymbol> {
+        Box::new(ExchangeSymbol {
+            rep: Id::from_uuid(self.rep.0),
+            symbol: Id::from_uuid(self.shape.copy),
+            pin_map: None,
+            copies: self.copies.clone(),
+        })
     }
 }
 

@@ -32,13 +32,13 @@
 //! commit (asked only when that command changes), or the tool's off-rail text.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, MovePlacement, PlaceDevice};
+use ew_api::DynCommand;
+use ew_api::commands::{Command as _, MovePlacement, PlaceDevice, PlaceMode, PlaceOnParam};
 use ew_api::output::{
-    Fit, PanelAxis, PanelTables, Profile, RailItem, SnapMode, Uuid, brackets, end_gap, fits_rail, min_gap,
-    resolve, start_gap,
+    Fit, Id, PanelAxis, PanelTables, Profile, Quarter, RailItem, SnapMode, Uuid, brackets, end_gap, fits_rail,
+    min_gap, resolve, start_gap,
 };
-use ew_units::{Nm, Pt2, Rect};
-use serde_json::{Value, json};
+use ew_units::{Nm, Pose3, Pt2, Quat9, Rect};
 
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool, ToolCx,
@@ -50,18 +50,9 @@ use crate::strings;
 /// Shift's step: the pointer's `s` rounded to 0.1 mm.
 const FINE_NM: i128 = 100_000;
 
-/// `cos 45° = sin 45°` in 10⁻⁹, rounded, as `ew_derive::layout::Quarter::quat` stores a quarter turn.
-const HALF_SQRT2: i64 = 707_106_781;
-
-/// The stored quaternion `[w, x, y, z]` (10⁻⁹) of `k` quarter turns about the surface normal, as
-/// `ew_derive::layout::Quarter::quat` gives it.
-pub fn quarter_quat(k: u8) -> [i64; 4] {
-    match k % 4 {
-        0 => [1_000_000_000, 0, 0, 0],
-        1 => [HALF_SQRT2, 0, 0, HALF_SQRT2],
-        2 => [0, 0, 0, 1_000_000_000],
-        _ => [HALF_SQRT2, 0, 0, -HALF_SQRT2],
-    }
+/// The stored quaternion of `k` quarter turns about the surface normal.
+pub fn quarter_quat(k: u8) -> Quat9 {
+    Quarter::new(k).quat()
 }
 
 /// The placing options of the tool options card (doc 16a §5.2, §6.20): the sticky mode and the grid step.
@@ -105,6 +96,66 @@ pub fn mode_word(mode: SnapMode) -> &'static str {
         SnapMode::Free => "free",
         SnapMode::Push => "push",
         SnapMode::Swap => "swap",
+    }
+}
+
+/// The command's mode of the sticky snap mode.
+pub(crate) fn place_mode(mode: SnapMode) -> PlaceMode {
+    match mode {
+        SnapMode::Free => PlaceMode::Free,
+        SnapMode::Push => PlaceMode::Push,
+        SnapMode::Swap => PlaceMode::Swap,
+    }
+}
+
+/// The command a release of a gesture commits: a device placed (`layout.place`), or a placement moved
+/// (`layout.move`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum LayoutCommand {
+    /// A device placed.
+    Place(PlaceDevice),
+    /// A placement moved.
+    Move(MovePlacement),
+}
+
+impl LayoutCommand {
+    /// The command `source` asks for: its pose on `carrier`, resolved by `mode`.
+    fn of(source: Source, carrier: PlaceOnParam, pose: Pose3, mode: PlaceMode) -> LayoutCommand {
+        match source {
+            Source::Device(device, part, added) => LayoutCommand::Place(PlaceDevice {
+                device: Id::from_uuid(device),
+                part: part.map(Id::from_uuid),
+                added,
+                function: None,
+                carrier,
+                pose,
+                mode: Some(mode),
+            }),
+            Source::Placement(placement) => LayoutCommand::Move(MovePlacement {
+                placement: Id::from_uuid(placement),
+                carrier: Some(carrier),
+                pose,
+                mode: Some(mode),
+                part: None,
+                added: None,
+            }),
+        }
+    }
+
+    /// The command's name.
+    pub fn name(&self) -> &'static str {
+        match self {
+            LayoutCommand::Place(_) => PlaceDevice::NAME,
+            LayoutCommand::Move(_) => MovePlacement::NAME,
+        }
+    }
+
+    /// The command to run.
+    pub fn boxed(&self) -> Box<dyn DynCommand> {
+        match self {
+            LayoutCommand::Place(c) => Box::new(c.clone()),
+            LayoutCommand::Move(c) => Box::new(c.clone()),
+        }
     }
 }
 
@@ -168,7 +219,7 @@ pub struct Resolved {
     /// Whether the drop is refused.
     pub refused: bool,
     /// The command a release commits (also for a drop the resolver refuses: its preview gives the text).
-    pub command: Option<AnyCommand>,
+    pub command: Option<LayoutCommand>,
     /// The same boxes in sheet nm, for the overlay.
     pub sheet: SheetGeom,
     /// On the plate, how far the snapping moved the drawn footprint from where the pointer put it, surface nm: the
@@ -310,7 +361,7 @@ pub struct LayoutGesture {
     /// The current resolution.
     pub current: Option<Resolved>,
     /// The last command previewed and its refusal text from the host's preview.
-    previewed: Option<(Value, Option<String>)>,
+    previewed: Option<(LayoutCommand, Option<String>)>,
     /// The device's tag as a sentence names it.
     label: String,
     /// The chip: the tag and where it stands in millimetres ("-102S1 · X 270 · Y 300", "-101F1 · Rail 1 at 168.2").
@@ -446,12 +497,12 @@ impl LayoutGesture {
         };
         self.current = Some(resolved);
         // A new command (or none) forgets the last preview's text; the same command keeps it.
-        if let Some((json, text)) = &self.previewed {
+        if let Some((previewed, text)) = &self.previewed {
             let same = self
                 .current
                 .as_ref()
                 .and_then(|r| r.command.as_ref())
-                .is_some_and(|c| c.params == *json);
+                .is_some_and(|c| c == previewed);
             if same
                 && text.is_some()
                 && let Some(r) = self.current.as_mut()
@@ -463,17 +514,14 @@ impl LayoutGesture {
     }
 
     /// The command the host should preview: the current command when it differs from the last one previewed.
-    pub fn wants_preview(&mut self) -> Option<AnyCommand> {
+    pub fn wants_preview(&mut self) -> Option<Box<dyn DynCommand>> {
         let cmd = self.current.as_ref()?.command.clone()?;
-        if self
-            .previewed
-            .as_ref()
-            .is_some_and(|(json, _)| *json == cmd.params)
-        {
+        if self.previewed.as_ref().is_some_and(|(was, _)| *was == cmd) {
             return None;
         }
-        self.previewed = Some((cmd.params.clone(), None));
-        Some(cmd)
+        let boxed = cmd.boxed();
+        self.previewed = Some((cmd, None));
+        Some(boxed)
     }
 
     /// The host's preview of the current command: a refusal's text refuses the ghost.
@@ -483,7 +531,7 @@ impl LayoutGesture {
             .current
             .as_ref()
             .and_then(|r| r.command.as_ref())
-            .map(|c| format!("{}: ", c.name));
+            .map(|c| format!("{}: ", c.name()));
         let text = (!info.ok).then(|| {
             let m = info.message.clone().unwrap_or_default();
             match name.as_deref().and_then(|n| m.strip_prefix(n)) {
@@ -529,12 +577,12 @@ impl LayoutGesture {
     }
 
     /// The command a release commits: none for a refused drop.
-    pub fn commit(&self) -> Option<AnyCommand> {
+    pub fn commit(&self) -> Option<Box<dyn DynCommand>> {
         let r = self.current.as_ref()?;
         if r.refused {
             return None;
         }
-        r.command.clone()
+        r.command.as_ref().map(LayoutCommand::boxed)
     }
 
     /// The ghost (doc 16a §7.3): the footprint in `canvas.ghost`, a strip's brackets, each moved neighbour as a dashed
@@ -864,18 +912,6 @@ fn device_source(panel: &PanelTables, device: Uuid, part: Option<Uuid>, added: O
     }
 }
 
-/// The parameters of `layout.place` for a device and the part use it places (its part copy and added-part number).
-fn place_params(device: Uuid, part: Option<Uuid>, added: Option<u16>) -> Value {
-    let mut p = json!({ "device": device.to_string() });
-    if let Some(part) = part {
-        p["part"] = json!(part.to_string());
-    }
-    if let Some(n) = added {
-        p["added"] = json!(n);
-    }
-    p
-}
-
 /// Resolves `g` at the sheet point `at` (see the module documentation).
 fn resolve_at(
     g: &LayoutGesture,
@@ -1030,17 +1066,15 @@ fn resolve_at(
                 .map_or(Fit::Unknown, |profile| fits_rail(mount.as_ref(), profile));
             let result = resolve(&c.items, length, moved_item, s_input, mode);
             let tx = s_input + ext.clip;
-            let mut params = match g.source {
-                Source::Device(d, part, added) => place_params(d, part, added),
-                Source::Placement(p) => json!({ "placement": p.to_string() }),
-            };
-            params["carrier"] = json!({ "carrier": c.id.to_string() });
-            params["pose"] = json!({ "t": [clamp64(tx), 0, 0], "q": quarter_quat(turn) });
-            params["mode"] = json!(mode_word(mode));
-            let command = Some(match g.source {
-                Source::Device(..) => AnyCommand::named::<PlaceDevice>(params),
-                Source::Placement(_) => AnyCommand::named::<MovePlacement>(params),
-            });
+            let command = Some(LayoutCommand::of(
+                g.source,
+                PlaceOnParam::Carrier(Id::from_uuid(c.id)),
+                Pose3 {
+                    t: [Nm(clamp64(tx)), Nm(0), Nm(0)],
+                    q: quarter_quat(turn),
+                },
+                place_mode(mode),
+            ));
             let (s_left, moved, neighbours, brackets_box) = match &result {
                 Ok(res) => {
                     let mut neighbours = Vec::new();
@@ -1214,20 +1248,15 @@ fn resolve_at(
                     None => strings::format(key!("layout-off-rail"), &[&label, &mount_label]),
                 })
             };
-            let mut params = match g.source {
-                Source::Device(d, part, added) => place_params(d, part, added),
-                Source::Placement(p) => json!({ "placement": p.to_string() }),
-            };
-            params["carrier"] = json!({ "surface": panel.surface.to_string() });
-            params["pose"] = json!({
-                "t": [clamp64(anchor.0), clamp64(anchor.1), 0],
-                "q": quarter_quat(turn),
-            });
-            params["mode"] = json!("free");
-            let command = match g.source {
-                Source::Device(..) => AnyCommand::named::<PlaceDevice>(params),
-                Source::Placement(_) => AnyCommand::named::<MovePlacement>(params),
-            };
+            let command = LayoutCommand::of(
+                g.source,
+                PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
+                Pose3 {
+                    t: [Nm(clamp64(anchor.0)), Nm(clamp64(anchor.1)), Nm(0)],
+                    q: quarter_quat(turn),
+                },
+                PlaceMode::Free,
+            );
             Some(Resolved {
                 drop: Drop::Plate { at: anchor, turn },
                 target: "plate".to_owned(),
@@ -1347,7 +1376,7 @@ impl LayoutPlaceTool {
 /// What a gesture answers after an update: the preview of a new command, else its overlay.
 pub fn track_output(g: &mut LayoutGesture) -> ToolOutput {
     match g.wants_preview() {
-        Some(cmd) => ToolOutput::Preview(Box::new(cmd)),
+        Some(cmd) => ToolOutput::Preview(cmd),
         None => ToolOutput::Transient(g.overlay()),
     }
 }
@@ -1508,7 +1537,7 @@ impl LayoutPlaceTool {
         });
         g.update(at, mods, cx);
         match g.commit() {
-            Some(cmd) => ToolOutput::Commit(Box::new(cmd)),
+            Some(cmd) => ToolOutput::Commit(cmd),
             None => g.refused_output(),
         }
     }

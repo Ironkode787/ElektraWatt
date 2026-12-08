@@ -20,10 +20,9 @@
 //! **Ghost**: [`super::Ghost::Line`] from the first point to the pointer, drawn as a solid line in the
 //! `ghost` token with one chip giving its length (doc 16a §7.3, §7.4).
 
-use ew_api::AnyCommand;
-use ew_api::output::{PanelTables, Uuid};
-use ew_units::MAX_SAFE_INTEGER;
-use serde_json::{Value, json};
+use ew_api::output::{Id, PanelTables, Uuid};
+use ew_units::{MAX_SAFE_INTEGER, Nm, Pt2};
+use serde_json::Value;
 
 use super::layout::{round_to, sheet_of_surface, surface_of_sheet, surface_per_sheet};
 use super::{
@@ -32,7 +31,8 @@ use super::{
 };
 use crate::key;
 use crate::strings;
-use ew_api::commands::AddCarrier;
+use ew_api::commands::{AddCarrier, CarrierKindParam, CarrierParamsParam};
+use ew_api::symbols::schema::MountKind;
 
 /// Direction for one-shot or default-axis typed placement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -206,7 +206,7 @@ pub struct DrawPart {
     /// Its part number (the options card's choice).
     pub number: String,
     /// A rail part's profile (its rail section); `None` without one.
-    pub profile: Option<Value>,
+    pub profile: Option<MountKind>,
     /// A duct part's `W × H` (`mech`), nm.
     pub size: Option<(i128, i128)>,
     /// The library documents to embed first; empty for a project copy.
@@ -729,10 +729,10 @@ pub(crate) fn reach_at(cx: &ToolCx<'_>, panel: &PanelTables, at: (i64, i64)) -> 
     }
 }
 
-/// A point of the surface as a JSON pair, each coordinate saturated to the `i64` range, so that an
-/// `i128` beyond `i64` still makes a JSON number; the tools refuse such a point first ([`drawable`]).
-pub(crate) fn point_json(p: (i128, i128)) -> Value {
-    json!([clamp64(p.0), clamp64(p.1)])
+/// A point of the surface as a command takes it, each coordinate saturated to the `i64` range; the tools refuse a
+/// point beyond it first ([`drawable`]).
+pub(crate) fn surface_point(p: (i128, i128)) -> Pt2 {
+    Pt2::new(Nm(clamp64(p.0)), Nm(clamp64(p.1)))
 }
 
 /// Whether every point lies inside the drawable range, ±[`MAX_SAFE_INTEGER`] nm (`layout.carrier.add`'s range). The draw tools refuse a point outside it in words, with
@@ -912,17 +912,15 @@ impl RailDrawTool {
         if !drawable(&[start, end]) {
             return ToolOutput::Refused(key!("reason-point-outside-drawing"));
         }
-        let mut params = json!({
-            "surface": panel.surface.to_string(),
-            "kind": "rail",
-            "part": part.part.to_string(),
-            "path": [point_json(start), point_json(end)],
-            "params": {"rail": {"profile": profile}},
-        });
-        if !part.copies.is_empty() {
-            params["copies"] = Value::Array(part.copies);
-        }
-        ToolOutput::Commit(Box::new(AnyCommand::named::<AddCarrier>(params)))
+        ToolOutput::Commit(Box::new(AddCarrier {
+            surface: Id::from_uuid(panel.surface),
+            kind: CarrierKindParam::Rail,
+            part: Some(Id::from_uuid(part.part)),
+            path: vec![surface_point(start), surface_point(end)],
+            params: CarrierParamsParam::Rail { profile },
+            pe_bond: None,
+            copies: part.copies,
+        }))
     }
 
     /// Applies typed coordinates or length from `layout.draw_measure`.

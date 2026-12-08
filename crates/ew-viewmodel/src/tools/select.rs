@@ -1162,7 +1162,7 @@ impl SelectTool {
                     Some(g) => {
                         g.update(*at, *mods, cx);
                         Some(match g.commit() {
-                            Some(cmd) => ToolOutput::Commit(Box::new(cmd)),
+                            Some(cmd) => ToolOutput::Commit(cmd),
                             None => g.refused_output(),
                         })
                     }

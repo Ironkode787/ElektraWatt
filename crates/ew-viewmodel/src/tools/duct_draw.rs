@@ -17,24 +17,23 @@
 //! finishes a centreline of two or more vertices, so the keyboard draws as the pointer does. Without a grid cursor
 //! (the points clicked with the pointer) Enter is the finish, which the shell sends.
 
-use ew_api::AnyCommand;
-use ew_api::output::PanelTables;
-use serde_json::{Value, json};
+use ew_api::output::{Id, PanelTables};
+use ew_units::Nm;
 
 use super::layout::{sheet_of_surface, surface_of_sheet};
 use super::rail_draw::{
     ArmedMeasureResult, DrawCard, DrawCardInput, DrawMeasure, DrawPart, DrawingMeasureCx, SnapSource,
     apply_armed_measure, apply_drawing_measure, build_draw_card, dominant, drawable, end_along_dir,
-    extension_guides, hud_xy_text, midpoint, point_json, reach_at, snap_lines, snap_point_with_source,
-    track_with_measure,
+    extension_guides, hud_xy_text, midpoint, reach_at, snap_lines, snap_point_with_source,
+    surface_point, track_with_measure,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolKey,
-    ToolOutput,
+    ToolOutput, clamp64,
 };
 use crate::key;
 use crate::strings;
-use ew_api::commands::AddCarrier;
+use ew_api::commands::{AddCarrier, CarrierKindParam, CarrierParamsParam};
 
 /// The duct size the tool options start with: 40 × 60 mm.
 pub const DEFAULT_DUCT_SIZE: (i128, i128) = (40_000_000, 60_000_000);
@@ -311,19 +310,20 @@ impl DuctDrawTool {
             return ToolOutput::Refused(key!("reason-point-outside-drawing"));
         }
         let (w, h) = self.size();
-        let mut params = json!({
-            "surface": panel.surface.to_string(),
-            "kind": "duct",
-            "path": pts.iter().map(|p| point_json(*p)).collect::<Vec<_>>(),
-            "params": {"duct": {"width": w, "height": h}},
-        });
-        if let Some(part) = &self.part {
-            params["part"] = Value::String(part.part.to_string());
-            if !part.copies.is_empty() {
-                params["copies"] = Value::Array(part.copies.clone());
-            }
-        }
-        ToolOutput::Commit(Box::new(AnyCommand::named::<AddCarrier>(params)))
+        ToolOutput::Commit(Box::new(AddCarrier {
+            surface: Id::from_uuid(panel.surface),
+            kind: CarrierKindParam::Duct,
+            part: self.part.as_ref().map(|part| Id::from_uuid(part.part)),
+            path: pts.iter().map(|p| surface_point(*p)).collect(),
+            params: CarrierParamsParam::Duct {
+                width: Nm(clamp64(w)),
+                height: Nm(clamp64(h)),
+                slot_pitch: None,
+                cover: None,
+            },
+            pe_bond: None,
+            copies: self.part.as_ref().map_or_else(Vec::new, |part| part.copies.clone()),
+        }))
     }
 
     /// Finishes the active centreline: `layout.carrier.add` of a duct; refused with fewer than two vertices.
