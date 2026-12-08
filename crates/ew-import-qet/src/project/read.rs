@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ew_interop_api::{Code, ImportError, Limits, Severity};
+use ew_interop_api::{Code, ImportError, Limits, QetSay, Severity};
 use roxmltree::Node;
 
 use super::cx::Findings;
@@ -202,7 +202,7 @@ impl Reader<'_> {
                             Code::DROPPED_BY_DESIGN,
                             Severity::Info,
                             loc,
-                            format!("unsupported {} dropped", clip(other)),
+                            QetSay::ElementUnsupported { name: clip(other).into() },
                         );
                     }
                 }
@@ -318,7 +318,7 @@ impl Reader<'_> {
                 Code::MALFORMED_ITEM,
                 Severity::Error,
                 loc,
-                "element skipped: bad x/y",
+                QetSay::ElementBadPosition,
             );
             return None;
         };
@@ -332,7 +332,7 @@ impl Reader<'_> {
                         Code::MALFORMED_ITEM,
                         Severity::Warning,
                         loc,
-                        format!("invalid orientation {}; 0 used", clip(v)),
+                        QetSay::OrientationInvalid { value: clip(v).into() },
                     );
                     0
                 }
@@ -470,7 +470,7 @@ impl Reader<'_> {
                         Code::MALFORMED_ITEM,
                         Severity::Warning,
                         loc,
-                        "segment dropped: bad length",
+                        QetSay::SegmentBadLength,
                     );
                 }
             }
@@ -516,7 +516,7 @@ impl Reader<'_> {
                             Code::MALFORMED_ITEM,
                             Severity::Warning,
                             loc,
-                            "collection category skipped: path too long",
+                            QetSay::CollectionCategoryPathLong,
                         );
                     } else {
                         push_children(&mut stack, node, &Rc::from(path));
@@ -529,7 +529,7 @@ impl Reader<'_> {
                             Code::MALFORMED_ITEM,
                             Severity::Warning,
                             loc,
-                            "collection element skipped: path too long",
+                            QetSay::CollectionElementPathLong,
                         );
                     } else if let Some(def) = child(node, "definition") {
                         out.push(EmbeddedDef {
@@ -543,7 +543,7 @@ impl Reader<'_> {
                             Code::MALFORMED_ITEM,
                             Severity::Warning,
                             loc,
-                            "collection element without definition",
+                            QetSay::CollectionElementNoDefinition,
                         );
                     }
                 }
@@ -970,7 +970,7 @@ mod tests {
         let w = &entries[0];
         assert_eq!(w.code, Code::MALFORMED_ITEM);
         assert_eq!(w.severity, Severity::Warning);
-        assert_eq!(w.message, "collection element without definition");
+        assert_eq!(w.say.kind, "qet-collection-element-no-definition");
         let loc = w.location.as_ref().unwrap();
         assert_eq!(loc.item.as_deref(), Some("embed://import/10_electric/empty.elmt"));
         assert_eq!(loc.line, Some(line_of(&xml, "<element name=\"empty.elmt\"")));
@@ -995,7 +995,7 @@ mod tests {
         for e in &entries {
             assert_eq!(e.code, Code::MALFORMED_ITEM);
             assert_eq!(e.severity, Severity::Error);
-            assert_eq!(e.message, "element skipped: bad x/y");
+            assert_eq!(e.say.kind, "qet-element-bad-position");
             assert_eq!(e.location.as_ref().unwrap().folio.as_deref(), Some("3"));
         }
         let l0 = entries[0].location.as_ref().unwrap();
@@ -1027,7 +1027,7 @@ mod tests {
                 .iter()
                 .all(|e| e.code == Code::MALFORMED_ITEM && e.severity == Severity::Warning)
         );
-        assert_eq!(entries[0].message, "invalid orientation 9; 0 used");
+        assert_eq!(entries[0].say.to_string(), "qet-orientation-invalid: value=9");
         let loc = entries[0].location.as_ref().unwrap();
         assert_eq!(loc.folio, None);
         assert_eq!(loc.item.as_deref(), Some("element 0"));
@@ -1054,13 +1054,13 @@ mod tests {
                 .iter()
                 .all(|e| e.code == Code::DROPPED_BY_DESIGN && e.severity == Severity::Info)
         );
-        assert_eq!(entries[0].message, "unsupported wibble dropped");
+        assert_eq!(entries[0].say.to_string(), "qet-element-unsupported: name=wibble");
         let l0 = entries[0].location.as_ref().unwrap();
         assert_eq!(
             (l0.folio.as_deref(), l0.item.as_deref(), l0.line),
             (Some("F1"), None, Some(3))
         );
-        assert_eq!(entries[1].message, "unsupported wobble dropped");
+        assert_eq!(entries[1].say.to_string(), "qet-element-unsupported: name=wobble");
         assert_eq!(entries[1].location.as_ref().unwrap().line, Some(5));
         let l2 = entries[2].location.as_ref().unwrap();
         assert_eq!((l2.folio.as_deref(), l2.line), (None, Some(8)));
@@ -1083,7 +1083,7 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].code, Code::MALFORMED_ITEM);
         assert_eq!(entries[0].severity, Severity::Warning);
-        assert_eq!(entries[0].message, "segment dropped: bad length");
+        assert_eq!(entries[0].say.kind, "qet-segment-bad-length");
         assert_eq!(entries[0].location.as_ref().unwrap().line, Some(4));
     }
 

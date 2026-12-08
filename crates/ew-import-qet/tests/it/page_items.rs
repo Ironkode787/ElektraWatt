@@ -203,7 +203,7 @@ fn free_texts_stand_where_qet_drew_them_in_their_size() {
         !b.report
             .entries
             .iter()
-            .any(|e| e.code == Code::DROPPED_BY_DESIGN && e.message.contains("not imported")),
+            .any(|e| e.code == Code::DROPPED_BY_DESIGN && e.say.kind == "qet-top-level-not-imported"),
         "{:?}",
         b.report.entries
     );

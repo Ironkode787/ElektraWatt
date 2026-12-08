@@ -70,14 +70,14 @@
 //! See [`font_style`] and [`size_style`]. Each substituted family is reported **once per definition**
 //! (EW-IMP-006, info), tracked in [`PrimCtx::reported_families`].
 
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{Align, Extra, Primitive, SlotKind, TextPrim, TextSlot, TextStyleSpec, TextWeight};
 use ew_units::arith::div_round_ties_even;
 use ew_units::{Angle2, Grid, Nm, Pt2};
 use roxmltree::Node;
 
-use super::{ItemError, Parsed, PrimCtx};
+use super::{ItemError, Parsed, PrimCtx, value_bad};
 use crate::decimal::Decimal;
 
 /// The alignment of a slot read with [`PrimCtx::instance_texts`]: an element's own text moves the slot to a
@@ -95,10 +95,13 @@ fn rotation(node: Node<'_, '_>, ctx: &PrimCtx<'_>) -> Result<Angle2, ItemError> 
     let a = ctx
         .decimal_or(node, "rotation", Decimal::ZERO)?
         .deg_to_angle()
-        .map_err(|e| ItemError(format!("rotation: {e}")))?;
-    a.0.checked_neg()
-        .map(Angle2)
-        .ok_or_else(|| ItemError("rotation: value out of range".to_owned()))
+        .map_err(|e| value_bad("rotation", e))?;
+    a.0.checked_neg().map(Angle2).ok_or_else(|| {
+        ItemError(QetSay::ItemValueBad {
+            what: "rotation".into(),
+            reason: "out-of-range".into(),
+        })
+    })
 }
 
 /// The style of `font`, else of the legacy `size`, of `node`.
@@ -121,7 +124,14 @@ fn alignment(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>) -> Align {
         "AlignHCenter" => 1,
         "AlignRight" => 2,
         _ => {
-            ctx.unsupported(node, format!("Halignment {h} not supported, AlignLeft used"));
+            ctx.unsupported(
+                node,
+                QetSay::AlignmentUnsupported {
+                    attribute: "Halignment".into(),
+                    value: h.into(),
+                    used: "AlignLeft".into(),
+                },
+            );
             0
         }
     };
@@ -130,7 +140,14 @@ fn alignment(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>) -> Align {
         "AlignVCenter" => 1,
         "AlignBottom" => 2,
         _ => {
-            ctx.unsupported(node, format!("Valignment {v} not supported, AlignTop used"));
+            ctx.unsupported(
+                node,
+                QetSay::AlignmentUnsupported {
+                    attribute: "Valignment".into(),
+                    value: v.into(),
+                    used: "AlignTop".into(),
+                },
+            );
             0
         }
     };
@@ -232,41 +249,34 @@ pub fn style_key(point_size: Decimal, bold: bool, italic: bool) -> String {
 }
 
 /// The style of a `font` attribute: parses it, reports its family once per definition when it is
-/// substituted (EW-IMP-006, info, message `font family "<family>" substituted by Noto Sans` plus ` (not in
-/// the font table)` for families outside [`SUBSTITUTED_FAMILIES`]), and returns the style key as an
-/// [`Ident`]. An unparsable font is reported (EW-IMP-004, info: `font "<font>" not understood, default
-/// style used`) and gives `None`.
+/// substituted (EW-IMP-006, info, [`QetSay::FontSubstituted`], or [`QetSay::FontSubstitutedNoTable`] for families
+/// outside [`SUBSTITUTED_FAMILIES`]), and returns the style key as an [`Ident`]. An unparsable font is reported
+/// (EW-IMP-004, info, [`QetSay::FontNotUnderstood`]) and gives `None`.
 pub fn font_style(node: Node<'_, '_>, font: &str, ctx: &mut PrimCtx<'_>) -> Option<Ident> {
     let Some(f) = parse_qt_font(font) else {
-        ctx.unsupported(
-            node,
-            format!("font \"{font}\" not understood, default style used"),
-        );
+        ctx.unsupported(node, QetSay::FontNotUnderstood { value: font.into() });
         return None;
     };
-    if let Some(message) = substitution(&f.family)
+    if let Some(say) = substitution(&f.family)
         && ctx.reported_families.insert(f.family.clone())
     {
-        ctx.report(node, Code::FONT_SUBSTITUTED, Severity::Info, message);
+        ctx.report(node, Code::FONT_SUBSTITUTED, Severity::Info, say);
     }
     Ident::from_input(&style_key(f.point_size, f.bold, f.italic)).ok()
 }
 
-/// The EW-IMP-006 message of a family that is substituted (`font family "<family>" substituted by Noto Sans`,
-/// plus ` (not in the font table)` for a family outside [`SUBSTITUTED_FAMILIES`]); `None` for
-/// [`DEFAULT_FAMILY`].
-pub fn substitution(family: &str) -> Option<String> {
+/// What the EW-IMP-006 finding of a family that is substituted says; `None` for [`DEFAULT_FAMILY`].
+pub fn substitution(family: &str) -> Option<QetSay> {
     if family == DEFAULT_FAMILY {
         return None;
     }
-    let table = if SUBSTITUTED_FAMILIES.contains(&family) {
-        ""
+    let listed = SUBSTITUTED_FAMILIES.contains(&family);
+    let (family, by) = (family.into(), DEFAULT_FAMILY.into());
+    Some(if listed {
+        QetSay::FontSubstituted { family, by }
     } else {
-        " (not in the font table)"
-    };
-    Some(format!(
-        "font family \"{family}\" substituted by {DEFAULT_FAMILY}{table}"
-    ))
+        QetSay::FontSubstitutedNoTable { family, by }
+    })
 }
 
 /// The em height of a QET font of `point_size` points as QET prints it: Qt lays QET's texts out at its 96 dpi
@@ -344,10 +354,7 @@ pub fn size_style(node: Node<'_, '_>, size: &str, ctx: &mut PrimCtx<'_>) -> Opti
     match Decimal::parse(size.trim()) {
         Ok(d) if !d.is_zero() && !d.is_negative() => Ident::from_input(&style_key(d, false, false)).ok(),
         _ => {
-            ctx.unsupported(
-                node,
-                format!("size \"{size}\" not understood, default style used"),
-            );
+            ctx.unsupported(node, QetSay::SizeNotUnderstood { value: size.into() });
             None
         }
     }
@@ -381,11 +388,16 @@ pub fn slot_kind_for_info(info_name: &str) -> Result<SlotKind, ItemError> {
 /// `UserProp("qet.<n>")`; an empty or blank name or an invalid identifier is an [`ItemError`].
 fn user_prop(n: &str) -> Result<SlotKind, ItemError> {
     if n.trim().is_empty() {
-        return Err(ItemError("empty name for a user property".to_owned()));
+        return Err(ItemError(QetSay::ItemUserPropertyEmpty));
     }
     Ident::from_input(&format!("qet.{n}"))
         .map(SlotKind::UserProp)
-        .map_err(|e| ItemError(format!("user property qet.{n}: {e}")))
+        .map_err(|e| {
+            ItemError(QetSay::ItemUserPropertyBad {
+                name: format!("qet.{n}").into(),
+                reason: e.to_string().into(),
+            })
+        })
 }
 
 /// Static `text`.
@@ -404,7 +416,7 @@ pub fn static_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) 
     if let Some(colour) = node.attribute("color")
         && !matches!(colour.to_ascii_lowercase().as_str(), "black" | "#000000")
     {
-        ctx.unsupported(node, format!("text colour {colour} dropped"));
+        ctx.unsupported(node, QetSay::TextColourDropped { value: colour.into() });
         put(&mut extra, "qet.color", colour);
     }
     // QET writes the baseline of the first line; each further line stands one line spacing lower in the text's
@@ -414,10 +426,10 @@ pub fn static_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) 
     let turn = crate::project::elements::orientation(quarters);
     for (i, line) in node.attribute("text").unwrap_or("").split('\n').enumerate() {
         let down = i64::try_from(spacing * i128::try_from(i).unwrap_or(i128::MAX))
-            .map_err(|_| ItemError("text: too many lines".to_owned()))?;
+            .map_err(|_| ItemError(QetSay::ItemTextLines))?;
         let offset = turn.apply(Pt2::new(Nm(0), Nm(down)));
         let (Some(x), Some(y)) = (pos.x.0.checked_add(offset.x.0), pos.y.0.checked_add(offset.y.0)) else {
-            return Err(ItemError("text: line out of range".to_owned()));
+            return Err(ItemError(QetSay::ItemTextLineRange));
         };
         out.graphics.push(Primitive::Text(TextPrim {
             pos: Pt2::new(Nm(x), Nm(y)),
@@ -453,7 +465,7 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
     let angle = rotation(node, ctx)?;
     let text_from = node.attribute("text_from").unwrap_or("UserText");
     if !matches!(text_from, "UserText" | "ElementInfo" | "CompositeText") {
-        return Err(ItemError(format!("text_from {text_from:?} not understood")));
+        return Err(ItemError(QetSay::ItemTextFromBad { value: text_from.into() }));
     }
     let align = alignment(node, ctx);
     let style = node.attribute("font").and_then(|f| font_style(node, f, ctx));
@@ -485,7 +497,11 @@ pub fn dynamic_text(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed)
     } else {
         put(&mut extra, "qet.format", child_text(node, "composite_text"));
         SlotKind::UserProp(
-            Ident::from_input("qet.composite").map_err(|e| ItemError(format!("qet.composite: {e}")))?,
+            Ident::from_input("qet.composite").map_err(|e| {
+                ItemError(QetSay::ItemCompositeBad {
+                    reason: e.to_string().into(),
+                })
+            })?,
         )
     };
     if let Some(style) = &style {
@@ -577,7 +593,7 @@ pub fn input(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> Res
 
 #[cfg(test)]
 mod tests {
-    use ew_interop_api::{Code, ReportEntry};
+    use ew_interop_api::{Code, ReportEntry, Say};
     use ew_units::{Nm, Pt2};
 
     use super::*;
@@ -786,17 +802,23 @@ mod tests {
         let mut out = Parsed::default();
         super::super::parse_description(doc.root_element(), &mut ctx, &mut out);
         assert_eq!(out.graphics.len(), 5);
-        let msgs: Vec<_> = ctx.entries.iter().map(|e| (e.code, e.message.as_str())).collect();
+        let msgs: Vec<_> = ctx.entries.iter().map(|e| (e.code, e.say.clone())).collect();
         assert_eq!(
             msgs,
             vec![
                 (
                     Code::FONT_SUBSTITUTED,
-                    "font family \"Arial\" substituted by Noto Sans"
+                    Say::from(QetSay::FontSubstituted {
+                        family: "Arial".into(),
+                        by: "Noto Sans".into()
+                    })
                 ),
                 (
                     Code::FONT_SUBSTITUTED,
-                    "font family \"Comic Sans\" substituted by Noto Sans (not in the font table)"
+                    Say::from(QetSay::FontSubstitutedNoTable {
+                        family: "Comic Sans".into(),
+                        by: "Noto Sans".into()
+                    })
                 ),
             ]
         );
@@ -811,8 +833,8 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
         assert_eq!(
-            entries[0].message,
-            "font \"garbage\" not understood, default style used"
+            entries[0].say,
+            Say::from(QetSay::FontNotUnderstood { value: "garbage".into() })
         );
         assert_eq!(text_of(&out).extra["qet.font"], s("garbage"));
     }
@@ -835,7 +857,7 @@ mod tests {
         r.unwrap();
         assert_eq!(text_of(&out).extra["qet.color"], s("red"));
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].message, "text colour red dropped");
+        assert_eq!(entries[0].say, Say::from(QetSay::TextColourDropped { value: "red".into() }));
         let (r, out, entries) = run(r#"<text x="0" y="0" text="a" color="black"/>"#, static_text);
         r.unwrap();
         assert!(entries.is_empty());
@@ -940,7 +962,7 @@ mod tests {
     #[test]
     fn dynamic_unknown_text_from_is_item_error() {
         let (r, out, _) = run(r#"<dynamic_text x="0" y="0" text_from="Magic"/>"#, dynamic_text);
-        assert!(r.unwrap_err().0.contains("Magic"));
+        assert_eq!(r.unwrap_err().0, QetSay::ItemTextFromBad { value: "Magic".into() });
         assert!(out.graphics.is_empty() && out.slots.is_empty());
     }
 

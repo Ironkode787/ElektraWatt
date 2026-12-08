@@ -466,6 +466,307 @@ says! {
         RevisionLabelBad = "tables-revision-label-bad",
     }
 
+    /// The findings of the QElectroTech imports (project, element definition, collection): the element definitions'
+    /// primitives, the project's folios, elements, wires, strips, tables and cross-references. A name, a value and a
+    /// label are the source file's own.
+    pub enum QetSay {
+        // The primitives of an element definition.
+        /// A style pair of a primitive is not supported.
+        StyleUnsupported { name, value } = "qet-style-unsupported",
+        /// Further unsupported style pairs of a primitive were dropped.
+        StylePairsDropped { count } = "qet-style-pairs-dropped",
+        /// Further style pairs of a primitive were not parsed.
+        StylePairsNotParsed { count, limit } = "qet-style-pairs-not-parsed",
+        /// Unsupported style pairs of a definition beyond the budget were dropped.
+        StylePairsOverBudget { count, limit } = "qet-style-pairs-over-budget",
+        /// Findings of a definition beyond the cap are not listed.
+        FindingsOverCap { count, limit } = "qet-findings-over-cap",
+        /// A line end is not supported: drawn without a marker.
+        LineEndUnsupported { value } = "qet-line-end-unsupported",
+        /// An arc's fill is not supported: drawn unfilled.
+        ArcFillUnsupported = "qet-arc-fill-unsupported",
+        /// A terminal's type is not supported.
+        TerminalTypeUnsupported { value } = "qet-terminal-type-unsupported",
+        /// An alignment is not supported (`attribute` is the QET attribute, `used` the alignment used instead).
+        AlignmentUnsupported { attribute, value, used } = "qet-alignment-unsupported",
+        /// A font does not read: the default style is used.
+        FontNotUnderstood { value } = "qet-font-not-understood",
+        /// A font size does not read: the default style is used.
+        SizeNotUnderstood { value } = "qet-size-not-understood",
+        /// A font family is substituted by the default family (`by`).
+        FontSubstituted { family, by } = "qet-font-substituted",
+        /// As [`QetSay::FontSubstituted`], for a family outside the font table.
+        FontSubstitutedNoTable { family, by } = "qet-font-substituted-no-table",
+        /// A text's colour is dropped.
+        TextColourDropped { value } = "qet-text-colour-dropped",
+        /// An element of a definition or a project no import reads is dropped.
+        ElementUnsupported { name } = "qet-element-unsupported",
+        /// A name of a definition in a language that is no language tag is dropped.
+        NameLanguageDropped { value } = "qet-name-language-dropped",
+        // An item that is skipped, with the reason.
+        /// An attribute is missing.
+        ItemAttributeMissing { name } = "qet-item-attribute-missing",
+        /// An attribute's value does not read (`reason`: `syntax`, `too-long` or `out-of-range`).
+        ItemAttributeBad { name, value, reason } = "qet-item-attribute-bad",
+        /// A value is out of its range or does not read (`what` is the QET attribute, `reason` as above).
+        ItemValueBad { what, reason } = "qet-item-value-bad",
+        /// A marker's coordinate is out of range.
+        ItemMarkerCoordinate = "qet-item-marker-coordinate",
+        /// A line's length is out of range.
+        ItemLineLength = "qet-item-line-length",
+        /// A marker's radius is out of range.
+        ItemMarkerRadius = "qet-item-marker-radius",
+        /// A polygon has fewer than two points.
+        ItemPolygonPoints { count } = "qet-item-polygon-points",
+        /// A terminal's orientation is not understood.
+        ItemTerminalOrientation { value } = "qet-item-terminal-orientation",
+        /// A user property's name is empty.
+        ItemUserPropertyEmpty = "qet-item-user-property-empty",
+        /// A user property's name is no identifier (`reason` is the identifier rule's own text).
+        ItemUserPropertyBad { name, reason } = "qet-item-user-property-bad",
+        /// A text has too many lines.
+        ItemTextLines = "qet-item-text-lines",
+        /// A text line is out of range.
+        ItemTextLineRange = "qet-item-text-line-range",
+        /// A `text_from` is not understood.
+        ItemTextFromBad { value } = "qet-item-text-from-bad",
+        /// The composite identifier does not read (`reason` is the identifier rule's own text).
+        ItemCompositeBad { reason } = "qet-item-composite-bad",
+        // The project.
+        /// A label is carried by several elements: kept as a frozen tag.
+        LabelShared { label } = "qet-label-shared",
+        /// A label does not fit the page rule: kept as a frozen tag.
+        LabelOffRule { label } = "qet-label-off-rule",
+        /// A label is no identifier: kept as text.
+        LabelNotIdent { label } = "qet-label-not-ident",
+        /// A slave element has no linked master.
+        SlaveWithoutMaster = "qet-slave-without-master",
+        /// Elements have no label.
+        ElementsUnlabelled { count, letter } = "qet-elements-unlabelled",
+        /// An element information is kept as text.
+        ElementInfoKept { name, count } = "qet-element-info-kept",
+        /// An element's text is skipped: bad position.
+        ElementTextBadPosition { number } = "qet-element-text-bad-position",
+        /// An element is dropped: its position is out of range.
+        ElementDroppedPosition = "qet-element-dropped-position",
+        /// An element is dropped: its definition is not found or refused.
+        ElementDroppedDefinition { path } = "qet-element-dropped-definition",
+        /// An element's UUID is shared with an earlier element.
+        ElementUuidShared = "qet-element-uuid-shared",
+        /// A thumbnail element is a graphic and is not imported.
+        ThumbnailGraphic = "qet-thumbnail-graphic",
+        /// An element has no function semantics: a generic black box.
+        BlackBox = "qet-black-box",
+        /// A pass-through pair has other terminals than two.
+        PassThroughTerminals { count } = "qet-pass-through-terminals",
+        /// Findings beyond the per-project cap are not listed (`per_code` is `EW-IMP-004: 3, EW-IMP-006: 1`).
+        ProjectFindingsCapped { count, limit, per_code } = "qet-project-findings-capped",
+        // The items of a folio.
+        /// A free text is skipped: bad position.
+        FreeTextBadPosition = "qet-free-text-bad-position",
+        /// A shape is skipped: a point has no x or y.
+        ShapePointNoXy = "qet-shape-point-no-xy",
+        /// A shape is skipped: fewer than two points.
+        ShapeFewPoints = "qet-shape-few-points",
+        /// A shape is skipped: its type is not understood.
+        ShapeTypeUnknown { value } = "qet-shape-type-unknown",
+        /// A shape is skipped: a coordinate is out of range (`reason`: `syntax`, `too-long` or `out-of-range`).
+        ShapeOutOfRange { reason } = "qet-shape-out-of-range",
+        /// A dash-dot-dot pen is drawn dash-dot.
+        ShapeDashDotDot = "qet-shape-dash-dot-dot",
+        /// A pen style is drawn solid.
+        ShapePenStyle { value } = "qet-shape-pen-style",
+        /// A pen colour is drawn black.
+        ShapePenColour { value } = "qet-shape-pen-colour",
+        /// A brush is drawn solid.
+        ShapeBrush { value } = "qet-shape-brush",
+        /// An image is skipped: the file is larger than the limit.
+        ImageTooLarge { size, limit } = "qet-image-too-large",
+        /// An image is skipped: the file is refused (`reason` is the image reader's own text).
+        ImageRefused { reason } = "qet-image-refused",
+        /// An image is skipped: it has no size of its own.
+        ImageNoSize = "qet-image-no-size",
+        /// An image is skipped: bad position.
+        ImageBadPosition = "qet-image-bad-position",
+        /// An image is skipped: its corner is out of range.
+        ImageOutOfRange { reason } = "qet-image-out-of-range",
+        /// An image's rotation is dropped.
+        ImageRotationDropped = "qet-image-rotation-dropped",
+        // The project file.
+        /// A collection path is given twice.
+        CollectionPathTwice = "qet-collection-path-twice",
+        /// An element definition is refused (`reason` is the importer's own text).
+        DefinitionRefused { reason } = "qet-definition-refused",
+        /// The symbol map binds elements to a function definition.
+        SymbolMapBound { file, line, count, key } = "qet-symbol-map-bound",
+        /// No element of the set uses the definition a symbol map row names.
+        SymbolMapUnused { file, line } = "qet-symbol-map-unused",
+        /// A per-folio title-block value differs between folios.
+        PerFolioValueDiffers { member, name, distinct, list } = "qet-per-folio-value-differs",
+        /// A folio label is used by an earlier diagram.
+        FolioKeptAsFound { folio } = "qet-folio-kept-as-found",
+        /// Folios use QET's default folio label `%id/%total`.
+        DefaultFolioLabel { count, example } = "qet-default-folio-label",
+        /// The project property `savedfilepath` is dropped.
+        SavedFilePathDropped = "qet-saved-file-path-dropped",
+        /// A top-level element of the project is not imported.
+        TopLevelNotImported { name, count } = "qet-top-level-not-imported",
+        /// Cross-reference formulas of a master type differ from the others'.
+        XrefOwnFormulas { kind, own_master, own_slave, master, slave } = "qet-xref-own-formulas",
+        /// A master type shows its contacts as a cross in QET.
+        XrefDisplayCross { kind } = "qet-xref-display-cross",
+        /// A master type prints its cross-reference at the folio's bottom in QET.
+        XrefSnapBottom { kind } = "qet-xref-snap-bottom",
+        /// A slave type prints its master's position beside the label in QET.
+        XrefSlavePosition { kind } = "qet-xref-slave-position",
+        /// A contact prefix of a master type is not printed.
+        XrefPrefixNotPrinted { kind, contact, text } = "qet-xref-prefix-not-printed",
+        /// Masters list their contacts with another format than the folio-report format.
+        XrefMastersFormat { master, report } = "qet-xref-masters-format",
+        /// Cross-references use QET's folio-index variable `%f`.
+        XrefFolioIndex { value } = "qet-xref-folio-index",
+        /// An element is skipped: bad position.
+        ElementBadPosition = "qet-element-bad-position",
+        /// An element's orientation is invalid: 0 is used.
+        OrientationInvalid { value } = "qet-orientation-invalid",
+        /// A conductor's segment is dropped: bad length.
+        SegmentBadLength = "qet-segment-bad-length",
+        /// A collection category is skipped: its path is too long.
+        CollectionCategoryPathLong = "qet-collection-category-path-long",
+        /// A collection element is skipped: its path is too long.
+        CollectionElementPathLong = "qet-collection-element-path-long",
+        /// A collection element has no definition.
+        CollectionElementNoDefinition = "qet-collection-element-no-definition",
+        // Strips, tables, wires.
+        /// Terminal elements without a strip header continue the strip of the folio before.
+        TerminalsContinueStrip { count, strip } = "qet-terminals-continue-strip",
+        /// Terminal elements without a strip header or a label prefix are inferred as one strip.
+        TerminalsInferredStrip { count, folio } = "qet-terminals-inferred-strip",
+        /// A strip is drawn in several segments with one designation.
+        StripSegments { count } = "qet-strip-segments",
+        /// Terminals of a strip without a usable designation are numbered by sequence.
+        TerminalsNumberedBySequence { count } = "qet-terminals-numbered-by-sequence",
+        /// A table with its own query is not imported.
+        TableOwnQuery = "qet-table-own-query",
+        /// QET's tables are imported as report blocks in EW's table style.
+        TablesAsReportBlocks = "qet-tables-as-report-blocks",
+        /// A table without a usable position and size is not imported.
+        TableNoPosition = "qet-table-no-position",
+        /// A table continues the table of an earlier folio: only that one is drawn.
+        TableContinues { folio } = "qet-table-continues",
+        /// A table that continues no table of the project is not imported.
+        TableOrphan = "qet-table-orphan",
+        // Borders and title blocks.
+        /// A border has a count or size the importer does not take: QET's default is kept.
+        BorderDefaults = "qet-border-defaults",
+        /// A title block QET draws at the right of the border is drawn below it.
+        TitleBlockBelow = "qet-title-block-below",
+        /// A title-block template the diagram names is not in the project.
+        TitleBlockTemplateMissing { name } = "qet-title-block-template-missing",
+        /// A border that hides only its column or only its row header shows both.
+        BorderHeadersShown = "qet-border-headers-shown",
+        /// A title-block variable names a local file path and prints nothing.
+        TitleBlockPathVariable { name } = "qet-title-block-path-variable",
+        /// The grid of a title-block template is not understood.
+        TitleBlockGridBad { template } = "qet-title-block-grid-bad",
+        /// A cell outside the grid of a title-block template is not drawn.
+        TitleBlockCellOutside { template } = "qet-title-block-cell-outside",
+        /// A title-block logo is not imported (`reason`: `no-logo`, `storage`, `too-large`, `refused`, `no-size` or
+        /// `geometry`).
+        LogoNotImported { logo, reason } = "qet-logo-not-imported",
+        /// An element is dropped, with the reason (`builtin-fndef`, `cable-or-fndef`, `master-or-fndef`, `ip-fndef` or
+        /// `terminal-builtin-fndef`).
+        ElementDropped { reason } = "qet-element-dropped",
+        /// The names of the two ends of a folio-report pair differ.
+        FolioReportNamesDiffer { source, target, pair } = "qet-folio-report-names-differ",
+        /// A folio report linked to no other report shares its name with others.
+        FolioReportSharesName { name, named } = "qet-folio-report-shares-name",
+        /// An interruption-point name has several explicit QET pairs.
+        IpNameExplicitPairs { name, count } = "qet-ip-name-explicit-pairs",
+        /// A folio report has several terminals.
+        FolioReportTerminals { count } = "qet-folio-report-terminals",
+        /// Folio-report names were synthesised.
+        FolioReportNamesSynthesised { count, folio } = "qet-folio-report-names-synthesised",
+        /// A conductor is dropped: an end does not resolve (`which` is 1 or 2; `reason`: `no-cp`, `not-imported`,
+        /// `terminal-not-found`, `terminal-not-specified`, `element-not-found`, `terminal-id-not-found` or
+        /// `nothing-named`).
+        ConductorDropped { which, reason } = "qet-conductor-dropped",
+        /// A conductor is dropped: both ends resolve to the same connection point.
+        ConductorSameCp = "qet-conductor-same-cp",
+        /// A conductor end names an element UUID repeated on its folio: bound to the first copy.
+        ConductorEndRepeated { which } = "qet-conductor-end-repeated",
+        /// A conductor's wire number is no identifier: kept as text.
+        WireNumberKept { value } = "qet-wire-number-kept",
+        /// A property of conductors is kept as text.
+        ConductorFieldKept { name, count, distinct } = "qet-conductor-field-kept",
+        /// A junction's wiring is assumed to be a star.
+        JunctionStar = "qet-junction-star",
+        /// A wire is left unrouted (`reason`: `no-position`, `direction-unknown`, `out-of-range`, `slanted`,
+        /// `off-grid` or `overlap`).
+        WireUnrouted { reason } = "qet-wire-unrouted",
+        /// A conductor's stored path is not kept: QET's automatic path is used (`reason` as for
+        /// [`QetSay::WireUnrouted`]).
+        WireStoredPathNotKept { reason } = "qet-wire-stored-path-not-kept",
+        // Findings still to be said as kinds follow.
+    }
+
+    /// The findings of the EPLAN imports (EW-IMP-201 to 207): the Data Portal parts files (EDZ, part XML) and the
+    /// report spreadsheets. A designation or a name is the source's own.
+    pub enum EplanSay {
+        /// The Data Portal terms notice was shown before an EDZ import (EW-IMP-201).
+        TermsNoticeShown = "eplan-terms-notice-shown",
+        /// A part's function definition is not in the function-definition table: its pins are generic.
+        FnDefNotMapped { definition, part } = "eplan-fndef-not-mapped",
+        /// The EDZ is a ZIP archive, not a 7-Zip archive.
+        EdzIsZip = "eplan-edz-is-zip",
+        /// 3D model files of an EDZ are ignored.
+        EdzModelsIgnored { count } = "eplan-edz-models-ignored",
+        /// Other members of an EDZ are not read.
+        EdzMembersIgnored { count } = "eplan-edz-members-ignored",
+        /// Lengths in another unit are converted to nanometres.
+        LengthUnitConverted { unit } = "eplan-length-unit-converted",
+        /// A part has more pins than one part or one file may have.
+        PartPinsLimit { part, skipped } = "eplan-part-pins-limit",
+        /// A part's identifier (`what`: `type-number` or `order-number`) is not valid and is left out.
+        PartIdentNotValid { what, value, part } = "eplan-part-ident-not-valid",
+        /// A language of a part's description is not a language and a text.
+        PartDescriptionLanguage { value, part } = "eplan-part-description-language",
+        /// A part's length (`member`: `width`, `height` ...) is not a length and is left out.
+        PartLengthBad { member, value, part } = "eplan-part-length-bad",
+        /// A free property of a part has no usable name.
+        PartFreePropertyName { name, part } = "eplan-part-free-property-name",
+        /// A free property of a part is given twice.
+        PartFreePropertyTwice { name, part } = "eplan-part-free-property-twice",
+        /// A part has several variants: the first gives the pins.
+        PartVariants { part, count } = "eplan-part-variants",
+        /// A part has drilling positions, which are not imported yet.
+        PartDrilling { part, count } = "eplan-part-drilling",
+        /// A part's picture is not imported.
+        PartPicture { part } = "eplan-part-picture",
+        /// The terminal level of a report row is no number.
+        LevelNotNumber { level, end } = "eplan-level-not-number",
+        /// A column the map names is not in the report table.
+        ReportColumnMissing { header, member } = "eplan-report-column-missing",
+        /// A column of the report table is not mapped.
+        ReportColumnUnmapped { header } = "eplan-report-column-unmapped",
+        /// A designation of a report row is no designation.
+        NotDesignation { value } = "eplan-not-designation",
+        /// A designation is listed twice.
+        ListedTwice { value } = "eplan-listed-twice",
+        /// A row names no strip and terminal.
+        NotStripAndTerminal { value } = "eplan-not-strip-and-terminal",
+        /// A level of a terminal is folded into one multi-level terminal.
+        LevelFolded { terminal, level } = "eplan-level-folded",
+        /// A terminal is one multi-level terminal (`levels` joined by commas).
+        MultiLevelTerminal { terminal, levels } = "eplan-multi-level-terminal",
+        /// An end of a connection is no terminal of the list.
+        ConnectionEndNotTerminal { from, to } = "eplan-connection-end-not-terminal",
+        /// A connection runs from a terminal to itself.
+        ConnectionToItself { value } = "eplan-connection-to-itself",
+        /// The sides a connection joins are assumed.
+        ConnectionSidesAssumed = "eplan-connection-sides-assumed",
+    }
+
     /// The findings of the parts import from a table (`ew-import-catalog`), which the EPLAN parts readers share.
     pub enum CatalogSay {
         /// A manufacturer cell was mapped to a record of the master list through its aliases.

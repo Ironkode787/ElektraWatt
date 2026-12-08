@@ -41,7 +41,7 @@
 
 use std::collections::BTreeMap;
 
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::Ident;
 use ew_schema::{CategoryKey, ContactKind, InternalKind, InternalLinkDef, PassThroughSpec, PotentialType};
 
@@ -272,7 +272,7 @@ pub struct Generated {
     /// The potential role of every CP, if any.
     pub potential_role: Option<PotentialType>,
     /// A finding to report: code, severity, message.
-    pub finding: Option<(Code, Severity, String)>,
+    pub finding: Option<(Code, Severity, QetSay)>,
 }
 
 /// Resolves the function semantics of a definition with `link_type`, its `kindInformations` entries
@@ -340,11 +340,7 @@ pub fn resolve(
         None,
         terminals,
     );
-    g.finding = Some((
-        Code::BLACK_BOX,
-        Severity::Warning,
-        "element without function semantics: generic black box".to_owned(),
-    ));
+    g.finding = Some((Code::BLACK_BOX, Severity::Warning, QetSay::BlackBox));
     Resolution::Generated(g)
 }
 
@@ -499,10 +495,9 @@ fn generated_key(
             finding = Some((
                 Code::BLACK_BOX,
                 Severity::Warning,
-                format!(
-                    "{} terminals where a pass-through pair is expected: internal links not generated",
-                    terminals
-                ),
+                QetSay::PassThroughTerminals {
+                    count: terminals.into(),
+                },
             ));
             Vec::new()
         }

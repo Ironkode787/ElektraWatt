@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::Ident;
 use ew_schema::{
     Connection, ConnectionKind, Dir4, Endpoint, Junction, JunctionStyle, JunctionWiring, NumberSpec,
@@ -121,11 +121,11 @@ fn bind(placed: &Placed, index: usize) -> EndResult<'_> {
         Target::Function { function, cps } => match cps.get(index) {
             Some(Some(idx)) => Endpoint::Cp(*function, *idx),
             _ => {
-                return Err(unresolved("terminal maps to no connection point", Some(placed)));
+                return Err(unresolved("no-cp", Some(placed)));
             }
         },
         Target::Junction { id, .. } => Endpoint::Junction(*id),
-        Target::Dropped => return Err(unresolved("element was not imported", Some(placed))),
+        Target::Dropped => return Err(unresolved("not-imported", Some(placed))),
     };
     Ok(Resolved {
         index,
@@ -141,7 +141,7 @@ fn resolve_at<'a>(terminal: &TerminalRef, lk: &Lookup<'_>, key: &str, placed: &'
             .terminals
             .iter()
             .position(|p| p.uuid.as_deref() == Some(t.as_str()))
-            .ok_or_else(|| unresolved("terminal not found", Some(placed)))?,
+            .ok_or_else(|| unresolved("terminal-not-found", Some(placed)))?,
         TerminalRef::Id(id) => {
             let inst = match lk.tids.get(id.trim()) {
                 Some((k, inst)) if k == key => *inst,
@@ -153,13 +153,13 @@ fn resolve_at<'a>(terminal: &TerminalRef, lk: &Lookup<'_>, key: &str, placed: &'
                 }
             };
             index_of_id(lk, placed, key, inst)
-                .ok_or_else(|| unresolved("terminal not found", Some(placed)))?
+                .ok_or_else(|| unresolved("terminal-not-found", Some(placed)))?
         }
         TerminalRef::Missing | TerminalRef::Other(_) => {
             if placed.terminals.len() == 1 {
                 0
             } else {
-                return Err(unresolved("terminal not specified", Some(placed)));
+                return Err(unresolved("terminal-not-specified", Some(placed)));
             }
         }
     };
@@ -257,22 +257,22 @@ fn resolve_end<'a>(end: &End, lk: &Lookup<'_>, reg: &'a Registry, ix: &CopyIndex
             }
             match reg.get(&(lk.diagram.index, u.clone())) {
                 Some(placed) => Cand::One(resolve_at(terminal, lk, u, placed)),
-                None => Cand::One(Err(unresolved("element not found", None))),
+                None => Cand::One(Err(unresolved("element-not-found", None))),
             }
         }
         (None, TerminalRef::Id(id)) => {
             let Some((key, inst)) = lk.tids.get(id.trim()) else {
-                return Cand::One(Err(unresolved("terminal id not found", None)));
+                return Cand::One(Err(unresolved("terminal-id-not-found", None)));
             };
             let Some(placed) = reg.get(&(lk.diagram.index, key.clone())) else {
-                return Cand::One(Err(unresolved("element not found", None)));
+                return Cand::One(Err(unresolved("element-not-found", None)));
             };
             let Some(index) = index_of_id(lk, placed, key, *inst) else {
-                return Cand::One(Err(unresolved("terminal not found", Some(placed))));
+                return Cand::One(Err(unresolved("terminal-not-found", Some(placed))));
             };
             Cand::One(bind(placed, index))
         }
-        (None, _) => Cand::One(Err(unresolved("no element and no terminal id", None))),
+        (None, _) => Cand::One(Err(unresolved("nothing-named", None))),
     }
 }
 
@@ -425,7 +425,7 @@ fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
         .windows(2)
         .any(|s| !level(s[0].x, s[1].x) && !level(s[0].y, s[1].y))
     {
-        return Some("a segment is neither horizontal nor vertical");
+        return Some("slanted");
     }
     let g = half_grid();
     let fits = |v: Nm, ends: [Nm; 2]| ends.contains(&v) || g.snap_point(v) == Some(v);
@@ -433,7 +433,7 @@ fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
         .iter()
         .all(|p| fits(p.x, [a.x, b.x]) && fits(p.y, [a.y, b.y]))
     {
-        return Some("a corner is off the 5 px grid");
+        return Some("off-grid");
     }
     // Per line (horizontal or not, its constant coordinate at the whole px), the segments' intervals in order: one
     // that starts before the furthest end so far runs over an earlier one.
@@ -451,7 +451,7 @@ fn route_problem(route: &[Pt2], a: Pt2, b: Pt2) -> Option<&'static str> {
         let mut reach = i64::MIN;
         for (lo, hi) in spans.iter() {
             if *lo < reach {
-                return Some("a segment runs over another");
+                return Some("overlap");
             }
             reach = reach.max(*hi);
         }
@@ -592,10 +592,10 @@ fn wire_route(
     a: Option<(Pt2, Option<Dir4>)>,
     b: Option<(Pt2, Option<Dir4>)>,
     segments: &[Segment],
-) -> (Vec<Pt2>, Option<String>) {
-    let unrouted = |why: &str| (Vec::new(), Some(format!("wire left unrouted: {why}")));
+) -> (Vec<Pt2>, Option<QetSay>) {
+    let unrouted = |why: &str| (Vec::new(), Some(QetSay::WireUnrouted { reason: why.into() }));
     let (Some((pa, da)), Some((pb, db))) = (a, b) else {
-        return unrouted("an end has no position on the page");
+        return unrouted("no-position");
     };
     if whole(pa) == whole(pb) {
         // Two terminals that touch: the one segment between their [`ROUNDING`] apart points, or nothing at one point
@@ -613,17 +613,14 @@ fn wire_route(
         }
     }
     let (Some(da), Some(db)) = (da, db) else {
-        return unrouted(set_aside.unwrap_or("the direction of a terminal is unknown"));
+        return unrouted(set_aside.unwrap_or("direction-unknown"));
     };
     let Some(route) = auto_route(pa, &da, pb, &db) else {
-        return unrouted(set_aside.unwrap_or("a coordinate is out of range"));
+        return unrouted(set_aside.unwrap_or("out-of-range"));
     };
     match (route_problem(&route, pa, pb), set_aside) {
         (None, None) => (route, None),
-        (None, Some(why)) => (
-            route,
-            Some(format!("stored path not kept ({why}); QET's automatic path used")),
-        ),
+        (None, Some(why)) => (route, Some(QetSay::WireStoredPathNotKept { reason: why.into() })),
         (Some(why), _) => unrouted(set_aside.unwrap_or(why)),
     }
 }
@@ -656,11 +653,11 @@ fn copy_at<'a>(
     ix: &CopyIndex,
 ) -> EndResult<'a> {
     let Some(key) = ix.copies.get(u).and_then(|c| c.get(n)) else {
-        return Err(unresolved("element not found", None));
+        return Err(unresolved("element-not-found", None));
     };
     match reg.get(&(lk.diagram.index, key.clone())) {
         Some(placed) => resolve_at(terminal, lk, key, placed),
-        None => Err(unresolved("element not found", None)),
+        None => Err(unresolved("element-not-found", None)),
     }
 }
 
@@ -856,7 +853,10 @@ fn map_conductors_counted(
                     Code::UNRESOLVED_REFERENCE,
                     Severity::Error,
                     loc,
-                    format!("conductor dropped: end {which}: {}", e.reason),
+                    QetSay::ConductorDropped {
+                        which: which.into(),
+                        reason: e.reason.into(),
+                    },
                 );
                 out.lost += 1;
                 continue;
@@ -871,7 +871,7 @@ fn map_conductors_counted(
                     Code::UNRESOLVED_REFERENCE,
                     Severity::Error,
                     loc,
-                    "conductor dropped: both ends resolve to the same connection point",
+                    QetSay::ConductorSameCp,
                 );
                 out.lost += 1;
                 continue;
@@ -884,10 +884,7 @@ fn map_conductors_counted(
                         Code::imp(120),
                         Severity::Warning,
                         loc,
-                        format!(
-                            "conductor end {}: element UUID repeated on this folio; bound to the first copy (geometry does not decide)",
-                            i + 1
-                        ),
+                        QetSay::ConductorEndRepeated { which: (i + 1).into() },
                     );
                 }
             }
@@ -924,7 +921,7 @@ fn map_conductors_counted(
                             Code::FOREIGN_VALUE,
                             Severity::Warning,
                             loc,
-                            format!("wire number {num:?} kept as text"),
+                            QetSay::WireNumberKept { value: num.into() },
                         );
                         extra.insert("qet.num".to_owned(), Value::String(num.to_owned()));
                         NumberSpec::Unassigned
@@ -960,10 +957,11 @@ fn map_conductors_counted(
             findings.file_level(
                 Code::FOREIGN_VALUE,
                 Severity::Warning,
-                format!(
-                    "conductor {name} kept as text on {count} conductors ({} distinct values); not mapped to wire properties",
-                    distinct.len()
-                ),
+                QetSay::ConductorFieldKept {
+                    name: (*name).into(),
+                    count: (*count).into(),
+                    distinct: distinct.len().into(),
+                },
             );
         }
     }
@@ -997,7 +995,7 @@ fn map_conductors_counted(
             Code::imp(118),
             Severity::Info,
             loc,
-            "junction wiring assumed (star) at a QET junction element",
+            QetSay::JunctionStar,
         );
     }
     (out, comparisons)
@@ -1262,7 +1260,7 @@ mod tests {
             (e.code, e.severity),
             (Code::UNRESOLVED_REFERENCE, Severity::Error)
         );
-        assert_eq!(e.message, "conductor dropped: end 2: element not found");
+        assert_eq!(e.say.to_string(), "qet-conductor-dropped: which=2, reason=element-not-found");
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.folio.as_deref(), Some("F1"));
         assert_eq!(loc.item.as_deref(), Some("conductor 0"));
@@ -1281,12 +1279,12 @@ mod tests {
         let (out, f) = run(&project(vec![d]), &reg);
         assert_eq!(out.lost, 2);
         assert_eq!(
-            f.entries()[0].message,
-            "conductor dropped: end 1: terminal maps to no connection point"
+            f.entries()[0].say.to_string(),
+            "qet-conductor-dropped: which=1, reason=no-cp"
         );
         assert_eq!(
-            f.entries()[1].message,
-            "conductor dropped: end 2: element was not imported"
+            f.entries()[1].say.to_string(),
+            "qet-conductor-dropped: which=2, reason=not-imported"
         );
     }
 
@@ -1299,8 +1297,8 @@ mod tests {
         assert_eq!(out.lost, 1);
         assert!(out.connections.is_empty());
         assert_eq!(
-            f.entries()[0].message,
-            "conductor dropped: both ends resolve to the same connection point"
+            f.entries()[0].say.to_string(),
+            "qet-conductor-same-cp"
         );
     }
 
@@ -1402,12 +1400,12 @@ mod tests {
         let (a, b) = (at(0, 0), at(100, 50));
         assert_eq!(
             route_problem(&[a, b], a, b),
-            Some("a segment is neither horizontal nor vertical")
+            Some("slanted")
         );
         // A corner on the half grid (5 px) is one `connection.route` takes; one between its lines is not.
         assert_eq!(route_problem(&[a, at(55, 0), at(55, 50), b], a, b), None);
         let off = [a, at(53, 0), at(53, 50), b];
-        assert_eq!(route_problem(&off, a, b), Some("a corner is off the 5 px grid"));
+        assert_eq!(route_problem(&off, a, b), Some("off-grid"));
         // Out along y = 0, down, back along y = 50 past the start, up, and over the first segment again.
         let around = [
             at(0, 0),
@@ -1419,7 +1417,7 @@ mod tests {
         ];
         assert_eq!(
             route_problem(&around, at(0, 0), at(50, 0)),
-            Some("a segment runs over another")
+            Some("overlap")
         );
         assert_eq!(route_problem(&[a, at(100, 0), b], a, b), None);
     }
@@ -1519,21 +1517,21 @@ mod tests {
         let (route, note) = wire_route(Some((a, down.clone())), Some((b, left.clone())), &over);
         assert_eq!(route, l_shape);
         assert_eq!(
-            note.as_deref(),
-            Some("stored path not kept (a segment runs over another); QET's automatic path used")
+            note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
+            Some("qet-wire-stored-path-not-kept: reason=overlap")
         );
         // Neither: unrouted, with the reason.
         let (route, note) = wire_route(Some((a, None)), Some((b, left.clone())), &over);
         assert!(route.is_empty());
         assert_eq!(
-            note.as_deref(),
-            Some("wire left unrouted: a segment runs over another")
+            note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
+            Some("qet-wire-unrouted: reason=overlap")
         );
         let (route, note) = wire_route(Some((a, None)), Some((b, left.clone())), &[]);
         assert!(route.is_empty());
         assert_eq!(
-            note.as_deref(),
-            Some("wire left unrouted: the direction of a terminal is unknown")
+            note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
+            Some("qet-wire-unrouted: reason=direction-unknown")
         );
         // Terminals that touch: nothing to draw at one point, the 1 nm between them otherwise; nothing to report.
         assert_eq!(
@@ -1547,8 +1545,8 @@ mod tests {
         );
         let (_, note) = wire_route(None, Some((b, down)), &[]);
         assert_eq!(
-            note.as_deref(),
-            Some("wire left unrouted: an end has no position on the page")
+            note.map(|n| ew_interop_api::Say::from(n).to_string()).as_deref(),
+            Some("qet-wire-unrouted: reason=no-position")
         );
     }
 
@@ -1613,8 +1611,8 @@ mod tests {
         let e = f.entries().last().unwrap();
         assert_eq!((e.code, e.severity), (Code::imp(118), Severity::Info));
         assert_eq!(
-            e.message,
-            "junction wiring assumed (star) at a QET junction element"
+            e.say.to_string(),
+            "qet-junction-star"
         );
         assert_eq!(
             e.location.as_ref().unwrap().item.as_deref(),
@@ -1638,13 +1636,13 @@ mod tests {
         assert_eq!(out.connections[0].extra["qet.color"], json!("BK"));
         assert_eq!(out.connections[0].extra["qet.section"], json!("1.5"));
         assert!(!out.connections[0].extra.contains_key("qet.tension_protocol"));
-        let msgs: Vec<&str> = f.entries().iter().map(|e| e.message.as_str()).collect();
+        let msgs: Vec<String> = f.entries().iter().map(|e| e.say.to_string()).collect();
         assert_eq!(
             msgs,
             vec![
-                "conductor function kept as text on 2 conductors (2 distinct values); not mapped to wire properties",
-                "conductor conductor_color kept as text on 2 conductors (1 distinct values); not mapped to wire properties",
-                "conductor conductor_section kept as text on 1 conductors (1 distinct values); not mapped to wire properties",
+                "qet-conductor-field-kept: name=function, count=2, distinct=2",
+                "qet-conductor-field-kept: name=conductor_color, count=2, distinct=1",
+                "qet-conductor-field-kept: name=conductor_section, count=1, distinct=1",
             ]
         );
         assert!(
@@ -1860,8 +1858,8 @@ mod tests {
         );
         let e = &f.entries()[0];
         assert_eq!(
-            e.message,
-            "conductor end 1: element UUID repeated on this folio; bound to the first copy (geometry does not decide)"
+            e.say.to_string(),
+            "qet-conductor-end-repeated: which=1"
         );
         let loc = e.location.as_ref().unwrap();
         assert_eq!(loc.folio.as_deref(), Some("F1"));
@@ -1894,8 +1892,8 @@ mod tests {
         assert_eq!(out.connections.len(), 1);
         assert_eq!(out.lost, 1);
         assert_eq!(
-            f.entries()[0].message,
-            "conductor dropped: end 1: terminal not specified"
+            f.entries()[0].say.to_string(),
+            "qet-conductor-dropped: which=1, reason=terminal-not-specified"
         );
     }
 }

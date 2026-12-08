@@ -22,7 +22,7 @@
 
 use std::collections::BTreeSet;
 
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
     Bounds, FreeText, Graphic, GraphicShape, GraphicStroke, ImageItem, LineDash, PageItem, PageItemKind,
@@ -56,7 +56,7 @@ pub struct ItemsOut {
 /// A QET text as it prints: its plain text, style and em height. QET stores a text as written or as Qt rich
 /// text (an HTML document, [`rich_text`]); the style is that of the HTML body's size and weight when it sets
 /// them, else of the `font` attribute; an absent or unreadable font is QET's default 9 pt in the default
-/// style. A substituted family is reported once per project (`fonts` holds the messages already given).
+/// style. A substituted family is reported once per project (`fonts` holds the families already reported).
 pub(crate) fn qet_text(
     raw: &str,
     font: Option<&str>,
@@ -69,10 +69,11 @@ pub(crate) fn qet_text(
         None => (raw.to_owned(), None),
     };
     let f = font.and_then(parse_qt_font);
-    if let Some(message) = f.as_ref().and_then(|f| substitution(&f.family))
-        && fonts.insert(message.clone())
+    if let Some(f) = &f
+        && let Some(say) = substitution(&f.family)
+        && fonts.insert(f.family.clone())
     {
-        findings.file_level(Code::FONT_SUBSTITUTED, Severity::Info, message);
+        findings.file_level(Code::FONT_SUBSTITUTED, Severity::Info, say);
     }
     let size = html.and_then(|(s, _)| s).or(f.as_ref().map(|f| f.point_size));
     let Some(size) = size else {
@@ -293,14 +294,14 @@ pub(crate) fn map(
     findings: &mut Findings,
     out: &mut ItemsOut,
 ) {
-    let note = |findings: &mut Findings, line: u32, item: String, code: Code, message: String| {
+    let note = |findings: &mut Findings, line: u32, item: String, code: Code, say: QetSay| {
         let loc = findings.loc(Some(folio), Some(item), Some(line));
         let severity = if code == Code::MALFORMED_ITEM {
             Severity::Warning
         } else {
             Severity::Info
         };
-        findings.push(code, severity, loc, message);
+        findings.push(code, severity, loc, say);
     };
     for (n, t) in d.free_texts.iter().enumerate() {
         let (text, style, em) = qet_text(&t.text, t.at.font.as_deref(), fonts, findings);
@@ -314,7 +315,7 @@ pub(crate) fn map(
                     t.line,
                     format!("text {n}"),
                     Code::MALFORMED_ITEM,
-                    "free text skipped: bad x/y".into(),
+                    QetSay::FreeTextBadPosition,
                 );
                 break;
             };
@@ -337,13 +338,7 @@ pub(crate) fn map(
                 let key = format!("qet:item:{folio_key}#shape{n}");
                 out.records.push(item(ids, page, &key, PageItemKind::Graphic(g)));
             }
-            Err(m) => note(
-                findings,
-                s.line,
-                what,
-                Code::MALFORMED_ITEM,
-                format!("shape skipped: {m}"),
-            ),
+            Err(say) => note(findings, s.line, what, Code::MALFORMED_ITEM, say),
         }
     }
     for (n, i) in d.images.iter().enumerate() {
@@ -356,7 +351,7 @@ pub(crate) fn map(
                         i.line,
                         what,
                         Code::DROPPED_BY_DESIGN,
-                        "image rotation dropped: an image item is not turned".into(),
+                        QetSay::ImageRotationDropped,
                     );
                 }
                 let key = format!("qet:item:{folio_key}#image{n}");
@@ -367,36 +362,30 @@ pub(crate) fn map(
                 });
                 out.records.push(item(ids, page, &key, kind));
             }
-            Err(m) => note(
-                findings,
-                i.line,
-                what,
-                Code::MALFORMED_ITEM,
-                format!("image skipped: {m}"),
-            ),
+            Err(say) => note(findings, i.line, what, Code::MALFORMED_ITEM, say),
         }
     }
 }
 
 /// A px decimal in nm.
-fn nm(d: Decimal) -> Result<Nm, String> {
-    d.px_to_nm().map_err(|e| e.to_string())
+fn nm(d: Decimal) -> Result<Nm, QetSay> {
+    d.px_to_nm().map_err(|e| QetSay::ShapeOutOfRange { reason: e.word().into() })
 }
 
-/// The graphic of a shape and the notes on what it could not carry.
-fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
+/// The graphic of a shape and what it could not carry, said.
+fn graphic(s: &QetShape) -> Result<(Graphic, Vec<QetSay>), QetSay> {
     let mut notes = Vec::new();
     let points = s
         .points
         .iter()
         .map(|p| {
-            let (x, y) = p.ok_or("a point without x/y")?;
+            let (x, y) = p.ok_or(QetSay::ShapePointNoXy)?;
             Ok(Pt2::new(nm(x)?, nm(y)?))
         })
-        .collect::<Result<Vec<Pt2>, String>>()?;
+        .collect::<Result<Vec<Pt2>, QetSay>>()?;
     let corners = || match points.as_slice() {
         [a, b, ..] => Ok(Rect::from_points(*a, *b)),
-        _ => Err("fewer than two points".to_owned()),
+        _ => Err(QetSay::ShapeFewPoints),
     };
     let shape = match s.kind.as_str() {
         "Line" | "0" => match points.as_slice() {
@@ -405,11 +394,11 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
                 b: *b,
                 extra: Default::default(),
             }),
-            _ => return Err("fewer than two points".into()),
+            _ => return Err(QetSay::ShapeFewPoints),
         },
         "Rectangle" | "1" => {
             let r = corners()?;
-            let radius = |d: Option<Decimal>, half: i64| -> Result<i64, String> {
+            let radius = |d: Option<Decimal>, half: i64| -> Result<i64, QetSay> {
                 Ok(nm(d.unwrap_or(Decimal::ZERO))?.0.abs().min(half))
             };
             let rx = radius(s.radii.0, r.width().0 / 2)?;
@@ -438,7 +427,7 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
         }
         "Polygon" | "3" => {
             if points.len() < 2 {
-                return Err("fewer than two points".into());
+                return Err(QetSay::ShapeFewPoints);
             }
             let p = ShapePoints {
                 points,
@@ -450,7 +439,7 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
                 GraphicShape::Polyline(p)
             }
         }
-        other => return Err(format!("shape type {other:?} not understood")),
+        other => return Err(QetSay::ShapeTypeUnknown { value: other.into() }),
     };
     let dash = match s.pen_style.as_str() {
         "" | "SolidLine" => LineDash::Solid,
@@ -458,11 +447,11 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
         "DotLine" => LineDash::Dotted,
         "DashDotLine" => LineDash::DashDot,
         "DashDotDotLine" => {
-            notes.push("dash-dot-dot line drawn dash-dot".to_owned());
+            notes.push(QetSay::ShapeDashDotDot);
             LineDash::DashDot
         }
         other => {
-            notes.push(format!("pen style {other} drawn solid"));
+            notes.push(QetSay::ShapePenStyle { value: other.into() });
             LineDash::Solid
         }
     };
@@ -470,13 +459,15 @@ fn graphic(s: &QetShape) -> Result<(Graphic, Vec<String>), String> {
         s.pen_color.to_ascii_lowercase().as_str(),
         "" | "#000000" | "#ff000000" | "black"
     ) {
-        notes.push(format!("pen colour {} drawn black", s.pen_color));
+        notes.push(QetSay::ShapePenColour {
+            value: (&s.pen_color).into(),
+        });
     }
     let fill = match s.brush_style.as_str() {
         "" | "NoBrush" => false,
         "SolidPattern" => true,
         other => {
-            notes.push(format!("brush {other} drawn solid"));
+            notes.push(QetSay::ShapeBrush { value: other.into() });
             true
         }
     };
@@ -550,16 +541,16 @@ impl ItemsOut {
     /// # Errors
     ///
     /// The reason in words when the file is refused.
-    pub(crate) fn store_image(&mut self, bytes: Vec<u8>) -> Result<(Sha256, Option<(u32, u32)>), String> {
+    pub(crate) fn store_image(&mut self, bytes: Vec<u8>) -> Result<(Sha256, Option<(u32, u32)>), QetSay> {
         if bytes.len() > ew_schema::MAX_LOGO_BYTES {
-            return Err(format!(
-                "the image file has {} bytes, more than the limit of {}",
-                bytes.len(),
-                ew_schema::MAX_LOGO_BYTES
-            ));
+            return Err(QetSay::ImageTooLarge {
+                size: bytes.len().into(),
+                limit: ew_schema::MAX_LOGO_BYTES.into(),
+            });
         }
-        let (format, size) = ew_schema::sniff(&bytes).map_err(|e| e.to_string())?;
-        ew_schema::pixel_limit(format, size).map_err(|e| e.to_string())?;
+        let refused = |e: &dyn std::fmt::Display| QetSay::ImageRefused { reason: e.to_string().into() };
+        let (format, size) = ew_schema::sniff(&bytes).map_err(|e| refused(&e))?;
+        ew_schema::pixel_limit(format, size).map_err(|e| refused(&e))?;
         let sha = Sha256(sha2::Sha256::digest(&bytes).into());
         if !self
             .assets
@@ -575,23 +566,26 @@ impl ItemsOut {
 /// The asset of an image ([`ItemsOut::store_image`]) and the rectangle QET draws it in: the picture's own
 /// size in px scaled by `size` about its centre (QET turns and scales an image about its middle), the item
 /// at `(x, y)`.
-fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), String> {
-    let (x, y) = i.x.zip(i.y).ok_or("bad x/y")?;
-    let (sha, size) = out.store_image(ew_schema::base64_decode(&i.data).map_err(|e| e.to_string())?)?;
-    let (w, h) = size.ok_or("the image has no size of its own")?;
+fn image(i: &QetImage, out: &mut ItemsOut) -> Result<(Sha256, Bounds), QetSay> {
+    let (x, y) = i.x.zip(i.y).ok_or(QetSay::ImageBadPosition)?;
+    let bytes = ew_schema::base64_decode(&i.data).map_err(|e| QetSay::ImageRefused {
+        reason: e.to_string().into(),
+    })?;
+    let (sha, size) = out.store_image(bytes)?;
+    let (w, h) = size.ok_or(QetSay::ImageNoSize)?;
     let scale = i.scale.unwrap_or(Decimal::from_int(1));
-    let corner = |pos: Decimal, len: u32, sign: i64| -> Result<Nm, String> {
-        let half = Decimal::from_int(i64::from(len))
-            .half()
-            .map_err(|e| e.to_string())?;
+    let range = |e: crate::decimal::DecimalError| QetSay::ImageOutOfRange { reason: e.word().into() };
+    let corner = |pos: Decimal, len: u32, sign: i64| -> Result<Nm, QetSay> {
+        let half = Decimal::from_int(i64::from(len)).half().map_err(range)?;
         let reach = half
             .checked_mul(scale)
             .and_then(|r| r.checked_mul(Decimal::from_int(sign)))
-            .map_err(|e| e.to_string())?;
+            .map_err(range)?;
         nm(pos
             .checked_add(half)
             .and_then(|c| c.checked_add(reach))
-            .map_err(|e| e.to_string())?)
+            .map_err(range)?)
+        .map_err(|_| QetSay::ImageOutOfRange { reason: "out-of-range".into() })
     };
     let a = Pt2::new(corner(x, w, -1)?, corner(y, h, -1)?);
     let b = Pt2::new(corner(x, w, 1)?, corner(y, h, 1)?);

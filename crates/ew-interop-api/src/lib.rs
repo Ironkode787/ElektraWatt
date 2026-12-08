@@ -75,7 +75,7 @@ pub use report::{
     Code, CodeParseError, DefectClass, ImportReport, ImportStats, QuickFixProposal, RecordKey, ReportEntry,
     Severity, SourceInfo, SourceLocation,
 };
-pub use say::{Arg, CatalogSay, DxfSay, Say, TablesSay};
+pub use say::{Arg, CatalogSay, DxfSay, EplanSay, QetSay, Say, TablesSay};
 
 /// The library ID of EW's system library: the compiled-in starter `ew-starter`, the
 /// `pn_norm` (doc 07 §4.3): upper case, without spaces, `-`, `.`, `/` and `_`. "SK 3110.000" gives "SK3110000";

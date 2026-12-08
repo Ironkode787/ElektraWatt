@@ -37,7 +37,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{DeviceAspects, DeviceKind, FnRole, FrozenTag, Side, Strip, TagScheme, TagSpec, Terminal};
 use serde_json::Value;
@@ -217,10 +217,10 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
             Code::imp(5),
             Severity::Warning,
             loc,
-            format!(
-                "{n} terminal elements without a strip header on this folio continue strip {structure}-{product} of \
-                 the folio before"
-            ),
+            QetSay::TerminalsContinueStrip {
+                count: n.into(),
+                strip: format!("{structure}-{product}").into(),
+            },
         );
     }
 
@@ -244,10 +244,10 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                     first,
                     Code::imp(5),
                     Severity::Warning,
-                    format!(
-                        "{} terminal elements without strip header or label prefix inferred as strip X?{folio}",
-                        info.members.len()
-                    ),
+                    QetSay::TerminalsInferredStrip {
+                        count: info.members.len().into(),
+                        folio: (&folio).into(),
+                    },
                 );
                 let page_key = mx.inp.pages.pages[*d].key.clone();
                 (format!("qet:strip:folio:{page_key}"), fallback_tag(&folio), None)
@@ -282,10 +282,9 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                 first,
                 Code::imp(109),
                 Severity::Info,
-                format!(
-                    "strip drawn in {} segments with one designation; merged into one strip",
-                    segments.len()
-                ),
+                QetSay::StripSegments {
+                    count: segments.len().into(),
+                },
             );
         }
         let mut seq: u32 = 0;
@@ -317,7 +316,7 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
             let Some(def) = e.def() else {
                 mx.drop_element(
                     e,
-                    "the terminal definition references a built-in function definition",
+                    "terminal-builtin-fndef",
                 );
                 continue;
             };
@@ -351,9 +350,9 @@ pub(crate) fn map(mx: &mut Mx<'_, '_>, terminals: &[&Elem<'_>]) {
                 first,
                 Code::FOREIGN_VALUE,
                 Severity::Warning,
-                format!(
-                    "{numbered} terminals of this strip without a usable designation: numbered by sequence"
-                ),
+                QetSay::TerminalsNumberedBySequence {
+                    count: numbered.into(),
+                },
             );
         }
     }

@@ -204,9 +204,9 @@ fn the_template_becomes_a_title_block_with_the_folios_values() {
         project.settings.text_styles.get("qet.7").map(|s| s.size),
         px(1).at(9)
     );
-    let said = |needle: &str| b.report.entries.iter().any(|e| e.message.contains(needle));
-    assert!(said("logo"), "{:?}", b.report.entries);
-    assert!(said("local file path"));
+    let said = |kind: &str| b.report.entries.iter().any(|e| e.say.kind == kind);
+    assert!(said("qet-logo-not-imported"), "{:?}", b.report.entries);
+    assert!(said("qet-title-block-path-variable"));
 }
 
 /// Every region of an imported title block is a cell (doc 09 §2.5, "a title block is a table"), the logo's and an empty

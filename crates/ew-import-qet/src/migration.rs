@@ -8,10 +8,14 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 use std::str::FromStr;
 
-use ew_interop_api::{Code, ImportReport, ReportEntry, Severity};
+use ew_interop_api::{Code, ImportReport, ReportEntry, Say, Severity};
 
-/// The marker of the summary entry that announces the findings beyond the per-project cap.
-const SUMMARY_MARKER: &str = "further findings not listed";
+/// The words of a finding in the language the report is written in: the importer says no sentence, so the host that
+/// writes the report gives it the wording (`ew-api`'s, over the program's texts).
+pub type Words<'w> = &'w dyn Fn(&Say) -> String;
+
+/// The kind of the summary entry that announces the findings beyond the per-project cap.
+const SUMMARY_KIND: &str = "qet-project-findings-capped";
 
 /// The migration report of one import.
 #[derive(Clone, PartialEq, Debug)]
@@ -169,7 +173,7 @@ impl MigrationReport {
             entries: Vec::new(),
         };
         for e in &r.entries {
-            if e.code == Code::LIMIT && e.message.contains(SUMMARY_MARKER) {
+            if e.say.kind == SUMMARY_KIND {
                 continue;
             }
             let g = groups
@@ -210,17 +214,17 @@ impl MigrationReport {
         self
     }
 
-    /// The report in format `f`.
-    pub fn render(&self, f: ReportFormat) -> String {
+    /// The report in format `f`, each finding in `words`.
+    pub fn render(&self, f: ReportFormat, words: Words<'_>) -> String {
         match f {
-            ReportFormat::Markdown => self.to_markdown(),
-            ReportFormat::Csv => self.to_csv(),
-            ReportFormat::Json => self.to_json(),
+            ReportFormat::Markdown => self.to_markdown(words),
+            ReportFormat::Csv => self.to_csv(words),
+            ReportFormat::Json => self.to_json(words),
         }
     }
 
-    /// The report as Markdown.
-    pub fn to_markdown(&self) -> String {
+    /// The report as Markdown, each finding in `words`.
+    pub fn to_markdown(&self, words: Words<'_>) -> String {
         let mut s = String::new();
         s.push_str("# Migration report\n\n");
         let _ = writeln!(
@@ -268,7 +272,7 @@ impl MigrationReport {
                         let _ = write!(line, " [line {n}]");
                     }
                 }
-                let _ = writeln!(s, "{line} {}", e.message);
+                let _ = writeln!(s, "{line} {}", words(&e.say));
             }
             if g.count > g.listed {
                 let _ = writeln!(s, "- {} further findings not listed", g.count - g.listed);
@@ -283,8 +287,8 @@ impl MigrationReport {
         s
     }
 
-    /// The report as CSV (RFC 4180, `\n` line ends).
-    pub fn to_csv(&self) -> String {
+    /// The report as CSV (RFC 4180, `\n` line ends), each finding in `words`.
+    pub fn to_csv(&self, words: Words<'_>) -> String {
         let mut s = String::from("code,severity,count,folio,item,line,message\n");
         for g in &self.groups {
             let code = g.code.to_string();
@@ -298,7 +302,7 @@ impl MigrationReport {
                     .and_then(|l| l.line)
                     .map(|n| n.to_string())
                     .unwrap_or_default();
-                csv_row(&mut s, &[&code, sev, &count, folio, item, &line, &e.message]);
+                csv_row(&mut s, &[&code, sev, &count, folio, item, &line, &words(&e.say)]);
             }
             if g.count > g.listed {
                 let msg = format!("{} further findings not listed", g.count - g.listed);
@@ -314,8 +318,9 @@ impl MigrationReport {
         s
     }
 
-    /// The report as pretty-printed JSON.
-    pub fn to_json(&self) -> String {
+    /// The report as pretty-printed JSON: each finding with its message kind and arguments as data, and its
+    /// sentence in `words`.
+    pub fn to_json(&self, words: Words<'_>) -> String {
         use serde_json::{Value, json};
         let groups: Vec<Value> = self
             .groups
@@ -332,7 +337,9 @@ impl MigrationReport {
                             "folio": loc.and_then(|l| l.folio.clone()),
                             "item": loc.and_then(|l| l.item.clone()),
                             "line": loc.and_then(|l| l.line),
-                            "message": e.message,
+                            "kind": e.say.kind,
+                            "args": e.say.stored().1,
+                            "message": words(&e.say),
                         })
                     })
                     .collect();
@@ -387,11 +394,26 @@ fn csv_row(out: &mut String, fields: &[&str]) {
     out.push('\n');
 }
 
+
 #[cfg(test)]
 mod tests {
-    use ew_interop_api::{DefectClass, SourceInfo, SourceLocation};
+    use ew_interop_api::{DefectClass, QetSay, SourceInfo, SourceLocation};
 
     use super::*;
+
+    /// The findings of the tests: kinds without arguments, which the words below write as a short phrase.
+    const A: QetSay = QetSay::JunctionStar;
+    const B: QetSay = QetSay::TableOrphan;
+    const C: QetSay = QetSay::SavedFilePathDropped;
+    const D: QetSay = QetSay::ThumbnailGraphic;
+    const E: QetSay = QetSay::ElementUuidShared;
+
+    fn words(say: &Say) -> String {
+        match say.kind {
+            "qet-junction-star" => "say \"hi\", ok\nnext".to_owned(),
+            other => other.to_owned(),
+        }
+    }
 
     fn report(entries: Vec<ReportEntry>) -> ImportReport {
         let mut r = ImportReport::new(
@@ -419,11 +441,11 @@ mod tests {
     #[test]
     fn groups_sorted_with_counts_and_max_severity() {
         let r = report(vec![
-            ReportEntry::new(Code::BLACK_BOX, Severity::Warning, "a"),
-            ReportEntry::new(Code::LIMIT, Severity::Error, "b"),
-            ReportEntry::new(Code::BLACK_BOX, Severity::Error, "c"),
-            ReportEntry::new(Code::imp(6), Severity::Info, "d"),
-            ReportEntry::new(Code::BLACK_BOX, Severity::Info, "e"),
+            ReportEntry::new(Code::BLACK_BOX, Severity::Warning, A),
+            ReportEntry::new(Code::LIMIT, Severity::Error, B),
+            ReportEntry::new(Code::BLACK_BOX, Severity::Error, C),
+            ReportEntry::new(Code::imp(6), Severity::Info, D),
+            ReportEntry::new(Code::BLACK_BOX, Severity::Info, E),
         ]);
         let m = MigrationReport::from_report(&r);
         let codes: Vec<u16> = m.groups.iter().map(|g| g.code.number()).collect();
@@ -431,7 +453,7 @@ mod tests {
         let g = &m.groups[2];
         assert_eq!((g.count, g.listed, g.severity), (3, 3, Severity::Error));
         assert_eq!(g.title, "Element without function semantics; generic black box");
-        assert_eq!(g.entries[1].message, "c");
+        assert_eq!(g.entries[1].say, Say::from(C));
         assert_eq!(m.total, 5);
         assert_eq!(m.source, "t.qet");
         assert_eq!(m.groups[1].severity, Severity::Info);
@@ -448,11 +470,15 @@ mod tests {
     fn suppressed_counts_add_counted_only_findings() {
         let r = with_suppressed(
             report(vec![
-                ReportEntry::new(Code::UNRESOLVED_REFERENCE, Severity::Error, "x"),
+                ReportEntry::new(Code::UNRESOLVED_REFERENCE, Severity::Error, A),
                 ReportEntry::new(
                     Code::LIMIT,
                     Severity::Info,
-                    "9 further findings not listed (at most 1 per project)",
+                    QetSay::ProjectFindingsCapped {
+                        count: 9usize.into(),
+                        limit: 1usize.into(),
+                        per_code: "".into(),
+                    },
                 ),
             ]),
             &[(3, 5), (119, 4), (122, 2)],
@@ -503,7 +529,7 @@ mod tests {
     fn live_groups_in_every_format() {
         let m = MigrationReport::from_report(&report(vec![])).with_live(live());
         // markdown
-        let md = m.to_markdown();
+        let md = m.to_markdown(&words);
         assert!(
             md.contains("| EW-RDS-004 | check | 2 | Tag clash |"),
             "case markdown: {md}"
@@ -513,21 +539,21 @@ mod tests {
             "case markdown: {md}"
         );
         // csv
-        let csv = m.to_csv();
+        let csv = m.to_csv(&words);
         assert!(
             csv.contains("EW-RDS-004,check,2,,,,\"a, b\"\n"),
             "case csv: {csv}"
         );
         assert!(csv.ends_with("EW-RDS-004,check,2,,,,c\n"), "case csv: {csv}");
         // json
-        let v: serde_json::Value = serde_json::from_str(&m.to_json()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&m.to_json(&words)).unwrap();
         assert_eq!(v["total"], 3, "case json");
         assert_eq!(v["live"][1]["rule"], "EW-RDS-004", "case json");
         assert_eq!(v["live"][1]["count"], 2, "case json");
         assert_eq!(v["live"][1]["messages"][1], "c", "case json");
         assert_eq!(v["live"][1]["title"], "Tag clash", "case json");
         let empty = MigrationReport::from_report(&report(vec![]));
-        let v: serde_json::Value = serde_json::from_str(&empty.to_json()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&empty.to_json(&words)).unwrap();
         assert_eq!(
             v["live"].as_array().map(Vec::len),
             Some(0),
@@ -537,9 +563,9 @@ mod tests {
 
     #[test]
     fn csv_quotes_fields() {
-        let e = ReportEntry::new(Code::imp(6), Severity::Info, "say \"hi\", ok\nnext").at(at("1", "e,1", 7));
+        let e = ReportEntry::new(Code::imp(6), Severity::Info, A).at(at("1", "e,1", 7));
         let m = MigrationReport::from_report(&with_suppressed(report(vec![e]), &[(6, 3)]));
-        let csv = m.to_csv();
+        let csv = m.to_csv(&words);
         assert_eq!(
             csv.lines().next(),
             Some("code,severity,count,folio,item,line,message")
@@ -551,10 +577,10 @@ mod tests {
     #[test]
     fn markdown_layout_and_escaping() {
         let m = MigrationReport::from_report(&report(vec![
-            ReportEntry::new(Code::imp(4), Severity::Info, "dropped").at(at("2", "el", 9)),
-            ReportEntry::new(Code::imp(119), Severity::Warning, "box"),
+            ReportEntry::new(Code::imp(4), Severity::Info, B).at(at("2", "el", 9)),
+            ReportEntry::new(Code::imp(119), Severity::Warning, C),
         ]));
-        let md = m.to_markdown();
+        let md = m.to_markdown(&words);
         assert!(md.starts_with("# Migration report\n"));
         assert!(md.contains("2 findings, 0 lost connections"));
         assert!(md.contains("| Code | Severity | Count | Finding |"));
@@ -562,23 +588,23 @@ mod tests {
             "| EW-IMP-119 | warning | 1 | Element without function semantics; generic black box |"
         ));
         assert!(md.contains("## EW-IMP-004 \u{2014} "));
-        assert!(md.contains("- [folio 2] [item el] [line 9] dropped\n"));
-        assert!(md.contains("\n- box\n"));
+        assert!(md.contains("- [folio 2] [item el] [line 9] qet-table-orphan\n"));
+        assert!(md.contains("\n- qet-saved-file-path-dropped\n"));
         let mut g = m.groups[0].clone();
         g.title = "a|b";
         let m2 = MigrationReport { groups: vec![g], ..m };
-        assert!(m2.to_markdown().contains("| a\\|b |"));
+        assert!(m2.to_markdown(&words).contains("| a\\|b |"));
     }
 
     #[test]
     fn json_round_trip() {
         let m = MigrationReport::from_report(&report(vec![
-            ReportEntry::new(Code::imp(101), Severity::Warning, "m")
+            ReportEntry::new(Code::imp(101), Severity::Warning, D)
                 .at(at("3", "i", 4))
                 .with_defect(DefectClass(1)),
-            ReportEntry::new(Code::imp(2), Severity::Error, "n"),
+            ReportEntry::new(Code::imp(2), Severity::Error, E),
         ]));
-        let v: serde_json::Value = serde_json::from_str(&m.render(ReportFormat::Json)).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&m.render(ReportFormat::Json, &words)).unwrap();
         assert_eq!(v["importer"], "qet-project");
         assert_eq!(v["total"], 2);
         assert_eq!(v["lost_connections"], 0);
@@ -588,6 +614,9 @@ mod tests {
         assert_eq!(e["defect"], "D-01");
         assert_eq!(e["folio"], "3");
         assert_eq!(e["line"], 4);
+        assert_eq!(e["kind"], "qet-thumbnail-graphic");
+        assert!(e["args"].as_object().is_some_and(|a| a.is_empty()));
+        assert_eq!(e["message"], "qet-thumbnail-graphic");
         assert!(v["groups"][0]["entries"][0]["defect"].is_null());
         assert!(v["groups"][0]["entries"][0]["folio"].is_null());
     }

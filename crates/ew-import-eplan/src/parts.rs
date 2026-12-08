@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use ew_interop_api::ew_ids::v5;
 use ew_interop_api::ew_schema::starter;
 use ew_interop_api::{
-    Code, ImportError, ImportInput, Limits, PartDraft, ReportEntry, Severity, SourceLocation,
+    Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, ReportEntry, Severity, SourceLocation,
 };
 use ew_mltext::{Ident, LangTag};
 use quick_xml::events::{BytesStart, Event};
@@ -487,7 +487,7 @@ impl Notes {
         &mut self,
         code: Code,
         severity: Severity,
-        message: String,
+        say: EplanSay,
         member: Option<&str>,
         line: Option<u32>,
     ) {
@@ -496,7 +496,7 @@ impl Notes {
             return;
         }
         self.entries
-            .push(ReportEntry::new(code, severity, message).at(SourceLocation {
+            .push(ReportEntry::new(code, severity, say).at(SourceLocation {
                 file: self.file.clone(),
                 member: member.map(str::to_owned),
                 line,
@@ -547,10 +547,10 @@ fn pins(
                 notes.push(
                     Code::imp(202),
                     Severity::Warning,
-                    format!(
-                        "the function definition `{named}` of part `{}` is not in the function-definition table: its pins are generic",
-                        article.attr("P_ARTICLE_PARTNR")
-                    ),
+                    EplanSay::FnDefNotMapped {
+                        definition: named.into(),
+                        part: article.attr("P_ARTICLE_PARTNR").into(),
+                    },
                     Some(member),
                     Some(article.line),
                 );
@@ -588,10 +588,10 @@ fn pins(
         notes.push(
             Code::LIMIT,
             Severity::Warning,
-            format!(
-                "part `{}` has more pins than one part or one file may have: {skipped} pins left out",
-                article.attr("P_ARTICLE_PARTNR")
-            ),
+            EplanSay::PartPinsLimit {
+                part: article.attr("P_ARTICLE_PARTNR").into(),
+                skipped: skipped.into(),
+            },
             Some(member),
             Some(article.line),
         );
@@ -659,7 +659,11 @@ fn draft(
             notes.push(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
-                format!("the {what} `{v}` of part `{pn}` is not a valid identifier: left out"),
+                EplanSay::PartIdentNotValid {
+                    what: what.into(),
+                    value: v.into(),
+                    part: pn.into(),
+                },
                 Some(member),
                 at,
             );
@@ -667,10 +671,10 @@ fn draft(
         }
         Some(json!(v))
     };
-    if let Some(v) = valid("type number", article.attr("P_ARTICLE_TYPENR"), notes) {
+    if let Some(v) = valid("type-number", article.attr("P_ARTICLE_TYPENR"), notes) {
         body.insert("type_designation".into(), v);
     }
-    if let Some(v) = valid("order number", article.attr("P_ARTICLE_ORDERNR"), notes) {
+    if let Some(v) = valid("order-number", article.attr("P_ARTICLE_ORDERNR"), notes) {
         body.insert("order_number".into(), v);
     }
     // The description: the first and the second line of the article, per language.
@@ -680,7 +684,10 @@ fn draft(
         notes.push(
             Code::MALFORMED_ITEM,
             Severity::Warning,
-            format!("`{lang}` in the description of part `{pn}` is not a language and a text: left out"),
+            EplanSay::PartDescriptionLanguage {
+                value: lang.into(),
+                part: pn.into(),
+            },
             Some(member),
             at,
         );
@@ -719,7 +726,11 @@ fn draft(
             None => notes.push(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
-                format!("the {member_name} `{v}` of part `{pn}` is not a length: left out"),
+                EplanSay::PartLengthBad {
+                    member: member_name.into(),
+                    value: v.into(),
+                    part: pn.into(),
+                },
                 Some(member),
                 at,
             ),
@@ -737,7 +748,10 @@ fn draft(
             notes.push(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
-                format!("the free property `{k}` of part `{pn}` has no usable name: left out"),
+                EplanSay::PartFreePropertyName {
+                    name: k.into(),
+                    part: pn.into(),
+                },
                 Some(member),
                 at,
             );
@@ -745,7 +759,10 @@ fn draft(
             notes.push(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!("the free property `{k}` of part `{pn}` is given twice: the last value is kept"),
+                EplanSay::PartFreePropertyTwice {
+                    name: k.into(),
+                    part: pn.into(),
+                },
                 Some(member),
                 at,
             );
@@ -800,10 +817,10 @@ fn draft(
         notes.push(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
-            format!(
-                "part `{pn}` has {} variants: the first gives the pins, the others are kept as text under `eplan.variants`",
-                article.variants.len()
-            ),
+            EplanSay::PartVariants {
+                part: pn.into(),
+                count: article.variants.len().into(),
+            },
             Some(member),
             at,
         );
@@ -812,10 +829,10 @@ fn draft(
         notes.push(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
-            format!(
-                "part `{pn}` has {} drilling positions: not imported yet (a part has no drilling pattern before the panel work)",
-                article.drilling
-            ),
+            EplanSay::PartDrilling {
+                part: pn.into(),
+                count: article.drilling.into(),
+            },
             Some(member),
             at,
         );
@@ -824,7 +841,7 @@ fn draft(
         notes.push(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
-            format!("the picture of part `{pn}` is not imported: a part holds no picture yet"),
+            EplanSay::PartPicture { part: pn.into() },
             Some(member),
             at,
         );
@@ -918,7 +935,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             notes.push(
                 Code::imp(203),
                 Severity::Info,
-                "the EDZ is a ZIP archive, not a 7-Zip archive".into(),
+                EplanSay::EdzIsZip,
                 None,
                 None,
             );
@@ -931,7 +948,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             notes.push(
                 Code::imp(204),
                 Severity::Info,
-                format!("{models} 3D model files (.e3d) are ignored: the STEP model of the part is used"),
+                EplanSay::EdzModelsIgnored { count: models.into() },
                 None,
                 None,
             );
@@ -940,10 +957,9 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
             notes.push(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                format!(
-                    "{} other members of the EDZ are not read (pictures and the like)",
-                    skipped.len() - models
-                ),
+                EplanSay::EdzMembersIgnored {
+                    count: (skipped.len() - models).into(),
+                },
                 None,
                 None,
             );
@@ -993,7 +1009,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                         notes.push(
                             Code::imp(205),
                             Severity::Info,
-                            format!("lengths in `{}` are converted to nanometres", u.trim()),
+                            EplanSay::LengthUnitConverted { unit: u.trim().into() },
                             member,
                             None,
                         );

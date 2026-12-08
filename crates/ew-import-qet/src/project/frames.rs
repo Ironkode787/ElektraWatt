@@ -28,10 +28,10 @@
 //!   applies.
 //! - Forms are content-addressed: equal forms are one copy.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Say, Severity};
 use ew_mltext::Ident;
 use ew_schema::{
     Align, Bounds, Counting, FormCell, FormDef, FormKind, FrameColumns, FrameGrid, FrameRows, ImagePrim,
@@ -194,10 +194,10 @@ pub fn build(
 ) -> Frames {
     let mut out = Frames::default();
     let mut seen: BTreeSet<Id<FormDef>> = BTreeSet::new();
-    let mut reported: BTreeSet<String> = BTreeSet::new();
-    let mut report_once = |findings: &mut Findings, message: String| {
-        if reported.insert(message.clone()) {
-            findings.file_level(Code::DROPPED_BY_DESIGN, Severity::Info, message);
+    let mut reported: HashSet<Say> = HashSet::new();
+    let mut report_once = |findings: &mut Findings, say: QetSay| {
+        if reported.insert(Say::from(say.clone())) {
+            findings.file_level(Code::DROPPED_BY_DESIGN, Severity::Info, say);
         }
     };
     let templates: BTreeMap<&str, &TbTemplate> = project
@@ -214,21 +214,13 @@ pub fn build(
         let (colsize, ok3) = size(b.colsize, 60);
         let (rowsize, ok4) = size(b.rowsize, 80);
         if !(ok1 && ok2 && ok3 && ok4) {
-            report_once(
-                findings,
-                "a border with a count or size the importer does not take keeps QET's default of 17 columns of \
-                 60 px and 8 rows of 80 px"
-                    .to_owned(),
-            );
+            report_once(findings, QetSay::BorderDefaults);
         }
         let width = HEADER_PX + cols * colsize;
         let height = HEADER_PX + rows * rowsize;
         let attr = |n: &str| d.titleblock.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_str());
         if attr("displayAt").is_some_and(|v| v != "bottom") {
-            report_once(
-                findings,
-                "a title block QET draws at the right of the border is drawn below it".to_owned(),
-            );
+            report_once(findings, QetSay::TitleBlockBelow);
         }
         // The title block.
         let template = attr("titleblocktemplate")
@@ -238,10 +230,9 @@ pub fn build(
         if template.is_none() && attr("titleblocktemplate").is_some_and(|n| !n.is_empty()) {
             report_once(
                 findings,
-                format!(
-                    "the title-block template `{}` is not in the project; QET's default title block is drawn",
-                    attr("titleblocktemplate").unwrap_or_default()
-                ),
+                QetSay::TitleBlockTemplateMissing {
+                    name: attr("titleblocktemplate").unwrap_or_default().into(),
+                },
             );
         }
         let tb = match template {
@@ -270,10 +261,7 @@ pub fn build(
         // The frame.
         let hidden = (b.display_cols == Some(false), b.display_rows == Some(false));
         if hidden.0 != hidden.1 {
-            report_once(
-                findings,
-                "a border that hides only its column or only its row header shows both".to_owned(),
-            );
+            report_once(findings, QetSay::BorderHeadersShown);
         }
         let frame = frame(
             (cols, colsize, rows, rowsize),
@@ -441,7 +429,7 @@ fn context(
 /// A QET cell text with its variables replaced: an EW template (`{…}` placeholders, literal braces
 /// doubled). `%{name}` names any variable; `%name` the longest known name at that point (QET replaces
 /// names longest first); an unknown variable stays as written, as QET leaves it.
-fn template(text: &str, ctx: &BTreeMap<String, Var>, report: &mut dyn FnMut(String)) -> String {
+fn template(text: &str, ctx: &BTreeMap<String, Var>, report: &mut dyn FnMut(QetSay)) -> String {
     let mut names: Vec<&str> = ctx.keys().map(String::as_str).collect();
     names.sort_by_key(|n| std::cmp::Reverse(n.len()));
     let mut out = String::new();
@@ -462,9 +450,7 @@ fn template(text: &str, ctx: &BTreeMap<String, Var>, report: &mut dyn FnMut(Stri
         }
         Var::Text(v) => {
             if PATHS.contains(&name) {
-                report(format!(
-                    "the title-block variable `%{name}` names a local file path and prints nothing"
-                ));
+                report(QetSay::TitleBlockPathVariable { name: name.into() });
             }
             literal(out, v);
         }
@@ -528,7 +514,7 @@ fn title_block(
     ctx: &BTreeMap<String, Var>,
     sizes: &mut BTreeSet<u16>,
     assets: &mut ItemsOut,
-    report: &mut dyn FnMut(String),
+    report: &mut dyn FnMut(QetSay),
 ) -> Option<FormDef> {
     let cols = column_widths(&t.cols, width);
     let rows: Vec<Option<i64>> = t
@@ -544,11 +530,9 @@ fn title_block(
         })
         .collect();
     if cols.is_empty() || rows.is_empty() || cols.iter().chain(&rows).any(Option::is_none) {
-        report(format!(
-            "the grid of title-block template `{}` is not understood; QET's default title block is not drawn \
-             in its place",
-            t.name
-        ));
+        report(QetSay::TitleBlockGridBad {
+            template: (&t.name).into(),
+        });
         return None;
     }
     let edges = |v: &[Option<i64>]| -> Vec<i64> {
@@ -568,10 +552,9 @@ fn title_block(
     for c in &t.cells {
         let (c0, r0) = (c.col as usize, c.row as usize);
         if c0 >= nc || r0 >= nr {
-            report(format!(
-                "a cell outside the grid of title-block template `{}` is not drawn",
-                t.name
-            ));
+            report(QetSay::TitleBlockCellOutside {
+                template: (&t.name).into(),
+            });
             continue;
         }
         let c1 = c0.saturating_add(c.colspan as usize).min(nc - 1);
@@ -629,9 +612,10 @@ fn title_block(
                 let logo = c.logo.as_deref().unwrap_or_default();
                 match logo_image(t, logo, (x0, y0, x1, y1), assets) {
                     Ok(image) => logos.push(image),
-                    Err(why) => report(format!(
-                        "the title-block logo `{logo}` is not imported ({why}); its cell stays empty"
-                    )),
+                    Err(reason) => report(QetSay::LogoNotImported {
+                        logo: logo.into(),
+                        reason: reason.into(),
+                    }),
                 }
                 String::new()
             }
@@ -679,19 +663,22 @@ fn logo_image(
     name: &str,
     (x0, y0, x1, y1): (i64, i64, i64, i64),
     assets: &mut ItemsOut,
-) -> Result<Primitive, String> {
+) -> Result<Primitive, &'static str> {
     let (_, storage, data) = t
         .logos
         .iter()
         .find(|(n, _, _)| n == name)
-        .ok_or("the template has no such logo")?;
+        .ok_or("no-logo")?;
     let bytes = match storage.as_str() {
-        "base64" => ew_schema::base64_decode(data).map_err(|e| e.to_string())?,
+        "base64" => ew_schema::base64_decode(data).map_err(|_| "refused")?,
         "xml" => data.as_bytes().to_vec(),
-        _ => return Err(format!("a logo stored as {storage} is not read")),
+        _ => return Err("storage"),
     };
-    let (asset, size) = assets.store_image(bytes)?;
-    let (w, h) = size.ok_or("the image has no size of its own")?;
+    let (asset, size) = assets.store_image(bytes).map_err(|say| match say {
+        QetSay::ImageTooLarge { .. } => "too-large",
+        _ => "refused",
+    })?;
+    let (w, h) = size.ok_or("no-size")?;
     let (w, h) = (i128::from(w.max(1)), i128::from(h.max(1)));
     // The cell in nm, and the picture scaled to fit it.
     let (cx0, cy0, cx1, cy1) = (px(x0).0, px(y0).0, px(x1).0, px(y1).0);
@@ -702,12 +689,12 @@ fn logo_image(
         (ch * w / h, ch)
     };
     let (dw, dh) = (
-        i64::try_from(dw).map_err(|e| e.to_string())?,
-        i64::try_from(dh).map_err(|e| e.to_string())?,
+        i64::try_from(dw).map_err(|_| "geometry")?,
+        i64::try_from(dh).map_err(|_| "geometry")?,
     );
     let (ox, oy) = (cx0 + (cx1 - cx0 - dw) / 2, cy0 + (cy1 - cy0 - dh) / 2);
     let rect = Bounds::new(Pt2::new(Nm(ox), Nm(oy)), Pt2::new(Nm(ox + dw), Nm(oy + dh)))
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| "geometry")?;
     Ok(Primitive::Image(ImagePrim {
         rect,
         asset,

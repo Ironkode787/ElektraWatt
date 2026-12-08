@@ -24,7 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, ReportEntry, Severity};
+use ew_interop_api::{Code, QetSay, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
     Date, Folio, FormDef, LibCopy, MasterData, Page, PageType, Party, PartyRole, Project, Record, Revision,
@@ -245,17 +245,19 @@ pub(crate) fn lift(
                     if idxs.len() > MAX_FOLIOS_LISTED {
                         fs.push("…");
                     }
-                    format!("{v:?} on {} folios ({})", idxs.len(), fs.join(", "))
+                    format!("{v:?} ×{} ({})", idxs.len(), fs.join(", "))
                 })
                 .collect::<Vec<_>>()
                 .join("; ");
             findings.file_level(
                 Code::imp(104),
                 Severity::Warning,
-                format!(
-                    "per-folio {member} value `{name}` differs ({} distinct values), kept per page: {list}",
-                    st.folios_per_value.len()
-                ),
+                QetSay::PerFolioValueDiffers {
+                    member: member.into(),
+                    name: name.into(),
+                    distinct: st.folios_per_value.len().into(),
+                    list: list.into(),
+                },
             );
         }
     }
@@ -302,10 +304,9 @@ pub fn map(
                 ReportEntry::new(
                     Code::FOREIGN_VALUE,
                     Severity::Warning,
-                    format!(
-                        "folio `{}` is used by an earlier diagram; kept as found",
-                        e.printed
-                    ),
+                    QetSay::FolioKeptAsFound {
+                        folio: (&e.printed).into(),
+                    },
                 )
                 .at(loc)
                 .on(ew_schema::Kind::Page, page.as_uuid()),
@@ -323,11 +324,10 @@ pub fn map(
         findings.file_level(
             Code::imp(9),
             Severity::Warning,
-            format!(
-                "{} folios use QET's default folio label `%id/%total` (printed {} …); EW prints the folio index",
-                default_formula.len(),
-                default_formula.first().map_or("", String::as_str)
-            ),
+            QetSay::DefaultFolioLabel {
+                count: default_formula.len().into(),
+                example: default_formula.first().map_or("", String::as_str).into(),
+            },
         );
     }
 
@@ -537,7 +537,7 @@ pub fn map(
             "savedfilepath" => findings.file_level(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                "project property `savedfilepath` dropped (a local file path)",
+                QetSay::SavedFilePathDropped,
             ),
             // A variable that is a field of the project's own lives in the field alone (doc 09 §2.10).
             _ if own.iter().any(|f| f.name == *name) => {}
@@ -557,7 +557,10 @@ pub fn map(
         findings.file_level(
             Code::DROPPED_BY_DESIGN,
             Severity::Info,
-            format!("<{name}> ({n}) not imported"),
+            QetSay::TopLevelNotImported {
+                name: name.into(),
+                count: (*n).into(),
+            },
         );
     }
     let description = project
@@ -644,47 +647,43 @@ fn xref_format(project: &QetProject, findings: &mut Findings) -> Option<Value> {
         }
     }
     let (master, slave) = best.map_or_else(|| (ip.clone(), "(%f-%l%c)".to_owned()), |(f, _)| f);
-    let mut deviate = |message: String| findings.file_level(Code::imp(9), Severity::Warning, message);
+    let mut deviate = |say: QetSay| findings.file_level(Code::imp(9), Severity::Warning, say);
     for x in &project.xrefs {
-        let what = format!("masters of type `{}`", x.kind);
+        let kind = || x.kind.as_str().into();
         if shared(x) != (master.clone(), slave.clone()) {
-            deviate(format!(
-                "{what} use their own cross-reference formulas `{}` and `{}`; they print with `{master}` and `{slave}`, which most types use",
-                x.master_label, x.slave_label
-            ));
+            deviate(QetSay::XrefOwnFormulas {
+                kind: kind(),
+                own_master: (&x.master_label).into(),
+                own_slave: (&x.slave_label).into(),
+                master: (&master).into(),
+                slave: (&slave).into(),
+            });
         }
         if x.display != "contacts" {
-            deviate(format!(
-                "{what} show their contacts as a cross in QET; they print as a list of positions"
-            ));
+            deviate(QetSay::XrefDisplayCross { kind: kind() });
         }
         if x.snap_to != "label" {
-            deviate(format!(
-                "{what} print their cross-reference at the folio's bottom in QET; it prints under the label"
-            ));
+            deviate(QetSay::XrefSnapBottom { kind: kind() });
         }
         if !matches!(x.slave_pos.as_str(), "AlignBottom" | "AlignTop") {
-            deviate(format!(
-                "slaves of {what} print their master's position beside the label in QET; it prints under the label"
-            ));
+            deviate(QetSay::XrefSlavePosition { kind: kind() });
         }
-        for (kind, text) in &x.prefixes {
-            deviate(format!(
-                "{what}: the {kind}-contact prefix `{text}` is not printed"
-            ));
+        for (contact, text) in &x.prefixes {
+            deviate(QetSay::XrefPrefixNotPrinted {
+                kind: kind(),
+                contact: contact.into(),
+                text: text.into(),
+            });
         }
     }
     if !project.xrefs.is_empty() && master != ip {
-        deviate(format!(
-            "masters list their contacts with `{master}` in QET; they print with the folio-report format `{ip}`"
-        ));
+        deviate(QetSay::XrefMastersFormat {
+            master: (&master).into(),
+            report: (&ip).into(),
+        });
     }
     if let Some(f) = [&ip, &slave].into_iter().find(|f| f.contains("%f")) {
-        findings.file_level(
-            Code::imp(117),
-            Severity::Info,
-            format!("cross-references use QET's folio-index variable `%f` (`{f}`)"),
-        );
+        findings.file_level(Code::imp(117), Severity::Info, QetSay::XrefFolioIndex { value: f.into() });
     }
     Some(serde_json::json!({
         "name": "QElectroTech",

@@ -27,8 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::{Id, Uuid, v5};
 use ew_interop_api::{
-    Code, ImportBatch, ImportContext, ImportError, ImportInput, ImportMode, ImportReport, Limits,
-    LineageInfo, Severity, SourceInfo,
+    Arg, Code, ImportBatch, ImportContext, ImportError, ImportInput, ImportMode, ImportReport, Limits,
+    LineageInfo, QetSay, Severity, SourceInfo,
 };
 use ew_mltext::Ident;
 use ew_schema::{ImportLineage, LibDocument, LineageAnchor, Project, Record, Sha256};
@@ -197,7 +197,7 @@ impl QetProjectImporter {
                     Code::MALFORMED_ITEM,
                     Severity::Warning,
                     loc,
-                    "collection path given twice; the first definition is used",
+                    QetSay::CollectionPathTwice,
                 );
                 continue;
             }
@@ -223,7 +223,9 @@ impl QetProjectImporter {
                                 Code::MALFORMED_ITEM,
                                 Severity::Error,
                                 loc,
-                                format!("element definition refused: {e}"),
+                                QetSay::DefinitionRefused {
+                                    reason: e.to_string().into(),
+                                },
                             );
                             None
                         }
@@ -287,23 +289,22 @@ impl QetProjectImporter {
         );
         // The symbol map's rows (doc 14 §4.17): the starter FnDefs they bind travel with the batch.
         for b in self.map.rows() {
-            let message = match mapped.bound.get(&b.line) {
+            let say = match mapped.bound.get(&b.line) {
                 Some(n) => {
                     used_builtins.insert(b.key.clone());
-                    format!(
-                        "{}, line {}: {n} elements bound to `{}`",
-                        crate::MAP_FILE,
-                        b.line,
-                        b.key
-                    )
+                    QetSay::SymbolMapBound {
+                        file: crate::MAP_FILE.into(),
+                        line: b.line.into(),
+                        count: (*n).into(),
+                        key: (&b.key).into(),
+                    }
                 }
-                None => format!(
-                    "{}, line {}: no element of this set uses the definition it names",
-                    crate::MAP_FILE,
-                    b.line
-                ),
+                None => QetSay::SymbolMapUnused {
+                    file: crate::MAP_FILE.into(),
+                    line: b.line.into(),
+                },
             };
-            findings.file_level(Code::ALIAS_MAPPED, Severity::Info, message);
+            findings.file_level(Code::ALIAS_MAPPED, Severity::Info, say);
         }
         if mapped.chain_pairs {
             pages.project.settings.ip_pairing = Some(ew_schema::IpPairing {
@@ -327,7 +328,10 @@ impl QetProjectImporter {
         for path in &mapped.used_defs {
             if let Some(el) = defs.get(path).and_then(|d| d.import.as_ref()) {
                 for e in &el.entries {
-                    if e.code == Code::FONT_SUBSTITUTED && !fonts_seen.insert(e.message.clone()) {
+                    if e.code == Code::FONT_SUBSTITUTED
+                        && let Some(Arg::Text(family)) = e.say.arg("family")
+                        && !fonts_seen.insert(family.clone())
+                    {
                         continue;
                     }
                     findings.entry(e.clone());

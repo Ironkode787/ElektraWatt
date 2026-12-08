@@ -28,7 +28,7 @@ use ew_interop_api::ew_schema::{
     Project, Record, Side, Strip, TagSpec, Terminal, WireOverrides, starter,
 };
 use ew_interop_api::{
-    Code, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo, SourceLocation,
+    Code, EplanSay, ImportBatch, ImportError, ImportReport, ReportEntry, Severity, SourceInfo, SourceLocation,
     SourceRef,
 };
 use ew_mltext::{Ident, MlText};
@@ -179,13 +179,13 @@ struct Notes {
 }
 
 impl Notes {
-    fn push(&mut self, code: Code, severity: Severity, line: usize, message: String) {
+    fn push(&mut self, code: Code, severity: Severity, line: usize, say: EplanSay) {
         if self.entries.len() >= MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
         }
         self.entries
-            .push(ReportEntry::new(code, severity, message).at(SourceLocation {
+            .push(ReportEntry::new(code, severity, say).at(SourceLocation {
                 file: self.file.clone(),
                 line: u32::try_from(line).ok(),
                 ..SourceLocation::default()
@@ -253,7 +253,10 @@ fn level_of(text: &str, end: &str, line: usize, notes: &mut Notes) -> u8 {
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
                 line,
-                format!("the level `{text}` of `{end}` is no number: taken as 1"),
+                EplanSay::LevelNotNumber {
+                    level: text.into(),
+                    end: end.into(),
+                },
             );
         }
         1
@@ -336,7 +339,10 @@ pub fn read_report(
             Code::imp(206),
             Severity::Warning,
             1,
-            format!("the column `{header}` ({member}) is not in the table: its values are not imported"),
+            EplanSay::ReportColumnMissing {
+                header: header.into(),
+                member: member.to_string().into(),
+            },
         );
     }
     for h in &table.headers {
@@ -345,7 +351,7 @@ pub fn read_report(
                 Code::imp(206),
                 Severity::Warning,
                 1,
-                format!("the column `{h}` is not mapped: its values are not imported"),
+                EplanSay::ReportColumnUnmapped { header: h.into() },
             );
         }
     }
@@ -369,14 +375,19 @@ pub fn read_report(
                         Code::MALFORMED_ITEM,
                         Severity::Error,
                         line,
-                        format!("`{designation}` is not a designation: row dropped"),
+                        EplanSay::NotDesignation { value: designation.into() },
                     );
                     dropped += 1;
                     continue;
                 };
                 let dkey = format!("eplan:device:{designation}");
                 if records.iter().any(|r| matches!(r, Record::Device(d) if d.source_ref.as_ref().is_some_and(|s| s.key == dkey))) {
-                    notes.push(Code::DROPPED_BY_DESIGN, Severity::Info, line, format!("`{designation}` is listed twice: kept once"));
+                    notes.push(
+                        Code::DROPPED_BY_DESIGN,
+                        Severity::Info,
+                        line,
+                        EplanSay::ListedTwice { value: designation.into() },
+                    );
                     continue;
                 }
                 let mut extra = Extra::new();
@@ -460,7 +471,9 @@ pub fn read_report(
                         Code::MALFORMED_ITEM,
                         Severity::Error,
                         line,
-                        format!("`{strip}:{designation}` is not a strip and a terminal: row dropped"),
+                        EplanSay::NotStripAndTerminal {
+                            value: format!("{strip}:{designation}").into(),
+                        },
                     );
                     dropped += 1;
                     continue;
@@ -538,7 +551,10 @@ pub fn read_report(
                         Code::imp(207),
                         Severity::Info,
                         line,
-                        format!("`{strip}:{designation}` level {level} folded into one multi-level terminal"),
+                        EplanSay::LevelFolded {
+                            terminal: format!("{strip}:{designation}").into(),
+                            level: u64::from(level).into(),
+                        },
                     );
                     last = Some((strip, designation, level));
                     continue;
@@ -552,7 +568,9 @@ pub fn read_report(
                             Code::DROPPED_BY_DESIGN,
                             Severity::Info,
                             line,
-                            format!("`{strip}:{designation}` is listed twice: kept once"),
+                            EplanSay::ListedTwice {
+                                value: format!("{strip}:{designation}").into(),
+                            },
                         );
                     }
                     continue;
@@ -649,10 +667,10 @@ pub fn read_report(
                         Code::imp(207),
                         Severity::Info,
                         *line,
-                        format!(
-                            "`{strip}:{designation}` is one multi-level terminal of the levels {}",
-                            list.join(", ")
-                        ),
+                        EplanSay::MultiLevelTerminal {
+                            terminal: format!("{strip}:{designation}").into(),
+                            levels: list.join(", ").into(),
+                        },
                     );
                 }
                 // The connection point of side `side` (0 the first, 1 the second) of `level` of the terminal `text`
@@ -708,7 +726,10 @@ pub fn read_report(
                             Code::UNRESOLVED_REFERENCE,
                             Severity::Warning,
                             line,
-                            format!("`{from}` to `{to}`: an end is no terminal of this list (a device's connection points need its part): connection dropped"),
+                            EplanSay::ConnectionEndNotTerminal {
+                                from: from.into(),
+                                to: to.into(),
+                            },
                         );
                         dropped += 1;
                         continue;
@@ -718,7 +739,7 @@ pub fn read_report(
                             Code::MALFORMED_ITEM,
                             Severity::Warning,
                             line,
-                            format!("`{from}` to itself: dropped"),
+                            EplanSay::ConnectionToItself { value: from.into() },
                         );
                         dropped += 1;
                         continue;
@@ -756,7 +777,7 @@ pub fn read_report(
                         Code::DROPPED_BY_DESIGN,
                         Severity::Info,
                         0,
-                        "a connection joins the first side of its first terminal and the second side of its other: the sides are not in the list".to_owned(),
+                        EplanSay::ConnectionSidesAssumed,
                     );
                 }
             }

@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_interop_api::{Code, Severity};
+use ew_interop_api::{Code, QetSay, Severity};
 use ew_mltext::MlText;
 use ew_schema::{
     Bounds, ContinuationPolicy, EmbedSpec, FormDef, Page, Record, ReportBlock, ReportKind, ReportSource,
@@ -134,7 +134,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
                 loc,
-                "a table with its own query is not imported",
+                QetSay::TableOwnQuery,
             );
             continue;
         };
@@ -144,8 +144,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
             findings.file_level(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
-                "QET's tables are imported as report blocks: they list ElektraWatt's columns in ElektraWatt's \
-                 table style",
+                QetSay::TablesAsReportBlocks,
             );
         }
         let diagrams: Vec<usize> = chain.iter().map(|&c| tables[c].0).collect();
@@ -205,7 +204,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
                     Code::MALFORMED_ITEM,
                     Severity::Warning,
                     loc,
-                    "a table without a usable position and size is not imported",
+                    QetSay::TableNoPosition,
                 );
                 continue;
             };
@@ -221,10 +220,9 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
                     Code::DROPPED_BY_DESIGN,
                     Severity::Info,
                     loc,
-                    format!(
-                        "this table continues the table on folio {}; only that one is drawn",
-                        f.folio
-                    ),
+                    QetSay::TableContinues {
+                        folio: (&f.folio).into(),
+                    },
                 );
             }
         }
@@ -238,7 +236,7 @@ pub fn map(project: &QetProject, facts: &[DiagramFacts], ids: &Ids, findings: &m
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,
                 loc,
-                "a table that continues no table of the project is not imported",
+                QetSay::TableOrphan,
             );
         }
     }

@@ -24,7 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::{Id, Uuid};
-use ew_interop_api::{Code, ReportEntry, Severity};
+use ew_interop_api::{Code, QetSay, ReportEntry, Severity};
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
     Align, Cable, Device, DeviceAspects, FnRole, FrozenTag, Function, FunctionKind, IpDirection, IpSpec,
@@ -499,12 +499,12 @@ impl Mx<'_, '_> {
     }
 
     /// A finding at element `e`.
-    pub(crate) fn at(&mut self, e: &Elem<'_>, code: Code, severity: Severity, message: impl Into<String>) {
+    pub(crate) fn at(&mut self, e: &Elem<'_>, code: Code, severity: Severity, say: QetSay) {
         let folio = self.folio(e.diagram).to_owned();
         let loc = self
             .findings
             .loc(Some(&folio), Some(e.ek.clone()), Some(e.el.line));
-        self.findings.push(code, severity, loc, message);
+        self.findings.push(code, severity, loc, say);
     }
 
     /// A finding at element `e` about the device `device` it emits (the entry's target).
@@ -514,14 +514,14 @@ impl Mx<'_, '_> {
         device: Id<Device>,
         code: Code,
         severity: Severity,
-        message: impl Into<String>,
+        say: QetSay,
     ) {
         let folio = self.folio(e.diagram).to_owned();
         let loc = self
             .findings
             .loc(Some(&folio), Some(e.ek.clone()), Some(e.el.line));
         self.findings.entry(
-            ReportEntry::new(code, severity, message)
+            ReportEntry::new(code, severity, say)
                 .at(loc)
                 .on(ew_schema::Kind::Device, device.as_uuid()),
         );
@@ -639,7 +639,7 @@ impl Mx<'_, '_> {
         aspects: DeviceAspects,
     ) {
         let Some(def) = e.def() else {
-            self.drop_element(e, "the definition references a built-in function definition");
+            self.drop_element(e, "builtin-fndef");
             return;
         };
         let folio = self.folio(e.diagram).to_owned();
@@ -664,20 +664,14 @@ impl Mx<'_, '_> {
                 device_id,
                 Code::imp(103),
                 Severity::Info,
-                format!(
-                    "label `{}` is carried by several elements; kept as frozen tag, so that each prints it as QET does",
-                    label.trim()
-                ),
+                QetSay::LabelShared { label: label.trim().into() },
             ),
             TagOutcome::Frozen => self.at_device(
                 e,
                 device_id,
                 Code::imp(103),
                 Severity::Info,
-                format!(
-                    "label `{}` does not fit the page rule {{page}}{{letter}}{{counter}}; kept as frozen tag",
-                    label.trim()
-                ),
+                QetSay::LabelOffRule { label: label.trim().into() },
             ),
             TagOutcome::Unlabeled => *unlabeled.entry(e.diagram).or_default() += 1,
             TagOutcome::Invalid => {
@@ -687,10 +681,7 @@ impl Mx<'_, '_> {
                     device_id,
                     Code::FOREIGN_VALUE,
                     Severity::Warning,
-                    format!(
-                        "label `{}` is not an identifier; kept as text, tag not numbered",
-                        label.trim()
-                    ),
+                    QetSay::LabelNotIdent { label: label.trim().into() },
                 );
             }
         }
@@ -718,7 +709,7 @@ impl Mx<'_, '_> {
                 device,
                 Code::imp(116),
                 Severity::Warning,
-                "slave element without a linked master: own device, function promoted to main",
+                QetSay::SlaveWithoutMaster,
             );
         }
     }
@@ -913,7 +904,7 @@ impl Mx<'_, '_> {
                         e,
                         Code::MALFORMED_ITEM,
                         Severity::Warning,
-                        format!("element text {n} skipped: bad x/y"),
+                        QetSay::ElementTextBadPosition { number: n.into() },
                     );
                     break;
                 };
@@ -1032,7 +1023,7 @@ impl Mx<'_, '_> {
             e,
             Code::UNRESOLVED_REFERENCE,
             Severity::Error,
-            format!("element dropped: {why}"),
+            QetSay::ElementDropped { reason: why.into() },
         );
         self.out.dropped += 1;
         let page = self.inp.pages.pages[e.diagram].id;
@@ -1138,7 +1129,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
                         Code::imp(120),
                         Severity::Info,
                         loc,
-                        "element UUID shared with an earlier element (copy-paste); disambiguated by folio and occurrence",
+                        QetSay::ElementUuidShared,
                     );
                     ek
                 }
@@ -1156,17 +1147,15 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
             let (Some(import), Some(pos)) = (import, pos) else {
                 let folio = mx.folio(d.index).to_owned();
                 let loc = mx.findings.loc(Some(&folio), Some(ek.clone()), Some(el.line));
-                let why = if pos.is_none() {
-                    "position out of range".to_owned()
+                let say = if pos.is_none() {
+                    QetSay::ElementDroppedPosition
                 } else {
-                    format!("element definition `{}` not found or refused", el.type_path)
+                    QetSay::ElementDroppedDefinition {
+                        path: (&el.type_path).into(),
+                    }
                 };
-                mx.findings.push(
-                    Code::UNRESOLVED_REFERENCE,
-                    Severity::Error,
-                    loc,
-                    format!("element dropped: {why}"),
-                );
+                mx.findings
+                    .push(Code::UNRESOLVED_REFERENCE, Severity::Error, loc, say);
                 mx.out.dropped += 1;
                 mx.out.registry.insert(
                     (d.index, key.clone()),
@@ -1395,7 +1384,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
                     e,
                     Code::DROPPED_BY_DESIGN,
                     Severity::Info,
-                    "thumbnail element is a graphic; not imported (no page-item records yet)",
+                    QetSay::ThumbnailGraphic,
                 );
                 let folio = mx.folio(e.diagram).to_owned();
                 mx.out.registry.insert(
@@ -1418,7 +1407,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
     for (i, (e, c)) in elems.iter().zip(&classes).enumerate() {
         let Class::CableMark { head } = c else { continue };
         let (Some(&k), Some(def)) = (cable_of.get(head), e.def()) else {
-            mx.drop_element(e, "its cable or its function definition was not imported");
+            mx.drop_element(e, "cable-or-fndef");
             continue;
         };
         let device = mx.out.cables[k].device;
@@ -1448,7 +1437,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
             mx.master_label.insert(e.ek.clone(), (*l).to_owned());
         }
         let (Some(device), Some(def)) = (device_of.get(master).copied(), e.def()) else {
-            mx.drop_element(e, "its master or its function definition was not imported");
+            mx.drop_element(e, "master-or-fndef");
             continue;
         };
         // A contact the symbol map binds prints its device's tag where its tag text stands, when the master's tag prints
@@ -1483,22 +1472,20 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
     for (d, n) in unlabeled {
         let folio = mx.folio(d).to_owned();
         let loc = mx.findings.loc(Some(&folio), None, None);
-        let text = if n == 1 {
-            format!(
-                "1 element without label: its device tag carries the element prefix letter (else `{FALLBACK_LETTER}`) and is numbered on import; the page prints no tag for it, as QET prints none"
-            )
-        } else {
-            format!(
-                "{n} elements without label: device tags carry the element prefix letter (else `{FALLBACK_LETTER}`) and are numbered on import; the page prints no tag for them, as QET prints none"
-            )
+        let say = QetSay::ElementsUnlabelled {
+            count: n.into(),
+            letter: FALLBACK_LETTER.into(),
         };
-        mx.findings.push(UNLABELED, Severity::Info, loc, text);
+        mx.findings.push(UNLABELED, Severity::Info, loc, say);
     }
     for (name, n) in std::mem::take(&mut mx.infos_seen) {
         mx.findings.file_level(
             Code::FOREIGN_VALUE,
             Severity::Warning,
-            format!("element information `{name}` kept as text on {n} elements (not mapped to part, data or structure fields)"),
+            QetSay::ElementInfoKept {
+                name: name.into(),
+                count: n.into(),
+            },
         );
     }
     mx.out
@@ -1541,7 +1528,7 @@ fn map_reports(
         for (i, _) in reports {
             mx.drop_element(
                 &elems[i],
-                "folio report needs the built-in interruption point `ew.fn.ip`, which is not available",
+                "ip-fndef",
             );
         }
         return;
@@ -1618,10 +1605,11 @@ fn map_reports(
                 &elems[s],
                 Code::imp(115),
                 Severity::Warning,
-                format!(
-                    "folio-report pair names differ: source `{a}`, target `{b}`; the pair is named `{}`",
-                    name.as_str()
-                ),
+                QetSay::FolioReportNamesDiffer {
+                    source: a.into(),
+                    target: b.into(),
+                    pair: name.as_str().into(),
+                },
             );
         }
         name_of.insert(s, name.clone());
@@ -1650,11 +1638,10 @@ fn map_reports(
                     &elems[i],
                     Code::imp(115),
                     Severity::Warning,
-                    format!(
-                        "folio report `{}` is linked to no other report in QET but shares its name with other reports; named `{}` so that it stays unpaired",
-                        n.as_str(),
-                        name.as_str()
-                    ),
+                    QetSay::FolioReportSharesName {
+                        name: n.as_str().into(),
+                        named: name.as_str().into(),
+                    },
                 );
                 name
             }
@@ -1685,10 +1672,10 @@ fn map_reports(
         mx.findings.file_level(
             Code::imp(115),
             Severity::Warning,
-            format!(
-                "interruption-point name `{name}` has {} explicit QET pairs: chain order set (sort 2i, 2i + 1) and the project pairs in chain mode",
-                pairs.len()
-            ),
+            QetSay::IpNameExplicitPairs {
+                name: name.into(),
+                count: pairs.len().into(),
+            },
         );
     }
 
@@ -1700,10 +1687,9 @@ fn map_reports(
                 e,
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
-                format!(
-                    "folio report with {} terminals; only the first is the interruption point's connection point",
-                    e.terminal_count()
-                ),
+                QetSay::FolioReportTerminals {
+                    count: e.terminal_count().into(),
+                },
             );
         }
         let mut cps: Vec<Option<u16>> = vec![None; e.terminal_count()];
@@ -1745,7 +1731,10 @@ fn map_reports(
             Code::imp(115),
             Severity::Warning,
             loc,
-            format!("{n} folio-report names synthesised as IP-{folio}-<n> (no label or text on either end)"),
+            QetSay::FolioReportNamesSynthesised {
+                count: n.into(),
+                folio: (&folio).into(),
+            },
         );
     }
 }

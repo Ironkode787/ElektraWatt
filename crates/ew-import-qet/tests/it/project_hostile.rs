@@ -168,26 +168,26 @@ fn item_garbage_becomes_findings() {
     let malformed = with_code(&batch, Code::MALFORMED_ITEM);
     // x="NaN" is an error, the orientation and the segment length are warnings.
     assert!(
-        malformed.iter().any(|e| e.message == "element skipped: bad x/y"),
+        malformed.iter().any(|e| e.say.kind == "qet-element-bad-position"),
         "{malformed:?}"
     );
     assert!(
         malformed
             .iter()
-            .any(|e| e.message.starts_with("invalid orientation")),
+            .any(|e| e.say.kind == "qet-orientation-invalid"),
         "{malformed:?}"
     );
     assert!(
         malformed
             .iter()
-            .any(|e| e.message == "segment dropped: bad length"),
+            .any(|e| e.say.kind == "qet-segment-bad-length"),
         "{malformed:?}"
     );
     let dropped = with_code(&batch, Code::DROPPED_BY_DESIGN);
     assert!(
         dropped
             .iter()
-            .any(|e| e.message == "unsupported unknown_thing dropped"),
+            .any(|e| e.say.to_string() == "qet-element-unsupported: name=unknown_thing"),
         "{dropped:?}"
     );
 }
@@ -214,12 +214,12 @@ fn an_xinclude_is_reported_and_never_followed() {
 </diagram>
 </project>"#;
     let batch = import(xml).unwrap();
-    let dropped: Vec<&str> = with_code(&batch, Code::DROPPED_BY_DESIGN)
+    let dropped: Vec<String> = with_code(&batch, Code::DROPPED_BY_DESIGN)
         .iter()
-        .map(|e| e.message.as_str())
-        .filter(|m| m.contains("include"))
+        .map(|e| e.say.to_string())
+        .filter(|m| m.contains("=include"))
         .collect();
-    assert_eq!(dropped, ["unsupported include dropped"]);
+    assert_eq!(dropped, ["qet-element-unsupported: name=include"]);
     assert!(
         batch
             .records
@@ -245,13 +245,13 @@ fn a_thumbnail_element_is_dropped_in_words() {
 </diagram>
 </project>"#;
     let batch = import(xml).expect("lenient import");
-    let dropped: Vec<&str> = with_code(&batch, Code::DROPPED_BY_DESIGN)
+    let dropped: Vec<String> = with_code(&batch, Code::DROPPED_BY_DESIGN)
         .iter()
-        .map(|e| e.message.as_str())
-        .filter(|m| m.contains("thumbnail"))
+        .map(|e| e.say.to_string())
+        .filter(|m| m == "qet-thumbnail-graphic")
         .collect();
     assert_eq!(
         dropped,
-        ["thumbnail element is a graphic; not imported (no page-item records yet)"]
+        ["qet-thumbnail-graphic"]
     );
 }

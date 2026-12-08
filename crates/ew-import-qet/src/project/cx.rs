@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use ew_ids::{Id, Uuid, v5};
-use ew_interop_api::{Code, ReportEntry, Severity, SourceLocation, SourceRef};
+use ew_interop_api::{Code, QetSay, ReportEntry, Severity, SourceLocation, SourceRef};
 use ew_schema::{Dir4, Function, ImportLineage, Junction, Page};
 use ew_units::{Nm, Orient2, Pt2};
 
@@ -77,14 +77,14 @@ impl Findings {
     }
 
     /// Records a finding at `loc`.
-    pub fn push(&mut self, code: Code, severity: Severity, loc: SourceLocation, message: impl Into<String>) {
-        self.entry(ReportEntry::new(code, severity, message).at(loc));
+    pub fn push(&mut self, code: Code, severity: Severity, loc: SourceLocation, say: QetSay) {
+        self.entry(ReportEntry::new(code, severity, say).at(loc));
     }
 
     /// Records a finding of the whole file (no item location).
-    pub fn file_level(&mut self, code: Code, severity: Severity, message: impl Into<String>) {
+    pub fn file_level(&mut self, code: Code, severity: Severity, say: QetSay) {
         let loc = self.loc(None, None, None);
-        self.push(code, severity, loc, message);
+        self.push(code, severity, loc, say);
     }
 
     /// Records a ready entry (from an element definition, for example).
@@ -118,10 +118,11 @@ impl Findings {
                 ReportEntry::new(
                     Code::LIMIT,
                     Severity::Error,
-                    format!(
-                        "{total} further findings not listed (at most {} per project): {per_code}",
-                        self.cap
-                    ),
+                    QetSay::ProjectFindingsCapped {
+                        count: total.into(),
+                        limit: self.cap.into(),
+                        per_code: per_code.into(),
+                    },
                 )
                 .at(loc),
             );

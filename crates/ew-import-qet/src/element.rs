@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use ew_ids::{Id, Uuid, v5};
 use ew_interop_api::{
     ImportBatch, ImportContext, ImportError, ImportInput, ImportReport, InputNameError, Limits, LineageInfo,
-    ReportEntry, SourceInfo, SourceRef, check_file_name,
+    QetSay, ReportEntry, SourceInfo, SourceRef, check_file_name,
 };
 use ew_mltext::{Ident, LangTag, MlText};
 use ew_schema::{
@@ -233,10 +233,7 @@ pub(crate) fn read_on_stack(
             let lang = name.attribute("lang").unwrap_or("");
             match LangTag::parse_lenient(lang) {
                 Ok(tag) => names.push((tag, text)),
-                Err(_) => ctx.unsupported(
-                    name,
-                    format!("name with language {lang:?} dropped: not a language tag"),
-                ),
+                Err(_) => ctx.unsupported(name, QetSay::NameLanguageDropped { value: lang.into() }),
             }
         }
     }
@@ -260,7 +257,7 @@ pub(crate) fn read_on_stack(
         match node.tag_name().name() {
             "description" => prims::parse_description(node, &mut ctx, &mut parsed),
             "uuid" | "names" | "kindInformations" | "informations" | "elementInformations" => {}
-            other => ctx.unsupported(node, format!("unsupported element <{other}> dropped")),
+            other => ctx.unsupported(node, QetSay::ElementUnsupported { name: other.into() }),
         }
     }
 

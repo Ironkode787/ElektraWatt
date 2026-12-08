@@ -47,12 +47,8 @@ fn check_flood(text: &str, name: &str) {
     // 100 000 unsupported elements and one black-box finding, of which 1 000 are listed.
     let suppressed = CHILDREN + 1 - MAX_ENTRIES_PER_DEFINITION;
     assert_eq!(suppressed, 99_001);
-    assert!(
-        last.message
-            .starts_with(&format!("{suppressed} further findings")),
-        "{}",
-        last.message
-    );
+    assert_eq!(last.say.kind, "qet-findings-over-cap");
+    assert_eq!(last.say.arg("count"), Some(&suppressed.into()));
     // The location of a finding is the line `roxmltree` reports for its element.
     let doc = roxmltree::Document::parse(text).unwrap();
     let k = MAX_ENTRIES_PER_DEFINITION - 1;
@@ -445,15 +441,9 @@ fn check_style_cap(el: &ElementImport, dropped: usize) {
     let summary = el
         .entries
         .iter()
-        .find(|e| e.message.contains("unsupported style pairs dropped: at most"))
+        .find(|e| e.say.kind == "qet-style-pairs-over-budget")
         .expect("the summary entry");
-    assert!(
-        summary
-            .message
-            .starts_with(&format!("{dropped} unsupported style pairs dropped")),
-        "{}",
-        summary.message
-    );
+    assert_eq!(summary.say.arg("count"), Some(&dropped.into()));
 }
 
 /// N5: 200 000 lines of 3 unsupported pairs each (1,000,000 attributes, over the element preset's count)

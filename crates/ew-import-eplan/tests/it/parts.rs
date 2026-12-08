@@ -119,9 +119,9 @@ fn extras_are_kept_or_reported() {
     assert_eq!(read.format, "part-xml");
     assert_eq!(part.body["eplan.accessories"][0]["part_number"], "2904603");
     assert_eq!(part.body["free_props"][0]["key"], "colour");
-    let said: Vec<&str> = read.entries.iter().map(|e| e.message.as_str()).collect();
-    assert!(said.iter().any(|m| m.contains("drilling positions")), "{said:?}");
-    assert!(said.iter().any(|m| m.contains("picture")), "{said:?}");
+    let said: Vec<&str> = read.entries.iter().map(|e| e.say.kind).collect();
+    assert!(said.contains(&"eplan-part-drilling"), "{said:?}");
+    assert!(said.contains(&"eplan-part-picture"), "{said:?}");
 }
 
 /// EW-IMP-202: a template whose function definition the table does not map gives generic pins; the user's own row maps it.
@@ -211,7 +211,7 @@ fn a_repeated_free_property_keeps_the_last_value() {
     assert!(
         read.entries
             .iter()
-            .any(|e| e.message.contains("the last value is kept"))
+            .any(|e| e.say.kind == "eplan-part-free-property-twice")
     );
 }
 

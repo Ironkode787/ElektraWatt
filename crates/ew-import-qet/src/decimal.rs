@@ -47,6 +47,17 @@ pub enum DecimalError {
     OutOfRange,
 }
 
+impl DecimalError {
+    /// The reason as the word a finding stores (`syntax`, `too-long`, `out-of-range`), which the program words.
+    pub fn word(self) -> &'static str {
+        match self {
+            DecimalError::Syntax => "syntax",
+            DecimalError::TooLong => "too-long",
+            DecimalError::OutOfRange => "out-of-range",
+        }
+    }
+}
+
 impl fmt::Display for DecimalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {

@@ -38,14 +38,16 @@ use ew_units::arith::div_round_ties_even;
 use ew_units::{Nm, Pt2, Rect};
 use roxmltree::Node;
 
-use super::{ItemError, Parsed, PrimCtx};
+use ew_interop_api::QetSay;
+
+use super::{ItemError, Parsed, PrimCtx, value_bad};
 use crate::decimal::{Decimal, DecimalError, isqrt_round};
 use crate::style::{StyleSpec, parse_style};
 use crate::{MAX_STYLE_PAIRS_PER_PRIMITIVE, MAX_UNSUPPORTED_STYLE_PAIRS_KEPT};
 
 /// Maps an exact-decimal arithmetic failure to an [`ItemError`].
 fn ov<T>(r: Result<T, DecimalError>, what: &str) -> Result<T, ItemError> {
-    r.map_err(|e| ItemError(format!("{what}: {e}")))
+    r.map_err(|e| value_bad(what, e))
 }
 
 /// Parses the `style` attribute of `node`, reporting unsupported pairs and keeping them in `extra`, within
@@ -57,23 +59,26 @@ fn style(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, extra: &mut Extra) -> StyleS
     let kept = s.unsupported.len().min(MAX_UNSUPPORTED_STYLE_PAIRS_KEPT);
     let granted = ctx.claim_style_pairs(kept);
     for (k, v) in &s.unsupported[..granted] {
-        ctx.unsupported(node, format!("style {k}:{v} not supported"));
+        ctx.unsupported(
+            node,
+            QetSay::StyleUnsupported {
+                name: k.into(),
+                value: v.into(),
+            },
+        );
         extra.insert(format!("qet.style.{k}"), serde_json::Value::String(v.clone()));
     }
     let over_cap = s.unsupported.len() - kept;
     if over_cap > 0 {
-        ctx.unsupported(
-            node,
-            format!("{over_cap} further unsupported style pairs dropped"),
-        );
+        ctx.unsupported(node, QetSay::StylePairsDropped { count: over_cap.into() });
     }
     if s.dropped_pairs > 0 {
         ctx.unsupported(
             node,
-            format!(
-                "{} further style pairs not parsed: at most {MAX_STYLE_PAIRS_PER_PRIMITIVE} are read per primitive",
-                s.dropped_pairs
-            ),
+            QetSay::StylePairsNotParsed {
+                count: s.dropped_pairs.into(),
+                limit: MAX_STYLE_PAIRS_PER_PRIMITIVE.into(),
+            },
         );
     }
     s
@@ -101,10 +106,7 @@ pub fn line(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> Resu
     for (attr, end, other, length) in [("end1", from, to, length1), ("end2", to, from, length2)] {
         let kind = node.attribute(attr).unwrap_or("none");
         if !matches!(kind, "none" | "simple" | "triangle" | "circle" | "diamond") {
-            ctx.unsupported(
-                node,
-                format!("line end {kind} not supported, drawn without marker"),
-            );
+            ctx.unsupported(node, QetSay::LineEndUnsupported { value: kind.into() });
         }
         markers.extend(end_marker(kind, end, other, length, stroke.as_ref())?);
     }
@@ -128,7 +130,7 @@ fn pt(x: i128, y: i128) -> Result<Pt2, ItemError> {
     let conv = |v: i128| {
         i64::try_from(v)
             .map(Nm)
-            .map_err(|_| ItemError("marker coordinate out of range".to_owned()))
+            .map_err(|_| ItemError(QetSay::ItemMarkerCoordinate))
     };
     Ok(Pt2::new(conv(x)?, conv(y)?))
 }
@@ -153,7 +155,7 @@ pub fn end_marker(
     let (ex, ey) = (i128::from(end.x.0), i128::from(end.y.0));
     let (dx, dy) = (ex - i128::from(other.x.0), ey - i128::from(other.y.0));
     let len = isqrt_round(dx.unsigned_abs().pow(2) + dy.unsigned_abs().pow(2));
-    let len = i128::try_from(len).map_err(|_| ItemError("line length out of range".to_owned()))?;
+    let len = i128::try_from(len).map_err(|_| ItemError(QetSay::ItemLineLength))?;
     if len == 0 {
         return Ok(None);
     }
@@ -187,7 +189,7 @@ pub fn end_marker(
         }
         "circle" => Primitive::Circle(CirclePrim {
             centre: pt_of(back(half))?,
-            r: Nm(i64::try_from(half).map_err(|_| ItemError("marker radius out of range".to_owned()))?),
+            r: Nm(i64::try_from(half).map_err(|_| ItemError(QetSay::ItemMarkerRadius))?),
             stroke,
             fill: Some(colour),
             extra: Extra::new(),
@@ -319,7 +321,7 @@ pub fn arc(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> Resul
     let mut extra = Extra::new();
     let s = style(node, ctx, &mut extra);
     if s.fill.is_some() {
-        ctx.unsupported(node, "arc filling not supported, drawn unfilled");
+        ctx.unsupported(node, QetSay::ArcFillUnsupported);
     }
     out.graphics.push(Primitive::Arc(ArcPrim {
         rect,
@@ -365,7 +367,13 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
         value.get_or_insert(a.value());
     }
     let value = |name: String, v: &str| -> Result<Decimal, ItemError> {
-        Decimal::parse(v).map_err(|e| ItemError(format!("attribute {name}={v:?}: {e}")))
+        Decimal::parse(v).map_err(|e| {
+            ItemError(QetSay::ItemAttributeBad {
+                name: name.into(),
+                value: v.into(),
+                reason: e.word().into(),
+            })
+        })
     };
     let mut points = Vec::new();
     // Consecutive indices from 1 until `x<k>` is missing; a missing `y<k>` is an error.
@@ -374,15 +382,12 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
             break;
         };
         let x = ctx.rel_x(value(format!("x{k}"), x)?)?;
-        let y = y.ok_or_else(|| ItemError(format!("missing attribute y{k}")))?;
+        let y = y.ok_or_else(|| ItemError(QetSay::ItemAttributeMissing { name: format!("y{k}").into() }))?;
         let y = ctx.rel_y(value(format!("y{k}"), y)?)?;
         points.push(Pt2::new(x, y));
     }
     if points.len() < 2 {
-        return Err(ItemError(format!(
-            "polygon has {} point(s), at least 2 needed",
-            points.len()
-        )));
+        return Err(ItemError(QetSay::ItemPolygonPoints { count: points.len().into() }));
     }
     let closed = node.attribute("closed") != Some("false");
     let mut extra = Extra::new();
@@ -407,7 +412,7 @@ pub fn polygon(node: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) -> R
 
 #[cfg(test)]
 mod tests {
-    use ew_interop_api::{Code, ReportEntry};
+    use ew_interop_api::{Code, ReportEntry, Say};
     use ew_schema::Dash;
     use ew_units::Grid;
 
@@ -464,7 +469,7 @@ mod tests {
     #[test]
     fn missing_attribute_is_item_error() {
         let (r, out, _) = run(r#"<line x1="0" y1="0" x2="1"/>"#, line);
-        assert!(r.unwrap_err().0.contains("y2"));
+        assert_eq!(r.unwrap_err().0, QetSay::ItemAttributeMissing { name: "y2".into() });
         assert!(out.graphics.is_empty());
         let (r, ..) = run(r#"<line x1="abc" y1="0" x2="1" y2="1"/>"#, line);
         assert!(r.is_err());
@@ -646,8 +651,8 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
         assert_eq!(
-            entries[0].message,
-            "line end square not supported, drawn without marker"
+            entries[0].say,
+            Say::from(QetSay::LineEndUnsupported { value: "square".into() })
         );
     }
 
@@ -777,7 +782,7 @@ mod tests {
         assert!(r.is_err());
         assert!(out.graphics.is_empty());
         let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="1"/>"#, polygon);
-        assert!(r.unwrap_err().0.contains("y2"));
+        assert_eq!(r.unwrap_err().0, QetSay::ItemAttributeMissing { name: "y2".into() });
         let (r, out, _) = run(r#"<polygon x1="0" y1="0" x2="1" y2="1" x4="5" y4="5"/>"#, polygon);
         r.unwrap();
         let Primitive::Polygon(g) = only_prim(&out) else {
@@ -798,7 +803,14 @@ mod tests {
         };
         assert_eq!(g.points, vec![p(0, 0), p(px("1").0, px("1").0)]);
         let (r, ..) = run(r#"<polygon x1="0" y1="0" x2="z" y2="1"/>"#, polygon);
-        assert_eq!(r.unwrap_err().0, "attribute x2=\"z\": not a decimal number");
+        assert_eq!(
+            r.unwrap_err().0,
+            QetSay::ItemAttributeBad {
+                name: "x2".into(),
+                value: "z".into(),
+                reason: "syntax".into()
+            }
+        );
     }
 
     #[test]
@@ -808,7 +820,13 @@ mod tests {
         r.unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].code, Code::DROPPED_BY_DESIGN);
-        assert_eq!(entries[0].message, "style line-style:wavy not supported");
+        assert_eq!(
+            entries[0].say,
+            Say::from(QetSay::StyleUnsupported {
+                name: "line-style".into(),
+                value: "wavy".into()
+            })
+        );
         let Primitive::Rect(rc) = only_prim(&out) else {
             panic!()
         };
@@ -834,7 +852,7 @@ mod tests {
         assert_eq!(entries.len(), MAX_UNSUPPORTED_STYLE_PAIRS_KEPT + 1);
         let last = entries.last().unwrap();
         assert_eq!(last.code, Code::DROPPED_BY_DESIGN);
-        assert_eq!(last.message, "12 further unsupported style pairs dropped");
+        assert_eq!(last.say, Say::from(QetSay::StylePairsDropped { count: 12usize.into() }));
     }
 
     #[test]
@@ -856,11 +874,8 @@ mod tests {
         let entries = ctx.take_entries();
         let last = entries.last().unwrap();
         assert_eq!(last.code, Code::DROPPED_BY_DESIGN);
-        assert!(
-            last.message.starts_with("200 unsupported style pairs dropped"),
-            "{}",
-            last.message
-        );
+        assert_eq!(last.say.kind, "qet-style-pairs-over-budget");
+        assert_eq!(last.say.arg("count"), Some(&200usize.into()));
     }
 
     #[test]

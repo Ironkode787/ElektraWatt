@@ -37,7 +37,7 @@ pub mod text;
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
-use ew_interop_api::{Code, ReportEntry, Severity, SourceLocation};
+use ew_interop_api::{Code, QetSay, ReportEntry, Severity, SourceLocation};
 use ew_schema::{Dir4, Primitive, TextSlot};
 use ew_units::{Nm, Pt2};
 use roxmltree::Node;
@@ -46,10 +46,10 @@ use crate::decimal::Decimal;
 use crate::xml::LineIndex;
 use crate::{MAX_ENTRIES_PER_DEFINITION, MAX_UNSUPPORTED_STYLE_PAIRS_PER_DEFINITION};
 
-/// An item that cannot be mapped (missing required attribute, unparsable number, too few points). The
-/// dispatcher reports it as EW-IMP-002 (error) and skips the item.
+/// An item that cannot be mapped (missing required attribute, unparsable number, too few points), with what the
+/// finding says. The dispatcher reports it as EW-IMP-002 (error) and skips the item.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ItemError(pub String);
+pub struct ItemError(pub QetSay);
 
 /// A terminal of the definition: becomes a `SymbolCp` and a `CpDef` with index = definition order.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -143,12 +143,12 @@ impl<'a> PrimCtx<'a> {
     }
 
     /// Records a finding at `node`, or only counts it once [`MAX_ENTRIES_PER_DEFINITION`] are recorded.
-    pub fn report(&mut self, node: Node<'_, '_>, code: Code, severity: Severity, message: impl Into<String>) {
+    pub fn report(&mut self, node: Node<'_, '_>, code: Code, severity: Severity, say: QetSay) {
         if self.entries.len() >= MAX_ENTRIES_PER_DEFINITION {
             self.suppressed = (self.suppressed.0 + 1, self.suppressed.1.max(severity));
             return;
         }
-        let entry = ReportEntry::new(code, severity, message).at(self.location(node));
+        let entry = ReportEntry::new(code, severity, say).at(self.location(node));
         self.entries.push(entry);
     }
 
@@ -164,10 +164,10 @@ impl<'a> PrimCtx<'a> {
                 ReportEntry::new(
                     Code::DROPPED_BY_DESIGN,
                     Severity::Info,
-                    format!(
-                        "{style_dropped} unsupported style pairs dropped: at most \
-                         {MAX_UNSUPPORTED_STYLE_PAIRS_PER_DEFINITION} are kept per definition"
-                    ),
+                    QetSay::StylePairsOverBudget {
+                        count: style_dropped.into(),
+                        limit: MAX_UNSUPPORTED_STYLE_PAIRS_PER_DEFINITION.into(),
+                    },
                 )
                 .at(SourceLocation {
                     file: self.file.to_owned(),
@@ -182,10 +182,10 @@ impl<'a> PrimCtx<'a> {
                 ReportEntry::new(
                     Code::LIMIT,
                     severity,
-                    format!(
-                        "{n} further findings in this definition not listed: at most \
-                         {MAX_ENTRIES_PER_DEFINITION} are reported per definition"
-                    ),
+                    QetSay::FindingsOverCap {
+                        count: n.into(),
+                        limit: MAX_ENTRIES_PER_DEFINITION.into(),
+                    },
                 )
                 .at(SourceLocation {
                     file: self.file.to_owned(),
@@ -210,8 +210,8 @@ impl<'a> PrimCtx<'a> {
     }
 
     /// Records an unsupported value (EW-IMP-004, info) at `node`.
-    pub fn unsupported(&mut self, node: Node<'_, '_>, message: impl Into<String>) {
-        self.report(node, Code::DROPPED_BY_DESIGN, Severity::Info, message);
+    pub fn unsupported(&mut self, node: Node<'_, '_>, say: QetSay) {
+        self.report(node, Code::DROPPED_BY_DESIGN, Severity::Info, say);
     }
 
     /// The decimal value of the required attribute `name`.
@@ -222,8 +222,14 @@ impl<'a> PrimCtx<'a> {
     pub fn decimal(&self, node: Node<'_, '_>, name: &str) -> Result<Decimal, ItemError> {
         let s = node
             .attribute(name)
-            .ok_or_else(|| ItemError(format!("missing attribute {name}")))?;
-        Decimal::parse(s).map_err(|e| ItemError(format!("attribute {name}={s:?}: {e}")))
+            .ok_or_else(|| ItemError(QetSay::ItemAttributeMissing { name: name.into() }))?;
+        Decimal::parse(s).map_err(|e| {
+            ItemError(QetSay::ItemAttributeBad {
+                name: name.into(),
+                value: s.into(),
+                reason: e.word().into(),
+            })
+        })
     }
 
     /// The decimal value of the optional attribute `name`, or `default` if it is absent.
@@ -244,7 +250,7 @@ impl<'a> PrimCtx<'a> {
     ///
     /// [`ItemError`] if the value is out of range.
     pub fn nm(&self, d: Decimal, what: &str) -> Result<Nm, ItemError> {
-        d.px_to_nm().map_err(|e| ItemError(format!("{what}: {e}")))
+        d.px_to_nm().map_err(|e| value_bad(what, e))
     }
 
     /// An x coordinate in px made relative to the origin, then converted (one rounding).
@@ -253,9 +259,7 @@ impl<'a> PrimCtx<'a> {
     ///
     /// [`ItemError`] if the value is out of range.
     pub fn rel_x(&self, x: Decimal) -> Result<Nm, ItemError> {
-        let d = x
-            .checked_sub(self.origin_x)
-            .map_err(|e| ItemError(format!("x: {e}")))?;
+        let d = x.checked_sub(self.origin_x).map_err(|e| value_bad("x", e))?;
         self.nm(d, "x")
     }
 
@@ -265,9 +269,7 @@ impl<'a> PrimCtx<'a> {
     ///
     /// [`ItemError`] if the value is out of range.
     pub fn rel_y(&self, y: Decimal) -> Result<Nm, ItemError> {
-        let d = y
-            .checked_sub(self.origin_y)
-            .map_err(|e| ItemError(format!("y: {e}")))?;
+        let d = y.checked_sub(self.origin_y).map_err(|e| value_bad("y", e))?;
         self.nm(d, "y")
     }
 
@@ -299,6 +301,14 @@ impl<'a> PrimCtx<'a> {
     }
 }
 
+/// The item error of the value `what` (a QET attribute) that `error` refuses.
+pub fn value_bad(what: &str, error: crate::decimal::DecimalError) -> ItemError {
+    ItemError(QetSay::ItemValueBad {
+        what: what.into(),
+        reason: error.word().into(),
+    })
+}
+
 /// Parses every element child of `<description>` in document order into `out`, reporting skipped and
 /// unsupported items in `ctx`. Never fails.
 pub fn parse_description(description: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: &mut Parsed) {
@@ -316,17 +326,12 @@ pub fn parse_description(description: Node<'_, '_>, ctx: &mut PrimCtx<'_>, out: 
             "input" => text::input(node, ctx, out),
             "terminal" => terminal::terminal(node, ctx, out),
             other => {
-                ctx.unsupported(node, format!("unsupported element <{other}> dropped"));
+                ctx.unsupported(node, QetSay::ElementUnsupported { name: other.into() });
                 Ok(())
             }
         };
-        if let Err(ItemError(message)) = result {
-            ctx.report(
-                node,
-                Code::MALFORMED_ITEM,
-                Severity::Error,
-                format!("<{name}> skipped: {message}"),
-            );
+        if let Err(ItemError(say)) = result {
+            ctx.report(node, Code::MALFORMED_ITEM, Severity::Error, say);
         }
     }
 }
@@ -366,8 +371,11 @@ mod tests {
         let last = entries.last().unwrap();
         assert_eq!((last.code, last.severity), (Code::LIMIT, Severity::Error));
         assert_eq!(
-            last.message,
-            "5 further findings in this definition not listed: at most 1000 are reported per definition"
+            last.say,
+            ew_interop_api::Say::from(QetSay::FindingsOverCap {
+                count: 5usize.into(),
+                limit: 1000usize.into()
+            })
         );
         let loc = last.location.as_ref().unwrap();
         assert_eq!(
