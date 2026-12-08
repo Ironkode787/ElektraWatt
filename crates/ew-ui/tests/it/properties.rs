@@ -1430,7 +1430,11 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
         .get_all_by_role(egui::Role::Button)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Kenmerkletter"))
         .expect("the label Kenmerkletter");
-    assert!(label.rect().height() <= line + 0.5, "one line: {:?}", label.rect());
+    assert!(
+        label.rect().height() <= line + 0.5,
+        "one line: {:?}",
+        label.rect()
+    );
     assert!(
         texts_in_row(&h, "Kenmerkletter").contains(&("Kenmerkletter".to_owned(), false)),
         "whole, no ellipsis"
@@ -1787,16 +1791,27 @@ fn every_member_label_reads_whole_in_the_properties_column() {
     for language in ["en", "nl"] {
         dispatch(&mut h, "view.language", json!({ "value": language }));
         for kind in ew_viewmodel::ew_api::output::catalogue_kinds().map(|k| k.name()) {
-            for field in ew_viewmodel::ew_api::output::field_catalogue(kind).iter().flat_map(|c| c.iter()) {
+            for field in ew_viewmodel::ew_api::output::field_catalogue(kind)
+                .iter()
+                .flat_map(|c| c.iter())
+            {
                 let label = ew_viewmodel::strings::field_label(kind, &field.path);
                 for word in label.split_whitespace() {
                     let width = h.ctx.fonts_mut(|f| {
-                        f.layout_no_wrap(word.to_owned(), ew_ui::theme::font(&t.type_small), egui::Color32::WHITE)
-                            .size()
-                            .x
+                        f.layout_no_wrap(
+                            word.to_owned(),
+                            ew_ui::theme::font(&t.type_small),
+                            egui::Color32::WHITE,
+                        )
+                        .size()
+                        .x
                     });
                     worst = worst.max(width);
-                    assert!(indent + width <= half, "{language}: {kind} {}: `{word}` is {width} wide in {half} (indent {indent})", field.path);
+                    assert!(
+                        indent + width <= half,
+                        "{language}: {kind} {}: `{word}` is {width} wide in {half} (indent {indent})",
+                        field.path
+                    );
                 }
             }
         }

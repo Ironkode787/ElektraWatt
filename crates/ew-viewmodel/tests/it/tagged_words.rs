@@ -417,7 +417,11 @@ fn no_editor_opens_on_json_text() {
             }
             if let Outcome::Done = shell.dispatch("props.edit", &json!({ "row": key })) {
                 opened += 1;
-                let buffer = shell.properties().edit().map(|e| e.buffer.clone()).unwrap_or_default();
+                let buffer = shell
+                    .properties()
+                    .edit()
+                    .map(|e| e.buffer.clone())
+                    .unwrap_or_default();
                 assert!(
                     json_ok || !buffer.starts_with(['{', '[', '"']),
                     "{key} opens on JSON: {buffer}"
@@ -469,7 +473,11 @@ fn a_form_the_grid_cannot_make_says_where_it_is_made() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
-    done(&mut shell, "select.set", json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}));
+    done(
+        &mut shell,
+        "select.set",
+        json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
+    );
     for (language, word, place) in [
         ("en", "Core", "Connect cores… (Draw ▸ Connect)"),
         ("en", "Bridge", "Bridge terminals (Draw ▸ Connect)"),
@@ -496,7 +504,11 @@ fn the_choices_offer_every_form_that_can_be_made() {
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     done(&mut shell, "select.set", json!({"refs": ["tag:-201K1-Q1"]}));
-    done(&mut shell, "props.set", json!({"row": "device/tag.scheme", "value": "default"}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "device/tag.scheme", "value": "default"}),
+    );
     done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
     let items: Vec<String> = shell
         .properties()
@@ -509,7 +521,10 @@ fn the_choices_offer_every_form_that_can_be_made() {
     assert_eq!(items, ["Default", "Named", "Child"]);
     let named = items.iter().position(|t| t == "Named").expect("Named");
     done(&mut shell, "props.choose", json!({"index": named}));
-    assert_eq!(shell.properties().edit().map(|e| e.buffer.clone()), Some("Named ".to_owned()));
+    assert_eq!(
+        shell.properties().edit().map(|e| e.buffer.clone()),
+        Some("Named ".to_owned())
+    );
     done(&mut shell, "props.input", json!({"text": "Named page-based"}));
     done(&mut shell, "props.commit", json!({}));
     assert_eq!(
@@ -548,7 +563,11 @@ fn every_path_a_place_names_is_one_the_window_has() {
                 _ if text.contains(arrow) => {
                     let parts: Vec<&str> = text.split(arrow).collect();
                     let last = parts.len() - 1;
-                    parts.into_iter().enumerate().map(|(i, s)| (s, i > 0, i < last)).collect()
+                    parts
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, s)| (s, i > 0, i < last))
+                        .collect()
                 }
                 _ => continue,
             };
@@ -559,7 +578,11 @@ fn every_path_a_place_names_is_one_the_window_has() {
                     (false, true) => step.ends_with(n),
                     (false, false) => step.contains(n),
                 });
-                assert!(ok, "{language}: {}: `{step}` of `{text}` is no name in the window", place.key());
+                assert!(
+                    ok,
+                    "{language}: {}: `{step}` of `{text}` is no name in the window",
+                    place.key()
+                );
             }
             checked += 1;
         }
