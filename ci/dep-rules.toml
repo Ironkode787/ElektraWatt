@@ -382,6 +382,10 @@ path = "crates/ew-api/src/window/cable_form.rs"
 reason = "the Cable form's typed tag and cores: the `frozen_tag` and the core names, `Ident`s the engine reads (`CreateCable`, `AddConductors`)"
 
 [[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/cabinet/layout.rs"
+reason = "Hide text's slot, the script's or the menu's parameter, which the engine reads and refuses past a slot's range (`SetRepText`)"
+
+[[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/cabinet/layout/setup.rs"
 reason = "the new location's code typed in the set-up form: an `Ident` the engine reads (`CreateStructureNode`)"
 
@@ -395,7 +399,7 @@ reason = "the page, section and structure forms' typed label and code (`Ident`s)
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/fluid/fluid.rs"
-reason = "a valve's device letter, an `Ident` read from the part's row (`PlaceSymbol`, `PlaceTarget::FromPart`)"
+reason = "a valve's device letter, an `Ident` read from the part's row (`PlaceSymbol`, `PlaceTarget::FromPart`); Add valve's position, the script's or the menu's parameter, which the engine reads and refuses past its range (`SetValveOccupancy`)"
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/messages.rs"
@@ -423,7 +427,7 @@ reason = "`plc.preview {cmd, params}`: a script's step names its command and its
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/plc/station/rack.rs"
-reason = "the New station form's typed tag, a parsed `tag.frozen` value, with the station's modules (`AddStation`)"
+reason = "the New station form's typed tag, a parsed `tag.frozen` value, with the station's modules (`AddStation`); a card's slot, the script's parameter, which the engine reads and refuses past a slot's range (`AddModule`)"
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/properties/own_fields.rs"

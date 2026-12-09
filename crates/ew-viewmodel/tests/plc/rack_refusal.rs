@@ -47,3 +47,25 @@ fn a_valve_the_command_refuses_stays_under_the_rack_at_its_position() {
         "the refusal is written at the position it was made for"
     );
 }
+
+/// A script's Add valve at a position past a terminal's range is the engine's to refuse, in its words.
+#[test]
+fn a_valve_added_past_a_terminals_range_is_the_engines_refusal() {
+    let tmp = Tmp::new("rack-refusal-valve-range");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-VTM-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-VLV-3"}));
+    let terminal = s
+        .station_tab()
+        .and_then(|t| t.station)
+        .expect("the terminal is made");
+    let out = s.dispatch(
+        "fluid.valve_add",
+        &json!({"module": terminal.to_string(), "position": 4_294_967_297_u64}),
+    );
+    let words = "Set valve position: Position: invalid value: integer `4294967297`, expected a whole number";
+    assert_eq!(out, Outcome::Failed { message: words.into() });
+}

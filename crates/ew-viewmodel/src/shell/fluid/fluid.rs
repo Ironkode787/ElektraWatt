@@ -9,8 +9,8 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, DrawValves, FixCommand,
-    OccupancyParam, PlaceSymbol, SetValveOccupancy, ValveStateParam,
+    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, DrawValves, FixCommand, PlaceSymbol,
+    SetValveOccupancy,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -74,30 +74,27 @@ impl ShellModel {
         let Some(position) = p.get("position").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["position"]);
         };
-        let Ok(position) = u32::try_from(position) else {
-            return failed(key!("error-bad-param"), &["position"]);
-        };
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let Some(part) = session.fluid_menu(module).valve_part else {
             return Outcome::refused(key!("reason-valve-no-part"));
         };
-        let copies = valve_copies(session, module, part);
-        let out = self.run_logged(&SetValveOccupancy {
-            module: Id::from_uuid(module),
-            position,
-            occupancy: OccupancyParam::Valve {
-                state: ValveStateParam::Used,
-                part: Some(Id::from_uuid(part)),
-            },
-            copies,
+        // The position is the script's or the menu's parameter: the engine reads it and refuses one past its range.
+        let mut params = json!({
+            "module": module.to_string(), "position": position,
+            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
         });
+        let copies = valve_copies(session, module, part);
+        if !copies.is_empty() {
+            params["copies"] = Value::Array(copies);
+        }
+        let out = self.run_logged(&AnyCommand::named::<SetValveOccupancy>(params));
         if out != Outcome::Done {
             return out;
         }
         let Some(session) = self.project_session() else {
             return out;
         };
-        let valve = session.valve_at(module, u64::from(position));
+        let valve = session.valve_at(module, position);
         let tag = valve.and_then(|v| session.device_tag(v)).unwrap_or_default();
         let module_tag = session.device_tag(module).unwrap_or_default();
         // On a terminal drawn as its positions the valve stands in its cell already.

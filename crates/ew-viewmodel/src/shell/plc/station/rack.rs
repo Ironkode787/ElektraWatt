@@ -22,8 +22,7 @@ use ew_api::commands::{
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
-use ew_api::symbols::schema::{Extra, PartRef, PartUse};
-use ew_units::{Dec3, Pt2};
+use ew_units::Pt2;
 use serde_json::{Map, Value, json};
 
 use super::{StationDraft, StationKind};
@@ -33,16 +32,6 @@ use crate::shell::move_page::PageMove;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use ew_api::AnyCommand;
-
-/// One piece of the part copy `copy`, as a part use.
-fn one_of(copy: Uuid) -> PartUse {
-    PartUse {
-        part: PartRef::new(Id::from_uuid(copy)),
-        qty: Dec3::ONE,
-        added: None,
-        extra: Extra::new(),
-    }
-}
 
 impl ShellModel {
     /// `plc.attach_cards {station, card?}`: the cards that wait for a station (with `card`, that one of
@@ -754,20 +743,19 @@ impl ShellModel {
             .project_session()
             .map(|s| s.module_part_copies(part.copy))
             .unwrap_or_default();
-        let at_slot = view.racked || rack > 0;
-        let slot_at = match (at_slot, u16::try_from(slot)) {
-            (false, _) => None,
-            (true, Ok(slot)) => Some(slot),
-            (true, Err(_)) => return failed(key!("error-bad-param"), &["slot"]),
-        };
-        let add = AddModule {
-            station: Id::from_uuid(station),
-            part: one_of(part.copy),
-            rack: at_slot.then_some(rack),
-            slot: slot_at,
-            count: None,
-            copies,
-        };
+        // The slot may be the script's parameter: the engine reads it and refuses one past a slot's range.
+        let mut params = json!({
+            "station": station.to_string(),
+            "part": {"part": {"copy": part.copy.to_string()}, "qty": "1"},
+        });
+        if view.racked || rack > 0 {
+            params["slot"] = json!(slot);
+            params["rack"] = json!(rack);
+        }
+        if !copies.is_empty() {
+            params["copies"] = Value::Array(copies);
+        }
+        let add = AnyCommand::named::<AddModule>(params);
         let out = self.rack_commit(Some(place), &add);
         if out == Outcome::Done {
             self.rack_cursor(Some(place));

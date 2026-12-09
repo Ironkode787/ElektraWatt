@@ -1169,16 +1169,10 @@ impl ShellModel {
         let Some(slot) = p.get("slot").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["slot"]);
         };
-        let Ok(slot) = u16::try_from(slot) else {
-            return failed(key!("error-bad-param"), &["slot"]);
-        };
-        self.commit_from_host(&SetRepText {
-            rep: Id::from_uuid(rep),
-            slot,
-            pos: None,
-            angle: None,
-            visible: Some(false),
-        })
+        // The slot is the script's or the menu's parameter: the engine reads it and refuses one past a slot's range.
+        self.commit_from_host(&AnyCommand::named::<SetRepText>(
+            json!({"rep": rep.to_string(), "slot": slot, "visible": false}),
+        ))
     }
 
     /// `rep.reset_texts` (Put the text back in the canvas context menu over a text or a symbol): `rep.texts_reset` of the
