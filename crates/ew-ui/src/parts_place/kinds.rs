@@ -408,12 +408,12 @@ pub(super) fn cable_section(
                 );
             }
         });
-        for (i, (core, colour)) in d.cable.table.iter().enumerate() {
+        for (i, row) in d.cable.table.iter().enumerate() {
             ui.push_id(("cable-core", i), |ui| {
                 ui.horizontal(|ui| {
                     ui.add_space(t.size_dialog_label + t.space_3);
                     let width = (ui.available_width() - t.space_3) / 2.0;
-                    for (m, value) in [("core", core), ("colour", colour)] {
+                    for (m, value) in [("core", &row.core), ("colour", &row.colour)] {
                         let field = format!("cable.{m}.{i}");
                         let name =
                             strings::format(key!("part-cable-row"), &[&label(m), &(i + 1).to_string()]);

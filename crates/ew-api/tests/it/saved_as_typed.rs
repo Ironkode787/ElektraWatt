@@ -509,13 +509,19 @@ fn compare(s: &Session, m: &Made, sheet: &PartSheet, json: &Value, place: &str, 
     // A part draws its pieces or its levels where the sheet asks for them: a PLC card's channels give its pins.
     let pieces = |d: &PartSheet| format!("{:?}", d.drawn_as_pieces().then_some(&d.pieces));
     let levels = |d: &PartSheet| format!("{:?}", d.drawn_as_levels().then_some(&d.levels));
+    // The cable section as typed: the held core a row was opened from is the editor's, not what was typed.
+    let cable = |d: &PartSheet| {
+        let mut c = d.cable.clone();
+        c.table.iter_mut().for_each(|r| r.held = None);
+        format!("{c:?}")
+    };
     let forms: [Form; 6] = [
         ("pins", &[Group::Schematic, Group::Plc], pins),
         ("pieces", &[Group::Schematic], pieces),
         ("levels", &[Group::Schematic], levels),
         ("network ports", &[Group::Ports], |d| format!("{:?}", d.bus)),
         ("PLC", &[Group::Plc], |d| format!("{:?}", d.plc)),
-        ("cable", &[Group::Cable], |d| format!("{:?}", d.cable)),
+        ("cable", &[Group::Cable], cable),
     ];
     for (form, groups, of) in forms {
         if groups.iter().any(|g| m.groups.contains(g)) && of(&m.sheet) != of(sheet) {

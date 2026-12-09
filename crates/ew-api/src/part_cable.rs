@@ -85,14 +85,27 @@ pub struct CableRows {
     pub pe: bool,
     /// One of [`CABLE_MARKINGS`].
     pub marking: String,
-    /// The own marking's cores: their designation and colour, as typed, one row per core.
-    pub table: Vec<(String, String)>,
+    /// The own marking's cores, one row per core.
+    pub table: Vec<CoreRow>,
     /// Whether the cable has a shield.
     pub shield: bool,
     /// The bus systems the cable is made for, as the file spells them, separated by spaces; empty for none.
     pub bus: String,
     /// The outer diameter in millimetres, as typed; empty for none.
     pub diameter: String,
+}
+
+/// One row of the own marking's table: a core's designation and colour as typed, and the held core it was opened from,
+/// which it stays whatever is typed in it or the table does around it.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct CoreRow {
+    /// The designation, as typed.
+    pub core: String,
+    /// The colour, as typed (`BN`, `GNYE`).
+    pub colour: String,
+    /// The held core the row was opened from, by its place among the part's cores without the shield; `None` for a row
+    /// the form made (a core added, a bus's cores).
+    pub held: Option<usize>,
 }
 
 impl CableRows {
@@ -126,7 +139,11 @@ impl CableRows {
         self.shield = shield;
         self.table = cores
             .iter()
-            .map(|(c, colour)| ((*c).to_owned(), (*colour).to_owned()))
+            .map(|(c, colour)| CoreRow {
+                core: (*c).to_owned(),
+                colour: (*colour).to_owned(),
+                held: None,
+            })
             .collect();
     }
 
@@ -178,9 +195,9 @@ impl CableRows {
             ("own", size) if size.is_some() || optional => self
                 .table
                 .iter()
-                .map(|(core, colour)| TypeCore {
-                    core: core.trim().to_owned(),
-                    colour: own_colour(colour),
+                .map(|r| TypeCore {
+                    core: r.core.trim().to_owned(),
+                    colour: own_colour(&r.colour),
                     csa: size.clone(),
                     shield: false,
                     pair: None,
@@ -194,8 +211,9 @@ impl CableRows {
 
     /// After the count, the protective conductor or the marking changed: the own marking's table has one row per core,
     /// a row the table lacks taken from what HD 308 gives (switching to the own marking, from what the marking before
-    /// gave, `before`).
-    fn fit_table(&mut self, before: &str) {
+    /// gave, `before`). A row added is a core of its own, but switching to the own marking each row is the core of
+    /// `held` (the part's cores) of its designation, the core the marking before showed.
+    fn fit_table(&mut self, before: &str, held: &[CableCore]) {
         if self.marking != "own" {
             return;
         }
@@ -204,10 +222,12 @@ impl CableRows {
         };
         let from = if before == "own" { "hd308" } else { before };
         let proposed = self.cores_of(from);
-        if before != "own" {
+        let switched = before != "own";
+        if switched {
             self.table.clear();
         }
         self.table.truncate(n);
+        let plain: Vec<&CableCore> = held.iter().filter(|c| !c.shield).collect();
         // A row added takes a core the table does not name yet: the proposal's, else the next free number.
         let mut free = proposed
             .into_iter()
@@ -222,12 +242,18 @@ impl CableRows {
             })
             .chain((1..=MAX_CORES).map(|k| (k.to_string(), String::new())));
         while self.table.len() < n {
-            let Some(row) =
-                free.find(|(core, _)| !self.table.iter().any(|r| r.0.trim().eq_ignore_ascii_case(core)))
-            else {
+            let Some((core, colour)) = free.find(|(core, _)| {
+                !self
+                    .table
+                    .iter()
+                    .any(|r| r.core.trim().eq_ignore_ascii_case(core))
+            }) else {
                 break;
             };
-            self.table.push(row);
+            let held = switched
+                .then(|| plain.iter().position(|h| h.core.as_str() == core))
+                .flatten();
+            self.table.push(CoreRow { core, colour, held });
         }
     }
 
@@ -324,7 +350,12 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         marking: "own".to_owned(),
         table: plain
             .iter()
-            .map(|c| (c.core.as_str().to_owned(), codes(c.colour.as_ref()).concat()))
+            .enumerate()
+            .map(|(i, c)| CoreRow {
+                core: c.core.as_str().to_owned(),
+                colour: codes(c.colour.as_ref()).concat(),
+                held: Some(i),
+            })
             .collect(),
         shield: cores.iter().any(|c| c.shield),
         bus,
@@ -383,17 +414,17 @@ impl Session {
             ("diameter", _) => rows.diameter = text.to_owned(),
             ("core", Some(i)) => {
                 if let Some(r) = rows.table.get_mut(i) {
-                    r.0 = text.to_owned();
+                    r.core = text.to_owned();
                 }
             }
             ("colour", Some(i)) => {
                 if let Some(r) = rows.table.get_mut(i) {
-                    r.1 = text.to_owned();
+                    r.colour = text.to_owned();
                 }
             }
             _ => {}
         }
-        rows.fit_table(&before);
+        rows.fit_table(&before, held);
         self.check_cable(rows, held)
     }
 
@@ -436,11 +467,11 @@ impl Session {
             ));
         }
         if rows.marking == "own" {
-            for (i, (core, colour)) in rows.table.iter().enumerate() {
-                let core = core.trim();
+            for (i, row) in rows.table.iter().enumerate() {
+                let (core, colour) = (row.core.trim(), &row.colour);
                 let twice = rows.table[..i]
                     .iter()
-                    .any(|(c, _)| c.trim().eq_ignore_ascii_case(core));
+                    .any(|r| r.core.trim().eq_ignore_ascii_case(core));
                 if core.is_empty() || ew_mltext::Ident::from_input(core).is_err() || twice {
                     out.push(message(
                         &format!("cable.core.{i}"),
@@ -448,7 +479,7 @@ impl Session {
                         &[&(i + 1).to_string(), core],
                     ));
                 }
-                let known = kept_colour(held, i, colour).is_some()
+                let known = kept_colour(held, row).is_some()
                     || self.typed_colours(colour).is_ok_and(|c| c.len() <= 1);
                 if !known {
                     out.push(message(
@@ -463,10 +494,12 @@ impl Session {
     }
 
     /// The part's `cable_cores` of the cable section `rows` of a part whose cores were `held` (module documentation);
-    /// the first message when it does not parse. A colour cell left as it was shown keeps the row's colour, one outside
-    /// the project's table too, and the cross-section left as shown keeps each core's; a core that comes out as it
-    /// was held (its designation, colour and cross-section) is the held core byte for byte, with its pair and every
-    /// member the form has no column for, and so is the shield.
+    /// the first message when it does not parse. Each core is the held core it was opened from (an own row's, which
+    /// the row carries; another marking's, of its designation) with only what the person changed written over it: its
+    /// designation, its colour (a cell left as it was shown keeps the held one, a code outside the project's table
+    /// too), the cross-section (left as shown, each core keeps its own) and a bus cable's pairs. Its pair, its own
+    /// cross-section and every member the form has no column for stay; a core the form added is made as typed. The
+    /// shield is the held one.
     pub(crate) fn cable_cores(
         &self,
         rows: &CableRows,
@@ -484,10 +517,9 @@ impl Session {
                 let mut v = json!({ "core": c.core });
                 // An own colour in the project's codes (a profile's colour name is its code); a cell left as it was is
                 // given its held colour below.
-                let colour = if own {
-                    let typed = rows.table.get(i).map_or("", |r| r.1.as_str());
-                    let codes = (kept_colour(held, i, typed).is_none())
-                        .then(|| self.typed_colours(typed).ok().and_then(|mut t| t.pop()))
+                let colour = if let Some(row) = rows.table.get(i).filter(|_| own) {
+                    let codes = (kept_colour(held, row).is_none())
+                        .then(|| self.typed_colours(&row.colour).ok().and_then(|mut t| t.pop()))
                         .flatten();
                     codes.filter(|c| !c.is_empty()).map(|c| json!(c))
                 } else {
@@ -511,7 +543,7 @@ impl Session {
         }
         let mut cores: Vec<CableCore> = serde_json::from_value(Value::Array(cores))
             .map_err(|e| said("cable.cores", crate::serde_error_text(&e)))?;
-        // What a row left as it was held stays.
+        // Each core from the held core it was opened from, what the person changed written over it.
         let plain: Vec<&CableCore> = held.iter().filter(|c| !c.shield).collect();
         let size_kept = rows.csa == rows_of(held, None).csa;
         for (i, core) in cores.iter_mut().enumerate() {
@@ -521,34 +553,42 @@ impl Session {
                 }
                 continue;
             }
-            if own && let Some(colour) = kept_colour(held, i, rows.table.get(i).map_or("", |r| r.1.as_str()))
-            {
-                core.colour = colour;
-            }
-            let Some(h) = plain.iter().find(|h| h.core == core.core) else {
+            let row = rows.table.get(i).filter(|_| own);
+            let from = match row {
+                Some(row) => row.held,
+                None => plain.iter().position(|h| h.core == core.core),
+            };
+            let Some(h) = from.and_then(|j| plain.get(j)) else {
                 continue;
             };
-            if size_kept {
-                core.csa = h.csa.clone();
+            let mut kept = (*h).clone();
+            kept.core = core.core.clone();
+            kept.colour = match row.and_then(|r| kept_colour(held, r)) {
+                Some(colour) => colour,
+                None => core.colour.clone(),
+            };
+            if !size_kept {
+                kept.csa = core.csa.clone();
             }
-            if h.colour == core.colour && h.csa == core.csa {
-                *core = (*h).clone();
+            if paired(&rows.bus) {
+                kept.pair = core.pair;
             }
+            *core = kept;
         }
         Ok(cores)
     }
 }
 
-/// The colour the `i`th core (without the shield) of `held` had, when `typed` is its row's colour as the form showed
-/// it ([`rows_of`]): a cell left as it was keeps what it held, a code outside the project's table too.
-fn kept_colour(held: &[CableCore], i: usize, typed: &str) -> Option<Option<ColourSpec>> {
-    let h = held.iter().filter(|c| !c.shield).nth(i)?;
+/// The colour the core of `held` that `row` was opened from had, when the row's colour is as the form showed it
+/// ([`rows_of`]): a cell left as it was keeps what it held, a code outside the project's table too.
+fn kept_colour(held: &[CableCore], row: &CoreRow) -> Option<Option<ColourSpec>> {
+    let h = held.iter().filter(|c| !c.shield).nth(row.held?)?;
     let shown = h
         .colour
         .as_ref()
         .map(ew_derive::text::colour_text)
         .unwrap_or_default();
-    (shown == typed.trim()).then(|| h.colour.clone())
+    (shown == row.colour.trim()).then(|| h.colour.clone())
 }
 
 #[cfg(test)]
@@ -563,20 +603,24 @@ mod tests {
         rows.marking = "numbers".to_owned();
         rows.cores = "4".to_owned();
         assert_eq!(rows.preview().as_deref(), Some("4G1.5 \u{b7} 1 2 3 GNYE"));
-        rows.fit_table("numbers");
+        rows.fit_table("numbers", &[]);
         rows.marking = "own".to_owned();
-        rows.fit_table("numbers");
+        rows.fit_table("numbers", &[]);
         assert_eq!(rows.table.len(), 4);
         // More cores: the rows added are named as no row is yet.
         rows.cores = "6".to_owned();
-        rows.fit_table("own");
-        let names: Vec<&str> = rows.table.iter().map(|r| r.0.as_str()).collect();
+        rows.fit_table("own", &[]);
+        let names: Vec<&str> = rows.table.iter().map(|r| r.core.as_str()).collect();
         assert_eq!(names, ["1", "2", "3", "GNYE", "4", "5"]);
         rows.cores = "4".to_owned();
-        rows.fit_table("own");
-        rows.table[0].1 = "wh".to_owned();
+        rows.fit_table("own", &[]);
+        rows.table[0].colour = "wh".to_owned();
         rows.pe = false;
-        rows.table[3] = ("4".to_owned(), "BK".to_owned());
+        rows.table[3] = CoreRow {
+            core: "4".to_owned(),
+            colour: "BK".to_owned(),
+            held: None,
+        };
         assert_eq!(rows.preview().as_deref(), Some("4X1.5 \u{b7} 1 2 3 4"));
         rows.cores = "nine".to_owned();
         assert_eq!(rows.preview(), None);

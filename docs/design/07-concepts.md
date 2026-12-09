@@ -391,9 +391,10 @@ says how a person meets it. And a field a person enters names at least one reade
 stored names none: so a datum is asked for from the day a feature reads it, and not before. A stored value that is
 not asked for is kept, written back, and shown under About ▸ Also stored. What a part holds that the editor cannot
 show (a colour code outside the project's table, a unit it does not offer, a member it has no column for) is kept
-through a save in every section: a cable's core shows the code it holds and a row left as it was keeps what it held
-byte for byte, while a row changed is read by the rule of the Cable form's cores; a technical value whose text is
-unchanged is kept as held before it is read.
+through a save in every section: a cable's core shows the code it holds, and each row is the held core it was opened
+from whatever is typed in it or the count does to the rows after it: what is changed in it is written over that core
+(a colour typed by the rule of the Cable form's cores), its pair, its own cross-section and its other members stay,
+and a row the count adds is a new core; a technical value whose text is unchanged is kept as held before it is read.
 
 **Technical data** uses the one `TechValue{key, value}` encoding of [05](05-project-format-and-persistence.md) §3.2
 on parts and devices alike. A key qualified by a classification scheme is spelled `"<scheme>:<id>"` inside `key`

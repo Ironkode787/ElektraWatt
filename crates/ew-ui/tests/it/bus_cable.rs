@@ -369,13 +369,10 @@ fn a_new_bus_cable_and_plug_are_made_in_the_cable_form() {
         };
         assert_eq!(e.title(), "New part");
         assert_eq!(e.sheet.text("cable.bus"), "profibus_dp");
-        assert_eq!(
-            e.sheet.cable.table,
-            [
-                ("A".to_owned(), "GN".to_owned()),
-                ("B".to_owned(), "RD".to_owned())
-            ]
-        );
+        let table: Vec<(&str, &str)> = (e.sheet.cable.table.iter())
+            .map(|r| (r.core.as_str(), r.colour.as_str()))
+            .collect();
+        assert_eq!(table, [("A", "GN"), ("B", "RD")]);
         assert_eq!(e.sheet.text("cable.shield"), "true");
     }
     for (f, v) in [

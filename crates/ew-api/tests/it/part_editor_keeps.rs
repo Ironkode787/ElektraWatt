@@ -5,8 +5,8 @@
 //! it does not offer, a member it has no column for), section by section: its cable cores, a terminal's levels, a PLC
 //! card's channels, a contactor's contacts, its connection points and its technical values. Opened in the editor,
 //! changed in one unrelated field and saved, the part comes back with nothing else changed. A cable's cores show the
-//! colour they hold; a row left as it was keeps what it held byte for byte, a row changed is read by the rule of the
-//! Cable form's cores.
+//! colour they hold; each row is the held core it was opened from, what the person changes in it written over it and
+//! the rest of it kept.
 
 use crate::common;
 
@@ -108,7 +108,7 @@ fn a_cable_parts_cores_show_and_keep_what_they_hold() {
     });
     // The editor shows the held code and the cross-section with its unit.
     let d = s.part_draft(copy).expect("its draft");
-    let colours: Vec<&str> = d.cable.table.iter().map(|r| r.1.as_str()).collect();
+    let colours: Vec<&str> = d.cable.table.iter().map(|r| r.colour.as_str()).collect();
     assert_eq!(colours, ["BK", "BR", "GNYE"]);
     assert_eq!(d.cable.csa, "0.205 mm\u{b2}");
     // Another field, then the outer diameter alone: the cores as they were, byte for byte.
@@ -123,13 +123,16 @@ fn a_cable_parts_cores_show_and_keep_what_they_hold() {
         after["sections"]["cable"], before["sections"]["cable"],
         "the diameter is written"
     );
-    // One colour changed: that row is read again, every other kept.
+    // One colour changed: that row takes it and keeps the rest, every other row is kept.
     let (before, after) = saved(&mut s, copy, &[("cable.colour.0", "bu")]);
     let (was, now) = (
         &before["sections"]["cable_cores"],
         &after["sections"]["cable_cores"],
     );
-    assert_eq!(now[0], json!({"core": "1", "colour": ["BU"], "csa": "0.205"}));
+    assert_eq!(
+        now[0],
+        json!({"core": "1", "colour": ["BU"], "csa": "0.205", "x_walk": 1})
+    );
     for i in 1..4 {
         assert_eq!(now[i], was[i], "core {i}");
     }
@@ -142,6 +145,50 @@ fn a_cable_parts_cores_show_and_keep_what_they_hold() {
     assert!(
         s.typed_colours("BR").is_err(),
         "the Cable form's rule refuses it too"
+    );
+}
+
+/// A changed core row starts from the held core it was opened from and takes only what was typed in it: in a cable of
+/// a pair, mixed cross-sections and a member the form has no column for, a colour changed keeps the pair of both
+/// cores, a core renamed keeps its own cross-section, and a row the count drops and adds again is a new core. The
+/// editor adds and drops rows only at the table's end (the count); there is no row inserted or deleted before another.
+#[test]
+fn a_changed_core_row_keeps_the_core_it_was_opened_from() {
+    let mixed = json!([
+        {"core": "1", "colour": ["BK"], "csa": {"awg": 18}, "pair": 1, "x_walk": 1},
+        {"core": "2", "colour": ["WH"], "csa": {"awg": 18}, "pair": 1},
+        {"core": "3", "colour": ["GN", "YE"], "csa": {"awg": 16}},
+        {"core": "SCREEN", "shield": true}
+    ]);
+    let cores = |typed: &[(&str, &str)]| {
+        let mut s = common::colleague_sample();
+        let copy = own_part(&mut s, "EW-GEN-CBL-6", |v| {
+            v["sections"]["cable_cores"] = mixed.clone();
+        });
+        let (_, after) = saved(&mut s, copy, typed);
+        after["sections"]["cable_cores"].clone()
+    };
+    let now = cores(&[("cable.colour.0", "BN")]);
+    assert_eq!(
+        now[0],
+        json!({"core": "1", "colour": ["BN"], "csa": {"awg": 18}, "pair": 1, "x_walk": 1})
+    );
+    assert_eq!(now[1], mixed[1], "its pair partner");
+    let now = cores(&[("cable.core.2", "PE")]);
+    assert_eq!(
+        now[2],
+        json!({"core": "PE", "colour": ["GN", "YE"], "csa": {"awg": 16}})
+    );
+    assert_eq!(now[3], mixed[3], "the shield keeps its name");
+    let now = cores(&[("cable.cores", "2"), ("cable.cores", "3")]);
+    assert_eq!(
+        now.as_array().expect("cores")[..2],
+        mixed.as_array().expect("cores")[..2]
+    );
+    assert_eq!(
+        now[2],
+        json!({"core": "BN", "colour": ["BN"], "csa": {"awg": 18}}),
+        "a row added again is a new core"
     );
 }
 

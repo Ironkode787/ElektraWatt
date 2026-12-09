@@ -2246,8 +2246,8 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
             .map(|m| format!("{m} \"{}\"", user(d.text(&format!("cable.{m}")))))
             .collect();
         lines.push(format!("  cable {}", cells.join(" ")));
-        for (core, colour) in &d.cable.table {
-            lines.push(format!("  core \"{}\" \"{}\"", user(core), user(colour)));
+        for r in &d.cable.table {
+            lines.push(format!("  core \"{}\" \"{}\"", user(&r.core), user(&r.colour)));
         }
         if let Some(reads) = d.cable.preview() {
             lines.push(format!("  reads \"{}\"", user(&reads)));

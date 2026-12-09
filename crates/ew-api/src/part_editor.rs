@@ -379,8 +379,8 @@ impl PartSheet {
         }
         if let Some((m, row)) = crate::part_cable::cable_field(field) {
             return match (m, row) {
-                ("core", Some(i)) => self.cable.table.get(i).map_or("", |r| r.0.as_str()),
-                ("colour", Some(i)) => self.cable.table.get(i).map_or("", |r| r.1.as_str()),
+                ("core", Some(i)) => self.cable.table.get(i).map_or("", |r| r.core.as_str()),
+                ("colour", Some(i)) => self.cable.table.get(i).map_or("", |r| r.colour.as_str()),
                 _ => self.cable.text(m),
             };
         }
