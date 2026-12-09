@@ -1821,6 +1821,20 @@ pub fn run_driver(
         }
         Ok(Ok(code)) => code,
     };
+    // A record cut short while an export ran (the window closed before it took the export's end) ends with its replay
+    // holding the export: it goes on to its end below, as a run's end lets every job go, and the transcript says so.
+    if driver.holds.get() {
+        let held: Vec<&str> = driver
+            .shell_mut()
+            .jobs()
+            .entries()
+            .filter(|e| e.is_running() && e.kind.writes_file())
+            .map(|e| e.kind.word())
+            .collect();
+        if !held.is_empty() {
+            let _ = sink(&format!("{{\"held\":{{\"jobs\":{}}}}}", Value::from(held)));
+        }
+    }
     let shell = driver.shell_mut();
     let unseen = shell.wait_jobs();
     for text in &unseen {

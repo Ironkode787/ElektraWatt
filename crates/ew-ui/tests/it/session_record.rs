@@ -1015,6 +1015,36 @@ fn an_export_that_fails_before_it_writes_ends_at_its_wait_line_in_the_replay() {
     assert_eq!(without_view(&replayed), without_view(&state), "the same state");
 }
 
+/// A record cut short while an export ran (the window closed before it took the export's end, so no wait line names
+/// it): the replay ends holding the export, lets it go to its end as a run's end does, and says so in one line that
+/// names its kind. Before, it wrote the export at its end without a word.
+#[test]
+fn a_record_cut_short_while_an_export_ran_says_so_at_the_replays_end() {
+    let tmp = Tmp::new();
+    record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(
+            h,
+            "file.export_pdf",
+            json!({"path": tmp.path("window/cut.pdf"), "range": "current"}),
+        );
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    let cut: String = text
+        .lines()
+        .take_while(|l| !is_wait(l))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(cut.contains(r#"{"action":"file.export_pdf""#), "{cut}");
+    let (_, transcript, _) = replay(&tmp, "replay", &cut);
+    let held: Vec<&str> = transcript
+        .lines()
+        .filter(|l| l.starts_with(r#"{"held":"#))
+        .collect();
+    assert_eq!(held, [r#"{"held":{"jobs":["pdf"]}}"#], "{transcript}");
+}
+
 /// Open on a written file (the Jobs pane's Open): the window's system opens it. A record's replay answers the open as
 /// done too, in the frames of the next line that runs them (a later export's wait line), so no step of the replay shows
 /// a banner the window never showed, and it ends as the window did. Answered as a run without an opener, the replay
