@@ -93,6 +93,7 @@ impl ShellModel {
             return Ok(text.to_owned());
         };
         self.structure_node(aspect, text)
+            .map(|id| id.to_string())
             .map_err(|message| Outcome::Failed { message })
     }
 

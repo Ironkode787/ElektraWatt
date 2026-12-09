@@ -12,7 +12,7 @@ use crate::shell::forms::{FormDialog, FormField, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use ew_api::AnyCommand;
-use ew_api::commands::SetManyFields;
+use ew_api::commands::{KindName, SetFields, SetManyFields};
 use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
 use serde_json::{Map, Value, json};
 
@@ -187,7 +187,7 @@ impl ShellModel {
             } else if !raw.is_empty() {
                 match self.structure_node(aspect, raw) {
                     Ok(id) => {
-                        structure_map.insert(aspect.to_owned(), Value::String(id));
+                        structure_map.insert(aspect.to_owned(), Value::String(id.to_string()));
                     }
                     Err(message) => return self.form_failed(PAGE_NEW.action, message),
                 }
@@ -330,7 +330,7 @@ impl ShellModel {
             if !raw.is_empty() && raw != "__none__" {
                 match self.structure_node(aspect, raw) {
                     Ok(id) => {
-                        structure_map.insert(aspect.to_owned(), Value::String(id));
+                        structure_map.insert(aspect.to_owned(), Value::String(id.to_string()));
                     }
                     Err(message) => return self.form_failed(SECTION_NEW.action, message),
                 }
@@ -375,7 +375,7 @@ impl ShellModel {
         let found = number.parse::<u16>().ok().and_then(|n| {
             q.sections().iter().find(|(_, s)| s.number == n).map(|(id, s)| {
                 (
-                    id.as_uuid().to_string(),
+                    id.cast::<()>(),
                     s.folio_range,
                     crate::shell::pages::structure::slot_node_uuid(&s.structure, "function")
                         .unwrap_or_default(),
@@ -447,7 +447,13 @@ impl ShellModel {
             }
             Err(message) => return self.form_failed(SECTION_EDIT, message),
         };
-        let edit = |path: &str, value: Value| json!({"kind": "section", "targets": [id], "path": path, "value": value});
+        let edit = |path: &str, value: Value| SetFields {
+            kind: KindName::Section,
+            targets: vec![id],
+            path: path.to_owned(),
+            value,
+            copies: Vec::new(),
+        };
         let mut edits = vec![edit("folio_range", json!([a, b]))];
         if !title.is_empty() || in_form {
             edits.push(edit("title", Value::String(title)));
@@ -458,14 +464,17 @@ impl ShellModel {
                     Value::Null
                 } else {
                     match self.structure_node(aspect, raw) {
-                        Ok(nid) => Value::String(nid),
+                        Ok(nid) => Value::String(nid.to_string()),
                         Err(message) => return self.form_failed(SECTION_EDIT, message),
                     }
                 };
                 edits.push(edit(&format!("structure.{aspect}"), value));
             }
         }
-        let cmd = ew_api::AnyCommand::named::<SetManyFields>(json!({ "edits": edits }));
+        let cmd = SetManyFields {
+            edits,
+            copies: Vec::new(),
+        };
         let out = self.run_commit(&cmd);
         self.form_done(SECTION_EDIT, out)
     }
@@ -523,7 +532,7 @@ impl ShellModel {
             })
             .unwrap_or_else(|| node.label.clone());
         match self.structure_node(kind, &code_label) {
-            Ok(found) if found == id => code_label,
+            Ok(found) if found.to_string() == id => code_label,
             _ => id,
         }
     }
@@ -577,7 +586,7 @@ impl ShellModel {
         let mut params = json!({ "aspect": kind, "code": designation });
         if !parent.is_empty() {
             match self.structure_node(&kind, &parent) {
-                Ok(id) => params["parent"] = Value::String(id),
+                Ok(id) => params["parent"] = Value::String(id.to_string()),
                 Err(message) => return self.form_failed(STRUCTURE_NEW.action, message),
             }
         }

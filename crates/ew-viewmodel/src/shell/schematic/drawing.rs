@@ -284,11 +284,11 @@ impl ShellModel {
             Some(Value::String(s)) => Some((!s.is_empty()).then(|| s.clone())),
             Some(_) => return failed(key!("error-bad-param"), &["caption"]),
         };
-        let location: Option<Option<(String, String)>> = match p.get("location") {
+        let location: Option<Option<(ew_api::output::Uuid, String)>> = match p.get("location") {
             None => None,
             Some(Value::String(s)) if s.is_empty() => Some(None),
             Some(Value::String(s)) => match self.structure_node("location", s) {
-                Ok(id) => Some(Some((id, s.clone()))),
+                Ok(id) => Some(Some((id.as_uuid(), s.clone()))),
                 Err(message) => return Outcome::Failed { message },
             },
             Some(_) => return failed(key!("error-bad-param"), &["location"]),

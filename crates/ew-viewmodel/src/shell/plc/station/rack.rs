@@ -1104,7 +1104,19 @@ impl ShellModel {
         if let Some(tag) = &d.tag {
             match session.parse_field_input("device", "tag.frozen", tag) {
                 Ok(parsed) => params["tag"] = parsed.value,
-                Err(_) => return failed(key!("error-bad-param"), &["tag"]),
+                // Said under the rack, the field open on the text as typed, as the tag's own rename says it.
+                Err(e) => {
+                    let why = match e {
+                        ew_api::output::InputError::Invalid(why) => {
+                            crate::shell::tools::rejected_words(&why.to_string(), Some(&why))
+                        }
+                        _ => strings::format(key!("rack-channel-bad"), &[tag]),
+                    };
+                    if let Some(tab) = self.station_tab_mut() {
+                        tab.rename = Some((Uuid::nil(), tag.clone()));
+                    }
+                    return self.rack_refuse(Some(StationCursor::Head), why);
+                }
             }
         }
         let add = AnyCommand::named::<AddStation>(params);

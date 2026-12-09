@@ -25,6 +25,7 @@
 
 use ew_api::commands::SetPageGrid;
 use ew_api::output::{Id, PageRow};
+use ew_api::symbols::schema::StructureNode;
 use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
 
@@ -127,16 +128,16 @@ pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
 }
 
 /// The codes from the root to node `id` in `nodes` (id, code, parent id).
-fn node_path(nodes: &[(String, String, Option<String>)], id: &str) -> Vec<String> {
+fn node_path(nodes: &[(Id<StructureNode>, String, Option<Id<StructureNode>>)], id: Id<StructureNode>) -> Vec<String> {
     let mut out = Vec::new();
-    let mut cur = Some(id.to_owned());
+    let mut cur = Some(id);
     while let Some(c) = cur.take() {
         let Some(n) = nodes.iter().find(|n| n.0 == c) else {
             break;
         };
         out.push(n.1.clone());
         if out.len() < 64 {
-            cur = n.2.clone();
+            cur = n.2;
         }
     }
     out.reverse();
@@ -951,11 +952,11 @@ impl ShellModel {
         self.form_done(STRIP_NEW.action, out)
     }
 
-    /// The UUID text of the structure node `text` names in the aspect `aspect`: its alias or UUID (resolved by
+    /// The structure node `text` names in the aspect `aspect`: its alias or UUID (resolved by
     /// dispatch), or its code (with the aspect's own prefix sign, which is taken off) when exactly one node of the aspect
     /// has it, or else its dotted path of codes from the root (`=P01.S1`). Several nodes with the code are refused listing them as aliases `@n` with their parent's code, ordered by
     /// their codes from the root, because no navigator prints a node's alias yet.
-    pub(super) fn structure_node(&self, aspect: &str, text: &str) -> Result<String, String> {
+    pub(super) fn structure_node(&self, aspect: &str, text: &str) -> Result<Id<StructureNode>, String> {
         let Some(project) = &self.project else {
             return Err(strings::text(key!("reason-no-project")).to_owned());
         };
@@ -967,23 +968,19 @@ impl ShellModel {
             strip_sign(aspect, text)?
         };
         let q = project.session.query();
-        let mut all: Vec<(String, String, Option<String>)> = Vec::new();
+        let mut all: Vec<(Id<StructureNode>, String, Option<Id<StructureNode>>)> = Vec::new();
         for (id, node) in q.structure_nodes().iter() {
             let node_aspect = serde_json::to_value(&node.aspect).ok();
             if node_aspect.as_ref().and_then(Value::as_str) != Some(aspect) {
                 continue;
             }
-            all.push((
-                id.as_uuid().to_string(),
-                node.code.as_str().to_owned(),
-                node.parent.map(|p| p.as_uuid().to_string()),
-            ));
+            all.push((id, node.code.as_str().to_owned(), node.parent));
         }
-        let mut hits: Vec<&(String, String, Option<String>)> = all
+        let mut hits: Vec<&(Id<StructureNode>, String, Option<Id<StructureNode>>)> = all
             .iter()
             .filter(|n| {
                 if whole_uuid {
-                    n.0.eq_ignore_ascii_case(&code)
+                    n.0.to_string().eq_ignore_ascii_case(&code)
                 } else {
                     n.1 == code
                 }
@@ -994,7 +991,7 @@ impl ShellModel {
         if hits.is_empty() && !whole_uuid && code.contains('.') {
             hits = all
                 .iter()
-                .filter(|n| node_path(&all, &n.0).join(".") == code)
+                .filter(|n| node_path(&all, n.0).join(".") == code)
                 .collect();
         }
         match hits.len() {
@@ -1002,11 +999,11 @@ impl ShellModel {
                 key!("error-no-node"),
                 &[&aspect.replace('_', " "), text],
             )),
-            1 => Ok(hits[0].0.clone()),
+            1 => Ok(hits[0].0),
             n => {
                 let mut cands: Vec<(Vec<String>, String)> = hits
                     .iter()
-                    .map(|h| (node_path(&all, &h.0), h.0.clone()))
+                    .map(|h| (node_path(&all, h.0), h.0.to_string()))
                     .collect();
                 cands.sort();
                 let list: Vec<String> = cands

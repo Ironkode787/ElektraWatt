@@ -8,9 +8,9 @@
 
 use std::collections::BTreeSet;
 
-use ew_api::AnyCommand;
-use ew_api::output::Uuid;
-use serde_json::{Map, Value, json};
+use ew_api::output::{Id, Uuid};
+use ew_api::symbols::schema::StructureNode;
+use serde_json::{Map, Value};
 
 use crate::key;
 use crate::navigators::NavKind;
@@ -19,7 +19,7 @@ use crate::shell::creation::SIGNS;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
-use ew_api::commands::DeleteStructureNode;
+use ew_api::commands::{DeleteNodeMode, DeleteStructureNode, KindName};
 use ew_api::commands::MergeStructureNodes;
 use ew_api::commands::MoveStructureNode;
 use ew_api::commands::SetFields;
@@ -166,7 +166,7 @@ impl ShellModel {
 
     /// Resolves any structure node by UUID text, alias, or unique designation across all aspects, returning
     /// `(uuid_string, aspect_word, display_label)`.
-    fn resolve_any_structure_node(&self, raw: &str) -> Result<(String, String, String), Outcome> {
+    fn resolve_any_structure_node(&self, raw: &str) -> Result<(Id<StructureNode>, String, String), Outcome> {
         let project = gated(&self.project)?;
         let q = project.session.query();
         let trimmed = raw.trim();
@@ -178,7 +178,7 @@ impl ShellModel {
         {
             let aspect = aspect_word(&node.aspect);
             let label = format!("{}{}", aspect_sign(&aspect), node.code.as_str());
-            return Ok((id.as_uuid().to_string(), aspect, label));
+            return Ok((id, aspect, label));
         }
         if let Some((sign, aspect)) = SIGNS.iter().find(|(s, _)| trimmed.starts_with(s)) {
             match self.structure_node(aspect, trimmed) {
@@ -194,7 +194,7 @@ impl ShellModel {
             if node.code.as_str() == trimmed {
                 let aspect = aspect_word(&node.aspect);
                 let label = format!("{}{}", aspect_sign(&aspect), node.code.as_str());
-                matches.push((id.as_uuid().to_string(), aspect, label));
+                matches.push((id, aspect, label));
             }
         }
         match matches.len() {
@@ -241,7 +241,7 @@ impl ShellModel {
         }
 
         let q = project.session.query();
-        let mut resolved_targets = Vec::new();
+        let mut resolved_targets: Vec<Id<()>> = Vec::new();
         for raw in &raw_targets {
             if target_kind == "page" {
                 let found = self
@@ -249,19 +249,19 @@ impl ShellModel {
                     .iter()
                     .find(|r| r.id.to_string().eq_ignore_ascii_case(raw) || r.folio == *raw);
                 match found {
-                    Some(r) if !r.generated => resolved_targets.push(r.id.to_string()),
+                    Some(r) if !r.generated => resolved_targets.push(Id::from_uuid(r.id)),
                     _ => return failed(key!("error-bad-param"), &["target_id"]),
                 }
             } else {
                 let id_opt = if let Ok(id) = raw.parse()
                     && q.sections().get(id).is_some()
                 {
-                    Some(id.as_uuid().to_string())
+                    Some(id.cast())
                 } else if let Ok(num) = raw.strip_prefix("s:").unwrap_or(raw).parse::<u16>() {
                     q.sections()
                         .iter()
                         .find(|(_, s)| s.number == num)
-                        .map(|(id, _)| id.as_uuid().to_string())
+                        .map(|(id, _)| id.cast())
                 } else {
                     None
                 };
@@ -286,18 +286,23 @@ impl ShellModel {
             }
         } else {
             match self.structure_node(aspect, node_raw) {
-                Ok(id) => Value::String(id),
+                Ok(id) => Value::String(id.to_string()),
                 Err(message) => return Outcome::Failed { message },
             }
         };
 
         // A page stores only what differs from its section: normaliser `page_slots` drops the rest (doc 03 §5).
-        self.commit_from_host(&AnyCommand::named::<SetFields>(json!({
-            "kind": target_kind,
-            "targets": resolved_targets,
-            "path": format!("structure.{aspect}"),
-            "value": value,
-        })))
+        self.commit_from_host(&SetFields {
+            kind: if target_kind == "page" {
+                KindName::Page
+            } else {
+                KindName::Section
+            },
+            targets: resolved_targets,
+            path: format!("structure.{aspect}"),
+            value,
+            copies: Vec::new(),
+        })
     }
 
     /// `structure.move_node {node, parent?, order?}`: re-parents and/or reorders a structure node.
@@ -308,23 +313,21 @@ impl ShellModel {
             Ok(Some(n)) => n,
         };
         let (node_id, aspect, _) = or_return!(self.resolve_any_structure_node(raw_node));
-        let parent_val = match string_param(p, "parent") {
+        let parent = match string_param(p, "parent") {
             Err(e) => return e,
-            Ok(None) => Value::Null,
-            Ok(Some(raw)) if raw.trim().is_empty() => Value::Null,
+            Ok(None) => None,
+            Ok(Some(raw)) if raw.trim().is_empty() => None,
             Ok(Some(raw)) => match self.structure_node(&aspect, raw.trim()) {
-                Ok(id) => Value::String(id),
+                Ok(id) => Some(id),
                 Err(message) => return Outcome::Failed { message },
             },
         };
         let order = or_return!(uint_param(p, "order"));
-        let mut params = Map::new();
-        params.insert("node".into(), Value::String(node_id));
-        params.insert("parent".into(), parent_val);
-        if let Some(order) = order {
-            params.insert("order".into(), Value::from(order));
-        }
-        self.commit_from_host(&AnyCommand::named::<MoveStructureNode>(Value::Object(params)))
+        self.commit_from_host(&MoveStructureNode {
+            node: node_id,
+            parent,
+            order,
+        })
     }
 
     /// `structure.merge {from, into?}`: merges one structure node into another of the same aspect, opening a target
@@ -336,10 +339,7 @@ impl ShellModel {
             Ok(Some(f)) => f,
         };
         let (from_id, aspect, from_label) = or_return!(self.resolve_any_structure_node(raw_from));
-        let from_uuid: Uuid = match from_id.parse() {
-            Ok(u) => u,
-            Err(_) => return failed(key!("error-bad-param"), &["from"]),
-        };
+        let from_uuid: Uuid = from_id.as_uuid();
         let targets = {
             let project = or_return!(gated(&self.project));
             let exclude = subtree_ids(&project.session, from_uuid);
@@ -370,8 +370,8 @@ impl ShellModel {
                         name: "from".into(),
                         label_key: key!("field-structure-merge-from"),
                         choices: &crate::shell::choices::NONE,
-                        options: vec![(from_id.clone(), from_label)],
-                        value: from_id,
+                        options: vec![(from_id.to_string(), from_label)],
+                        value: from_id.to_string(),
                     },
                     FormField {
                         label: None,
@@ -392,25 +392,21 @@ impl ShellModel {
             Ok(id) => id,
             Err(message) => return self.form_failed(MERGE_ACTION, message),
         };
-        let out = self.commit_from_host(&AnyCommand::named::<MergeStructureNodes>(json!({
-            "from": from_id,
-            "into": into_id,
-        })));
+        let out = self.commit_from_host(&MergeStructureNodes {
+            from: from_id,
+            into: into_id,
+            keep_alias: true,
+        });
         if out == Outcome::Done
             && let Some(project) = &self.project
         {
-            let target_label = into_id
-                .parse()
-                .ok()
-                .and_then(|id| {
-                    project
-                        .session
-                        .query()
-                        .structure_nodes()
-                        .get(id)
-                        .map(|n| format!("{}{}", aspect_sign(&aspect), n.code.as_str()))
-                })
-                .unwrap_or_else(|| into_id.clone());
+            let target_label = project
+                .session
+                .query()
+                .structure_nodes()
+                .get(into_id)
+                .map(|n| format!("{}{}", aspect_sign(&aspect), n.code.as_str()))
+                .unwrap_or_else(|| into_id.to_string());
             self.notify(
                 strings::format(key!("toast-structure-merged"), &[&from_label, &target_label]),
                 true,
@@ -428,17 +424,12 @@ impl ShellModel {
             Ok(Some(n)) => n,
         };
         let (node_id, aspect, node_label) = or_return!(self.resolve_any_structure_node(raw_node));
-        let node_uuid: Uuid = match node_id.parse() {
-            Ok(u) => u,
-            Err(_) => return failed(key!("error-bad-param"), &["node"]),
-        };
+        let node_uuid: Uuid = node_id.as_uuid();
+        let node_text = node_id.to_string();
         let (children_count, ref_count, has_layout, targets) = {
             let project = or_return!(gated(&self.project));
             let q = project.session.query();
-            let typed_id = match node_id.parse() {
-                Ok(id) => id,
-                Err(_) => return failed(key!("error-bad-param"), &["node"]),
-            };
+            let typed_id = node_id;
             let children_count = q
                 .structure_nodes()
                 .iter()
@@ -447,19 +438,19 @@ impl ShellModel {
             let ref_count = q
                 .sections()
                 .iter()
-                .filter(|(_, s)| assignment_has_node(&s.structure, &node_id))
+                .filter(|(_, s)| assignment_has_node(&s.structure, &node_text))
                 .count()
                 + q.pages()
                     .iter()
-                    .filter(|(_, pg)| assignment_has_node(&pg.structure, &node_id))
+                    .filter(|(_, pg)| assignment_has_node(&pg.structure, &node_text))
                     .count()
                 + q.devices()
                     .iter()
-                    .filter(|(_, d)| assignment_has_node(&d.structure, &node_id))
+                    .filter(|(_, d)| assignment_has_node(&d.structure, &node_text))
                     .count()
                 + q.structure_boxes()
                     .iter()
-                    .filter(|(_, b)| assignment_has_node(&b.assigns, &node_id))
+                    .filter(|(_, b)| assignment_has_node(&b.assigns, &node_text))
                     .count()
                 + q.external_refs()
                     .iter()
@@ -547,8 +538,8 @@ impl ShellModel {
                             name: "node".into(),
                             label_key: key!("field-structure-delete-node"),
                             choices: &crate::shell::choices::NONE,
-                            options: vec![(node_id.clone(), impact)],
-                            value: node_id,
+                            options: vec![(node_text.clone(), impact)],
+                            value: node_text,
                         },
                         FormField {
                             label: None,
@@ -587,8 +578,8 @@ impl ShellModel {
         } else {
             raw_resolution
         };
-        let mode_json = match resolution {
-            "fail_if_used" => json!("fail_if_used"),
+        let mode = match resolution {
+            "fail_if_used" => DeleteNodeMode::FailIfUsed,
             "reassign_to" => {
                 let raw_target = match string_param(p, "target") {
                     Err(e) => return e,
@@ -599,18 +590,15 @@ impl ShellModel {
                     Ok(id) => id,
                     Err(message) => return self.form_failed(DELETE_ACTION, message),
                 };
-                json!({ "reassign_to": target_id })
+                DeleteNodeMode::ReassignTo(target_id)
             }
             "clear_references" => {
                 let delete_children = or_return!(bool_text_param(p, "delete_children", false));
-                json!({ "clear_references": { "delete_children": delete_children } })
+                DeleteNodeMode::ClearReferences { delete_children }
             }
             _ => return failed(key!("error-bad-param"), &["resolution"]),
         };
-        let out = self.commit_from_host(&AnyCommand::named::<DeleteStructureNode>(json!({
-            "node": node_id,
-            "mode": mode_json,
-        })));
+        let out = self.commit_from_host(&DeleteStructureNode { node: node_id, mode });
         self.form_done(DELETE_ACTION, out)
     }
 
@@ -694,15 +682,14 @@ impl ShellModel {
                 .session
                 .structure_nodes(ew_api::Aspect::Location)
                 .into_iter()
-                .find(|n| n.id.to_string() == loc_id)
+                .find(|n| n.id.to_string() == loc_id.to_string())
                 .map(|n| n.designation)
                 .unwrap_or_else(|| raw_location.to_owned())
         };
-        let params = json!({
-            "space": space_id,
-            "location": loc_id,
-        });
-        let command = AnyCommand::named::<ew_api::commands::MoveLayoutSpace>(params);
+        let command = ew_api::commands::MoveLayoutSpace {
+            space: Id::from_uuid(space_uuid),
+            location: loc_id,
+        };
         let out = self.preview_host_card_as(
             &command,
             key!("reason-move-preview"),

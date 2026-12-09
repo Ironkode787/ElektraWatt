@@ -1381,8 +1381,8 @@ impl ShellModel {
                 let params = cover_wire_table_params(&tmp, cover_id, form, copies)?;
                 let log = crate::wizard::Draft::cmdlog(
                     "report-preview",
-                    &[ew_api::AnyCommand::named::<CreateReportBlock>(params)],
-                );
+                    &[Box::new(ew_api::AnyCommand::named::<CreateReportBlock>(params))],
+                ).ok()?;
                 let parsed = ew_api::CmdLog::parse(&log).ok()?;
                 tmp.run_script(&parsed, "report-preview").ok()?;
             }
@@ -1438,8 +1438,8 @@ impl ShellModel {
         }
         let log = crate::wizard::Draft::cmdlog(
             "report-preview",
-            &[ew_api::AnyCommand::named::<CreateReportBlock>(params)],
-        );
+            &[Box::new(ew_api::AnyCommand::named::<CreateReportBlock>(params))],
+        ).ok()?;
         let parsed = ew_api::CmdLog::parse(&log).ok()?;
         tmp.run_script(&parsed, "report-preview").ok()?;
         // Its first page as the window shows it: a list of rows, else the block's place, which the window draws.

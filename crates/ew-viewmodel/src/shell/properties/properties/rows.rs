@@ -13,7 +13,8 @@ use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, SetFields, SetManyFields, SetProjectSettings};
+use ew_api::commands::{Command as _, KindName, SetFields, SetManyFields, SetProjectSettings};
+use ew_api::output::Id;
 use ew_api::output::table_edit::compose;
 use serde_json::{Map, Value, json};
 
@@ -332,13 +333,13 @@ impl ShellModel {
         } else {
             Value::Array(overrides)
         };
-        let cmd = AnyCommand::named::<SetFields>(json!({
-            "kind": "function",
-            "targets": [function],
-            "path": "cp_overrides",
-            "value": value,
-        }));
-        self.commit_from_host(&cmd)
+        self.commit_from_host(&SetFields {
+            kind: KindName::Function,
+            targets: vec![Id::from_uuid(id)],
+            path: "cp_overrides".to_owned(),
+            value,
+            copies: Vec::new(),
+        })
     }
 
     /// Title of the open `cp.rename` form (`Rename connection point <label>`).
@@ -551,7 +552,7 @@ impl ShellModel {
     /// own sheet: one `Session::property_sheet` call per device, on this action only (as "set all").
     pub(super) fn freeze_devices(&mut self, section: &SheetSection, row: &PropRow) -> Outcome {
         let project = or_return!(crate::shell::gated(&self.project));
-        let mut edits = Vec::new();
+        let mut edits: Vec<SetFields> = Vec::new();
         for t in &section.targets {
             bump(&self.calls, |c| c.property_sheet += 1);
             let sheet = project.session.property_sheet(&[*t]);
@@ -567,10 +568,13 @@ impl ShellModel {
                     },
                     _,
                 ) if !product.is_empty() => {
-                    edits.push(
-                        json!({"kind": "device", "targets": [t.to_string()], "path": "tag.frozen",
-                        "value": {"text": product, "sign": "shown"}}),
-                    );
+                    edits.push(SetFields {
+                        kind: KindName::Device,
+                        targets: vec![Id::from_uuid(*t)],
+                        path: "tag.frozen".to_owned(),
+                        value: json!({"text": product, "sign": "shown"}),
+                        copies: Vec::new(),
+                    });
                 }
                 _ => {}
             }
@@ -595,7 +599,17 @@ impl ShellModel {
             path: "tag.frozen".to_owned(),
             leaf: None,
             base,
-            command: AnyCommand::named::<SetManyFields>(json!({ "edits": edits })),
+            command: match AnyCommand::of(&SetManyFields {
+                edits,
+                copies: Vec::new(),
+            }) {
+                Ok(command) => command,
+                Err(e) => {
+                    return Outcome::Failed {
+                        message: e.to_string(),
+                    };
+                }
+            },
             typed: String::new(),
             label: crate::properties::row_label(section, row),
         };

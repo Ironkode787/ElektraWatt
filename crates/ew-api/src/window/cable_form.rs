@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{AddConductors, ConductorSpec, CreateCable, SetManyFields};
+use ew_commands::commands::{AddConductors, ConductorSpec, CreateCable, KindName, SetFields, SetManyFields};
 use ew_derive::PotentialPartition;
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -502,10 +502,16 @@ impl Session {
             return Ok(vec![AnyCommand::named::<CreateCable>(params)]);
         };
         let q = self.query();
-        let mut edits: Vec<Value> = Vec::new();
-        let edit = |kind: &str, target: String, path: &str, value: Value| json!({"kind": kind, "targets": [target], "path": path, "value": value});
+        let mut edits: Vec<SetFields> = Vec::new();
+        let edit = |kind: KindName, target: Id<()>, path: &str, value: Value| SetFields {
+            kind,
+            targets: vec![target],
+            path: path.to_owned(),
+            value,
+            copies: Vec::new(),
+        };
         if let Some(tag) = frozen_tag {
-            edits.push(edit("device", cable.to_string(), "tag.frozen", tag));
+            edits.push(edit(KindName::Device, Id::from_uuid(cable), "tag.frozen", tag));
         }
         // The type's cross-section and colour on the cores the cable has.
         for c in &existing {
@@ -513,10 +519,10 @@ impl Session {
                 continue;
             };
             if t.csa.is_some() && t.csa != c.csa.as_ref().and_then(mm2) {
-                edits.push(edit("conductor", c.id.to_string(), "csa", json!(t.csa)));
+                edits.push(edit(KindName::Conductor, c.id.cast(), "csa", json!(t.csa)));
             }
             if c.colour.is_none() && !t.colour.is_empty() {
-                edits.push(edit("conductor", c.id.to_string(), "colour", json!(t.colour)));
+                edits.push(edit(KindName::Conductor, c.id.cast(), "colour", json!(t.colour)));
             }
         }
         // The wires that change core or leave the cable.
@@ -542,8 +548,7 @@ impl Session {
                 continue;
             };
             if now.as_ref() != Some(&target) {
-                let value = serde_json::to_value(&target).unwrap_or_default();
-                edits.push(edit("connection", wire.to_string(), "kind", value));
+                edits.push(edit(KindName::Connection, Id::from_uuid(*wire), "kind", json!(target)));
             }
         }
         // Carry shield conductors from the chosen cable part onto existing cables too.
@@ -559,7 +564,14 @@ impl Session {
             ));
         }
         if !edits.is_empty() {
-            out.push(AnyCommand::named::<SetManyFields>(json!({ "edits": edits })));
+            let set = SetManyFields {
+                edits,
+                copies: Vec::new(),
+            };
+            out.push(
+                AnyCommand::of(&set)
+                    .map_err(|e| refused(key!("error-cable-command"), vec![e.to_string()]))?,
+            );
         }
         Ok(out)
     }

@@ -423,7 +423,7 @@ impl ShellModel {
         // `<location> / <label>`: the location narrows the references to those at its node.
         let (node, label) = match s.rsplit_once(" / ") {
             Some((location, label)) => (
-                Some(self.structure_node("location", location.trim()).ok()),
+                Some(self.structure_node("location", location.trim()).ok().map(|id| id.to_string())),
                 label.trim(),
             ),
             None => (None, s),

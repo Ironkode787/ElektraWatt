@@ -31,6 +31,7 @@
 use crate::key;
 use ew_api::AnyCommand;
 use ew_api::commands::CreateStructureBox;
+use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -55,7 +56,7 @@ pub struct StructureBoxTool {
     state: State,
     style: &'static str,
     caption: Option<String>,
-    location: Option<(String, String)>,
+    location: Option<(Uuid, String)>,
     external: Option<(String, String)>,
 }
 
@@ -81,8 +82,8 @@ impl StructureBoxTool {
         self.caption = caption.filter(|c| !c.is_empty());
     }
 
-    /// The location node: its UUID text and the text the user gave.
-    pub fn set_location(&mut self, location: Option<(String, String)>) {
+    /// The location node and the text the user gave.
+    pub fn set_location(&mut self, location: Option<(Uuid, String)>) {
         self.location = location;
     }
 
@@ -174,7 +175,7 @@ impl StructureBoxTool {
         let points: Vec<Value> = outline.iter().map(|p| json!([p.0, p.1])).collect();
         let mut assigns = Map::new();
         if let Some((id, _)) = &self.location {
-            assigns.insert("location".into(), Value::from(id.clone()));
+            assigns.insert("location".into(), Value::from(id.to_string()));
         }
         let mut params = Map::new();
         params.insert("page".into(), Value::from(cx.page.tables.page.to_string()));

@@ -11,7 +11,8 @@
 //! The same panel opens from a mark's right-click (Potential…) for a later change, with every selected mark.
 
 use ew_api::AnyCommand;
-use ew_api::output::{PageTables, Uuid};
+use ew_api::DynCommand;
+use ew_api::output::{Id, PageTables, Uuid};
 use serde_json::{Map, Value, json};
 
 use crate::actions::ActionItem;
@@ -19,7 +20,7 @@ use crate::key;
 use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use ew_api::commands::DefinePotential;
-use ew_api::commands::SetManyFields;
+use ew_api::commands::{KindName, SetFields, SetManyFields};
 
 /// The action.
 const SUPPLY_POTENTIAL: &str = "ip.supply_potential";
@@ -254,8 +255,8 @@ impl ShellModel {
             self.schematic.supply_panel = None;
             return Outcome::refused(key!("reason-supply-potential-gone"));
         }
-        let mut commands: Vec<AnyCommand> = Vec::new();
-        let mut edits: Vec<Value> = Vec::new();
+        let mut commands: Vec<Box<dyn DynCommand>> = Vec::new();
+        let mut edits: Vec<SetFields> = Vec::new();
         for row in &panel.rows {
             let (kind, voltage) = (row.kind.trim(), row.voltage.trim());
             if kind.is_empty() && voltage.is_empty() && row.def.is_none() {
@@ -292,25 +293,32 @@ impl ShellModel {
                     if !ac_dc.is_null() {
                         params["env"] = json!({ "ac_dc": ac_dc });
                     }
-                    commands.push(AnyCommand::named::<DefinePotential>(params));
+                    commands.push(Box::new(AnyCommand::named::<DefinePotential>(params)));
                 }
                 Some(def) => {
                     for (path, value) in [("ptype", ptype), ("voltage", volts), ("env.ac_dc", ac_dc)] {
-                        edits.push(json!({
-                            "kind": "potential_def", "targets": [def.to_string()], "path": path, "value": value,
-                        }));
+                        edits.push(SetFields {
+                            kind: KindName::PotentialDef,
+                            targets: vec![Id::from_uuid(def)],
+                            path: path.to_owned(),
+                            value,
+                            copies: Vec::new(),
+                        });
                     }
                 }
             }
         }
         if !edits.is_empty() {
-            commands.push(AnyCommand::named::<SetManyFields>(json!({ "edits": edits })));
+            commands.push(Box::new(SetManyFields {
+                edits,
+                copies: Vec::new(),
+            }));
         }
         self.schematic.supply_panel = None;
         let mut committed = false;
         for cmd in &commands {
             let rev = self.revision();
-            let out = self.commit_from_host(cmd);
+            let out = self.commit_from_host(cmd.as_ref());
             if out != Outcome::Done {
                 // All rows or none: the rows taken before it go back, and the panel stays with the refusal.
                 if committed {
