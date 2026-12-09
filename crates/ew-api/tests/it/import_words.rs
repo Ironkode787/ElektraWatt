@@ -210,6 +210,14 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         "unsupported input: the root element is `html`, not `CAEXFile`: this is no AutomationML file",
         "niet-ondersteunde invoer: het hoofdelement is `html`, niet `CAEXFile`: dit is geen AutomationML-bestand",
     );
+    // An AutomationML file the XML reader refuses: its words, framed as the reader's (review pass 1).
+    let e = ew_caex::read_aml(b"<CAEXFile><a></b></CAEXFile>", &ew_api::import::Limits::default()).unwrap_err();
+    let (en, nl) = (
+        ew_api::import::refusal_said(&e, "en-GB"),
+        ew_api::import::refusal_said(&e, "nl-NL"),
+    );
+    assert!(en.starts_with("malformed input: the XML reader says: "), "{en}");
+    assert!(nl.starts_with("onjuiste invoer: de XML-lezer meldt: "), "{nl}");
     // A workbook that is none, and a limit, whose word is the program's.
     let broken = ImportInput::new("list.xlsx", b"PK\x03\x04 not a workbook".to_vec()).unwrap();
     let e = ew_api::catalog::table_columns(&broken, None, &ew_api::catalog::table_limits()).unwrap_err();
