@@ -1883,8 +1883,11 @@ fn drive(
             Line::Action(mut step) => {
                 number += 1;
                 if named_paths {
-                    step.params =
-                        crate::session_record::params_found_in(&step.action, &step.params, &driver.script_dir);
+                    step.params = crate::session_record::params_found_in(
+                        &step.action,
+                        &step.params,
+                        &driver.script_dir,
+                    );
                 }
                 let shell = driver.shell_mut();
                 let result = script::run_step(shell, &mut ext, number, &step);

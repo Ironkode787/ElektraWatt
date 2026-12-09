@@ -429,7 +429,9 @@ fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_fi
     let gate = Gate::new();
     gate.hold("rename");
     let state = record(&tmp, |h, dialogs| {
-        h.state_mut().shell_mut().set_job_gate_for_tests(Some(gate.clone()));
+        h.state_mut()
+            .shell_mut()
+            .set_job_gate_for_tests(Some(gate.clone()));
         send(h, "page.goto", json!({"folio": "101"}));
         send(h, "file.export_pdf", json!({"range": "current"}));
         dialogs.answer(h, Pick::Path(tmp.path("window/cancelled.pdf")));
@@ -443,15 +445,14 @@ fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_fi
     assert!(state.contains("Export cancelled; no file written."), "{state}");
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     assert!(
-        text.contains("{\"action\":\"jobs.cancel\",\"params\":{}}\n# done\n{\"input\":\"wait\",\"ms\":100}\n"),
+        text.contains(
+            "{\"action\":\"jobs.cancel\",\"params\":{}}\n# done\n{\"input\":\"wait\",\"ms\":100}\n"
+        ),
         "{text}"
     );
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}");
-    assert!(
-        !transcript.contains("reason-no-running-job"),
-        "{transcript}"
-    );
+    assert!(!transcript.contains("reason-no-running-job"), "{transcript}");
     assert_eq!(without_view(&replayed), without_view(&state), "the same state");
     assert!(!tmp.path("replay/cancelled.pdf").exists(), "no file written");
 }
@@ -487,8 +488,12 @@ fn a_toast_stays_in_the_replay_until_its_line_however_long_the_replay_runs() {
         send(h, "file.save", json!({}));
     });
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-    let expired = text.find(r#"{"event":"toast_dismiss","serial":"#).expect("the expiry's line");
-    let picked = text.find(r#"{"input":"pick","path":"spare.pdf"}"#).expect("the answer's line");
+    let expired = text
+        .find(r#"{"event":"toast_dismiss","serial":"#)
+        .expect("the expiry's line");
+    let picked = text
+        .find(r#"{"input":"pick","path":"spare.pdf"}"#)
+        .expect("the answer's line");
     assert!(expired < picked, "{text}");
     let save = r#"{"action":"file.save","params":{}}"#;
     let wait = r#"{"input":"wait","ms":4500}"#;
@@ -522,7 +527,9 @@ fn a_job_that_ends_while_a_form_is_open_ends_at_its_wait_line_in_the_replay() {
         h.run_ok();
     };
     let state = record(&tmp, |h, dialogs| {
-        h.state_mut().shell_mut().set_job_gate_for_tests(Some(gate.clone()));
+        h.state_mut()
+            .shell_mut()
+            .set_job_gate_for_tests(Some(gate.clone()));
         send(h, "page.goto", json!({"folio": "101"}));
         send(h, "file.export_pdf", json!({"range": "current"}));
         dialogs.answer(h, Pick::Path(tmp.path("window/form.pdf")));
@@ -659,7 +666,11 @@ fn made_in(dir: &Path) -> Vec<String> {
 fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
     use ew_viewmodel::wizard::Step;
     let tmp = Tmp::new();
-    let cabinet = tmp.path("window").join("somebody").join("Documents").join("cabinet");
+    let cabinet = tmp
+        .path("window")
+        .join("somebody")
+        .join("Documents")
+        .join("cabinet");
     let logo = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10"/></svg>"#;
     std::fs::create_dir_all(&cabinet).unwrap();
     std::fs::write(cabinet.join("logo.svg"), logo).unwrap();
@@ -685,7 +696,11 @@ fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
             json!({"field": "company_name", "value": "Example Panels"}),
         );
         let logo = cabinet.join("logo.svg");
-        type_into(h, "Logo file (SVG; PNG or JPEG print rasterised)", &logo.to_string_lossy());
+        type_into(
+            h,
+            "Logo file (SVG; PNG or JPEG print rasterised)",
+            &logo.to_string_lossy(),
+        );
         // The field left: the logo goes.
         h.get_by_label("Company name").focus();
         h.run_ok();
@@ -718,6 +733,10 @@ fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
     let (code, transcript, _) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}\nthe record:\n{text}");
     let made = made_in(&tmp.path("window"));
-    assert_eq!(made.len(), 4, "the sample's copy, a project and two templates: {made:?}");
+    assert_eq!(
+        made.len(),
+        4,
+        "the sample's copy, a project and two templates: {made:?}"
+    );
     assert_eq!(made_in(&tmp.path("replay")), made, "{transcript}");
 }

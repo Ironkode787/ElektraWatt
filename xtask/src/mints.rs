@@ -73,7 +73,10 @@ mod tests {
                  let d = SystemSource; // mint: a read-only transaction\nlet e = ew_ids::SystemSource;\n\
                  #[cfg(test)]\nmod tests {\n    let f = Id::new_v7();\n}\nlet g = Uuid::new_v4();\n",
             ),
-            file("crates/ew-ids/src/v7.rs", "let h = V7Generator::new(SystemSource);\n"),
+            file(
+                "crates/ew-ids/src/v7.rs",
+                "let h = V7Generator::new(SystemSource);\n",
+            ),
             file("crates/ew-a/tests/it.rs", "let i = Id::new_v7();\n"),
         ];
         let found: Vec<String> = check(&files)

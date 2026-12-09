@@ -476,7 +476,8 @@ impl Session {
             .close();
         let (template, _) = read_records_in_memory(&mem.files(root)).map_err(SaveAsBasicError::Write)?;
         let (mut project, records, lib, assets) =
-            copy_template(template, self.ids.next(), NewProjectKind::Basic).map_err(SaveAsBasicError::Write)?;
+            copy_template(template, self.ids.next(), NewProjectKind::Basic)
+                .map_err(SaveAsBasicError::Write)?;
         project.basic_project = None;
         let mut model = Model::from_records(project, records, lib).map_err(|error| {
             SaveAsBasicError::Write(OpenError::Model {

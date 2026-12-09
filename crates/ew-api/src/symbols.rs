@@ -988,7 +988,11 @@ impl SymbolDraft {
     ///
     /// # Errors
     /// Any save-blocking validation issue.
-    pub fn documents(&self, library: Uuid, ids: &mut (dyn IdSource + Send)) -> Result<Vec<LibDocument>, Error> {
+    pub fn documents(
+        &self,
+        library: Uuid,
+        ids: &mut (dyn IdSource + Send),
+    ) -> Result<Vec<LibDocument>, Error> {
         self.materialise(library, &self.publication_identity(ids)?, &self.version)
     }
 

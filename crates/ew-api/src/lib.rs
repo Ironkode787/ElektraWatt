@@ -354,12 +354,12 @@ pub use ew_commands::{
 };
 /// The ID source a session can be given (`ew-ids`).
 pub use ew_ids::IdSource;
+/// The tape of a session record's new IDs, whose source a session can be given (`ew-ids`).
+pub use ew_ids::IdTape;
 /// The system's source of new IDs, for a tool that makes new items beside any session (`ew symbol publish`); a
 /// session's own is [`Session::ids`].
 // mint: the door of a tool beside any session; each use is named by the rule `mints` again.
 pub use ew_ids::SystemSource;
-/// The tape of a session record's new IDs, whose source a session can be given (`ew-ids`).
-pub use ew_ids::IdTape;
 /// The types of [`IdSource`]'s methods, so that a test can supply its own source of new IDs
 /// ([`SessionOptions::ids`]).
 pub use ew_ids::{EntropyError, UnixTime};

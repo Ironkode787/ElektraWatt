@@ -109,7 +109,10 @@ pub const USER_PARTS_KEY: &str = "user-parts";
 /// # Errors
 ///
 /// [`CatalogError::Library`] when the library cannot be created.
-pub fn user_parts_library(reg: &mut library::Registry, ids: &crate::SessionIds) -> Result<Uuid, CatalogError> {
+pub fn user_parts_library(
+    reg: &mut library::Registry,
+    ids: &crate::SessionIds,
+) -> Result<Uuid, CatalogError> {
     if let Some(id) = find_user_parts_library(reg) {
         return Ok(id);
     }
@@ -118,8 +121,14 @@ pub fn user_parts_library(reg: &mut library::Registry, ids: &crate::SessionIds) 
         return Err(CatalogError::Library(library::LibraryError::NotFound));
     }
     let dir = reg.tiers().user.join(format!("{USER_PARTS_KEY}.ewlib"));
-    reg.create_as(&dir, ids.next::<()>().as_uuid(), USER_PARTS_KEY, "My parts", "NOASSERTION")
-        .map_err(CatalogError::Library)
+    reg.create_as(
+        &dir,
+        ids.next::<()>().as_uuid(),
+        USER_PARTS_KEY,
+        "My parts",
+        "NOASSERTION",
+    )
+    .map_err(CatalogError::Library)
 }
 
 /// The user's own parts library ([`USER_PARTS_KEY`]), writable, when it exists; [`user_parts_library`] makes it.

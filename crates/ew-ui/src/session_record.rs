@@ -398,7 +398,9 @@ pub(crate) fn typed_path(action: &str, params: &Value) -> Option<String> {
 /// [`typed_path`] for an event: a form's field the open `form` takes as a path (Save as template's Folder).
 pub(crate) fn typed_field(event: &Event, form: Option<&str>) -> Option<String> {
     match event {
-        Event::FormField(field, _) if form.is_some_and(|f| takes_path(f, field)) => Some(format!("form_field {field}")),
+        Event::FormField(field, _) if form.is_some_and(|f| takes_path(f, field)) => {
+            Some(format!("form_field {field}"))
+        }
         _ => None,
     }
 }
