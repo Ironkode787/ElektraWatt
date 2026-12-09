@@ -38,7 +38,11 @@ fn parts_row(s: &Session, device: Id<Device>) -> String {
 
 /// The placement `p`'s added-part number.
 fn added(s: &Session, p: Id<Placement>) -> Option<u16> {
-    s.query().table::<Placement>().get(p).expect("the placement").added
+    s.query()
+        .table::<Placement>()
+        .get(p)
+        .expect("the placement")
+        .added
 }
 
 /// The added-part numbers of `device`'s uses that wait in Unplaced devices.
@@ -63,7 +67,9 @@ fn realise_nothing(s: &Session) -> Vec<Uuid> {
 
 /// What the steps on open change when the project opens again: nothing, once they have run.
 fn a_second_open(s: &Session) -> usize {
-    ew_commands::normalise::steps_on_open(s.world().model.clone()).1.len()
+    ew_commands::normalise::steps_on_open(s.world().model.clone())
+        .1
+        .len()
 }
 
 /// The sample's records with -102F1's part uses replaced by `parts` (each a copy, `own` for -102F1's own part and `b`
@@ -79,8 +85,12 @@ fn opened(
     let device = Id::<Device>::from_uuid(probe.resolve_reference("tag:-102F1").expect("-102F1"));
     let other = Id::<Device>::from_uuid(probe.resolve_reference("tag:-101F1").expect("-101F1"));
     let own_place = common::placement_of(&probe, "-102F1");
-    let own = probe.query().devices().get(device).expect("-102F1").parts[0].part.copy;
-    let b = probe.query().devices().get(other).expect("-101F1").parts[0].part.copy;
+    let own = probe.query().devices().get(device).expect("-102F1").parts[0]
+        .part
+        .copy;
+    let b = probe.query().devices().get(other).expect("-101F1").parts[0]
+        .part
+        .copy;
     let (mut project, mut records, lib) = common::sample_records();
     let copy = |name: &str| if name == "own" { own } else { b };
     let mut placed = Vec::new();
@@ -117,7 +127,9 @@ fn opened(
 
 /// The placement made by [`opened`] with the last two hex digits `last`.
 fn made(last: u8) -> Id<Placement> {
-    Id::from_uuid(Uuid::from_u128(0x019f_0000_0000_7000_8000_0000_0000_2500 + u128::from(last)))
+    Id::from_uuid(Uuid::from_u128(
+        0x019f_0000_0000_7000_8000_0000_0000_2500 + u128::from(last),
+    ))
 }
 
 /// A project edited by hand: -102F1 uses its own part twice without a number and -101F1's part twice under the number
@@ -130,7 +142,10 @@ fn a_number_given_twice_takes_its_step_beside_the_other_steps_on_open() {
         &[("own", None), ("own", None), ("b", Some(1)), ("b", Some(1))],
         &[],
         |project, records| {
-            project.settings.extra.insert("wire_default".to_owned(), json!({"csa": "4"}));
+            project
+                .settings
+                .extra
+                .insert("wire_default".to_owned(), json!({"csa": "4"}));
             let section = (records.iter())
                 .find_map(|r| match r {
                     Record::Section(x) => Some(x.id),
@@ -156,15 +171,25 @@ fn a_number_given_twice_takes_its_step_beside_the_other_steps_on_open() {
         .filter(|(_, x)| x.layout_page.is_some())
         .map(|(_, x)| (x.first_folio, x.section.is_some()))
         .collect();
-    assert!(!legends.is_empty() && legends.iter().all(|l| *l == (None, false)), "the legend lists: {legends:?}");
-    assert!(!s.query().project().settings.extra.contains_key("wire_default"), "the setting");
+    assert!(
+        !legends.is_empty() && legends.iter().all(|l| *l == (None, false)),
+        "the legend lists: {legends:?}"
+    );
+    assert!(
+        !s.query().project().settings.extra.contains_key("wire_default"),
+        "the setting"
+    );
     assert_eq!(a_second_open(&s), 0, "a second open changes nothing");
     common::run_cmd(
         &mut s,
         "part.assign",
         json!({"devices": [device.to_string()], "part": b.to_string()}),
     );
-    assert_eq!(uses(&s, device).last(), Some(&(b, Some(4))), "an edit of -102F1 is taken");
+    assert_eq!(
+        uses(&s, device).last(),
+        Some(&(b, Some(4))),
+        "an edit of -102F1 is taken"
+    );
 }
 
 /// A number given three times: the first keeps it, the others take the next free numbers, in order.
@@ -252,13 +277,17 @@ fn the_tables_project_holds_its_second_uses_numbered() {
             if file == name {
                 let line = (text.lines()).find(|l| l.starts_with(row)).expect(row).to_owned();
                 assert!(line.contains(&format!(",{part},")), "{line}");
-                text = text.replace(&line, &line.replace(&format!(",{part},"), &format!(",{part};{part},")));
+                text = text.replace(
+                    &line,
+                    &line.replace(&format!(",{part},"), &format!(",{part};{part},")),
+                );
             }
         }
         std::fs::write(tables.join(&name), text).unwrap();
     }
     let library = StarterLibrary::from_dir(&repo.join("content")).expect("the starter content");
-    let batch = import_tables(&read_tables(&tables).unwrap(), &library, ImportMode::Strict).expect("imported");
+    let batch =
+        import_tables(&read_tables(&tables).unwrap(), &library, ImportMode::Strict).expect("imported");
     let twice_in_batch: Vec<String> = (batch.records.iter())
         .filter_map(|r| match r {
             Record::Device(d) if d.parts.len() == 2 && d.parts[0].part.copy == d.parts[1].part.copy => {
@@ -293,10 +322,7 @@ fn the_tables_project_holds_its_second_uses_numbered() {
         }
     }
     assert_eq!(written.len(), 3);
-    assert!(
-        written.values().all(|n| *n == [None, Some(1)]),
-        "{written:?}"
-    );
+    assert!(written.values().all(|n| *n == [None, Some(1)]), "{written:?}");
 }
 
 /// A part made as a person makes one (the Parts place's draft and its command), given to -102F1 twice by Add part…
@@ -342,6 +368,12 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
     common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
     assert_eq!(
         uses(&s, device),
-        [own, (part, Some(1)), (part, Some(2)), (part, None), (part, Some(3))]
+        [
+            own,
+            (part, Some(1)),
+            (part, Some(2)),
+            (part, None),
+            (part, Some(3))
+        ]
     );
 }
