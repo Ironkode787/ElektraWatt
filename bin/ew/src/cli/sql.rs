@@ -226,7 +226,7 @@ mod tests {
         use ew_api::output::TableImportError as E;
         assert_eq!(
             import_table_error_line(&E::Panicked("pages.csv".into())),
-            "error: the table import stopped on an internal error while reading pages.csv; nothing was changed."
+            "error: the importer stopped on an internal error while reading pages.csv; nothing was imported."
         );
         assert_eq!(
             import_table_error_line(&E::CsvNoTable),
