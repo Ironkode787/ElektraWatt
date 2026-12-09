@@ -17,7 +17,6 @@
 //! Ethernet cable's four or eight cores by pair, …) in the own marking; a bus cable's cores need no cross-section.
 
 use ew_schema::{BusSection, CableCore, ColourSpec};
-use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -80,7 +79,7 @@ const MAX_CORES: usize = 99;
 pub struct CableRows {
     /// The number of cores without the shield, as typed.
     pub cores: String,
-    /// The cross-section in mm², as typed (`1.5`, `1,5`).
+    /// The cross-section, as typed (`1.5`, `1,5`, `AWG20`, `250 kcmil`).
     pub csa: String,
     /// Whether one core is the green-yellow protective conductor.
     pub pe: bool,
@@ -156,14 +155,9 @@ impl CableRows {
             .filter(|n| (1..=MAX_CORES).contains(n))
     }
 
-    /// The cross-section, when it is a positive number of mm².
-    fn size(&self) -> Option<Dec3> {
-        self.csa
-            .trim()
-            .replace(',', ".")
-            .parse::<Dec3>()
-            .ok()
-            .filter(|d| *d > Dec3(0))
+    /// The cross-section, when it is one above nothing, read as Properties reads one (`1,5`, `AWG20`, `250 kcmil`).
+    fn size(&self) -> Option<ew_schema::Csa> {
+        crate::output::given_csa(&self.csa)
     }
 
     /// Whether a cross-section is needed: always but for a bus cable's own cores, which may leave it out.
@@ -178,24 +172,23 @@ impl CableRows {
             return Vec::new();
         };
         let size = self.size();
+        // A bus cable's own cores may leave the cross-section out.
         let optional = !self.bus.trim().is_empty() && marking == "own" && self.csa.trim().is_empty();
-        let Some(csa) = size.or_else(|| optional.then_some(Dec3(0))) else {
-            return Vec::new();
-        };
-        match marking {
-            "numbers" => crate::window::numbered_cores(n, self.pe, ew_schema::Csa::Mm2(csa)),
-            "own" => self
+        match (marking, size) {
+            ("own", size) if size.is_some() || optional => self
                 .table
                 .iter()
                 .map(|(core, colour)| TypeCore {
                     core: core.trim().to_owned(),
                     colour: own_colour(colour),
-                    csa: size.map(ew_schema::Csa::Mm2),
+                    csa: size.clone(),
                     shield: false,
                     pair: None,
                 })
                 .collect(),
-            _ => crate::window::written_cores(n, self.pe, ew_schema::Csa::Mm2(csa)),
+            ("own", _) | (_, None) => Vec::new(),
+            ("numbers", Some(csa)) => crate::window::numbered_cores(n, self.pe, csa),
+            (_, Some(csa)) => crate::window::written_cores(n, self.pe, csa),
         }
     }
 
@@ -310,12 +303,10 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         };
     }
     let plain: Vec<&CableCore> = cores.iter().filter(|c| !c.shield).collect();
+    // A cross-section in any unit, as the form's reader takes it back (`1.5`, `AWG20`, `250 kcmil`).
     let csas: Vec<String> = plain
         .iter()
-        .filter_map(|c| match &c.csa {
-            Some(ew_schema::Csa::Mm2(d)) => Some(d.to_string()),
-            _ => None,
-        })
+        .filter_map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_text))
         .collect();
     let codes = |c: Option<&ColourSpec>| -> Vec<String> {
         serde_json::to_value(c)
@@ -406,8 +397,8 @@ impl Session {
         self.check_cable(rows)
     }
 
-    /// The messages of the cable section `rows`: the count a whole number from 1 to 99, the cross-section a positive
-    /// number, a protective conductor only beside another core, a marking of [`CABLE_MARKINGS`]; the own marking's
+    /// The messages of the cable section `rows`: the count a whole number from 1 to 99, the cross-section one above
+    /// nothing in any unit, a protective conductor only beside another core, a marking of [`CABLE_MARKINGS`]; the own marking's
     /// cores each named, once, with a colour the project knows or none.
     pub(crate) fn check_cable(&self, rows: &CableRows) -> Vec<DraftMessage> {
         let mut out = Vec::new();

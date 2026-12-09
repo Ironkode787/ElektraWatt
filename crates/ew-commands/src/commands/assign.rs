@@ -342,6 +342,7 @@ impl Command for AssignPart {
         };
         let mut notices = Vec::new();
         for d in &self.devices {
+            let own_before = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
             match self.mode {
                 // A device without a main function (made without a symbol) and without a part of its own takes the
                 // part as its own; one with a part of its own takes it as an added part, with no function, as no
@@ -404,8 +405,12 @@ impl Command for AssignPart {
                     tx.update::<Device>(*d, |dev| dev.parts = parts)?
                 }
             }
-            // A cable takes its cores from a cable part.
-            crate::commands::terminal::cores_from_part(tx, *d, self.part)?;
+            // A cable takes its cores from its own part (`Device::own_part`): only where that use changed, never from an
+            // added part.
+            let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
+            if let Some(own) = own_after.filter(|_| own_after != own_before) {
+                crate::commands::terminal::cores_from_part(tx, *d, own)?;
+            }
             if self.on_rail == OnRail::Unplace {
                 for p in tx.placements_of_device(*d) {
                     let on_rail = tx

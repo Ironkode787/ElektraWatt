@@ -353,6 +353,63 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     assert!(commands.is_empty(), "nothing changes");
 }
 
+/// A cable's type changed in the Cable form: its wires take the new type's cores, the cores the type does not name go
+/// and those no wire takes are added, so the cable reads as the type typed, not as old and new cores together; a core
+/// the type does not name that would keep its wire is refused in words.
+#[test]
+fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
+    let (project, mut records, lib) = common::sample_records();
+    let cable = records
+        .iter()
+        .find_map(|r| match r {
+            Record::Conductor(c) => Some(c.cable),
+            _ => None,
+        })
+        .expect("a cable in the sample");
+    // The cable's cores named apart from every core a written type names.
+    let mut n = 0;
+    for r in &mut records {
+        if let Record::Conductor(c) = r
+            && c.cable == cable
+        {
+            n += 1;
+            c.core = serde_json::from_value(json!(format!("W{n}"))).unwrap();
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    let cable = cable.as_uuid();
+    let rows = s.cable_wires(cable);
+    let typed = format!("{}X AWG2/0", rows.len().max(2));
+    let (cores, _) = s.cable_type(Some(cable), &typed).expect("a written type");
+    let refused = s
+        .cable_apply(Some(cable), None, &typed, &rows)
+        .err()
+        .expect("a wire left on a core the type does not name");
+    assert_eq!(refused.key, "error-cable-core-not-in-type");
+    assert_eq!(refused.args[0], rows[0].1);
+    // The rows as the form gives them for the new type.
+    let rows = s.assign_cores(&cores, &rows);
+    for cmd in s
+        .cable_apply(Some(cable), None, &typed, &rows)
+        .expect("the new type applies")
+    {
+        s.execute(cmd.as_ref()).expect("the step");
+    }
+    assert_eq!(s.cable_type_text(cable), typed);
+    let held: Vec<String> = (s.query().conductors().iter())
+        .filter(|(_, c)| c.cable.as_uuid() == cable)
+        .map(|(_, c)| c.core.to_string())
+        .collect();
+    assert_eq!(held.len(), cores.len(), "{held:?}");
+    assert!(held.iter().all(|h| cores.iter().any(|c| c.core == *h)), "{held:?}");
+    // A wire the form left without a core (a PE on a type without green-yellow) leaves the cable.
+    let mut wired = s.cable_wires(cable);
+    let mut given: Vec<_> = rows.into_iter().filter(|(_, core)| !core.is_empty()).collect();
+    wired.sort();
+    given.sort();
+    assert_eq!(wired, given, "every wire on the core the form gave it");
+}
+
 #[test]
 fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     let (project, records, mut lib) = common::sample_records();

@@ -88,8 +88,9 @@ manufacturer is referenced by its name in a `LibRef`'s `extra.key`.
 
 A cross-section cell (`csa` of the conductors, connections and cable cores) is written as Properties takes one: `1.5`
 (mm²), `1.5 mm²`, `AWG20`, `18 AWG`, `AWG2/0`, `250 kcmil`, its number a canonical `Dec3`; an AWG gauge that is none
-(`AWG 50`) drops the row with EW-IMP-002 in words. One reader (`ew_import_tables::CsaWritten`) holds the rule for the
-cell, the property grid's field and the Cable form's type.
+(`AWG 50`) drops the row with EW-IMP-002 in words. One reader (`ew_import_tables::CsaWritten`) holds the rule for every
+cross-section a person writes: this cell, the property grid's field, the Cable form's type, and a cable part's cores
+in the part editor and in a parts table's `cable.csa` column, which keep the unit written (`AWG20` stays AWG 20).
 
 `ImportContext.mode` (`Strict`, the default, or `Lenient`) reaches the table readers, and `bootstrap_context()` is strict. A colour cell whose two-letter codes are IEC 60757 codes or aliases of §4.12, at least one of them an alias, holds a foreign code. A strict import refuses the row (EW-IMP-002, naming EW-CORE-031). A lenient one keeps `ColourCode::Foreign` and reports EW-IMP-008 with the quick fix "use BN" on conductors and connection overrides: a declarative `fields.set` with the alias mapped, which the session applies like any command (D-17). Cable cores and the colour profile get the finding without a fix. `assembly_configs.csv` emits the assembly aspect. The QET project import sets `Lenient`. `ew import csv <dir> --out <project>` takes `--strict` (the default: an import with error findings writes nothing and exits 1) and `--lenient` (it writes the project with them). The "GN/YE" alias of §4.12 is not accepted by the table reader, and EW-CORE-031 as a live check, which would then own the fix, is not built.
 

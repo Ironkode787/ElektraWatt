@@ -1541,3 +1541,60 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     assert_eq!(stands(&s, own_place), own);
     assert!(sound(&s, device, "A's own use replaced").is_empty());
 }
+
+/// A cable's cores follow its own part alone: a cable part added to it, or replaced on its added row, leaves its cores
+/// as they are (a part with fewer cores than the cable has wires is no refusal there); its own part replaced gives them.
+#[test]
+fn a_cables_cores_follow_its_own_part_and_never_an_added_one() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let mut s = common::sample();
+    let cable: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-104W1").expect("-104W1"));
+    let cores = |s: &Session| -> Vec<(String, Option<ew_schema::Csa>)> {
+        let mut out: Vec<_> = (s.query().conductors().iter())
+            .filter(|(_, c)| c.cable == cable)
+            .map(|(_, c)| (c.core.to_string(), c.csa.clone()))
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    };
+    let own = copy_numbered(&s, "EW-GEN-CBL-6");
+    let two = copy_numbered(&s, "EW-GEN-CBL-2");
+    let five = copy_numbered(&s, "EW-GEN-CBL-17");
+    let uses = |s: &Session| -> Vec<(Id<Part>, Option<u16>)> {
+        (s.query().devices().get(cable).expect("-104W1").parts.iter())
+            .map(|u| (u.part.copy, u.added))
+            .collect()
+    };
+    assert_eq!(uses(&s), [(own, None)]);
+    let before = cores(&s);
+    let pick = |s: &mut Session, mode: AssignMode, to: Id<Part>| {
+        let target = PartTarget::Devices {
+            devices: vec![cable.as_uuid()],
+            mode,
+        };
+        let cmd = (s.part_pick_command(&target, &PartPick::Held(to.as_uuid()))).expect("the command");
+        s.execute(&cmd)
+    };
+    pick(&mut s, AssignMode::Append, two).expect("a cable part added");
+    assert_eq!(uses(&s), [(own, None), (two, Some(1))]);
+    assert_eq!(cores(&s), before, "an added part gives no cores");
+    let added_row = AssignMode::Replace {
+        from: two.as_uuid(),
+        added: Some(1),
+    };
+    pick(&mut s, added_row, five).expect("the added row replaced");
+    assert_eq!(uses(&s), [(own, None), (five, Some(1))]);
+    assert_eq!(cores(&s), before, "nor one replaced");
+    let own_row = AssignMode::Replace {
+        from: own.as_uuid(),
+        added: None,
+    };
+    pick(&mut s, own_row, five).expect("its own part replaced");
+    let given = (s.query().parts().get(five).expect("EW-GEN-CBL-17").item.sections.cable_cores).clone();
+    let now = cores(&s);
+    assert_ne!(now, before);
+    assert!(
+        now.iter().all(|(core, csa)| given.iter().any(|g| g.core.as_str() == core && g.csa == *csa)),
+        "its own part's cores: {now:?}"
+    );
+}

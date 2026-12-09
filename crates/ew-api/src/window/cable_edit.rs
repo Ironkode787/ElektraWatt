@@ -192,9 +192,9 @@ impl Session {
         if !usable {
             return Err(refused(key!("reason-cores-no-wires"), Vec::new()));
         }
+        // The cores of the cable's own part (`Device::own_part`), never of an added part.
         let order: Vec<_> = device
-            .parts
-            .first()
+            .own_part()
             .and_then(|u| q.parts().get(u.part.copy))
             .map(|p| {
                 p.item

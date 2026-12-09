@@ -325,7 +325,8 @@ fn a_new_row_like_a_part_of_my_parts_takes_what_its_columns_do_not_give() {
     assert!(!set.rows[0].like_unused);
 }
 
-/// A new cable whose row gives no cores has none; a count with a cross-section gives that many cores of it.
+/// A new cable whose row gives no cores has none; a count with a cross-section gives that many cores of it, in mm², AWG
+/// or kcmil, read as the part editor and Properties read one.
 #[test]
 fn a_cable_row_without_cores_has_none_and_a_count_gives_its_cores() {
     let tmp = ew_testdir::Tmp::new("parts-set-cores");
@@ -333,6 +334,8 @@ fn a_cable_row_without_cores_has_none_and_a_count_gives_its_cores() {
     let table = "Maker;Article;Kind;Cores;Size
 Example;CY-5;cable;;
 Example;CY-12;cable;12;0.75
+Example;CY-3A;cable;3;AWG20
+Example;CY-4K;cable;4;250 kcmil
 ";
     let input = ImportInput::new("cables.csv", table.as_bytes().to_vec()).expect("an input");
     let map = ColumnMap::new(
@@ -360,6 +363,14 @@ Example;CY-12;cable;12;0.75
             .iter()
             .all(|c| c.csa == Some(ew_schema::Csa::Mm2("0.75".parse().unwrap())))
     );
+    for (i, count, csa) in [
+        (2, 3, ew_schema::Csa::Awg(20)),
+        (3, 4, ew_schema::Csa::Kcmil("250".parse().unwrap())),
+    ] {
+        let cores = part(i).sections.cable_cores;
+        assert_eq!(cores.len(), count, "{:?}", set.rows[i]);
+        assert!(cores.iter().all(|c| c.csa.as_ref() == Some(&csa)), "{cores:?}");
+    }
 }
 
 /// A table of any parts he can read, read back unchanged, is the same for every row and writes nothing: a starter part,

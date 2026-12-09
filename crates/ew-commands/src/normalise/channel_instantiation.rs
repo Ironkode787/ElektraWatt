@@ -116,8 +116,8 @@ pub(crate) fn binding_words(tx: &TxBuilder<'_>, binding: Option<&Endpoint>) -> T
 }
 
 /// A CP in words: its function's device tag and its designation (`-201U3-Q1:14`); the designation is the FnDef CP's,
-/// else the CP pattern entry's of the device's first part that has it (a black box takes the pattern's first), else
-/// "CP <index>" (`-102F2 CP 9`).
+/// else the CP pattern entry's of the device's first own part that has it (a black box takes the pattern's first; an
+/// added part never gives a box its pins, as `ew_derive`'s pattern CPs read it), else "CP <index>" (`-102F2 CP 9`).
 pub(crate) fn cp_words(tx: &TxBuilder<'_>, function: Id<ew_schema::Function>, idx: u16) -> Text {
     let tag = crate::words::function(tx, function);
     let f = tx.get::<ew_schema::Function>(function);
@@ -133,7 +133,7 @@ pub(crate) fn cp_words(tx: &TxBuilder<'_>, function: Id<ew_schema::Function>, id
         });
     let from_pattern = || {
         let dev = tx.get::<Device>(f.as_ref()?.device?)?;
-        dev.parts.iter().find_map(|u| {
+        dev.parts.iter().filter(|u| u.added.is_none()).find_map(|u| {
             let part = tx.get::<LibCopy<Part>>(u.part.copy)?;
             part.item
                 .cp_pattern

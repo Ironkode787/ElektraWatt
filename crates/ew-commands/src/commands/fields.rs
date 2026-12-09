@@ -1272,24 +1272,27 @@ fn follow_cable_marks(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(),
     crate::commands::cable_mark::follow_kinds(tx, &connections)
 }
 
-/// A cable whose parts `edits` set (its part uses, or the part of one) takes its cores from its first cable part, as `part.assign` gives them (a part
-/// swapped at the Part row would leave the old cores, and the cable's mark would read both types):
-/// [`crate::commands::terminal::cores_from_part`], which refuses a part with fewer cores than the cable has wires.
+/// A cable whose own part `edits` changed (its part uses, or the part of one) takes its cores from that part
+/// (`Device::own_part`), as `part.assign` gives them (a part swapped at the Part row would leave the old cores, and the
+/// cable's mark would read both types): [`crate::commands::terminal::cores_from_part`], which refuses a part with fewer
+/// cores than the cable has wires. An added part never gives a cable its cores.
 fn cores_follow_parts(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(), CmdError> {
     let cables: BTreeSet<ew_ids::Id<Device>> = edits
         .iter()
         .filter(|e| sets_parts(e))
         .flat_map(|e| e.targets.iter().map(|t| t.cast()))
         .collect();
+    let base = ew_derive::Q::new(tx.base_model());
     for cable in cables {
         let Some(device) = tx.get::<Device>(cable) else {
             continue;
         };
-        let part = device.parts.iter().map(|u| u.part.copy).find(|p| {
-            tx.get::<ew_schema::LibCopy<ew_schema::Part>>(*p)
-                .is_some_and(|c| !c.item.sections.cable_cores.is_empty())
-        });
-        if let Some(part) = part {
+        let own = device.own_part().map(|u| u.part.copy);
+        let before = base
+            .devices()
+            .get(cable)
+            .and_then(|d| d.own_part().map(|u| u.part.copy));
+        if let Some(part) = own.filter(|p| Some(*p) != before) {
             crate::commands::terminal::cores_from_part(tx, cable, part)?;
         }
     }

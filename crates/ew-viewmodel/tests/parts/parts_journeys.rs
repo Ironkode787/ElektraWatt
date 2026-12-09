@@ -320,6 +320,53 @@ fn a_cable_with_its_cores_and_diameter() {
     assert!(form_offers(&mut s, "cable.new", "CY-7x1.5"));
 }
 
+/// A cable sized in AWG made in Parts by its fields, saved and opened again with its cross-section standing as typed;
+/// the Cable form puts it on two wires of the sample by its number, and the cable's mark on the page reads its size.
+#[test]
+fn a_cable_in_awg_made_in_parts_goes_on_two_wires_and_its_mark_reads_it() {
+    use crate::common::{SAMPLE, copy_dir, select_ids};
+    let tmp = Tmp::new("journey-awg");
+    copy_dir(std::path::Path::new(SAMPLE), &tmp.sample_copy());
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    done(
+        &mut s,
+        "file.open",
+        json!({"dir": tmp.sample_copy(), "read_only": false}),
+    );
+    let lacks = make(
+        &mut s,
+        "cable",
+        "CY-3GAWG18",
+        &[("cable.cores", "3"), ("cable.csa", "AWG18")],
+    );
+    lacks_none(&lacks, &[Feature::CableCores]);
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("opened again");
+    assert_eq!(open.sheet.text("cable.csa"), "AWG18");
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let wires: Vec<String> = (tables(&s).connections.iter())
+        .filter(|c| c.kind == "wire")
+        .take(2)
+        .map(|c| c.id.to_string())
+        .collect();
+    assert_eq!(wires.len(), 2, "two wires on the page");
+    select_ids(&mut s, &wires);
+    done(&mut s, "cable.from_wires", json!({"type": "CY-3GAWG18"}));
+    done(&mut s, "file.save", json!({}));
+    let (session, _) =
+        ew_viewmodel::ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
+    let q = session.query();
+    let marks: Vec<String> = (q.pages().ids())
+        .flat_map(|p| ew_viewmodel::ew_api::output::page_items(&q, p, true))
+        .filter_map(|i| i.cable.map(|c| c.kind))
+        .collect();
+    assert!(marks.iter().any(|k| k == "3G AWG18"), "{marks:?}");
+}
+
 /// A journey of one part: its start, its number, the fields typed and the feature that must lack nothing.
 type Journey = (
     &'static str,

@@ -246,6 +246,19 @@ pub(crate) fn parse_csa(text: &str) -> Result<Value, InputError> {
     }
 }
 
+/// A cross-section a person gives a cable's cores (the Cable form's type, a cable part's cores in the part editor or a
+/// parts table), read as [`parse_csa`] reads one and above nothing; `None` for a text that is none.
+pub(crate) fn given_csa(text: &str) -> Option<ew_schema::Csa> {
+    use ew_schema::Csa;
+    let csa: Csa = serde_json::from_value(parse_csa(text).ok()?).ok()?;
+    let some = match &csa {
+        Csa::Mm2(d) | Csa::Kcmil(d) => *d > Dec3(0),
+        Csa::Awg(_) => true,
+        Csa::Unknown(_) => false,
+    };
+    some.then_some(csa)
+}
+
 /// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.
 fn parse_nm(text: &str) -> Result<Value, InputError> {
     crate::output::parse_mm(text)

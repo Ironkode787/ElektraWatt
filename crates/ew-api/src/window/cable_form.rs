@@ -19,11 +19,15 @@
 //! - **Apply** ([`Session::cable_apply`]): a new cable is one `cable.create` whose conductors list their wires (one
 //!   transaction, one undo step); an existing cable is one `fields.set_many` (its tag, its cores' cross-section and
 //!   colour where the type changes them, the wires that change core or leave) and, for cores the cable does not have
-//!   yet, one `conductor.add` with their wires.
+//!   yet, one `conductor.add` with their wires (a core no wire takes, a shield, with none). A core of the cable that
+//!   the type does not name goes (`edit.delete` after the wires left it), so the cable reads as its type, as a cable
+//!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores.
 
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{AddConductors, ConductorSpec, CreateCable, KindName, SetFields, SetManyFields};
+use ew_commands::commands::{
+    AddConductors, ConductorSpec, CreateCable, DeleteSelection, KindName, SetFields, SetManyFields, TargetRef,
+};
 use ew_derive::PotentialPartition;
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -107,14 +111,8 @@ fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
         'x' | '×' => false,
         _ => return None,
     };
-    let value = crate::output::parse_csa(&rest[sign.len_utf8()..]).ok()?;
-    let csa: Csa = serde_json::from_value(value).ok()?;
-    let some = match &csa {
-        Csa::Mm2(d) | Csa::Kcmil(d) => *d > Dec3(0),
-        Csa::Awg(_) => true,
-        Csa::Unknown(_) => false,
-    };
-    ((1..=99).contains(&count) && some && (count > 1 || !pe)).then_some((count, pe, csa))
+    let csa = crate::output::given_csa(&rest[sign.len_utf8()..])?;
+    ((1..=99).contains(&count) && (count > 1 || !pe)).then_some((count, pe, csa))
 }
 
 /// The colour of a core named by its IEC 60757 colour code (`GNYE` is green and yellow).
@@ -448,7 +446,8 @@ impl Session {
     /// # Errors
     ///
     /// [`CableRefused`] for a type that is neither written nor a cable part's number, a core that is neither the
-    /// type's nor the cable's, or one core given to two wires.
+    /// type's nor the cable's, one core given to two wires, or a core of the cable the type does not name left with a
+    /// wire.
     pub fn cable_apply(
         &self,
         cable: Option<Uuid>,
@@ -516,6 +515,26 @@ impl Session {
             return Ok(vec![Box::new(AnyCommand::named::<CreateCable>(params))]);
         };
         let q = self.query();
+        // The cores the type does not name: one left with a wire is refused in words, the others go, as a cable part's
+        // cores replace a cable's (`part.assign`).
+        let mut gone: Vec<TargetRef> = Vec::new();
+        for c in existing.iter().filter(|c| !cores.iter().any(|t| t.core == c.core.as_str())) {
+            let by_row = rows.iter().any(|(_, core)| core == c.core.as_str());
+            let elsewhere = q.connections().iter().any(|(id, w)| {
+                matches!(w.kind, ConnectionKind::Core(x) if x == c.id) && !rows.iter().any(|(r, _)| *r == id.as_uuid())
+            });
+            if by_row || elsewhere {
+                let all: Vec<&str> = cores.iter().map(|t| t.core.as_str()).collect();
+                return Err(refused(
+                    key!("error-cable-core-not-in-type"),
+                    vec![c.core.to_string(), type_text.trim().to_owned(), all.join(", ")],
+                ));
+            }
+            gone.push(TargetRef {
+                kind: KindName::Conductor,
+                id: c.id.cast(),
+            });
+        }
         let mut edits: Vec<SetFields> = Vec::new();
         let edit = |kind: KindName, target: Id<()>, path: &str, value: Value| SetFields {
             kind,
@@ -558,9 +577,7 @@ impl Session {
             } else if let Some(c) = existing.iter().find(|c| c.core.as_str() == core) {
                 ConnectionKind::Core(c.id)
             } else {
-                if let Some(t) = cores.iter().find(|t| t.core == *core) {
-                    added.push(spec(t));
-                }
+                // A core the cable does not have yet: added below with its wire.
                 continue;
             };
             if now.as_ref() != Some(&target) {
@@ -572,9 +589,10 @@ impl Session {
                 ));
             }
         }
-        // Carry shield conductors from the chosen cable part onto existing cables too.
-        for t in cores.iter().filter(|t| t.shield) {
-            if !existing.iter().any(|c| c.shield || c.core.as_str() == t.core) {
+        // Every core of the type the cable does not have yet, with the wires given it (none for a spare core or a
+        // shield), so the cable reads as its type, as a new cable or a cable part's cores make it.
+        for t in &cores {
+            if !existing.iter().any(|c| c.core.as_str() == t.core) {
                 added.push(spec(t));
             }
         }
@@ -590,6 +608,10 @@ impl Session {
                 copies: Vec::new(),
             };
             out.push(Box::new(set));
+        }
+        // After the wires left them.
+        if !gone.is_empty() {
+            out.push(Box::new(DeleteSelection { targets: gone }));
         }
         Ok(out)
     }

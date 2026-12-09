@@ -268,8 +268,9 @@ impl Command for SetBusCable {
         if let (Some(c), Some(p), None) = (cable, self.part, &self.create) {
             tx.require::<LibCopy<Part>>(p)?;
             let held = tx.require::<Device>(c)?;
-            if held.parts.first().map(|u| u.part.copy) != Some(p) {
-                tx.update::<Device>(c, |d| match d.parts.first_mut() {
+            // The cable's own use (`Device::own_part`, the first without a number) takes the part; its added parts stay.
+            if held.own_part().map(|u| u.part.copy) != Some(p) {
+                tx.update::<Device>(c, |d| match d.parts.iter_mut().find(|u| u.added.is_none()) {
                     Some(u) => u.part = PartRef::new(p),
                     None => d.parts.push(ew_schema::PartUse {
                         part: PartRef::new(p),

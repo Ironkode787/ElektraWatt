@@ -213,8 +213,13 @@ column, the part editor's preview): the cores' count, `G` or `X`, and the cross-
 number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`; `5G` for mixed ones). The form reads back
 each: a written type's cross-section is read as Properties reads one (`1,5`, `AWG 20`, `250 kcmil`), and a cable's
 own type, unchanged, is its own cores with every value kept (a foreign colour, a shield, mixed cross-sections), so
-Apply on the form as it opens changes nothing. A table's cross-section cell is read by the same rule (doc 14 §8.4).
-The tag proposed is the
+Apply on the form as it opens changes nothing. A table's cross-section cell, and a cable part's cores in the part
+editor and in a parts table, are read by the same rule (doc 14 §8.4). A new type for an existing cable replaces its
+cores as a cable part's do (`part.assign`): the wires take the type's cores, the type's cores no wire takes are
+added, and the cable's cores the type does not name go, so the cable reads as its type; a wire left on such a core
+is refused in words ("Core 1 still has a wire, and 2x AWG2/0 has no such core: …"), never kept silently. A cable's
+cores follow its own part alone: an added part, or one replaced on its added row, leaves them as they are. The tag
+proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
