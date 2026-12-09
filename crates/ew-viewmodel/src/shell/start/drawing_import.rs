@@ -19,6 +19,7 @@ use ew_api::output::UnderlaySource;
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::read_jobs::read_limited;
 use crate::shell::said::Banner;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
@@ -459,16 +460,4 @@ fn drawing_why(e: &ew_api::dxf::DxfError) -> String {
         ew_api::dxf::DxfError::Apply(apply) => super::projects::apply_error_words(apply),
         other => other.said(strings::rule_language()),
     }
-}
-
-/// The bytes of a file an importer reads, `None` when it is larger than the importers' input limit (never more than
-/// one byte past the limit is read).
-pub(in crate::shell) fn read_limited(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
-    use std::io::Read;
-    let limit = ew_api::import::Limits::default().max_input_bytes;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)?;
-    Ok((bytes.len() as u64 <= limit).then_some(bytes))
 }

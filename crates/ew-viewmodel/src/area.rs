@@ -16,7 +16,9 @@ use std::collections::BTreeMap;
 use crate::canvas::{CanvasModel, PageId, Viewport};
 use crate::history::History;
 use crate::key;
+use crate::strings;
 use crate::strings::Key;
+use ew_api::output::Uuid;
 
 /// The most tabs over both groups.
 pub const MAX_TABS: usize = 32;
@@ -51,7 +53,7 @@ pub struct StationTab {
     /// The station device; `None` while the station is not made yet.
     pub station: Option<ew_api::output::Uuid>,
     /// The station not made yet: what it is, its head part, its PLC and its cards. Create makes it.
-    pub draft: Option<crate::shell::plc::station::StationDraft>,
+    pub draft: Option<StationDraft>,
     /// The place chosen in the rack: a card selects its device as a click on a page does; a free slot takes the
     /// catalogue's next part.
     pub cursor: Option<StationCursor>,
@@ -527,6 +529,108 @@ impl CanvasArea {
         }
         Ok(())
     }
+}
+
+/// A slot of the rack and slot editor as the window and the describe text print it: `3`, or `<rack>.<slot>`.
+pub fn rack_slot_text(r: &ew_api::output::RackRow) -> String {
+    if r.rack == 0 {
+        r.slot.to_string()
+    } else {
+        format!("{}.{}", r.rack, r.slot)
+    }
+}
+
+/// What one valve position holds in words: the valve's tag, `blanking plate` or `empty`.
+pub fn rack_position_text(p: &ew_api::output::RackPosition) -> String {
+    match (&p.valve, p.blank) {
+        (Some(tag), _) => tag.clone(),
+        (None, true) => strings::text(key!("rack-blank")).to_owned(),
+        (None, false) => strings::text(key!("rack-empty")).to_owned(),
+    }
+}
+
+/// What a new station is, as the new-station dialog asks it; it narrows the head parts offered
+/// (`Session::station_parts`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StationKind {
+    /// A PLC: a CPU.
+    Cpu,
+    /// A remote I/O station: an interface module on a bus.
+    Remote,
+    /// A valve terminal with a bus node.
+    ValveTerminal,
+    /// A compact device with channels of its own.
+    Compact,
+}
+
+impl StationKind {
+    /// Every kind, in the dialog's order.
+    pub const ALL: [StationKind; 4] = [
+        StationKind::Cpu,
+        StationKind::Remote,
+        StationKind::ValveTerminal,
+        StationKind::Compact,
+    ];
+
+    /// The word of `plc.new_station`'s and `plc.rack_set`'s `kind`.
+    pub fn word(self) -> &'static str {
+        match self {
+            StationKind::Cpu => "cpu",
+            StationKind::Remote => "remote",
+            StationKind::ValveTerminal => "valve_terminal",
+            StationKind::Compact => "compact",
+        }
+    }
+
+    /// The kind of a word.
+    pub fn from_word(word: &str) -> Option<StationKind> {
+        StationKind::ALL.into_iter().find(|k| k.word() == word)
+    }
+
+    /// The kind in words, as the dialog offers it.
+    pub fn text_key(self) -> Key<'static> {
+        match self {
+            StationKind::Cpu => key!("rack-kind-cpu"),
+            StationKind::Remote => key!("rack-kind-remote"),
+            StationKind::ValveTerminal => key!("rack-kind-valve-terminal"),
+            StationKind::Compact => key!("rack-kind-compact"),
+        }
+    }
+
+    /// The kind in full words, the hover text of its short choice.
+    pub fn tip_key(self) -> Key<'static> {
+        match self {
+            StationKind::Cpu => key!("rack-kind-cpu-tip"),
+            StationKind::Remote => key!("rack-kind-remote-tip"),
+            StationKind::ValveTerminal => key!("rack-kind-valve-terminal-tip"),
+            StationKind::Compact => key!("rack-kind-compact-tip"),
+        }
+    }
+}
+
+impl StationDraft {
+    /// Why Create waits: the head part is not chosen yet.
+    pub const NO_HEAD: Key<'static> = key!("rack-choose-head");
+
+    /// Why Create is greyed ([`Self::NO_HEAD`]); `None` once the head is chosen.
+    pub fn create_reason(&self) -> Option<Key<'static>> {
+        self.head.is_none().then_some(Self::NO_HEAD)
+    }
+}
+
+/// A station not made yet: the new-station dialog's choices.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct StationDraft {
+    /// What it is.
+    pub kind: StationKind,
+    /// Its head part (a project or library part copy); `None` before one is chosen.
+    pub head: Option<Uuid>,
+    /// The PLC (configuration project) it belongs to; `None`: a new one.
+    pub config: Option<Uuid>,
+    /// Its module parts in slot order.
+    pub modules: Vec<Uuid>,
+    /// The tag typed for it, which Create gives it frozen; `None`: the tag its page gives it when it is drawn.
+    pub tag: Option<String>,
 }
 
 #[cfg(test)]

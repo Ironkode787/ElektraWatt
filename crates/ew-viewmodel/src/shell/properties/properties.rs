@@ -656,7 +656,7 @@ impl ShellModel {
                     *text = session
                         .terminal_positions(terminal)
                         .iter()
-                        .map(|(n, p)| format!("{n} {}", crate::shell::plc::station::rack_position_text(p)))
+                        .map(|(n, p)| format!("{n} {}", crate::area::rack_position_text(p)))
                         .collect::<Vec<_>>()
                         .join(" · ");
                 }

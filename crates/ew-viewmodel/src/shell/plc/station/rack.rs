@@ -25,8 +25,8 @@ use ew_api::symbols::MlText;
 use ew_units::Pt2;
 use serde_json::{Map, Value, json};
 
-use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
+use crate::area::{StationDraft, StationKind};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::move_page::PageMove;
@@ -1060,7 +1060,7 @@ impl ShellModel {
         let Some(head) = d.head else {
             return self.rack_refuse(
                 Some(StationCursor::Head),
-                strings::text(super::StationDraft::NO_HEAD).to_owned(),
+                strings::text(StationDraft::NO_HEAD).to_owned(),
             );
         };
         let session = &or_return!(crate::shell::gated(&self.project)).session;

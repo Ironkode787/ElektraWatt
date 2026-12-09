@@ -269,7 +269,7 @@ impl ShellModel {
             let slot = session
                 .rack_view(station)
                 .and_then(|v| v.rows.into_iter().find(|r| r.module == Some(card)))
-                .map(|r| crate::shell::plc::station::rack_slot_text(&r))
+                .map(|r| crate::area::rack_slot_text(&r))
                 .unwrap_or_default();
             let text = strings::format(key!("toast-card-joined"), &[&tag, &at, &slot]);
             self.last_station = Some(station);
@@ -321,7 +321,7 @@ impl ShellModel {
         // Its valves and its supply stand in it with their symbols.
         if let Some(c) = self.canvas() {
             let cells = session.cell_copies(Some(terminal), &[], Some(c.page().tables.page));
-            crate::shell::fluid::fluid::extend_copies(&mut copies, cells);
+            crate::shell::copies::extend_copies(&mut copies, cells);
         }
         let count = u16::try_from(session.terminal_positions(terminal).len()).ok();
         let target = BoxTarget::Device {

@@ -46,6 +46,8 @@ mod fluid;
 // The closed sets of a form field's choices.
 pub mod choices;
 mod clipboard;
+// The library copies a command carries.
+mod copies;
 // The canvas context menu's entries that fit the thing under the pointer.
 mod context_menu;
 pub mod parts;

@@ -9,6 +9,7 @@
 //! (the job's checkpoint). A job of a project that closed meanwhile ends in nothing imported. A script and a headless
 //! run wait for the read, so their outcome is the finish's; in the window a failed end shows in the banner.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -170,4 +171,16 @@ impl Whole {
             },
         }
     }
+}
+
+/// The bytes of a file an importer reads, `None` when it is larger than the importers' input limit (never more than
+/// one byte past the limit is read).
+pub(in crate::shell) fn read_limited(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let limit = ew_api::import::Limits::default().max_input_bytes;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_end(&mut bytes)?;
+    Ok((bytes.len() as u64 <= limit).then_some(bytes))
 }

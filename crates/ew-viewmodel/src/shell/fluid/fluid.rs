@@ -18,6 +18,7 @@ use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::copies::valve_copies;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -543,15 +544,6 @@ impl ShellModel {
     }
 }
 
-/// The copies a valve of part `part` about to take a position of module `module` needs: the library part's
-/// closure ([`ew_api::Session::module_part_copies`]) and the symbols that draw it, and the terminal's supply, in its cell
-/// ([`ew_api::Session::cell_copies`]).
-pub(in crate::shell) fn valve_copies(session: &ew_api::Session, module: Uuid, part: Uuid) -> Vec<Value> {
-    let mut copies = session.module_part_copies(part);
-    extend_copies(&mut copies, session.cell_copies(Some(module), &[part], None));
-    copies
-}
-
 /// The plug of port `idx` of fluid function `function`: a `fluid.port.close` as `command.run` and `check.fix_all` take it.
 pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
     let close = ClosePort {
@@ -565,15 +557,6 @@ pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
     FixCommand {
         cmd: ClosePort::NAME.to_owned(),
         params: json!(close),
-    }
-}
-
-/// `copies` with the documents of `more` it does not hold yet (by ID): a command refuses a document named twice.
-pub(crate) fn extend_copies(copies: &mut Vec<Value>, more: Vec<Value>) {
-    for c in more {
-        if !copies.iter().any(|x| x["id"] == c["id"]) {
-            copies.push(c);
-        }
     }
 }
 
