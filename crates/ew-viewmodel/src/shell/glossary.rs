@@ -15,9 +15,10 @@ use ew_api::output::nav_tokens;
 use ew_l10n::render::DEFAULT_LANGUAGE;
 use serde_json::{Map, Value};
 
-use super::{Outcome, ShellModel, string_param};
+use super::{Outcome, string_param};
 use crate::glossary::{Term, terms};
 use crate::layout::PaneKind;
+use crate::shell::Frame;
 
 /// The glossary pane's search text and row cursor.
 #[derive(Default)]
@@ -66,7 +67,7 @@ fn matches(term: &Term, locale: &str, filter: &str) -> bool {
         .all(|q| tokens.iter().any(|t| t.starts_with(q.as_str())))
 }
 
-impl ShellModel {
+impl Frame {
     /// Whether the glossary pane is in the layout.
     pub fn glossary_shown(&self) -> bool {
         self.panes.layout.panes().contains(&PaneKind::Glossary)

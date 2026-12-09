@@ -655,11 +655,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let submit = Submit::from(crate::shell::ShellModel::origin_of(
-            self.mode,
-            self.person,
-            &self.origin_file,
-        ));
+        let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let comma = self.decimal_comma();
         let frame: &mut Frame = self;
         let calls = &frame.calls;

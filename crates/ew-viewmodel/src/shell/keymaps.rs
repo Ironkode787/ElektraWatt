@@ -12,10 +12,11 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 use super::said::Banner;
-use super::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
+use super::{Dialog, Outcome, Prompt, failed, string_param};
 use crate::actions::{self, ActionMeta};
 use crate::key;
 use crate::keymap::{self, Bind, Bound, Chord, EditorRow, Keymap, Preset, Refusal};
+use crate::shell::Frame;
 use crate::strings;
 
 /// The user's keymap and the keymap editor of the shell.
@@ -93,7 +94,7 @@ pub(super) fn load_user_keymap(dir: &Path, preset_word: &str) -> Result<Option<K
     )
 }
 
-impl ShellModel {
+impl Frame {
     /// The active keymap preset (the `keymap` setting).
     pub fn keymap_preset(&self) -> Preset {
         Preset::from_setting(&self.settings.keymap)

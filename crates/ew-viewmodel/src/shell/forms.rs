@@ -174,7 +174,7 @@ impl FormDialog {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
     pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
@@ -485,7 +485,9 @@ impl ShellModel {
             self.structure_new_form_refresh();
         }
     }
+}
 
+impl Frame {
     /// Sets the first-column text (`column` `None`, a rename) or a cell of row `row` of the open form's table, and
     /// clears the last refusal; a row or column the table does not have changes nothing.
     pub fn set_form_table_cell(&mut self, row: usize, column: Option<usize>, value: &str) {
@@ -537,7 +539,9 @@ impl ShellModel {
             form.error = None;
         }
     }
+}
 
+impl ShellModel {
     /// Enter in the creation dialog (or its Create button): the dialog's action with its non-empty fields as parameters
     /// (and its table's rows). A refusal stays in the dialog, its reason shown in the form;
     /// success closes it.
@@ -581,12 +585,15 @@ impl ShellModel {
         match self.mode {
             Mode::Headless => failed(key!("error-missing-param"), &[name]),
             Mode::Gui if self.in_form_of(spec.action) => {
-                self.form_failed(spec.action, self.missing_text(name))
+                let missing = self.missing_text(name);
+                self.form_failed(spec.action, missing)
             }
             Mode::Gui => self.open_dialog(Dialog::Form(spec.dialog(p))),
         }
     }
+}
 
+impl Frame {
     /// The text of a missing parameter `name`: by its field's label when the open form has the field, else
     /// by the parameter's name.
     pub(super) fn missing_text(&self, name: &str) -> String {
@@ -597,7 +604,9 @@ impl ShellModel {
         }
         strings::format(key!("error-missing-param"), &[name])
     }
+}
 
+impl ShellModel {
     /// One command through the host with a preview (module documentation): `Session::preview_with` once, kept as the
     /// host keeps a tool's preview, then the host's commit. A refusal of the preview is the outcome's message.
     pub(super) fn host_create(&mut self, cmd: &dyn DynCommand) -> Outcome {

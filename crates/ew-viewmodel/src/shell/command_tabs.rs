@@ -20,6 +20,7 @@ use serde_json::{Map, Value, json};
 use super::{Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::navigators::NavKind;
+use crate::shell::Frame;
 use crate::tools::PickerMode;
 
 /// A JSON object value as a parameter map.
@@ -30,7 +31,7 @@ fn params(v: Value) -> Map<String, Value> {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// The workspace switch of a discipline: loads `name`, or Schematic when `name` is the active workspace.
     pub(crate) fn act_discipline_workspace(&mut self, name: &str) -> Outcome {
         let to = if self.workspace() == name {
@@ -40,12 +41,16 @@ impl ShellModel {
         };
         self.act_workspace_load(&params(json!({ "name": to })))
     }
+}
 
+impl ShellModel {
     /// The guide of a discipline: the help topic `topic`.
     pub(crate) fn act_discipline_guide(&mut self, topic: &str) -> Outcome {
         self.act_documentation(&params(json!({ "topic": topic })))
     }
+}
 
+impl Frame {
     /// Shows the navigator `kind`, or hides it when it is shown. Docked behind another tab, or in a collapsed column, it
     /// comes to the front instead and the status bar says so (a panel button must not close a panel
     /// out of sight).
@@ -74,7 +79,9 @@ impl ShellModel {
         let on = !self.navigator_open(kind);
         self.act_navigator_show(&params(json!({ "kind": kind.word(), "on": on })))
     }
+}
 
+impl ShellModel {
     /// New page… with the page type `kind` chosen.
     pub(crate) fn act_discipline_page(&mut self, kind: &str) -> Outcome {
         self.act_page_new(&params(json!({ "type": kind })))
@@ -97,7 +104,9 @@ impl ShellModel {
         }
         self.act_picker_category(&params(json!({ "to": category })))
     }
+}
 
+impl Frame {
     /// The PLC stations with their tags, in natural order of the tag: the PLC tab's Rack and slots… lists them, as each
     /// station's row of the PLC panel offers it.
     pub(crate) fn plc_stations(&self) -> Vec<(ew_api::output::Uuid, String)> {
@@ -166,7 +175,9 @@ impl ShellModel {
         out.sort_by(|a, b| super::natural_cmp(&a.1, &b.1));
         out
     }
+}
 
+impl ShellModel {
     /// `bus.place_port {device, port}`: Place port of a port not drawn yet, on a bus-topology page.
     pub(crate) fn act_bus_place_port(&mut self, p: &Map<String, Value>) -> Outcome {
         let get = |name: &str| match string_param(p, name) {

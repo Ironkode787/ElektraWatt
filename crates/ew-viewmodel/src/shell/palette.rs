@@ -17,6 +17,7 @@ use crate::key;
 use crate::palette::{
     FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, form_plan, order, rank, score, split_prefix,
 };
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 
@@ -87,7 +88,7 @@ fn page_hit(query: &str, row: &PageRow) -> Option<(i64, PaletteEntry)> {
     ))
 }
 
-impl ShellModel {
+impl Frame {
     /// Sets the text of the palette's field and selects its first entry (an open parameter form closes).
     pub fn set_palette_query(&mut self, query: &str) {
         if let Some(p) = &mut self.palette {
@@ -96,7 +97,9 @@ impl ShellModel {
             p.form = None;
         }
     }
+}
 
+impl ShellModel {
     /// Moves the palette's selection by `delta` entries, clamped to the entries of the query.
     pub fn move_palette_selection(&mut self, delta: isize) {
         if self.palette.as_ref().is_some_and(|p| p.form.is_some()) {
@@ -116,7 +119,9 @@ impl ShellModel {
             p.selected = index.min(last);
         }
     }
+}
 
+impl Frame {
     /// Sets the text of row `index` of the palette's open parameter form.
     pub fn set_palette_field(&mut self, index: usize, value: &str) {
         if let Some(field) = self
@@ -136,7 +141,9 @@ impl ShellModel {
             self.recents.note(meta.id);
         }
     }
+}
 
+impl ShellModel {
     /// The palette entries for the current query.
     ///
     /// By the query's prefix: none or `>` the registry actions the window can list, ranked by label, glossary
@@ -170,7 +177,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// The report kind the palette's query finds Report block… by, when it finds it by a list's name or search words
     /// better than by its own label and aliases ("cable list": the cable overview; "report": none).
     fn report_kind_searched(&self) -> Option<&'static str> {
@@ -182,7 +191,9 @@ impl ShellModel {
         let (found, kind) = super::creation::report_kind_found(rest, 0, true)?;
         (own.is_none_or(|own| found > own)).then_some(kind)
     }
+}
 
+impl ShellModel {
     /// The listable actions that pass `keep`, ranked; `recents` puts the recent ones first for an empty query; with
     /// `panels` and a query, the left rail's panels rank among them by their names ("PLC" found nothing, the
     /// panel being reachable only by its icon and View ▸ Navigators).
@@ -314,7 +325,9 @@ impl ShellModel {
         }
         entries
     }
+}
 
+impl Frame {
     /// The pages the search finds among its hits, ranked as an action is ([`page_hit`]).
     fn page_hits(&self, query: &str) -> Vec<Ranked> {
         self.page_rows()
@@ -326,7 +339,9 @@ impl ShellModel {
             })
             .collect()
     }
+}
 
+impl ShellModel {
     /// The rows of Project properties the search finds by their words ([`SettingRow`]), ranked as an action is.
     fn setting_hits(&self, query: &str) -> Vec<Ranked> {
         self.setting_rows()
@@ -412,7 +427,9 @@ impl ShellModel {
         *self.settings_cache.borrow_mut() = Some(((epoch, rev), std::sync::Arc::clone(&rows)));
         rows
     }
+}
 
+impl Frame {
     /// `@`: the records `Session::find` matches, one entry per record, an exact (case-insensitive) match first, then by
     /// score of the subject, then the subject and the ID; in `fields` only (every field when empty).
     fn object_entries(&self, query: &str, fields: &[FindField]) -> Vec<PaletteEntry> {
@@ -556,7 +573,9 @@ impl ShellModel {
         sort(&mut ranked);
         ranked.into_iter().map(|r| r.entry).collect()
     }
+}
 
+impl ShellModel {
     /// Runs the selected palette entry (Enter), or the open parameter form.
     ///
     /// An enabled action closes the palette and runs, counted as a use; one with a form opens the form;
@@ -733,7 +752,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     fn set_palette_form_error(&mut self, error: Option<String>) {
         if let Some(form) = self.palette.as_mut().and_then(|p| p.form.as_mut()) {
             let said = error.is_some();

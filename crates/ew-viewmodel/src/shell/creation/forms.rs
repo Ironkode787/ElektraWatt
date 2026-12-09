@@ -10,6 +10,7 @@ use super::{
     report_kinds, section_of,
 };
 use crate::key;
+use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
@@ -471,7 +472,9 @@ impl ShellModel {
         self.sync_tool_context();
         Ok(true)
     }
+}
 
+impl Frame {
     /// The project settings member `member` as JSON (`Value::Null` when absent).
     pub(super) fn settings_member(&self, member: &str) -> Value {
         self.project_session()
@@ -479,7 +482,9 @@ impl ShellModel {
             .and_then(|v| v.get(member).cloned())
             .unwrap_or(Value::Null)
     }
+}
 
+impl ShellModel {
     /// Opens the settings form `spec` with `prefill` (the project's values), its button Apply; headless a settings
     /// action without its parameters fails.
     pub(super) fn open_settings_form(
@@ -662,7 +667,9 @@ impl ShellModel {
         }
         self.form_done(FLUID_SETTINGS.action, out)
     }
+}
 
+impl Frame {
     /// The options of a settings form's choice of the enum field `path` of `kind`: none ("—"), then the format's values
     /// in words, read from the field's own type (one source); `current`, when this version does not offer it (a value of
     /// a newer format), as it is written, so that it passes through unchanged.
@@ -681,7 +688,9 @@ impl ShellModel {
         }
         options
     }
+}
 
+impl ShellModel {
     /// The record a row's settings form is for: parameter `name`, else the open form's own record. In the window, an
     /// action given the record alone opens its form with the record's values (`Session::plc_settings_json`) and `None` is
     /// returned with the outcome.
@@ -937,7 +946,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// The project's default tube as `outer/inner` millimetres (`6/4`); `None` without one.
     pub(super) fn default_tube_mm(&self) -> Option<String> {
         let tube = self.settings_member("fluid")["default_tube"].clone();
@@ -958,7 +969,9 @@ impl ShellModel {
             None => strings::format(key!("hud-tube-no-size"), &[&kind]),
         }
     }
+}
 
+impl ShellModel {
     /// `external_ref.new {location, device, connection?, project?}`: one `external_ref.create` at a location
     /// node.
     pub(crate) fn act_external_ref_new(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -999,7 +1012,9 @@ impl ShellModel {
         }
         self.form_done(EXTERNAL_REF_NEW.action, out)
     }
+}
 
+impl Frame {
     /// The form a new list prints on and the library copies to embed with it (`form_copies`, absent where the project
     /// holds the form): the set's own frame when it has one (`Session::new_list_form`, doc 09 §3.8), else the shipped
     /// frame without the grid with its title block. `None` without a project.
@@ -1038,7 +1053,9 @@ impl ShellModel {
             &[&report_kind_words(&kind), &folio],
         ))
     }
+}
 
+impl ShellModel {
     /// `report_block.new {kind, folio, title?}` (Output ▸ Reports ▸ Report block…): one `report_block.create`
     /// of the report kind `kind` (its key, `tube_list`, or its name, `Tube list`) from folio `folio` on, titled `title` (else
     /// the report's name in every shipped language), on the set's own frame (`Session::new_list_form`, doc 09 §3.8), else
@@ -1303,7 +1320,9 @@ impl ShellModel {
             _ => failed(key!("error-bad-param"), &["place"]),
         }
     }
+}
 
+impl Frame {
     /// The first page of a list of `kind` (the open project's when it has rows for `kind`, else the sample's), cached by
     /// project revision: the page the forms of `report_block.new` and `report_block.wire_standard` show beside their
     /// fields, so a person sees what the list will look like before it is made.

@@ -36,7 +36,7 @@ use ew_api::commands::SetFields;
 use ew_api::commands::UnwaiveFinding;
 use ew_api::commands::WaiveFinding;
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -519,7 +519,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl ShellModel {
     /// `messages.next` (F8) and `messages.previous` (Shift+F8): the cursor to the next or previous finding row in the
     /// pane's order (its view, sort and filter, the collapsed groups included and then expanded), wrapping, and opens
     /// it; the pane is docked first when it is closed (the focus stays).
@@ -571,7 +573,9 @@ impl ShellModel {
         q.insert("key".into(), Value::String(key));
         self.act_navigator_open(&q)
     }
+}
 
+impl Frame {
     /// `messages.check` (Check ▸ Check project): ends the pending state and fetches the pane's table again.
     pub(crate) fn act_messages_check(&mut self) -> Outcome {
         self.messages.editing_page = None;
@@ -715,7 +719,9 @@ impl ShellModel {
         }
         Ok((key, d.rule, d.fingerprint, messages::subject(node)))
     }
+}
 
+impl ShellModel {
     /// `messages.waive {key?, reason?, author?, date?}` (Waive… in the Messages detail): on an open finding
     /// row (default the cursor row) commits one `check.waive` with the rule, the fingerprint, the date and, when
     /// given, the reason and the author (both optional, any length). Without a reason the window opens the Waive
@@ -903,7 +909,9 @@ impl ShellModel {
         let params = fix_params(&project.session, &fix);
         self.preview_fix(&fix_command(&fix, params), rule, targets)
     }
+}
 
+impl Frame {
     /// The finding of fingerprint `fp` in the run the Messages pane lists (the migration report's, or the online
     /// check's).
     fn finding_of(&self, fp: &str) -> Option<ew_api::checks::Finding> {
@@ -923,7 +931,9 @@ impl ShellModel {
             .find(|f| f.fingerprint.to_string() == fp)
             .cloned()
     }
+}
 
+impl ShellModel {
     /// Opening a finding (`navigator.open` on a Messages row: a double click, Enter) that has no place on a page opens
     /// where it is mended: a text style's finding (EW-CORE-061) the Text styles page at that
     /// style; a finding of the project record Project properties; a finding of other records those records, selected,
@@ -962,7 +972,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// The Fix all of the Messages row `key`: a rule group whose findings all have a quick fix of
     /// one kind, or a finding of such a group (Fix all like this): the group's key and its number of findings.
     pub fn fix_all_offer(&self, key: &str) -> Option<(String, usize)> {
@@ -1109,7 +1121,9 @@ impl ShellModel {
         });
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// Apply on a quick-fix card: a fresh card commits one transaction and records the origin annotation `quick fix
     /// <rule ID>`; a stale one previews the same command again and shows a fresh card (a second Apply).
     pub(super) fn apply_fix_card(&mut self, card: Card) -> Outcome {

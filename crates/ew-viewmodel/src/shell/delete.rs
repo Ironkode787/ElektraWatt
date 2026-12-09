@@ -19,6 +19,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Outcome, ShellModel};
 use crate::key;
+use crate::shell::Frame;
 use crate::tools::{CanvasEvent, EntityKind, ResultNote, selection_kinds, transform};
 
 /// The wires on the page tables `t` drawn to a connection point of the representations `reps` (whose drawing symbol
@@ -219,7 +220,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The devices that deleting the representations `reps` leaves without any representation, in ID order: every
     /// function of the device is drawn only by `reps` or by nothing. A device is kept (its functions stay unplaced, as
     /// before, and EW-CORE-047 reports it) when another representation draws one of its functions, when it has a
@@ -417,7 +420,9 @@ impl ShellModel {
         }
         (unused, elsewhere)
     }
+}
 
+impl ShellModel {
     /// Cancels a pending keyboard move or drag before Delete acts on the selection (Delete deletes; the move is
     /// a gesture not yet committed, so it goes first).
     fn cancel_pending_move(&mut self) {

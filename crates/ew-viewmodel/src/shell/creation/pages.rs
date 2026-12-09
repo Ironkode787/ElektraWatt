@@ -8,6 +8,7 @@ use super::{
     page_grid_value, page_grid_word, parse_folio, section_of, strip_sign,
 };
 use crate::key;
+use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, FormField, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
@@ -232,7 +233,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The location node of the page a new page is made after: the page of the Pages row `at` (its key ends in
     /// `p:<page>`), else the page open; `None` where that page names no location.
     fn made_after_location(&self, at: Option<&str>) -> Option<ew_api::output::Uuid> {
@@ -261,7 +264,9 @@ impl ShellModel {
         let first = (end / 100 + 1) * 100;
         (number.saturating_add(1), first, first + 99)
     }
+}
 
+impl ShellModel {
     /// `section.new {title, first, last, number?, function?, location?}`: one `section.create` of the folio range
     /// `first` to `last`, with optional structure attachments inherited by its pages. Without a range the window opens
     /// the form with the number and the range proposed.
@@ -346,12 +351,16 @@ impl ShellModel {
         }
         self.form_done(SECTION_NEW.action, out)
     }
+}
 
+impl Frame {
     /// The project's sections by number with their titles.
     pub fn project_sections(&self) -> &[(u16, String)] {
         self.project.as_ref().map_or(&[], |p| p.sections.as_slice())
     }
+}
 
+impl ShellModel {
     /// `section.edit {number, title?, first?, last?, function?, location?}` (Edit section… on a section of the Pages
     /// list, Project properties): the section's title, folio range, and structure attachments in one step.
     pub(crate) fn act_section_edit(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -472,7 +481,9 @@ impl ShellModel {
         let out = self.run_commit(&cmd);
         self.form_done(SECTION_EDIT, out)
     }
+}
 
+impl Frame {
     /// The parent the New structure node dialog proposes for a node of aspect `kind`: the
     /// first marked node of the Structure navigator (else its cursor row) when that node's aspect is `kind`,
     /// by its designation when the designation names it, else by its ID; empty otherwise.
@@ -530,7 +541,9 @@ impl ShellModel {
             _ => id,
         }
     }
+}
 
+impl ShellModel {
     /// `structure.new {kind, designation, parent?, description?}`: one `structure.create_node`.
     pub(crate) fn act_structure_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
@@ -693,7 +706,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// Populates `function` and `location` dropdown options on `section.new` / `section.edit`.
     fn section_structure_options(&mut self) {
         let Some(project) = &self.project else { return };

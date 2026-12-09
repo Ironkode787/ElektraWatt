@@ -7,6 +7,7 @@
 //! the headless script runner for every step, so a script sees what a person sees.
 
 use super::{Outcome, ShellModel};
+use crate::shell::Frame;
 use crate::strings::Key;
 use crate::{key, strings};
 
@@ -82,7 +83,7 @@ pub(super) enum Said {
     Wizard,
 }
 
-impl ShellModel {
+impl Frame {
     /// Records that the step running now said its failure or refusal at `place`.
     pub(super) fn said_at(&mut self, place: Said) {
         self.reported.placed = Some(place);
@@ -110,7 +111,9 @@ impl ShellModel {
         self.banner = Some(banner);
         Outcome::Failed { message }
     }
+}
 
+impl ShellModel {
     /// Runs `step` on the shell, says its outcome where the person looks and returns it. A banner that changed across
     /// the step was the shell's own (raised, replaced or cleared for its own reason): the banner this raised before is
     /// then forgotten. `drew_row` answers whether the Properties pane drew the row of a key in its last frame (a

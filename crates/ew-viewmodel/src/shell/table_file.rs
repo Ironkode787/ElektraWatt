@@ -65,7 +65,7 @@ fn import_error(e: &TableImportError) -> String {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// The navigator Export table… and Import table… read, for their predicate and their actions alike:
     /// the focused one when it is in table mode (the Messages pane, focused, too: its action refuses as
     /// `navigator.table` does), else the one navigator shown in table mode (in front in its pane, not behind another
@@ -402,7 +402,9 @@ impl ShellModel {
         });
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// Apply on a table import card: the import's one `fields.set_many`, one undo step, committed from the kept
     /// preview the card showed, as every card commits; with nothing to apply it is refused and the card stays; a
     /// project changed since the read is refused in words and the card stays (the cells' values before are those of

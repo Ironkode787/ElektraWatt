@@ -96,7 +96,7 @@ fn purge_reason(e: &PurgeError) -> String {
     super::tools::rejected_words(&ew_api::purge_refusal(e))
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // The Preview tab
 
@@ -339,7 +339,9 @@ impl ShellModel {
         self.replace_layout(layout);
         Outcome::Done
     }
+}
 
+impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The bulk card
 
@@ -396,11 +398,7 @@ impl ShellModel {
             Ok(command) => command,
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
-        let submit = Submit::from(super::ShellModel::origin_of(
-            self.mode,
-            self.person,
-            &self.origin_file,
-        ));
+        let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let frame: &mut Frame = self;
         let calls = &frame.calls;
         let Some(project) = &mut frame.project else {
@@ -464,7 +462,9 @@ impl ShellModel {
         }
         self.preview_host_card_as(&card.edit.command, card.reason, card.origin)
     }
+}
 
+impl Frame {
     /// Completion toast after `library.update` applies, counting the library copies it changed
     /// ([`ew_api::copies_updated`]); it says so when none needed it. The library update, the paste's update and an EPLAN
     /// set's update all end here.
@@ -562,7 +562,9 @@ impl ShellModel {
         }
         Ok(pages)
     }
+}
 
+impl ShellModel {
     /// `pages.renumber {section?, start?, step?, keep_gaps?}` (Page, Renumber pages…): `page.renumber` of a section's
     /// pages (`front`: the pages of no section) from `start`, opening the `bulk` card. Without `start` the window opens
     /// the dialog (Section, Start, Step, Keep gaps); headless the step fails.

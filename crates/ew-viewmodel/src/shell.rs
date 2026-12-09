@@ -1270,7 +1270,9 @@ impl ShellModel {
         model.person = false;
         model
     }
+}
 
+impl Frame {
     /// Whether a person drives this shell (see [`ShellModel::new_scripted`]).
     pub fn is_person(&self) -> bool {
         self.person
@@ -1294,7 +1296,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl ShellModel {
     /// A headless shell with settings in a fresh temporary directory, which goes with the shell (unit tests of this
     /// crate).
     #[cfg(test)]
@@ -1304,7 +1308,9 @@ impl ShellModel {
         shell.test_dir = Some(dir);
         shell
     }
+}
 
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // The palette (transient widget state)
 
@@ -1314,7 +1320,9 @@ impl ShellModel {
             *t = text.to_owned();
         }
     }
+}
 
+impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // Dispatch
 
@@ -1405,7 +1413,9 @@ impl ShellModel {
             (shown, self.tool().name(), self.page_index())
         })
     }
+}
 
+impl Frame {
     /// Turns the dispatch log on (an empty log) or off (the visual driver, a session record).
     pub fn set_dispatch_log(&mut self, on: bool) {
         self.dispatch_log = on.then(Vec::new);
@@ -1415,7 +1425,9 @@ impl ShellModel {
     pub fn take_dispatch_log(&mut self) -> Vec<DispatchEntry> {
         self.dispatch_log.as_mut().map(std::mem::take).unwrap_or_default()
     }
+}
 
+impl ShellModel {
     /// [`ShellModel::dispatch`] without the dispatch log.
     fn dispatch_unlogged(&mut self, action: &actions::ActionId, params: &Value) -> Outcome {
         let Some(meta) = actions::find(action) else {
@@ -1529,12 +1541,16 @@ impl ShellModel {
         alt.insert("alt".into(), Value::Bool(true));
         self.act_activate_with(&alt)
     }
+}
 
+impl Frame {
     /// Whether a move connects its autoconnect proposals, for the session (`tool.connect_on_move`).
     pub fn connect_on_move(&self) -> bool {
         self.tools.connect_on_move
     }
+}
 
+impl ShellModel {
     /// `tool.connect_on_move`: turns connect on move off or on again for the session (ADR-0007 amendment
     /// 3: on by default); the status bar says the new state with the key.
     pub(crate) fn act_tool_connect_on_move(&mut self, _p: &Map<String, Value>) -> Outcome {
@@ -1560,7 +1576,9 @@ impl ShellModel {
         self.keymap.editor = crate::keymap::EditorState::default();
         self.open_dialog(Dialog::Shortcuts)
     }
+}
 
+impl Frame {
     /// `canvas.snapshot`, `canvas.preview_snapshot` and `view.snapshot`: only the window and the script runner take a
     /// snapshot.
     pub(crate) fn act_snapshot(&mut self, _p: &Map<String, Value>) -> Outcome {
@@ -1582,7 +1600,9 @@ impl ShellModel {
     pub(crate) fn act_script_expect_failed(&mut self, _p: &Map<String, Value>) -> Outcome {
         failed(key!("error-unknown-action"), &["script.expect_failed"])
     }
+}
 
+impl ShellModel {
     /// `page.describe {folio?}`: the content of the page `folio` (default the page on show) as text, read
     /// from the page-content cache (one `page_tables` call when the (revision, folio) is not in it, none when it is);
     /// the script runner takes the text with [`ShellModel::take_page_text`]. Changes no state.
@@ -1632,12 +1652,16 @@ impl ShellModel {
             Err(message) => Outcome::Failed { message },
         }
     }
+}
 
+impl Frame {
     /// The text `page.describe` produced in the last step, once.
     pub fn take_page_text(&mut self) -> Option<String> {
         self.page_text.take()
     }
+}
 
+impl ShellModel {
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         self.palette = None;
         // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
@@ -1647,7 +1671,9 @@ impl ShellModel {
         self.dialog = Some(dialog);
         Outcome::Done
     }
+}
 
+impl Frame {
     /// Whether the open dialog is the form of `action`.
     pub(super) fn in_form_of(&self, action: &str) -> bool {
         matches!(&self.dialog, Some(Dialog::Form(f)) if f.action == action)
@@ -1790,7 +1816,9 @@ impl ShellModel {
     pub fn world_for_tests(&self) -> Option<ew_api::World> {
         self.project.as_ref().map(|p| p.session.world())
     }
+}
 
+impl ShellModel {
     /// Ends the shell at the end of a run or of the window (also on a log-off): a clean project is closed, a dirty
     /// one keeps its journal. The journal of unsaved work is deleted only by a clean close or an explicit Discard;
     /// any other exit leaves it for the next open to offer (crash-recovery semantics, doc 05 section 8).
@@ -1821,7 +1849,9 @@ impl ShellModel {
             self.show_banner(key!("banner-settings-write"), &[]);
         }
     }
+}
 
+impl Frame {
     fn save_settings(&mut self) {
         if let Some(dir) = &self.config.config_dir
             && self.settings.save(dir).is_err()
@@ -1829,7 +1859,9 @@ impl ShellModel {
             self.show_banner(key!("banner-settings-write"), &[]);
         }
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_undo(&mut self) -> Outcome {
         self.step_history(false)
     }
@@ -1851,7 +1883,7 @@ impl ShellModel {
         }
         let frame: &mut Frame = self;
         let p = or_return!(gated_mut(&mut frame.project));
-        let origin = Self::origin_of(frame.mode, frame.person, &frame.origin_file);
+        let origin = Frame::origin_of(frame.mode, frame.person, &frame.origin_file);
         let before = p.session.history().cursor();
         // A Terminal… row is one step for Undo and Redo: the steps between its ends are taken together.
         let extra = match frame.tools.row_steps {
@@ -1937,7 +1969,9 @@ impl ShellModel {
             Err(e) => tools::command_failed(&e, &Value::Null),
         }
     }
+}
 
+impl Frame {
     pub(crate) fn act_ui_scale(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(scale) = p.get("scale").and_then(Value::as_f64) else {
             return failed(key!("error-missing-param"), &["scale"]);
@@ -1972,7 +2006,9 @@ impl ShellModel {
     pub(crate) fn act_window_only(&mut self) -> Outcome {
         Outcome::refused(key!("reason-window-only"))
     }
+}
 
+impl ShellModel {
     /// Escape (NFR-UX-07): closes the topmost popup or dialog (the palette, then a dialog, then the
     /// link preview); with none open it sends `Escape` to the active tool, and when the tool was in its first state
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its

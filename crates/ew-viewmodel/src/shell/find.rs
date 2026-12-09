@@ -31,7 +31,7 @@ use crate::shell::Frame;
 use crate::strings;
 use crate::tools::{PreviewRefusal, PreviewState};
 
-impl ShellModel {
+impl Frame {
     /// The find pane's state.
     pub fn find_state(&self) -> &FindState {
         &self.find
@@ -232,7 +232,9 @@ impl ShellModel {
         self.find.row = Some(at);
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `find.jump` (Enter on a result, a double click): the hit's record becomes the selection and its page is shown
     /// with the grid cursor on its cell (`nav.goto`); the pane stays open with the focus.
     pub(crate) fn act_find_jump(&mut self) -> Outcome {
@@ -336,11 +338,7 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
-        let submit = Submit::from(super::ShellModel::origin_of(
-            self.mode,
-            self.person,
-            &self.origin_file,
-        ));
+        let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let frame: &mut Frame = self;
         let calls = &frame.calls;
         let Some(project) = &mut frame.project else {
@@ -391,7 +389,9 @@ impl ShellModel {
         });
         Outcome::Done
     }
+}
 
+impl Frame {
     /// A command refusal of the replace as the pane shows it (the refusal per field): a pointer below
     /// `/edits/<i>` names the entry's record by its subject in the results and the field by its path ("on -201U5-Q1
     /// (function_text): ..."); other IDs as folios or "a record".
@@ -438,7 +438,9 @@ impl ShellModel {
         };
         PreviewRefusal::on_records(e.clone(), on, &name)
     }
+}
 
+impl ShellModel {
     /// Apply on a replace card: a fresh card commits one transaction; a stale one runs the search again and shows
     /// a fresh card.
     pub(super) fn apply_find_card(&mut self, card: Card) -> Outcome {
@@ -471,7 +473,9 @@ impl ShellModel {
         self.find.note = Some(updated_note(hits, now));
         outcome
     }
+}
 
+impl Frame {
     /// The find pane's part of the Escape chain while it has the focus: its card goes, then the focus goes back to the
     /// canvas. `None` when the pane does not have the focus.
     pub(super) fn dismiss_find(&mut self) -> Option<Outcome> {

@@ -20,6 +20,7 @@ use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::layout::Layout;
 use crate::settings::{BUILT_IN_WORKSPACES, valid_workspace_name};
+use crate::shell::Frame;
 
 /// How long after the last layout change the workspace file is written, in seconds (doc 16 section 3.4).
 pub const PERSIST_DELAY: f64 = 1.0;
@@ -44,7 +45,7 @@ enum ReadError {
     Bad(String),
 }
 
-impl ShellModel {
+impl Frame {
     fn workspaces_dir(&self) -> Option<PathBuf> {
         self.config.config_dir.as_ref().map(|d| d.join("workspaces"))
     }
@@ -160,7 +161,9 @@ impl ShellModel {
             Err(ReadError::Bad(why)) => failed(key!("error-workspace-bad"), &[&name, &why]),
         }
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_workspace_save(&mut self, p: &Map<String, Value>) -> Outcome {
         let name = match string_param(p, "name") {
             Err(e) => return e,
@@ -190,7 +193,9 @@ impl ShellModel {
         self.save_settings();
         Outcome::Done
     }
+}
 
+impl Frame {
     pub(crate) fn act_workspace_reset(&mut self) -> Outcome {
         // A built-in workspace goes back to its own layout, a saved one to Schematic's.
         self.panes.layout = Layout::built_in(&self.panes.workspace).unwrap_or_else(Layout::schematic);
@@ -206,7 +211,9 @@ impl ShellModel {
             *t = text.to_owned();
         }
     }
+}
 
+impl ShellModel {
     /// The user changed the layout in the frame (a splitter, a tab drag): remembers it and the time `now` (seconds
     /// on the frame's clock). Does not bump [`ShellModel::layout_version`], because the frame already shows it.
     pub fn set_layout(&mut self, layout: Layout, now: f64) {
@@ -222,7 +229,9 @@ impl ShellModel {
             self.sync_history();
         }
     }
+}
 
+impl Frame {
     /// Replaces the layout by the shell's own change (View ▸ Properties): the frame rebuilds its tree and the change is
     /// written like any other.
     pub(super) fn replace_layout(&mut self, layout: Layout) {

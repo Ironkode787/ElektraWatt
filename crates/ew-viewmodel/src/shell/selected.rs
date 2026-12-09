@@ -11,6 +11,7 @@ use ew_dl::EntityRef;
 
 use super::ShellModel;
 use crate::key;
+use crate::shell::Frame;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 
@@ -86,7 +87,9 @@ impl ShellModel {
             matches!(kinds.as_slice(), [(_, EntityKind::Connection)])
         })
     }
+}
 
+impl Frame {
     /// The terminals of the window selection: (terminal function, terminal device) for each item — a
     /// representation with one function, a function, or a device (its function) — each terminal once, in selection
     /// order; non-terminal rows in the selection are filtered out, and `None` is returned when no terminals remain.
@@ -231,7 +234,9 @@ impl ShellModel {
         }
         row
     }
+}
 
+impl ShellModel {
     /// Whether two or more terminals of one row are selected on the page shown (Spacing…'s condition).
     pub fn terminal_row_selected(&self) -> bool {
         self.canvas()

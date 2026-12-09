@@ -118,7 +118,7 @@ pub(super) fn inside(dir: &Path, target: &Path) -> bool {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -141,7 +141,9 @@ impl ShellModel {
     pub fn toast(&self) -> Option<&Notification> {
         self.notes.newest_visible()
     }
+}
 
+impl ShellModel {
     /// Whether `n`'s action is valid now: Undo while the step it reports is the next undo step of the same
     /// project session; Open while the file it names was written in this session. `false` without an action.
     pub fn notification_valid(&self, n: &Notification) -> bool {
@@ -205,7 +207,9 @@ impl ShellModel {
             ),
         }
     }
+}
 
+impl Frame {
     /// The history's marker lines of the open project session (exports, recoveries), in the order they were added.
     pub fn markers(&self) -> &[HistoryMarker] {
         &self.markers
@@ -433,7 +437,9 @@ impl ShellModel {
         self.notes.popup = want;
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `notifications.run {entry?, action}`: a log entry's action while it is valid; without `entry`, the newest
     /// entry's that offers `action`.
     pub(crate) fn act_notifications_run(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -593,7 +599,9 @@ impl ShellModel {
             .notes
             .push(Note::new("edit", text).offering([self.undo_offer(), keep]));
     }
+}
 
+impl Frame {
     /// The `edit.delete` of the terminals `terminals` and of each strip that would keep none of its terminals and draws
     /// nothing itself (a strip's segment), in one step.
     pub(super) fn removal_command(&self, terminals: &[ew_api::output::Uuid]) -> Option<DeleteSelection> {
@@ -667,7 +675,9 @@ impl ShellModel {
         ];
         self.notes.push(Note::new("unlisted", text).offering(offers));
     }
+}
 
+impl ShellModel {
     /// `toast.undo`: the newest visible toast's Undo (the registry's undo); the toast goes.
     pub(crate) fn act_toast_undo(&mut self) -> Outcome {
         let Some(toast) = self.notes.newest_visible().cloned() else {
@@ -678,7 +688,9 @@ impl ShellModel {
         }
         self.run_note_action(&toast)
     }
+}
 
+impl Frame {
     /// `toast.dismiss`: the newest visible toast goes (the log keeps it).
     pub(crate) fn act_toast_dismiss(&mut self) -> Outcome {
         if let Some(serial) = self.notes.newest_visible().map(|n| n.serial) {
@@ -686,7 +698,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The PDF export
 
@@ -782,7 +796,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// `export_pdf.set {range?, sections?, pages?}`: changes Export PDF's choice of pages while its dialog is open.
     pub(crate) fn act_export_pdf_set(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(Dialog::ExportPdf(choice)) = &mut self.dialog else {
@@ -793,7 +809,9 @@ impl ShellModel {
             Err(out) => out,
         }
     }
+}
 
+impl ShellModel {
     /// `file.export_dxf {dir?, confirm?, wait?}` (Output ▸ Export DXF…, doc 09 §4.9): the DXF set as a job writing
     /// every page and the pictures they name into the folder `dir` as a whole. A folder that holds files no earlier
     /// DXF export wrote is refused before the job starts, so no file of the user's is ever removed; one that holds an
@@ -942,7 +960,9 @@ impl ShellModel {
             .filter_map(|e| e.unseen_failure.clone())
             .collect()
     }
+}
 
+impl Frame {
     /// Takes the ends of the running exports of `kinds` (each the word of its kind, [`JobKind::word`]) in their order,
     /// each as a step that waits for it does ([`ShellModel::wait_job`]): a session record's wait line (doc 16 §3.11),
     /// which names the jobs whose ends the window took, in the order it took them. A job's number is no name for it
@@ -1230,7 +1250,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `journal.recover` (Recover): the read-only session closes and the project re-opens with `Recovery::Apply`. When
     /// the opened store still reports the leftover journal (the replay failed) or the open is not an editing one, that
     /// session closes again (the leftover stays), the project re-opens read-only and the dialog shows the reason with
@@ -1316,7 +1338,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// Holds `session` as the open project of `dir` with `access` (the recovery's re-opens): a new project session, the
     /// record of `dir` kept.
     fn install_project(&mut self, dir: &Path, session: Session, access: AccessMode) {

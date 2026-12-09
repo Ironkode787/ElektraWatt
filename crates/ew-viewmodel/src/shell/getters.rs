@@ -7,7 +7,7 @@
 
 use super::*;
 
-impl ShellModel {
+impl Frame {
     /// The mode.
     pub fn mode(&self) -> Mode {
         self.mode
@@ -97,7 +97,9 @@ impl ShellModel {
     pub fn page_index(&self) -> usize {
         self.current_page().and_then(|p| self.row_index(p)).unwrap_or(0)
     }
+}
 
+impl ShellModel {
     /// The folio of the page in front; `None` off a page: a station's view in front (it shows no page), no project,
     /// or the tab's page gone. It never stands for another page (it was the first page's off a page).
     pub fn current_folio(&self) -> Option<&str> {
@@ -113,7 +115,9 @@ impl ShellModel {
         self.station_tab()?;
         self.tab_folio()
     }
+}
 
+impl Frame {
     /// The folio of the page of the tab in front, a station's view's too; `None` where that page is not in the
     /// project.
     fn tab_folio(&self) -> Option<&str> {
@@ -125,7 +129,9 @@ impl ShellModel {
     pub fn revision(&self) -> Option<u64> {
         self.project.as_ref().map(|p| p.session.world().rev.0)
     }
+}
 
+impl ShellModel {
     /// Whether the open project has a step to undo.
     pub fn can_undo(&self) -> bool {
         if let Some(editor) = self.symbol_editor() {
@@ -146,7 +152,9 @@ impl ShellModel {
             h.cursor() < h.entries().len()
         })
     }
+}
 
+impl Frame {
     /// The company-standard wizard, while it is open.
     pub fn wizard(&self) -> Option<&Wizard> {
         self.onboarding.wizard.as_ref()
@@ -175,7 +183,9 @@ impl ShellModel {
             Some(AccessMode::ReadOnly { reason_key }) if reason_key == key!("readonly-recovery")
         )
     }
+}
 
+impl ShellModel {
     /// Shows `text` as the status bar's note of the page on show ([`ShellModel::status_note`]).
     pub(crate) fn note_status(&mut self, text: String) {
         let epoch = self.project.as_ref().map(|p| p.epoch);
@@ -191,7 +201,9 @@ impl ShellModel {
             && page.is_none_or(|p| self.focused_page_id() == Some(p)))
         .then_some(text.as_str())
     }
+}
 
+impl Frame {
     /// The project a tutorial asked to open in a second window of the program, taken once by the window.
     pub fn take_window_request(&mut self) -> Option<PathBuf> {
         self.window_request.take()
@@ -276,7 +288,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// The window title: `<directory name> - ElektraWatt` (an open template: `Template <name> - ElektraWatt`), with
     /// `*` before it while the project is dirty.
     pub fn title(&self) -> String {
@@ -295,7 +309,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// The palette, while it is open.
     pub fn palette(&self) -> Option<&PaletteState> {
         self.palette.as_ref()
@@ -321,14 +337,18 @@ impl ShellModel {
     pub fn take_prompt(&mut self) -> Option<PromptRequest> {
         self.prompt.take()
     }
+}
 
+impl ShellModel {
     /// The status-bar fields, left to right (doc 16a §5.8): with the notifications field
     /// while the log is not empty and, last, the job field while a job runs; `hide_job` leaves the job field out (the
     /// window's 200 ms rule: a job younger than that shows none; the describe text and the transcript pass `false`).
     pub fn status_fields(&self, hide_job: bool) -> Vec<String> {
         status::fields(self, hide_job)
     }
+}
 
+impl Frame {
     /// The reason text of a read-only project.
     pub fn read_only_reason(&self) -> Option<&'static str> {
         match self.access() {

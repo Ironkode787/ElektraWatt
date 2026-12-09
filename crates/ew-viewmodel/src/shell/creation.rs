@@ -35,6 +35,7 @@ use serde_json::{Map, Value, json};
 use super::forms::{Field, FormDialog, Spec, field, text_param};
 use super::{Dialog, Outcome, ShellModel};
 use crate::key;
+use crate::shell::Frame;
 use crate::strings;
 
 mod pages;
@@ -526,14 +527,16 @@ fn parse_folio(text: &str) -> Result<(u32, Option<String>), String> {
     Ok((number, (text.len() > digits.len()).then(|| text.to_owned())))
 }
 
-impl ShellModel {
+impl Frame {
     /// The folio and the tables of page `page` (any page of the project, not only the one on show).
     fn tables_of_page(&self, page: ew_api::output::Uuid) -> Option<(String, ew_api::output::PageTables)> {
         let folio = self.page_rows().iter().find(|r| r.id == page)?.folio.clone();
         let tables = self.project.as_ref()?.session.page_tables(&folio)?;
         Some((folio, tables))
     }
+}
 
+impl ShellModel {
     /// The question before page `page`'s Connection grid changes to `word`, when the page holds anything a
     /// change of its grid moves (what `fields.set` refuses to change under: a symbol, a wire, a junction, a page item or
     /// a structure box) and `word` is another grid than its own; `None` otherwise, where the grid is set as typed.
@@ -596,7 +599,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The items a grid change moves, from the records it changes (`diff`): its symbols, junctions and structure boxes
     /// (the question and the message after it count by this one rule).
     fn grid_fit_moved(diff: &ew_api::ModelDiff) -> usize {
@@ -620,7 +625,9 @@ impl ShellModel {
             area,
         }
     }
+}
 
+impl ShellModel {
     /// Counts what moves when the question's page takes the grid `word` (`page.set_grid`'s preview), for its foot.
     pub(super) fn refresh_grid_fit(&mut self, word: &str) {
         let Some(page) = self.tools.grid_fit.as_ref().map(|g| g.page) else {
@@ -630,7 +637,7 @@ impl ShellModel {
             let cmd = self.set_grid(page, page_grid(word)?);
             let submit = self.tool_submit();
             let preview = self.project.as_mut()?.session.preview_with(&cmd, submit).ok()?;
-            Some(Self::grid_fit_moved(preview.diff()))
+            Some(Frame::grid_fit_moved(preview.diff()))
         })();
         self.count(|c| c.preview_with += 1);
         if let Some(g) = self.tools.grid_fit.as_mut() {
@@ -642,7 +649,9 @@ impl ShellModel {
             g.moved = moved.unwrap_or(0);
         }
     }
+}
 
+impl Frame {
     /// The question's foot: "Page 101 holds 12 items and 9 wires. On the 4 mm grid 7 of them move onto it and
     /// the wires are drawn anew; Undo takes it all back in one step."
     pub(super) fn grid_fit_foot(&self, form: &FormDialog) -> Option<String> {
@@ -663,7 +672,9 @@ impl ShellModel {
             ],
         ))
     }
+}
 
+impl ShellModel {
     /// `page.fit_grid {grid}` (the question's Change and fit): the question's page (else the page on show) takes
     /// the Connection grid `grid` (`page.set_grid`: its items fitted, its wires unrouted), its wires are routed anew
     /// between the same ends in the same undo step, and a message says how many items moved, counted as the question
@@ -698,7 +709,7 @@ impl ShellModel {
             .project
             .as_ref()
             .and_then(|pr| pr.session.history().entries().last()?.changes().ok())
-            .map_or(0, |d| Self::grid_fit_moved(&d));
+            .map_or(0, |d| Frame::grid_fit_moved(&d));
         // The wires, unrouted by the change, routed anew in the same undo step.
         let ids: Vec<ew_api::output::Uuid> = before.connections.iter().map(|c| c.id).collect();
         let plan = self.project.as_ref().and_then(|pr| {
@@ -749,7 +760,9 @@ impl ShellModel {
         self.notify(text, true);
         Outcome::Done
     }
+}
 
+impl Frame {
     /// New page's folio and section for a kind or a place chosen in the dialog: `None` where the person typed
     /// a number of his own (the folio is no longer the one proposed). `place` `end`: the next free number after the
     /// section's last page; `after` or a kind: the proposal for the row the menu was opened on, else the open page.
@@ -779,7 +792,9 @@ impl ShellModel {
         }
         Some((folio, section))
     }
+}
 
+impl ShellModel {
     /// New page's Place choices in words: "After 103 Wiring", the page the folio of that place stands after (the
     /// folio in the field while the place is chosen, else the proposal for it), so that the choice and the line under
     /// the folio always name the same page; "First in section 1 …" where none comes before it; and "At the end of
@@ -875,7 +890,9 @@ impl ShellModel {
             form.fields.retain(|f| f.name != "surface");
         }
     }
+}
 
+impl Frame {
     /// The words of the page of section `section` (any section when empty) whose folio comes last before `folio`
     /// ("103 Wiring"), as New page's line under the folio names it.
     fn page_before(&self, folio: &str, section: &str) -> Option<String> {
@@ -960,7 +977,9 @@ impl ShellModel {
         p.insert("tag".into(), Value::String(tag.to_owned()));
         self.open_dialog(Dialog::Form(STRIP_NEW.dialog(&p)))
     }
+}
 
+impl Frame {
     /// The end of a `strip.new`: a failure stays in its form when the form is open, a success closes it.
     pub(super) fn strip_form_done(&mut self, out: Outcome) -> Outcome {
         self.form_done(STRIP_NEW.action, out)

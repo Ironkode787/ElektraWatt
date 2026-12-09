@@ -23,6 +23,7 @@ use serde_json::{Map, Value, json};
 use super::{Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -45,7 +46,7 @@ fn route_ghost(plan: &ApplyLayout) -> Vec<(ew_api::output::Uuid, Vec<(i64, i64)>
         .collect()
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -58,7 +59,9 @@ impl ShellModel {
     pub fn tool_notice(&self) -> Option<&str> {
         self.tools.notice.as_deref()
     }
+}
 
+impl ShellModel {
     /// Which way the handle under the pointer moves, while Select is idle and a press there would drag a segment or a
     /// bend of the selected line (the window's pointer shape over it); `None` elsewhere.
     pub fn grip_under_pointer(&self) -> Option<crate::tools::route_edit::GripMove> {
@@ -117,7 +120,9 @@ impl ShellModel {
                 .any(|(e, _)| t.connections.iter().any(|c| c.id == e.0 && c.kind == "fluid"))
         })
     }
+}
 
+impl Frame {
     /// Whether the project prints every wire's number on the page (`settings.extra.drawing.wire_numbers`).
     pub fn wire_numbers_on(&self) -> bool {
         self.project.as_ref().is_some_and(|p| {
@@ -242,7 +247,9 @@ impl ShellModel {
             _ => Err(key!("reason-no-wire-kind")),
         }
     }
+}
 
+impl ShellModel {
     /// `tool.wire` (W): arms the Wire tool with the page type's connection kind.
     pub(crate) fn act_tool_wire(&mut self) -> Outcome {
         match self.wire_kind() {
@@ -427,14 +434,18 @@ impl ShellModel {
         let row = editor.row;
         self.junction_commit(|edit| edit.wiring = Some(wiring), row)
     }
+}
 
+impl Frame {
     /// The focused row of the editor (the popup's Up and Down; no command).
     pub fn set_junction_row(&mut self, row: usize) {
         if let Some(e) = &mut self.tools.junction_editor {
             e.row = row.min(e.members.len().saturating_sub(1));
         }
     }
+}
 
+impl ShellModel {
     /// Keeps the open editor on its page: closed when the page changed or the junction is gone, read again after a
     /// new revision (the end of a dispatch).
     pub(super) fn sync_junction_editor(&mut self) {
@@ -533,7 +544,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The row key of Show wire numbers on the pages in the project's Properties ([`ShellModel::wire_numbers_in_row`]).
     pub(super) const WIRE_NUMBERS_ROW: &'static str = "project/settings.drawing.wire_numbers";
 
@@ -571,11 +584,13 @@ impl ShellModel {
             });
         }
     }
+}
 
+impl ShellModel {
     /// Show wire numbers on the pages ticked or cleared in the project's Properties: `project.wire_numbers` with `on`; `None` for
     /// another row.
     pub(super) fn commit_wire_numbers_row(&mut self, key: &str, text: &str) -> Option<Outcome> {
-        if key != Self::WIRE_NUMBERS_ROW {
+        if key != Frame::WIRE_NUMBERS_ROW {
             return None;
         }
         // The checkbox sends `yes` or `no`, as for every other yes-or-no row.
@@ -612,7 +627,9 @@ impl ShellModel {
         };
         self.run_commit(&cmd)
     }
+}
 
+impl Frame {
     /// Whether the project prints Channel addresses at terminals (the drawing setting `plc_address_at_terminals`).
     pub fn plc_addresses_at_terminals_on(&self) -> bool {
         self.project.as_ref().is_some_and(|p| {
@@ -642,7 +659,9 @@ impl ShellModel {
         self.notify_toned(text, crate::notifications::NoteTone::Warning);
         Some(Outcome::refused(key!("reason-bind-module-undrawn")))
     }
+}
 
+impl ShellModel {
     /// `navigator.bind {channel, x_mm, y_mm, group?}` (FR-PLC-020): a PLC channel row dropped on the
     /// canvas at the sheet point. The connection point under it, resolved as the Wire tool resolves its targets (the
     /// nearest CP within [`crate::pointer::CP_SNAP_PT`] screen points), takes the channel: one `plc.bind_channel` with `endpoint: {cp: {function,
@@ -1008,7 +1027,9 @@ impl ShellModel {
             },
         )
     }
+}
 
+impl Frame {
     /// The wires the last Route changed, while its toast is on screen and the project is at the revision Route left:
     /// the page draws them as it draws a selected wire, so a person sees which ones moved.
     pub(super) fn last_routed_wires(&self) -> &[ew_api::output::Uuid] {
@@ -1047,7 +1068,9 @@ impl ShellModel {
             .map(|(_, route)| route.iter().map(|p| page.snapper.page_to_sheet(*p)).collect())
             .collect()
     }
+}
 
+impl ShellModel {
     /// The wire whose handles the keyboard reaches: with Select at rest, the one connection selected on the focused
     /// page, and its line.
     pub(crate) fn wire_handles(&self) -> Option<(EntityRef, Vec<(i64, i64)>)> {
@@ -1061,12 +1084,16 @@ impl ShellModel {
         let c = page.tables.connections.iter().find(|c| c.id == one.0)?;
         Some((*one, crate::tools::autoconnect::dedup(&c.polyline)))
     }
+}
 
+impl Frame {
     /// The wire whose handle has the keyboard's focus (`route.handle`), while one has.
     pub(crate) fn handle_focus(&self) -> Option<EntityRef> {
         self.tools.handle.map(|(w, _)| w)
     }
+}
 
+impl ShellModel {
     /// `route.handle {step}` (Tab +1, Shift+Tab −1): the focus goes to the next or the previous handle of the
     /// one selected wire along the wire as a person reads it, from its end that comes first (the upper, else the left
     /// one) to the other, round at its ends; the first

@@ -82,7 +82,7 @@ fn mods_param(p: &Map<String, Value>) -> Mods {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -90,7 +90,9 @@ impl ShellModel {
     pub fn tool(&self) -> &dyn Tool {
         self.tools.tool.as_ref()
     }
+}
 
+impl ShellModel {
     /// Whether the window sends a double click's second press as `tool.finish` (`Tool::finishes_on_double_click`).
     /// The Select tool finishes only with a free text selected, which the double click opens: on a symbol the second
     /// press stays a press, so a drag started right after the click that selected it moves it (a drag from
@@ -101,7 +103,9 @@ impl ShellModel {
                 || self.text_edit_target().is_ok()
                 || self.pointer_on_frame())
     }
+}
 
+impl Frame {
     /// The active-tool replacement generation; ordinary events and field edits leave it unchanged.
     pub fn tool_epoch(&self) -> u64 {
         self.tool_epoch
@@ -137,7 +141,9 @@ impl ShellModel {
     pub fn tool_announcement(&self) -> Option<&str> {
         self.tools.announcement.as_deref()
     }
+}
 
+impl ShellModel {
     /// The active tool's status hint; while the picker's strip chooser is open, what it waits for instead.
     /// The keys it names are the keymap's.
     pub fn tool_hint(&self) -> String {
@@ -201,7 +207,9 @@ impl ShellModel {
         let args: Vec<&str> = keys.iter().map(String::as_str).collect();
         strings::format(hint.key, &args)
     }
+}
 
+impl Frame {
     /// Whether the picker is open as the strip chooser of a terminal placement.
     fn strip_chooser_open(&self) -> bool {
         self.tools
@@ -209,7 +217,9 @@ impl ShellModel {
             .as_ref()
             .is_some_and(|p| p.mode == crate::tools::PickerMode::Strip)
     }
+}
 
+impl ShellModel {
     /// The snap indicator the overlay shows: its last marker, with the connection point's label.
     pub fn snap_indicator(&self) -> Option<SnapIndicator> {
         let (at, kind) = self.tools.overlay.snap_marker()?;
@@ -226,7 +236,9 @@ impl ShellModel {
             label,
         })
     }
+}
 
+impl Frame {
     /// The drawn polylines (sheet nm) of the selected connections on group `group`'s page: a wire or a fluid line is
     /// selected as a band along its path ([`Self::selected_rects`] leaves it out). The wires the last Route changed
     /// are drawn so too while its toast is up.
@@ -289,7 +301,9 @@ impl ShellModel {
         }
         out.into_iter().map(|(_, r)| r).collect()
     }
+}
 
+impl ShellModel {
     /// How many selected items the canvas's status field and HUD count: the selection, or none while
     /// nothing of it is drawn on the focused group's page (a page chosen in the page list selects its page record,
     /// which draws nothing there). A device or a function selected by its tag counts where the page draws it, as
@@ -314,7 +328,9 @@ impl ShellModel {
             .into_iter()
             .any(|e| crate::tools::entity_kind(&page.tables, e).is_some())
     }
+}
 
+impl Frame {
     /// The sheet points of the connection points of group `group`'s page that have no connection on the page, in the
     /// page tables' order: the window marks each open (a session overlay like the CP rings, doc 16a §7), so that a
     /// wire drawn across one is visibly not connected to it. The page's display list, its print and its export do not
@@ -331,7 +347,9 @@ impl ShellModel {
             .map(|cp| page.snapper.page_to_sheet(cp.at))
             .collect()
     }
+}
 
+impl ShellModel {
     /// Makes `tool` the active tool, as a tool of the registry would be (a debug build only: the probe tool of
     /// the tests exercises the commit path, which no shipped tool takes).
     #[cfg(debug_assertions)]
@@ -361,7 +379,9 @@ impl ShellModel {
             self.disabled_toast(text);
         }
     }
+}
 
+impl Frame {
     /// `text`, why something did nothing, as the information toast of key `disabled`.
     pub(super) fn disabled_toast(&mut self, text: String) {
         self.notes.push(
@@ -391,7 +411,9 @@ impl ShellModel {
         let tab = a.current();
         Some((a.focused, tab.id, tab.page))
     }
+}
 
+impl ShellModel {
     /// Escapes a busy tool and clears the overlay, the preview and the link preview when the canvas the tool works
     /// on changed (the end of every dispatch).
     pub(super) fn sync_tool_context(&mut self) {
@@ -439,7 +461,9 @@ impl ShellModel {
             self.notify(strings::format(key!("toast-tool-ended-page"), &[&label]), false);
         }
     }
+}
 
+impl Frame {
     /// Whether something is in flight on the pointer: a gesture begun (a wire at its first click, a box at its
     /// first corner, a text being typed), or what the tool was armed with hanging there before it put anything down
     /// (a floating symbol, pasted block or interruption point, a box). A tool merely armed (the Wire tool after a
@@ -451,7 +475,9 @@ impl ShellModel {
         let carries = state == "floating" || matches!(tool.ghost(), Some(crate::tools::Ghost::Box { .. }));
         tool.name() != "select" && (begun || (carries && !self.tools.put_down))
     }
+}
 
+impl ShellModel {
     /// Undo or Redo with something in flight on the pointer ([`ShellModel::tool_in_flight`]): it is put away as Esc
     /// puts it away, the tool ends where it holds nothing more, nothing is undone, and the status line says so.
     pub(super) fn put_away_in_flight(&mut self, redo: bool) {
@@ -952,7 +978,9 @@ impl ShellModel {
         }
         self.sync_views();
     }
+}
 
+impl Frame {
     /// The toast of a card's boxes `left` that were not drawn ([`ShellModel::draw_further_boxes`]): how many pins, the
     /// first and the last by name, and `why`.
     fn say_boxes_left(&mut self, left: &[Value], why: String) {
@@ -971,7 +999,9 @@ impl ShellModel {
         );
         self.notify(text, true);
     }
+}
 
+impl ShellModel {
     /// The tags of the devices a commit draws again, before it ([`ShellModel::redrawn_tags`]); a paste that brings
     /// back what a cut left unplaced compares with the tags before the cut, once, and names the devices it brings back.
     fn tags_before_commit(
@@ -995,7 +1025,9 @@ impl ShellModel {
         }
         (retag, moved_back)
     }
+}
 
+impl Frame {
     /// A drawn wire that brought an error finding says so at once, in the finding's words, with Undo, in the error's
     /// tone: the findings that were not open before it (`before`). What is only still to be given (an open item: a bus
     /// address TBD while the devices are wired first) is no error of the wire: it is said as a notice, in the
@@ -1022,7 +1054,9 @@ impl ShellModel {
             self.notes.push(Note::new("to-give", text).toned(NoteTone::Info));
         }
     }
+}
 
+impl ShellModel {
     /// A commit that changed tags says so: a paste first what it moved back from a cut, then the tags it changed, then
     /// what it did besides (the wires it removed with the devices it brought back), and offers to keep the tags it
     /// changed as they read, beside Undo; another commit the tags its boxes changed.
@@ -1066,7 +1100,9 @@ impl ShellModel {
             self.notify(parts.join(" "), true);
         }
     }
+}
 
+impl Frame {
     /// Every placement answers with its result line (the tag and the cell, and the wires it drew), said at the end of
     /// the dispatch once the page tables show it. A Terminal… row places its terminals in one dispatch and names the
     /// last: the wires of the terminals before it are said too.
@@ -1106,7 +1142,9 @@ impl ShellModel {
             far,
         });
     }
+}
 
+impl ShellModel {
     /// The IP tool's point after its commit (`done`): one dropped on a pin says where it stands and what it connects
     /// to at the end of the dispatch; one placed free says what it became and where its partner is, after the reason
     /// of a renamed point, so a click made without reading the pointer's label still tells.
@@ -1235,7 +1273,9 @@ impl ShellModel {
             pr.session.fold_last_step();
         }
     }
+}
 
+impl Frame {
     /// A placement (`device.place`, `box.black`, `ip.place`, `connection.draw_to_ip`) or an exchange
     /// (`rep.exchange_symbol`) with the `copies` its tool armed with, less those the project holds now: the first
     /// placement embeds them, a later one carries none, and one after an undo of the first carries them again. Any
@@ -1276,7 +1316,9 @@ impl ShellModel {
         held!(ExchangeSymbol);
         Ok(cmd)
     }
+}
 
+impl ShellModel {
     /// A valve placed inside a valve terminal's box must not stay a loose device: a `device.place` whose
     /// insertion point lies inside the box of a valve terminal of the page, and a `rep.move` of one representation whose
     /// new insertion point does, name that terminal as `into` (the command seats a valve or a supply plate there and
@@ -1379,7 +1421,9 @@ impl ShellModel {
             "position": cell.position }),
         )
     }
+}
 
+impl Frame {
     /// The sentence that says where a device dropped into a valve terminal's box now sits (a toast
     /// that names the position), or that the terminal had no free position; `None` for a device that is neither a valve
     /// nor on a valve terminal.
@@ -1421,7 +1465,9 @@ impl ShellModel {
             far
         }
     }
+}
 
+impl ShellModel {
     /// The wires (or tubes, the `bool`) a placement's autoconnect hints draw, each as its own pin and the pin it goes
     /// to in words: the ghost's pin designation, or for a terminal its strip and designation as the ghost names them
     /// (`-X??:1` before the strip has a tag; the toast names the terminal by the placed strip's tag), since a row of
@@ -1484,12 +1530,16 @@ impl ShellModel {
             self.announce_selection();
         }
     }
+}
 
+impl Frame {
     /// Whether the HUD keeps quiet about the pick stack under the pointer: it rests where a drop left it.
     pub(crate) fn stack_quiet(&self) -> bool {
         self.tools.quiet_stack_at.is_some()
     }
+}
 
+impl ShellModel {
     /// Announces the selection through the live region: [`crate::status::selection_text`].
     pub(super) fn announce_selection(&mut self) {
         let text = crate::status::selection_text(self);
@@ -1509,7 +1559,9 @@ impl ShellModel {
             self.announce_selection();
         }
     }
+}
 
+impl Frame {
     /// The live description's values of the one selected record, from the session; `None` unless
     /// exactly one record is selected and it is a device (or one of its functions or representations), a connection or
     /// a page item.
@@ -1519,7 +1571,9 @@ impl ShellModel {
         };
         self.project.as_ref()?.session.selection_words(one.0)
     }
+}
 
+impl ShellModel {
     /// Follows the focused canvas's link to `dest` (the first in reading order).
     fn follow_dest(&mut self, dest: Destination) -> Outcome {
         // An Order number cell opens Parts at the part's Order number, where it is typed (doc 13 §3.7).
@@ -1543,11 +1597,7 @@ impl ShellModel {
 
     /// The submission of the tool and grid commands: the GUI in the window, the script's command log headless.
     pub(super) fn tool_submit(&self) -> Submit {
-        Submit::from(super::ShellModel::origin_of(
-            self.mode,
-            self.person,
-            &self.origin_file,
-        ))
+        Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file))
     }
 
     /// `Preview(cmd)`: `Session::preview_with` once, the semantic ghost from `Session::derived_diff`; a

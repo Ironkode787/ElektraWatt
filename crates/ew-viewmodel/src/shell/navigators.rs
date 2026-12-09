@@ -206,7 +206,7 @@ pub(super) fn not_a_record(r: &PageRow) -> strings::Key<'static> {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -339,7 +339,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// The action and parameters a keyboard shortcut bound to `action` runs with the current focus:
     /// Alt+Up and Alt+Down (`pages.move_up`, `pages.move_down`) run `strip.move {step: -1 | 1}` while the
     /// Terminal strips navigator has the focus; Delete and F2 (`table.clear`, `table.edit`) run `navigator.delete` and
@@ -449,7 +451,9 @@ impl ShellModel {
             _ => (action, Value::Null),
         }
     }
+}
 
+impl Frame {
     /// The FnDef key of a function, asked of the session (the Devices navigator's function row names the
     /// function in words, so its label no longer is the key).
     pub(super) fn function_fndef_key(&self, function: &str) -> Option<String> {
@@ -1073,7 +1077,9 @@ impl ShellModel {
             n.table = None;
         }
     }
+}
 
+impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The end of every dispatch
 
@@ -1124,7 +1130,7 @@ impl ShellModel {
             let Some(project) = &self.project else { return };
             // The Messages table carries the release's housekeeping warnings.
             let table = if k == NavKind::Messages {
-                Self::messages_table_of(project, &self.messages)
+                Frame::messages_table_of(project, &self.messages)
             } else if k == NavKind::Structure {
                 project
                     .session
@@ -1235,7 +1241,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Parameters
 
@@ -1395,7 +1403,9 @@ impl ShellModel {
                 .unwrap_or_default(),
         }
     }
+}
 
+impl ShellModel {
     /// Navigator → canvas (doc 16 §5.4): the window selection becomes the marked rows' drawables on the shown page, else their
     /// records; the page is never switched; the drawables elsewhere become the chips.
     fn apply_marks(&mut self, kind: NavKind) {
@@ -1467,7 +1477,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // The actions
 
@@ -1510,7 +1522,9 @@ impl ShellModel {
     pub fn rail_collapsed(&self) -> bool {
         self.chrome.rail_collapsed
     }
+}
 
+impl ShellModel {
     /// `rail.show {side, pane}` (doc 16a §5.4): on the left rail, shows the entry's pane in the navigator group
     /// (opening its navigator beside the Pages pane first, as `navigator.show` does) and expands the column; on the entry
     /// already shown with the column expanded, collapses the column. `project` is the Pages pane, `devices` the Devices
@@ -1587,7 +1601,9 @@ impl ShellModel {
         self.focus = Some(Focus::Navigator(kind));
         Outcome::Done
     }
+}
 
+impl Frame {
     /// `navigator.view {kind, view}`: Pages takes its modes (`pages.mode`), the others `tree` or `flat`.
     pub(crate) fn act_navigator_view(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
@@ -1720,7 +1736,9 @@ impl ShellModel {
             nav.collapsed = before;
         }
     }
+}
 
+impl ShellModel {
     /// `navigator.row {kind, key?, step?, to?, extend?}`: moves the cursor (a `key` under a collapsed node expands its
     /// path); `extend` marks the range from the anchor to the new cursor in visible order (Shift+Up,
     /// Shift+Down, Shift+click).
@@ -2005,7 +2023,9 @@ impl ShellModel {
         self.apply_marks(kind);
         Outcome::Done
     }
+}
 
+impl Frame {
     /// `navigator.jump {kind, prefix}`: moves the cursor to the next visible row (after the cursor, wrapping) whose label
     /// starts with `prefix`, case-folded (type-ahead without a clock).
     pub(crate) fn act_navigator_jump(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -2041,7 +2061,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-nav-row")),
         }
     }
+}
 
+impl ShellModel {
     /// `navigator.apply` (Ctrl+Enter with a card in the pane): applies the reorder card, the
     /// quick-fix card or a table card.
     pub(crate) fn act_navigator_apply(&mut self) -> Outcome {
@@ -2055,7 +2077,9 @@ impl ShellModel {
         }
         self.act_preview_apply()
     }
+}
 
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Reorder
 
@@ -2206,7 +2230,9 @@ impl ShellModel {
         });
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// Apply on a reorder card: a fresh card commits one transaction; a stale one previews the same parameters again
     /// and shows a fresh card (a second Apply).
     pub(super) fn apply_reorder_card(&mut self, card: Card) -> Outcome {
@@ -2226,7 +2252,9 @@ impl ShellModel {
         }
         self.preview_reorder(&card.edit.command, card.targets)
     }
+}
 
+impl Frame {
     /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)
     /// one position up or down within their section.
     pub(crate) fn act_pages_move(&mut self, up: bool) -> Outcome {
@@ -2330,7 +2358,7 @@ pub fn row_highlight(node: &NavNode) -> Option<HighlightTarget> {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// The window's highlights (doc 16a §7.5).
     pub fn highlights(&self) -> &Highlights {
         &self.highlights

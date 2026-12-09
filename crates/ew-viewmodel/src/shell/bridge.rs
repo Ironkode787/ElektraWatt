@@ -45,6 +45,7 @@ use serde_json::{Value, json};
 use super::schematic::interruption::natural_cmp;
 use super::{Outcome, ShellModel};
 use crate::key;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::SwapTerminalSides;
@@ -382,7 +383,7 @@ fn joined(links: &[(Uuid, Uuid)], a: Uuid, b: Uuid) -> bool {
     false
 }
 
-impl ShellModel {
+impl Frame {
     /// Whether the selection holds terminals.
     pub(crate) fn has_selected_terminals(&self) -> bool {
         self.selected_terminals().is_some_and(|t| !t.is_empty())
@@ -467,7 +468,9 @@ impl ShellModel {
             vec![("part.choose", json!({ "bridge": device.to_string() }))],
         )
     }
+}
 
+impl ShellModel {
     /// The level (doc 08 §6.3) of the terminal CP `idx` of function `function` as the page shown draws it; 1 for a CP
     /// without a level or one the page does not draw.
     fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
@@ -521,7 +524,9 @@ impl ShellModel {
             .min()
             .unwrap_or(end)
     }
+}
 
+impl Frame {
     /// `strip.unbridge` (Take out of the bridge, doc 08 §6.5): each selected terminal leaves its bridge; the terminals
     /// the group keeps are joined again in the strip's order, one bridge between neighbours of the group, passing the
     /// terminals taken out; a group left with one terminal goes. The commands in order: one `edit.delete` of every
@@ -612,7 +617,9 @@ impl ShellModel {
             joins,
         })
     }
+}
 
+impl ShellModel {
     /// `terminal.swap_sides` (Swap sides, doc 08 §6.3): the selected terminals' sides change places, their wires
     /// changing clamp and their symbols drawing each clamp at the other pin, nothing on the page moving; one undo step.
     pub(crate) fn act_terminal_swap_sides(&mut self) -> Outcome {
@@ -702,7 +709,9 @@ impl ShellModel {
         }
         outcome
     }
+}
 
+impl Frame {
     /// Every bridge connection of the project with its ID, group, two CP ends and the strip of its `a` end (the
     /// strip's bridges are those whose `a` end is a CP of one of its terminal functions). Only the `a` end's function,
     /// device and terminal aspect are read, through the keyed tables, so the menu's enabled predicate stays linear in

@@ -23,6 +23,7 @@ use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_words};
 use crate::key;
 use crate::properties::{Card, PasteChoice, PasteConflict, PendingEdit};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
 use ew_api::DerivedDiff;
@@ -30,7 +31,7 @@ use ew_api::commands::Command as _;
 use ew_api::commands::PasteFragment;
 use ew_api::output::Uuid;
 
-impl ShellModel {
+impl Frame {
     /// The shell's clipboard.
     pub fn clipboard(&self) -> &ClipboardState {
         &self.clip
@@ -65,7 +66,9 @@ impl ShellModel {
     pub fn take_clipboard_outbox(&mut self) -> Option<String> {
         self.clip.take_outbox()
     }
+}
 
+impl ShellModel {
     /// What a copy takes of the selection: each entity the page shown draws as itself, a device or a function (a
     /// `select.set` by tag) as its representations on the page shown, anything else as it is; in selection order
     /// without repeats.
@@ -105,13 +108,17 @@ impl ShellModel {
             reason: copy_refusal(e).into(),
         })
     }
+}
 
+impl Frame {
     /// Writes `text` to the clipboard, and in the window to the system clipboard.
     fn write_clipboard(&mut self, text: String, kind: Option<ClipKind>, dropped: usize) {
         let gui = self.mode == Mode::Gui;
         self.clip.set(text, kind, dropped, gui);
     }
+}
 
+impl ShellModel {
     /// `edit.copy` (Ctrl+C): the selection's fragment to the clipboard.
     pub(crate) fn act_copy(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());
@@ -127,7 +134,9 @@ impl ShellModel {
         );
         Outcome::Done
     }
+}
 
+impl Frame {
     /// Publishes a prepared copy and announces its record count.
     fn write_copied_fragment(&mut self, copied: CopiedFragment) {
         let records = copied.records.to_string();
@@ -141,7 +150,9 @@ impl ShellModel {
         );
         self.tools.announcement = Some(strings::format(key!("announce-copied"), &[&records]));
     }
+}
 
+impl ShellModel {
     /// `edit.cut` (Ctrl+X): copy, then `edit.delete` of the selection through `edit.delete_selection`'s path (one undo
     /// step), which takes the wires drawn to the cut symbols with them; its toast counts both. The clipboard keeps the
     /// fragment, and its paste brings the devices the cut left unplaced back, a move (`edit.paste` effect 8), with the
@@ -171,7 +182,9 @@ impl ShellModel {
         }
         self.delete_selection(true)
     }
+}
 
+impl Frame {
     /// `edit.copy_tags` (Edit ▸ Copy tag list): the tags of the selected devices as text (FR-UI-040).
     pub(crate) fn act_copy_tags(&mut self) -> Outcome {
         let ids: Vec<_> = self.tools.selection.items.iter().map(|e| e.0).collect();
@@ -199,7 +212,9 @@ impl ShellModel {
             Err(e) => e,
         }
     }
+}
 
+impl ShellModel {
     /// `edit.paste_clip {text?}` (Ctrl+V): the window passes its paste event's text, which becomes the clipboard's;
     /// headless the clipboard is read. One `parse_fragment`; a fragment arms the paste tool, plain text is refused
     /// (`reason-not-a-fragment`), any other error shows in the banner.
@@ -279,7 +294,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// Opens the paste choice card for the copies `conflicts` and refuses the paste with
     /// `reason-paste-versions`, its list in the status bar.
     fn open_paste_choice(
@@ -370,7 +387,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// `paste.resolve {choice}` (the paste choice card's two buttons): `adapt` (Use the project's copy)
     /// closes the card and arms the paste tool with `adapt` naming the listed copies, so the paste is one `edit.paste`;
     /// `update` (Update the project's copy) opens the `library.update` card built from the fragment's documents

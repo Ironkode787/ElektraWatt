@@ -35,6 +35,7 @@ use serde_json::{Map, Value, json};
 use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::navigators::table::row_targets;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::SetFields;
@@ -130,7 +131,7 @@ pub(super) fn page_delete_targets(rows: &[PageRow]) -> Result<Vec<TargetRef>, Ou
     Ok(out)
 }
 
-impl ShellModel {
+impl Frame {
     /// The tree row being renamed, if any.
     pub fn nav_rename(&self) -> Option<&NavRename> {
         self.rename.as_ref()
@@ -200,7 +201,9 @@ impl ShellModel {
         }
         Ok(out)
     }
+}
 
+impl ShellModel {
     /// `devices.set_location {location?}` (Location… on Devices rows): the devices of the acted rows
     /// ([`Self::acted_devices`]) get the location (its ID or `+code`), one `fields.set` of `structure.location`, and a
     /// toast says so. In the window without `location` a dialog asks for it.
@@ -273,7 +276,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The context of `cable.swap_cores`: the Cables navigator is open and focused (headless: open).
     pub(crate) fn cables_shown(&self) -> Result<(), Key<'static>> {
         if !self.navigator_open(NavKind::Cables)
@@ -283,7 +288,9 @@ impl ShellModel {
         }
         Ok(())
     }
+}
 
+impl ShellModel {
     /// `cable.swap_cores`: the two marked core rows of one cable swap their connections (FR-CBL-016).
     pub(crate) fn act_cable_swap_cores(&mut self) -> Outcome {
         if let Err(reason_key) = self.cables_shown() {
@@ -517,7 +524,9 @@ impl ShellModel {
         }
         outcome
     }
+}
 
+impl Frame {
     /// The editable text of the sheet row `row` of `records` (one `Session::property_sheet` call); for a
     /// multi-language `MlText` object, returns the project's source-language text without `[+n]`.
     fn field_text(&self, records: &[Uuid], row: &str) -> Option<String> {
@@ -543,7 +552,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// F2 on a device row. Without `text` it opens the inline field on the whole tag (`-K12`, the
     /// Properties grid showing the device); with `text` the typed tag goes through the Properties Tag field's own
     /// path (`ShellModel::tag_rename_commit`): committed, the field closes; refused, it stays open on the typed text

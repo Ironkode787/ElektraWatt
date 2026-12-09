@@ -358,7 +358,8 @@ impl ShellModel {
                 return Outcome::refused(key!("reason-structure-no-merge-target"));
             }
             if self.in_form_of(MERGE_ACTION) {
-                return self.form_failed(MERGE_ACTION, self.missing_text("into"));
+                let missing = self.missing_text("into");
+                return self.form_failed(MERGE_ACTION, missing);
             }
             let default_into = targets[0].0.clone();
             let form = FormDialog {
@@ -643,7 +644,8 @@ impl ShellModel {
                 return Outcome::refused(key!("reason-structure-no-free-location"));
             }
             if self.in_form_of(MOVE_LAYOUT_ACTION) {
-                return self.form_failed(MOVE_LAYOUT_ACTION, self.missing_text("location"));
+                let missing = self.missing_text("location");
+                return self.form_failed(MOVE_LAYOUT_ACTION, missing);
             }
             let default_loc = loc_options[0].0.clone();
             let form = FormDialog {
@@ -725,7 +727,8 @@ impl ShellModel {
 
     fn form_missing_key(&mut self, action: &'static str, name: &str) -> Outcome {
         if self.mode == Mode::Gui && self.in_form_of(action) {
-            self.form_failed(action, self.missing_text(name))
+            let missing = self.missing_text(name);
+            self.form_failed(action, missing)
         } else {
             failed(key!("error-missing-param"), &[name])
         }

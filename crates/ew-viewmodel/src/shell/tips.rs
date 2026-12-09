@@ -24,10 +24,11 @@ use ew_api::output::{NavKind, NavTable, PageTables, Uuid};
 use ew_units::Pt2;
 use serde_json::{Value, json};
 
-use super::{Outcome, ShellModel};
+use super::Outcome;
 use crate::key;
 use crate::notifications::{Note, NoteTone, Offer, Validity};
 use crate::properties::{PropRow, Provenance, SheetSection};
+use crate::shell::Frame;
 use crate::strings::{self, Key};
 
 /// The editing tools' refusal on a report page, which tip 3 answers.
@@ -96,7 +97,7 @@ pub(super) fn line_ends_on_cp(cmd: &AnyCommand, tables: Option<&PageTables>) -> 
 /// The origins (first run's step 2) the tips are for.
 const TIP_ORIGINS: [&str; 2] = ["eplan", "qet"];
 
-impl ShellModel {
+impl Frame {
     /// Shows `tip` once, when the settings allow it: `select` is what Show report block selects (tip 3; a tip 3
     /// without a block is not shown).
     pub(super) fn offer_tip(&mut self, tip: Tip, select: Vec<Uuid>) {

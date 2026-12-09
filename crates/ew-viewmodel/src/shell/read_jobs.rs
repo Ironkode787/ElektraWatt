@@ -18,6 +18,7 @@ use super::said::Banner;
 use super::{Outcome, ShellModel, failed};
 use crate::jobs::JobKind;
 use crate::key;
+use crate::shell::Frame;
 use crate::strings;
 
 /// The rest of an import, run on the window's thread when its read ends.
@@ -127,7 +128,9 @@ impl ShellModel {
             self.say_failed_end(outcome);
         }
     }
+}
 
+impl Frame {
     /// A job's failed end said as an action's failure is, in the banner: no caller takes the outcome of an end that
     /// comes later. A cancel says itself in its toast.
     pub(super) fn say_failed_end(&mut self, outcome: Outcome) {
@@ -137,7 +140,9 @@ impl ShellModel {
             self.banner = Some(Banner::failed(message));
         }
     }
+}
 
+impl ShellModel {
     /// The end of a read: its entry leaves the Jobs pane; a cancel or a panic is said in words; else the rest of the
     /// import runs, unless another project was opened or the project closed meanwhile, which is said too.
     fn finish_read(&mut self, end: JobEnd<Finish>, pending: AfterRead) -> Outcome {

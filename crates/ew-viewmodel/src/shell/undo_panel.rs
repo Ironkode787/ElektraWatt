@@ -25,6 +25,7 @@ use super::navigation::bump;
 use super::{Outcome, ShellModel, failed};
 use crate::key;
 use crate::layout::PaneKind;
+use crate::shell::Frame;
 use crate::undo_history::{HistoryContext, HistoryPane};
 
 /// An integer parameter (`step`): `Ok(None)` when absent.
@@ -51,7 +52,7 @@ fn entry_param(p: &Map<String, Value>) -> Result<Option<usize>, Outcome> {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -145,7 +146,9 @@ impl ShellModel {
             .iter()
             .any(|p| PaneKind::BOTTOM.contains(p))
     }
+}
 
+impl ShellModel {
     /// `view.bottom_dock {on?}` (doc 16a §5.7, Ctrl+J; a toggle without `on`): closing closes every bottom pane
     /// through its own action and remembers them; opening reopens the remembered panes, or Messages.
     pub(crate) fn act_bottom_dock(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -197,7 +200,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// The number of entries of the open project's history.
     fn history_len(&self) -> usize {
         self.project
@@ -247,7 +252,9 @@ impl ShellModel {
                 .ok_or_else(|| failed(key!("error-missing-param"), &["entry"])),
         }
     }
+}
 
+impl ShellModel {
     /// `history.undo_to {entry?}` (Undo to here; Enter on a row): undoes while the history's cursor is above the
     /// entry's number, or redoes while it is below; stops at the first refusal (a barrier, a `HumanOnly` step from a
     /// script) with its reason. Only the last step crossed restores its context.
@@ -274,7 +281,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// `history.changes {entry?}` (Show changes): the entry's records with their labels and changed members, in a
     /// popup that Escape closes.
     pub(crate) fn act_history_changes(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -327,7 +336,9 @@ impl ShellModel {
             self.history.keep_context(r, context.clone());
         }
     }
+}
 
+impl ShellModel {
     /// After an Undo or a Redo of history entry `index`: what it took back or did again and where
     /// ([`HistoryPane::pages_words`]), in a toast
     /// ("Undone: Draw wire on 101"), with Go to page when no page it changed is the one on show (an Undo with a
@@ -384,7 +395,9 @@ impl ShellModel {
             self.restore_context(rev, &pages);
         }
     }
+}
 
+impl Frame {
     /// The folios of the pages history entry `index` changed: `drew`, those it touched before it was stepped (an Undo
     /// takes away what it drew there), then those it touches after.
     pub(super) fn step_pages(&self, index: usize, drew: Vec<String>) -> Vec<String> {
@@ -401,7 +414,9 @@ impl ShellModel {
         }
         pages
     }
+}
 
+impl ShellModel {
     /// After an undo or redo of the step committed at `rev`, which changed the pages `pages` (folios): the page the step
     /// changed is shown. The context kept under `rev` comes back (the page as a jump if it still exists, its viewport,
     /// and the items of its selection that still exist) when its page is one the step changed, or no page the step

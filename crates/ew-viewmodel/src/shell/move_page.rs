@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::key;
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{EntityKind, selection_kinds};
@@ -29,7 +30,7 @@ pub(super) enum PageMove<'a> {
     ToNewPage(&'a MoveRepsToNewPage),
 }
 
-impl ShellModel {
+impl Frame {
     /// The folio `rep.move_to_new_page` gives the page it makes after the page `after` (`number`), where
     /// a made page of that page's kind goes ([`ShellModel::new_page_proposal`]), with the section it makes for it where
     /// no section is for the kind (`new_section`); neither where the proposal is no number.
@@ -48,7 +49,9 @@ impl ShellModel {
             .map(|(_, section)| section);
         (Some(number), section)
     }
+}
 
+impl ShellModel {
     /// What a cross-page move keeps a wire to what stays behind with, as a pair of interruption points: the forms of
     /// the page shown (`keep` of `rep.move` and `rep.move_to_new_page`); `None` where the page has none.
     pub(super) fn move_keep(&mut self) -> Option<KeepAsIps> {
@@ -198,7 +201,9 @@ impl ShellModel {
         // With `always` the card opens (or the preview refuses), so `None` does not come back.
         self.move_card(page_move, stays, true).unwrap_or(Outcome::Done)
     }
+}
 
+impl Frame {
     /// The page a move's card leaves on show after its Apply (`rep.move`'s page, the page `rep.move_to_new_page`
     /// made), as a move made at once shows it; `None` for another card.
     pub(super) fn moved_to(&self, card: &crate::properties::Card) -> Option<String> {

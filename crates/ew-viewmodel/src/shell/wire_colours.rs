@@ -14,7 +14,8 @@ use std::sync::Arc;
 use ew_api::output::{PageTables, Uuid, WireColours};
 use serde_json::{Map, Value};
 
-use super::{Outcome, ShellModel};
+use super::Outcome;
+use crate::shell::Frame;
 use crate::wire_colours::WireStroke;
 
 /// The wire-colour view's facts and the (session epoch, revision, page) they were read at.
@@ -29,7 +30,7 @@ pub(super) struct WireColourState {
     pub(super) cache: std::cell::RefCell<Option<Cached>>,
 }
 
-impl ShellModel {
+impl Frame {
     /// Whether the wire-colour view is on.
     pub fn wire_colours_on(&self) -> bool {
         self.wire_colours.on

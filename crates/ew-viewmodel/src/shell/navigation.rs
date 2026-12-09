@@ -27,6 +27,7 @@ use crate::canvas::{
 use crate::history::Location;
 use crate::key;
 use crate::navigator::{NavMode, NavRow, NavSort, PageNavigator, RowKind};
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 
@@ -193,7 +194,7 @@ fn refused(key: Key<'static>, param: &str) -> Outcome {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -244,7 +245,9 @@ impl ShellModel {
     pub fn tab_row(&self, tab: &Tab) -> Option<&PageRow> {
         self.row_index(tab.page).map(|i| &self.page_rows()[i])
     }
+}
 
+impl ShellModel {
     /// A tab's title: `<folio> <title>`; a station's view `<tag> · rack` (a station drawn nowhere by its part
     /// number, one not made yet "New station").
     pub fn tab_title(&self, tab: &Tab) -> String {
@@ -270,7 +273,9 @@ impl ShellModel {
             None => title,
         }
     }
+}
 
+impl Frame {
     /// Where the generated list of the page at position `i` of the page order stands among its pages (the
     /// plugs on a parts list's second page went unseen): the run of generated list pages of one folio and its
     /// sub-pages (`901`, `901.1`, ...). `None` for a list of one page and for any other page.
@@ -338,14 +343,18 @@ impl ShellModel {
     pub fn cached_pages(&self) -> Vec<String> {
         self.cache.pages.keys().cloned().collect()
     }
+}
 
+impl ShellModel {
     /// The point the status bar's cursor field shows: the pointer while it is over the focused group's canvas,
     /// else the grid cursor.
     pub fn shown_point(&self) -> Option<(i64, i64)> {
         let c = self.canvas()?;
         c.pointer().or(c.cursor())
     }
+}
 
+impl Frame {
     pub(super) fn count(&self, f: impl FnOnce(&mut SessionCalls)) {
         bump(&self.calls, f);
     }
@@ -759,7 +768,9 @@ impl ShellModel {
             Some(_) => index_param(p, "group", groups),
         }
     }
+}
 
+impl ShellModel {
     /// The end of every dispatch: every visible canvas shows its page at the current revision (a new revision of
     /// the same page keeps the view), the focus follows the focused group, and the cache is trimmed.
     pub(super) fn sync_views(&mut self) {
@@ -823,7 +834,9 @@ impl ShellModel {
         }
         self.trim_cache();
     }
+}
 
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // Tabs and groups
 
@@ -844,7 +857,9 @@ impl ShellModel {
     pub(crate) fn act_tab_new(&mut self) -> Outcome {
         self.area_op(CanvasArea::new_tab, "")
     }
+}
 
+impl ShellModel {
     /// `tab.close {confirm?}`: closes the focused group's active tab. The view of a station not made yet asks first
     /// (nothing of it is written before Create); `confirm` closes it without asking.
     pub(crate) fn act_tab_close(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -859,7 +874,9 @@ impl ShellModel {
         }
         self.area_op(CanvasArea::close_tab, "")
     }
+}
 
+impl Frame {
     pub(crate) fn act_tab_cycle(&mut self, step: isize) -> Outcome {
         self.area_op(|a| a.cycle(step), "")
     }
@@ -975,7 +992,9 @@ impl ShellModel {
         self.show(g, entry.page, Arrival::Exact(entry.viewport));
         Outcome::Done
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_follow(&mut self, p: &Map<String, Value>) -> Outcome {
         let point = or_return!(point_mm(p));
         let g = or_return!(self.group_param(p));
@@ -1036,7 +1055,9 @@ impl ShellModel {
         let words = strings::format(key!("nav-show-solenoid"), &[&tag, &name]);
         Some(serde_json::json!({ "record": rep.device?.to_string(), "words": words }))
     }
+}
 
+impl Frame {
     /// Follows link `index` of group `g`'s page: a jump to its target, the cursor at the target point.
     pub(super) fn follow_link(&mut self, g: usize, index: usize) -> Outcome {
         let Some(link) = self.canvas_of(g).and_then(|c| c.page().links.get(index)) else {
@@ -1057,7 +1078,9 @@ impl ShellModel {
             None => self.jump(g, page, None, CursorAt::None),
         }
     }
+}
 
+impl ShellModel {
     /// `props.follow {row?}` (F or a click on a link row of the grid): follows the device link of
     /// `row` (else the focused row) as the Devices navigator opens the device: its main page shows in the focused
     /// group and its drawings there are selected. A valve's solenoid row goes to where its coil is drawn, or draws it
@@ -1435,7 +1458,9 @@ impl ShellModel {
             self.announce_selection();
         }
     }
+}
 
+impl Frame {
     /// Shows the page whose ID text is `id` in the focused group's active tab, as a jump from where it stands: the page
     /// a creation action just made. Nothing happens when no page has the ID.
     pub(super) fn show_page_by_id(&mut self, id: &str) {
@@ -1479,7 +1504,9 @@ impl ShellModel {
                 .map(|(_, folio)| folio)
         })
     }
+}
 
+impl ShellModel {
     /// `lists.parts`: opens the first page of the parts list in the focused group, as `page.goto` does, and
     /// a toast says it opened the set's list (it makes none).
     /// The command ends with that page fitted in the canvas and its row selected in the page tree,
@@ -1604,7 +1631,9 @@ impl ShellModel {
         self.dismiss_export_toasts();
         Outcome::Done
     }
+}
 
+impl Frame {
     /// Takes the visible toasts of an export off the screen (the log keeps them).
     fn dismiss_export_toasts(&mut self) {
         let export: Vec<u64> = self
@@ -1618,7 +1647,9 @@ impl ShellModel {
             self.notes.dismiss(serial);
         }
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_page_goto(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "folio") {
             Err(e) => return e,
@@ -1692,7 +1723,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-page")),
         }
     }
+}
 
+impl Frame {
     /// The point of the one pin `label` names on the page group `g` shows, as the page text prints it (`-102F1:2`):
     /// a script that names a pin reaches it wherever the layout has put it.
     fn named_pin_point(&self, g: usize, label: &str) -> Result<(i64, i64), Outcome> {
@@ -1952,7 +1985,9 @@ impl ShellModel {
             _ => failed(key!("error-bad-param"), &["area"]),
         }
     }
+}
 
+impl ShellModel {
     /// F6 (`step` 1) and Shift+F6 (`step` −1): the command bar, navigator, canvas group 1, canvas
     /// group 2, then the property grid and the find pane while their panes are in the layout, cyclic. Without a focus
     /// the cycle starts from the navigator, as before the command bar.
@@ -1984,7 +2019,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Frame {
     /// A navigator given the focus is the shown one: behind another tab of its pane, its tab comes
     /// to the front, as the Messages pane does.
     pub(super) fn bring_navigator_to_front(&mut self, kind: crate::navigators::NavKind) {

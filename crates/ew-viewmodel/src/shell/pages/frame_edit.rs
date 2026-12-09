@@ -116,7 +116,8 @@ impl ShellModel {
             return Outcome::refused(key!("reason-frame-none"));
         };
         self.activate_tool(Box::new(FrameTool::new()));
-        self.notify(self.frame_card(&facts), false);
+        let card = self.frame_card(&facts);
+        self.notify(card, false);
         self.property_grid.key = None;
         Outcome::Done
     }

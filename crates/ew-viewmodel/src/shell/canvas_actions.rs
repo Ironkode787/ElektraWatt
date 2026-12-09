@@ -15,6 +15,7 @@ use super::{Outcome, ShellModel, failed};
 use crate::canvas::{CanvasBackend, CanvasModel, nm_of_mm, pane_out_of_bounds};
 use crate::key;
 use crate::settings::{CANVAS_BACKENDS, MIN_FONT_RANGE};
+use crate::shell::Frame;
 use crate::strings;
 
 /// The canvas view of the shell: the pane's size, the grid, the statistics overlay, the backend and the build error.
@@ -93,7 +94,9 @@ impl ShellModel {
             && Some(folio.as_str()) == self.current_folio())
         .then_some(message.as_str())
     }
+}
 
+impl Frame {
     /// The number of the open project's session in the shell's lifetime (`None` without a project): with the
     /// revision and the folio it identifies a page's content, since revisions restart with every session.
     pub fn project_epoch(&self) -> Option<u64> {
@@ -191,7 +194,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-page")),
         }
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_zoom_in(&mut self, p: &Map<String, Value>) -> Outcome {
         let out = self.with_canvas(p, CanvasModel::zoom_in);
         self.say_way_back(p);
@@ -215,7 +220,9 @@ impl ShellModel {
         let key = crate::command_bar::key_name(self, "view.fit_page");
         self.notify(strings::format(key!("toast-zoom-way-back"), &[&key]), false);
     }
+}
 
+impl Frame {
     pub(crate) fn act_zoom_out(&mut self, p: &Map<String, Value>) -> Outcome {
         self.with_canvas(p, CanvasModel::zoom_out)
     }
@@ -235,7 +242,9 @@ impl ShellModel {
             c.pan_points(-sx * w / 8.0, -sy * h / 8.0);
         })
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_zoom_to(&mut self, p: &Map<String, Value>) -> Outcome {
         let percent = or_return!(positive(p, "percent"));
         let anchor = or_return!(point_mm(p));
@@ -250,7 +259,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     pub(crate) fn act_pan(&mut self, p: &Map<String, Value>) -> Outcome {
         let (dx, dy) = match (number(p, "dx"), number(p, "dy")) {
             (Ok(dx), Ok(dy)) => (dx, dy),
@@ -258,7 +269,9 @@ impl ShellModel {
         };
         self.with_canvas(p, |c| c.pan_points(dx, dy))
     }
+}
 
+impl ShellModel {
     /// `view.canvas_resize`: the pane of a group (the optional `group`, default the focused one); every canvas of
     /// the group follows: on the group's first size a fitted page fits again, after it the zoom and the centre stay.
     /// The first group's size is also the pane a new project's first group gets.
@@ -338,7 +351,9 @@ impl ShellModel {
             _ => out,
         }
     }
+}
 
+impl Frame {
     /// The pointer part of `canvas.pointer`.
     fn set_pointer_of(&mut self, p: &Map<String, Value>) -> Outcome {
         let point = or_return!(point_mm(p));

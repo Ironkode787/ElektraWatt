@@ -235,7 +235,7 @@ fn merge_compiled(plain: Option<Compiled>, strip: Option<AnyCommand>) -> Option<
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// The command of a gesture's strip-editor cells: `Ok(None)` without any; a refusal of the
     /// combined edits refuses the gesture.
     fn strip_compiled(&self, gesture: &Gesture) -> Result<Option<AnyCommand>, Outcome> {
@@ -267,7 +267,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // State
 
@@ -553,7 +553,9 @@ impl ShellModel {
             .unwrap_or_else(|| "en".to_owned());
         MemberBase { value, language }
     }
+}
 
+impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The commit path
 
@@ -604,11 +606,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-human-only"));
         }
         let cmd = c.command.clone();
-        let submit = Submit::from(super::ShellModel::origin_of(
-            self.mode,
-            self.person,
-            &self.origin_file,
-        ));
+        let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let frame: &mut Frame = self;
         let calls = &frame.calls;
         let Some(project) = &mut frame.project else {
@@ -667,7 +665,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// Shows the table card of `gesture`.
     #[allow(clippy::too_many_arguments)]
     fn show_table_card(
@@ -720,7 +720,9 @@ impl ShellModel {
             },
         });
     }
+}
 
+impl ShellModel {
     /// Commits a kept, fresh preview of a gesture's command and shows the toast.
     fn commit_gesture(&mut self, state: PreviewState, c: &Compiled, gesture: &Gesture) -> Outcome {
         let out = self.commit(&c.command, Kept::Card(state, None));
@@ -754,7 +756,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// Ends the cell edit and the pattern dialog of navigator `kind`.
     fn close_edit(&mut self, kind: NavKind) {
         if let Some(m) = self.mode_mut(kind) {
@@ -763,7 +767,9 @@ impl ShellModel {
             m.pattern = None;
         }
     }
+}
 
+impl ShellModel {
     /// Apply on a table card: refused while a cell blocks; a fresh card commits; a stale one retargets its rows
     /// on the current table and shows a fresh card.
     pub(super) fn apply_table_card(&mut self, card: Card) -> Outcome {
@@ -807,7 +813,9 @@ impl ShellModel {
         let gesture = self.retarget(gesture.0);
         self.run_gesture(gesture, Some(key!("reason-rebuilt")))
     }
+}
 
+impl Frame {
     /// A gesture's cells on the current table (a stale card): each row by its key, its records again; a row that is
     /// gone is invalid ("no row").
     fn retarget(&self, mut gesture: Gesture) -> Gesture {
@@ -1068,7 +1076,9 @@ impl ShellModel {
             Err(e) => e,
         }
     }
+}
 
+impl ShellModel {
     /// Starts editing the cursor cell of navigator `kind` with `buffer` (else the cell's text); a read-only cell
     /// refuses with its reason.
     fn begin_cell_edit(&mut self, kind: NavKind, buffer: Option<String>) -> Outcome {
@@ -1221,7 +1231,7 @@ impl ShellModel {
         }
         let rows = if all { view.acted.clone() } else { vec![row] };
         let cells = self.column_cells(&view, &rows, col, &edit.buffer);
-        self.run_gesture(Self::gesture(GestureKind::Edit, kind, cells), None)
+        self.run_gesture(Frame::gesture(GestureKind::Edit, kind, cells), None)
     }
 
     /// `table.set {kind, column, value, rows?, all?}`: sets a column's cells to a typed text: the listed rows, else the
@@ -1305,7 +1315,7 @@ impl ShellModel {
                 },
             };
         }
-        self.run_gesture(Self::gesture(GestureKind::Edit, kind, cells), None)
+        self.run_gesture(Frame::gesture(GestureKind::Edit, kind, cells), None)
     }
 
     /// `table.fill_down` (Ctrl+D): the first marked row's cell of the cursor column into every marked row.
@@ -1327,7 +1337,7 @@ impl ShellModel {
             .cloned()
             .unwrap_or_default();
         let cells = self.column_cells(&view, &view.acted, col, &text);
-        self.run_gesture(Self::gesture(GestureKind::FillDown, kind, cells), None)
+        self.run_gesture(Frame::gesture(GestureKind::FillDown, kind, cells), None)
     }
 
     /// `table.pattern_fill {pattern?}` (Ctrl+Shift+D): without a pattern it opens the dialog; with one it fills the
@@ -1392,7 +1402,7 @@ impl ShellModel {
                 Err(e) => self.cell(&view, *i, col, "", CellValue::Invalid(e.text())),
             })
             .collect();
-        self.run_gesture(Self::gesture(GestureKind::PatternFill, kind, cells), None)
+        self.run_gesture(Frame::gesture(GestureKind::PatternFill, kind, cells), None)
     }
 
     /// `table.paste {text?}` (Ctrl+V): the tab-separated text (else the clipboard's) from the cursor cell. A
@@ -1521,11 +1531,13 @@ impl ShellModel {
             // Nothing differs from the table: the paste writes nothing.
             return Outcome::Done;
         }
-        let mut gesture = Self::gesture(GestureKind::Paste, kind, cells);
+        let mut gesture = Frame::gesture(GestureKind::Paste, kind, cells);
         gesture.ignored = ignored;
         self.run_gesture(gesture, None)
     }
+}
 
+impl Frame {
     /// `table.copy` (Ctrl+C): the marked rows' cells on show (else the cursor row's) as tab-separated text with a
     /// header row of the column labels, onto the clipboard.
     pub(crate) fn act_table_copy(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1555,7 +1567,9 @@ impl ShellModel {
         self.clip.set(write_tsv(&grid), None, 0, to_system);
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `table.clear` (Delete): the cursor column of the marked rows (else the cursor row) cleared; in the Strips table
     /// with the cursor in its key column (Strip), their terminals deleted.
     pub(crate) fn act_table_clear(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1591,7 +1605,7 @@ impl ShellModel {
                 self.cell(&view, *i, col, "", value)
             })
             .collect();
-        self.run_gesture(Self::gesture(GestureKind::Clear, kind, cells), None)
+        self.run_gesture(Frame::gesture(GestureKind::Clear, kind, cells), None)
     }
 
     /// The Strips table's Delete of whole rows: one `edit.delete` of the terminals `terminals` with their symbols and
@@ -1641,7 +1655,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The table card's gesture.
     fn table_card(&self) -> Option<&TableGesture> {
         match &self.property_grid.card()?.origin {
@@ -1658,7 +1674,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// `table.resolve {cell, choice}`: picks reading `choice` (from 1) of the card's ambiguous cell `cell` (from 1)
     /// and rebuilds the command and its preview.
     pub(crate) fn act_table_resolve(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1703,7 +1721,9 @@ impl ShellModel {
         gesture.cells[cell - 1].dropped = true;
         self.run_gesture(gesture, Some(key!("reason-rebuilt")))
     }
+}
 
+impl Frame {
     /// The navigator pane's part of the Escape chain in table mode: the pattern dialog or the cell edit, then the table
     /// card. `None` when neither is open.
     pub(super) fn dismiss_table(&mut self, kind: NavKind) -> Option<Outcome> {

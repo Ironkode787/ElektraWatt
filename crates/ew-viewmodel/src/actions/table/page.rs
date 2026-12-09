@@ -269,7 +269,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Page Down"],
         has_next,
         grp(Group::Go),
-        |s, _| s.walk(s.page_index() + 1),
+        |s, _| {
+            let next = s.page_index() + 1;
+            s.walk(next)
+        },
     ),
     act(
         "page.previous",
@@ -278,7 +281,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Page Up"],
         has_previous,
         grp(Group::Go),
-        |s, _| s.walk(s.page_index().saturating_sub(1)),
+        |s, _| {
+            let previous = s.page_index().saturating_sub(1);
+            s.walk(previous)
+        },
     ),
     act(
         "page.first",
@@ -296,7 +302,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         has_pages,
         grp(Group::Go),
-        |s, _| s.walk(s.page_count().saturating_sub(1)),
+        |s, _| {
+            let last = s.page_count().saturating_sub(1);
+            s.walk(last)
+        },
     ),
     with_params(
         "text?:text",
