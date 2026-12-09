@@ -398,8 +398,10 @@ pub(crate) fn tech_data_with(
             Some(i) => list[i].value = value,
             None => {
                 list.push(ew_schema::TechValue {
-                    key: ew_mltext::Ident::from_input(key)
-                        .map_err(|e| text!("refusal-tech-value", key.to_owned(), e.to_string()))?,
+                    // A key a script names (the window's rows name a device's or its part's keys): why it is none.
+                    key: ew_mltext::Ident::from_input(key).map_err(|e| {
+                        text!("refusal-tech-value", key.to_owned(), crate::ident_error_text(&e))
+                    })?,
                     value,
                     extra: ew_schema::Extra::new(),
                 });
@@ -408,7 +410,7 @@ pub(crate) fn tech_data_with(
             }
         },
     }
-    serde_json::to_value(&list).map_err(|e| text!("refusal-tech-value", text.to_owned(), e.to_string()))
+    Ok(serde_json::to_value(&list).expect("a list of technical values has a JSON form"))
 }
 
 impl Session {
