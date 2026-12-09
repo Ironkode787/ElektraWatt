@@ -1015,6 +1015,36 @@ fn an_export_that_fails_before_it_writes_ends_at_its_wait_line_in_the_replay() {
     assert_eq!(without_view(&replayed), without_view(&state), "the same state");
 }
 
+/// A paste of a text that is no fragment of the program's (a word copied in another program): the shell refuses it, and
+/// the record holds the paste with as many empty lines as the text had, never the text. The replay refuses it the same
+/// way and ends as the window did, its clipboard counting the same lines. Written before its outcome, the line held the
+/// clipboard's text whole.
+#[test]
+fn a_refused_paste_is_written_without_the_clipboards_text() {
+    let copied = "a word copied in another program";
+    let tmp = Tmp::new();
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        h.state_mut().dispatch_from_window("edit.paste_clip", &json!({}));
+        h.step();
+        h.event(egui::Event::Paste(copied.to_owned()));
+        h.run_ok();
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert!(!text.contains(copied), "{text}");
+    let paste =
+        "{\"action\":\"edit.paste_clip\",\"params\":{\"text\":\"\\n\"}}\n# refused reason-not-a-fragment\n";
+    assert!(text.contains(paste), "{text}");
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    // 1: the line the window saw refused is refused in the replay.
+    assert_eq!(code, 1, "{transcript}");
+    assert!(
+        transcript.contains(r#""reason":"reason-not-a-fragment""#),
+        "{transcript}"
+    );
+    assert_eq!(without_view(&replayed), without_view(&state), "the same state");
+}
+
 /// A record cut short while an export ran (the window closed before it took the export's end, so no wait line names
 /// it): the replay ends holding the export, lets it go to its end as a run's end does, and says so in one line that
 /// names its kind. Before, it wrote the export at its end without a word.

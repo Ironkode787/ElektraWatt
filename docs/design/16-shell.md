@@ -584,7 +584,7 @@ with or without `--keep-going`: the replay did not reproduce the session there.
 | Input | Line |
 |---|---|
 | A dispatch the window hands to the shell (`App::dispatch`): a button, a menu entry, a key's action, a dialog's button that sends an action, the canvas's pointer, press, release and rest (`canvas.pointer`, `canvas.press`, `canvas.release`, `canvas.dwell`), the canvas's size (`view.canvas_resize`), a dropped image (`image.file`), Go to's Go (`nav.goto`), the window's close (`app.quit`), the project of the command line (`file.open`) | The action line `{"action":…,"params":…}`. A parameter that names a job or a notification by the number this session gave it (the registry marks them: `ActionMeta::counts`; the Jobs pane's Cancel and Open, a toast's action) is written by what the thing is: `{"action":"jobs.cancel","params":{"job":"pdf"}}`, `{"action":"notifications.run","params":{"action":"undo","entry":"edit"}}` (One thing per line, below) |
-| A paste: the action without the clipboard's text, which asks the system for it | Not written; the action with its `text`, which the paste event runs next, is |
+| A paste: the action without the clipboard's text, which asks the system for it | Not written; the action with its `text`, which the paste event runs next, is, at its end. A paste the shell refused (a text that is no fragment of the program's) is written with as many empty lines as its text had, never the text: a replay refuses it the same way, and its clipboard counts as many lines. The paste choice card's refusal keeps the text, which a later line pastes |
 | A menu only the window draws (`ui.app_menu`, `ui.context_menu`); `ui.dismiss` that closes such a menu | Not written: no shell state; the menu's entry is a line of its own |
 | A file dialog's answer (`App::answer_prompt`) | `{"input":"pick","for":"file.import_qet","path":"plan.qet"}`, the dialog named by the action that asked for it, or without `path` when the dialog was cancelled or the system has none; the dispatch it makes is not written again |
 
@@ -632,9 +632,9 @@ line the job or the notification of a parameter (`job`, `entry`). What a line na
 said in the transcript after the line's own: `{"lacks":{"jobs":["pdf"]},"line":9}` (`{"lacks":{"form":"page.new"},…}`,
 `{"lacks":{"for":"file.open"},…}`, `{"lacks":{"banner":"failed"},…}`, `{"lacks":{"job":"print"},…}`), an event, a
 pick or an action line that lacks its thing does nothing, and the replay ends with exit code 1 (above); the lines of a
-hand-written script, which name no such thing, keep their codes. The other lines name their thing already: an action line its
-action and parameters, an ask or a disabled click its action (the command bar, the menus and the symbol editor send
-those; none carries a job or a notification).
+hand-written script, which name no such thing, keep their codes. The other lines name their thing already: an action
+line its action and parameters, an ask or a disabled click its action (the command bar, the menus and the symbol
+editor send those; none carries a job or a notification).
 
 A thing is named by what it is, never by a number the session counted it with. The window counts in its frames what a
 replay counts at other lines, or never: the banner that says an import is running, the toast and the job's number of a
@@ -735,15 +735,15 @@ settings (the visual runner runs on its own: English, the light theme, the comfo
 1, no minimum text size, reduced motion); today's date (a replay's is its own); the person's own libraries outside
 the project that were there before the session, My parts above all: their IDs are theirs, so a replay that saves into
 its own My parts makes it under a new ID (its line's IDs run out), and the project's copies of its items name that
-library; the system clipboard (a paste is written with its text); the platform's answers (a replay's answers a written
-file's open and a second window as done, as the window's system mostly does, so a banner the window showed where the
-system could not open one is not shown there; it names the guide's page in a toast where the window opened the page in
-the browser; a print, below); a file dialog the system could not show, which the window says in a banner and the record
-writes as a cancelled pick, so the replay shows no banner; the commands only a person may give (`HumanOnly`: a
-release, an approval, a waiver, the checks' settings `project.checks.set`, a purge) and their undo and redo, which a
-replay refuses, no person driving it (`ShellModel::new_scripted`), where the window did them, so it ends on another
-project; and the command search's text and highlight. The record says what the person did and in what order; it is
-not a recording of the screen.
+library; the system clipboard (a paste is written with its text, a refused one without); the platform's answers (a
+replay's answers a written file's open and a second window as done, as the window's system mostly does, so a banner
+the window showed where the system could not open one is not shown there; it names the guide's page in a toast where
+the window opened the page in the browser; a print, below); a file dialog the system could not show, which the window
+says in a banner and the record writes as a cancelled pick, so the replay shows no banner; the commands only a person
+may give (`HumanOnly`: a release, an approval, a waiver, the checks' settings `project.checks.set`, a purge) and their
+undo and redo, which a replay refuses, no person driving it (`ShellModel::new_scripted`), where the window did them,
+so it ends on another project; and the command search's text and highlight. The record says what the person did and
+in what order; it is not a recording of the screen.
 
 Two things run for a while in the window and not in a replay, and no line pins their ends (a hold as the exports have
 is not built for them). What the person did while one ran can meet another thing in the replay, and where a line then

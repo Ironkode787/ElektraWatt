@@ -51,10 +51,11 @@ pub struct SessionRecord {
 }
 
 /// A line that sets a path the person types, held until the next input: written then, unless that input sets the same
-/// path again over a setting that was done (each key typed sets it again; only the last stands).
+/// path again over a setting that was done (each key typed sets it again; only the last stands). And a paste of the
+/// clipboard's text, held until its own end ([`pasted`]).
 #[derive(Debug)]
 struct Held {
-    /// What it sets: its action or `form_field`, and the parameter.
+    /// What it sets: its action or `form_field`, and the parameter; [`PASTE`] for a paste.
     sets: String,
     line: String,
     /// The comments of its outcome.
@@ -226,7 +227,8 @@ impl SessionRecord {
 
     /// After the input: the IDs it minted, then a comment with the outcome of each dispatch the input made itself (the
     /// log's outer entries), naming the action where it is not `own`, the line's own; both wait with a held line, which
-    /// they follow when it is written. The command log again when it changed.
+    /// they follow when it is written. A paste's line is written now, without a text the shell refused ([`pasted`]).
+    /// The command log again when it changed.
     pub(crate) fn end(&mut self, shell: &mut ShellModel, own: Option<&str>) -> io::Result<()> {
         self.minted.extend(self.tape.take_minted());
         let entries: Vec<DispatchEntry> = shell
@@ -243,6 +245,12 @@ impl SessionRecord {
             for comment in comments {
                 self.write(&comment)?;
             }
+        }
+        if let Some(mut paste) = self.held.take_if(|h| h.sets == PASTE) {
+            if took_no_text(&entries) {
+                paste.line = without_text(&paste.line);
+            }
+            self.write_held(&paste)?;
         }
         self.after(shell)
     }
@@ -760,6 +768,41 @@ pub(crate) fn typed_field(event: &Event, form: Option<&str>) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// What a held paste sets ([`Held`]): no typed path's (theirs name an action or a field and a parameter).
+const PASTE: &str = "paste";
+
+/// What a line holds when it pastes the clipboard's text (an action that reads the clipboard, given the text): it is
+/// written at its own end, when the outcome says whether the shell took the text ([`SessionRecord::end`]); `None` for
+/// any other line.
+pub(crate) fn pasted(action: &str, params: &Value) -> Option<String> {
+    let reads = ew_viewmodel::actions::find(action).is_some_and(|a| a.reads_clipboard);
+    (reads && params.get("text").is_some_and(Value::is_string)).then(|| PASTE.to_owned())
+}
+
+/// Whether the paste of `entries` (its own dispatch, the first) took nothing of its text: it was refused, but for the
+/// paste choice card (`reason-paste-versions`), which keeps the text for the choice a later line makes.
+fn took_no_text(entries: &[DispatchEntry]) -> bool {
+    entries
+        .first()
+        .is_some_and(|e| e.outcome == "refused" && e.reason != Some("reason-paste-versions"))
+}
+
+/// The paste's line `line` without its text: as many empty lines as the text had, what the person pasted and never what
+/// the clipboard held. A replay refuses it as the window refused the text (no fragment's header), and its clipboard
+/// counts as many lines.
+fn without_text(line: &str) -> String {
+    let Ok(Value::Object(mut members)) = serde_json::from_str::<Value>(line) else {
+        return line.to_owned();
+    };
+    if let Some(Value::Object(params)) = members.get_mut("params")
+        && let Some(Value::String(text)) = params.get_mut("text")
+    {
+        *text = "\n".repeat(text.lines().count());
+    }
+    let member = |name: &str| members.get(name).cloned().unwrap_or(Value::Null);
+    ordered(&[("action", member("action")), ("params", member("params"))])
 }
 
 /// `params` of `action` in a record's replay: each path, a name in the record's folder, found in `dir` as a pick's is.

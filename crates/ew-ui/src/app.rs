@@ -635,10 +635,12 @@ impl App {
             self.window_actions.push(action);
             return;
         }
-        // The session record's line goes first, so a crash leaves the record up to this input.
+        // The session record's line goes first, so a crash leaves the record up to this input; a paste's goes at its
+        // end, when its outcome says whether the shell took the clipboard's text.
         if self.record.is_some() {
             let line = session_record::action_line(action, params, &self.shell);
-            let sets = session_record::typed_path(action, params);
+            let sets =
+                session_record::typed_path(action, params).or_else(|| session_record::pasted(action, params));
             self.recording(|r, shell| r.begin(shell, &line, false, sets));
         }
         self.run(Some(action), |shell| shell.dispatch(action, params));
