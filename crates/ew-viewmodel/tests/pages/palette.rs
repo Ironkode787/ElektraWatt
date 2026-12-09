@@ -365,7 +365,13 @@ fn a_device_found_on_another_page_is_what_properties_shows() {
     assert_eq!(shell.run_palette_selection(), Outcome::Done);
     assert_eq!(shell.current_folio(), Some("104"));
     assert_eq!(shell.selection().items.len(), 1);
-    let title = shell.property_grid().sheet().expect("a sheet").header.title.clone();
+    let title = shell
+        .property_grid()
+        .sheet()
+        .expect("a sheet")
+        .header
+        .title
+        .clone();
     assert_eq!(title, "-104E1");
     shell.shutdown();
 }

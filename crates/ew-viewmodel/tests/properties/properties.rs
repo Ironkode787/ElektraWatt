@@ -943,7 +943,10 @@ fn an_edit_of_501_targets_opens_the_card() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     done(&mut shell, "file.open", json!({ "dir": dir.to_string_lossy() }));
     done(&mut shell, "select.set", json!({ "ids": ids }));
-    assert_eq!(shell.property_grid().sheet().unwrap().sections[0].targets.len(), 501);
+    assert_eq!(
+        shell.property_grid().sheet().unwrap().sections[0].targets.len(),
+        501
+    );
     let rev = shell.revision();
     done(
         &mut shell,

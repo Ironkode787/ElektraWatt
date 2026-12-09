@@ -1024,7 +1024,13 @@ fn typing_into_an_opened_field_replaces_its_text() {
     settle(&mut h);
     dispatch(&mut h, "props.edit", json!({"row": "device/derived.tag"}));
     settle(&mut h);
-    let opened = h.state().shell().property_grid().edit().expect("an editor").clone();
+    let opened = h
+        .state()
+        .shell()
+        .property_grid()
+        .edit()
+        .expect("an editor")
+        .clone();
     assert_eq!(opened.initial.as_deref(), Some(opened.buffer.as_str()));
     assert!(!opened.buffer.is_empty(), "it opens on the stored value");
     let field = h
@@ -1197,7 +1203,12 @@ fn a_prose_value_wraps_and_is_never_cut() {
         let row = ew_ui::theme::current(&h.ctx).size_row;
         for label in ["Description", "Title"] {
             let value = {
-                let sheet = h.state().shell().property_grid().sheet().expect("the page's sheet");
+                let sheet = h
+                    .state()
+                    .shell()
+                    .property_grid()
+                    .sheet()
+                    .expect("the page's sheet");
                 let r = sheet
                     .sections
                     .iter()

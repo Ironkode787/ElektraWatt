@@ -478,7 +478,10 @@ fn a_save_with_two_bottom_tabs_stays_in_parts() {
     done(&mut s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "nothing asks to leave: {:?}", s.dialog());
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts);
-    assert!(s.property_grid().card().is_none(), "nothing waits beside the sheet");
+    assert!(
+        s.property_grid().card().is_none(),
+        "nothing waits beside the sheet"
+    );
     done(&mut s, "history.show", json!({"on": true}));
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
 }

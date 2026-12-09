@@ -128,7 +128,13 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
 
 /// The text of Properties row `key` on show.
 fn row_text(h: &Window, key: &str) -> String {
-    let sheet = h.state().shell().property_grid().sheet().cloned().expect("a sheet");
+    let sheet = h
+        .state()
+        .shell()
+        .property_grid()
+        .sheet()
+        .cloned()
+        .expect("a sheet");
     match find_row(&sheet, key).map(|(_, r)| r.value.clone()) {
         Some(RowValue::One { text, .. }) => text,
         _ => String::new(),

@@ -220,7 +220,12 @@ fn the_five_core_tasks_with_key_events_only() {
         h.state().shell().dialog().is_none(),
         "Ctrl+Enter submitted the form"
     );
-    let card = h.state().shell().property_grid().card().expect("the renumber card");
+    let card = h
+        .state()
+        .shell()
+        .property_grid()
+        .card()
+        .expect("the renumber card");
     assert!(matches!(card.origin, CardOrigin::Bulk { .. }));
     assert_eq!(card.preview.name, "numbering.renumber");
     assert!(card.changes > 0, "the card renumbers devices");

@@ -530,7 +530,13 @@ fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
         h.query_by_label_contains("Details (").is_none(),
         "no count of their own"
     );
-    let changes = h.state().shell().property_grid().card().expect("the card").changes;
+    let changes = h
+        .state()
+        .shell()
+        .property_grid()
+        .card()
+        .expect("the card")
+        .changes;
     assert!(
         h.query_by_label(&format!("Changes ({changes})")).is_some(),
         "the Changes count the waiting changes"

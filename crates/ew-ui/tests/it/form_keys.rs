@@ -82,7 +82,12 @@ fn ctrl_enter_submits_a_form_from_any_focus_before_the_keys_under_it() {
         recorded,
         "the find card not applied"
     );
-    let card = h.state().shell().property_grid().card().expect("the renumber card");
+    let card = h
+        .state()
+        .shell()
+        .property_grid()
+        .card()
+        .expect("the renumber card");
     assert!(
         matches!(card.origin, CardOrigin::Bulk { .. }),
         "the form's card, not the find pane's replace: {:?}",
@@ -147,7 +152,12 @@ fn ctrl_enter_on_the_forms_first_frame_stays_with_the_form() {
     // An accepted submit on the form's first frame: the form's card.
     open_the_form_and_ctrl_enter_in_one_frame(&mut h, None);
     assert_eq!(form(&h), None, "Ctrl+Enter submitted the form");
-    let card = h.state().shell().property_grid().card().expect("the renumber card");
+    let card = h
+        .state()
+        .shell()
+        .property_grid()
+        .card()
+        .expect("the renumber card");
     assert!(
         matches!(card.origin, CardOrigin::Bulk { .. }),
         "{:?}",

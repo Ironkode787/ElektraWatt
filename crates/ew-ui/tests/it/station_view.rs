@@ -539,7 +539,10 @@ fn a_tag_is_changed_in_the_station_view() {
     let typed = format!("{before}5");
     // The Enter takes the change with the cards that follow it; no Apply waits, and no line asks for one.
     assert_eq!(tag(&h), typed, "the station's tag");
-    assert!(h.state().shell().property_grid().card().is_none(), "no Apply waits");
+    assert!(
+        h.state().shell().property_grid().card().is_none(),
+        "no Apply waits"
+    );
     let tab = h.state().shell().station_tab().cloned().expect("the view");
     assert_eq!((tab.note, tab.error), (None, None), "no line under the rack");
     assert!(

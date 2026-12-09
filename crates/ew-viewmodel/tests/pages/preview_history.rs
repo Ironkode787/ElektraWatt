@@ -408,7 +408,10 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     );
     // Closing the tab cancels the card.
     done(&mut shell, "preview.show", json!({"on": false}));
-    assert!(shell.property_grid().card().is_none(), "the card went with the tab");
+    assert!(
+        shell.property_grid().card().is_none(),
+        "the card went with the tab"
+    );
     assert!(!shell.preview_shown());
     // The window's dock closing the tab (`set_layout`) cancels the card too.
     done(

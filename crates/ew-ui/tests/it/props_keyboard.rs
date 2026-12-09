@@ -134,7 +134,10 @@ fn the_focus_is_back_on_the_grid_at_the_row_after_a_commit_or_a_cancel() {
     settle(&mut h);
     let on_the_grid = |h: &Harness<'_, App>, what: &str| {
         assert_eq!(focused(h).1, "Properties", "{what}: the focus on the grid");
-        assert!(h.state().shell().property_grid().edit().is_none(), "{what}: no edit");
+        assert!(
+            h.state().shell().property_grid().edit().is_none(),
+            "{what}: no edit"
+        );
         assert_eq!(
             h.state().shell().properties_row().as_deref(),
             Some("device/function_text"),

@@ -36,7 +36,10 @@ fn a_toast_in_parts_does_not_cover_save() {
         json!({"field": "mech.mount_kind", "value": "ts35x7_5"}),
     );
     dispatch(&mut h, "parts.save", json!({}));
-    assert!(h.state().shell().property_grid().card().is_none(), "nothing waits");
+    assert!(
+        h.state().shell().property_grid().card().is_none(),
+        "nothing waits"
+    );
     let table = tmp.0.join("table.csv");
     dispatch(&mut h, "parts.export", json!({"path": table.to_string_lossy()}));
     for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {

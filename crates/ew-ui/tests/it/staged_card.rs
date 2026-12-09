@@ -79,6 +79,9 @@ fn a_staged_delete_is_seen_and_applied_where_it_started() {
         h.state().shell().layout().shown_in_place_of(PaneKind::Preview),
         Some(PaneKind::Preview)
     );
-    assert!(h.state().shell().property_grid().card().is_some(), "still waiting");
+    assert!(
+        h.state().shell().property_grid().card().is_some(),
+        "still waiting"
+    );
     h.state_mut().shell_mut().shutdown();
 }

@@ -737,7 +737,11 @@ fn the_fluid_panels_table_lists_the_tubes_and_says_tube() {
     one_tube(&mut d);
     let rows = d.shell_mut().shown_rows(NavKind::Fluid);
     assert_eq!(rows.len(), 1, "the one tube drawn: {rows:?}");
-    let header = d.shell_mut().property_grid().sheet().map(|s| s.header.title.clone());
+    let header = d
+        .shell_mut()
+        .property_grid()
+        .sheet()
+        .map(|s| s.header.title.clone());
     assert_eq!(header.as_deref(), Some("Tube (Working)"));
     d.shell_mut().shutdown();
 }

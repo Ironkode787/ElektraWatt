@@ -108,7 +108,13 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     dispatch(&mut h, "props.row", json!({"to": "placement/derived.position"}));
     settle(&mut h);
     type_f(&mut h);
-    let edit = h.state().shell().property_grid().edit().cloned().expect("an edit");
+    let edit = h
+        .state()
+        .shell()
+        .property_grid()
+        .edit()
+        .cloned()
+        .expect("an edit");
     assert_eq!(
         (edit.row.as_str(), edit.buffer.as_str()),
         ("placement/derived.position", "f")
@@ -121,7 +127,13 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     settle(&mut h);
     settle(&mut h);
     type_f(&mut h);
-    let edit = h.state().shell().property_grid().edit().cloned().expect("an edit");
+    let edit = h
+        .state()
+        .shell()
+        .property_grid()
+        .edit()
+        .cloned()
+        .expect("an edit");
     assert_eq!(edit.buffer, "f");
     assert_eq!(h.state().shell().current_folio(), Some("902"));
     h.key_press(Key::Escape);

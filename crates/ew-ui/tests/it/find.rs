@@ -102,7 +102,12 @@ fn find_and_replace_from_the_keyboard() {
     let steps = h.state().shell().recorded_commands().len();
     h.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     settle(&mut h);
-    let card = h.state().shell().property_grid().card().expect("the replace card");
+    let card = h
+        .state()
+        .shell()
+        .property_grid()
+        .card()
+        .expect("the replace card");
     assert_eq!(card.changes, 2);
     assert!(
         h.get_all_by_role(egui::Role::Button)

@@ -505,7 +505,12 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
     done(&mut s, "page.goto", json!({"folio": "2"}));
     assert!(plate_entry(&s).0);
     done(&mut s, "layout.choose_plate", json!({}));
-    let items = s.property_grid().choices().expect("the page's plates").items.clone();
+    let items = s
+        .property_grid()
+        .choices()
+        .expect("the page's plates")
+        .items
+        .clone();
     assert_eq!(items.len(), 1, "{items:?}");
     s.shutdown();
 }

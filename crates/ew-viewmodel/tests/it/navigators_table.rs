@@ -1063,7 +1063,10 @@ fn a_fluid_table_header_in_the_other_language_is_a_header() {
         "table.paste",
         json!({"kind": "fluid", "text": "Slangartikel\r\n"}),
     );
-    assert!(shell.property_grid().card().is_none(), "the header row is no cell");
+    assert!(
+        shell.property_grid().card().is_none(),
+        "the header row is no cell"
+    );
     assert_eq!(steps(&shell), n);
     shell.shutdown();
 }
