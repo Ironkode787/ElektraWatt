@@ -599,7 +599,9 @@ chooser list ([16a](16a-components-more.md) §6.22) of the project's devices, ea
 terminal, a strip and a cable take no part this way, as they take no further function by a join: neither entry offers
 them. Each sends `part.assign`
 mode `append`: the part becomes the device's **added part** with a number ([07-behaviour-libraries](07-behaviour-libraries.md)
-rule 6), its functions are made unplaced, and the device keeps its main function, its own part and its tag. The right
+rule 6), its functions are made unplaced (none on a device without a main function, which takes the part as an added
+part all the same: Remove part takes it off, Choose part… gives the device its own beside it), and the device keeps
+its main function, its own part and its tag. The right
 side says it for the row under the cursor ("-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed.
 Pins 1 and 2 are named 1.1 and 1.2."), read from the command's own preview; the toast says the part is the device's
 now, with **Place contact**, which arms a contact of that added part, never one of the device's own part, and Undo. The

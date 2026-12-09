@@ -193,7 +193,8 @@ preview shows:
    adding. An added part (an auxiliary block on a main switch, a second block on a contactor) is a use with a number
    `n ≥ 1`, unique in its device, the lowest free one when it is added; its functions are auxiliary functions that
    carry the same number (`Function.added`). Adding never changes the device's main function, its own part or its
-   tag.
+   tag. A device holds at most one use without a number per part copy: the second use of a copy has a number, which
+   the engine gives on every path that makes a use (EW-INV-027, [12](12-placement-pages.md) §2.3).
 7. **Variant.** `part.assign` takes `variant`, a key the part holds (another is refused in words), and writes it
    into the part use's reference (`PartRef.variant`). Properties ▸ Parts ▸ Variant and the strip editor's Variant
    cell change it alone, with `fields.set` of the device's `parts`; the device keeps its functions and connections.
@@ -212,7 +213,8 @@ products** (FR-PRT-006) assign like parts; their components feed the component-m
 The command is **`part.assign`** `{devices, part,
 copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default, Add part…: the part added to the device with a
 number, every entry of its template made an unplaced auxiliary function carrying it, none for a part without a template;
-a device without a main function, made without a symbol, takes it as its own), `replace_all` (the part becomes the
+a device without a main function, made without a symbol, takes it as an added part too, with no function made, since
+no auxiliary function stands without a main), `replace_all` (the part becomes the
 devices' only use, their own; the added parts that leave take their functions along where neither is drawn nor wired,
 else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept;
 without `from` the device's own part, Choose part…: its own use swapped in its place, or one given to a device that
