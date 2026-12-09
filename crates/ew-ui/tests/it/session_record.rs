@@ -415,7 +415,7 @@ fn a_toast_the_window_let_expire_is_closed_at_its_line_in_the_replay() {
     assert!(state.contains(r#""toast":null"#), "{state}");
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     // No person closed a toast here: every dismissal line is the clock's.
-    let dismiss = r#"{"event":"toast_dismiss","serial":"#;
+    let dismiss = r#"{"event":"toast_dismiss","toast":"#;
     assert!(text.contains(dismiss), "the expiry's line: {text}");
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}");
@@ -485,7 +485,7 @@ fn held_export(h: &mut Harness<'_, App>, gate: &Gate, action: &'static str, para
 }
 
 /// The jobs each wait line of `text` names, in order.
-fn waited_for(text: &str) -> Vec<Vec<u64>> {
+fn waited_for(text: &str) -> Vec<Vec<String>> {
     text.lines()
         .filter(|l| is_wait(l))
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -494,7 +494,8 @@ fn waited_for(text: &str) -> Vec<Vec<u64>> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(Value::as_u64)
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
                 .collect()
         })
         .collect()
@@ -508,24 +509,23 @@ fn waited_for(text: &str) -> Vec<Vec<u64>> {
 fn a_wait_line_lets_go_only_the_jobs_it_names() {
     let tmp = Tmp::new();
     let (pdf, package) = (Gate::new(), Gate::new());
-    let mut numbers = (0, 0);
     let state = record(&tmp, |h, _| {
         send(h, "page.goto", json!({"folio": "101"}));
         let target = |name: &str| tmp.path("window").join(name);
-        numbers.0 = held_export(
+        held_export(
             h,
             &pdf,
             "file.export_pdf",
             json!({"path": target("one.pdf"), "range": "current"}),
         );
-        numbers.1 = held_export(
+        held_export(
             h,
             &package,
             "package.export",
             json!({"path": target("one.zip"), "wait": false}),
         );
         package.release();
-        h.state_mut().shell_mut().take_job_ends(&[numbers.1]);
+        h.state_mut().shell_mut().take_job_ends(&["package"]);
         h.state_mut().dispatch_from_window("jobs.cancel", &json!({}));
         h.run_ok();
         pdf.release();
@@ -535,7 +535,7 @@ fn a_wait_line_lets_go_only_the_jobs_it_names() {
     assert!(!tmp.path("window/one.pdf").exists() && tmp.path("window/one.zip").exists());
     assert!(state.contains("Export cancelled; no file written."), "{state}");
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-    assert_eq!(waited_for(&text), [[numbers.1], [numbers.0]], "{text}");
+    assert_eq!(waited_for(&text), [["package"], ["pdf"]], "{text}");
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}");
     assert!(
@@ -559,7 +559,7 @@ fn a_wait_line_lets_go_only_the_jobs_it_names() {
 fn jobs_that_end_in_another_order_than_they_started_end_in_that_order_in_the_replay() {
     let tmp = Tmp::new();
     let gates = [Gate::new(), Gate::new(), Gate::new()];
-    let mut numbers = Vec::new();
+    let kinds = ["dxf", "pdf", "package"];
     let state = record(&tmp, |h, _| {
         send(h, "page.goto", json!({"folio": "101"}));
         let target = |name: &str| tmp.path("window").join(name);
@@ -574,7 +574,7 @@ fn jobs_that_end_in_another_order_than_they_started_end_in_that_order_in_the_rep
                 json!({"path": target("ends-first.zip"), "wait": false}),
             ),
         ]) {
-            numbers.push(held_export(h, gate, action, params));
+            held_export(h, gate, action, params);
         }
         // Each end, then an input of the person's, before which the record writes its wait line.
         for (at, refs) in [
@@ -583,18 +583,14 @@ fn jobs_that_end_in_another_order_than_they_started_end_in_that_order_in_the_rep
             (1, json!(["tag:-102F1"])),
         ] {
             gates[at].release();
-            h.state_mut().shell_mut().take_job_ends(&[numbers[at]]);
+            h.state_mut().shell_mut().take_job_ends(&[kinds[at]]);
             h.state_mut()
                 .dispatch_from_window("select.set", &json!({ "refs": refs }));
             h.run_ok();
         }
     });
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-    assert_eq!(
-        waited_for(&text),
-        [[numbers[2]], [numbers[0]], [numbers[1]]],
-        "{text}"
-    );
+    assert_eq!(waited_for(&text), [[kinds[2]], [kinds[0]], [kinds[1]]], "{text}");
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}");
     assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
@@ -650,7 +646,7 @@ fn a_toast_stays_in_the_replay_until_its_line_however_long_the_replay_runs() {
     });
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     let expired = text
-        .find(r#"{"event":"toast_dismiss","serial":"#)
+        .find(r#"{"event":"toast_dismiss","toast":"#)
         .expect("the expiry's line");
     let picked = text
         .find(r#"{"input":"pick","for":"file.export_pdf","path":"spare.pdf"}"#)
@@ -740,6 +736,212 @@ fn a_job_that_ends_while_a_form_is_open_ends_at_its_wait_line_in_the_replay() {
         exported_in(&state, &tmp.path("window")),
         "the same state"
     );
+}
+
+/// A banner's close names its banner by what it is, not by how many banners the session showed. A QElectroTech import
+/// shows "Importing…" in the window while it reads, which a replay, whose import ends at its line, never shows; its
+/// card closed, Go to with a folio no page has fails in a banner, and Dismiss closes it. The replay closes that banner
+/// at that line and ends as the window did. Named by its count among the banners shown, it was the window's second
+/// and the replay's first, and stayed.
+#[test]
+fn a_banner_is_closed_at_its_line_whatever_banners_each_side_showed_before() {
+    use ew_viewmodel::shell::Dialog;
+    let tmp = Tmp::new();
+    for side in ["window", "replay"] {
+        std::fs::create_dir_all(tmp.path(side)).unwrap();
+        std::fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../docs/book/src/tutorials/files/lamp-circuit.qet"
+            ),
+            tmp.path(side).join("lamp-circuit.qet"),
+        )
+        .unwrap();
+    }
+    let state = record(&tmp, |h, dialogs| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        h.state_mut().dispatch_from_window("file.import", &json!({}));
+        h.run_ok();
+        dialogs.answer(h, Pick::Path(tmp.path("window/lamp-circuit.qet")));
+        // The folder's answer and one frame, which takes it and starts the import.
+        let folder = dialogs.0.borrow_mut().take().expect("the folder dialog");
+        folder.send(Pick::Path(tmp.path("window/lamp.ew"))).unwrap();
+        h.step();
+        assert!(
+            h.state().shell().banner().is_some(),
+            "the window says that it imports"
+        );
+        assert!(h.state_mut().shell_mut().wait_jobs().is_empty());
+        h.run_ok();
+        let card = matches!(h.state().shell().dialog(), Some(Dialog::ImportQet { .. }));
+        assert!(card, "the import card: {:?}", h.state().shell().dialog());
+        send(h, "ui.dismiss", json!({}));
+        h.state_mut()
+            .dispatch_from_window("page.goto", &json!({"folio": "no such folio"}));
+        h.run_ok();
+        assert!(h.state().shell().banner().is_some(), "the failure's banner");
+        h.get_by_label("Dismiss").click();
+        h.run_ok();
+        assert!(h.state().shell().banner().is_none(), "Dismiss closed it");
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    // An action's failure keeps no key: its banner is named by its kind.
+    assert!(
+        text.lines()
+            .any(|l| l == r#"{"event":"banner_dismiss","banner":"failed"}"#),
+        "{text}"
+    );
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    // 1: the line that failed in the window fails in the replay.
+    assert_eq!(code, 1, "{transcript}");
+    assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
+    assert_eq!(without_view(&replayed), without_view(&state), "the same state");
+    // A close that names another banner than the replay shows (the window's "Importing…", closed while the import
+    // ran) closes nothing and says so once.
+    let other = text.replace(r#""banner":"failed""#, r#""banner":"banner-importing""#);
+    let (_, transcript, replayed) = replay(&tmp, "replay", &other);
+    let lacks = r#"{"lacks":{"banner":"banner-importing"},"#;
+    assert_eq!(transcript.matches(lacks).count(), 1, "{transcript}");
+    let replayed: Value = serde_json::from_str(&replayed).unwrap();
+    assert!(replayed["banner"].is_string(), "the banner stays: {}", replayed["banner"]);
+}
+
+/// Print… and its Print on the current page: a harness has no printer, so the platform's print ends at once, in a
+/// frame of the window, where it takes a job's number and shows its toast. A replay hands its print over in the frames
+/// of a later line.
+fn printed(h: &mut Harness<'_, App>) {
+    send(h, "file.print", json!({"range": "current"}));
+    send(h, "print.send", json!({}));
+}
+
+/// A job is named by its kind, not by its number in the session. The platform's print takes a number in a frame of the
+/// window; the export after it is the window's second job and the replay's first, whose print has not run yet. The Jobs
+/// pane's Cancel, which sends the job's number, and the wait line both name the export `pdf`: the replay cancels it
+/// and takes its end, and writes no file. Named by its number, Cancel found no such job there, the wait line took no
+/// end and the replay wrote the PDF. A line that names a job the replay does not have says so once and does nothing.
+#[test]
+fn a_job_is_named_by_its_kind_whatever_number_each_side_gave_it() {
+    let tmp = Tmp::new();
+    let gate = Gate::new();
+    record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        printed(h);
+        let number = held_export(
+            h,
+            &gate,
+            "file.export_pdf",
+            json!({"path": tmp.path("window/numbered.pdf"), "range": "current"}),
+        );
+        assert!(number > 1, "the print took a job's number");
+        h.state_mut()
+            .dispatch_from_window("jobs.cancel", &json!({ "job": number }));
+        gate.release();
+        finish_jobs(h);
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    assert!(!tmp.path("window/numbered.pdf").exists());
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert!(
+        text.lines()
+            .any(|l| l == r#"{"action":"jobs.cancel","params":{"job":"pdf"}}"#),
+        "{text}"
+    );
+    assert_eq!(waited_for(&text).last(), Some(&vec!["pdf".to_owned()]), "{text}");
+    let (code, transcript, _) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
+    assert!(!tmp.path("replay/numbered.pdf").exists(), "no PDF written");
+    // Without the export, the replay has no job of that kind.
+    let without: String = text
+        .lines()
+        .filter(|l| !l.starts_with(r#"{"action":"file.export_pdf""#))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let (_, transcript, _) = replay(&tmp, "replay", &without);
+    for lacks in [r#"{"lacks":{"job":"pdf"},"#, r#"{"lacks":{"jobs":["pdf"]},"#] {
+        assert_eq!(transcript.matches(lacks).count(), 1, "{lacks} once: {transcript}");
+    }
+}
+
+/// A toast's close names its toast by its key, not by its serial. The print's toast is the window's first and the
+/// export's its second; the replay, whose print runs in the frames of the export's wait line, shows them the other way
+/// round. The print's toast expires in the window: its line closes the print's toast in the replay, which ends with
+/// the export's toast as the window did. Named by its serial, the line closed the export's toast there.
+#[test]
+fn a_toast_is_closed_by_its_key_whatever_serial_each_side_gave_it() {
+    let tmp = Tmp::new();
+    let shows = |h: &Harness<'_, App>, key: &str| {
+        let toasts = h.state().shell().notifications().visible();
+        toasts.iter().any(|n| n.key == key)
+    };
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        printed(h);
+        assert!(shows(h, "print"), "the print's toast");
+        send(
+            h,
+            "file.export_pdf",
+            json!({"path": tmp.path("window/kept.pdf"), "range": "current"}),
+        );
+        // The window's frames without an input, until their clock took the older toast, the print's, away.
+        for _ in 0..1000 {
+            if !shows(h, "print") {
+                break;
+            }
+            h.step();
+        }
+        assert!(
+            !shows(h, "print") && shows(h, "export"),
+            "the print's toast expired, the export's shows"
+        );
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert!(
+        text.lines()
+            .any(|l| l == r#"{"event":"toast_dismiss","toast":"print"}"#),
+        "{text}"
+    );
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
+    assert!(state.contains("Exported kept.pdf"), "{state}");
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same toast"
+    );
+}
+
+/// An export that fails before it would write its file (a folder stands where its hidden sibling goes) ends on its own
+/// in a replay too, before the hold of a replay's exports. The window took its end in a frame, so the record's wait
+/// line names it; the replay takes that end at that line, however long it ran before (a wait of 4.5 seconds put in),
+/// and ends as the window did. A frame's poll that took the end first left the wait line a job that ran nowhere, which
+/// the transcript said the replay lacked.
+#[test]
+fn an_export_that_fails_before_it_writes_ends_at_its_wait_line_in_the_replay() {
+    let tmp = Tmp::new();
+    for side in ["window", "replay"] {
+        std::fs::create_dir_all(tmp.path(side).join(".early.pdf.ew-part")).unwrap();
+    }
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(
+            h,
+            "file.export_pdf",
+            json!({"path": tmp.path("window/early.pdf"), "range": "current"}),
+        );
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    assert!(!tmp.path("window/early.pdf").exists(), "the export failed");
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    let wait = r#"{"input":"wait","ms":100,"jobs":["pdf"]}"#;
+    assert!(text.lines().any(|l| l == wait), "{text}");
+    let longer = text.replace(wait, &format!("{{\"input\":\"wait\",\"ms\":4500}}\n{wait}"));
+    let (code, transcript, replayed) = replay(&tmp, "replay", &longer);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
+    assert_eq!(without_view(&replayed), without_view(&state), "the same state");
 }
 
 /// A replay whose line mints one ID more than its ids line holds (an engine that now draws one more for the same

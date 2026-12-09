@@ -127,7 +127,9 @@ fn the_next_failure_replaces_the_windows_banner_not_the_shells() {
         .dispatch_from_window("tab.activate", &json!({"group": 0, "index": 99}));
     assert_eq!(h.state().shell().banner(), Some(bad("index").as_str()));
     let own = strings::text(key!("banner-no-file-dialog")).to_owned();
-    h.state_mut().shell_mut().show_banner(&own);
+    h.state_mut()
+        .shell_mut()
+        .show_banner(key!("banner-no-file-dialog"), &[]);
     h.state_mut()
         .dispatch_from_window("tab.activate", &json!({"group": 9, "index": 0}));
     assert_eq!(

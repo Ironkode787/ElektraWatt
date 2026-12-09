@@ -17,6 +17,7 @@ use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
+use super::said::Banner;
 use super::tools::Kept;
 use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::canvas::PageId;
@@ -954,7 +955,7 @@ impl ShellModel {
             }
         }
         if let Some(hint) = ew_api::checks::messages::hint(finding.rule, strings::rule_language()) {
-            self.banner = Some(hint);
+            self.banner = Some(Banner::hint(hint));
         }
         Outcome::Done
     }

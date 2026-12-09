@@ -19,6 +19,7 @@ use ew_api::output::UnderlaySource;
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::said::Banner;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -286,9 +287,10 @@ impl ShellModel {
 
     pub(in crate::shell) fn import_failed(&mut self, name: &str, why: &str) -> Outcome {
         // `error-import` ends the sentence: a reason that is a sentence of its own loses its full stop.
-        let message = strings::format(key!("error-import"), &[name, strings::without_stop(why)]);
-        self.banner = Some(message.clone());
-        Outcome::Failed { message }
+        self.fail_banner(Banner::of(
+            key!("error-import"),
+            &[name, strings::without_stop(why)],
+        ))
     }
 
     /// The drawing as a new graphic page (from its conversion on the job's thread, when it has one), then shown.

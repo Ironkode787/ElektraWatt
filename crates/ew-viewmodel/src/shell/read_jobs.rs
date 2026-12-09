@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use ew_api::ew_jobs::{Job, JobCtl, JobEnd, JobError, JobOptions};
 
+use super::said::Banner;
 use super::{Outcome, ShellModel, failed};
 use crate::jobs::JobKind;
 use crate::key;
@@ -133,7 +134,7 @@ impl ShellModel {
         if let Outcome::Failed { message } = outcome
             && self.toast().is_none_or(|t| t.text != message)
         {
-            self.banner = Some(message);
+            self.banner = Some(Banner::failed(message));
         }
     }
 

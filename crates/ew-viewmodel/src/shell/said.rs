@@ -7,7 +7,51 @@
 //! the headless script runner for every step, so a script sees what a person sees.
 
 use super::{Outcome, ShellModel};
+use crate::strings::Key;
 use crate::{key, strings};
+
+/// A banner: the sentence it shows, and its key, which is no sentence in a language and by which a line of a session
+/// record names it (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it:
+/// [`Banner::and`]), or the word of its kind where no key says its text ([`Banner::failed`], [`Banner::hint`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Banner {
+    pub(crate) text: String,
+    pub(crate) key: String,
+}
+
+impl Banner {
+    /// The banner that says the text of `key` with `args`.
+    pub(crate) fn of(key: Key<'_>, args: &[&str]) -> Banner {
+        Banner::keyed(key.as_str(), strings::format(key, args))
+    }
+
+    /// The banner that says `text`, the text of `key` made another way than [`Banner::of`] makes it (a counted text,
+    /// a refusal's reason).
+    pub(crate) fn keyed(key: &str, text: String) -> Banner {
+        Banner {
+            text,
+            key: key.to_owned(),
+        }
+    }
+
+    /// The banner of a failure's message, which keeps no key ([`Outcome::Failed`], a refusal another crate words):
+    /// its kind is `failed`.
+    pub(crate) fn failed(message: String) -> Banner {
+        Banner::keyed("failed", message)
+    }
+
+    /// The banner with the sentence `note` after its own; its key stays.
+    pub(crate) fn and(mut self, note: &str) -> Banner {
+        self.text.push(' ');
+        self.text.push_str(note);
+        self
+    }
+
+    /// The banner of a check rule's hint, which the rules' catalogue words: its kind is `hint`.
+    pub(crate) fn hint(hint: String) -> Banner {
+        Banner::keyed("hint", hint)
+    }
+}
 
 /// The banner [`ShellModel::run_said`] raised for a failure, while it stands: the next failure replaces it, where a
 /// banner the shell raised itself keeps precedence; with the action that failed, whose next success clears it.
@@ -49,6 +93,22 @@ impl ShellModel {
         let row = row.into();
         self.props.set_error(row.clone(), message);
         self.said_at(Said::Row(row));
+    }
+
+    /// Adds `note` to the banner: after the message that stands, whose key stays, else as the banner itself (what a
+    /// project just opened says of itself, one note after the other).
+    pub(super) fn note_banner(&mut self, note: Banner) {
+        self.banner = Some(match self.banner.take() {
+            Some(b) => b.and(&note.text),
+            None => note,
+        });
+    }
+
+    /// Shows `banner` and fails with its text: a failure that says itself in the banner.
+    pub(super) fn fail_banner(&mut self, banner: Banner) -> Outcome {
+        let message = banner.text.clone();
+        self.banner = Some(banner);
+        Outcome::Failed { message }
     }
 
     /// Runs `step` on the shell, says its outcome where the person looks and returns it. A banner that changed across
@@ -117,16 +177,13 @@ impl ShellModel {
             return;
         }
         let ours = self.reported.message.is_some() && self.banner() == self.reported.message.as_deref();
-        let mut refused = false;
-        let message = match outcome {
-            Outcome::Failed { message } => message,
-            Outcome::Refused { reason: reason_key } if reason_key == key!("reason-cut-incomplete-items") => {
-                strings::render(&reason_key)
-            }
-            Outcome::Refused { reason: reason_key } => {
-                refused = true;
-                strings::render(&reason_key)
-            }
+        // What a banner of the outcome is: a failure's message, or the text of a refusal's reason.
+        let (banner, refused) = match outcome {
+            Outcome::Failed { message } => (Banner::failed(message), false),
+            Outcome::Refused { reason: reason_key } => (
+                Banner::keyed(reason_key.key(), strings::render(&reason_key)),
+                reason_key != key!("reason-cut-incomplete-items"),
+            ),
             // An action that opened its parameter form has not run: its banner stays.
             Outcome::Done
                 if ours
@@ -156,15 +213,15 @@ impl ShellModel {
         }
         if refused {
             // The pointer's moves over a canvas (`canvas.pointer`, sent while it moves) are no act of the person.
-            if !said && action != Some("canvas.pointer") && self.tool_notice() != Some(message.as_str()) {
-                self.say_refusal(message);
+            if !said && action != Some("canvas.pointer") && self.tool_notice() != Some(banner.text.as_str()) {
+                self.say_refusal(banner.text);
             }
             return;
         }
         // A state banner lies under a message: the message shows over it.
         if self.message_banner().is_none() || ours {
-            self.show_banner(&message);
-            self.reported.message = Some(message);
+            self.reported.message = Some(banner.text.clone());
+            self.banner = Some(banner);
             self.reported.by = action.map(str::to_owned);
         }
     }

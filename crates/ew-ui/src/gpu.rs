@@ -31,7 +31,6 @@ use ew_render2d::pool::SharedFonts;
 use ew_render2d::wgpu;
 use ew_viewmodel::canvas::{CanvasBackend, CanvasPage};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::strings;
 
 /// The window's wgpu setup (eframe's `wgpu_options`): eframe's defaults, and with `--no-gpu` the adapter selector
 /// that takes the first CPU adapter ([`no_gpu_selector`]). The backends are the ones the build compiles (DX12 on
@@ -348,22 +347,19 @@ impl GpuHost {
         if let Some(Err(e)) = &self.init
             && self.told.insert("init")
         {
-            shell.show_banner(&strings::format(key!("banner-gpu-init"), &[&e.to_string()]));
+            shell.show_banner(key!("banner-gpu-init"), &[&e.to_string()]);
         }
         if let Some(f) = &self.fault
             && self.told.insert("fault")
         {
-            shell.show_banner(&strings::format(key!("banner-gpu-lost"), &[&f.to_string()]));
+            shell.show_banner(key!("banner-gpu-lost"), &[&f.to_string()]);
         }
         if self.flags.no_gpu
             && let Some(a) = &self.adapter
             && a.kind != DeviceKind::Cpu
             && self.told.insert("no-software-adapter")
         {
-            shell.show_banner(&strings::format(
-                key!("banner-gpu-no-software-adapter"),
-                &[&a.name],
-            ));
+            shell.show_banner(key!("banner-gpu-no-software-adapter"), &[&a.name]);
         }
         let label = label_of(&choice);
         if shell.canvas_backend() != &label {

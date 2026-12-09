@@ -9,13 +9,16 @@
 //! input). [`event_line`] writes an event line and [`event_of_line`] reads it back, for the visual runner. The new
 //! record IDs the sessions minted come from the shell's tape ([`SessionRecord::tape`]): an ids line after the line that
 //! minted them, which [`ids_of_line`] reads back. A line that stands for an input on one thing there names that thing
-//! (a wait line its jobs, an event line its form, question or banner, a pick line its dialog), and a replay acts only
-//! where it has the same ([`There`], [`lacks`]).
+//! by what it is, never by a number the session counted it with, which a replay may count otherwise (a wait line its
+//! jobs by their kinds, an event line its form, its question, its banner or its toast by its key, a pick line its
+//! dialog, an action line the job or the notification of a parameter, [`Counted`]), and a replay acts only where it
+//! has the same ([`There`], [`lacks`]).
 
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use ew_viewmodel::actions::Counted;
 use ew_viewmodel::ew_api::IdTape;
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::script;
@@ -37,8 +40,6 @@ pub struct SessionRecord {
     running: Ends,
     /// The ends the window took since the last input, in the order it took them.
     ended: Ends,
-    /// The banners the window showed, counted.
-    banner: BannerSeen,
     /// The folders of this machine the session knows, which no line names.
     folders: Folders,
     /// The new IDs of the sessions the shell makes while it records.
@@ -98,7 +99,6 @@ impl SessionRecord {
             logged: String::new(),
             running: Ends::default(),
             ended: Ends::default(),
-            banner: BannerSeen::default(),
             folders: Folders::of_machine(),
             tape: IdTape::new(),
             minted: Vec::new(),
@@ -190,12 +190,12 @@ impl SessionRecord {
     }
 
     /// The ends the window took since the last look (a frame's, after it took the ends that were in, or an input's):
-    /// the jobs that ran then and run no more, in the order it took them, one look's in their numbers' order as one
+    /// the jobs that ran then and run no more, in the order it took them, one look's in the order they started as one
     /// frame takes them; and the print build that ran then and that the dialog shows ended (a build the dialog left for
     /// another, or closed over, was dropped, not taken).
     pub(crate) fn saw_ends(&mut self, shell: &ShellModel) {
         let now = running_jobs(shell);
-        let gone = self.running.jobs.iter().filter(|n| !now.jobs.contains(n));
+        let gone = self.running.jobs.iter().filter(|kind| !now.jobs.contains(kind));
         self.ended.jobs.extend(gone);
         let shown = shell.print_dialog().map(|d| d.generation);
         if let Some(generation) = self
@@ -211,13 +211,11 @@ impl SessionRecord {
     /// What the window has there now for an event's line to name ([`There`]).
     pub(crate) fn there(&mut self, shell: &ShellModel) -> There {
         self.look(shell);
-        There::of(shell, &self.banner)
+        There::of(shell)
     }
 
-    /// Looks at the shell: a banner other than the one seen last is counted ([`BannerSeen`]), and the settings folder
-    /// and the open project's become folders the session knows.
+    /// Looks at the shell: the settings folder and the open project's become folders the session knows.
     fn look(&mut self, shell: &ShellModel) {
-        self.banner.look(shell);
         if let Some(dir) = &shell.config().config_dir {
             self.folders.know(dir);
         }
@@ -264,7 +262,7 @@ impl SessionRecord {
     /// run `closed` the search, then each action it dispatched with its outcome; the IDs the run minted after the last.
     pub(crate) fn ran(&mut self, shell: &mut ShellModel, closed: bool) -> io::Result<()> {
         if closed {
-            self.write(&action_line("tools.palette", &Value::Object(Map::new())))?;
+            self.write(&action_line("tools.palette", &Value::Object(Map::new()), shell))?;
         }
         self.minted.extend(self.tape.take_minted());
         let entries: Vec<DispatchEntry> = shell
@@ -273,7 +271,7 @@ impl SessionRecord {
             .filter(|e| !e.nested)
             .collect();
         for (n, entry) in entries.iter().enumerate() {
-            self.write(&action_line(&entry.action, &entry.params))?;
+            self.write(&action_line(&entry.action, &entry.params, shell))?;
             if n + 1 == entries.len() {
                 self.write_ids()?;
             }
@@ -346,16 +344,18 @@ pub(crate) fn says(header: &str, member: (&str, &str)) -> bool {
 }
 
 /// What the window takes the end of in a frame of its own, each by what identifies it in a replay that runs the same
-/// lines: the export jobs by their numbers in the session, the print pre-dialog's build by its generation.
+/// lines: the export jobs by the words of their kinds (one of a kind runs at a time; a job's number is counted by the
+/// frames too, where the platform's print takes one), the print pre-dialog's build by its generation (counted by the
+/// lines alone: only `file.print` and `print.set` start one).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Ends {
-    jobs: Vec<u64>,
+    jobs: Vec<&'static str>,
     print: Option<u64>,
 }
 
 impl Ends {
-    /// The wait line of these ends (`{"input":"wait","ms":100,"jobs":[2,1],"print":3}`, each member where it names one),
-    /// where a replay takes them and no other.
+    /// The wait line of these ends (`{"input":"wait","ms":100,"jobs":["package","pdf"],"print":3}`, each member where
+    /// it names one), where a replay takes them and no other.
     fn wait_line(&self) -> String {
         let mut members = vec![("input", Value::from("wait")), ("ms", Value::from(100))];
         if !self.jobs.is_empty() {
@@ -374,7 +374,7 @@ fn running_jobs(shell: &ShellModel) -> Ends {
         .jobs()
         .entries()
         .filter(|e| e.is_running() && e.kind.writes_file())
-        .map(|e| e.number)
+        .map(|e| e.kind.word())
         .collect();
     let print = shell
         .print_dialog()
@@ -383,46 +383,24 @@ fn running_jobs(shell: &ShellModel) -> Ends {
     Ends { jobs, print }
 }
 
-/// The banners a session showed, counted from 1 as it looked at them (doc 16 §3.11): a banner line names the banner it
-/// closes by its number, which is no text in a language, and a replay that looks after each line counts the same
-/// banners. A banner whose text changed is another; one shown again after it went is another too.
-#[derive(Debug, Default)]
-pub(crate) struct BannerSeen {
-    /// The text of the banner shown at the last look.
-    shown: Option<String>,
-    /// The banners counted.
-    count: u64,
-}
-
-impl BannerSeen {
-    /// Looks at the banner `shell` shows.
-    pub(crate) fn look(&mut self, shell: &ShellModel) {
-        let shown = shell.banner();
-        if shown.is_some() && shown != self.shown.as_deref() {
-            self.count += 1;
-        }
-        self.shown = shown.map(str::to_owned);
-    }
-
-    /// The number of the banner shown at the last look; `None` without one.
-    fn shown(&self) -> Option<u64> {
-        self.shown.is_some().then_some(self.count)
-    }
-}
-
 /// What the window has there that an event acts on (doc 16 §3.11): the open form by its action, the unsaved-changes
-/// question by the action it stands before, the banner by its number ([`BannerSeen`]). An event's line names the one its
-/// event acts on, and a replay applies the event only where it has the same ([`lacks`]).
+/// question by the action it stands before, the banner by the key of its text ([`ShellModel::banner_key`]) and the
+/// toasts that show by theirs, of which one of a key shows at a time. None is named by a number the session counted:
+/// a window and its replay count apart whatever one of them shows and the other does not, or shows at another line.
+/// An event's line names the one its event acts on, and a replay applies the event only where it has the same
+/// ([`lacks`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct There {
     pub(crate) form: Option<&'static str>,
     confirm: Option<String>,
-    banner: Option<u64>,
+    banner: Option<String>,
+    /// The toasts that show, each by its serial here and by its key.
+    toasts: Vec<(u64, &'static str)>,
 }
 
 impl There {
-    /// What `shell` has there, its banners counted by `banners` at its last look.
-    pub(crate) fn of(shell: &ShellModel, banners: &BannerSeen) -> There {
+    /// What `shell` has there.
+    pub(crate) fn of(shell: &ShellModel) -> There {
         let confirm = match shell.dialog() {
             // The symbol draft's question stands before the project's for the same action.
             Some(Dialog::ConfirmDiscard {
@@ -434,27 +412,51 @@ impl There {
             Some(Dialog::ConfirmJournalDiscard) => Some("file.discard_journal".to_owned()),
             _ => None,
         };
+        let toasts = shell.notifications().visible();
         There {
             form: open_form(shell),
             confirm,
-            banner: banners.shown(),
+            banner: shell.banner_key().map(str::to_owned),
+            toasts: toasts.iter().map(|n| (n.serial, n.key)).collect(),
         }
     }
 
-    /// The thing an event line's `member` names ([`named`]), as the line writes it (`null`: none).
-    fn get(&self, member: &str) -> Value {
-        let value = match member {
-            "form" => self.form.map(Value::from),
-            "for" => self.confirm.as_deref().map(Value::from),
-            "banner" => self.banner.map(Value::from),
+    /// The thing the line of `event` names by `member` ([`named`]), as the line writes it (`null`: none).
+    fn get(&self, member: &str, event: &Event) -> Value {
+        let value = match (member, event) {
+            ("form", _) => self.form.map(Value::from),
+            ("for", _) => self.confirm.as_deref().map(Value::from),
+            ("banner", _) => self.banner.as_deref().map(Value::from),
+            ("toast", Event::DismissToast(serial)) => self
+                .toasts
+                .iter()
+                .find(|(shown, _)| shown == serial)
+                .map(|(_, key)| Value::from(*key)),
             _ => None,
         };
         value.unwrap_or(Value::Null)
     }
 }
 
+/// `event`, read back from the event line `line`, as a replay that has `there` applies it: a toast's close closes the
+/// toast of the line's key that shows here, whatever its serial here; where none shows it closes nothing, and the line
+/// lacks its toast ([`lacks`]).
+pub(crate) fn event_here(event: Event, line: &Map<String, Value>, there: &There) -> Event {
+    match event {
+        Event::DismissToast(_) => {
+            let key = line.get("toast").and_then(Value::as_str);
+            let shown = there.toasts.iter().find(|(_, shown)| Some(*shown) == key);
+            Event::DismissToast(shown.map_or(NO_TOAST, |(serial, _)| *serial))
+        }
+        other => other,
+    }
+}
+
+/// The serial of no toast (they count from 1): the close of a line whose toast does not show here.
+const NO_TOAST: u64 = 0;
+
 /// The member by which the line of `event` names the one thing there the event acts on ([`There`]); `None` for an event
-/// that names its own (a toast's serial, an action) or acts on nothing there.
+/// that names its own (an action) or acts on nothing there.
 fn named(event: &Event) -> Option<&'static str> {
     match event {
         Event::FormField(..)
@@ -464,30 +466,95 @@ fn named(event: &Event) -> Option<&'static str> {
         | Event::FormSubmit => Some("form"),
         Event::Confirm(_) => Some("for"),
         Event::DismissBanner => Some("banner"),
+        Event::DismissToast(_) => Some("toast"),
         _ => None,
     }
 }
 
 /// What a replay lacks of what an event line names (doc 16 §3.11): the line's naming member as the object of its note,
-/// when the replay has another thing there (`there`, its own) or no toast of the line's serial shows; `None` when it
-/// has the same.
-pub(crate) fn lacks(
-    event: &Event,
-    line: &Map<String, Value>,
-    there: &There,
-    shell: &ShellModel,
-) -> Option<Value> {
-    if let Event::DismissToast(serial) = event {
-        let shows = shell
-            .notifications()
-            .visible()
-            .iter()
-            .any(|n| n.serial == *serial);
-        return (!shows).then(|| serde_json::json!({ "serial": serial }));
-    }
+/// when the replay has another thing there (`there`, its own; `event` as it applies it, [`event_here`]); `None` when
+/// it has the same.
+pub(crate) fn lacks(event: &Event, line: &Map<String, Value>, there: &There) -> Option<Value> {
     let member = named(event)?;
     let value = line.get(member).cloned().unwrap_or(Value::Null);
-    (there.get(member) != value).then(|| Value::Object(Map::from_iter([(member.to_owned(), value)])))
+    (there.get(member, event) != value).then(|| Value::Object(Map::from_iter([(member.to_owned(), value)])))
+}
+
+/// The things of one sort that `shell` holds and counts ([`Counted`]), the newest first, each with its number here and
+/// the word of what it is: a job's kind, a notification's key.
+fn counted(shell: &ShellModel, sort: Counted) -> Vec<(u64, &'static str)> {
+    match sort {
+        Counted::Job => {
+            let mut jobs: Vec<_> = shell
+                .jobs()
+                .entries()
+                .map(|e| (e.number, e.kind.word()))
+                .collect();
+            jobs.reverse();
+            jobs
+        }
+        Counted::Notification => shell
+            .notifications()
+            .entries()
+            .map(|n| (n.serial, n.key))
+            .collect(),
+    }
+}
+
+/// The name a record writes for the thing numbered `number` among `things` ([`counted`]): the word of what it is, and
+/// from the second of that word its place among them counted from the newest (`pdf`, `pdf 2`). The things of one word
+/// are made by the lines a replay runs too, so their order is the same there; their numbers need not be. `None` for a
+/// number that names none.
+fn name_of(things: &[(u64, &'static str)], number: u64) -> Option<String> {
+    let (_, word) = things.iter().find(|(n, _)| *n == number)?;
+    let mut alike = things.iter().filter(|(_, w)| w == word);
+    let place = alike.position(|(n, _)| *n == number)? + 1;
+    Some(if place == 1 {
+        (*word).to_owned()
+    } else {
+        format!("{word} {place}")
+    })
+}
+
+/// The number here of the thing a record names `name` ([`name_of`]); `None` where `things` holds none such.
+fn number_of(things: &[(u64, &'static str)], name: &str) -> Option<u64> {
+    let (word, place) = match name.rsplit_once(' ') {
+        Some((word, place)) => (word, place.parse::<usize>().ok()?),
+        None => (name, 1),
+    };
+    let mut alike = things.iter().filter(|(_, w)| *w == word);
+    alike.nth(place.checked_sub(1)?).map(|(n, _)| *n)
+}
+
+/// `params` of `action` with each parameter that names a thing by its number in the session ([`Counted`]) rewritten
+/// by `rename`, which is given what the parameter names and its value; `Err` with the first parameter it refuses.
+fn counted_params(
+    action: &str,
+    params: &Value,
+    rename: &dyn Fn(Counted, &Value) -> Option<Value>,
+) -> Result<Value, Value> {
+    let (Value::Object(members), Some(meta)) = (params, ew_viewmodel::actions::find(action)) else {
+        return Ok(params.clone());
+    };
+    let mut renamed = members.clone();
+    for (name, value) in members {
+        if let Some(sort) = meta.counted(name) {
+            let new = rename(sort, value)
+                .ok_or_else(|| Value::Object(Map::from_iter([(name.clone(), value.clone())])))?;
+            renamed.insert(name.clone(), new);
+        }
+    }
+    Ok(Value::Object(renamed))
+}
+
+/// `params` of `action` in a replay: each job or notification a record names by what it is ([`name_of`]) as its number
+/// in `shell`, which the action takes; a number (a hand-written script's) stays. `Err` with what the line lacks when
+/// `shell` holds no such thing: the member and its name, as the transcript's note says it.
+pub(crate) fn params_here(action: &str, params: &Value, shell: &ShellModel) -> Result<Value, Value> {
+    counted_params(action, params, &|sort, value| match value {
+        Value::String(name) => number_of(&counted(shell, sort), name).map(Value::from),
+        other => Some(other.clone()),
+    })
 }
 
 /// The comment after a line whose text named a folder of this machine and was cut ([`Folders`]).
@@ -625,12 +692,19 @@ fn ordered(members: &[(&str, Value)]) -> String {
     format!("{{{}}}", inner.join(","))
 }
 
-/// The action line of a dispatch, each parameter that takes a path written as its last part ([`paths_of`]);
-/// parameters that are no object (the window's `null` for none) are left out, as a script reads none.
-pub(crate) fn action_line(action: &str, params: &Value) -> String {
+/// The action line of a dispatch in `shell`, each parameter that takes a path written as its last part ([`paths_of`])
+/// and each that names a job or a notification by its number here written by what that is ([`name_of`]; a number
+/// that names none here stays); parameters that are no object (the window's `null` for none) are left out, as a
+/// script reads none.
+pub(crate) fn action_line(action: &str, params: &Value, shell: &ShellModel) -> String {
     let mut members = vec![("action", Value::from(action))];
     if params.is_object() {
-        members.push(("params", paths_of(action, params, &last_part)));
+        let params = paths_of(action, params, &last_part);
+        let named = counted_params(action, &params, &|sort, value| {
+            let name = value.as_u64().and_then(|n| name_of(&counted(shell, sort), n));
+            Some(name.map_or_else(|| value.clone(), Value::from))
+        });
+        members.push(("params", named.unwrap_or(params)));
     }
     ordered(&members)
 }
@@ -753,7 +827,8 @@ fn answer_word(answer: ConfirmAnswer) -> &'static str {
 }
 
 /// The event line of a setter (doc 16 §3.11) with what the window has `there`, each path it holds written as its last
-/// part ([`event_paths`]) and the one thing there it acts on named ([`named`]: the form, the question, the banner);
+/// part ([`event_paths`]) and the one thing there it acts on named ([`named`]: the form, the question, the banner,
+/// the toast);
 /// `None` for an event no line of its own stands for: an action and Go to's Go (`App::dispatch` writes their action
 /// lines), the command search's run (the lines of what it ran), and the setters whose effect a later line carries or
 /// that are the platform's.
@@ -762,7 +837,7 @@ pub(crate) fn event_line(event: &Event, there: &There) -> Option<String> {
     let Some(member) = named(event) else {
         return Some(line);
     };
-    let thing = there.get(member);
+    let thing = there.get(member, event);
     if !thing.is_null() {
         // After the event's kind, its first member (`{"event":"form_submit","form":"pages.copy"}`).
         let at = line.find([',', '}']).unwrap_or(line.len());
@@ -796,7 +871,7 @@ fn setter_line(event: &Event, form: Option<&str>) -> Option<String> {
             ("params", params.clone()),
         ]),
         Event::DismissBanner => ordered(&[kind("banner_dismiss")]),
-        Event::DismissToast(serial) => ordered(&[kind("toast_dismiss"), ("serial", Value::from(*serial))]),
+        Event::DismissToast(_) => ordered(&[kind("toast_dismiss")]),
         Event::DisabledClick(action, params) => ordered(&[
             kind("disabled_click"),
             ("action", Value::from(*action)),
@@ -826,11 +901,10 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
     let members: &[&str] = match kind {
         "form_field" => &["field", "text"],
         "form_table_cell" => &["row", "column", "text"],
-        "form_table_add" | "form_submit" | "banner_dismiss" => &[],
+        "form_table_add" | "form_submit" | "banner_dismiss" | "toast_dismiss" => &[],
         "form_table_remove" => &["row"],
         "confirm" => &["answer"],
         "symbol_ask" | "disabled_click" => &["action", "params"],
-        "toast_dismiss" => &["serial"],
         other => return Err(format!("unknown event `{other}`")),
     };
     let text = |name: &str| {
@@ -878,7 +952,8 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         "symbol_ask" => Event::SymbolAsk(action()?, params()?),
         "disabled_click" => Event::DisabledClick(action()?, params()?),
         "banner_dismiss" => Event::DismissBanner,
-        _ => Event::DismissToast(number("serial")?),
+        // Its toast is the one of the line's key that shows where the line is applied ([`event_here`]).
+        _ => Event::DismissToast(NO_TOAST),
     };
     // Besides its own members, the one that names what it acts on, which a replay checks ([`lacks`]).
     let names = named(&event);
@@ -1101,7 +1176,8 @@ mod record_tests {
         );
     }
 
-    /// A banner, a toast and a disabled command's reason, each dismissed or asked for by its line.
+    /// A banner, a toast and a disabled command's reason, each dismissed or asked for by its line: the banner by its
+    /// kind (an action's failure keeps no key), the toast by its key.
     #[test]
     fn the_banner_and_toast_closes_and_a_disabled_click_replay_as_their_lines() {
         let tmp = Tmp::new("ew-ui-record");
@@ -1115,21 +1191,20 @@ mod record_tests {
             "props.set",
             &json!({"row": "device/function_text", "value": "Spare"}),
         );
-        let serial = app
+        let (serial, key) = app
             .shell()
             .notifications()
             .visible()
             .first()
-            .map(|n| n.serial)
+            .map(|n| (n.serial, n.key))
             .expect("the edit's toast");
         app.apply(Event::DismissToast(serial));
         app.apply(Event::DisabledClick("edit.redo", json!({})));
         app.dispatch_from_window("file.save", &json!({}));
         let (text, window, replayed) = replay(&tmp, app, "101", 1);
-        // The session's first banner.
         for line in [
-            r#"{"event":"banner_dismiss","banner":1}"#.to_owned(),
-            format!(r#"{{"event":"toast_dismiss","serial":{serial}}}"#),
+            r#"{"event":"banner_dismiss","banner":"failed"}"#.to_owned(),
+            format!(r#"{{"event":"toast_dismiss","toast":"{key}"}}"#),
             r#"{"event":"disabled_click","action":"edit.redo","params":{}}"#.to_owned(),
         ] {
             assert!(text.lines().any(|l| l == line), "{line} in {text}");
@@ -1166,18 +1241,23 @@ mod record_tests {
     /// holds; and an event line reads back as the event it was written from.
     #[test]
     fn lines_name_no_folder_and_event_lines_read_back() {
+        let tmp = Tmp::new("ew-ui-record");
+        let shell = ShellModel::new(Mode::Gui, ShellConfig::in_dir(&tmp.path("config"), "0.0.0-test"));
         let folder = std::env::temp_dir().join("plans");
         let file = folder.join("s.ew");
         assert_eq!(
-            action_line("file.open", &json!({"dir": file, "read_only": true})),
+            action_line("file.open", &json!({"dir": file, "read_only": true}), &shell),
             r#"{"action":"file.open","params":{"dir":"s.ew","read_only":true}}"#
         );
         let name = json!({"name": folder});
         assert_eq!(
-            action_line("new_project.set", &name),
+            action_line("new_project.set", &name, &shell),
             format!(r#"{{"action":"new_project.set","params":{name}}}"#)
         );
-        assert_eq!(action_line("app.quit", &Value::Null), r#"{"action":"app.quit"}"#);
+        assert_eq!(
+            action_line("app.quit", &Value::Null, &shell),
+            r#"{"action":"app.quit"}"#
+        );
         assert_eq!(
             pick_line(&Pick::Path(file.clone()), "file.open"),
             r#"{"input":"pick","for":"file.open","path":"s.ew"}"#
@@ -1187,11 +1267,12 @@ mod record_tests {
             r#"{"input":"pick","for":"file.open"}"#
         );
         // Save as template…'s form, whose action takes its Folder as a path; the unsaved-changes question before
-        // Close; the session's second banner.
+        // Close; the banner of a save that failed; the edit's toast, the seventh the session showed.
         let there = There {
             form: Some("project.save_as_template"),
             confirm: Some("file.close".to_owned()),
-            banner: Some(2),
+            banner: Some("error-save".to_owned()),
+            toasts: vec![(7, "edit")],
         };
         for event in [
             Event::FormField("folder".to_owned(), file.to_string_lossy().into_owned()),
@@ -1212,11 +1293,16 @@ mod record_tests {
                 panic!("{line} is an object");
             };
             let read = event_of_line(&o).unwrap_or_else(|e| panic!("{line}: {e}"));
+            let read = event_here(read, &o, &there);
             assert_eq!(event_line(&read, &there).as_deref(), Some(line.as_str()));
         }
         assert_eq!(
             event_line(&Event::FormSubmit, &there).as_deref(),
             Some(r#"{"event":"form_submit","form":"project.save_as_template"}"#)
+        );
+        assert_eq!(
+            event_line(&Event::DismissToast(7), &there).as_deref(),
+            Some(r#"{"event":"toast_dismiss","toast":"edit"}"#)
         );
         let wrong = |v: Value| event_of_line(v.as_object().unwrap()).unwrap_err();
         assert_eq!(wrong(json!({"event": "drag"})), "unknown event `drag`");
@@ -1232,6 +1318,23 @@ mod record_tests {
             wrong(json!({"event": "form_submit", "x": 1})),
             "unknown member `x` of `form_submit`"
         );
+    }
+
+    /// A job or a notification is named by the word of what it is and, from the second of that word, by its place
+    /// among them from the newest; the name finds it again where the things have other numbers, and names none where
+    /// there is no such thing.
+    #[test]
+    fn a_counted_thing_is_named_by_its_word_and_its_place_from_the_newest() {
+        let window = [(9, "pdf"), (7, "package"), (4, "pdf")];
+        let replay = [(5, "pdf"), (3, "package"), (2, "pdf")];
+        for (number, name, there) in [(9, "pdf", 5), (4, "pdf 2", 2), (7, "package", 3)] {
+            assert_eq!(name_of(&window, number).as_deref(), Some(name));
+            assert_eq!(number_of(&replay, name), Some(there), "{name}");
+        }
+        assert_eq!(name_of(&window, 1), None);
+        for none in ["dxf", "pdf 3", "pdf 0", "pdf x"] {
+            assert_eq!(number_of(&replay, none), None, "{none}");
+        }
     }
 
     /// A text that names a folder the session knows, typed into a field its form's action types `text` (New page's

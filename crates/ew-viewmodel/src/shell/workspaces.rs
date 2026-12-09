@@ -15,11 +15,11 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
+use super::said::Banner;
 use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::layout::Layout;
 use crate::settings::{BUILT_IN_WORKSPACES, valid_workspace_name};
-use crate::strings;
 
 /// How long after the last layout change the workspace file is written, in seconds (doc 16 section 3.4).
 pub const PERSIST_DELAY: f64 = 1.0;
@@ -118,10 +118,7 @@ impl ShellModel {
             Ok(layout) => self.panes.layout = layout,
             Err(ReadError::Missing) => {}
             Err(ReadError::Bad(_)) => {
-                self.banner = Some(strings::format(
-                    key!("banner-workspace-bad"),
-                    &[&self.panes.workspace],
-                ));
+                self.banner = Some(Banner::of(key!("banner-workspace-bad"), &[&self.panes.workspace]));
             }
         }
     }
@@ -178,12 +175,10 @@ impl ShellModel {
             }
         };
         if !valid_workspace_name(&name) {
-            self.banner = Some(strings::text(key!("error-workspace-name")).to_owned());
-            return failed(key!("error-workspace-name"), &[]);
+            return self.fail_banner(Banner::of(key!("error-workspace-name"), &[]));
         }
         if self.differs_only_in_case(&name) {
-            self.banner = Some(strings::text(key!("error-workspace-case")).to_owned());
-            return failed(key!("error-workspace-case"), &[]);
+            return self.fail_banner(Banner::of(key!("error-workspace-case"), &[]));
         }
         self.dialog = None;
         if self.write_workspace(&name, &self.panes.layout).is_err() {
@@ -258,7 +253,7 @@ impl ShellModel {
             .is_err()
         {
             self.panes.changed_at = None;
-            self.banner = Some(strings::text(key!("banner-workspace-write")).to_owned());
+            self.banner = Some(Banner::of(key!("banner-workspace-write"), &[]));
             return false;
         }
         self.panes.changed_at = None;

@@ -581,7 +581,7 @@ goes on and ends with exit code 1.
 
 | Input | Line |
 |---|---|
-| A dispatch the window hands to the shell (`App::dispatch`): a button, a menu entry, a key's action, a dialog's button that sends an action, the canvas's pointer, press, release and rest (`canvas.pointer`, `canvas.press`, `canvas.release`, `canvas.dwell`), the canvas's size (`view.canvas_resize`), a dropped image (`image.file`), Go to's Go (`nav.goto`), the window's close (`app.quit`), the project of the command line (`file.open`) | The action line `{"action":…,"params":…}` |
+| A dispatch the window hands to the shell (`App::dispatch`): a button, a menu entry, a key's action, a dialog's button that sends an action, the canvas's pointer, press, release and rest (`canvas.pointer`, `canvas.press`, `canvas.release`, `canvas.dwell`), the canvas's size (`view.canvas_resize`), a dropped image (`image.file`), Go to's Go (`nav.goto`), the window's close (`app.quit`), the project of the command line (`file.open`) | The action line `{"action":…,"params":…}`. A parameter that names a job or a notification by the number this session gave it (the registry marks them: `ActionMeta::counts`; the Jobs pane's Cancel and Open, a toast's action) is written by what the thing is: `{"action":"jobs.cancel","params":{"job":"pdf"}}`, `{"action":"notifications.run","params":{"action":"undo","entry":"edit"}}` (One thing per line, below) |
 | A paste: the action without the clipboard's text, which asks the system for it | Not written; the action with its `text`, which the paste event runs next, is |
 | A menu only the window draws (`ui.app_menu`, `ui.context_menu`); `ui.dismiss` that closes such a menu | Not written: no shell state; the menu's entry is a line of its own |
 | A file dialog's answer (`App::answer_prompt`) | `{"input":"pick","for":"file.import_qet","path":"plan.qet"}`, the dialog named by the action that asked for it, or without `path` when the dialog was cancelled or the system has none; the dispatch it makes is not written again |
@@ -602,8 +602,8 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 | `FormTableAdd` | `add_form_table_row` | `{"event":"form_table_add","form":…}` |
 | `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","form":…,"row":0}` |
 | `FormSubmit` | `submit_form` | `{"event":"form_submit","form":…}` |
-| `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss","banner":2}`: the banner by its number among the banners the session showed, counted as the window looked at them before and after each input (a banner of another text is another; one shown again after it went is another too), never by its worded sentence |
-| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. A replay closes a toast at its line only (the replay's clock, below) |
+| `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss","banner":"error-save"}`: the banner by the key of its text (`ShellModel::banner_key`), the key alone, never its arguments or its worded sentence; of a banner that says several sentences (a project just opened: read-only and why, its findings, an image not drawn) the key of the first. Two banners have no key and are named by their kind: `failed`, a failure's message, which keeps no key (`Outcome::Failed`: an action's failure the window reports, a job's failed end, an importer's stop as its own crate words it), and `hint`, a check rule's hint, which the rules' catalogue words |
+| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","toast":"export"}`: the toast by its key (`Notification::key`), of which one shows at a time. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. A replay closes a toast at its line only (the replay's clock, below) |
 | `DisabledClick` | `explain_disabled` | `{"event":"disabled_click","action":…,"params":…}` |
 | `JunctionRow` | `set_junction_row` | Not written: Alt+Up and Alt+Down send `junction.member` with the rows. A replay's junction popup focuses its first row |
 | `OpenPrivacy` | the platform's `open_url` | Not written: the platform's; it changes nothing of the shell while the file opens |
@@ -617,18 +617,39 @@ window's geometry (`set_window`), the canvas's backend, the shortcut uses of the
 polls and the New project dialog's folders read again. The ends of the exports and of the print pre-dialog's build,
 which the window takes in a frame of its own (`poll_jobs`), are written as one wait line before the first input after
 them, a file dialog's answer too, naming each by what a replay of the same lines has the same:
-`{"input":"wait","ms":100,"jobs":[3,1],"print":2}`, the jobs by their numbers in the session in the order the window
-took their ends, the build by its generation. The replay takes those ends there and no other (without the line, a second
-export right after the first would be refused in the replay, the first still running there; with a line that let every
-job go, an export the person cancelled after another one ended would be written).
+`{"input":"wait","ms":100,"jobs":["package","pdf"],"print":2}`, the jobs by the words of their kinds (`pdf`, `table`,
+`dxf`, `package`) in the order the window took their ends, the build by its generation. The replay takes those ends
+there and no other (without the line, a second export right after the first would be refused in the replay, the first
+still running there; with a line that let every job go, an export the person cancelled after another one ended would
+be written).
 
 **One thing per line.** A line that stands for an input on one thing names it, and a record's replay acts only where it
 has the same: a wait line its jobs and build (above), a pick line its dialog (`for`), a form's line its form (`form`),
-a confirm its question (`for`), a banner's close its banner (`banner`), a toast's close its toast (`serial`). What a line
-names that the replay does not have is said in the transcript after the line's own: `{"lacks":{"jobs":[2]},"line":9}`
-(`{"lacks":{"form":"page.new"},…}`, `{"lacks":{"for":"file.open"},…}`), and an event or a pick line that lacks its
-thing does nothing. The other lines name their thing already: an action line its action and parameters, an ask or a
-disabled click its action.
+a confirm its question (`for`), a banner's close its banner (`banner`), a toast's close its toast (`toast`), an action
+line the job or the notification of a parameter (`job`, `entry`). What a line names that the replay does not have is
+said in the transcript after the line's own: `{"lacks":{"jobs":["pdf"]},"line":9}` (`{"lacks":{"form":"page.new"},…}`,
+`{"lacks":{"for":"file.open"},…}`, `{"lacks":{"banner":"failed"},…}`, `{"lacks":{"job":"print"},…}`), and an event, a
+pick or an action line that lacks its thing does nothing. The other lines name their thing already: an action line its
+action and parameters, an ask or a disabled click its action (the command bar, the menus and the symbol editor send
+those; none carries a job or a notification).
+
+A thing is named by what it is, never by a number the session counted it with. The window counts in its frames what a
+replay counts at other lines, or never: the banner that says an import is running, the toast and the job's number of a
+print the platform runs, a toast of the disk poll, a banner the replay's platform raises alone. A line that named its
+thing by such a count named another thing in the replay, or none, from there on. So:
+
+| A line names | By | Why it is the same thing in a replay |
+|---|---|---|
+| A banner | Its key, or its kind (`failed`, `hint`) | One banner shows at a time; its key is what it says, whatever was shown before |
+| A toast | Its key | One toast of a key shows at a time (a new one takes the place of the one that shows) |
+| An export job, in a wait line | The word of its kind | One export of a kind runs at a time: a second is refused while one runs. Its number is also counted by the frames, where a print the platform runs takes one |
+| A job, in an action's parameter | The word of its kind and, from the second of that kind in the Jobs pane, its place among them from the newest (`pdf`, `pdf 2`) | The exports of a kind are started by lines, in the same order in a replay (a print the platform runs is not: below) |
+| A notification, in an action's parameter | Its key and, from the second of that key in the log, its place among them from the newest (`export`, `export 2`) | The notifications of a key are made by the same lines in a replay, but for what it does not reproduce (below) |
+| The print pre-dialog's build | Its generation | Counted by the lines alone: only `file.print` and `print.set` start a build, each a line; no frame and no answer of the platform does |
+| A form, a question, a file dialog | The action it is of | One of each stands at a time, opened by a line's dispatch (a drawing import's dialog by the import's end: below); a second of the same action takes the first's place by a line, in a replay too |
+| A row or a column of a form's table | Its index | The form is named, and only its lines change its rows |
+
+A hand-written script may still give a job or a notification by its number: a number goes to the action as written.
 
 **The replay's clock.** Nothing of a record's replay happens by the runner's own time: the runner reads the header's
 `"clock":"lines"` and runs the window on its lines' clock (`Clock::Lines`), whose frames change no state. A script
@@ -637,9 +658,9 @@ seconds of frames, the canvas rests by the frame clock. What the window does by 
 
 | Clock | In the record | In a record's replay |
 |---|---|---|
-| A job's end: an export (PDF, table, package, DXF set) and the print pre-dialog's build | The wait line that names it | Taken at that line only: each export waits before it writes its file on a hold of its own (`ShellModel::hold_jobs`), which only the line that names it lets go, and no frame or step takes an end, so a cancel before the line is a cancel there as in the window; the line takes the ends as a step that waited for them, so none is an unseen failure at the end |
+| A job's end: an export (PDF, table, package, DXF set) and the print pre-dialog's build | The wait line that names it | Taken at that line only: each export waits before it writes its file on a hold of its own (`ShellModel::hold_jobs`), which only the line that names it lets go, and no frame or step takes an end, so a cancel before the line is a cancel there as in the window; an export that fails before it would write, and so ends before its hold, is left to its line as well; the line takes the ends as a step that waited for them, so none is an unseen failure at the end |
 | A file dialog standing open | The pick line | Open until its pick line answers it: frames meanwhile (a wait line's) answer nothing |
-| A QET import's, a re-import's, a drawing import's, a read's end, and the look for the recent projects' folders | None | A scripted window awaits each at the line that starts it, so its end waits for no time |
+| A QET import's, a re-import's, a drawing import's, a read's end, and the look for the recent projects' folders | None | A scripted window awaits each at the line that starts it, so its end waits for no time. The window takes it some frames later: what the person did meanwhile is not reproduced (below) |
 | A toast's 8 seconds | `toast_dismiss` | Closed at its line only: the toast's time stops once it has faded in |
 | The canvas's rests (80 and 300 ms) | `canvas.dwell` | At its lines only: the canvas does not rest by itself |
 | The New project dialog's folders read again each second | None | Read when a frame runs: they read the disk, which in a replay only its lines change, so any frame reads the same |
@@ -711,6 +732,30 @@ its own My parts makes it under a new ID (its line's IDs run out), and the proje
 library; the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
 guide, a print, a second window); and the command search's text and highlight. The record says what the person did and
 in what order; it is not a recording of the screen.
+
+Two things run for a while in the window and not in a replay, and no line pins their ends (a hold as the exports have
+is not built for them). What the person did while one ran can meet another thing in the replay:
+
+- **An import in flight** (a QET import, a re-import, a drawing import, a read). The window shows "Importing <file>…"
+  and takes the import's end some frames later; a replay ends it at the line that starts it. The lines of what the
+  person did meanwhile therefore run in the replay after its end: without that banner, and with what the end opens (the
+  import card, a re-import's proposal or card, a drawing import's dialog) open already. Most run the same. A close of
+  the banner does nothing, and the transcript says `{"lacks":{"banner":"banner-importing"},…}`. An Escape (`ui.dismiss`)
+  closes the card there, which the window had not opened yet: the card's own lines after it are `refused` in the
+  transcript (`file.import_qet_apply`: `reason-no-import`) where the record's comment says `# done`, and the replay ends
+  on another project than the window. The IDs the import's end minted stand in the record after a later line, so the
+  transcript says `{"ids":"ran out",…}` at the import's line.
+- **A print the platform runs.** `print.send` hands the built set to the window, which gives it to the platform in its
+  next frame: the print is a job in the Jobs pane until the platform says its end, and a toast says how it ended. A
+  replay gives it to its own platform in the frames of the next wait or pick line (in none, without one), and that
+  platform has no printer: the print ends at once, as a job no line ever sees, and its toast says that printing is not
+  available. So the newest toast in a replay's state can be that one where the window's was another, and a close of
+  the print's toast (`"toast":"print"`) closes the replay's or says `lacks`. Cancel on the print's row of the Jobs pane
+  is written `{"action":"jobs.cancel","params":{"job":"print"}}`: it does nothing in the replay, and the transcript
+  says `{"lacks":{"job":"print"},…}`. A Cancel that names no job (the command: the newest running job) cancelled the
+  print in the window; in the replay it is `done` on the newest export that runs there, whose wait line then shows
+  "Export cancelled; no file written." where the window wrote the file, or it is `refused`
+  (`reason-no-running-job`) where no export runs.
 
 **The dispatch log.** `ShellModel`'s dispatch log (`set_dispatch_log`, `take_dispatch_log`), on for the visual runner
 and for a session record and off otherwise, keeps for every dispatch the action, its parameters, the outcome's word, a

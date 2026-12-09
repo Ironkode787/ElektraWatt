@@ -782,7 +782,7 @@ impl ShellModel {
         };
         if let Some(outcome) = self.require_free_dir(&dir) {
             if let Some(w) = &mut self.onboarding.wizard {
-                w.error = self.banner.clone();
+                w.error = self.banner.as_ref().map(|b| b.text.clone());
             }
             return outcome;
         }

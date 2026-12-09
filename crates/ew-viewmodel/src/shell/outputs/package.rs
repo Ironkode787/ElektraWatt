@@ -18,6 +18,7 @@ use serde_json::{Map, Value, json};
 use crate::jobs::JobKind;
 use crate::key;
 use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::said::Banner;
 use crate::shell::{Dialog, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 
@@ -432,10 +433,10 @@ impl ShellModel {
         {
             Ok(n) => n,
             Err(_) => {
-                let message =
-                    strings::format(key!("error-export"), &[strings::text(key!("error-no-thread"))]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(
+                    key!("error-export"),
+                    &[strings::text(key!("error-no-thread"))],
+                ));
             }
         };
         if self.mode == Mode::Headless && wait {

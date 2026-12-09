@@ -232,17 +232,30 @@ impl ShellModel {
     /// The banner, if one is showing: a message, else the banner of a state that holds (saves held by a change on disk,
     /// the cloud-synced folder).
     pub fn banner(&self) -> Option<&str> {
-        self.banner.as_deref().or(self.collab.state_banner.as_deref())
+        self.shown_banner().map(|b| b.text.as_str())
+    }
+
+    /// The key of the banner that is showing ([`ShellModel::banner`]), by which a line of a session record names it
+    /// (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it), or the word of its kind
+    /// where no key says its text (`failed`, a failure's message; `hint`, a check rule's).
+    pub fn banner_key(&self) -> Option<&str> {
+        self.shown_banner().map(|b| b.key.as_str())
+    }
+
+    /// The banner that is showing: the message, else the state's.
+    fn shown_banner(&self) -> Option<&said::Banner> {
+        self.banner.as_ref().or(self.collab.state_banner.as_ref())
     }
 
     /// The message banner alone (an action's failure or notice), without a state banner under it.
     pub fn message_banner(&self) -> Option<&str> {
-        self.banner.as_deref()
+        self.banner.as_ref().map(|b| b.text.as_str())
     }
 
-    /// Shows `text` as the banner (a failure of an action that raised none of its own).
-    pub fn show_banner(&mut self, text: &str) {
-        self.banner = Some(text.to_owned());
+    /// Shows the text of `key` with `args` as the banner: what the shell, the window or its platform says that is no
+    /// action's failure.
+    pub fn show_banner(&mut self, key: Key<'_>, args: &[&str]) {
+        self.banner = Some(said::Banner::of(key, args));
     }
 
     /// Says why an action the window ran did nothing, where the person is looking, when nothing on screen said it

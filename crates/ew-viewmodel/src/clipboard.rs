@@ -14,7 +14,6 @@
 //! neither the transcript's `clipboard` member nor the describe line prints it, only its kind and counts.
 
 use crate::key;
-use crate::strings;
 use crate::strings::Key;
 
 /// What the clipboard holds (the transcript's `clipboard` member).
@@ -119,11 +118,6 @@ pub fn copy_refusal(e: ew_api::window::CopyError) -> Key<'static> {
         ew_api::window::CopyError::NotOnePage => key!("reason-copy-pages"),
         ew_api::window::CopyError::Generated => key!("reason-copy-generated"),
     }
-}
-
-/// The banner text of a fragment that does not read (other than plain text, which is refused quietly).
-pub fn fragment_banner(e: &ew_api::window::FragmentError) -> String {
-    strings::format(key!("banner-paste-refused"), &[&fragment_words(e)])
 }
 
 /// A fragment's error in the window's language.

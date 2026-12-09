@@ -17,8 +17,9 @@ use ew_units::{Grid, Nm};
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
+use super::said::Banner;
 use super::{Mode, Outcome, ShellModel, failed, string_param};
-use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_banner};
+use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_words};
 use crate::key;
 use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdit};
 use crate::strings;
@@ -237,9 +238,7 @@ impl ShellModel {
                 return Outcome::refused(key!("reason-not-a-fragment"));
             }
             Err(e) => {
-                let message = fragment_banner(&e);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("banner-paste-refused"), &[&fragment_words(&e)]));
             }
         };
         let conflicts: Vec<ew_api::VersionConflict> = match &self.project {

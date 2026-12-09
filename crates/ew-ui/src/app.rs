@@ -458,8 +458,7 @@ impl App {
             self.record = None;
             self.shell.set_dispatch_log(false);
             self.shell.set_id_tape(None);
-            self.shell
-                .show_banner(strings::text(key!("banner-session-record-stopped")));
+            self.shell.show_banner(key!("banner-session-record-stopped"), &[]);
         }
     }
 
@@ -638,7 +637,7 @@ impl App {
         }
         // The session record's line goes first, so a crash leaves the record up to this input.
         if self.record.is_some() {
-            let line = session_record::action_line(action, params);
+            let line = session_record::action_line(action, params, &self.shell);
             let sets = session_record::typed_path(action, params);
             self.recording(|r, shell| r.begin(shell, &line, false, sets));
         }

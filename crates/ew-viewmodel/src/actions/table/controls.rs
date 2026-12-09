@@ -720,52 +720,64 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The jobs' and the notifications' own controls, and the recovery dialog's answers.
     keeps_banner(with_params(
         "job?:uint",
-        hidden(act(
-            "jobs.cancel",
-            Command,
-            Menu::View,
-            &[],
-            always,
-            None,
-            |s, p| s.act_jobs_cancel(p),
-        )),
+        counting(
+            &[("job", Counted::Job)],
+            hidden(act(
+                "jobs.cancel",
+                Command,
+                Menu::View,
+                &[],
+                always,
+                None,
+                |s, p| s.act_jobs_cancel(p),
+            )),
+        ),
     )),
     keeps_banner(with_params(
         "job?:uint",
-        headless(hidden(act(
-            "jobs.wait",
-            View,
-            Menu::View,
-            &[],
-            always,
-            None,
-            |s, p| s.act_jobs_wait(p),
-        ))),
+        counting(
+            &[("job", Counted::Job)],
+            headless(hidden(act(
+                "jobs.wait",
+                View,
+                Menu::View,
+                &[],
+                always,
+                None,
+                |s, p| s.act_jobs_wait(p),
+            ))),
+        ),
     )),
     keeps_banner(with_params(
         "job?:uint",
-        hidden(act(
-            "jobs.open_result",
-            View,
-            Menu::View,
-            &[],
-            always,
-            None,
-            |s, p| s.act_jobs_open_result(p),
-        )),
+        counting(
+            &[("job", Counted::Job)],
+            hidden(act(
+                "jobs.open_result",
+                View,
+                Menu::View,
+                &[],
+                always,
+                None,
+                |s, p| s.act_jobs_open_result(p),
+            )),
+        ),
     )),
     // A toast's action, which goes while the symbol editor shows too.
     keeps_banner(with_params(
         "entry?:uint, action:text",
-        in_symbol_editor(hidden(act(
-            "notifications.run",
-            Command,
-            Menu::View,
-            &[],
-            always,
-            None,
-            |s, p| s.act_notifications_run(p),
-        ))),
+        counting(
+            &[("entry", Counted::Notification)],
+            in_symbol_editor(hidden(act(
+                "notifications.run",
+                Command,
+                Menu::View,
+                &[],
+                always,
+                None,
+                |s, p| s.act_notifications_run(p),
+            ))),
+        ),
     )),
     answers_recovery(hidden(act(
         "journal.recover",

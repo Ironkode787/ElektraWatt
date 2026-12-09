@@ -33,6 +33,7 @@ use crate::navigators::{NavKind, TableRef};
 use crate::properties::{Card, CardOrigin, MacroField, MacroInsert, PendingEdit};
 use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
 use crate::shell::navigation::bump;
+use crate::shell::said::Banner;
 use crate::shell::tools::Kept;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
@@ -1006,7 +1007,7 @@ impl ShellModel {
         if !self.in_form_of(SAVE)
             && let Outcome::Refused { reason: reason_key } = &out
         {
-            self.show_banner(&strings::render(reason_key));
+            self.banner = Some(Banner::keyed(reason_key.key(), strings::render(reason_key)));
         }
         if self.in_form_of(SAVE) {
             let text = match &out {

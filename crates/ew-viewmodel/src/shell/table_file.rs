@@ -26,6 +26,7 @@ use serde_json::{Map, Value};
 
 use super::jobs::{absolute_target, bool_param, inside};
 use super::navigation::bump;
+use super::said::Banner;
 use super::tools::Kept;
 use super::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::jobs::TableFile;
@@ -246,10 +247,10 @@ impl ShellModel {
         let number = match self.jobs.start_table(file, path, name, rev, epoch) {
             Ok(n) => n,
             Err(_) => {
-                let message =
-                    strings::format(key!("error-export"), &[strings::text(key!("error-no-thread"))]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(
+                    key!("error-export"),
+                    &[strings::text(key!("error-no-thread"))],
+                ));
             }
         };
         // Headless the step waits for its job unless `wait: false`; the window never waits.

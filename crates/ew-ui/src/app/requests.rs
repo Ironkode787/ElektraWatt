@@ -80,8 +80,7 @@ impl App {
                         .map_or(target, |p| {
                             p.to_string_lossy().trim_start_matches(r"\\?\").to_owned()
                         });
-                    let text = strings::format(key!("privacy-open-failed"), &[&at]);
-                    self.shell.show_banner(&text);
+                    self.shell.show_banner(key!("privacy-open-failed"), &[&at]);
                 }
             }
         }
@@ -140,8 +139,7 @@ impl App {
                 return;
             }
             Pick::Unavailable => {
-                self.shell
-                    .show_banner(strings::text(key!("banner-no-file-dialog")));
+                self.shell.show_banner(key!("banner-no-file-dialog"), &[]);
                 self.prompt_answered(ctx);
                 return;
             }
@@ -180,7 +178,7 @@ impl App {
                     crate::app::OpenFailure::NoProgram => key!("open-failed-no-program"),
                     crate::app::OpenFailure::Other => key!("open-failed"),
                 };
-                self.shell.show_banner(&strings::format(key, &[&name]));
+                self.shell.show_banner(key, &[&name]);
             }
         }
     }
@@ -190,8 +188,7 @@ impl App {
     pub(super) fn open_windows(&mut self) {
         while let Some(project) = self.shell.take_window_request() {
             if !self.platform.open_window(&project) {
-                self.shell
-                    .show_banner(strings::text(key!("banner-second-window-failed")));
+                self.shell.show_banner(key!("banner-second-window-failed"), &[]);
             }
         }
     }
@@ -249,7 +246,7 @@ impl App {
             // An offscreen visual run names the page's file, so that a reader can read the page it was sent to.
             match self.platform.guide_file(&request.target) {
                 Some(file) => self.shell.note_guide_page(&file),
-                None => self.shell.show_banner(strings::text(key!("doc-missing"))),
+                None => self.shell.show_banner(key!("doc-missing"), &[]),
             }
         }
     }

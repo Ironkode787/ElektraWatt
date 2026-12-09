@@ -30,6 +30,7 @@ use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::pages::revision;
 use crate::shell::parts::symbol_editor;
+use crate::shell::said::Banner;
 use crate::shell::{
     AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
     damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
@@ -69,7 +70,7 @@ pub(crate) struct PendingImport {
     /// The folder the user chose.
     dir: PathBuf,
     /// The banner of the opened project.
-    banner: String,
+    banner: Banner,
     /// The import card while another dialog is open: it opens when that dialog closes.
     waiting: Option<Dialog>,
 }
@@ -175,12 +176,14 @@ pub(crate) fn apply_error_words(e: &ew_api::import::ApplyError) -> String {
     }
 }
 
-/// The banner text of a refused import: an importer's refusal in "Cannot import <file>: <why>", the stop of an importer
+/// The banner of a refused import: an importer's refusal in "Cannot import <file>: <why>", the stop of an importer
 /// and a breach of the contract as the program words them (they name the file themselves).
-pub(crate) fn refusal_text(file: &str, refusal: &Refusal) -> String {
+pub(crate) fn refusal_banner(file: &str, refusal: &Refusal) -> Banner {
     match refusal {
-        Refusal::Panicked { .. } | Refusal::Contract { .. } => refusal.said(strings::rule_language()),
-        Refusal::Import(e) => strings::format(
+        Refusal::Panicked { .. } | Refusal::Contract { .. } => {
+            Banner::failed(refusal.said(strings::rule_language()))
+        }
+        Refusal::Import(e) => Banner::of(
             key!("error-import"),
             &[file, &ew_api::import::refusal_said(e, strings::rule_language())],
         ),
@@ -214,9 +217,7 @@ impl ShellModel {
         if free {
             return None;
         }
-        let message = strings::text(key!("error-dir-not-empty")).to_owned();
-        self.banner = Some(message.clone());
-        Some(Outcome::Failed { message })
+        Some(self.fail_banner(Banner::of(key!("error-dir-not-empty"), &[])))
     }
 
     /// Whether the sample project is installed (its directory exists and holds `manifest.json`).
@@ -230,7 +231,7 @@ impl ShellModel {
 
     /// Makes `session` the open project: it was just written to `dir` (`Session::create`), so it holds the lock and
     /// is editable.
-    fn install_new(&mut self, session: Session, dir: &Path, banner: Option<String>) {
+    fn install_new(&mut self, session: Session, dir: &Path, banner: Option<Banner>) {
         let labels = session.page_labels();
         self.record = Record {
             dir: Some(dir.to_path_buf()),
@@ -253,11 +254,8 @@ impl ShellModel {
         self.save_settings();
         self.banner = banner;
         // A template's image over the pixel limit is named as an open names it.
-        for extra in self.undrawn_image_notes() {
-            self.banner = Some(match self.banner.take() {
-                Some(b) => format!("{b} {extra}"),
-                None => extra,
-            });
+        for note in self.undrawn_image_notes() {
+            self.note_banner(note);
         }
     }
 
@@ -268,7 +266,7 @@ impl ShellModel {
         mut session: Session,
         dir: &Path,
         failure_key: Key<'_>,
-        banner: Option<String>,
+        banner: Option<Banner>,
     ) -> Outcome {
         match session.create(dir, self.store_options()) {
             Ok(()) => {
@@ -277,11 +275,7 @@ impl ShellModel {
                 self.warn_unreleased(unstable);
                 Outcome::Done
             }
-            Err(e) => {
-                let message = strings::format(failure_key, &[&open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                Outcome::Failed { message }
-            }
+            Err(e) => self.fail_banner(Banner::of(failure_key, &[&open_error_text(&e)])),
         }
     }
 
@@ -354,11 +348,7 @@ impl ShellModel {
                 }
                 out
             }
-            Err(e) => {
-                let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                Outcome::Failed { message }
-            }
+            Err(e) => self.fail_banner(Banner::of(key!("error-new"), &[&open_error_text(&e)])),
         }
     }
 
@@ -381,7 +371,7 @@ impl ShellModel {
                     reason_key: key!("readonly-sample"),
                 };
             }
-            self.banner = Some(strings::text(key!("banner-sample")).to_owned());
+            self.banner = Some(Banner::of(key!("banner-sample"), &[]));
         }
         outcome
     }
@@ -439,15 +429,13 @@ impl ShellModel {
         let session = match Session::new_project(from, NewProjectKind::Schematic, options) {
             Ok(s) => s,
             Err(e) => {
-                let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-new"), &[&open_error_text(&e)]));
             }
         };
         let outcome = if self.has_project() {
             self.write_for_second_window(session, &dir)
         } else {
-            let banner = template.map(|_| strings::text(key!("banner-tutorial-copy")).to_owned());
+            let banner = template.map(|_| Banner::of(key!("banner-tutorial-copy"), &[]));
             let outcome = self.create_and_install(session, &dir, key!("error-new"), banner);
             if outcome == Outcome::Done {
                 self.notify_folder(
@@ -482,9 +470,7 @@ impl ShellModel {
     /// there. The message of a failure carries the reason, never a path.
     fn write_for_second_window(&mut self, mut session: Session, dir: &Path) -> Outcome {
         if let Err(e) = session.create(dir, self.store_options()) {
-            let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
-            self.banner = Some(message.clone());
-            return Outcome::Failed { message };
+            return self.fail_banner(Banner::of(key!("error-new"), &[&open_error_text(&e)]));
         }
         session.close();
         let opened = self.today_ms();
@@ -612,7 +598,7 @@ impl ShellModel {
             } = pending;
             return self.finish_import(job.wait(), name, dir, library_note);
         }
-        self.banner = Some(strings::format(key!("banner-importing"), &[&pending.name]));
+        self.banner = Some(Banner::of(key!("banner-importing"), &[&pending.name]));
         self.import.job = Some(pending);
         Outcome::Done
     }
@@ -665,9 +651,7 @@ impl ShellModel {
             JobEnd::Panicked | JobEnd::Failed(_) => Err(Refusal::Panicked { file: name.clone() }),
             // A cancelled job is no internal error.
             JobEnd::Cancelled => {
-                let message = strings::format(key!("error-import-cancelled"), &[&name]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-import-cancelled"), &[&name]));
             }
         };
         let imported = match batch {
@@ -678,19 +662,13 @@ impl ShellModel {
                     ..ew_api::SessionOptions::default()
                 },
             ),
-            Err(e) => {
-                let message = refusal_text(&name, &e);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
-            }
+            Err(e) => return self.fail_banner(refusal_banner(&name, &e)),
         };
         let counts = imported.counts();
         let session = match imported.session {
             Ok(s) => s,
             Err(reason) => {
-                let message = strings::format(key!("error-import"), &[&name, &reason]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-import"), &[&name, &reason]));
             }
         };
         // The import card first (its summary and pages); Apply asks the checkpoint confirmation, then
@@ -698,7 +676,7 @@ impl ShellModel {
         let (errors, warnings, infos) = migration_counts(&session);
         // The banner counts the migration report's findings, as the card does, each count
         // with its plural form; it replaces the "Importing…" banner.
-        let mut banner = strings::format(
+        let mut banner = Banner::of(
             key!("banner-imported"),
             &[
                 &name,
@@ -711,11 +689,10 @@ impl ShellModel {
             ],
         );
         if let Some(note) = &library_note {
-            banner.push(' ');
-            banner.push_str(note);
+            banner = banner.and(note);
         }
         let importing = strings::format(key!("banner-importing"), &[&name]);
-        if self.banner.as_deref() == Some(importing.as_str()) {
+        if self.message_banner() == Some(importing.as_str()) {
             self.banner = None;
         }
         // What Create project makes: the folder and each count with its plural form ("1 page").
@@ -941,20 +918,18 @@ impl ShellModel {
             } = pending;
             return self.finish_reimport(job.wait(), name, path, epoch);
         }
-        self.banner = Some(strings::format(key!("banner-importing"), &[&pending.name]));
+        self.banner = Some(Banner::of(key!("banner-importing"), &[&pending.name]));
         self.import.reimport_job = Some(pending);
         Outcome::Done
     }
 
     /// The banner and outcome of a refused re-import.
     fn reimport_refused(&mut self, name: &str, e: &ReimportError) -> Outcome {
-        let message = match e {
-            ReimportError::Refused(r) => refusal_text(name, r),
-            ReimportError::NotAnImport { .. } => e.said(strings::rule_language()),
-            ReimportError::Apply(e) => strings::format(key!("error-import"), &[name, &apply_error_words(e)]),
-        };
-        self.banner = Some(message.clone());
-        Outcome::Failed { message }
+        self.fail_banner(match e {
+            ReimportError::Refused(r) => refusal_banner(name, r),
+            ReimportError::NotAnImport { .. } => Banner::failed(e.said(strings::rule_language())),
+            ReimportError::Apply(e) => Banner::of(key!("error-import"), &[name, &apply_error_words(e)]),
+        })
     }
 
     /// The end of a re-import job: a refusal in the banner, T6 for a proposed lineage, else the plan and its preview
@@ -969,7 +944,7 @@ impl ShellModel {
     ) -> Outcome {
         // The job's end takes its own "Importing…" banner away, whatever follows.
         let importing = strings::format(key!("banner-importing"), &[&name]);
-        if self.banner.as_deref() == Some(importing.as_str()) {
+        if self.message_banner() == Some(importing.as_str()) {
             self.banner = None;
         }
         if self.project.as_ref().is_none_or(|p| p.epoch != epoch) {
@@ -985,9 +960,7 @@ impl ShellModel {
                 );
             }
             JobEnd::Cancelled => {
-                let message = strings::format(key!("error-import-cancelled"), &[&name]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-import-cancelled"), &[&name]));
             }
         };
         let Some(project) = self.project.as_mut() else {
@@ -1119,11 +1092,7 @@ impl ShellModel {
                 );
                 Outcome::Done
             }
-            Err(e) => {
-                let message = strings::format(key!("error-import"), &[&file, &apply_error_words(&e)]);
-                self.banner = Some(message.clone());
-                Outcome::Failed { message }
-            }
+            Err(e) => self.fail_banner(Banner::of(key!("error-import"), &[&file, &apply_error_words(&e)])),
         };
         self.refresh_rows();
         outcome
@@ -1194,11 +1163,7 @@ impl ShellModel {
                 }
                 Outcome::Done
             }
-            Err(e) => {
-                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                Outcome::Failed { message }
-            }
+            Err(e) => self.fail_banner(Banner::of(key!("error-open"), &[&name, &open_error_text(&e)])),
         }
     }
 }
@@ -1300,14 +1265,13 @@ impl ShellModel {
         } = match opened {
             Ok(o) => o,
             Err(e) => {
-                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
                 // A listed project stays in the list: the banner says why it did not open, and one whose folder is
                 // gone joins the start page's Not found line with the next look.
-                self.banner = Some(message.clone());
+                let out = self.fail_banner(Banner::of(key!("error-open"), &[&name, &open_error_text(&e)]));
                 if self.settings.recent.iter().any(|r| r.path == path_text) {
                     self.look_for_recent();
                 }
-                return Outcome::Failed { message };
+                return out;
             }
         };
         let integrity = ew_api::integrity_items(&report);
@@ -1315,14 +1279,11 @@ impl ShellModel {
             .iter()
             .filter(|i| i.severity != ew_api::checks::Severity::Info)
             .count();
-        self.banner = match (banner, findings) {
-            (b, 0) => b,
-            (None, n) => Some(strings::format_count(crate::count_key!("banner-findings"), n)),
-            (Some(b), n) => Some(format!(
-                "{b} {}",
-                strings::format_count(crate::count_key!("banner-findings"), n)
-            )),
-        };
+        self.banner = banner;
+        if findings > 0 {
+            let key = crate::count_key!("banner-findings");
+            self.note_banner(Banner::keyed(key.as_str(), strings::format_count(key, findings)));
+        }
         let labels = session.page_labels();
         if self.record.dir.as_deref() != Some(dir) {
             self.record = Record {
@@ -1356,18 +1317,12 @@ impl ShellModel {
         // A project the start-up offer lists is no longer offered once it is open.
         self.opened_offered_project(dir);
         // The cloud-synced folder and the older format say so; the merge driver's status is read.
-        if let Some(extra) = self.opened_extras(dir, report.migrated_from.as_deref()) {
-            self.banner = Some(match self.banner.take() {
-                Some(b) => format!("{b} {extra}"),
-                None => extra,
-            });
+        if let Some(note) = self.opened_extras(dir, report.migrated_from.as_deref()) {
+            self.note_banner(note);
         }
         // Each image over the pixel limit that an earlier build took in is kept, not drawn, and named.
-        for extra in self.undrawn_image_notes() {
-            self.banner = Some(match self.banner.take() {
-                Some(b) => format!("{b} {extra}"),
-                None => extra,
-            });
+        for note in self.undrawn_image_notes() {
+            self.note_banner(note);
         }
         self.install_view();
         // A template is no recent project.
@@ -1385,7 +1340,7 @@ impl ShellModel {
     /// The open project's images that no drawing shows, one sentence each: which image
     /// (the company logo, or the folios that show it), its size in pixels, that it is kept but not drawn, and the
     /// remedy.
-    fn undrawn_image_notes(&self) -> Vec<String> {
+    fn undrawn_image_notes(&self) -> Vec<Banner> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -1394,7 +1349,7 @@ impl ShellModel {
             .session
             .undrawn_image_notices()
             .iter()
-            .map(|t| tools::rejected_words("", Some(t)))
+            .map(|t| Banner::keyed(t.key(), tools::rejected_words("", Some(t))))
             .collect()
     }
 
@@ -1502,7 +1457,7 @@ impl ShellModel {
                 access: AccessMode::ReadOnly {
                     reason_key: key!("readonly-recovery"),
                 },
-                banner: Some(strings::text(key!("banner-recovery")).to_owned()),
+                banner: Some(Banner::of(key!("banner-recovery"), &[])),
                 recovery,
             });
         }
@@ -1524,7 +1479,7 @@ impl ShellModel {
                     damaged
                         .as_ref()
                         .map(damaged_banner)
-                        .unwrap_or_else(|| strings::format(key!("banner-read-only"), &[strings::text(key)]))
+                        .unwrap_or_else(|| Banner::of(key!("banner-read-only"), &[strings::text(key)]))
                 });
                 Opened {
                     session,
@@ -1608,13 +1563,15 @@ impl ShellModel {
             // The first save of a project of an older format asks once.
             Err(SaveError::UpgradeConsent { from }) => self.ask_upgrade(&from),
             Err(e) => {
-                let message = strings::format(key!("error-save"), &[strings::text(save_error_key(&e))]);
-                self.banner = Some(message.clone());
+                let out = self.fail_banner(Banner::of(
+                    key!("error-save"),
+                    &[strings::text(save_error_key(&e))],
+                ));
                 // After Decide later, a save held by the collisions shows their dialog again.
                 if matches!(e, SaveError::ExternalCollisions) && self.dialog.is_none() {
                     self.open_collisions();
                 }
-                Outcome::Failed { message }
+                out
             }
         }
     }
@@ -1634,20 +1591,16 @@ impl ShellModel {
         // One that no record names is left out of the copy, which says so.
         let damaged = self.project.as_ref().and_then(|p| p.session.damaged_copy());
         if let Some(d) = damaged.as_ref().filter(|d| !d.left_out) {
-            let message = match (&d.device, &d.part) {
+            return self.fail_banner(match (&d.device, &d.part) {
                 (Some(device), Some((part, library))) => {
-                    strings::format(key!("error-save-as-damaged-copy"), &[device, part, library])
+                    Banner::of(key!("error-save-as-damaged-copy"), &[device, part, library])
                 }
-                (Some(device), None) => {
-                    strings::format(key!("error-save-as-damaged-copy-unnamed"), &[device])
-                }
-                (None, _) => strings::format(
+                (Some(device), None) => Banner::of(key!("error-save-as-damaged-copy-unnamed"), &[device]),
+                (None, _) => Banner::of(
                     key!("error-save-as-damaged-copy-record"),
                     &[&tools::rejected_words("", Some(&d.words))],
                 ),
-            };
-            self.banner = Some(message.clone());
-            return Outcome::Failed { message };
+            });
         }
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
@@ -1684,11 +1637,7 @@ impl ShellModel {
                 self.warn_unreleased(unstable);
                 Outcome::Done
             }
-            Err(e) => {
-                let message = strings::format(key!("error-save-as"), &[&open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                Outcome::Failed { message }
-            }
+            Err(e) => self.fail_banner(Banner::of(key!("error-save-as"), &[&open_error_text(&e)])),
         }
     }
 
@@ -1702,12 +1651,10 @@ impl ShellModel {
         let done = match project.session.update_damaged_copies() {
             Ok(done) => done,
             Err(refusal) => {
-                let message = strings::format(
+                return self.fail_banner(Banner::of(
                     key!("error-update-damaged"),
                     &[&tools::rejected_words("", Some(&refusal))],
-                );
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                ));
             }
         };
         let outcome = self.open_dir(&dir, false);

@@ -350,6 +350,10 @@ pub struct ActionMeta {
     /// The parameters whose type does not tell how they take a UUID or a reference (a list, a text, JSON), each with
     /// the form it takes it in; a `ref` of the signature takes it whole without a line here ([`Self::alias_forms`]).
     pub aliases: &'static [(&'static str, ParamForm)],
+    /// The parameters that name a thing by the number this session gave it, each with what it names. A session record
+    /// writes such a thing by what it is, which its replay finds again: the replay may have counted another (doc 16
+    /// §3.11).
+    pub counts: &'static [(&'static str, Counted)],
     /// The window runs the action itself: it opens a popup only the window draws (the app menu, a canvas's context
     /// menu); dispatched to the shell, it is refused in words.
     pub window_only: bool,
@@ -405,6 +409,14 @@ impl ActionMeta {
             .map(|p| (p.name, ParamForm::Whole));
         refs.chain(self.aliases.iter().map(|(n, f)| ((*n).to_owned(), *f)))
             .collect()
+    }
+
+    /// What its parameter `param` names by its number in the session ([`Self::counts`]); `None` for every other.
+    pub fn counted(&self, param: &str) -> Option<Counted> {
+        self.counts
+            .iter()
+            .find(|(name, _)| *name == param)
+            .map(|(_, c)| *c)
     }
 
     /// Whether its parameter `param` takes a path (`path` in its signature): a session record writes it as its last
@@ -540,6 +552,7 @@ const fn act(
         reads_clipboard: false,
         chord_param: None,
         aliases: &[],
+        counts: &[],
         window_only: false,
         previews: false,
         handler,
@@ -555,6 +568,12 @@ const fn with_params(params: &'static str, mut a: ActionMeta) -> ActionMeta {
 /// Names the parameters of an action that take a UUID or a reference in a form their type does not tell.
 const fn with_aliases(aliases: &'static [(&'static str, ParamForm)], mut a: ActionMeta) -> ActionMeta {
     a.aliases = aliases;
+    a
+}
+
+/// Names the parameters of an action that name a thing by its number in the session ([`ActionMeta::counts`]).
+const fn counting(counts: &'static [(&'static str, Counted)], mut a: ActionMeta) -> ActionMeta {
+    a.counts = counts;
     a
 }
 
@@ -687,6 +706,15 @@ static JOINED: [ActionMeta; COUNT] = {
     }
     out
 };
+
+/// What a parameter names by the number the session gave it ([`ActionMeta::counts`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Counted {
+    /// A job, by its number in the Jobs pane.
+    Job,
+    /// A notification, by its serial in the log.
+    Notification,
+}
 
 /// Every action, in registry order: the order of menu items, palette rows and the shortcut list. An action is
 /// declared once, as an entry of a section under `actions/table/`, naming its handler.

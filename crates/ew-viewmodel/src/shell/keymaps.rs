@@ -11,6 +11,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use super::said::Banner;
 use super::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::actions::{self, ActionMeta};
 use crate::key;
@@ -35,7 +36,7 @@ pub(super) struct KeymapState {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(super) struct KeymapTrouble {
     /// The banner.
-    pub banner: String,
+    pub banner: Banner,
     /// Whether writing `keymap.toml` is blocked for this run.
     pub keep_file: bool,
 }
@@ -71,7 +72,7 @@ pub(super) fn load_user_keymap(dir: &Path, preset_word: &str) -> Result<Option<K
         }
         Err(keymap::UserFileError::Read(error)) => {
             return Err(KeymapTrouble {
-                banner: strings::format(key!("banner-keymap-unread"), &[&error, preset.name()]),
+                banner: Banner::of(key!("banner-keymap-unread"), &[&error, preset.name()]),
                 keep_file: true,
             });
         }
@@ -81,11 +82,11 @@ pub(super) fn load_user_keymap(dir: &Path, preset_word: &str) -> Result<Option<K
     Err(
         match crate::settings::copy_aside_once_as(&dir.join(keymap::USER_FILE), keymap::USER_FILE) {
             Some(copy) => KeymapTrouble {
-                banner: strings::format(key!("banner-keymap-refused"), &[reason, preset.name(), &copy]),
+                banner: Banner::of(key!("banner-keymap-refused"), &[reason, preset.name(), &copy]),
                 keep_file: false,
             },
             None => KeymapTrouble {
-                banner: strings::format(key!("banner-keymap-refused-kept"), &[reason, preset.name()]),
+                banner: Banner::of(key!("banner-keymap-refused-kept"), &[reason, preset.name()]),
                 keep_file: true,
             },
         },
@@ -245,9 +246,9 @@ impl ShellModel {
     fn set_user_keymap(&mut self, user: Keymap) {
         if let Some(dir) = &self.config.config_dir {
             if self.keymap.keep_file {
-                self.banner = Some(strings::text(key!("banner-keymap-kept")).to_owned());
+                self.banner = Some(Banner::of(key!("banner-keymap-kept"), &[]));
             } else if keymap::write_user(dir, &user).is_err() {
-                self.banner = Some(strings::text(key!("banner-keymap-write")).to_owned());
+                self.banner = Some(Banner::of(key!("banner-keymap-write"), &[]));
             }
         }
         self.keymap.user = Some(user);

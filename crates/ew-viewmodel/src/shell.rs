@@ -680,7 +680,7 @@ struct Opened {
     session: Session,
     report: OpenReport,
     access: AccessMode,
-    banner: Option<String>,
+    banner: Option<said::Banner>,
     /// The leftover journal that made it read-only: (transactions, base matches, last change in epoch ms).
     recovery: Option<(usize, bool, u64)>,
 }
@@ -723,7 +723,7 @@ pub struct ShellModel {
     config: ShellConfig,
     settings: Settings,
     project: Option<Project>,
-    banner: Option<String>,
+    banner: Option<said::Banner>,
     palette: Option<PaletteState>,
     /// The palette's recents: the last 50 palette or shortcut invocations of this run.
     recents: crate::palette::Recents,
@@ -966,7 +966,7 @@ fn string_param<'a>(p: &'a Map<String, Value>, name: &str) -> Result<Option<&'a 
 /// it, the copy's part and its library when an installed library holds it; a copy no device names by its own words and
 /// the record that names it, and one that no record names with the Save As that leaves it out. When
 /// no installed library holds a damaged copy, it says so instead of naming the update.
-fn damaged_banner(damaged: &ew_api::DamagedCopy) -> String {
+fn damaged_banner(damaged: &ew_api::DamagedCopy) -> said::Banner {
     if !damaged.in_library {
         return damaged_banner_no_library(damaged);
     }
@@ -975,12 +975,12 @@ fn damaged_banner(damaged: &ew_api::DamagedCopy) -> String {
             device: Some(device),
             part: Some((part, library)),
             ..
-        } => strings::format(key!("banner-damaged-copy"), &[device, part, library]),
+        } => said::Banner::of(key!("banner-damaged-copy"), &[device, part, library]),
         ew_api::DamagedCopy {
             device: Some(device),
             part: None,
             ..
-        } => strings::format(key!("banner-damaged-copy-unnamed"), &[device]),
+        } => said::Banner::of(key!("banner-damaged-copy-unnamed"), &[device]),
         // Every copy a Save As leaves out.
         ew_api::DamagedCopy {
             words,
@@ -988,13 +988,13 @@ fn damaged_banner(damaged: &ew_api::DamagedCopy) -> String {
             left_out_words,
             ..
         } => match left_out_copies(left_out_words) {
-            Some(all) => strings::format(key!("banner-damaged-copies-left-out"), &[&all]),
-            None => strings::format(
+            Some(all) => said::Banner::of(key!("banner-damaged-copies-left-out"), &[&all]),
+            None => said::Banner::of(
                 key!("banner-damaged-copy-left-out"),
                 &[&tools::rejected_words("", Some(words))],
             ),
         },
-        ew_api::DamagedCopy { words, .. } => strings::format(
+        ew_api::DamagedCopy { words, .. } => said::Banner::of(
             key!("banner-damaged-copy-record"),
             &[&tools::rejected_words("", Some(words))],
         ),
@@ -1003,24 +1003,24 @@ fn damaged_banner(damaged: &ew_api::DamagedCopy) -> String {
 
 /// [`damaged_banner`] when no installed library holds a damaged copy: the banner says so and offers
 /// no update. A copy no library holds has no part number to name.
-fn damaged_banner_no_library(damaged: &ew_api::DamagedCopy) -> String {
+fn damaged_banner_no_library(damaged: &ew_api::DamagedCopy) -> said::Banner {
     match damaged {
         ew_api::DamagedCopy {
             device: Some(device), ..
-        } => strings::format(key!("banner-damaged-copy-unnamed-no-library"), &[device]),
+        } => said::Banner::of(key!("banner-damaged-copy-unnamed-no-library"), &[device]),
         ew_api::DamagedCopy {
             words,
             left_out: true,
             left_out_words,
             ..
         } => match left_out_copies(left_out_words) {
-            Some(all) => strings::format(key!("banner-damaged-copies-left-out-no-library"), &[&all]),
-            None => strings::format(
+            Some(all) => said::Banner::of(key!("banner-damaged-copies-left-out-no-library"), &[&all]),
+            None => said::Banner::of(
                 key!("banner-damaged-copy-left-out-no-library"),
                 &[&tools::rejected_words("", Some(words))],
             ),
         },
-        ew_api::DamagedCopy { words, .. } => strings::format(
+        ew_api::DamagedCopy { words, .. } => said::Banner::of(
             key!("banner-damaged-copy-record-no-library"),
             &[&tools::rejected_words("", Some(words))],
         ),
@@ -1235,7 +1235,7 @@ impl ShellModel {
             Some(dir) => {
                 let loaded = Settings::load(dir);
                 if let Some(name) = &loaded.bad_copy {
-                    banner = Some(strings::format(key!("banner-settings-bad"), &[name]));
+                    banner = Some(said::Banner::of(key!("banner-settings-bad"), &[name]));
                 }
                 loaded.settings
             }
@@ -1926,7 +1926,7 @@ impl ShellModel {
             && let (Some(geometry), Some(dir)) = (self.settings.window, &self.config.config_dir)
             && Settings::save_window(dir, geometry).is_err()
         {
-            self.banner = Some(strings::text(key!("banner-settings-write")).to_owned());
+            self.show_banner(key!("banner-settings-write"), &[]);
         }
     }
 
@@ -1934,7 +1934,7 @@ impl ShellModel {
         if let Some(dir) = &self.config.config_dir
             && self.settings.save(dir).is_err()
         {
-            self.banner = Some(strings::text(key!("banner-settings-write")).to_owned());
+            self.show_banner(key!("banner-settings-write"), &[]);
         }
     }
 

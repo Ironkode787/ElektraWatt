@@ -20,7 +20,7 @@
 //!   it an open dialog answers Cancelled); `{"input":"pick","path":"plan.qet"}` answers the file dialog the line
 //!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled), and settles; a session record's
 //!   pick names the action whose dialog it answers (`"for":"file.open"`) and its wait line the jobs and the print
-//!   build whose ends it takes (`"jobs":[3,1]`, `"print":2`), below;
+//!   build whose ends it takes (`"jobs":["package","pdf"]`, `"print":2`), below;
 //! - a frame line (`{"frame":"t0003.png"}`, optional `"settle":false` for a look, `"zoom":[x,y,w,h]`, and
 //!   `"paint":false` for a replay that settles as the run did but paints nothing): the
 //!   current frame painted to `<frames>/<file>`; one transcript line `{"frame","sha256"}` without a step number (a
@@ -56,9 +56,11 @@
 //! waited for by blocking on it, never on time. A session record's header says `"clock":"lines"` (doc 16 §3.11): its
 //! replay runs on [`crate::clock::Clock::Lines`], whose time changes no state; a job ends at the wait line that names
 //! it only, a file dialog stands open until its pick line, a toast closes at its line only, the canvas rests at its
-//! lines only. A line acts only on the one thing it names (a job, a dialog, a form, a question, a banner by its number
-//! among the banners shown, a toast by its serial); one the replay does not have is said after the line's own
-//! transcript line (`{"lacks":{"jobs":[2]},"line":9}`), and an event or a pick line that lacks its thing does nothing.
+//! lines only. A line acts only on the one thing it names, by what that is and never by a number the session counted
+//! it with (a job by its kind, a dialog, a form and a question by their actions, a banner and a toast by their keys,
+//! the job or the notification of an action's parameter by its kind or key); one the replay does not have is said
+//! after the line's own transcript line (`{"lacks":{"jobs":["pdf"]},"line":9}`), and an event, a pick or an action
+//! line that lacks its thing does nothing.
 //! Its header's `"paths":"names"` says that each path of
 //! its lines (an action's parameter its signature types `path`, a form's field its form's action types so) is a name,
 //! which the runner finds in the script's folder as it finds a pick's.
@@ -425,8 +427,8 @@ pub enum Input {
     Ends {
         /// Milliseconds.
         ms: u32,
-        /// The jobs by their numbers in the session, in the order the window took their ends.
-        jobs: Vec<u64>,
+        /// The jobs by the words of their kinds, in the order the window took their ends.
+        jobs: Vec<String>,
         /// The print pre-dialog's build by its generation.
         print: Option<u64>,
     },
@@ -691,10 +693,10 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
                 None => Vec::new(),
                 Some(Value::Array(items)) if !items.is_empty() => items
                     .iter()
-                    .map(|n| n.as_u64().filter(|n| *n > 0))
+                    .map(|kind| kind.as_str().map(str::to_owned))
                     .collect::<Option<_>>()
-                    .ok_or_else(|| "`jobs` is a list of job numbers".to_owned())?,
-                Some(_) => return Err("`jobs` is a list of job numbers".to_owned()),
+                    .ok_or_else(|| "`jobs` is a list of the jobs' kinds".to_owned())?,
+                Some(_) => return Err("`jobs` is a list of the jobs' kinds".to_owned()),
             };
             let print = match o.get("print") {
                 None => None,
@@ -850,8 +852,6 @@ pub struct Driver {
     open: Rc<RefCell<Option<std::sync::mpsc::Sender<Pick>>>>,
     /// Whether the file dialogs stand open until their pick lines.
     holds: Rc<std::cell::Cell<bool>>,
-    /// The banners the window showed, counted as a session record counts them (doc 16 §3.11).
-    banners: crate::session_record::BannerSeen,
     /// What the last line named that the replay does not have ([`crate::session_record::lacks`]).
     lacking: Option<Value>,
     /// The new IDs of the sessions the shell makes: a record's ids lines are given to it (doc 16 §3.11).
@@ -974,7 +974,6 @@ impl Driver {
             picked,
             open,
             holds,
-            banners: crate::session_record::BannerSeen::default(),
             lacking: None,
             ids,
         })
@@ -2007,24 +2006,37 @@ fn drive(
                         &driver.script_dir,
                     );
                 }
+                // A job or a notification the line names by what it is, is the one the replay has of that name; a
+                // line that names one the replay does not have does nothing, as an event line.
                 let shell = driver.shell_mut();
-                let result = script::run_step(shell, &mut ext, number, &step);
-                // An action line's own dispatches are its outcome, not an input's.
-                let _ = shell.take_dispatch_log();
-                // The model changed under the window: the next frame line settles it (the last frame's repaint delay
-                // was the window's answer to its own input, not to this line).
-                driver.last_delay = None;
-                sink(&result.line)?;
-                ids.settle(i + 1, sink)?;
-                if !result.ok {
-                    if !keep_going {
-                        return Ok(Ok(1));
+                match crate::session_record::params_here(&step.action, &step.params, shell) {
+                    Err(lacks) => {
+                        driver.lacking = Some(lacks);
+                        let action = Value::from(step.action.as_str());
+                        sink(&step_line(driver, number, "action", &action))?;
+                        ids.settle(i + 1, sink)?;
                     }
-                    not_done += 1;
-                }
-                if driver.shell_mut().should_quit() {
-                    driver.close();
-                    return Ok(Ok(i32::from(not_done > 0)));
+                    Ok(params) => {
+                        step.params = params;
+                        let result = script::run_step(shell, &mut ext, number, &step);
+                        // An action line's own dispatches are its outcome, not an input's.
+                        let _ = shell.take_dispatch_log();
+                        // The model changed under the window: the next frame line settles it (the last frame's
+                        // repaint delay was the window's answer to its own input, not to this line).
+                        driver.last_delay = None;
+                        sink(&result.line)?;
+                        ids.settle(i + 1, sink)?;
+                        if !result.ok {
+                            if !keep_going {
+                                return Ok(Ok(1));
+                            }
+                            not_done += 1;
+                        }
+                        if driver.shell_mut().should_quit() {
+                            driver.close();
+                            return Ok(Ok(i32::from(not_done > 0)));
+                        }
+                    }
                 }
             }
             Line::Input(value, input) => {
@@ -2043,11 +2055,13 @@ fn drive(
                 number += 1;
                 if let Some(app) = driver.app.as_mut() {
                     // A record's line acts only on what it names: the form, the question, the banner, the toast.
-                    driver.banners.look(app.shell());
-                    let there = crate::session_record::There::of(app.shell(), &driver.banners);
+                    let there = crate::session_record::There::of(app.shell());
+                    let event = match value.as_object() {
+                        Some(o) => crate::session_record::event_here(event, o, &there),
+                        None => event,
+                    };
                     let line = value.as_object().filter(|_| app.by_lines());
-                    driver.lacking =
-                        line.and_then(|o| crate::session_record::lacks(&event, o, &there, app.shell()));
+                    driver.lacking = line.and_then(|o| crate::session_record::lacks(&event, o, &there));
                     let event = if named_paths {
                         crate::session_record::event_found_in(&event, there.form, &driver.script_dir)
                     } else {
@@ -2088,11 +2102,8 @@ fn drive(
                 ))?;
             }
         }
-        // The banners counted after each line, as a record counts them after each input; what a record's line named
-        // that the replay does not have, said after its line (`{"lacks":{"jobs":[2]},"line":9}`).
-        if let Some(app) = driver.app.as_ref() {
-            driver.banners.look(app.shell());
-        }
+        // What a record's line named that the replay does not have, said after its line
+        // (`{"lacks":{"jobs":["pdf"]},"line":9}`).
         if let Some(lacks) = driver.lacking.take() {
             sink(&format!("{{\"lacks\":{lacks},\"line\":{}}}", i + 1))?;
         }

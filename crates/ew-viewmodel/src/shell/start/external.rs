@@ -27,6 +27,7 @@ use serde_json::{Map, Value, json};
 use crate::key;
 use crate::notifications::{Note, Offer, Validity};
 use crate::shell::jobs::bool_param;
+use crate::shell::said::Banner;
 use crate::shell::{Dialog, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
 use crate::strings;
 
@@ -81,7 +82,7 @@ pub(crate) struct CollabState {
     pub(crate) driver_missing: bool,
     /// The banner of a state that holds ([`ShellModel::refresh_state_banner`]): saves held by a change on disk, or the
     /// cloud-synced folder. It shows under a message banner and stays while its state holds.
-    pub(crate) state_banner: Option<String>,
+    pub(crate) state_banner: Option<Banner>,
     /// Whether the user dismissed the cloud folder's banner (until the next open).
     pub(crate) cloud_dismissed: bool,
     /// The damaged library copy that made the project of this epoch read-only, kept from its open: its banner
@@ -185,25 +186,25 @@ impl ShellModel {
     /// stays while its state holds, whatever action runs; only resolving the state (or Dismiss, for the cloud folder)
     /// takes it away.
     pub(crate) fn refresh_state_banner(&mut self) {
-        let text = self.project.as_ref().and_then(|p| {
+        let banner = self.project.as_ref().and_then(|p| {
             if p.session.external_collisions().is_some() {
-                return Some(strings::text(key!("banner-external-collisions")).to_owned());
+                return Some(Banner::of(key!("banner-external-collisions"), &[]));
             }
             if p.session.external_unreadable() {
-                return Some(strings::text(key!("banner-external-unreadable")).to_owned());
+                return Some(Banner::of(key!("banner-external-unreadable"), &[]));
             }
-            if let Some(text) = self.damaged_state(p.epoch).map(crate::shell::damaged_banner) {
-                return Some(text);
+            if let Some(banner) = self.damaged_state(p.epoch).map(crate::shell::damaged_banner) {
+                return Some(banner);
             }
             if self.collab.cloud_dismissed {
                 return None;
             }
             p.session.cloud_service().map(|service| match service.name() {
-                Some(name) => strings::format(key!("banner-cloud"), &[name]),
-                None => strings::text(key!("banner-cloud-other")).to_owned(),
+                Some(name) => Banner::of(key!("banner-cloud"), &[name]),
+                None => Banner::of(key!("banner-cloud-other"), &[]),
             })
         });
-        self.collab.state_banner = text;
+        self.collab.state_banner = banner;
     }
 
     /// Whether the collisions of a change on disk wait for a choice: the held-saves banner's Primary reopens their dialog
@@ -272,8 +273,7 @@ impl ShellModel {
         ]
         .map(|k| strings::format(key!("error-save"), &[strings::text(k)]));
         if self
-            .banner
-            .as_deref()
+            .message_banner()
             .is_some_and(|b| refusals.iter().any(|r| r == b))
         {
             self.banner = None;
@@ -490,8 +490,8 @@ impl ShellModel {
     // Opening: the cloud banner, the upgrade banner, the driver status
 
     /// What the window learns when a project opened in `dir`: the cloud-synced folder and the merge driver's status
-    /// (doc 05 §16); the banner for a project of an older format. Returns the banner's text to add, if any.
-    pub(in crate::shell) fn opened_extras(&mut self, dir: &Path, migrated: Option<&str>) -> Option<String> {
+    /// (doc 05 §16); the banner for a project of an older format. Returns the banner's note to add, if any.
+    pub(in crate::shell) fn opened_extras(&mut self, dir: &Path, migrated: Option<&str>) -> Option<Banner> {
         let cloud = self.cloud_of(dir);
         if let Some(p) = self.project.as_mut() {
             p.session.set_cloud_service(cloud);
@@ -514,7 +514,7 @@ impl ShellModel {
         // The cloud folder's banner is a state banner.
         self.collab.cloud_dismissed = false;
         self.refresh_state_banner();
-        migrated.map(|_| strings::text(key!("banner-older-format")).to_owned())
+        migrated.map(|_| Banner::of(key!("banner-older-format"), &[]))
     }
 
     /// An environment variable as the window reads it (the cloud detection, `$APPIMAGE`): a test's environment when one
@@ -599,15 +599,11 @@ impl ShellModel {
         let git = ew_api::git::GitExe::default();
         for (k, v) in ew_api::git::driver_config(&ew) {
             if let Err(e) = git.config_set(&root, k, &v, ew_api::git::ConfigScope::Repository) {
-                let message = strings::format(key!("error-git-setup"), &[&e.to_string()]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-git-setup"), &[&e.to_string()]));
             }
         }
         if let Err(e) = ew_api::git::write_blocks(&ew_api::OsVfs, &dir) {
-            let message = strings::format(key!("error-git-setup"), &[&e.to_string()]);
-            self.banner = Some(message.clone());
-            return Outcome::Failed { message };
+            return self.fail_banner(Banner::of(key!("error-git-setup"), &[&e.to_string()]));
         }
         self.collab.driver_missing = driver_missing(&dir);
         self.notes.push(Note::new(
@@ -640,8 +636,7 @@ impl ShellModel {
         }
         // A save in the new format is no change of the project's: its edited date stays.
         let saved = self.save_project_on(None);
-        if saved == Outcome::Done
-            && self.banner.as_deref() == Some(strings::text(key!("banner-older-format")))
+        if saved == Outcome::Done && self.message_banner() == Some(strings::text(key!("banner-older-format")))
         {
             self.banner = None;
         }
@@ -678,16 +673,10 @@ impl ShellModel {
             .unwrap_or_default();
         let export = match project.session.export_ewz() {
             Ok(e) => e,
-            Err(e) => {
-                let message = strings::format(key!("error-export-ewz"), &[&e.to_string()]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
-            }
+            Err(e) => return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&e.to_string()])),
         };
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
-            let message = strings::format(key!("error-export-ewz"), &[&e.to_string()]);
-            self.banner = Some(message.clone());
-            return Outcome::Failed { message };
+            return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&e.to_string()]));
         }
         let text = if export.unsaved {
             strings::format(key!("toast-ewz-unsaved"), &[&name])
@@ -738,20 +727,17 @@ impl ShellModel {
                 let folder = crate::shell::dir_name(&target);
                 // A folder of that name refuses the extract before anything is written; the messages name no path.
                 let refused = if target.exists() {
-                    Some(strings::format(key!("error-extract-exists"), &[&name, &folder]))
+                    Some(Banner::of(key!("error-extract-exists"), &[&name, &folder]))
                 } else {
                     ew_api::ewz::read_file(&ew_api::OsVfs, &path)
                         .ok()
                         .and_then(|archive| ew_api::ewz::extract(&ew_api::OsVfs, &archive, &target).ok())
                         .is_none()
-                        .then(|| strings::format(key!("error-extract-ewz"), &[&name]))
+                        .then(|| Banner::of(key!("error-extract-ewz"), &[&name]))
                 };
                 match refused {
                     None => self.open_dir(&target, false),
-                    Some(message) => {
-                        self.banner = Some(message.clone());
-                        Outcome::Failed { message }
-                    }
+                    Some(banner) => self.fail_banner(banner),
                 }
             }
             Ok(Some(_)) => failed(key!("error-bad-param"), &["how"]),

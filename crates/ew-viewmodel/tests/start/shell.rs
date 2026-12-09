@@ -675,9 +675,10 @@ fn the_journal_survives_a_shutdown_while_the_project_is_dirty() {
 fn escape_leaves_the_banner_alone() {
     let tmp = Tmp::new(STEM);
     let mut shell = tmp.empty_shell(Mode::Headless);
-    shell.show_banner("note");
+    let note = ew_viewmodel::strings::text(ew_viewmodel::key!("banner-settings-write"));
+    shell.show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     assert_eq!(shell.dispatch("ui.dismiss", &Value::Null), Outcome::Done);
-    assert_eq!(shell.banner(), Some("note"));
+    assert_eq!(shell.banner(), Some(note));
     shell.dismiss_banner();
     assert_eq!(shell.banner(), None);
 }
@@ -691,9 +692,10 @@ fn the_registry_flag_decides_whether_an_action_clears_the_banner() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     assert!(find("help.about").unwrap().keeps_banner);
     assert!(!find("settings.set").unwrap().keeps_banner);
-    shell.show_banner("note");
+    let note = ew_viewmodel::strings::text(ew_viewmodel::key!("banner-settings-write"));
+    shell.show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     assert_eq!(shell.dispatch("help.about", &Value::Null), Outcome::Done);
-    assert_eq!(shell.banner(), Some("note"));
+    assert_eq!(shell.banner(), Some(note));
     assert_eq!(
         shell.dispatch("settings.set", &json!({"key": "theme", "value": "dark"})),
         Outcome::Done

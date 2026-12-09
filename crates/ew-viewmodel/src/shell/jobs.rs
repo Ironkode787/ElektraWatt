@@ -21,6 +21,7 @@ use ew_api::output::{ExportOptions, Id};
 use ew_api::{AnyCommand, Recovery, Session};
 use serde_json::{Map, Value};
 
+use super::said::Banner;
 use super::{
     AccessMode, Dialog, HistoryMarker, Mode, Outcome, Project, Prompt, Record, ShellModel, dir_name, failed,
     open_error_text, string_param,
@@ -767,10 +768,10 @@ impl ShellModel {
         let number = match self.jobs.start_export(job, path, name, rev, epoch) {
             Ok(n) => n,
             Err(_) => {
-                let message =
-                    strings::format(key!("error-export"), &[strings::text(key!("error-no-thread"))]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(
+                    key!("error-export"),
+                    &[strings::text(key!("error-no-thread"))],
+                ));
             }
         };
         // Headless the step waits for its job (deterministic transcripts) unless `wait: false`; the window never waits.
@@ -856,10 +857,10 @@ impl ShellModel {
         let number = match self.jobs.start_dxf(job, dir, name, rev, epoch) {
             Ok(n) => n,
             Err(_) => {
-                let message =
-                    strings::format(key!("error-export"), &[strings::text(key!("error-no-thread"))]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(
+                    key!("error-export"),
+                    &[strings::text(key!("error-no-thread"))],
+                ));
             }
         };
         if self.mode == Mode::Headless && wait {
@@ -869,7 +870,9 @@ impl ShellModel {
     }
 
     /// Takes the ends of the jobs that have finished (the window every frame, the script runner before every step).
-    /// Makes no `Session` call.
+    /// An export a replay holds ([`ShellModel::hold_jobs`]) is left to the wait line that names it, also when it ended
+    /// before its hold (a failure before it wrote): a poll that took that end left the line nothing to take. Makes no
+    /// `Session` call.
     pub fn poll_jobs(&mut self) {
         // The print pre-dialog's build too.
         self.poll_print();
@@ -883,6 +886,7 @@ impl ShellModel {
             .jobs
             .entries
             .iter_mut()
+            .filter(|e| e.held.is_none())
             .filter_map(|e| {
                 let end = e.handle.as_mut()?.try_end()?;
                 e.handle = None;
@@ -937,17 +941,26 @@ impl ShellModel {
             .collect()
     }
 
-    /// Takes the ends of jobs `numbers` in their order, each as a step that waits for it does ([`ShellModel::wait_job`]):
-    /// a session record's wait line (doc 16 §3.11), which names the jobs whose ends the window took, in the order it took
-    /// them. Each goes on past a replay's hold for it, and no other job does. Returns the numbers among them that run
-    /// nowhere here.
-    pub fn take_job_ends(&mut self, numbers: &[u64]) -> Vec<u64> {
+    /// Takes the ends of the running exports of `kinds` (each the word of its kind, [`JobKind::word`]) in their order,
+    /// each as a step that waits for it does ([`ShellModel::wait_job`]): a session record's wait line (doc 16 §3.11),
+    /// which names the jobs whose ends the window took, in the order it took them. A job's number is no name for it
+    /// there: a print the platform runs takes one in a frame, which a replay runs at other lines. Its kind is: the
+    /// exports refuse a second of a kind while one runs. Each goes on past a replay's hold for it, and no other job
+    /// does. Returns the kinds among them of which no export runs here.
+    pub fn take_job_ends<K: AsRef<str>>(&mut self, kinds: &[K]) -> Vec<String> {
         let mut absent = Vec::new();
-        for &number in numbers {
-            if self.jobs.get(number).is_some_and(|e| e.handle.is_some()) {
-                let _ = self.wait_job(number);
-            } else {
-                absent.push(number);
+        for kind in kinds {
+            let kind = kind.as_ref();
+            let running = self
+                .jobs
+                .entries()
+                .find(|e| e.handle.is_some() && e.kind.word() == kind)
+                .map(|e| e.number);
+            match running {
+                Some(number) => {
+                    let _ = self.wait_job(number);
+                }
+                None => absent.push(kind.to_owned()),
             }
         }
         absent
@@ -1241,9 +1254,7 @@ impl ShellModel {
         let (session, report) = match opened {
             Ok(o) => o,
             Err(e) => {
-                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
-                self.banner = Some(message.clone());
-                return Outcome::Failed { message };
+                return self.fail_banner(Banner::of(key!("error-open"), &[&name, &open_error_text(&e)]));
             }
         };
         let replayed = session.store().is_some_and(|s| s.recovery().is_none())
@@ -1265,9 +1276,7 @@ impl ShellModel {
             let again = match Session::open_read_only(&dir, &self.config.app_version) {
                 Ok((session, _)) => session,
                 Err(e) => {
-                    let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
-                    self.banner = Some(message.clone());
-                    return Outcome::Failed { message };
+                    return self.fail_banner(Banner::of(key!("error-open"), &[&name, &open_error_text(&e)]));
                 }
             };
             self.install_project(
@@ -1277,7 +1286,7 @@ impl ShellModel {
                     reason_key: key!("readonly-recovery"),
                 },
             );
-            self.banner = Some(strings::text(key!("banner-recovery")).to_owned());
+            self.banner = Some(Banner::of(key!("banner-recovery"), &[]));
             self.dialog_gen += 1;
             self.dialog = Some(Dialog::Recovery {
                 name,

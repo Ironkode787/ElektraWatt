@@ -839,10 +839,7 @@ impl ShellModel {
     pub(in crate::shell) fn host_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {
         let out = self.run_commit(cmd);
         if let Outcome::Failed { message } = &out {
-            self.banner = Some(strings::format(
-                key!("banner-host-commit"),
-                &[cmd.name(), message],
-            ));
+            self.show_banner(key!("banner-host-commit"), &[cmd.name(), message]);
         }
         out
     }

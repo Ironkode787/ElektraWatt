@@ -455,12 +455,13 @@ fn the_banner_overlays_the_canvas_and_moves_nothing() {
     let mut h = window(&tmp, "comfortable");
     let (bar, _, pane) = h.state().command_surface_rects();
     let (bar, pane) = (bar.expect("the command bar"), pane.expect("the page view"));
-    h.state_mut().shell_mut().show_banner("Something to read");
+    let read = ew_viewmodel::strings::text(ew_viewmodel::key!("banner-settings-write"));
+    h.state_mut().shell_mut().show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     settle(&mut h);
     let (bar2, _, pane2) = h.state().command_surface_rects();
     assert_eq!(bar2, Some(bar), "the command bar stays");
     assert_eq!(pane2, Some(pane), "the page view stays");
-    let text = h.get_by_label("Something to read").rect();
+    let text = h.get_by_label(read).rect();
     assert!(
         pane.contains(text.center()) && text.top() >= pane.top(),
         "the banner lies over the page view: {text:?} in {pane:?}"
