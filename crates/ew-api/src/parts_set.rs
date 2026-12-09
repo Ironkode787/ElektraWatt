@@ -536,8 +536,8 @@ impl Session {
                 }
             }
         }
-        // The field of the sheet each cell goes to, by the member that went there first.
-        let mut filled: BTreeMap<String, &Member> = BTreeMap::new();
+        // The field of the sheet each cell goes to; typed below, once the winner of each field is known.
+        let mut targets: Vec<(String, &Member, &String)> = Vec::new();
         for (m, text) in texts {
             let field = match m {
                 Member::Field(f) if f == "kind" => continue,
@@ -564,15 +564,30 @@ impl Session {
                 Member::TechData(key) => format!("tech:{key}"),
                 Member::Description(_) | Member::FreeProp(_) | Member::Like => continue,
             };
-            if let Some(first) = filled.insert(field.clone(), m) {
-                left_out.push(CatalogSay::CellSameField {
-                    column: Datum::from_file(column(first)),
-                    value: Datum::from_file(&texts[first]),
-                    member: PartMember::of(first),
-                    other: Datum::from_file(column(m)),
-                });
+            targets.push((field, m, text));
+        }
+        // Where several cells go to one field the last wins, and only the winner is typed: a cell that is left out can
+        // never refuse its row. Two cells of one value lose nothing, and say nothing.
+        let winner: BTreeMap<&str, usize> = targets
+            .iter()
+            .enumerate()
+            .map(|(i, (field, _, _))| (field.as_str(), i))
+            .collect();
+        for (i, (field, m, text)) in targets.iter().enumerate() {
+            let won = winner[field.as_str()];
+            if won != i {
+                let (_, other, other_text) = &targets[won];
+                if other_text != text {
+                    left_out.push(CatalogSay::CellSameField {
+                        column: Datum::from_file(column(m)),
+                        value: Datum::from_file(text),
+                        member: PartMember::of(*m),
+                        other: Datum::from_file(column(other)),
+                    });
+                }
+                continue;
             }
-            self.set_draft_field(&mut sheet, &field, text)
+            self.set_draft_field(&mut sheet, field, text)
                 .map_err(|e| refused(m, e))?;
         }
         let part = self.sectioned_item(&sheet).map_err(|e| {

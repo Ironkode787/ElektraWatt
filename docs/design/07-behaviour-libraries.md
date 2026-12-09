@@ -373,7 +373,9 @@ filled cell the row's part does not hold is said, never dropped.** A table made 
 that are empty by nature, and an empty cell is no cell; a filled one whose field the row's kind has not (a PLC column
 on a part that is no PLC part, a depth on a wire, a cable's cores on a device) or that another column of the row
 fills as well comes in without it, and the row says so in What was read and in the import's report (EW-IMP-004, a
-warning): the column as the file names it, the value as typed, and why. Only the window's reader has this to say:
+warning): the column as the file names it, the value as typed, and why. Where several columns go to one field the
+later one wins and is the only one typed, so a cell that is left out can never refuse its row, and columns that give
+one value lose nothing and say nothing. Only the window's reader has this to say:
 it types the cells into a sheet; the command line's reader takes the plain members, which every kind has, and refuses
 a map that names another, and an EPLAN parts file has no cells. The
 session hands the importer its columns with each one's kind of value, so the importer holds no list of a part's

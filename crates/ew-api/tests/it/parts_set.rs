@@ -809,3 +809,44 @@ fn a_row_over_a_part_of_his_own_says_the_cells_it_leaves_out() {
     noted.sort();
     assert_eq!(noted, ["Cores", "Plate"], "{:?}", set.rows[0].left_out);
 }
+
+/// A cell that is left out can never refuse its row: where two columns go to one field only the winner is typed, so the
+/// earlier column's text that is no length refuses nothing, and is said as left out. Two columns that give one value lose
+/// nothing, and say nothing.
+#[test]
+fn a_cell_that_is_left_out_never_refuses_its_row_and_two_equal_cells_say_nothing() {
+    let tmp = ew_testdir::Tmp::new("parts-set-same-field-probe");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Own;Shared\nExample;D-1;device;abc;45\nExample;D-2;device;45;45\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("mech.width", "Own"),
+            ("width", "Shared"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let width = |row: usize| {
+        set.rows[row]
+            .part
+            .clone()
+            .expect("a part")
+            .mech
+            .expect("its size")
+            .width
+    };
+    assert_eq!(set.rows[0].status, SetStatus::New, "{:?}", set.rows[0]);
+    assert_eq!(width(0), Some(ew_units::Nm(45_000_000)));
+    let [said] = set.rows[0].left_out.as_slice() else {
+        panic!("{:?}", set.rows[0].left_out)
+    };
+    assert_eq!((said.kind, column_of(said).as_str()), ("catalog-cell-same-field", "Own"));
+    assert_eq!(set.rows[1].status, SetStatus::New);
+    assert_eq!(width(1), Some(ew_units::Nm(45_000_000)));
+    assert!(set.rows[1].left_out.is_empty(), "{:?}", set.rows[1].left_out);
+}
