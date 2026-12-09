@@ -13,8 +13,9 @@
 /// The packages that make new IDs from the system by design: the one generator and the tests' seeded one.
 const GENERATORS: [&str; 2] = ["ew-ids", "ew-testids"];
 
-/// What makes a new ID beside a session's source; a longer name before one it holds (`try_new_v7(` holds `new_v7(`).
-const MINTS: [&str; 5] = ["try_new_v7(", "new_v7(", "now_v7(", "new_v4(", "SystemSource"];
+/// What makes a new ID beside a session's source, by its name, called or passed as a function (`.map(Id::new_v7)`); a
+/// longer name before one it holds (`try_new_v7` holds `new_v7`).
+const MINTS: [&str; 5] = ["try_new_v7", "new_v7", "now_v7", "new_v4", "SystemSource"];
 
 /// The violations among `files` (path and bytes): each line of non-test package source that makes a new ID beside a
 /// session's source without a `// mint:` reason, by file and line.
@@ -49,7 +50,7 @@ pub(crate) fn check(files: &[(String, Vec<u8>)]) -> Vec<String> {
                  `TxBuilder::mint`) so that a session record holds the ID, or say why it is no session's in a `// mint:` \
                  comment above it (doc 16 §3.11)",
                 i + 1,
-                mint.trim_end_matches('(')
+                mint
             ));
         }
     }
@@ -60,8 +61,8 @@ pub(crate) fn check(files: &[(String, Vec<u8>)]) -> Vec<String> {
 mod tests {
     use super::check;
 
-    /// A mint beside a session's source is named; not in a generator's package, a test file or module, a comment, or
-    /// under a `// mint:` reason on its line or in the comment lines above it.
+    /// A mint beside a session's source is named, called or passed as a function; not in a generator's package, a
+    /// test file or module, a comment, or under a `// mint:` reason on its line or in the comment lines above it.
     #[test]
     fn a_mint_without_its_reason_is_named() {
         let file = |path: &str, text: &str| (path.to_owned(), text.as_bytes().to_vec());
@@ -71,7 +72,8 @@ mod tests {
                 "let a = Id::<()>::new_v7();\nlet b = Id::try_new_v7()?;\n/// SystemSource in a doc\n\
                  // mint: a lock's name,\n// not a record's\nlet c = Id::new_v7();\n\
                  let d = SystemSource; // mint: a read-only transaction\nlet e = ew_ids::SystemSource;\n\
-                 #[cfg(test)]\nmod tests {\n    let f = Id::new_v7();\n}\nlet g = Uuid::new_v4();\n",
+                 #[cfg(test)]\nmod tests {\n    let f = Id::new_v7();\n}\nlet g = Uuid::new_v4();\n\
+                 let k = names.map(Id::<()>::new_v7);\n",
             ),
             file(
                 "crates/ew-ids/src/v7.rs",
@@ -89,7 +91,8 @@ mod tests {
                 "crates/ew-a/src/lib.rs:1",
                 "crates/ew-a/src/lib.rs:2",
                 "crates/ew-a/src/lib.rs:8",
-                "crates/ew-a/src/lib.rs:13"
+                "crates/ew-a/src/lib.rs:13",
+                "crates/ew-a/src/lib.rs:14"
             ]
         );
     }
