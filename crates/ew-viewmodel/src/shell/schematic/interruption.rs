@@ -24,6 +24,7 @@ use serde_json::{Map, Value};
 use crate::canvas::{CanvasModel, CanvasPage};
 use crate::key;
 use crate::shell::canvas_actions::point_mm;
+use crate::shell::natural::natural_cmp;
 use crate::shell::selected::selected_ips;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
@@ -43,38 +44,6 @@ use ew_api::commands::ContinueIp;
 
 /// EW's interruption-point forms: the source form, the target form, and the documents to embed.
 type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
-
-/// The natural order of two names: runs of decimal digits compare by their value, other runs by their text.
-pub fn natural_cmp(a: &str, b: &str) -> Ordering {
-    fn runs(s: &str) -> Vec<(bool, &str)> {
-        let mut out = Vec::new();
-        let mut start = 0;
-        let bytes = s.as_bytes();
-        for i in 1..=bytes.len() {
-            if i == bytes.len() || bytes[i].is_ascii_digit() != bytes[start].is_ascii_digit() {
-                out.push((bytes[start].is_ascii_digit(), &s[start..i]));
-                start = i;
-            }
-        }
-        out
-    }
-    if a.is_empty() || b.is_empty() {
-        return a.cmp(b);
-    }
-    for (x, y) in runs(a).into_iter().zip(runs(b)) {
-        let o = match (x, y) {
-            ((true, x), (true, y)) => {
-                let (tx, ty) = (x.trim_start_matches('0'), y.trim_start_matches('0'));
-                tx.len().cmp(&ty.len()).then_with(|| tx.cmp(ty))
-            }
-            ((_, x), (_, y)) => x.cmp(y),
-        };
-        if o != Ordering::Equal {
-            return o;
-        }
-    }
-    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
-}
 
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
 type ArrangeKey = (Option<String>, String, Uuid, (i64, i64));
@@ -996,14 +965,5 @@ mod tests {
             "Not placed: 0V already has a source on page 101; use Interruption point direction for a target, or mark \
              one source as the star"
         );
-    }
-
-    #[test]
-    fn the_natural_order_reads_numbers_by_value() {
-        let mut v = vec!["L-10", "N-1", "L-2", "L-1", "PE"];
-        v.sort_by(|a, b| natural_cmp(a, b));
-        assert_eq!(v, ["L-1", "L-2", "L-10", "N-1", "PE"]);
-        assert_eq!(natural_cmp("24VDC-01", "24VDC-1"), Ordering::Greater);
-        assert_eq!(natural_cmp("", "A"), Ordering::Less);
     }
 }

@@ -39,7 +39,7 @@ use ew_dl::{Destination, DisplayList, EntityRef};
 use ew_units::arith::div_round_ties_away;
 use ew_units::{Nm, Rect};
 
-use crate::shell::natural_cmp;
+use crate::shell::natural::natural_cmp;
 use crate::tools::{Snapper, clamp64};
 
 pub mod chip;

@@ -396,7 +396,7 @@ fn arrange_card(
         .collect();
     parts.sort_by(|a, b| {
         a.0.cmp(&b.0)
-            .then_with(|| crate::shell::natural_cmp(&a.1, &b.1))
+            .then_with(|| crate::shell::natural::natural_cmp(&a.1, &b.1))
             .then_with(|| a.2.id.cmp(&b.2.id))
     });
     let mut parts: Vec<ArrangeRow> = parts.into_iter().map(|(_, _, r)| r).collect();

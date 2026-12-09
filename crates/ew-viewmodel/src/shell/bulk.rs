@@ -257,7 +257,7 @@ impl Frame {
             .iter()
             .map(|t| (t.before.clone(), t.after.clone()))
             .collect();
-        tags.sort_by(|a, b| crate::shell::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
+        tags.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
         self.preview.tags = tags;
         // A text's page and its folio as the card leaves them: a representation the card makes (the interruption points
         // of a move) and a page it makes (Move to page's new page) are in the candidate only, and a row read from the
@@ -295,7 +295,7 @@ impl Frame {
             .collect();
         xrefs.sort_by(|a, b| {
             a.0.cmp(&b.0)
-                .then_with(|| crate::shell::natural_cmp(&a.1.before, &b.1.before))
+                .then_with(|| crate::shell::natural::natural_cmp(&a.1.before, &b.1.before))
                 .then_with(|| a.1.before.cmp(&b.1.before))
                 .then_with(|| a.1.after.cmp(&b.1.after))
         });
@@ -318,7 +318,7 @@ impl Frame {
             })
             .collect();
         // In the order of the new numbers (doc 08 §5.4).
-        wires.sort_by(|a, b| crate::shell::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
+        wires.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
         self.preview.wires = wires;
     }
 

@@ -586,7 +586,7 @@ impl ShellModel {
                 function.to_string(),
             ));
         }
-        found.sort_by(|a, b| super::interruption::natural_cmp(&a.1, &b.1).then_with(|| a.2.cmp(&b.2)));
+        found.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.1, &b.1).then_with(|| a.2.cmp(&b.2)));
         for (key, tag, device, function) in found {
             out.entry(key).or_insert((device, tag, function));
         }

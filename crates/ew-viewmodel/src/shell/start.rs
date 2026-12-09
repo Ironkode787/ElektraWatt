@@ -8,7 +8,7 @@ pub(in crate::shell) mod drawing_import;
 // File ▸ Import… of EPLAN data: an EDZ, a parts XML, a report spreadsheet.
 pub(in crate::shell) mod eplan_import;
 // External change, cloud folders, .ewz, the upgrade, the merge driver
-pub(in crate::shell) mod external;
+pub(crate) mod external;
 pub(in crate::shell) mod onboarding;
 pub(in crate::shell) mod projects;
 // The start page's model: the recent projects, the folders not found, what new projects start from.

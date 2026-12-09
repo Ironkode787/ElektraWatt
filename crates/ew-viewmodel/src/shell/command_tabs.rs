@@ -123,7 +123,7 @@ impl Frame {
                 (id, session.device_tag(id).unwrap_or_default())
             })
             .collect();
-        out.sort_by(|a, b| super::natural_cmp(&a.1, &b.1));
+        out.sort_by(|a, b| super::natural::natural_cmp(&a.1, &b.1));
         out
     }
 
@@ -172,7 +172,7 @@ impl Frame {
             .into_iter()
             .map(|id| (id, session.device_tag(id).unwrap_or_default()))
             .collect();
-        out.sort_by(|a, b| super::natural_cmp(&a.1, &b.1));
+        out.sort_by(|a, b| super::natural::natural_cmp(&a.1, &b.1));
         out
     }
 }

@@ -42,7 +42,7 @@ use ew_api::output::{Id, Uuid};
 use ew_api::symbols::schema::{BridgeKind, BridgeSpec, ConnectionKind, Endpoint, Extra, PartRef};
 use serde_json::{Value, json};
 
-use super::schematic::interruption::natural_cmp;
+use super::natural::natural_cmp;
 use super::{Outcome, ShellModel};
 use crate::key;
 use crate::shell::Frame;

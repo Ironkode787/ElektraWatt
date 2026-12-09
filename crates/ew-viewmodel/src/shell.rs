@@ -57,7 +57,6 @@ pub use start::drawing_import::DrawingKind;
 pub use start::eplan_import::{EplanKind, EplanStep};
 // The imports whose reading runs as a job.
 mod read_jobs;
-pub(crate) use start::external::collision_count;
 // Edit ▸ Bridge terminals.
 mod bridge;
 // The Preview tab, the renumber dialogs and the purge.
@@ -65,7 +64,8 @@ mod bulk;
 mod delete;
 mod find;
 pub mod pages;
-pub(crate) use schematic::interruption::natural_cmp;
+// The natural order of names.
+pub(crate) mod natural;
 // The export job, the notifications, the recovery dialog.
 mod jobs;
 pub(crate) use jobs::file_url_of;

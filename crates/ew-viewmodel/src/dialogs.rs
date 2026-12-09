@@ -205,7 +205,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // Apply (the choices, Enter), All mine, All theirs, Decide later (Escape); the list of
         // fields with base, mine and theirs is the dialog's.
         Dialog::ExternalChange { rows } => {
-            external_change_spec(rows.len(), &crate::shell::collision_count(rows))
+            external_change_spec(rows.len(), &crate::shell::start::external::collision_count(rows))
         }
         // Upgrade and save (Enter) or Cancel.
         Dialog::ConfirmUpgrade { from } => upgrade_spec(from),
