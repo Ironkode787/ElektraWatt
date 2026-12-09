@@ -382,11 +382,9 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
     let tmp = ew_testdir::Tmp::new("parts-set-two-ways");
     let s = project(&tmp.0);
     let typed = ["1,500", "12,345", "1,000 kcmil"];
-    let mut table = String::from("Maker;Article;Kind;Cores;Size
-");
+    let mut table = String::from("Maker;Article;Kind;Cores;Size\n");
     for (i, size) in typed.iter().enumerate() {
-        table.push_str(&format!("Example;CY-{i};cable;3;{size}
-"));
+        table.push_str(&format!("Example;CY-{i};cable;3;{size}\n"));
     }
     let input = ImportInput::new("cables.csv", table.into_bytes()).expect("an input");
     let map = ColumnMap::new(

@@ -80,9 +80,11 @@ fn unknown_in(v: &mut Value, path: &[&str]) {
         at = &mut at[*p];
     }
     match at {
-        Value::Array(items) if !items.is_empty() => items.iter_mut().filter_map(Value::as_object_mut).for_each(|o| {
-            o.insert("x_walk".into(), json!(1));
-        }),
+        Value::Array(items) if !items.is_empty() => {
+            items.iter_mut().filter_map(Value::as_object_mut).for_each(|o| {
+                o.insert("x_walk".into(), json!(1));
+            })
+        }
         Value::Object(o) => {
             o.insert("x_walk".into(), json!(1));
         }
