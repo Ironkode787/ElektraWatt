@@ -386,7 +386,11 @@ fn a_length_longer_than_a_project_holds_is_refused_at_its_row() {
     let out = |typed: &str| format!("`{typed}` is out of range");
     for row in ["length", "start_x"] {
         for typed in ["9007199254740 mm", "9007199254 mm"] {
-            assert_eq!(refusal(edit(&s, "carrier", r1, row, typed)), out(typed), "{row} {typed}");
+            assert_eq!(
+                refusal(edit(&s, "carrier", r1, row, typed)),
+                out(typed),
+                "{row} {typed}"
+            );
         }
     }
     assert_eq!(

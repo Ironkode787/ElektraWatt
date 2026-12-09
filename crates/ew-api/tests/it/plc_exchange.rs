@@ -74,7 +74,8 @@ fn refused(s: &mut Session, name: &str, params: Value) -> String {
 /// A Bulk command previewed and committed, as a front end commits it.
 fn bulk(s: &mut Session, cmd: &dyn ew_api::DynCommand) -> ew_api::Receipt {
     let preview = s.preview(cmd).unwrap_or_else(|e| panic!("{}: {e}", cmd.name()));
-    s.commit(preview).unwrap_or_else(|e| panic!("{}: {e}", cmd.name()))
+    s.commit(preview)
+        .unwrap_or_else(|e| panic!("{}: {e}", cmd.name()))
 }
 
 fn device(s: &Session, tag: &str) -> Id<Device> {

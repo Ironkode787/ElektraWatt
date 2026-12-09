@@ -67,5 +67,10 @@ fn a_valve_added_past_a_terminals_range_is_the_engines_refusal() {
         &json!({"module": terminal.to_string(), "position": 4_294_967_297_u64}),
     );
     let words = "Set valve position: Position: invalid value: integer `4294967297`, expected a whole number";
-    assert_eq!(out, Outcome::Failed { message: words.into() });
+    assert_eq!(
+        out,
+        Outcome::Failed {
+            message: words.into()
+        }
+    );
 }

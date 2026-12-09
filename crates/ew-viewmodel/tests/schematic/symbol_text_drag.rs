@@ -110,7 +110,12 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
     // A script's slot past a symbol's slots is the engine's to refuse, in its words; nothing is hidden.
     let out = shell.dispatch("rep.hide_text", &json!({"slot": 70_000}));
     let words = "Move a symbol's text: Slot: invalid value: integer `70000`, expected a whole number";
-    assert_eq!(out, Outcome::Failed { message: words.into() });
+    assert_eq!(
+        out,
+        Outcome::Failed {
+            message: words.into()
+        }
+    );
     assert!(slot(&shell, tag.slot).is_some());
     done(&mut shell, "rep.hide_text", json!({"slot": tag.slot}));
     assert!(slot(&shell, tag.slot).is_none(), "the hidden text prints no more");
