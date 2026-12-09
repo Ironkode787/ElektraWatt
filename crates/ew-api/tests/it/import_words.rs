@@ -431,6 +431,21 @@ fn every_way_a_refusal_reaches_a_person_words_it_in_dutch() {
             "De importfunctie is gestopt door een interne fout bij het lezen van x.csv; er is niets geïmporteerd."
                 .into(),
         ),
+        // The stop of every importer in its one set of words (review pass 2).
+        (
+            "a stopped exchange file",
+            Box::new(PlcExchangeError::Panicked("tags.xlsx".to_owned())),
+            "The importer stopped on an internal error while reading tags.xlsx; nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van tags.xlsx; er is niets geïmporteerd."
+                .into(),
+        ),
+        (
+            "a stopped round trip",
+            Box::new(TableImportError::Panicked("x.csv".to_owned())),
+            "The importer stopped on an internal error while reading x.csv; nothing was imported.".into(),
+            "De importfunctie is gestopt door een interne fout bij het lezen van x.csv; er is niets geïmporteerd."
+                .into(),
+        ),
         (
             "a column map",
             Box::new(CatalogError::Map(MapError::BadKey("free_props.a b".to_owned()))),

@@ -402,7 +402,6 @@ eplan-geometry-invalid = De EPLAN-tekening bevat ongeldige coördinaten.
 eplan-pxf-version = Deze EPLAN PXF-versie wordt niet ondersteund; de lezer ondersteunt revisie 1.23.
 eplan-no-symbols = Er is geen ondersteunde symbooltekening of verbindingssjabloon gevonden.
 eplan-format-unsupported = Dit EPLAN-documenttype wordt niet ondersteund.
-symbol-import-stopped = De importfunctie is gestopt door een interne fout; er is niets geïmporteerd.
 symbol-function-connections = De functie bevat een ongeldige interne verbinding. Controleer de aansluitingsindexen en het verbindingstype.
 symbol-function-semantics = Niet-ondersteunde elektrische functiegegevens: { $p0 }. Kies een ondersteunde functie of corrigeer de verbindingsgegevens voor het opslaan.
 
@@ -1395,7 +1394,6 @@ plc-instrument-signal = rij { $p0 }: het signaaltype van { $p1 } is `{ $p2 }`; h
 plc-instrument-twice = rij { $p0 }: het kenmerk { $p1 } staat twee keer in de lijst
 plc-unwritable-rows = De PLC-kenmerkentabel zou { $p0 } rijen hebben; een blad bevat er hoogstens { $p1 }: exporteer minder stations.
 plc-unwritable = De PLC-kenmerkentabel kan niet als werkmap worden geschreven.
-plc-panicked = Het bestand lezen is binnen het programma mislukt; het project is ongewijzigd: meld het bestand.
 
 ## An import that is not applied, a re-import of a file that is no earlier import, a parts import that needs a bump
 

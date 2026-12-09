@@ -322,7 +322,7 @@ pub(super) fn run_plc_import(schema: &str, a: &PlcImportCli, io: &mut Io<'_>) ->
         resolutions: resolutions.unwrap_or_default(),
         ..PlcOptions::default()
     };
-    let import = match session.plc_import(&bytes, &options) {
+    let import = match session.plc_import(&file_name(&a.file), &bytes, &options) {
         Ok(i) => i,
         Err(e) => {
             errln!(io, "{}", refusal(&e));
@@ -377,7 +377,7 @@ pub(super) fn run_instrument_list(a: &InstrumentListArgs, io: &mut Io<'_>) -> i3
         Err(code) => return code,
     };
     let preview = session
-        .instrument_list(a.config.as_deref(), &bytes)
+        .instrument_list(a.config.as_deref(), &file_name(&a.file), &bytes)
         .map_err(|e| refusal(&e))
         .and_then(|command| session.preview(&command).map_err(error_line));
     let preview = match preview {
@@ -666,4 +666,12 @@ pub(crate) struct ImportPlcXlsxCli {
     /// The import's arguments.
     #[command(flatten)]
     pub(super) plc: PlcImportCli,
+}
+
+/// The name of the file at `path` as a refusal names it.
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
 }

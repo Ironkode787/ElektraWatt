@@ -59,7 +59,8 @@ fn import_error(e: &TableImportError) -> String {
         TableImportError::TooManyCells(n) => {
             strings::format(key!("error-table-import-many"), &[&n.to_string()])
         }
-        TableImportError::Panicked(file) => strings::format(key!("error-table-import-panicked"), &[file]),
+        // The stop of an importer, in its one set of words.
+        TableImportError::Panicked(_) => ew_api::import::Said::said(e, strings::rule_language()),
     }
 }
 
@@ -452,7 +453,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             import_error(&e),
-            "The table import stopped on an internal error while reading parts.csv; nothing was changed."
+            "The importer stopped on an internal error while reading parts.csv; nothing was imported."
         );
     }
 }

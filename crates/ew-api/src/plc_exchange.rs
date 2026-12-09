@@ -115,8 +115,8 @@ pub enum PlcExchangeError {
     InstrumentList(ew_plc::instrument::InstrumentListError),
     /// The tag table cannot be written as a workbook.
     Unwritable(ew_reports::xlsx::XlsxError),
-    /// Reading the file panicked; the model is as it was (NFR-REL-12).
-    Panicked,
+    /// Reading the file (its name) panicked; the model is as it was (NFR-REL-12).
+    Panicked(String),
 }
 
 impl PlcExchangeError {
@@ -173,7 +173,10 @@ impl PlcExchangeError {
             PlcExchangeError::Unwritable(X::TooManyColumns(..) | X::Zip(_) | X::NoBaseDigest(_)) => {
                 text!("plc-unwritable")
             }
-            PlcExchangeError::Panicked => text!("plc-panicked"),
+            // The stop of an importer, in its one set of words.
+            PlcExchangeError::Panicked(file) => {
+                crate::import::Refusal::Panicked { file: file.clone() }.text()
+            }
         }
     }
 }
@@ -446,15 +449,20 @@ impl Session {
         })
     }
 
-    /// The preview of the exchange file `bytes` (an AML file, or a TIA tag workbook) against configuration project
+    /// The preview of the exchange file `file`, read as `bytes` (an AML file, or a TIA tag workbook), against configuration project
     /// `config` (doc 10 §4.4, §4.5), with the command that applies it under `options.resolutions`.
     ///
     /// # Errors
     ///
     /// [`PlcExchangeError::NoConfig`]; [`PlcExchangeError::Refused`] for a file that is neither, is beyond a limit
     /// or is not well-formed, with the reader's reason; [`PlcExchangeError::Panicked`].
-    pub fn plc_import(&self, bytes: &[u8], options: &PlcOptions) -> Result<PlcImport, PlcExchangeError> {
-        self.plc_import_read(options)?.run(bytes)
+    pub fn plc_import(
+        &self,
+        file: &str,
+        bytes: &[u8],
+        options: &PlcOptions,
+    ) -> Result<PlcImport, PlcExchangeError> {
+        self.plc_import_read(options)?.run(file, bytes)
     }
 
     /// What [`Session::plc_import`] takes from the session (the configuration project, its image, its last exchange and
@@ -492,14 +500,14 @@ pub struct PlcImportRead {
 }
 
 impl PlcImportRead {
-    /// The preview of the exchange file `bytes`, as [`Session::plc_import`] makes it.
+    /// The preview of the exchange file `file`, read as `bytes`, as [`Session::plc_import`] makes it.
     ///
     /// # Errors
     ///
     /// As [`Session::plc_import`].
-    pub fn run(&self, bytes: &[u8]) -> Result<PlcImport, PlcExchangeError> {
+    pub fn run(&self, file: &str, bytes: &[u8]) -> Result<PlcImport, PlcExchangeError> {
         let options = &self.options;
-        let (image, format, version) = guard(|| read_exchange_file(bytes, options.lang.as_deref()))?;
+        let (image, format, version) = guard(file, || read_exchange_file(bytes, options.lang.as_deref()))?;
         let vocabulary = match format {
             ExchangeFormat::TiaXlsx => Vocabulary::Tags {
                 comment: ew_plc::tia::comment_field(options.lang.as_deref()),
@@ -594,7 +602,7 @@ impl Session {
         })
     }
 
-    /// The instrument list `bytes` (a CSV, or the first sheet of a workbook; doc 10 §4.7, FR-PLC-050) as the
+    /// The instrument list `file`, read as `bytes` (a CSV, or the first sheet of a workbook; doc 10 §4.7, FR-PLC-050), as the
     /// `plc.apply_instrument_list` command for configuration project `config`.
     ///
     /// # Errors
@@ -604,11 +612,12 @@ impl Session {
     pub fn instrument_list(
         &self,
         config: Option<&str>,
+        file: &str,
         bytes: &[u8],
     ) -> Result<AnyCommand, PlcExchangeError> {
         let q = self.query();
         let cfg = config_project(&q, config)?;
-        let rows = guard(|| {
+        let rows = guard(file, || {
             let limits = ew_import_catalog::table_limits();
             let format = SourceFormat::detect(bytes);
             let unreadable = |e: &ew_interop_api::ImportError| PlcExchangeError::Refused(e.clone());
@@ -637,9 +646,10 @@ fn counts(projection: &Projection) -> [usize; 4] {
     [of("station"), of("module"), of("channel"), of("tag")]
 }
 
-/// Runs a read of foreign bytes inside `catch_unwind` (NFR-REL-12).
-fn guard<T>(read: impl FnOnce() -> Result<T, PlcExchangeError>) -> Result<T, PlcExchangeError> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or(Err(PlcExchangeError::Panicked))
+/// Runs a read of the foreign file `file` inside `catch_unwind` (NFR-REL-12).
+fn guard<T>(file: &str, read: impl FnOnce() -> Result<T, PlcExchangeError>) -> Result<T, PlcExchangeError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read))
+        .unwrap_or_else(|_| Err(PlcExchangeError::Panicked(file.to_owned())))
 }
 
 /// An exchange file as its image, with the format and version it is: a workbook (a ZIP) is a TIA tag table, in

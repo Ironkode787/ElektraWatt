@@ -662,7 +662,7 @@ fn a_panicking_table_read_fails_with_s2_and_changes_nothing() {
     shell.set_job_panic_for_tests(Some("table-read"));
     assert_eq!(
         failed(&mut shell, "navigator.import_table", json!({"path": text(&file)})),
-        "The table import stopped on an internal error while reading y.xlsx; nothing was changed."
+        "The importer stopped on an internal error while reading y.xlsx; nothing was imported."
     );
     assert!(shell.properties().card().is_none(), "no card");
     assert!(

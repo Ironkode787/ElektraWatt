@@ -196,7 +196,7 @@ fn a_panicking_read_gives_s2_and_changes_nothing() {
     .unwrap_err();
     assert_eq!(
         e.to_string(),
-        "The table import stopped on an internal error while reading x1021.csv; nothing was changed."
+        "The importer stopped on an internal error while reading x1021.csv; nothing was imported."
     );
     let e = ew_api::output::guard_table_read("x1021.csv", || {
         session.table_import(csv.as_bytes(), &ImportTableOptions::default())

@@ -57,7 +57,7 @@ impl ShellModel {
         let bytes = or_return!(read_exchange_file(&path, &file));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let config = config.to_string();
-        let cmd = match session.instrument_list(Some(&config), &bytes) {
+        let cmd = match session.instrument_list(Some(&config), &file, &bytes) {
             Ok(cmd) => cmd,
             Err(e) => {
                 return failed(
@@ -355,8 +355,11 @@ impl ShellModel {
         // The file read and merged as a job, the preview opened at its end.
         let name = file.clone();
         self.start_read(&name, move |_| {
-            let import = read_exchange_file(&path, &file)
-                .map(|bytes| reader.run(&bytes).map_err(|e| e.said(strings::rule_language())));
+            let import = read_exchange_file(&path, &file).map(|bytes| {
+                reader
+                    .run(&file, &bytes)
+                    .map_err(|e| e.said(strings::rule_language()))
+            });
             Ok(
                 Box::new(move |s: &mut ShellModel| s.plc_import_read(path, file, complete, import))
                     as crate::shell::read_jobs::Finish,

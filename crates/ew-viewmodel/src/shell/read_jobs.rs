@@ -151,7 +151,15 @@ impl ShellModel {
                 self.notify(message.clone(), false);
                 Outcome::Failed { message }
             }
-            JobEnd::Panicked | JobEnd::Failed(_) => failed(key!("error-import-panicked"), &[&pending.name]),
+            // The stop of an importer, in its one set of words.
+            JobEnd::Panicked | JobEnd::Failed(_) => Outcome::Failed {
+                message: ew_api::import::Said::said(
+                    &ew_api::import::Refusal::Panicked {
+                        file: pending.name.clone(),
+                    },
+                    strings::rule_language(),
+                ),
+            },
         }
     }
 }

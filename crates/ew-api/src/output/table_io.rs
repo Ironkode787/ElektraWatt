@@ -210,9 +210,7 @@ impl crate::import::Said for TableImportError {
             TableImportError::TooManyCells(n) => {
                 format!("{n} changed cells are more than the 10,000 one import applies; split the file")
             }
-            TableImportError::Panicked(file) => format!(
-                "The table import stopped on an internal error while reading {file}; nothing was changed."
-            ),
+            TableImportError::Panicked(file) => crate::import::Refusal::Panicked { file: file.clone() }.said(lang),
         }
     }
 }

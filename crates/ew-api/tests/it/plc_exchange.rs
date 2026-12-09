@@ -130,7 +130,7 @@ fn aml(s: &mut Session) -> String {
 }
 
 fn import(s: &Session, bytes: &[u8]) -> PlcImport {
-    s.plc_import(bytes, &PlcOptions::default())
+    s.plc_import("plc.aml", bytes, &PlcOptions::default())
         .expect("the file is read")
 }
 
@@ -455,7 +455,7 @@ fn a_file_that_comes_back_merges_three_ways() {
         ..PlcOptions::default()
     };
     let taken = s
-        .plc_import(theirs.as_bytes(), &options)
+        .plc_import("plc.aml", theirs.as_bytes(), &options)
         .expect("the file is read");
     bulk(&mut s, &taken.apply);
     assert_eq!(symbol(&s.query()).as_deref(), Some("CL_V_01A"));
@@ -554,7 +554,7 @@ fn a_module_the_project_lacks_is_parked_and_created_on_request() {
         ..PlcOptions::default()
     };
     let create = s
-        .plc_import(theirs.as_bytes(), &options)
+        .plc_import("plc.aml", theirs.as_bytes(), &options)
         .expect("the file is read");
     bulk(&mut s, &create.apply);
     let q = s.query();
@@ -797,7 +797,7 @@ fn an_instrument_list_reserves_spare_channels() {
     }
     list.push_str("CV-L-01;Level;AI;4..20 mA;Hall 1;-104A1\n");
     let command = s
-        .instrument_list(None, list.as_bytes())
+        .instrument_list(None, "list.csv", list.as_bytes())
         .expect("the list is read");
     let devices = s.query().devices().len();
     let receipt = bulk(&mut s, &command);
@@ -854,7 +854,7 @@ fn an_instrument_list_reserves_spare_channels() {
     );
 
     let again = s
-        .instrument_list(None, list.as_bytes())
+        .instrument_list(None, "list.csv", list.as_bytes())
         .expect("the list is read");
     let preview = s.preview(&again).expect("the preview");
     assert_eq!(preview.op_count(), 0, "the same list changes nothing");
@@ -869,18 +869,18 @@ fn a_file_that_is_no_exchange_file_is_refused() {
         (b"<!DOCTYPE x><CAEXFile SchemaVersion=\"2.15\"/>", "DOCTYPE"),
         (b"PK\x03\x04 not a workbook", "the file cannot be read"),
     ] {
-        let e = s.plc_import(bytes, &PlcOptions::default()).expect_err(want);
+        let e = s.plc_import("plc.aml", bytes, &PlcOptions::default()).expect_err(want);
         assert!(e.said_by_default().contains(want), "{e}");
     }
     let e = s
-        .instrument_list(None, b"name,kind\nA,B\n")
+        .instrument_list(None, "list.csv", b"name,kind\nA,B\n")
         .expect_err("no instrument list");
     assert!(
         e.said_by_default().contains("it is not an instrument list"),
         "{e}"
     );
     let e = s
-        .instrument_list(None, b"tag,signal type\nCV-V-40,relay\n")
+        .instrument_list(None, "list.csv", b"tag,signal type\nCV-V-40,relay\n")
         .expect_err("no signal type");
     assert!(
         e.said_by_default()
@@ -913,7 +913,7 @@ fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
     };
     // A workbook without the columns of a tag table.
     let e = s
-        .plc_import(&book, &PlcOptions::default())
+        .plc_import("plc.aml", &book, &PlcOptions::default())
         .expect_err("no tag table");
     both(
         &e,
@@ -924,6 +924,7 @@ fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
     let e = s
         .instrument_list(
             None,
+            "list.csv",
             b"name,kind
 A,B
 ",
@@ -937,6 +938,7 @@ A,B
     let e = s
         .instrument_list(
             None,
+            "list.csv",
             b"tag,signal type
 CV-V-40,relay
 ",
@@ -950,7 +952,7 @@ CV-V-40,relay
     // A project that has no PLC configuration project, and a name it does not have.
     let blank = common::new_project(7);
     let e = blank
-        .plc_import(&book, &PlcOptions::default())
+        .plc_import("plc.aml", &book, &PlcOptions::default())
         .expect_err("no configuration");
     both(
         &e,
@@ -962,7 +964,7 @@ CV-V-40,relay
         ..PlcOptions::default()
     };
     let e = blank
-        .plc_import(&book, &named)
+        .plc_import("plc.aml", &book, &named)
         .expect_err("no such configuration");
     both(
         &e,
@@ -1229,20 +1231,20 @@ fn a_damaged_workbook_or_list_never_panics() {
     let mut s = exchange();
     let table = export(&mut s, PlcFormat::TiaXlsx);
     let panicked = |e: &ew_api::plc_exchange::PlcExchangeError| {
-        matches!(e, ew_api::plc_exchange::PlcExchangeError::Panicked)
+        matches!(e, ew_api::plc_exchange::PlcExchangeError::Panicked(_))
     };
     for cut in (0..table.len()).step_by(37) {
-        if let Err(e) = s.plc_import(&table[..cut], &PlcOptions::default()) {
+        if let Err(e) = s.plc_import("plc.aml", &table[..cut], &PlcOptions::default()) {
             assert!(!panicked(&e), "the workbook cut at {cut}");
         }
     }
     for (i, byte) in (0..table.len()).step_by(41).zip(b"\0\xffPK<>\"=".iter().cycle()) {
         let mut damaged = table.clone();
         damaged[i] = *byte;
-        if let Err(e) = s.plc_import(&damaged, &PlcOptions::default()) {
+        if let Err(e) = s.plc_import("plc.aml", &damaged, &PlcOptions::default()) {
             assert!(!panicked(&e), "the workbook with byte {i} replaced");
         }
-        if let Err(e) = s.instrument_list(None, &damaged) {
+        if let Err(e) = s.instrument_list(None, "list.csv", &damaged) {
             assert!(
                 !panicked(&e),
                 "the workbook as an instrument list, byte {i} replaced"
@@ -1253,7 +1255,7 @@ fn a_damaged_workbook_or_list_never_panics() {
     for (i, byte) in (0..list.len()).zip(b"\0\xff\";\n,".iter().cycle()) {
         let mut damaged = list.to_vec();
         damaged[i] = *byte;
-        if let Err(e) = s.instrument_list(None, &damaged) {
+        if let Err(e) = s.instrument_list(None, "list.csv", &damaged) {
             assert!(!panicked(&e), "the list with byte {i} replaced");
         }
     }
@@ -1670,7 +1672,7 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         ..PlcOptions::default()
     };
     let e = s
-        .preview(&s.plc_import(&neutral, &taken).unwrap().apply)
+        .preview(&s.plc_import("plc.aml", &neutral, &taken).unwrap().apply)
         .expect_err("a comment without a language over languages")
         .to_string();
     assert!(e.contains("do not replace each other"), "{e}");
@@ -1686,7 +1688,7 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         .expect("the German table");
     s.execute(e.record.as_ref().unwrap()).unwrap();
     let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Zufuhr".to_owned());
-    let applied = s.plc_import(&edited, &german).unwrap().apply;
+    let applied = s.plc_import("plc.aml", &edited, &german).unwrap().apply;
     bulk(&mut s, &applied);
     let c = comment(&s);
     for (lang, text) in [("en-GB", "Feed"), ("nl-NL", "Toevoer"), ("de-DE", "Zufuhr")] {
@@ -1706,7 +1708,7 @@ fn a_tag_the_complete_table_lacks_is_removed_and_kept() {
         complete: true,
         ..PlcOptions::default()
     };
-    let back = s.plc_import(&short, &complete).unwrap();
+    let back = s.plc_import("plc.aml", &short, &complete).unwrap();
     let removed: Vec<&str> = back.plan.removed.iter().map(|(_, _, n)| n.as_str()).collect();
     assert_eq!(removed, [FIRST]);
     bulk(&mut s, &back.apply);

@@ -175,7 +175,7 @@ fn import_table_a_panicking_read_ends_with_s2_and_changes_nothing() {
     assert_eq!(o.status.code(), Some(2), "{}", stderr(&o));
     assert_eq!(
         last_line(&o),
-        "error: the table import stopped on an internal error while reading pages.csv; nothing was changed."
+        "error: the importer stopped on an internal error while reading pages.csv; nothing was imported."
     );
     assert_eq!(stdout(&o), "");
     assert!(tree(&project) == before, "the copy's files changed");

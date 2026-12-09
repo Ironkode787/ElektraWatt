@@ -226,7 +226,9 @@ impl ShellModel {
                 return self.import_failed(&name, &why);
             }
             ew_api::ew_jobs::JobEnd::Panicked | ew_api::ew_jobs::JobEnd::Failed(_) => {
-                return failed(key!("error-import-panicked"), &[&name]);
+                let message =
+                    ew_api::import::Refusal::Panicked { file: name.clone() }.said(strings::rule_language());
+                return Outcome::Failed { message };
             }
         };
         let Some(apply) = pending.apply else {

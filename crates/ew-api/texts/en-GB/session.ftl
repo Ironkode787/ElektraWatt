@@ -421,7 +421,6 @@ eplan-geometry-invalid = The EPLAN drawing contains invalid coordinates.
 eplan-pxf-version = This EPLAN PXF version is unsupported; the reader supports revision 1.23.
 eplan-no-symbols = No supported symbol drawing or connection template was found.
 eplan-format-unsupported = This EPLAN document type is unsupported.
-symbol-import-stopped = The importer stopped on an internal error; nothing was imported.
 symbol-function-connections = The function contains an invalid internal connection. Check its pin indices and link kind.
 symbol-function-semantics = Unsupported electrical function data: { $p0 }. Choose a supported function or correct its connection data before saving.
 
@@ -1421,7 +1420,6 @@ plc-instrument-signal = row { $p0 }: the signal type of { $p1 } is `{ $p2 }`; it
 plc-instrument-twice = row { $p0 }: the tag { $p1 } is in the list twice
 plc-unwritable-rows = The tag table would have { $p0 } rows; a sheet holds at most { $p1 }: export fewer stations.
 plc-unwritable = The tag table cannot be written as a workbook.
-plc-panicked = Reading the file failed inside the program; the project is unchanged: report the file.
 
 ## An import that is not applied, a re-import of a file that is no earlier import, a parts import that needs a bump
 

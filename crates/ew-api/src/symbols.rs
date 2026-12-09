@@ -215,7 +215,8 @@ fn front_door(
     }) {
         Ok(Drafts(drafts)) => drafts,
         Err(Refusal::Import(_)) => Err(Error::Refused(limit)),
-        Err(_) => Err(Error::Refused(text!("symbol-import-stopped"))),
+        // The stop of an importer, in its one set of words.
+        Err(refusal) => Err(Error::Refused(refusal.text())),
     }
 }
 
@@ -1545,7 +1546,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             e.to_string(),
-            "The importer stopped on an internal error; nothing was imported."
+            "The importer stopped on an internal error while reading x.edz; nothing was imported."
         );
         let e = front_door("x.edz", &[17 * 1024 * 1024], text!("eplan-input-limit"), || {
             Ok(Vec::new())
