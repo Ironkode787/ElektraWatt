@@ -37,6 +37,7 @@ command-bus-cable-set = Set the cable and plugs of a bus line
 command-box-black = Draw black box
 command-box-reshape = Reshape box
 command-box-structure = Draw structure box
+command-cable-apply = Cable from wires
 command-cable-create = Create cable
 command-cable-delete = Delete cable
 command-check-unwaive = Remove waiver

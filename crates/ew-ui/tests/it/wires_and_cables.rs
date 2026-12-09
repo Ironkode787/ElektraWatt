@@ -546,8 +546,11 @@ fn cable_makes_the_selected_wires_a_cable_in_one_step() {
     );
     let added = &d.shell_mut().recorded_commands()[steps..];
     assert_eq!(added.len(), 1, "one step");
-    assert_eq!(added[0].cmd, "cable.create");
-    let conductors = added[0].params["conductors"].as_array().unwrap().clone();
+    assert_eq!(added[0].cmd, "cable.apply");
+    let conductors = added[0].params["cable"]["new"]["conductors"]
+        .as_array()
+        .unwrap()
+        .clone();
     let t = tables(&mut d);
     let wire = |i: usize| json!([t.connections[i].id.to_string()]);
     assert_eq!(

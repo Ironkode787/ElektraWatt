@@ -16,18 +16,17 @@
 //!   potential says it is ([`Session::assign_cores`]: its type, or without one a name that is a type's own word, `N`,
 //!   `PE`, `L1`…): an N the blue core, a PE the green-yellow one, and the others, in the rows' order, the type's next
 //!   free core that is not green-yellow (HD 308 S2). A row whose core is emptied leaves the cable.
-//! - **Apply** ([`Session::cable_apply`]): a new cable is one `cable.create` whose conductors list their wires (one
-//!   transaction, one undo step); an existing cable is one `fields.set_many` (its tag, its cores' cross-section and
-//!   colour where the type changes them, the wires that change core or leave) and, for cores the cable does not have
-//!   yet, one `conductor.add` with their wires (a core no wire takes, a shield, with none). A core of the cable that
-//!   the type does not name goes (`edit.delete` after the wires left it), so the cable reads as its type, as a cable
-//!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores.
+//! - **Apply** ([`Session::cable_apply`]) is one `cable.apply`: one transaction, one undo step, whole or not at all. A
+//!   new cable is made as `cable.create` makes it, its conductors listing their wires; an existing cable gets the
+//!   cores it does not have yet with their wires (a core no wire takes, a shield, with none), its fields set (its tag,
+//!   its cores' cross-section and colour where the type changes them, the wires that change core or leave), and the
+//!   cores the type does not name deleted after the wires left them, so the cable reads as its type, as a cable
+//!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores. The
+//!   length typed is set in the same step.
 
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{
-    AddConductors, ConductorSpec, CreateCable, DeleteSelection, KindName, SetFields, SetManyFields, TargetRef,
-};
+use ew_commands::commands::{ApplyCable, ConductorSpec, KindName, SetFields, TargetRef};
 use ew_derive::PotentialPartition;
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -38,7 +37,7 @@ use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use crate::output::Uuid;
-use crate::{AnyCommand, DynCommand, Session};
+use crate::{AnyCommand, Session};
 
 /// One core of a cable type: its identification, its colour and its cross-section, as a cable part stores them (an AWG
 /// cross-section and a foreign colour code kept).
@@ -439,9 +438,10 @@ impl Session {
         assign_cores(cores, rows, &said)
     }
 
-    /// The command or commands of the Cable form (module documentation): the cable `cable` (none: a new one), the tag
-    /// typed when it is to be frozen (its parsed `tag.frozen` value), the type `type_text` and the rows (a wire and its
-    /// core; an empty core leaves the cable). Nothing to change gives no command.
+    /// The one `cable.apply` of the Cable form (module documentation): the cable `cable` (none: a new one), the tag
+    /// typed when it is to be frozen (its parsed `tag.frozen` value), the type `type_text`, the rows (a wire and its
+    /// core; an empty core leaves the cable) and the length typed (`cable.length`'s value). Nothing to change gives no
+    /// command.
     ///
     /// # Errors
     ///
@@ -454,7 +454,8 @@ impl Session {
         frozen_tag: Option<Value>,
         type_text: &str,
         rows: &[(Uuid, String)],
-    ) -> Result<Vec<Box<dyn DynCommand>>, CableRefused> {
+        length: Option<Value>,
+    ) -> Result<Option<AnyCommand>, CableRefused> {
         let refused = |key: &'static str, args: Vec<String>| CableRefused { key, args };
         let Some((cores, part)) = self.cable_type(cable, type_text) else {
             return Err(refused(
@@ -501,18 +502,40 @@ impl Session {
             }
             s
         };
+        // The one command, read by the engine: the cores and the tag are what a person typed, and the engine refuses one
+        // that does not read in words, naming the field.
+        let apply = |cable: Value, add: Vec<Value>, edits: Vec<SetFields>, delete: Vec<TargetRef>| {
+            let mut params = json!({ "cable": cable });
+            if !add.is_empty() {
+                params["add"] = Value::Array(add);
+            }
+            if !edits.is_empty() {
+                params["edits"] = serde_json::to_value(&edits).expect("a command has a JSON form");
+            }
+            if !delete.is_empty() {
+                params["delete"] = serde_json::to_value(&delete).expect("a command has a JSON form");
+            }
+            if let Some(length) = &length {
+                params["length"] = length.clone();
+            }
+            AnyCommand::named::<ApplyCable>(params)
+        };
         let Some(cable) = cable else {
             let mut params = match part.and_then(|p| self.create_cable(p)) {
                 Some(create) => serde_json::to_value(&create).expect("a command has a JSON form"),
                 None => json!({}),
             };
             // The type's cores are the part's command's conductors, its shields among them ([`Session::cable_type`]).
-            // The cores and the tag are what a person typed: the engine reads and refuses them, naming the field.
             params["conductors"] = Value::Array(cores.iter().map(spec).collect());
             if let Some(tag) = frozen_tag {
                 params["frozen_tag"] = tag;
             }
-            return Ok(vec![Box::new(AnyCommand::named::<CreateCable>(params))]);
+            return Ok(Some(apply(
+                json!({ "new": params }),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            )));
         };
         let q = self.query();
         // The cores the type does not name: one left with a wire is refused in words, the others go, as a cable part's
@@ -600,24 +623,17 @@ impl Session {
                 added.push(spec(t));
             }
         }
-        let mut out: Vec<Box<dyn DynCommand>> = Vec::new();
-        if !added.is_empty() {
-            out.push(Box::new(AnyCommand::named::<AddConductors>(
-                json!({ "cable": cable.to_string(), "conductors": added }),
-            )));
+        if added.is_empty() && edits.is_empty() && gone.is_empty() && length.is_none() {
+            return Ok(None);
         }
-        if !edits.is_empty() {
-            let set = SetManyFields {
-                edits,
-                copies: Vec::new(),
-            };
-            out.push(Box::new(set));
-        }
-        // After the wires left them.
-        if !gone.is_empty() {
-            out.push(Box::new(DeleteSelection { targets: gone }));
-        }
-        Ok(out)
+        // The cores the cable lacks added, its fields set, then the cores the type does not name deleted after the
+        // wires left them: `cable.apply`'s order.
+        Ok(Some(apply(
+            json!({ "existing": cable.to_string() }),
+            added,
+            edits,
+            gone,
+        )))
     }
 }
 

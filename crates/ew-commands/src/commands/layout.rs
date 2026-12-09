@@ -64,7 +64,7 @@ use assemblies::rail_in_sentence;
 pub use assemblies::{AutoFill, FillOrder, PlaceAssembly};
 pub(crate) use features::hole_member;
 pub use features::{AddFeature, EditFeature, HoleChoiceEdit, PlaceGlands};
-pub(crate) use follow::{follow_device_parts, push_after_growth};
+pub(crate) use follow::{follow_device_parts, followed, push_after_growth};
 pub use route::LayoutRoute;
 pub use surfaces::{AddSurface, EditSurface, FaceParam};
 use things::shift_on_surface;

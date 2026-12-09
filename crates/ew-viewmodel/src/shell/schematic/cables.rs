@@ -34,7 +34,6 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, SelectionChange, selection_kinds};
 use ew_api::commands::DeleteCable;
-use ew_api::commands::{KindName, SetFields};
 
 /// The action of New cable….
 const NEW: &str = "cable.new";
@@ -544,16 +543,20 @@ impl ShellModel {
                 return self.form_failed(FROM_WIRES, message);
             }
         }
-        let commands = match project.session.cable_apply(cable, frozen, &type_text, &rows) {
-            Ok(commands) => commands,
+        // One `cable.apply`, the length with it: one undo step, whole or not at all.
+        let command = match project
+            .session
+            .cable_apply(cable, frozen, &type_text, &rows, length)
+        {
+            Ok(command) => command,
             Err(refused) => {
                 let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
                 let message = strings::format(Key::run_time(refused.key), &args);
                 return self.form_failed(FROM_WIRES, message);
             }
         };
-        for cmd in &commands {
-            match self.commit_from_host(cmd.as_ref()) {
+        if let Some(cmd) = &command {
+            match self.commit_from_host(cmd) {
                 Outcome::Done => {}
                 Outcome::Failed { message } => return self.form_failed(FROM_WIRES, message),
                 other => return other,
@@ -567,20 +570,6 @@ impl ShellModel {
                     .and_then(|(w, _)| p.session.cable_of_wire(*w))
             })
         });
-        if let (Some(c), Some(value)) = (made, length) {
-            let set = SetFields {
-                kind: KindName::Device,
-                targets: vec![Id::from_uuid(c)],
-                path: "cable.length".to_owned(),
-                value,
-                copies: Vec::new(),
-            };
-            match self.commit_from_host(&set) {
-                Outcome::Done => {}
-                Outcome::Failed { message } => return self.form_failed(FROM_WIRES, message),
-                other => return other,
-            }
-        }
         let tag = self
             .project
             .as_ref()

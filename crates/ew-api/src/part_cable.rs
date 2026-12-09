@@ -79,7 +79,7 @@ const MAX_CORES: usize = 99;
 pub struct CableRows {
     /// The number of cores without the shield, as typed.
     pub cores: String,
-    /// The cross-section, as typed (`1.5`, `1,5`, `AWG20`, `250 kcmil`).
+    /// The cross-section, as typed (`1.5 mm²`, `1,5`, `AWG20`, `250 kcmil`); a bare number is in mm².
     pub csa: String,
     /// Whether one core is the green-yellow protective conductor.
     pub pe: bool,
@@ -100,7 +100,7 @@ impl CableRows {
     pub(crate) fn new_cable() -> CableRows {
         CableRows {
             cores: "3".to_owned(),
-            csa: "1.5".to_owned(),
+            csa: "1.5 mm\u{b2}".to_owned(),
             pe: true,
             marking: "hd308".to_owned(),
             table: Vec::new(),
@@ -303,15 +303,14 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
         };
     }
     let plain: Vec<&CableCore> = cores.iter().filter(|c| !c.shield).collect();
-    // A cross-section in any unit, as the form's reader takes it back (`1.5`, `AWG20`, `250 kcmil`).
+    // A cross-section with its unit, as the form's reader takes it back (`1.5 mm²`, `AWG20`, `250 kcmil`).
     let csas: Vec<String> = plain
         .iter()
-        .filter_map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_text))
+        .filter_map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_with_unit))
         .collect();
+    // Every code as written, one outside the project's table (a foreign `BR`) too.
     let codes = |c: Option<&ColourSpec>| -> Vec<String> {
-        serde_json::to_value(c)
-            .ok()
-            .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
+        c.map(|c| c.codes().iter().map(ew_derive::text::colour_code_text).collect())
             .unwrap_or_default()
     };
     let mut rows = CableRows {
@@ -360,6 +359,7 @@ impl Session {
         rows: &mut CableRows,
         (m, row): (&str, Option<usize>),
         text: &str,
+        held: &[CableCore],
     ) -> Vec<DraftMessage> {
         let before = rows.marking.clone();
         let t = text.trim();
@@ -368,7 +368,7 @@ impl Session {
             ("bus", _) => {
                 rows.bus = t.to_owned();
                 rows.fill_bus_cores(None);
-                return self.check_cable(rows);
+                return self.check_cable(rows, held);
             }
             ("cores", _) => {
                 rows.cores = text.to_owned();
@@ -394,13 +394,15 @@ impl Session {
             _ => {}
         }
         rows.fit_table(&before);
-        self.check_cable(rows)
+        self.check_cable(rows, held)
     }
 
-    /// The messages of the cable section `rows`: the count a whole number from 1 to 99, the cross-section one above
-    /// nothing in any unit, a protective conductor only beside another core, a marking of [`CABLE_MARKINGS`]; the own marking's
-    /// cores each named, once, with a colour the project knows or none.
-    pub(crate) fn check_cable(&self, rows: &CableRows) -> Vec<DraftMessage> {
+    /// The messages of the cable section `rows` of a part whose cores were `held`: the count a whole number from 1 to
+    /// 99, the cross-section one above nothing in any unit, a protective conductor only beside another core, a marking
+    /// of [`CABLE_MARKINGS`]; the own marking's cores each named, once, with a colour the project knows
+    /// ([`Session::typed_colours`], the rule of the Cable form's cores) or none, or the colour the row held, left as
+    /// it was shown.
+    pub(crate) fn check_cable(&self, rows: &CableRows, held: &[CableCore]) -> Vec<DraftMessage> {
         let mut out = Vec::new();
         match rows.count() {
             None => out.push(message(
@@ -446,7 +448,8 @@ impl Session {
                         &[&(i + 1).to_string(), core],
                     ));
                 }
-                let known = self.typed_colours(colour).is_ok_and(|c| c.len() <= 1);
+                let known = kept_colour(held, i, colour).is_some()
+                    || self.typed_colours(colour).is_ok_and(|c| c.len() <= 1);
                 if !known {
                     out.push(message(
                         &format!("cable.colour.{i}"),
@@ -459,10 +462,17 @@ impl Session {
         out
     }
 
-    /// The part's `cable_cores` of the cable section `rows` (module documentation); the first message when it does not
-    /// parse.
-    pub(crate) fn cable_cores(&self, rows: &CableRows) -> Result<Vec<CableCore>, DraftMessage> {
-        if let Some(m) = self.check_cable(rows).into_iter().next() {
+    /// The part's `cable_cores` of the cable section `rows` of a part whose cores were `held` (module documentation);
+    /// the first message when it does not parse. A colour cell left as it was shown keeps the row's colour, one outside
+    /// the project's table too, and the cross-section left as shown keeps each core's; a core that comes out as it
+    /// was held (its designation, colour and cross-section) is the held core byte for byte, with its pair and every
+    /// member the form has no column for, and so is the shield.
+    pub(crate) fn cable_cores(
+        &self,
+        rows: &CableRows,
+        held: &[CableCore],
+    ) -> Result<Vec<CableCore>, DraftMessage> {
+        if let Some(m) = self.check_cable(rows, held).into_iter().next() {
             return Err(m);
         }
         let own = rows.marking == "own";
@@ -472,10 +482,13 @@ impl Session {
             .enumerate()
             .map(|(i, c)| {
                 let mut v = json!({ "core": c.core });
-                // An own colour in the project's codes (a profile's colour name is its code).
+                // An own colour in the project's codes (a profile's colour name is its code); a cell left as it was is
+                // given its held colour below.
                 let colour = if own {
                     let typed = rows.table.get(i).map_or("", |r| r.1.as_str());
-                    let codes = self.typed_colours(typed).ok().and_then(|mut t| t.pop());
+                    let codes = (kept_colour(held, i, typed).is_none())
+                        .then(|| self.typed_colours(typed).ok().and_then(|mut t| t.pop()))
+                        .flatten();
                     codes.filter(|c| !c.is_empty()).map(|c| json!(c))
                 } else {
                     c.colour.map(|c| json!(c))
@@ -496,9 +509,46 @@ impl Session {
         if rows.shield {
             cores.push(json!({ "core": "SHIELD", "shield": true }));
         }
-        serde_json::from_value(Value::Array(cores))
-            .map_err(|e| said("cable.cores", crate::serde_error_text(&e)))
+        let mut cores: Vec<CableCore> = serde_json::from_value(Value::Array(cores))
+            .map_err(|e| said("cable.cores", crate::serde_error_text(&e)))?;
+        // What a row left as it was held stays.
+        let plain: Vec<&CableCore> = held.iter().filter(|c| !c.shield).collect();
+        let size_kept = rows.csa == rows_of(held, None).csa;
+        for (i, core) in cores.iter_mut().enumerate() {
+            if core.shield {
+                if let Some(h) = held.iter().find(|h| h.shield) {
+                    *core = h.clone();
+                }
+                continue;
+            }
+            if own && let Some(colour) = kept_colour(held, i, rows.table.get(i).map_or("", |r| r.1.as_str()))
+            {
+                core.colour = colour;
+            }
+            let Some(h) = plain.iter().find(|h| h.core == core.core) else {
+                continue;
+            };
+            if size_kept {
+                core.csa = h.csa.clone();
+            }
+            if h.colour == core.colour && h.csa == core.csa {
+                *core = (*h).clone();
+            }
+        }
+        Ok(cores)
     }
+}
+
+/// The colour the `i`th core (without the shield) of `held` had, when `typed` is its row's colour as the form showed
+/// it ([`rows_of`]): a cell left as it was keeps what it held, a code outside the project's table too.
+fn kept_colour(held: &[CableCore], i: usize, typed: &str) -> Option<Option<ColourSpec>> {
+    let h = held.iter().filter(|c| !c.shield).nth(i)?;
+    let shown = h
+        .colour
+        .as_ref()
+        .map(ew_derive::text::colour_text)
+        .unwrap_or_default();
+    (shown == typed.trim()).then(|| h.colour.clone())
 }
 
 #[cfg(test)]

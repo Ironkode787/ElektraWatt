@@ -206,7 +206,8 @@ fn form_text(field: &str, n: usize, number: &str) -> Option<String> {
         ("plc", "max_modules") => "8".into(),
         ("cable", "bus") => "profinet".into(),
         ("cable", "cores") => "4".into(),
-        ("cable", "csa") => "0.5".into(),
+        // As the field shows it: with its unit.
+        ("cable", "csa") => "0.5 mm\u{b2}".into(),
         ("cable", "pe") => "false".into(),
         ("cable", "marking") => "own".into(),
         ("cable", "shield") => "true".into(),

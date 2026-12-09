@@ -347,10 +347,10 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     );
     assert!(cores.iter().any(|c| c.shield && c.core == "SH"), "{cores:?}");
     assert_eq!(form.rows, s.cable_wires(cable), "every wire keeps its core");
-    let commands = s
-        .cable_apply(Some(cable), None, &form.type_text, &form.rows)
+    let command = s
+        .cable_apply(Some(cable), None, &form.type_text, &form.rows, None)
         .expect("the form as it opens applies");
-    assert!(commands.is_empty(), "nothing changes");
+    assert!(command.is_none(), "nothing changes");
 }
 
 /// A cable's type changed in the Cable form: its wires take the new type's cores, the cores the type does not name go
@@ -382,19 +382,16 @@ fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
     let typed = format!("{}X AWG2/0", rows.len().max(2));
     let (cores, _) = s.cable_type(Some(cable), &typed).expect("a written type");
     let refused = s
-        .cable_apply(Some(cable), None, &typed, &rows)
-        .err()
-        .expect("a wire left on a core the type does not name");
+        .cable_apply(Some(cable), None, &typed, &rows, None)
+        .expect_err("a wire left on a core the type does not name");
     assert_eq!(refused.key, "error-cable-core-not-in-type");
     assert_eq!(refused.args[0], rows[0].1);
     // The rows as the form gives them for the new type.
     let rows = s.assign_cores(&cores, &rows);
-    for cmd in s
-        .cable_apply(Some(cable), None, &typed, &rows)
+    let cmd = (s.cable_apply(Some(cable), None, &typed, &rows, None))
         .expect("the new type applies")
-    {
-        s.execute(cmd.as_ref()).expect("the step");
-    }
+        .expect("a step");
+    s.execute(&cmd).expect("the step");
     assert_eq!(s.cable_type_text(cable), typed);
     let held: Vec<String> = (s.query().conductors().iter())
         .filter(|(_, c)| c.cable.as_uuid() == cable)
@@ -411,6 +408,133 @@ fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
     wired.sort();
     given.sort();
     assert_eq!(wired, given, "every wire on the core the form gave it");
+}
+
+/// The cable `cable`, every conductor and every connection's kind, and the number of devices: what a Cable form's Apply
+/// may change.
+fn cable_state(s: &Session, cable: Id<ew_schema::Device>) -> Value {
+    let q = s.query();
+    let conductors: Vec<Value> = (q.conductors().iter())
+        .map(|(_, c)| serde_json::to_value(c).unwrap())
+        .collect();
+    let kinds: Vec<Value> = (q.connections().iter())
+        .map(|(_, c)| serde_json::to_value(&c.kind).unwrap())
+        .collect();
+    json!({"cable": serde_json::to_value(q.devices().get(cable)).unwrap(), "conductors": conductors,
+        "kinds": kinds, "devices": q.devices().iter().count()})
+}
+
+/// One press of Apply in the Cable form is one `cable.apply`: a new type that adds a core, with a length, is one undo
+/// step and one redo step.
+#[test]
+fn the_cable_forms_apply_is_one_step() {
+    let mut s = common::sample();
+    let cable: Id<ew_schema::Device> = Id::from_uuid(s.resolve_reference("tag:-104W1").expect("-104W1"));
+    let before = cable_state(&s, cable);
+    let typed = "5G0.75";
+    let (cores, _) = s
+        .cable_type(Some(cable.as_uuid()), typed)
+        .expect("a written type");
+    let rows = s.assign_cores(&cores, &s.cable_wires(cable.as_uuid()));
+    let cmd = (s.cable_apply(
+        Some(cable.as_uuid()),
+        None,
+        typed,
+        &rows,
+        Some(json!({"manual": 12_000_000_000_i64})),
+    ))
+    .expect("the form applies")
+    .expect("a step");
+    assert_eq!(cmd.name, "cable.apply");
+    s.execute(&cmd).expect("applied");
+    let after = cable_state(&s, cable);
+    assert_ne!(after, before);
+    assert_eq!(s.cable_type_text(cable.as_uuid()), typed);
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(
+        cable_state(&s, cable),
+        before,
+        "one undo takes the whole Apply back"
+    );
+    s.redo(&ew_api::Origin::Gui).expect("redo");
+    assert_eq!(cable_state(&s, cable), after, "one redo brings it again");
+}
+
+/// A refusal at any step of `cable.apply` leaves the project as it was: the steps before it are not kept.
+#[test]
+fn a_refused_step_of_the_cable_forms_apply_keeps_the_cable_as_it_was() {
+    let mut s = common::sample();
+    let cable: Id<ew_schema::Device> = Id::from_uuid(s.resolve_reference("tag:-104W1").expect("-104W1"));
+    let (conductor, core) = (s.query().conductors().iter())
+        .find(|(_, c)| c.cable == cable)
+        .map(|(id, c)| (id, c.core.to_string()))
+        .expect("a core of -104W1");
+    let before = cable_state(&s, cable);
+    let add = json!([{"core": "NEW"}]);
+    let edit =
+        json!([{"kind": "conductor", "targets": [conductor.to_string()], "path": "csa", "value": "1.5"}]);
+    let at = |cable: Value, add: Value, edits: Value, delete: Value, length: Value| AnyCommand {
+        name: "cable.apply".into(),
+        params: json!({"cable": cable, "add": add, "edits": edits, "delete": delete, "length": length}),
+    };
+    let here = json!({"existing": cable.to_string()});
+    let gone = json!([{"kind": "conductor", "id": Uuid::from_u128(7).to_string()}]);
+    let cases = [
+        // A new cable whose length does not read: not made.
+        at(
+            json!({"new": {"conductors": [{"core": "1"}]}}),
+            json!([]),
+            json!([]),
+            json!([]),
+            json!({"manual": "long"}),
+        ),
+        // A core the cable has already.
+        at(
+            here.clone(),
+            json!([{"core": core}]),
+            json!([]),
+            json!([]),
+            Value::Null,
+        ),
+        // The core added, then a value that does not read.
+        at(
+            here.clone(),
+            add.clone(),
+            json!([{"kind": "conductor", "targets": [conductor.to_string()], "path": "no_such_member", "value": "1.5"}]),
+            json!([]),
+            Value::Null,
+        ),
+        // The core added and the field set, then a core that is not there.
+        at(here.clone(), add.clone(), edit.clone(), gone, Value::Null),
+        // All of them, then a length that does not read.
+        at(
+            here.clone(),
+            add.clone(),
+            edit.clone(),
+            json!([]),
+            json!({"manual": "long"}),
+        ),
+    ];
+    for cmd in &cases {
+        // Refused by the step, not by the reading of the command's own parameters.
+        match s.execute(cmd) {
+            Err(ew_api::CmdError::InvalidParams { command, .. }) if command == "cable.apply" => {
+                panic!("{}: its parameters do not read", cmd.params)
+            }
+            Err(_) => {}
+            Ok(_) => panic!("refused: {}", cmd.params),
+        }
+        assert_eq!(cable_state(&s, cable), before, "{}", cmd.params);
+    }
+    // The steps before the refused one apply.
+    s.execute(&at(
+        here,
+        add,
+        edit,
+        json!([]),
+        json!({"manual": 5_000_000_000_i64}),
+    ))
+    .expect("the steps apply");
 }
 
 #[test]
@@ -484,14 +608,12 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
         )),
         "{offered:?}"
     );
-    let cmds = s
-        .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())])
-        .expect("cable_apply commands");
-    let create = cmds
-        .iter()
-        .find(|c| c.name() == "cable.create")
-        .and_then(|c| c.to_json().ok())
-        .expect("cable.create command");
+    let cmd = s
+        .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())], None)
+        .expect("cable_apply commands")
+        .expect("a step");
+    assert_eq!(cmd.name, "cable.apply");
+    let create = &cmd.params["cable"]["new"];
     let conductors = create["conductors"].as_array().expect("conductors");
     assert!(
         conductors.iter().any(|c| c["core"] == "1" && c["pair"] == 1),

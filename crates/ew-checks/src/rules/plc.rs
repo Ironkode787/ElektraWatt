@@ -1027,9 +1027,12 @@ pub const NOT_A_MODULE: RuleMeta = RuleMeta {
 
 /// EW-PLC-017: a device that carries `plc_module` while nothing of it describes a module
 /// ([`ew_derive::not_a_module`]: a bus node whose part has no PLC data, attached to a CPU, or a copy of a station that
-/// kept the station's own module). Its channels are no part's, and an export would list a module that does not exist.
-/// Target the device, discriminator `module`; the quick fix `plc.remove_from_rack` takes it out of the rack and removes
-/// its channels.
+/// kept the station's own module, or a module whose `plc_module.part_use` names a use it does not have or one whose
+/// part has no PLC data). Its channels are no part's, and an export would list a module that does not exist.
+/// Target the device, discriminator `module`; the message names the part the module reads (the use `part_use` names,
+/// else its own part), and says so where `part_use` names no use. The quick fix `plc.remove_from_rack` takes it out of
+/// the rack and removes its channels; where `part_use` names a use, the fix clears it instead, so that the module reads
+/// its first part with PLC data.
 #[derive(Clone, Copy, Debug)]
 pub struct NotAModule;
 
@@ -1046,26 +1049,45 @@ impl Rule for NotAModule {
             return Vec::new();
         }
         let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
-        let part = q
-            .devices()
-            .get(device)
-            .and_then(|d| d.own_part().and_then(|u| q.parts().get(u.part.copy)))
+        let Some(d) = q.devices().get(device) else {
+            return Vec::new();
+        };
+        // The use the module reads: the one `part_use` names (`Some(None)` where it names none), else its own part.
+        let named = (d.aspects.plc_module.as_ref())
+            .and_then(|m| m.part_use)
+            .map(|i| d.parts.get(usize::from(i)));
+        let part = named
+            .unwrap_or_else(|| d.own_part())
+            .and_then(|u| q.parts().get(u.part.copy))
             .map(|c| c.item.part_number.to_string())
             .unwrap_or_default();
-        vec![
-            Finding::new(
-                &NOT_A_MODULE,
-                [Target::new(Kind::Device, device)],
-                "module",
-                tag.clone(),
-            )
-            .arg("device", tag)
-            .arg("part", part)
-            .with_fix(QuickFix {
+        let finding = Finding::new(
+            &NOT_A_MODULE,
+            [Target::new(Kind::Device, device)],
+            "module",
+            tag.clone(),
+        )
+        .arg("device", tag.clone())
+        .arg("part", part);
+        vec![match named {
+            // Cleared, the module reads its first part with PLC data.
+            Some(use_) => {
+                let finding = match use_ {
+                    None => finding.worded(text!("plc-part-use-none", tag)),
+                    Some(_) => finding,
+                };
+                finding.with_fix(QuickFix {
+                    label: text!("fix-plc-part-use-clear"),
+                    command: "fields.set".to_owned(),
+                    params: serde_json::json!({ "kind": "device", "targets": [device.to_string()],
+                        "path": "plc_module.part_use", "value": null }),
+                })
+            }
+            None => finding.with_fix(QuickFix {
                 label: text!("fix-plc-take-out"),
                 command: "plc.remove_from_rack".to_owned(),
                 params: serde_json::json!({ "device": device.to_string() }),
             }),
-        ]
+        }]
     }
 }

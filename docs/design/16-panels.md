@@ -296,7 +296,7 @@ its unit and the project's separator (`250 mm`, `7,5 mm`), and a rectangle (a le
 
 | Type | Editor | Rules |
 |---|---|---|
-| `Dec3` with unit | text with unit suffix | accepts "0.75", "0,75", "0.75 mm2", "0,75mm²"; "1,500" and "1.500" are ambiguous and prompt; shown in the UI locale |
+| `Dec3` with unit | text with unit suffix | accepts "0.75", "0,75", "0.75 mm2", "0,75mm²"; "1,500" and "1.500" are ambiguous and prompt; shown in the UI locale. "0.205" and "0,205" are not: a thousands group never follows a lone 0 |
 | `ColourCode` | combo of IEC 60757 codes plus profile company codes | each entry shows code, name and a swatch (GNYE striped); typing "BR" offers "BN brown" (D-17) |
 | `Ident` (tags, designations, part numbers) | text | NFC on input; confusables named with the code point, "Cyrillic А (U+0410)" (FR-I18N-011) |
 | `MlText` | single-line field in the current edit language; "…" or Shift+Enter opens a multi-language editor with one row per project language, source language first, and a multi-line area per row | neutral and language strings exclude each other, with the FR-I18N-001 prompt; the dedicated editor compensates for egui's weak multi-line editing (ADR-0014) |

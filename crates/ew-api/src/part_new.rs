@@ -255,36 +255,49 @@ impl Session {
                 extra: Default::default(),
             }];
         }
-        // A cable part's cores from its section, a section left as it was byte for byte; a new one without a
-        // description reads as the cable does ("3G1.5 · BN BU GNYE").
+        // A cable part's cores from its section, a section left as it was byte for byte (the cores when only the outer
+        // diameter changed, the bus systems when they did not); a new one without a description reads as the cable
+        // does ("3G1.5 · BN BU GNYE").
         let held_cable = crate::part_cable::rows_of_part(original);
         if p.kind == ew_schema::PartKind::Cable && (draft.new || draft.cable != held_cable) {
-            p.sections.cable_cores = self.cable_cores(&draft.cable).map_err(PartDraftError::Field)?;
+            let without_diameter = |r: &crate::part_cable::CableRows| crate::part_cable::CableRows {
+                diameter: String::new(),
+                ..r.clone()
+            };
+            if draft.new || without_diameter(&draft.cable) != without_diameter(&held_cable) {
+                p.sections.cable_cores = self
+                    .cable_cores(&draft.cable, &original.sections.cable_cores)
+                    .map_err(PartDraftError::Field)?;
+            }
             // The outer diameter's one home is the cable section (doc 12 §3.9); an older part's technical value goes.
-            let diameter = crate::output::parse_mm(&draft.cable.diameter)
-                .filter(|n| *n > 0)
-                .and_then(|n| i64::try_from(n).ok())
-                .map(ew_units::Nm);
-            let mut cable = p.sections.cable.take().unwrap_or_default();
-            cable.outer_diameter = diameter;
-            p.sections.cable = (cable != ew_schema::CableSection::default()).then_some(cable);
-            let old = p
-                .tech_data
-                .iter()
-                .filter(|t| t.key.as_str() != crate::part_cable::OLD_DIAMETER)
-                .cloned()
-                .collect();
-            p.tech_data = ew_schema::KeyedList::from_vec(old).unwrap_or_default();
+            if draft.new || draft.cable.diameter != held_cable.diameter {
+                let diameter = crate::output::parse_mm(&draft.cable.diameter)
+                    .filter(|n| *n > 0)
+                    .and_then(|n| i64::try_from(n).ok())
+                    .map(ew_units::Nm);
+                let mut cable = p.sections.cable.take().unwrap_or_default();
+                cable.outer_diameter = diameter;
+                p.sections.cable = (cable != ew_schema::CableSection::default()).then_some(cable);
+                let old = p
+                    .tech_data
+                    .iter()
+                    .filter(|t| t.key.as_str() != crate::part_cable::OLD_DIAMETER)
+                    .cloned()
+                    .collect();
+                p.tech_data = ew_schema::KeyedList::from_vec(old).unwrap_or_default();
+            }
             // The bus systems the cable is made for (New bus cable…), beside the ports the section keeps.
-            let cable_for: Vec<ew_schema::BusSystem> = draft
-                .cable
-                .bus
-                .split_whitespace()
-                .filter_map(|w| serde_json::from_value(Value::String(w.to_owned())).ok())
-                .collect();
-            let mut section = p.sections.bus.take().unwrap_or_default();
-            section.cable_for = cable_for;
-            p.sections.bus = (section != ew_schema::BusSection::default()).then_some(section);
+            if draft.new || draft.cable.bus != held_cable.bus {
+                let cable_for: Vec<ew_schema::BusSystem> = draft
+                    .cable
+                    .bus
+                    .split_whitespace()
+                    .filter_map(|w| serde_json::from_value(Value::String(w.to_owned())).ok())
+                    .collect();
+                let mut section = p.sections.bus.take().unwrap_or_default();
+                section.cable_for = cable_for;
+                p.sections.bus = (section != ew_schema::BusSection::default()).then_some(section);
+            }
             if draft.new
                 && draft.text("description").trim().is_empty()
                 && let Some(reads) = draft.cable.preview()

@@ -10,8 +10,9 @@ use super::*;
 /// part by its number; a use without one to the same part the step numbered at its rank (a second use of a copy, doc 12
 /// §2.3), else by its copy, then the rest of them in their order (a part replaced: the own part's new part, which is a
 /// use without a number; another's also one the step numbered), so that a use that stays keeps its placement whatever
-/// left or moved before it; `None` where it left.
-fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
+/// left or moved before it; `None` where it left. The one rule a member that names a use follows by: a placement here,
+/// a module's `plc_module.part_use` in the channel instantiation.
+pub(crate) fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
     // A number the step gave: no use carried it before.
     let given = |j: usize| {
         now[j]

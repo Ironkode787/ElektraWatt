@@ -10,6 +10,10 @@
 //! section: the rule of `ew_derive::module_part`, so N1 instantiates exactly the channels the derivation reads.
 //!
 //! Effect:
+//! - **Follow.** `plc_module.part_use` is a position in `Device.parts`: where the transaction changed the uses, it
+//!   names the same use at its new place (found again as a placement finds its use), and where that use left, it is
+//!   cleared with a notice naming the use (the module then reads its first part with a PLC section). An index the
+//!   transaction set itself stays as set.
 //! - **Create.** The channels `0 … count − 1` of the section's specs (`channels`, then `more_channels` numbered on
 //!   from it: `PlcSection::channel_specs`) that the module lacks, each
 //!   `Channel {module, number, kind}` of its spec's kind with the ID `v5(module, "channel", number)` (ADR-0004: instantiated
@@ -156,6 +160,53 @@ pub(crate) fn cp_words(tx: &TxBuilder<'_>, function: Id<ew_schema::Function>, id
     }
 }
 
+/// Where the module's `plc_module.part_use`, a position in `Device.parts`, goes now that this transaction changed the
+/// device's part uses (Remove part, Replace, `fields.set` of `parts`, a paste's or a macro's repair, a step on open):
+/// to the place its use is found again by the rule a placement follows its use by
+/// ([`crate::commands::layout::followed`]: an added part by its number, an own part by its copy, a use replaced in place
+/// at its place), or cleared, with the name of the use that left. `None` where nothing moves: no index before, the
+/// uses unchanged, an index this transaction set itself, or one that named no use before (EW-PLC-017 names it).
+fn followed_part_use(tx: &TxBuilder<'_>, dev: &Device) -> Option<(Option<u8>, Option<Text>)> {
+    let module = dev.aspects.plc_module.as_ref()?;
+    let was = tx
+        .base_row(&(Kind::Device, dev.id.cast()))
+        .and_then(|r| r.get::<Device>().cloned())?;
+    let index = was.aspects.plc_module.as_ref()?.part_use?;
+    let i = usize::from(index);
+    if module.part_use != Some(index) || was.parts == dev.parts || i >= was.parts.len() {
+        return None;
+    }
+    match crate::commands::layout::followed(&was.parts, &dev.parts)[i].and_then(|j| u8::try_from(j).ok()) {
+        Some(j) if j == index => None,
+        Some(j) => Some((Some(j), None)),
+        None => {
+            let base_model = tx.base_model().clone();
+            let gone = &was.parts[i];
+            let name =
+                ew_derive::layout::use_name(&ew_derive::Q::new(&base_model), &was, &gone.part, gone.added);
+            Some((None, Some(name)))
+        }
+    }
+}
+
+/// Module `id`'s `plc_module.part_use` set where [`followed_part_use`] moves it, with the notice where its use left;
+/// whether it changed. The normaliser runs it on every changed device, `plc.set_module_part` before it counts the
+/// channels of the new parts.
+pub(crate) fn follow_part_use(tx: &mut TxBuilder<'_>, id: Id<Device>) -> Result<bool, CmdError> {
+    let Some((to, gone)) = tx.get::<Device>(id).and_then(|d| followed_part_use(tx, &d)) else {
+        return Ok(false);
+    };
+    if let Some(gone) = gone {
+        tx.notice(text!("notice-module-part-gone", words::device(tx, id), gone));
+    }
+    tx.update::<Device>(id, |d| {
+        if let Some(m) = d.aspects.plc_module.as_mut() {
+            m.part_use = to;
+        }
+    })?;
+    Ok(true)
+}
+
 /// Whether the device's module data changed in this transaction: new, aspect added, parts or part use
 /// changed.
 fn triggered(tx: &TxBuilder<'_>, dev: &Device) -> bool {
@@ -193,6 +244,8 @@ impl Normaliser for ChannelInstantiation {
             .collect();
         devices.extend(super::plc_aspects::devices_of_changed_parts(tx));
         for id in devices {
+            // The named part use followed first, so that the channels below are those of the use it names now.
+            changed |= follow_part_use(tx, id)?;
             let Some(dev) = tx.get::<Device>(id) else {
                 continue;
             };

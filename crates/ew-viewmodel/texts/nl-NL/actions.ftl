@@ -87,6 +87,7 @@ command-bus-cable-set = Kabel en stekkers van een buslijn instellen
 command-box-black = Black box tekenen
 command-box-reshape = Kader van vorm veranderen
 command-box-structure = Structuurkader tekenen
+command-cable-apply = Kabel van draden
 command-cable-create = Kabel maken
 command-cable-delete = Kabel verwijderen
 command-check-unwaive = Vrijstelling opheffen

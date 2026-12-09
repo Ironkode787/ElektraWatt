@@ -749,11 +749,32 @@ fn editors_parse_and_format_on_the_sample() {
     };
     let m = m.to_string();
     assert!(m.contains("BN brown"), "{m}");
-    let Err(InputError::Ambiguous { choices }) = s.parse_field_input("connection", "overrides.csa", "1,500")
-    else {
-        panic!("ambiguous");
+    // A lone `0` is never followed by a thousands group; `1,500` may be one.
+    let csa = |t: &str| {
+        s.parse_field_input("connection", "overrides.csa", t)
+            .map(|p| p.value)
     };
-    assert_eq!(choices.len(), 2);
+    for (typed, read) in [
+        ("0.205", json!("0.205")),
+        ("0,205", json!("0.205")),
+        ("1.5", json!("1.5")),
+        ("1,5", json!("1.5")),
+        ("1,5 mm²", json!("1.5")),
+        ("250 kcmil", json!({"kcmil": "250"})),
+        ("1000 kcmil", json!({"kcmil": "1000"})),
+    ] {
+        assert_eq!(csa(typed).ok(), Some(read), "{typed}");
+    }
+    assert!(
+        matches!(csa("1 000 kcmil"), Err(InputError::Invalid(_))),
+        "no group separator is taken"
+    );
+    for typed in ["1,500", "1,000 kcmil"] {
+        let Err(InputError::Ambiguous { choices }) = csa(typed) else {
+            panic!("{typed} is ambiguous");
+        };
+        assert_eq!(choices.len(), 2);
+    }
     assert_eq!(
         s.parse_field_input("connection", "overrides.csa", "1.0")
             .unwrap()

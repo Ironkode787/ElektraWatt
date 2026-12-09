@@ -123,9 +123,9 @@ fn a_cable_type_is_made_in_the_cable_form_and_chosen_there() {
     shown(&mut d);
     assert!(d.shell_mut().dialog().is_none(), "applied");
     let made = d.shell_mut().recorded_commands().last().cloned().expect("a step");
-    assert_eq!(made.cmd, "cable.create");
+    assert_eq!(made.cmd, "cable.apply");
     assert_eq!(
-        made.params["conductors"]
+        made.params["cable"]["new"]["conductors"]
             .as_array()
             .map(|c| c.iter().map(|c| c["csa"].clone()).collect::<Vec<_>>()),
         Some(vec![serde_json::json!("2.5"); 4])

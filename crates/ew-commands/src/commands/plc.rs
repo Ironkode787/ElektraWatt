@@ -482,8 +482,9 @@ fn module_profile(tx: &TxBuilder<'_>, module: Id<Device>) -> String {
 /// confirmation: the preview's diff lists every deleted channel, and its outcome has one notice per channel
 /// with its number, binding and symbol. `fields.set` on `parts` stays the interactive way to change a part:
 /// it never removes a channel, and N1 names the surplus channels it leaves, which this command without
-/// `parts` removes. Rejected: a device without the `plc_module` aspect; new `parts` in which the aspect's
-/// `part_use` names no entry (at `/parts`: the count would fall to 0 and every channel go); a part copy that
+/// `parts` removes. The aspect's `part_use` follows its use among the new `parts`, and is cleared with a notice where
+/// that use left, as N1 does. Rejected: a device without the `plc_module` aspect; new `parts` in which the `part_use`
+/// still names no entry (at `/parts`: the count would fall to 0 and every channel go); a part copy that
 /// does not exist and a module that does not exist ([`CmdError::NotFound`]). A module whose parts and
 /// channels need no change gives an empty transaction,
 /// which commits nothing. Undoable as one step. Outcome: the module.
@@ -509,13 +510,21 @@ impl Command for SetModulePart {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let m = self.module;
         let before = tx.require::<Device>(m)?;
-        let Some(aspect) = before.aspects.plc_module.as_ref() else {
+        if before.aspects.plc_module.is_none() {
             return tx.reject(text!("refusal-plc-not-module", crate::words::device(tx, m)));
-        };
+        }
         if let Some(parts) = &self.parts {
-            // A `part_use` that names no entry of the new parts would give a count
-            // of 0 and delete every channel; it is refused, the part use is changed first
-            if let Some(i) = aspect.part_use.filter(|i| usize::from(*i) >= parts.len()) {
+            for u in parts {
+                tx.require::<LibCopy<Part>>(u.part.copy)?;
+            }
+            let new = parts.clone();
+            tx.update::<Device>(m, |d| d.parts = new)?;
+            // The named use followed to its place among the new parts, or cleared where it left (as N1 does); a
+            // `part_use` that still names no entry would give a count of 0 and delete every channel: it is refused,
+            // the part use is changed first
+            crate::normalise::channel_instantiation::follow_part_use(tx, m)?;
+            let named = (tx.require::<Device>(m)?.aspects.plc_module.as_ref()).and_then(|a| a.part_use);
+            if let Some(i) = named.filter(|i| usize::from(*i) >= parts.len()) {
                 return Err(CmdError::invalid_params(
                     Self::NAME,
                     "/parts",
@@ -526,11 +535,6 @@ impl Command for SetModulePart {
                     ),
                 ));
             }
-            for u in parts {
-                tx.require::<LibCopy<Part>>(u.part.copy)?;
-            }
-            let parts = parts.clone();
-            tx.update::<Device>(m, |d| d.parts = parts)?;
         }
         let dev = tx.require::<Device>(m)?;
         let count = module_section(tx, &dev).map_or(0, |s| s.channel_count());

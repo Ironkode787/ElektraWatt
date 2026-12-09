@@ -1167,10 +1167,10 @@ fn a_part_without_channels_makes_every_channel_surplus() {
     assert_eq!(e.model().table::<Channel>().iter().count(), 0);
 }
 
-/// A device without the `plc_module` aspect is refused, and so are new parts in
-/// which `plc_module.part_use` names no entry (the count would fall to 0 and every channel go).
+/// The named part use follows its use into the new parts: `plc_module.part_use` 1 names DO-4, which the new parts hold
+/// first, so it names 0, and the count is DO-4's.
 #[test]
-fn set_module_part_refuses_a_non_module_and_a_dangling_part_use() {
+fn set_module_part_follows_the_named_part_use() {
     let mut e = engine(model_with(vec![narrow()]));
     make_module(&mut e, MODULE_H1);
     e.execute(&set_device(
@@ -1181,6 +1181,35 @@ fn set_module_part_refuses_a_non_module_and_a_dangling_part_use() {
     .expect("two part uses");
     e.execute(&set_device(DEV_102F2, "plc_module.part_use", json!(1)))
         .expect("part use 1");
+    let preview = e.preview(&set_part(Some(NARROW))).expect("a preview");
+    e.commit(preview).expect("confirm");
+    let module = e
+        .model()
+        .table::<Device>()
+        .get(&DEV_102F2)
+        .cloned()
+        .expect("the module");
+    assert_eq!(
+        module.aspects.plc_module.as_ref().and_then(|m| m.part_use),
+        Some(0)
+    );
+    assert_eq!(e.model().table::<Channel>().iter().count(), 4);
+}
+
+/// A device without the `plc_module` aspect is refused, and so are new parts in
+/// which `plc_module.part_use` still names no entry (the count would fall to 0 and every channel go).
+#[test]
+fn set_module_part_refuses_a_non_module_and_a_dangling_part_use() {
+    let mut e = engine(model_with(vec![narrow()]));
+    make_module(&mut e, MODULE_H1);
+    e.execute(&set_device(
+        DEV_102F2,
+        "parts",
+        json!([{"part": {"copy": MODULE_H1}, "qty": "1"}, {"part": {"copy": NARROW}, "qty": "1"}]),
+    ))
+    .expect("two part uses");
+    e.execute(&set_device(DEV_102F2, "plc_module.part_use", json!(2)))
+        .expect("a part use that names no entry");
     match e.preview(&set_part(Some(NARROW))) {
         Err(CmdError::InvalidParams { command, path, .. }) => {
             assert_eq!(

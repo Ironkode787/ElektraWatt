@@ -1185,7 +1185,8 @@ impl Session {
             if !draft.new && !draft.own {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             }
-            let found = self.set_cable_field(&mut draft.cable, f, text);
+            let held = draft.original.sections.cable_cores.clone();
+            let found = self.set_cable_field(&mut draft.cable, f, text, &held);
             draft
                 .messages
                 .retain(|x| crate::part_cable::cable_field(&x.field).is_none());
@@ -1497,15 +1498,19 @@ impl Session {
         }
         let mut tech: Vec<TechValue> = Vec::new();
         for (k, v) in &draft.tech {
+            let key = Ident::from_input(k).expect("checked");
+            let old = draft.original.tech_data.iter().find(|t| t.key == key);
+            // A value whose text is unchanged stays as it was held, before it is read: its unknown members, its own
+            // unit (20 mA, not 0.02 A), a unit this build does not offer and a form of a newer format.
+            if let Some(old) = old.filter(|o| tech_text(&o.value) == v.trim()) {
+                tech.push(old.clone());
+                continue;
+            }
             let value = self
                 .tech_value(k, v)
                 .map_err(|why| PartDraftError::Field(why.message(k, v.trim())))?;
-            let key = Ident::from_input(k).expect("checked");
-            // keep a value's unknown members, and its own unit (20 mA, not 0.02 A), when its text is unchanged
-            match draft.original.tech_data.iter().find(|t| t.key == key) {
-                Some(old) if old.value == value || tech_text(&old.value) == v.trim() => {
-                    tech.push(old.clone())
-                }
+            match old {
+                Some(old) if old.value == value => tech.push(old.clone()),
                 _ => tech.push(TechValue {
                     key,
                     value,

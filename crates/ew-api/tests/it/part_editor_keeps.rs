@@ -1,0 +1,194 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A part of the project's own holds what the part editor cannot show (a colour outside the project's table, a unit
+//! it does not offer, a member it has no column for), section by section: its cable cores, a terminal's levels, a PLC
+//! card's channels, a contactor's contacts, its connection points and its technical values. Opened in the editor,
+//! changed in one unrelated field and saved, the part comes back with nothing else changed. A cable's cores show the
+//! colour they hold; a row left as it was keeps what it held byte for byte, a row changed is read by the rule of the
+//! Cable form's cores.
+
+use crate::common;
+
+use ew_api::{AnyCommand, PartDraftError, Session};
+use ew_ids::{Id, Uuid};
+use serde_json::{Value, json};
+
+fn run(s: &mut Session, cmd: &AnyCommand) -> Result<ew_api::Receipt, ew_api::CmdError> {
+    match s.execute(cmd) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(cmd).and_then(|p| s.commit(p)),
+        other => other,
+    }
+}
+
+/// The held part numbered `number` as the project's own part, with `odd` done to its item: the copy.
+fn own_part(s: &mut Session, number: &str, odd: impl Fn(&mut Value)) -> Uuid {
+    let copy = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == number)
+        .map(|(id, _)| id.as_uuid())
+        .unwrap_or_else(|| panic!("the sample holds {number}"));
+    let mut item =
+        serde_json::to_value(&s.query().parts().get(Id::from_uuid(copy)).expect("held").item).expect("JSON");
+    odd(&mut item);
+    let fork = s.next_fork_item(copy);
+    let edit = AnyCommand {
+        name: "part.edit_copy".into(),
+        params: json!({"copy": copy.to_string(), "part": item, "fork": fork.to_string()}),
+    };
+    run(s, &edit).expect("the part takes what the editor cannot show");
+    (s.query().parts().iter())
+        .find(|(_, c)| c.item_id.as_uuid() == fork)
+        .map(|(id, _)| id.as_uuid())
+        .expect("the project's own part")
+}
+
+/// The item of copy `copy` as JSON.
+fn item(s: &Session, copy: Uuid) -> Value {
+    serde_json::to_value(&s.query().parts().get(Id::from_uuid(copy)).expect("held").item).expect("JSON")
+}
+
+/// Opens `copy` in the editor, types each of `typed` and saves: the item before and after, without the description.
+fn saved(s: &mut Session, copy: Uuid, typed: &[(&str, &str)]) -> (Value, Value) {
+    let mut before = item(s, copy);
+    let mut d = s.part_draft(copy).expect("its draft");
+    for (field, text) in typed {
+        s.set_draft_field(&mut d, field, text)
+            .unwrap_or_else(|e| panic!("{field} takes {text}: {e:?}"));
+    }
+    let cmd = s.part_edit_command(&d).expect("Save");
+    run(s, &cmd).expect("saved");
+    let mut after = item(s, copy);
+    for v in [&mut before, &mut after] {
+        v.as_object_mut().expect("an object").remove("description");
+    }
+    (before, after)
+}
+
+/// The item `number` given `odd`, saved after its description alone changed: nothing else changes.
+fn kept(number: &str, odd: impl Fn(&mut Value)) {
+    let mut s = common::colleague_sample();
+    let copy = own_part(&mut s, number, odd);
+    let (before, after) = saved(&mut s, copy, &[("description", "Changed in one word")]);
+    assert_eq!(after, before, "{number}");
+}
+
+/// Every object of `v` that is an item of the array at `path` (a member name each), given the member `x_walk`.
+fn unknown_in(v: &mut Value, path: &[&str]) {
+    let mut at = v;
+    for p in path {
+        at = &mut at[*p];
+    }
+    match at {
+        Value::Array(items) => items.iter_mut().filter_map(Value::as_object_mut).for_each(|o| {
+            o.insert("x_walk".into(), json!(1));
+        }),
+        Value::Object(o) => {
+            o.insert("x_walk".into(), json!(1));
+        }
+        _ => panic!("nothing at {path:?}"),
+    }
+}
+
+/// The cores of a cable part with a colour outside the project's table (a foreign BR), a pair, a cross-section of three
+/// decimals and members the form has no column for.
+fn odd_cores() -> Value {
+    json!([
+        {"core": "1", "colour": ["BK"], "csa": "0.205", "x_walk": 1},
+        {"core": "2", "colour": [{"foreign": "BR"}], "csa": "0.205", "pair": 1},
+        {"core": "3", "colour": ["GN", "YE"], "csa": "0.205"},
+        {"core": "SH", "shield": true, "x_walk": 2}
+    ])
+}
+
+#[test]
+fn a_cable_parts_cores_show_and_keep_what_they_hold() {
+    let mut s = common::colleague_sample();
+    let copy = own_part(&mut s, "EW-GEN-CBL-6", |v| {
+        v["sections"]["cable_cores"] = odd_cores();
+    });
+    // The editor shows the held code and the cross-section with its unit.
+    let d = s.part_draft(copy).expect("its draft");
+    let colours: Vec<&str> = d.cable.table.iter().map(|r| r.1.as_str()).collect();
+    assert_eq!(colours, ["BK", "BR", "GNYE"]);
+    assert_eq!(d.cable.csa, "0.205 mm\u{b2}");
+    // Another field, then the outer diameter alone: the cores as they were, byte for byte.
+    let (before, after) = saved(&mut s, copy, &[("description", "Changed in one word")]);
+    assert_eq!(after, before);
+    let (before, after) = saved(&mut s, copy, &[("cable.diameter", "7.25")]);
+    assert_eq!(
+        after["sections"]["cable_cores"],
+        before["sections"]["cable_cores"]
+    );
+    assert_ne!(
+        after["sections"]["cable"], before["sections"]["cable"],
+        "the diameter is written"
+    );
+    // One colour changed: that row is read again, every other kept.
+    let (before, after) = saved(&mut s, copy, &[("cable.colour.0", "bu")]);
+    let (was, now) = (
+        &before["sections"]["cable_cores"],
+        &after["sections"]["cable_cores"],
+    );
+    assert_eq!(now[0], json!({"core": "1", "colour": ["BU"], "csa": "0.205"}));
+    for i in 1..4 {
+        assert_eq!(now[i], was[i], "core {i}");
+    }
+    // A code the project's table does not know is refused in words, by the rule of the Cable form's cores.
+    let mut d = s.part_draft(copy).expect("its draft");
+    match s.set_draft_field(&mut d, "cable.colour.0", "BR") {
+        Err(PartDraftError::Field(m)) => assert_eq!(m.text.key(), "error-cable-section-colour"),
+        other => panic!("BR typed is refused: {other:?}"),
+    }
+    assert!(
+        s.typed_colours("BR").is_err(),
+        "the Cable form's rule refuses it too"
+    );
+}
+
+#[test]
+fn a_terminals_levels_keep_what_the_editor_cannot_show() {
+    kept("EW-GEN-TRM-1", |v| {
+        unknown_in(v, &["cp_pattern"]);
+        unknown_in(v, &["function_template"]);
+    });
+}
+
+#[test]
+fn a_plc_cards_channels_keep_what_the_editor_cannot_show() {
+    kept("EW-GEN-DI-1", |v| {
+        unknown_in(v, &["sections", "plc"]);
+        unknown_in(v, &["sections", "plc", "channels"]);
+        unknown_in(v, &["sections", "plc", "io"]);
+        unknown_in(v, &["cp_pattern"]);
+    });
+}
+
+#[test]
+fn a_contactors_contacts_keep_what_the_editor_cannot_show() {
+    kept("EW-GEN-CON-1", |v| {
+        unknown_in(v, &["function_template"]);
+        if v["contacts"].as_array().is_some_and(|c| !c.is_empty()) {
+            unknown_in(v, &["contacts"]);
+            v["contacts"][0]["special"] = json!("WALK");
+        }
+    });
+}
+
+#[test]
+fn connection_points_keep_what_the_editor_cannot_show() {
+    kept("EW-GEN-CON-1", |v| {
+        unknown_in(v, &["cp_pattern"]);
+        v["cp_pattern"][0]["csa_min"] = json!("0.205");
+        v["cp_pattern"][0]["twin_ferrule"] = json!(true);
+    });
+}
+
+#[test]
+fn technical_values_keep_what_the_editor_cannot_show() {
+    kept("EW-GEN-CON-1", |v| {
+        let tech = v["tech_data"].as_array_mut().expect("technical data");
+        tech.push(json!({"key": "walk_span", "value": {"value": "3", "unit": "furlong"}}));
+        tech.push(json!({"key": "walk_newer", "value": 42}));
+        tech.push(json!({"key": "walk_note", "value": "Free", "x_walk": 1}));
+    });
+}

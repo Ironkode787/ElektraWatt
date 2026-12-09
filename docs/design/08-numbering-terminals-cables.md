@@ -227,11 +227,13 @@ definition, a source point or the supply) that is a type's own word (`N`, `PE`, 
 other wires take the cores left in the selection's order, never the green-yellow one. The type proposed for wires
 in no cable is `<n>x<cross-section>`, or `<n>G<cross-section>` when one of them is a PE, so the protective conductor
 has its core. Retyping the type proposes the cores of the wires not yet in a cable afresh (a core typed for one is
-proposed again), and a wire of the cable keeps its core where the new type has it. Apply on a new cable is
-one `cable.create` whose conductors list their wires (one undo step). On a selection that holds a cable's wire the
-same form opens that cable: a wire added takes a free core, a core emptied takes the wire out, a changed type sets the
-cores' cross-section; that is one `fields.set_many`, and one `conductor.add` more when the cable gains cores. A typed
-tag of another existing cable puts the wires in that cable. New cable… and Connect cores… stay in the menu. A wire's
+proposed again), and a wire of the cable keeps its core where the new type has it. On a selection that holds a
+cable's wire the same form opens that cable: a wire added takes a free core, a core emptied takes the wire out, a
+changed type sets the cores' cross-section. One press of Apply is one `cable.apply`, one transaction and one undo
+step that applies whole or not at all: a new cable made as `cable.create` makes it with its conductors' wires, or
+the existing cable's new cores added (as `conductor.add`), its fields set (as `fields.set_many`), the cores the type
+does not name deleted (as `edit.delete`), and the length typed set (`cable.length`); a refusal at any of these leaves
+the cable as it was. A typed tag of another existing cable puts the wires in that cable. New cable… and Connect cores… stay in the menu. A wire's
 Properties name its cable and core in its Kind row (`-1W1 BN`).
 
 ### 7.3 Pre-assembled cables

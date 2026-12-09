@@ -24,6 +24,7 @@ mod assign;
 mod box_follow;
 mod box_reshape;
 mod bus;
+mod cable_apply;
 mod cable_mark;
 mod checks;
 pub mod common;
@@ -188,6 +189,8 @@ commands! {
     terminal::CreateCable,
     terminal::DeleteCable,
     terminal::AddConductors,
+    // The Cable form's Apply, one step
+    cable_apply::ApplyCable,
     // The strip editor's insert and move
     terminal::InsertTerminals,
     terminal::MoveTerminals,
@@ -322,6 +325,7 @@ commands! {
     assembly::{ChildSpec},
     assign::{AssignModeParam, OnRail},
     bus::{BusLineField, PlugParam},
+    cable_apply::{CableApplied},
     checks::{FixCommand},
     common::{EndpointParam, KindName, TargetRef},
     connection::{IpAtEnd, WiringChoice},

@@ -1607,3 +1607,158 @@ fn a_cables_cores_follow_its_own_part_and_never_an_added_one() {
         "its own part's cores: {now:?}"
     );
 }
+
+/// A module's `plc_module.part_use`, a position among its part uses, names the same use whatever leaves before it: on
+/// the valve terminal -201K1 with the uses VTM-1, MCB-1 #1, DO-1 #2 and VTM-1 #3 and its PLC data from DO-1, Remove part
+/// on MCB-1 leaves DO-1 the module's part; a use replaced in place keeps it; the module's own use removed clears it and
+/// says so; an index that names no use, or a use without PLC data, is EW-PLC-017, with a fix that clears it.
+#[test]
+fn a_modules_named_part_use_follows_its_use() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let mut s = common::sample();
+    let module: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-201K1").expect("-201K1"));
+    let [vtm, mcb, dout, din] =
+        ["EW-GEN-VTM-1", "EW-GEN-MCB-1", "EW-GEN-DO-1", "EW-GEN-DI-1"].map(|n| copy_numbered(&s, n));
+    for copy in [mcb, dout, vtm] {
+        let target = PartTarget::Devices {
+            devices: vec![module.as_uuid()],
+            mode: AssignMode::Append,
+        };
+        let cmd = (s.part_pick_command(&target, &PartPick::Held(copy.as_uuid()))).expect("the command");
+        s.execute(&cmd).expect("a part added");
+    }
+    let set = |s: &mut Session, path: &str, value: Value| {
+        common::run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "device", "targets": [id_json(module)], "path": path, "value": value}),
+        )
+    };
+    set(&mut s, "plc_module.part_use", json!(2));
+    let uses = |s: &Session| -> Vec<(Id<Part>, Option<u16>)> {
+        (s.query().devices().get(module).expect("-201K1").parts.iter())
+            .map(|u| (u.part.copy, u.added))
+            .collect()
+    };
+    assert_eq!(
+        uses(&s),
+        [(vtm, None), (mcb, Some(1)), (dout, Some(2)), (vtm, Some(3))]
+    );
+    let read = |s: &Session| {
+        let q = s.query();
+        let named = (q
+            .devices()
+            .get(module)
+            .expect("-201K1")
+            .aspects
+            .plc_module
+            .as_ref())
+        .and_then(|m| m.part_use);
+        (named, ew_derive::module_part(&q, module).map(|(c, _)| c.id))
+    };
+    assert_eq!(read(&s), (Some(2), Some(dout)));
+    let without = |s: &Session, n: u16| {
+        let mut list =
+            serde_json::to_value(&s.query().devices().get(module).expect("-201K1").parts).expect("JSON");
+        list.as_array_mut()
+            .expect("a list")
+            .retain(|u| u["added"] != json!(n));
+        list
+    };
+    // Remove part on the use before the module's.
+    let list = without(&s, 1);
+    let receipt = set(&mut s, "parts", list);
+    assert_eq!(read(&s), (Some(1), Some(dout)), "the module keeps its part");
+    assert!(
+        !receipt
+            .outcome
+            .notices
+            .iter()
+            .any(|n| n.key() == "notice-module-part-gone")
+    );
+    // The module's use replaced in place keeps its place.
+    let replace = PartTarget::Devices {
+        devices: vec![module.as_uuid()],
+        mode: AssignMode::Replace {
+            from: dout.as_uuid(),
+            added: Some(2),
+        },
+    };
+    let cmd = (s.part_pick_command(&replace, &PartPick::Held(din.as_uuid()))).expect("the command");
+    s.execute(&cmd).expect("replaced");
+    assert_eq!(
+        read(&s),
+        (Some(1), Some(din)),
+        "the replacing part is the module's"
+    );
+    // The module's own use removed: cleared, and said.
+    let list = without(&s, 2);
+    let receipt = set(&mut s, "parts", list);
+    assert_eq!(read(&s).0, None);
+    assert!(
+        receipt
+            .outcome
+            .notices
+            .iter()
+            .any(|n| n.key() == "notice-module-part-gone"),
+        "{:?}",
+        receipt.outcome.notices
+    );
+    // An index that names no use, then one that names a use without PLC data: EW-PLC-017, the fix clears it.
+    let findings = |s: &Session| -> Vec<ew_checks::Finding> {
+        ew_checks::run(&s.query(), &ew_checks::FULL, ew_checks::CheckMode::Online)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-PLC-017" && f.targets[0].id == module.cast())
+            .collect()
+    };
+    set(&mut s, "plc_module.part_use", json!(9));
+    let [f] = findings(&s).try_into().expect("one finding");
+    assert_eq!(f.text.key(), "plc-part-use-none");
+    let target = PartTarget::Devices {
+        devices: vec![module.as_uuid()],
+        mode: AssignMode::Append,
+    };
+    let cmd = (s.part_pick_command(&target, &PartPick::Held(mcb.as_uuid()))).expect("the command");
+    s.execute(&cmd).expect("the breaker again");
+    assert_eq!(uses(&s)[2].0, mcb);
+    set(&mut s, "plc_module.part_use", json!(2));
+    let [f] = findings(&s).try_into().expect("one finding");
+    assert!(f.message().contains("EW-GEN-MCB-1"), "{}", f.message());
+    let fix = f.fix.expect("a fix");
+    common::run_cmd(&mut s, &fix.command, fix.params);
+    assert_eq!(read(&s), (None, Some(vtm)));
+    assert!(findings(&s).is_empty());
+}
+
+/// A cable's gland and outer diameter come from its own part, never from a cable part added to it, wherever the added
+/// use stands among its uses.
+#[test]
+fn a_cables_gland_is_proposed_from_its_own_part_and_never_an_added_one() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let mut s = common::sample();
+    let cable: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-104W1").expect("-104W1"));
+    let own = copy_numbered(&s, "EW-GEN-CBL-6");
+    let other = copy_numbered(&s, "EW-GEN-CBL-17");
+    let target = PartTarget::Devices {
+        devices: vec![cable.as_uuid()],
+        mode: AssignMode::Append,
+    };
+    let cmd = (s.part_pick_command(&target, &PartPick::Held(other.as_uuid()))).expect("the command");
+    s.execute(&cmd).expect("a cable part added");
+    let mut uses =
+        serde_json::to_value(&s.query().devices().get(cable).expect("-104W1").parts).expect("the uses");
+    uses.as_array_mut().expect("a list").reverse();
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [id_json(cable)], "path": "parts", "value": uses}),
+    );
+    let q = s.query();
+    let device = q.devices().get(cable).expect("-104W1");
+    assert_eq!(device.parts[0].added, Some(1), "the added part stands first");
+    assert_eq!(
+        ew_derive::layout::cable_part_use(&q, device).map(|p| p.copy),
+        Some(own)
+    );
+}

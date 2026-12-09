@@ -194,13 +194,14 @@ fn invalid(text: crate::Text) -> InputError {
     InputError::Invalid(text)
 }
 
-/// A decimal input: `1,500` and `1.500` are ambiguous (doc 16 §6.3). `typed` is the text a refusal quotes: the whole
-/// text the number stands in (`1,5,5 V`, `AWG x`).
+/// A decimal input: `1,500` and `1.500` are ambiguous (doc 16 §6.3); `0,205` is not, since a thousands group never
+/// follows a lone `0`. `typed` is the text a refusal quotes: the whole text the number stands in (`1,5,5 V`, `AWG x`).
 fn parse_dec3(text: &str, typed: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, InputError> {
     let t = text.trim();
     let b = t.as_bytes();
-    // `^[0-9]{1,3}[.,][0-9]{3}$`
+    // `^[1-9][0-9]{0,2}[.,][0-9]{3}$`
     let ambiguous = (5..=7).contains(&b.len())
+        && b[0] != b'0'
         && matches!(b[b.len() - 4], b'.' | b',')
         && b[..b.len() - 4].iter().all(u8::is_ascii_digit)
         && b[b.len() - 3..].iter().all(u8::is_ascii_digit);

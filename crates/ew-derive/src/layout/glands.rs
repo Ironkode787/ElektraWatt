@@ -266,7 +266,7 @@ pub fn cable_ends(q: &Q, location: Id<ew_schema::StructureNode>) -> BTreeMap<Id<
     out
 }
 
-/// The cable's part copy: its first part use of kind cable.
+/// The cable's part copy: its own part, when that part is of kind cable.
 fn cable_part<'q>(q: &'q Q, device: &Device) -> Option<&'q LibCopy<Part>> {
     let copies = q.table::<LibCopy<Part>>();
     cable_part_use(q, device)
@@ -274,14 +274,14 @@ fn cable_part<'q>(q: &'q Q, device: &Device) -> Option<&'q LibCopy<Part>> {
         .map(|c| &**c)
 }
 
-/// A cable's part use of kind cable: the part whose outer diameter its gland is proposed from, and where a person
-/// enters that diameter (the sheet's Cable section); `None` without one.
+/// A cable's own part use ([`Device::own_part`]) when its part is of kind cable: the part whose outer diameter its
+/// gland is proposed from, and where a person enters that diameter (the sheet's Cable section); `None` without one. An
+/// added part never gives it.
 pub fn cable_part_use(q: &Q, device: &Device) -> Option<PartRef> {
     let copies = q.table::<LibCopy<Part>>();
     device
-        .parts
-        .iter()
-        .find(|u| {
+        .own_part()
+        .filter(|u| {
             copies
                 .get(u.part.copy)
                 .is_some_and(|c| c.item.kind == PartKind::Cable)
