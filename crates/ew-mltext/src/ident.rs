@@ -114,9 +114,18 @@ macro_rules! ident {
 }
 
 impl Ident {
-    /// The identifier of a literal [`ident!`] has checked.
+    /// The constructor of the macro [`ident!`], for it alone: the identifier of a literal the macro checked when the
+    /// program compiled. It holds the macro's rule itself, so that no other caller makes an identifier that is none.
+    ///
+    /// # Panics
+    ///
+    /// When `s` is no literal the macro accepts ([`is_ascii_literal`]); through the macro, never.
     #[doc(hidden)]
     pub fn from_checked_literal(s: &'static str) -> Ident {
+        assert!(
+            is_ascii_literal(s),
+            "an `ident!` literal is printable ASCII without a space"
+        );
         Ident(s.into())
     }
 
@@ -262,6 +271,13 @@ mod tests {
             assert!(is_ascii_literal(s));
             assert_eq!(strict(s).unwrap().as_str(), s);
         }
+    }
+
+    /// The macro's constructor, which is public for the macro, refuses what the macro refuses.
+    #[test]
+    #[should_panic(expected = "printable ASCII without a space")]
+    fn the_macros_constructor_holds_the_macros_rule() {
+        let _ = Ident::from_checked_literal("a b");
     }
 
     #[test]
