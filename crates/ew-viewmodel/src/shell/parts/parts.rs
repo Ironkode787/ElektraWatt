@@ -30,6 +30,7 @@ use serde_json::{Map, Value};
 use super::parts_place::ImportSet;
 use crate::key;
 use crate::shell::read_jobs::Finish;
+use crate::shell::whole::Whole;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -671,14 +672,14 @@ impl ShellModel {
         self.start_read(&file, move |_| {
             let Ok(input) = catalog::read_input(&path, &catalog::table_limits()) else {
                 return Ok(
-                    Box::new(move |_: &mut ShellModel| failed(key!("error-import-read"), &[&name])) as Finish,
+                    Box::new(move |_: &mut Whole| failed(key!("error-import-read"), &[&name])) as Finish,
                 );
             };
             // The notice belongs to an EDZ whatever the file is called.
             let edz = eplan::is_edz(input.bytes());
             if edz && !terms_seen && !terms {
                 let shown = path.to_string_lossy().into_owned();
-                return Ok(Box::new(move |s: &mut ShellModel| {
+                return Ok(Box::new(move |s: &mut Whole| {
                     s.open_dialog(Dialog::ImportEplan {
                         path: shown,
                         name,
@@ -697,16 +698,13 @@ impl ShellModel {
                 let held = project.and_then(|p| p.run(&input, &fndefs).ok());
                 Ok(EplanRead { set, held, fndefs })
             });
-            Ok(
-                Box::new(move |s: &mut ShellModel| s.eplan_set_read(&name, input, edz && terms, read))
-                    as Finish,
-            )
+            Ok(Box::new(move |s: &mut Whole| s.eplan_set_read(&name, input, edz && terms, read)) as Finish)
         })
     }
 
     /// The end of an EPLAN parts file's read: its set in the place, with how many of its parts the open project holds a
     /// copy of and how many of those would change.
-    fn eplan_set_read(
+    pub(in crate::shell) fn eplan_set_read(
         &mut self,
         name: &str,
         input: catalog::ImportInput,
@@ -1106,7 +1104,7 @@ impl ShellModel {
 
 /// An EPLAN parts file's read, for its end ([`ShellModel::eplan_set_read`]): the set against My parts, the file read
 /// for the open project's copies, and the function definitions it was read with.
-struct EplanRead {
+pub(in crate::shell) struct EplanRead {
     set: catalog::PartsImport,
     held: Option<catalog::PartsImport>,
     fndefs: eplan::FndefMap,

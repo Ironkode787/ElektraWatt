@@ -4,7 +4,7 @@
 //! The parts area: the Parts navigator, the part dialog, the symbol editor, the macros and the stock.
 
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/parts/parts.rs
-mod parts;
+pub(in crate::shell) mod parts;
 pub(in crate::shell) use parts::catalog_error_words;
 pub use parts::{MapColumn, MapKind, PartsMap, row_changes, row_chip, row_reason, row_sentence};
 pub mod stock;

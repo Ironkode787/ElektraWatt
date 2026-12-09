@@ -20,6 +20,7 @@ use serde_json::{Map, Value};
 
 use crate::key;
 use crate::shell::read_jobs::Finish;
+use crate::shell::whole::Whole;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -211,7 +212,7 @@ impl ShellModel {
         self.start_read(name, move |_| {
             let batch =
                 eplan::report_batch(&input, &map, &key_name).map_err(|e| e.said(strings::rule_language()));
-            Ok(Box::new(move |s: &mut ShellModel| s.report_read(&owned, &dir, batch, &asked)) as Finish)
+            Ok(Box::new(move |s: &mut Whole| s.report_read(&owned, &dir, batch, &asked)) as Finish)
         })
     }
 
@@ -219,7 +220,7 @@ impl ShellModel {
     /// project changed while the file was read (its revision moved), or has unsaved changes it was not asked about, the
     /// unsaved-changes question is asked again first: Discard or Save runs the import again, Cancel keeps the project
     /// and drops what was read, which a toast says.
-    fn report_read(
+    pub(in crate::shell) fn report_read(
         &mut self,
         name: &str,
         dir: &std::path::Path,
@@ -278,7 +279,7 @@ impl ShellModel {
 
 /// What a report import was started with, for its end ([`ShellModel::report_read`]): the action and its parameters
 /// that run it again, and the open project's revision when the unsaved-changes question was last answered.
-struct ReportAsked {
+pub(in crate::shell) struct ReportAsked {
     action: &'static str,
     params: Map<String, Value>,
     rev: Option<u64>,

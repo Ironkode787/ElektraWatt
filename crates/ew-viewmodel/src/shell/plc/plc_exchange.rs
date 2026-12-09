@@ -20,6 +20,7 @@ use ew_api::import::Said;
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::whole::Whole;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings::{self, Key};
 
@@ -367,14 +368,14 @@ impl ShellModel {
                     .map_err(|e| e.said(strings::rule_language()))
             });
             Ok(
-                Box::new(move |s: &mut ShellModel| s.plc_import_read(path, file, complete, import))
+                Box::new(move |s: &mut Whole| s.plc_import_read(path, file, complete, import))
                     as crate::shell::read_jobs::Finish,
             )
         })
     }
 
     /// The end of a PLC import's read: its preview, or why the file was not read.
-    fn plc_import_read(
+    pub(in crate::shell) fn plc_import_read(
         &mut self,
         path: std::path::PathBuf,
         file: String,

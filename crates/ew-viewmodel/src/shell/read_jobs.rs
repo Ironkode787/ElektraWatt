@@ -15,14 +15,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ew_api::ew_jobs::{Job, JobCtl, JobEnd, JobError, JobOptions};
 
 use super::said::Banner;
+use super::whole::Whole;
 use super::{Outcome, ShellModel, failed};
 use crate::jobs::JobKind;
 use crate::key;
 use crate::shell::Frame;
 use crate::strings;
 
-/// The rest of an import, run on the window's thread when its read ends.
-pub(crate) type Finish = Box<dyn FnOnce(&mut ShellModel) -> Outcome + Send>;
+/// The rest of an import, run on the window's thread when its read ends, on the shell as the whole sees it (ADR-0035
+/// amendment 5): an area's end is written with `Area::later`, which hands it the area's lens.
+pub(crate) type Finish = Box<dyn FnOnce(&mut Whole) -> Outcome + Send>;
 
 /// A read running as a job, and what its end needs.
 pub(crate) struct ReadJob {

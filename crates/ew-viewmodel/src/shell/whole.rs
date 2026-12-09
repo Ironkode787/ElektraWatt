@@ -12,7 +12,17 @@ use std::ops::{Deref, DerefMut};
 
 use ref_cast::RefCast;
 
-use super::{Frame, ShellModel, cabinet, fluid, outputs, pages, parts, plc, properties, schematic, start};
+use serde_json::{Map, Value};
+
+use super::read_jobs::Finish;
+use super::{Dialog, Frame, Outcome, ShellModel, failed};
+use crate::actions::{self, ActionId};
+use crate::key;
+
+// The faces: what each area offers the frame, the other areas and the window, one forward each (decision 6).
+mod parts;
+mod plc;
+mod start;
 
 /// The shell as the whole sees it: the [`Frame`] (by `Deref`), and what runs actions and reaches the areas.
 #[derive(RefCast)]
@@ -54,12 +64,12 @@ macro_rules! areas {
         pub(crate) struct Areas {
             $(
                 #[doc = concat!("The ", stringify!($area), " area's state.")]
-                pub(in crate::shell) $area: $area::State,
+                pub(in crate::shell) $area: super::$area::State,
             )*
         }
 
         $(
-            impl AreaState for $area::State {
+            impl AreaState for super::$area::State {
                 fn of(areas: &Areas) -> &Self {
                     &areas.$area
                 }
@@ -74,6 +84,97 @@ macro_rules! areas {
 areas!(
     schematic, parts, pages, start, properties, cabinet, plc, outputs, fluid
 );
+
+impl Whole {
+    /// [`ShellModel::open_dialog`], for a job's end: it closes schematic's Potential panel, so it is the whole's
+    /// until schematic is converted.
+    pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
+        ShellModel::open_dialog(&mut self.shell, dialog)
+    }
+}
+
+#[expect(
+    dead_code,
+    reason = "no area is converted yet: plc's package (WP-19) calls them first"
+)]
+impl Whole {
+    /// Runs action `action` through the shell's one door, [`ShellModel::dispatch`]: its gate, its log entry and its
+    /// closing steps, at this point of the calling act (a nested dispatch, decision 2).
+    pub(crate) fn dispatch(&mut self, action: &ActionId, params: &Value) -> Outcome {
+        self.shell.dispatch(action, params)
+    }
+
+    /// Runs the handler of action `action` alone, as a direct call of it did: no gate, no log entry, no closing step,
+    /// no alias resolution and no question for a missing parameter. Reached only through [`run_handler!`], which
+    /// refuses at compile time an id that no row of the table has.
+    pub(crate) fn run_handler(&mut self, action: &ActionId, params: &Map<String, Value>) -> Outcome {
+        match actions::find(action) {
+            Some(meta) => (meta.handler)(&mut self.shell, params),
+            None => failed(key!("error-unknown-action"), &[action]),
+        }
+    }
+
+    /// The shell seen as area `S`'s, to read. (Not `area`: the frame's `area` is the canvas area.)
+    pub(crate) fn lens<S: AreaState>(&self) -> &Area<S> {
+        Area::ref_cast(&self.shell)
+    }
+
+    /// The shell seen as area `S`'s, to act.
+    pub(crate) fn lens_mut<S: AreaState>(&mut self) -> &mut Area<S> {
+        Area::ref_cast_mut(&mut self.shell)
+    }
+}
+
+#[expect(
+    dead_code,
+    reason = "no area is converted yet: plc's package (WP-19) calls them first"
+)]
+impl<S: AreaState> Area<S> {
+    /// The area's own state.
+    pub(crate) fn state(&self) -> &S {
+        S::of(&self.shell.areas)
+    }
+
+    /// The area's own state, to change.
+    pub(crate) fn state_mut(&mut self) -> &mut S {
+        S::of_mut(&mut self.shell.areas)
+    }
+
+    /// The frame and the area's own state apart, for a function that holds a field of each at once.
+    pub(crate) fn split(&mut self) -> (&mut Frame, &mut S) {
+        let shell = &mut self.shell;
+        (&mut shell.frame, S::of_mut(&mut shell.areas))
+    }
+
+    /// The end of a job, `f`, run when the job is done on the shell seen as this area's.
+    pub(crate) fn later(f: impl FnOnce(&mut Area<S>) -> Outcome + Send + 'static) -> Finish
+    where
+        S: 'static,
+    {
+        Box::new(move |whole: &mut Whole| f(Area::ref_cast_mut(&mut whole.shell)))
+    }
+}
+
+/// `run_handler!(self, "<action id>", &params)`: the handler of the action alone ([`Whole::run_handler`], decision
+/// 2). An id that no row of the action table has does not compile.
+#[expect(
+    unused_macros,
+    reason = "no area is converted yet: plc's package (WP-19) calls it first"
+)]
+macro_rules! run_handler {
+    ($whole:expr, $id:literal, $params:expr) => {{
+        const _: () = assert!(
+            crate::actions::has_action($id),
+            concat!("no row of the action table is `", $id, "`")
+        );
+        $whole.run_handler($id, $params)
+    }};
+}
+#[expect(
+    unused_imports,
+    reason = "no area is converted yet: plc's package (WP-19) calls it first"
+)]
+pub(crate) use run_handler;
 
 impl Deref for ShellModel {
     type Target = Whole;

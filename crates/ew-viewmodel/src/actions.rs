@@ -272,7 +272,8 @@ pub struct MenuSlot {
 }
 
 /// What an action does when it runs: one call into the shell with the action's parameters, after the dispatch checked
-/// that it is enabled and resolved its aliases.
+/// that it is enabled and resolved its aliases; or, inside the crate, alone through `run_handler!`, as a direct call of
+/// it runs (no gate, no log entry, no closing step).
 pub(crate) type Handler = fn(&mut ShellModel, &Map<String, Value>) -> Outcome;
 
 /// Whether an action can run now: `Err` carries the reason key of its refusal (the checks are in `actions/enabled.rs`).
@@ -284,8 +285,9 @@ pub type EnabledFor = fn(&ShellModel, &Map<String, Value>) -> Result<(), ew_api:
 
 /// One action of the registry.
 ///
-/// A dependant reads an action's facts but cannot reach its handler: an action runs only through
-/// [`ShellModel::dispatch`], after the enabled check and the alias resolution. The intent is checked at compile time:
+/// A dependant reads an action's facts but cannot reach its handler: outside this crate an action runs only through
+/// [`ShellModel::dispatch`], after the enabled check and the alias resolution; inside it a row's handler also runs
+/// alone through `run_handler!` (`shell/whole.rs`). The intent is checked at compile time:
 ///
 /// ```compile_fail
 /// let _handler = ew_viewmodel::actions::ACTIONS[0].handler;
@@ -360,7 +362,7 @@ pub struct ActionMeta {
     /// The action shows a preview of what it changes before it changes anything: the foot line of its question says
     /// that a preview follows ([`crate::palette::PaletteForm::hint`]).
     pub previews: bool,
-    /// What the action does (run by [`ShellModel::dispatch`] once the action is enabled).
+    /// What the action does (run by [`ShellModel::dispatch`] once the action is enabled, or alone by `run_handler!`).
     pub(crate) handler: Handler,
 }
 
@@ -753,6 +755,35 @@ pub fn dated(id: &str) -> bool {
 /// The action with this ID.
 pub fn find(id: &ActionId) -> Option<&'static ActionMeta> {
     ACTIONS.iter().find(|a| a.id == id)
+}
+
+/// Whether a row of the table is `id`, read when it compiles: `run_handler!` asserts it, so a misspelt id does not
+/// compile.
+#[expect(
+    dead_code,
+    reason = "no area is converted yet: plc's package (WP-19) writes the first run_handler!"
+)]
+pub(crate) const fn has_action(id: &str) -> bool {
+    let id = id.as_bytes();
+    let mut s = 0;
+    while s < table::SECTIONS.len() {
+        let mut i = 0;
+        while i < table::SECTIONS[s].len() {
+            let row = table::SECTIONS[s][i].id.as_bytes();
+            if row.len() == id.len() {
+                let mut b = 0;
+                while b < id.len() && row[b] == id[b] {
+                    b += 1;
+                }
+                if b == id.len() {
+                    return true;
+                }
+            }
+            i += 1;
+        }
+        s += 1;
+    }
+    false
 }
 
 /// An entry of the command palette.
