@@ -305,7 +305,10 @@ size, the time of a frame); anything a script must be able to do is an action.
   sentence, and the window reads its words alone, never the error. One function words it when it is shown
   (`PreviewState::refusal_words`: a card's status and Apply button, the canvas chip, a refused Apply, the
   transcript), so an open refused card follows a language switch; a macro card's words lead with the prevent rule's
-  code, which its lead line shows apart, read from the error, not parsed out of its words.
+  code, which its lead line shows apart, read from the error, not parsed out of its words. A card's statements cross
+  the same way ([16-cards](16-cards.md)): each is a keyed text, or the session's typed value, that the card holds and
+  the shell or the window words where it is drawn, so no member of a `CardOrigin` is a finished sentence; a command's
+  error is worded by this one path wherever a shell function shows it, never by its `Display`.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 - **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
   `ShellModel` holds as one field. The frame never names a `State`'s fields: it calls the area's functions (the print
