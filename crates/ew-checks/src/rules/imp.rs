@@ -559,7 +559,7 @@ mod tests {
             words(&said),
             (
                 "parts.csv, row `B`, line 3: row dropped: unknown part `P1`".to_owned(),
-                "parts.csv, rij `B`, regel 3: rij overgeslagen: onbekend artikel `P1`".to_owned()
+                "parts.csv, rij `B`, regel 3: rij overgeslagen: artikel `P1` is onbekend".to_owned()
             )
         );
     }
