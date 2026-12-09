@@ -105,9 +105,15 @@ fn uses_of_custom(line: &str) -> Vec<String> {
 #[test]
 fn the_walk_sees_custom_in_every_form() {
     for (line, uses) in [
-        ("return Err(E::custom(\"a bare refusal\"));", vec!["E::custom(\"a bare refusal\")"]),
+        (
+            "return Err(E::custom(\"a bare refusal\"));",
+            vec!["E::custom(\"a bare refusal\")"],
+        ),
         ("s.parse().map_err(E::custom)", vec!["E::custom"]),
-        ("Err(serde::de::Error::custom(e))", vec!["serde::de::Error::custom(e)"]),
+        (
+            "Err(serde::de::Error::custom(e))",
+            vec!["serde::de::Error::custom(e)"],
+        ),
         ("use serde::de::Error::custom;", vec!["serde::de::Error::custom"]),
         ("Err(custom(e))", vec!["custom(e)"]),
         ("v.map(D::Error::custom).collect()", vec!["D::Error::custom"]),
