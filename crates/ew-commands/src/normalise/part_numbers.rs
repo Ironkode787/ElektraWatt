@@ -9,7 +9,8 @@
 //!
 //! - **Trigger.** A device of the transaction, new or changed.
 //! - **Effect.** [`numbered_uses`]: each use without a number whose copy an earlier use without a number holds takes
-//!   the lowest number no use of the device carries, in the order of the uses.
+//!   the lowest number no use of the device carries, in the order of the uses. A number a caller gives twice stays:
+//!   EW-INV-027 refuses it in words.
 //!
 //! Idempotent: after it no two uses without a number of one device share a copy.
 
@@ -37,7 +38,7 @@ impl Normaliser for PartNumbers {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
                 continue;
             };
-            if let Some(parts) = numbered_uses(&dev) {
+            if let Some(parts) = numbered_uses(&dev, false) {
                 tx.update::<Device>(dev.id, |d| d.parts = parts)?;
                 changed = true;
             }
@@ -47,14 +48,22 @@ impl Normaliser for PartNumbers {
 }
 
 /// The part uses of `device` with each use without a number whose copy an earlier use without a number holds given the
-/// lowest number no use carries, in the order of the uses (doc 12 §2.3); `None` where every use is told apart already.
-pub(crate) fn numbered_uses(device: &Device) -> Option<Vec<PartUse>> {
+/// lowest number no use carries, in the order of the uses (doc 12 §2.3); with `twice` (a file read, the step on open),
+/// each use whose number an earlier use carries as well. `None` where every use is told apart already.
+pub(crate) fn numbered_uses(device: &Device, twice: bool) -> Option<Vec<PartUse>> {
     let mut d = device.clone();
     let mut own = BTreeSet::new();
+    let mut numbers = BTreeSet::new();
     let mut changed = false;
     for i in 0..d.parts.len() {
-        if d.parts[i].added.is_none() && !own.insert(d.parts[i].part.copy) {
-            d.parts[i].added = Some(free_number(&d));
+        let apart = match d.parts[i].added {
+            None => own.insert(d.parts[i].part.copy),
+            Some(n) => numbers.insert(n) || !twice,
+        };
+        if !apart {
+            let n = free_number(&d);
+            d.parts[i].added = Some(n);
+            numbers.insert(n);
             changed = true;
         }
     }

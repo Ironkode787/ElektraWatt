@@ -174,8 +174,9 @@ earlier one took:
 3. a placement left without a use realises nothing: EW-LAY-003, no pins.
 
 **A project saved before** is read with its uses told apart, once, when it opens, before a session shows it: each use
-without a number whose copy an earlier use without a number of its device holds takes the lowest free number, in the
-order of the device's uses, so that one file always gives the same numbers; and each placement that names a part
+without a number whose copy an earlier use without a number of its device holds, and each use whose number an earlier
+use of its device carries (a file edited by hand or by an older script), takes the lowest free number, in the order of
+the device's uses, so that one file always gives the same numbers; and each placement that names a part
 keeps the use it realised by the steps the project was saved with (where the own use's copy differs, the first use of
 its copy that no placement had taken), taking that use's number as `added`. A placement of an added part saved before
 the member `added` reads so too. Nothing is marked as changed; the numbers are written with the next save that writes
