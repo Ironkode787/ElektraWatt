@@ -45,9 +45,9 @@ pub enum CatalogError {
     Refused(crate::import::Refusal),
     /// The library refused the write (read-only, locked, stale lock, other content under a published version, I/O).
     Library(library::LibraryError),
-    /// Parts changed under their held version and the import does not bump: `line N: <part number> (<version>)`,
-    /// in row order. Nothing was written.
-    NeedsBump(Vec<String>),
+    /// Parts changed under their held version and the import does not bump, each in words: its line where the table
+    /// has one, its part number and its version (`line 2: A9P52610 (1.0.0)`), in row order. Nothing was written.
+    NeedsBump(Vec<crate::Text>),
 }
 
 /// The words of the error in `lang`, every variant by its own: a refusal of the table, a column map and a source key as
@@ -63,10 +63,13 @@ impl crate::import::Said for CatalogError {
             CatalogError::SourceKey(say) => crate::import::said(say, lang),
             CatalogError::Io(name, e) => format!("{name}: {e}"),
             CatalogError::Library(e) => e.to_string(),
-            CatalogError::NeedsBump(rows) => crate::import::text_in(
-                &text!("catalog-needs-bump", rows.len().to_string(), rows.join("; ")),
-                lang,
-            ),
+            CatalogError::NeedsBump(rows) => {
+                let rows: Vec<String> = rows.iter().map(|row| crate::import::text_in(row, lang)).collect();
+                crate::import::text_in(
+                    &text!("catalog-needs-bump", rows.len().to_string(), rows.join("; ")),
+                    lang,
+                )
+            }
         }
     }
 }
@@ -398,7 +401,7 @@ impl LibraryPart {
                 parse(&target, &self.master)
             })?
         };
-        let stale: Vec<String> = import
+        let stale: Vec<crate::Text> = import
             .needs_bump()
             .iter()
             .map(|r| {
@@ -406,7 +409,12 @@ impl LibraryPart {
                     RowStatus::Updated { from, .. } => from.as_str(),
                     _ => "",
                 };
-                format!("line {}: {} ({version})", r.line, r.part_number)
+                text!(
+                    "catalog-needs-bump-row",
+                    r.line.to_string(),
+                    r.part_number.to_string(),
+                    version
+                )
             })
             .collect();
         if !stale.is_empty() {
@@ -447,7 +455,12 @@ impl LibraryPart {
                     } else if let Some(next) = ew_schema::next_patch(&h.version) {
                         p.version = next;
                     } else {
-                        stale.push(format!("{} ({})", p.item.part_number.as_str(), h.version));
+                        // A part and its version are data: no words of the program.
+                        stale.push(crate::Text::bare(format!(
+                            "{} ({})",
+                            p.item.part_number.as_str(),
+                            h.version
+                        )));
                     }
                 }
                 _ => {}

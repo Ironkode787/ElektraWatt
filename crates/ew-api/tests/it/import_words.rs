@@ -581,8 +581,8 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
         "De import noemt geen afstamming; er is niets geïmporteerd."
     );
     assert_eq!(
-        CatalogError::NeedsBump(vec!["line 2: A1 (1.0.0)".to_owned()]).said("nl-NL"),
-        "1 artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): line 2: A1 (1.0.0)"
+        CatalogError::NeedsBump(vec![ew_api::Text::bare("A1 (1.0.0)")]).said("nl-NL"),
+        "1 artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): A1 (1.0.0)"
     );
 }
 

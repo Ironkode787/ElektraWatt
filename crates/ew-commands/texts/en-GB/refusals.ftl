@@ -156,6 +156,8 @@ refusal-asset-advice-simplify = simplify the drawing (fewer nested groups and cl
 refusal-asset-advice-scale = scale the drawing to a normal page size, keep filter values small, and export it again as a plain SVG
 refusal-asset-advice-flatten = flatten the transforms and remove convolution filters, then export it again as a plain SVG
 # The detail of other crates' errors: serde's, the encodings', an identifier's, a carrier path's, the PLC texts' and a major update's.
+# A type's own message, in the words of the reader that read the value (a foreign library's).
+refusal-serde-said = the reader says: { $p0 }
 refusal-serde-at = { $p0 } at line { $p1 } column { $p2 }
 refusal-serde-invalid-type = invalid type: { $p0 }, expected { $p1 }
 refusal-serde-invalid-value = invalid value: { $p0 }, expected { $p1 }

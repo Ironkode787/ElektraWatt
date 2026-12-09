@@ -157,6 +157,7 @@ refusal-asset-advice-simplify = vereenvoudig de tekening (minder geneste groepen
 refusal-asset-advice-scale = schaal de tekening naar een normaal paginaformaat, houd filterwaarden klein en exporteer haar opnieuw als eenvoudige SVG
 refusal-asset-advice-flatten = vlak de transformaties af en verwijder convolutiefilters, en exporteer daarna opnieuw als eenvoudige SVG
 # The detail of other crates' errors: serde's, the encodings', an identifier's, a carrier path's, the PLC texts' and a major update's.
+refusal-serde-said = de lezer meldt: { $p0 }
 refusal-serde-at = { $p0 } op regel { $p1 }, kolom { $p2 }
 refusal-serde-invalid-type = ongeldig type: { $p0 }, verwacht: { $p1 }
 refusal-serde-invalid-value = ongeldige waarde: { $p0 }, verwacht: { $p1 }

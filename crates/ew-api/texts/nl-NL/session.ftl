@@ -1403,4 +1403,5 @@ import-apply-too-large = { $p0 } maakt meer records dan een import kan vastlegge
 import-apply-no-lineage = De import noemt geen afstamming; er is niets geïmporteerd.
 import-not-a-reimport = { $p0 } is geen eerdere import van dit project; importeer het in een nieuw project.
 dxf-cache = Het bestand van de ondergrond kon niet in de ondergrondcache worden bewaard; sluit het in plaats daarvan in.
+catalog-needs-bump-row = regel { $p0 }: { $p1 } ({ $p2 })
 catalog-needs-bump = { $p0 } artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): { $p1 }

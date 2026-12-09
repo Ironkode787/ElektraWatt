@@ -286,7 +286,8 @@ fn invariant_text(id: &str) -> Option<Text> {
 
 /// A parameter that does not deserialise, by key: serde's sentence, what it got and the expected
 /// value in words where serde names a plain kind (a number by its kind, not its Rust type), any other part as serde
-/// writes it. Its English is serde's own text, but for those words.
+/// writes it. Its English is serde's own text, but for those words; a type's own message is framed as the reader's
+/// words.
 pub fn serde_error_text(e: &serde_json::Error) -> Text {
     let full = e.to_string();
     let at = format!(" at line {} column {}", e.line(), e.column());
@@ -352,8 +353,8 @@ fn serde_message_text(m: &str) -> Text {
     if let Some(name) = m.strip_prefix("duplicate field `").and_then(|r| named(r, "`")) {
         return text!("refusal-serde-duplicate-field", name);
     }
-    // A type's own message (`Error::custom`) as it is.
-    Text::bare(clip(m))
+    // A type's own message (`Error::custom`): the reader's words, framed as its.
+    text!("refusal-serde-said", clip(m))
 }
 
 /// What serde got (its `Unexpected`), in words where it is a plain kind.
@@ -834,6 +835,14 @@ mod tests {
         for e in &schema {
             assert_eq!(schema_error_text(e).to_string(), e.to_string());
         }
+        // A type's own message reads as the reader's words, never bare (review pass 4).
+        let custom = <serde_json::Error as serde::de::Error>::custom("a decimal has at most three places");
+        let said = serde_error_text(&custom);
+        assert_eq!(said.key(), "refusal-serde-said");
+        assert_eq!(
+            said.to_string(),
+            "the reader says: a decimal has at most three places"
+        );
         // Text that is not JSON is named by its place: serde_json's reason is never passed on.
         let e = ew_schema::parse_value("abc").unwrap_err();
         assert_eq!(

@@ -265,7 +265,12 @@ fn a_second_import_into_a_library_updates_in_place_and_needs_a_bump() {
     )
     .unwrap();
     match import_into_library(&mut reg, lib, &second, &map(), date("2027-10-29"), false, false) {
-        Err(CatalogError::NeedsBump(rows)) => assert_eq!(rows, ["line 2: A9P52610 (1.0.0)"]),
+        Err(CatalogError::NeedsBump(rows)) => {
+            assert_eq!(rows, ["line 2: A9P52610 (1.0.0)"]);
+            // In Dutch every word of it (review pass 4).
+            let dutch = ew_api::import::Said::said(&CatalogError::NeedsBump(rows), "nl-NL");
+            assert!(dutch.ends_with(": regel 2: A9P52610 (1.0.0)"), "{dutch}");
+        }
         other => panic!("{other:?}"),
     }
     assert_eq!(held(&reg, lib, breaker), before, "nothing was written");

@@ -1429,4 +1429,6 @@ import-apply-too-large = { $p0 } makes more records than one import can record (
 import-apply-no-lineage = The import names no lineage; nothing was imported.
 import-not-a-reimport = { $p0 } is not an earlier import of this project; import it into a new project instead.
 dxf-cache = The underlay's file could not be kept in the underlay cache; embed it instead.
+# A part of the table that changed under its published version: its line, its part number and its version.
+catalog-needs-bump-row = line { $p0 }: { $p1 } ({ $p2 })
 catalog-needs-bump = { $p0 } parts changed under their published version (give the import `--bump` to write them as the next patch version): { $p1 }
