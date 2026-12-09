@@ -454,7 +454,7 @@ fn a_legend_list_holds_no_first_folio_and_no_section() {
         .or_else(|| q.table::<ew_schema::Section>().ids().next())
         .expect("a section");
     drop(q);
-    let refusal = "give it neither a first folio nor a section";
+    let refusal = "give the list no first folio and no section";
     for (name, params) in [
         (
             "report_block.create",
