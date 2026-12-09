@@ -17,7 +17,12 @@
 //! - a command's name as a string literal among the arguments of a call or the elements of a tuple beside a JSON
 //!   value, a `json!` call, a `Value` or the `params` the site holds (`host_create("page.set_grid", json!({}))`,
 //!   `("page.create", params)`): a command built from a name and JSON;
-//! - a constant or static that holds a command's name as a literal (`const COMMAND: &str = "fields.set_many"`).
+//! - a constant or static that holds a command's name as a literal (`const COMMAND: &str = "fields.set_many"`);
+//! - a way round the rule: `AnyCommand` under another name (`use … as Cmd`), `AnyCommand` read from JSON text
+//!   (`from_value::<AnyCommand>`), a command's name as the `"cmd"` of a `json!` object, and `named` called through
+//!   a generic parameter (`fn wrap<C>(…) { AnyCommand::named::<C>(…) }`, which hides the command's type from a
+//!   search for it). `AnyCommand` has no `Default` (a doc test in `ew-commands` pins that), so no empty command can be
+//!   filled in by assignment.
 //!
 //! The names are the `NAME` constants and the aliases that the commands declare in `names_in`, read from the source:
 //! the rule keeps no list. A command named alone (`command_title("page.copy")`, `menu_item("layout.route")`, a
@@ -26,8 +31,8 @@
 //!
 //! **What stays outside.** `[[command_names.edge]]` names, with its reason, each function (or file) where a command
 //! is made from text on purpose: a script's or a command log's line, the palette's `command.run`, the one command a
-//! card holds that could be any, a check's fix, and the constants at the top of a file that hold the IDs of the window's
-//! actions (an action is named by an ID that is often a command's name). The IDs among the arguments of the calls
+//! card holds that could be any, a check's fix, and the constants that hold the IDs of the window's actions (an
+//! action is named by an ID that is often a command's name), each named as `const NAME`. The IDs among the arguments of the calls
 //! `action_calls` names (`act`, `aimed`, `menu_item`, …), also in a step of the list an offer takes, are no command made
 //! from text. An entry that finds nothing fails, so the list shrinks with the code. `ew-checks` is outside the
 //! scope: it stands below the commands, so a fix of a check names its command as text, data that is kept and run
@@ -194,7 +199,29 @@ fn scan(
         }
     }
     // The function bodies, to name the function around a finding.
-    let mut bodies: Vec<(usize, usize, String)> = Vec::new();
+    let mut bodies: Vec<(usize, usize, String, Vec<String>)> = Vec::new();
+    // The names of the generic parameters a function declares (`fn f<'a, C: Command>` gives `C`), not its bounds.
+    let generics = |start: usize| -> Vec<String> {
+        let mut names = Vec::new();
+        if !p.is_p(start, '<') {
+            return names;
+        }
+        let mut depth = 0usize;
+        for j in start..n {
+            match &p.toks[j].kind {
+                Tk::Punct('<') => depth += 1,
+                Tk::Punct('>') => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                Tk::Ident(w) if depth == 1 && (p.is_p(j - 1, '<') || p.is_p(j - 1, ',')) => names.push(w.clone()),
+                _ => {}
+            }
+        }
+        names
+    };
     for k in 0..n {
         if !(p.is_ident(k, "fn") && p.ident(k + 1).is_some()) {
             continue;
@@ -209,16 +236,16 @@ fn scan(
         if p.is_p(j, '{')
             && let (Some(close), Some(name)) = (p.pair[j], p.ident(k + 1))
         {
-            bodies.push((j, close, name.to_owned()));
+            bodies.push((j, close, name.to_owned(), generics(k + 2)));
         }
     }
-    let function = |i: usize| {
+    let innermost = |i: usize| {
         bodies
             .iter()
-            .filter(|(open, close, _)| *open < i && i < *close)
-            .min_by_key(|(open, close, _)| close - open)
-            .map_or_else(|| "<top level>".to_owned(), |(_, _, name)| name.clone())
+            .filter(|(open, close, _, _)| *open < i && i < *close)
+            .min_by_key(|(open, close, _, _)| close - open)
     };
+    let function = |i: usize| innermost(i).map_or_else(|| "<top level>".to_owned(), |(_, _, name, _)| name.clone());
     let is_name = |i: usize| matches!(&p.toks[i].kind, Tk::Str(s) if names.contains(s));
     // Whether the token `i` is an argument of a call of `action_calls`, directly or through tuples and lists.
     let in_action_call = |i: usize| {
@@ -239,11 +266,12 @@ fn scan(
     };
     let mut out = Vec::new();
     let mut reported: BTreeSet<usize> = BTreeSet::new();
-    let mut found = |i: usize, message: String| {
+    // `place` names what the finding stands in when it is not the function around it (a constant).
+    let mut found = |i: usize, place: Option<String>, message: String| {
         out.push(Finding {
             path: path.to_owned(),
             line: p.line(i),
-            function: function(i),
+            function: place.unwrap_or_else(|| function(i)),
             message,
         });
     };
@@ -282,6 +310,7 @@ fn scan(
                 reported.insert(k);
                 found(
                     i,
+                    None,
                     format!(
                         "`AnyCommand {{ name: \"{name}\" … }}` writes a command's name as text: write the command's \
                          struct and `AnyCommand::of(&…)` (a person's text as its members: `AnyCommand::named::<C>(…)`)"
@@ -290,11 +319,34 @@ fn scan(
             } else {
                 found(
                     i,
+                    None,
                     "`AnyCommand { … }` is written by hand: write the command's struct and `AnyCommand::of(&…)`, or, \
                      for a person's text as its members, `AnyCommand::named::<C>(…)`"
                         .to_owned(),
                 );
             }
+        }
+        // 1b. `AnyCommand as Other` (a `use` under another name hides every call from this rule).
+        if p.is_ident(i, "AnyCommand") && p.is_ident(i + 1, "as") && p.ident(i + 2).is_some() {
+            found(
+                i,
+                None,
+                "`AnyCommand` is renamed with `as`: the rule reads the name `AnyCommand`; use it as it is".to_owned(),
+            );
+        }
+        // 1c. `from_value::<AnyCommand>` and its like: a command made from the text of a file.
+        if p.is_ident(i, "AnyCommand")
+            && i >= 4
+            && p.is_p(i - 1, '<')
+            && p.is_p(i - 2, ':')
+            && p.is_p(i - 3, ':')
+            && p.ident(i - 4).is_some_and(|w| w.starts_with("from_"))
+        {
+            found(
+                i,
+                None,
+                "an `AnyCommand` is read from JSON text: a command is made from its struct, or named by its type".to_owned(),
+            );
         }
     }
     let mut named_calls: Vec<usize> = Vec::new();
@@ -308,9 +360,22 @@ fn scan(
             && p.is_p(i + 3, '<')
             && p.is_p(i - 1, ':')
             && p.is_p(i - 2, ':')
-            && p.is_ident(i - 3, "AnyCommand")
+            && (p.is_ident(i - 3, "AnyCommand") || p.is_p(i - 3, '>'))
         {
             named_calls.push(p.line(i));
+            // A command's type that is a generic parameter of the function around hides which command it is.
+            if let Some(ty) = p.ident(i + 4)
+                && innermost(i).is_some_and(|(_, _, _, g)| g.iter().any(|name| name == ty))
+            {
+                found(
+                    i,
+                    None,
+                    format!(
+                        "`AnyCommand::named::<{ty}>` names its command through a generic parameter: write the command's \
+                         type at the call, so that a search for the command finds it"
+                    ),
+                );
+            }
         }
         if exempt[i] || reported.contains(&i) || !is_name(i) {
             continue;
@@ -320,6 +385,17 @@ fn scan(
         // a step `("page.set_grid", json!({}))` in the list an offer takes) names an action: the first call around
         // it, through tuples and lists, is one of `action_calls`.
         if in_action_call(i) {
+            continue;
+        }
+        // 1d. A command's name as the `"cmd"` of a JSON object (`json!({"cmd": "page.set_grid", …})`).
+        if p.is_p(i.wrapping_sub(1), ':')
+            && matches!(p.toks.get(i.wrapping_sub(2)).map(|t| &t.kind), Some(Tk::Str(key)) if key == "cmd")
+        {
+            found(
+                i,
+                None,
+                format!("`\"{name}\"` is the `\"cmd\"` of a JSON object: write the command's struct (a script's line is read by the command log)"),
+            );
             continue;
         }
         // 2. A name among the arguments of a call or the elements of a tuple, beside a JSON value: a `json!` call, a
@@ -337,6 +413,7 @@ fn scan(
         {
             found(
                 i,
+                None,
                 format!(
                     "`\"{name}\"` names a command beside a JSON value: write the command's struct (its `NAME` where \
                      only the name is wanted)"
@@ -366,6 +443,7 @@ fn scan(
                     if item_position && p.ident(k + 1).is_some_and(|w| w != "fn") {
                         found(
                             i,
+                            p.ident(k + 1).map(|constant| format!("const {constant}")),
                             format!(
                                 "a constant holds the command name `\"{name}\"`: use the struct's `NAME` \
                                  (`<C as Command>::NAME`)"
@@ -606,6 +684,46 @@ mod tests {
         assert_eq!(v.len(), 2, "{v:?}");
         assert!(v[0].starts_with("crates/app/src/lib.rs:1: in `a`"), "{}", v[0]);
         assert!(v[1].starts_with("crates/app/src/lib.rs:2: in `b`"), "{}", v[1]);
+    }
+
+    /// The ways round the rule are findings: `AnyCommand` under another name, one read from JSON, a name as the
+    /// `"cmd"` of a JSON object, `named` called through a generic parameter; a qualified `<AnyCommand>::named` is a
+    /// `named` call like the others, and one outside the bridge's files is a finding.
+    #[test]
+    fn the_ways_round_the_rule_are_found() {
+        let app = "use ew_api::AnyCommand as Cmd;\n\
+                   fn a() { let c = serde_json::from_value::<AnyCommand>(v); }\n\
+                   fn b() { let v = json!({\"cmd\": \"page.set_grid\", \"params\": {}}); }\n\
+                   fn c() { let c = <AnyCommand>::named::<SetPageGrid>(v); }\n\
+                   fn d<C: Command>(v: Value) -> AnyCommand { AnyCommand::named::<C>(v) }\n\
+                   fn e<T: Into<Other>>(v: Value) { AnyCommand::named::<Other>(v); }\n";
+        let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named calls\"\n";
+        let v = run(app, listed);
+        let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
+        assert_eq!(
+            lines,
+            [
+                "crates/app/src/lib.rs:1",
+                "crates/app/src/lib.rs:2",
+                "crates/app/src/lib.rs:3",
+                "crates/app/src/lib.rs:5"
+            ],
+            "{v:?}"
+        );
+        assert!(v[3].contains("through a generic parameter"), "{}", v[3]);
+        let v = run("fn c() { let c = <AnyCommand>::named::<SetPageGrid>(v); }\n", "");
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert!(v[0].contains("not one of its files"), "{}", v[0]);
+    }
+
+    /// An outer-edge entry names a constant as `const NAME` and exempts that one alone, not every constant of the file.
+    #[test]
+    fn an_edge_names_a_constant_and_exempts_that_one_alone() {
+        let app = "const SPLIT: &[&str] = &[\"page.set_grid\"];\nconst OTHER: &str = \"other.thing\";\n";
+        let edge = "[[edge]]\npath = \"crates/app/src/lib.rs\"\nfunction = \"const SPLIT\"\nreason = \"action IDs\"\n";
+        let v = run(app, edge);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert!(v[0].contains("in `const OTHER`"), "{}", v[0]);
     }
 
     /// Test code is outside the rule; a listed function is exempt, an entry that finds nothing or has no reason fails.

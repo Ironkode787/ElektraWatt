@@ -7,7 +7,7 @@
 use crate::notifications::{Note, NoteTone, back_to_editor};
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::{key, strings};
-use ew_api::commands::EmbedLibraryCopies;
+use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
 use ew_api::symbols::{self, SymbolDraft};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -1661,9 +1661,8 @@ impl ShellModel {
         let pos = snapper
             .snap_grid(snapper.page_to_sheet((nm(p, "x")?, nm(p, "y")?)))
             .page_nm;
-        let orient = ["r0", "r90", "r180", "r270", "m0", "m90", "m180", "m270"][usize::from(variant)];
-        let params = json!({"cmd":"device.place","params":{"page":page.uuid_text(),"symbol":symbol,"copies":docs,
-            "pos":[pos.0,pos.1],"orient":orient,"target":{"new_device":{"letter":"U"}}}});
+        let params = json!({"cmd":PlaceSymbol::NAME,"params":{"page":page.uuid_text(),"symbol":symbol,"copies":docs,
+            "pos":[pos.0,pos.1],"orient":crate::tools::orient2(variant),"target":{"new_device":{"letter":"U"}}}});
         match self.act_command_run(params.as_object().ok_or_else(damaged)?) {
             Outcome::Done => {}
             Outcome::Failed { message } => return Err(message),

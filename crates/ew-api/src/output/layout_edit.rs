@@ -200,6 +200,12 @@ pub(super) fn comma(q: &Q) -> bool {
     )
 }
 
+/// A length in nm as the format holds it; `None` when it does not fit. A typed length is at most
+/// [`ew_units::MAX_SAFE_INTEGER`], but the sum or the difference of one and a stored position may not be.
+fn nm_fit(l: i128) -> Option<Nm> {
+    i64::try_from(l).ok().map(Nm)
+}
+
 /// A length typed in millimetres (`158`, `158.5`, `158,5`, `158 mm`) or with its unit `cm` or `m` (`35 cm`, `2 m`), with
 /// an optional sign: nm, or `None` for any other text. The program's one reader of a typed length: at most the digits
 /// of a nanometre (six fraction digits in millimetres, seven in centimetres, nine in metres) and at most
@@ -584,7 +590,10 @@ impl Session {
                     Value::Null
                 } else {
                     match parse_mm(text) {
-                        Some(nm) if nm > 0 => Value::from(i64::try_from(nm).unwrap_or(i64::MAX)),
+                        Some(nm) if nm > 0 => match i64::try_from(nm) {
+                            Ok(nm) => Value::from(nm),
+                            Err(_) => return invalid(length_text()),
+                        },
                         _ => return invalid(length_text()),
                     }
                 };
@@ -935,10 +944,10 @@ impl Session {
                     // The typed point from the datum, in the surface frame; the offset from the hole's own place.
                     let (u, v) = ew_derive::layout::from_datum(&q, &s, (v[0], v[1]));
                     let offset = (u - i128::from(at.x.0), v - i128::from(at.y.0));
-                    choice.offset = Some(Pt2::new(
-                        Nm(i64::try_from(offset.0).unwrap_or_default()),
-                        Nm(i64::try_from(offset.1).unwrap_or_default()),
-                    ));
+                    let (Some(x), Some(y)) = (nm_fit(offset.0), nm_fit(offset.1)) else {
+                        return invalid(length_text());
+                    };
+                    choice.offset = Some(Pt2::new(x, y));
                 }
                 typed(&choice)
             }
@@ -959,11 +968,13 @@ impl Session {
                         let (Some(s), CarrierRef::Carrier(rail)) = (parse_mm(text), &p.carrier) else {
                             return invalid(length_text());
                         };
-                        let s = ew_derive::layout::rail_position(&q, *rail, s);
+                        let Some(s) = nm_fit(ew_derive::layout::rail_position(&q, *rail, s)) else {
+                            return invalid(length_text());
+                        };
                         typed(&MovePlacement {
                             placement: pid,
                             carrier: None,
-                            pose: pose_at([Nm(i64::try_from(s).unwrap_or(i64::MAX)), Nm(0), Nm(0)], turn),
+                            pose: pose_at([s, Nm(0), Nm(0)], turn),
                             mode: Some(PlaceMode::Free),
                             part: None,
                             added: None,
@@ -1031,12 +1042,7 @@ impl Session {
                 };
                 let cid = c.id;
                 let axis = RailAxis::of(&c.path);
-                let point = |p: (i128, i128)| {
-                    Pt2::new(
-                        Nm(i64::try_from(p.0).unwrap_or(i64::MAX)),
-                        Nm(i64::try_from(p.1).unwrap_or(i64::MAX)),
-                    )
-                };
+                let point = |p: (i128, i128)| Some(Pt2::new(nm_fit(p.0)?, nm_fit(p.1)?));
                 let edit_carrier = EditCarrier {
                     carrier: cid,
                     surface: None,
@@ -1092,11 +1098,14 @@ impl Session {
                             .as_ref()
                             .map_or(next_datum, |s| ew_derive::layout::from_datum(&q, s, next_datum));
                         let (dx, dy) = (next_p0.0 - cur_p0.0, next_p0.1 - cur_p0.1);
-                        let path = c
+                        let Some(path) = c
                             .path
                             .iter()
                             .map(|pt| point((i128::from(pt.x.0) + dx, i128::from(pt.y.0) + dy)))
-                            .collect();
+                            .collect::<Option<Vec<_>>>()
+                        else {
+                            return invalid(length_text());
+                        };
                         typed(&EditCarrier {
                             path: Some(path),
                             ..edit_carrier
@@ -1111,8 +1120,11 @@ impl Session {
                         };
                         let start = (i128::from(a.start.x.0), i128::from(a.start.y.0));
                         let (du, dv) = a.dir.rotate((l, 0));
+                        let (Some(from), Some(to)) = (point(start), point((start.0 + du, start.1 + dv))) else {
+                            return invalid(length_text());
+                        };
                         typed(&EditCarrier {
-                            path: Some(vec![point(start), point((start.0 + du, start.1 + dv))]),
+                            path: Some(vec![from, to]),
                             ..edit_carrier
                         })
                     }
@@ -1128,10 +1140,13 @@ impl Session {
                         } else {
                             (i128::from(d.width.0), l)
                         };
+                        let (Some(width), Some(height)) = (nm_fit(w), nm_fit(h)) else {
+                            return invalid(length_text());
+                        };
                         typed(&EditCarrier {
                             params: Some(CarrierParamsParam::Duct {
-                                width: Nm(i64::try_from(w).unwrap_or(i64::MAX)),
-                                height: Nm(i64::try_from(h).unwrap_or(i64::MAX)),
+                                width,
+                                height,
                                 slot_pitch: d.slot_pitch,
                                 cover: d.cover,
                             }),
@@ -1144,9 +1159,10 @@ impl Session {
             ("mounting_surface", "width" | "height" | "edge_margin") => {
                 let value = match parse_mm(text) {
                     None if name == "edge_margin" && text.is_empty() => None,
-                    Some(l) if l > 0 || (name == "edge_margin" && l == 0) => {
-                        Some(Nm(i64::try_from(l).unwrap_or(i64::MAX)))
-                    }
+                    Some(l) if l > 0 || (name == "edge_margin" && l == 0) => match nm_fit(l) {
+                        Some(nm) => Some(nm),
+                        None => return invalid(length_text()),
+                    },
                     _ => return invalid(text!("refusal-layout-length-above-zero")),
                 };
                 let mut surface = surface_edit(Id::from_uuid(edit.target));
@@ -1199,11 +1215,13 @@ impl Session {
                         text!("refusal-layout-lengths-three")
                     });
                 };
-                let nm = |l: i128| Nm(i64::try_from(l).unwrap_or(i64::MAX));
+                let (Some(x), Some(y), Some(z)) = (nm_fit(v[0]), nm_fit(v[1]), nm_fit(v[2])) else {
+                    return invalid(length_text());
+                };
                 typed(&EditEnclosure {
                     enclosure: Id::from_uuid(edit.target),
                     pose: Pose3 {
-                        t: [nm(v[0]), nm(v[1]), nm(v[2])],
+                        t: [x, y, z],
                         q: Quat9::IDENTITY,
                     },
                 })

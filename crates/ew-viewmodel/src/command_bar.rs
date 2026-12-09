@@ -20,6 +20,7 @@ use crate::shell::ShellModel;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{self, Ghost};
+use ew_api::commands::{Command as _, EditFeature};
 use ew_api::output::LabelShow;
 
 /// The tabs of the command bar, in the order of work (doc 16a §9.1).
@@ -985,7 +986,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
     // Over a gland hole: Keep it as a hole (the hole stays, made by hand, its cable forgotten: EW-LAY-018's other
     // offer beside its quick fix Remove the hole) and Delete.
     if let Some(feature) = model.selected_gland_hole() {
-        let keep = serde_json::json!({"cmd": "layout.feature.edit",
+        let keep = serde_json::json!({"cmd": EditFeature::NAME,
             "params": {"feature": feature.to_string(), "for_cable": false}});
         let mut items: Vec<ActionItem> = model
             .aimed(

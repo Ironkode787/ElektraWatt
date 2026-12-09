@@ -13,7 +13,7 @@ use crate::tools::{
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
     ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, transform,
 };
-use ew_api::commands::SwapTerminalSides;
+use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
 use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::output::{Id, PlacedBy, Uuid};
 use ew_dl::EntityRef;
@@ -287,7 +287,7 @@ impl ShellModel {
         // Its Blanking plate: the position blanked, as the cell's menu does.
         if let (Some(fill), PickerRow::Blank) = (picker.cell, row) {
             self.tools.picker = None;
-            let params = json!({ "cmd": "valve.set_occupancy", "params": { "module": fill.module.to_string(),
+            let params = json!({ "cmd": SetValveOccupancy::NAME, "params": { "module": fill.module.to_string(),
                 "position": fill.position, "occupancy": { "blank": {} } } });
             return self.dispatch("command.run", &params);
         }

@@ -31,7 +31,9 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 use crate::{count_key, key};
-use ew_api::commands::{Command as _, ConvertManualToAuto, FreezeAddresses, Readdress};
+use ew_api::commands::{
+    Command as _, ConvertManualToAuto, FixAll, FreezeAddresses, Readdress, SetValveOccupancy, Unlock,
+};
 
 /// How far beyond a symbol's body a cross-reference of its own prints (nm): a contact's reference to its coil and an
 /// interruption point's to its partner stand beside it.
@@ -512,7 +514,7 @@ impl ShellModel {
                 "position": cell.position, "replace": replace })
         };
         let occupancy = |occupancy: Value| {
-            json!({ "cmd": "valve.set_occupancy", "params": {
+            json!({ "cmd": SetValveOccupancy::NAME, "params": {
                 "module": cell.module.to_string(), "position": cell.position, "occupancy": occupancy } })
         };
         match (cell.holder, cell.blank) {
@@ -1251,7 +1253,7 @@ impl ShellModel {
                 _ => key!("canvas-plc-unlock-plc-data"),
             })
             .to_owned();
-            let params = json!({ "cmd": "plc.unlock", "params": {
+            let params = json!({ "cmd": Unlock::NAME, "params": {
                 "config_project": cfg.to_string(), "group": group } });
             out.extend(self.aimed("command.run", params, label).map(|mut i| {
                 i.icon = Some("lock");
@@ -1336,7 +1338,7 @@ impl ShellModel {
             ));
         }
         let occupancy = |module: Uuid, position: u32, occupancy: &Value| {
-            json!({ "cmd": "valve.set_occupancy", "params": {
+            json!({ "cmd": SetValveOccupancy::NAME, "params": {
                 "module": module.to_string(), "position": position, "occupancy": occupancy } })
         };
         // Add valve: the valve child, then its symbol on the pointer (`fluid.valve_add`).
@@ -1386,7 +1388,7 @@ impl ShellModel {
                     let fixes: Vec<Value> = std::iter::once(run)
                         .chain(menu.open_ports.iter().map(|(f, idx, _)| plug_run(*f, *idx)))
                         .collect();
-                    run = json!({ "cmd": "check.fix_all", "params": { "fixes": fixes } });
+                    run = json!({ "cmd": FixAll::NAME, "params": { "fixes": fixes } });
                 }
                 out.extend(
                     self.aimed("command.run", run, strings::text(word).to_owned())
