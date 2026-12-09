@@ -55,7 +55,16 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 .map(|(i, (e2, _))| (i, *e2))
         });
         let first = generated.first().copied().or(host);
-        let section = first.map_or(block.section, |(_, e)| e.section);
+        // A legend list without pages stands in its layout page's section (doc 09 §2.2).
+        let section = first.map_or_else(
+            || {
+                block.section.or_else(|| {
+                    ew_derive::layout::legend_layout_page(q, block)
+                        .and_then(|p| q.pages().get(p).and_then(|p| p.folio.section))
+                })
+            },
+            |(_, e)| e.section,
+        );
         let number = section.and_then(|s| q.sections().get(s)).map(|s| s.number);
         let kind = kind_word(&block.source).to_owned();
         // The kind by the list's name of it in every language of the list texts, else its word; a block without a

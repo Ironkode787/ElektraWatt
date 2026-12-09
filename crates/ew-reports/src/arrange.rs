@@ -471,7 +471,11 @@ fn generated_folio(q: &Q, block: Id<ReportBlock>, index: u32) -> (FolioKey, Stri
     let Some(b) = q.report_blocks().get(block) else {
         return (FolioKey(u32::MAX, natural_key(""), index), String::new());
     };
-    let first = b.first_folio.unwrap_or(0);
+    // A legend list's pages are numbered after its layout page (doc 09 §3.2); it holds no first folio of its own.
+    let first = match ew_derive::layout::legend_layout_page(q, b).and_then(|p| q.pages().get(p)) {
+        Some(layout) => layout.folio.number,
+        None => b.first_folio.unwrap_or(0),
+    };
     let sub_page = || {
         let label = if index == 0 {
             first.to_string()

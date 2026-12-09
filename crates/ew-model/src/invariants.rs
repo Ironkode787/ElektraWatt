@@ -79,7 +79,7 @@ pub const STRUCTURE_SAME_ASPECT: &str = "EW-INV-011";
 pub const NO_STORED_REPORT_PAGE: &str = "EW-INV-012";
 /// EW-INV-013: an interruption-point function has exactly one representation.
 pub const IP_ONE_REPRESENTATION: &str = "EW-INV-013";
-/// EW-INV-014: a page-oriented report block has a first folio.
+/// EW-INV-014: a page-oriented report block that is no legend list has a first folio.
 pub const REPORT_BLOCK_FOLIO: &str = "EW-INV-014";
 /// EW-INV-015: the device inheritance graph (terminal → strip, device → parent) is acyclic.
 pub const INHERITANCE_ACYCLIC: &str = "EW-INV-015";
@@ -197,7 +197,8 @@ pub static RULES: &[Rule] = &[
     Rule {
         id: REPORT_BLOCK_FOLIO,
         class: RuleClass::Structural,
-        statement: "A page-oriented report block (one without embedded) has a first_folio",
+        statement: "A page-oriented report block (one without embedded) that is no legend list (one without \
+                    layout_page) has a first_folio; a legend list's pages are numbered after its layout page",
     },
     Rule {
         id: INHERITANCE_ACYCLIC,
@@ -1055,15 +1056,15 @@ fn ip_one_representation(m: &Model, scope: &Scope, out: &mut Violations) -> Resu
     Ok(())
 }
 
-/// EW-INV-014: touched report blocks.
+/// EW-INV-014: touched report blocks. A legend list (`layout_page`) is asked for none: its pages follow its layout page.
 fn report_block_folio(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelError> {
     for key in scope.of_kind(Kind::ReportBlock) {
         if let Some(b) = m.report_blocks.get(&typed(key)) {
-            if b.embedded.is_none() && b.first_folio.is_none() {
+            if b.embedded.is_none() && b.layout_page.is_none() && b.first_folio.is_none() {
                 out.report(violation(
                     REPORT_BLOCK_FOLIO,
                     format!(
-                        "report block {} is page-oriented (no embedded) but has no first_folio",
+                        "report block {} is page-oriented (no embedded, no layout_page) but has no first_folio",
                         b.id
                     ),
                     vec![*key],

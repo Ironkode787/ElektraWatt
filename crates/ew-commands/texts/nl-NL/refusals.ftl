@@ -1031,6 +1031,7 @@ refusal-report-block-form-version = het project bevat een andere versie van dit 
 refusal-report-block-first-folio = een paginagericht rapportblok heeft `first_folio` nodig; geef er een of neem het op
 refusal-report-block-layout-page = alleen een legendalijst (`enclosure_legend`, niet opgenomen) volgt een layoutpagina, en die pagina moet een paneellayout zijn
 refusal-report-block-legend-taken = de plaat van layout { $p0 } heeft al een legendalijst, en één plaat heeft één legenda; wijzig die lijst, of verwijder haar eerst
+refusal-report-block-legend-folio = de pagina's van een legendalijst worden genummerd na de layoutpagina en staan in de sectie van die pagina; geef de lijst geen eerste folio en geen sectie
 refusal-external-ref-not-location = knooppunt { $p0 } is geen locatie; een externe verwijzing staat op een locatieknooppunt
 refusal-supply-in-no-point = noem ten minste één onderbrekingspunt waar de voeding binnenkomt
 refusal-supply-in-not-ip = alleen een onderbrekingspunt kan de plek zijn waar de voeding binnenkomt

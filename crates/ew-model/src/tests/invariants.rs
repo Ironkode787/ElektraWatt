@@ -926,6 +926,19 @@ fn inv014_report_block_folio_rejected() {
     rejected_by(apply(&m, &[ins(b)]), crate::REPORT_BLOCK_FOLIO);
 }
 
+/// A legend list (`layout_page`) needs no first folio: its pages are numbered after its layout page. Taking its layout
+/// page off leaves a page-oriented block without one, which is rejected.
+#[test]
+fn inv014_legend_list_without_folio_ok_and_its_layout_page_removed_rejected() {
+    let m = mini_project();
+    let mut b = report_block(0x10_000, None, None);
+    b.layout_page = Some(PAGE_102);
+    let id = b.id;
+    let m = apply(&m, &[ins(b)]).expect("a legend list without a first folio");
+    let op = upd(&m, id, |b: &mut ReportBlock| b.layout_page = None);
+    rejected_by(m.apply_history(&[op], Rev(2)), crate::REPORT_BLOCK_FOLIO);
+}
+
 /// Making an embedded block without a folio page-oriented (`embedded` removed) is rejected.
 #[test]
 fn inv014_embedded_removed_rejected() {

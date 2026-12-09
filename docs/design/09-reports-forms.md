@@ -136,10 +136,13 @@ surface that page's view shows. The legend belongs to that plate (doc 12 §5.4):
 page in page order that shows it (the named page where that shows no plate): its pages follow that page in folio and
 section (§3.2), its title's `{layout}` prints that page's folio, and its generated pages print the structure that page
 shows (`page_display_structure`: its tags and title block as the layout's). It is a link that
-cascades: deleting the layout page deletes the block. `report_block.create {layout_page}` writes the layout page's
-folio number as `first_folio` and its section as `section`, so the block keeps EW-INV-014; this build reads neither for
-such a block, and the folio checks of `page.create` and `report_block.create` leave it out (its pages move to a free
-folio instead). **What an older build shows:** a page block of kind `enclosure_legend` whose rows it takes from an
+cascades: deleting the layout page deletes the block. Such a block holds no `first_folio` and no `section`: its pages
+are numbered after the layout page and stand in its section, so a stored folio would be a second answer that could
+disagree. `report_block.create {layout_page}` writes neither and refuses either given with it, `fields.set` refuses a
+first folio on such a block, and EW-INV-014 asks a first folio of every other page block only. A project saved before,
+whose legend lists hold the layout page's folio and section, drops both when it opens (ADR-0011 amendment 8, entry
+3); 0.4.0 refuses to open a project whose legend list holds no first folio. The folio checks of `page.create` and
+`report_block.create` leave such a block out (its pages move to a free folio instead). **What an older build shows:** a page block of kind `enclosure_legend` whose rows it takes from an
 embedded page only, so no rows and, by `empty`'s default, no pages: the legend page is not there, nothing else
 changes, and the build keeps `layout_page` as an unknown member and writes it back. A legend list's rows link both
 ways ([12](12-panel-layout.md) §5.4): the tag of a device's row to its footprint on the layout (`LinkTarget::Placement`),

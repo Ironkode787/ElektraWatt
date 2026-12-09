@@ -753,6 +753,13 @@ fn set_function(tx: &mut TxBuilder<'_>, t: AnyId, path: &str, value: &Value) -> 
 /// The field set on a report block, refused as `report_block.create` refuses it.
 fn set_report_block(tx: &mut TxBuilder<'_>, t: AnyId, path: &str, value: &Value) -> Result<(), CmdError> {
     set_one::<ReportBlock>(tx, t, path, value)?;
+    // A legend list's pages are numbered after its layout page: it holds no first folio (doc 09 §2.2).
+    if path == "first_folio" {
+        let b = tx.require::<ReportBlock>(t.cast())?;
+        if b.layout_page.is_some() && b.first_folio.is_some() {
+            return tx.reject(text!("refusal-report-block-legend-folio"));
+        }
+    }
     // A block's form is one the project holds, as `report_block.create` asks.
     if path == "form" {
         let form = tx.require::<ReportBlock>(t.cast())?.form;

@@ -215,11 +215,15 @@ impl SectionCx<'_, '_> {
             }
             return;
         }
-        // What the thing is not has no row: a device's place in a parent it does not have, and what belongs to another
+        // What the thing is not has no row: a device's place in a parent it does not have, a legend list's first folio
+        // and section (its pages follow its layout page, which its row names, doc 12 §5.4), and what belongs to another
         // kind of thing (an empty aspect of a device, a graphic's other shapes).
         let not_this = value == RowValue::Absent
             && match (self.kind, rpath) {
                 ("device", "position") => values_at(self.jsons, "parent").iter().all(Option::is_none),
+                ("report_block", "first_folio" | "section") => {
+                    values_at(self.jsons, "layout_page").iter().all(Option::is_some)
+                }
                 _ => another_kind_of_thing(self.kind, rpath),
             };
         if not_this {
@@ -1175,16 +1179,6 @@ impl Session {
                     .map(|(key, text)| format!("{} {}", word(key), crate::output::view::neutral(text)))
                     .collect();
                 in_words(&format!("report_block/added_rows[{i}].cells"), cells.join("; "));
-            }
-            // A legend list's pages follow its layout page, which its row names (doc 12 §5.4): the first folio and
-            // the section it keeps for older builds are read by nothing.
-            if b.layout_page.is_some() {
-                built.retain(|r| {
-                    !matches!(
-                        r.row.key.as_str(),
-                        "report_block/first_folio" | "report_block/section"
-                    )
-                });
             }
         }
         // A panel layout page's Surface view rows.

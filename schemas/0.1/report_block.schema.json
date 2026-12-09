@@ -549,7 +549,7 @@
       "description": "What to print without rows; default no pages."
     },
     "first_folio": {
-      "description": "The first folio (907). Required for a page-oriented block (the model's rule EW-INV-014\nenforces it), ignored when `embedded` is set (doc 09 §2.2, decision ID-16).",
+      "description": "The first folio (907). Required for a page-oriented block (the model's rule EW-INV-014\nenforces it), ignored when `embedded` is set (doc 09 §2.2, decision ID-16), absent from a legend list\n(`layout_page`), whose pages are numbered after its layout page.",
       "format": "uint32",
       "minimum": 0,
       "type": [
@@ -604,7 +604,7 @@
           "type": "null"
         }
       ],
-      "description": "The section."
+      "description": "The section; absent from a legend list (`layout_page`), whose pages stand in its layout page's section."
     },
     "sort": {
       "description": "Sort keys, natural collation.",

@@ -360,12 +360,13 @@ pub struct ReportBlock {
     /// The first page's form; its `continuation` names the next.
     #[schemars(with = "UuidS")]
     pub form: Id<FormDef>,
-    /// The section.
+    /// The section; absent from a legend list (`layout_page`), whose pages stand in its layout page's section.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub section: Option<Id<Section>>,
     /// The first folio (907). Required for a page-oriented block (the model's rule EW-INV-014
-    /// enforces it), ignored when `embedded` is set (doc 09 §2.2, decision ID-16).
+    /// enforces it), ignored when `embedded` is set (doc 09 §2.2, decision ID-16), absent from a legend list
+    /// (`layout_page`), whose pages are numbered after its layout page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_folio: Option<u32>,
     /// Continuation numbering; default sub-pages 907, 907.1 … (FR-PAG-030).
