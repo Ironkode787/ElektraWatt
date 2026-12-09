@@ -180,6 +180,17 @@ fn input(e: impl std::fmt::Display) -> Error {
     Error::Input(e.to_string())
 }
 
+/// Why the document `value` is no draft, in words where the format names the cause: a set out of its order (an
+/// arrangement's slots, by the arrangement and the slot), a value that a type of the workspace refuses by its own error,
+/// every one with its place in the document. The document is read again as the strict reader reads a record, which
+/// keeps the typed error serde's message leaves out; `None` where it names none (the reader's own message stands).
+fn typed_refusal(value: &Value) -> Option<Error> {
+    match ew_schema::from_value_open::<SymbolDraft>(value).err()? {
+        ew_schema::SchemaError::Invalid { .. } => None,
+        e => Some(Error::Refused(crate::schema_error_text(&e))),
+    }
+}
+
 /// A refusal of the EPLAN reader, which refuses by a key of this crate's texts (`eplan-…`): in its words; any other
 /// error of the reader as its own message.
 fn eplan_refusal(e: impl std::fmt::Display) -> Error {
@@ -517,7 +528,10 @@ impl SymbolDraft {
         // Bytes that are no text (an archive, say) are no authoring document: refused in words, not by the decoder.
         let text = std::str::from_utf8(bytes).map_err(|_| Error::Refused(text!("symbol-input-object")))?;
         let value = ew_schema::parse_value(text).map_err(input)?;
-        let draft: Self = serde_json::from_value(value).map_err(input)?;
+        let draft = match Self::deserialize(&value) {
+            Ok(draft) => draft,
+            Err(e) => return Err(typed_refusal(&value).unwrap_or_else(|| input(e))),
+        };
         if draft.format != FORMAT {
             return Err(Error::Refused(text!("symbol-input-version")));
         }

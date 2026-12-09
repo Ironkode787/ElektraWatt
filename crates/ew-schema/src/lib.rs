@@ -133,7 +133,7 @@ pub use device::{
     IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure, Realisation, Realised,
     Strip, StripAccessory, TagPrint, TagScheme, TagSign, TagSpec, Terminal, TerminalGroup,
 };
-pub use error::{MalformedVariant, SchemaError};
+pub use error::{Cause, MalformedVariant, SchemaError};
 pub use exchange::{ExchangeObject, ExchangeRecord, ForeignId};
 pub use fork::ForkOf;
 pub use hole::{Cutout, Gland, Hole, HoleKind, HoleParseError, Screw, mm_text};
@@ -215,7 +215,7 @@ pub use text_style::{
     effective_text_styles, em_for_cap, new_project_text_styles, qet_px_em, slot_default_style,
     standard_text_style, text_style_entry, text_style_group, text_style_size_ok,
 };
-pub use track::{from_value_tracked, parse_value};
+pub use track::{from_value_open, from_value_tracked, parse_value};
 pub use value::{
     AnyId, Bounds, ColourCode, ColourSpec, Csa, Date, Endpoint, IecColour, LibRef, PartRef, PartUse,
     Quantity, Sha256, Slot, SourceRef, StructureAssignment, TechVal, TechValue, Unit,

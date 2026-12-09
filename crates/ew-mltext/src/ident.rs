@@ -247,7 +247,7 @@ impl Visitor<'_> for IdentVisitor {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Ident, E> {
-        v.parse().map_err(E::custom)
+        v.parse().map_err(TextError::refuse)
     }
 }
 

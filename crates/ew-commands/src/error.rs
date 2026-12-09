@@ -431,6 +431,8 @@ pub(crate) fn params_pointer(at: &str, e: &ew_schema::SchemaError) -> String {
 pub(crate) fn params_words(e: &ew_schema::SchemaError) -> Text {
     match e {
         ew_schema::SchemaError::Invalid { message, .. } => serde_message_text(message),
+        // A type of ours refused the value: the words of its own error, not the reader's message.
+        ew_schema::SchemaError::Cause { cause, .. } => cause_text(cause),
         other => schema_error_text(other),
     }
 }
@@ -470,14 +472,79 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
         E::DuplicateMember { path, key } => text!("refusal-schema-duplicate-member", key, pointer(path)),
         E::UnsortedList { path } => text!("refusal-schema-unsorted", pointer(path)),
         E::DuplicateKey { path, key } => text!("refusal-schema-duplicate-key", key, pointer(path)),
-        E::MalformedVariant(m) => text!(
-            "refusal-schema-malformed-variant",
-            &m.variant,
-            pointer(&m.path),
-            &m.message
+        // The arrangement and the slot by their names, as the symbol editor says them: the pointer says only where.
+        E::SlotOutOfOrder {
+            path,
+            arrangement,
+            slot,
+            after,
+        } => text!(
+            "refusal-schema-slot-order",
+            arrangement,
+            slot.to_string(),
+            after.to_string(),
+            pointer(path)
         ),
+        E::SlotListedTwice {
+            path,
+            arrangement,
+            slot,
+        } => text!(
+            "refusal-schema-slot-twice",
+            arrangement,
+            slot.to_string(),
+            pointer(path)
+        ),
+        E::MalformedVariant(m) => match &m.cause {
+            Some(cause) => text!(
+                "refusal-schema-malformed-variant",
+                &m.variant,
+                pointer(&m.path),
+                cause_text(cause)
+            ),
+            None => text!(
+                "refusal-schema-malformed-variant",
+                &m.variant,
+                pointer(&m.path),
+                &m.message
+            ),
+        },
         E::Invalid { path, message } => text!("refusal-schema-invalid", message, pointer(path)),
+        E::Cause { path, cause } => text!("refusal-schema-invalid", cause_text(cause), pointer(path)),
         E::CompanyCodeIsIec(code) => text!("refusal-schema-company-code-iec", code),
+    }
+}
+
+/// The error of a type of this workspace that refused its own value ([`ew_schema::Cause`]) in words: a text's
+/// ([`ident_error_text`]), a number's, an ID's, an aspect's, a letter code's; every one by its own type, never as the
+/// message of the reader that read it.
+pub fn cause_text(cause: &ew_schema::Cause) -> Text {
+    use ew_schema::Cause as C;
+    match cause {
+        C::Text(e) => ident_error_text(e),
+        C::Units(e) => units_error_text(e),
+        C::Id(_) => text!("refusal-id-not-canonical"),
+        C::Aspect(_) => text!("refusal-aspect-unknown"),
+        C::Rds(ew_rds::RdsError::InvalidLetterCode) => text!("refusal-letter-code"),
+        C::Rds(_) => text!("refusal-letter-other"),
+    }
+}
+
+/// A number that is refused ([`ew_units::UnitsError`]), by key: every reason in words, a reason of a newer `ew-units`
+/// (the type is non-exhaustive) as "not a valid number".
+fn units_error_text(e: &ew_units::UnitsError) -> Text {
+    use ew_units::UnitsError as U;
+    match e {
+        U::IntegerOutOfRange => text!("refusal-units-integer-range"),
+        U::ZeroGrid => text!("refusal-units-grid-zero"),
+        U::GridTooFine => text!("refusal-units-grid-too-fine"),
+        U::UnreducedGrid => text!("refusal-units-grid-unreduced"),
+        U::NotUnitQuaternion => text!("refusal-units-not-unit-quaternion"),
+        U::NotSignNormalized => text!("refusal-units-not-sign-normalised"),
+        U::InvalidDecimal => text!("refusal-units-decimal-invalid"),
+        U::NonCanonicalDecimal => text!("refusal-units-decimal-canonical"),
+        U::DecimalOverflow => text!("refusal-units-decimal-range"),
+        _ => text!("refusal-units-other"),
     }
 }
 
@@ -822,14 +889,36 @@ mod tests {
                 path: "/a/1".into(),
                 key: "k".into(),
             },
+            S::SlotOutOfOrder {
+                path: "/a/slots/1".into(),
+                arrangement: "full".into(),
+                slot: 10,
+                after: 2,
+            },
+            S::SlotListedTwice {
+                path: "/a/slots/1".into(),
+                arrangement: "full".into(),
+                slot: 2,
+            },
             S::MalformedVariant(MalformedVariant {
                 path: "/a".into(),
                 variant: "v".into(),
                 message: "m".into(),
+                cause: None,
+            }),
+            S::MalformedVariant(MalformedVariant {
+                path: "/a".into(),
+                variant: "v".into(),
+                message: ew_mltext::TextError::NotNfc.to_string(),
+                cause: Some(ew_schema::Cause::Text(ew_mltext::TextError::NotNfc)),
             }),
             S::Invalid {
                 path: "/a".into(),
                 message: "m".into(),
+            },
+            S::Cause {
+                path: "/a".into(),
+                cause: ew_schema::Cause::Text(ew_mltext::TextError::NotNfc),
             },
             S::CompanyCodeIsIec("RD".into()),
         ];

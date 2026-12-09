@@ -234,7 +234,7 @@ impl<'de> Visitor<'de> for MlTextVisitor {
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<MlText, E> {
         if !is_nfc(v) {
-            return Err(E::custom(TextError::NotNfc));
+            return Err(TextError::NotNfc.refuse());
         }
         Ok(MlText(Repr::Neutral(v.to_owned())))
     }
@@ -242,21 +242,21 @@ impl<'de> Visitor<'de> for MlTextVisitor {
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<MlText, A::Error> {
         let mut map: BTreeMap<LangTag, String> = BTreeMap::new();
         while let Some(key) = access.next_key::<String>()? {
-            let tag: LangTag = key.parse().map_err(de::Error::custom)?;
+            let tag: LangTag = key.parse().map_err(TextError::refuse::<A::Error>)?;
             if map.last_key_value().is_some_and(|(last, _)| *last >= tag) {
-                return Err(de::Error::custom(TextError::UnsortedLanguages));
+                return Err(TextError::UnsortedLanguages.refuse());
             }
             let text: String = access.next_value()?;
             if text.is_empty() {
-                return Err(de::Error::custom(TextError::EmptyLanguageText));
+                return Err(TextError::EmptyLanguageText.refuse());
             }
             if !is_nfc(&text) {
-                return Err(de::Error::custom(TextError::NotNfc));
+                return Err(TextError::NotNfc.refuse());
             }
             map.insert(tag, text);
         }
         if map.is_empty() {
-            return Err(de::Error::custom(TextError::NoLanguages));
+            return Err(TextError::NoLanguages.refuse());
         }
         Ok(MlText(Repr::Langs(map)))
     }

@@ -151,27 +151,53 @@ impl<T: Serialize> Serialize for Set<T> {
     }
 }
 
-impl<'de, T: Deserialize<'de> + Serialize> Deserialize<'de> for Set<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Set<T>, D::Error> {
-        let items = Vec::<T>::deserialize(deserializer)?;
+/// The first element of a list read from a file that a set does not keep where it stands: sorted before the element
+/// ahead of it, or equal to it.
+pub(crate) struct Listed {
+    /// The element's index in the list.
+    pub(crate) index: usize,
+    /// Whether it repeats the element ahead of it (else it sorts before it).
+    pub(crate) repeats: bool,
+    /// The element's compact JSON text.
+    pub(crate) key: String,
+}
+
+impl<T: Serialize> Set<T> {
+    /// The set that `items` are, read in the order a file lists them: they must be in the set's order, each once; else the
+    /// first element that is not. The one rule of reading a set, which a typed reader of a set's owner names its own
+    /// errors by.
+    pub(crate) fn from_listed(items: Vec<T>) -> Result<Set<T>, Listed> {
         let keys: Vec<String> = items.iter().map(json_key).collect();
         for (i, pair) in keys.windows(2).enumerate() {
             match pair[0].cmp(&pair[1]) {
                 Ordering::Less => {}
-                Ordering::Equal => {
-                    return Err(raise(SchemaError::DuplicateKey {
-                        path: element_path(i + 1),
+                Ordering::Equal | Ordering::Greater => {
+                    return Err(Listed {
+                        index: i + 1,
+                        repeats: pair[0] == pair[1],
                         key: pair[1].clone(),
-                    }));
-                }
-                Ordering::Greater => {
-                    return Err(raise(SchemaError::UnsortedList {
-                        path: element_path(i + 1),
-                    }));
+                    });
                 }
             }
         }
         Ok(Set(items))
+    }
+}
+
+impl<'de, T: Deserialize<'de> + Serialize> Deserialize<'de> for Set<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Set<T>, D::Error> {
+        Set::from_listed(Vec::<T>::deserialize(deserializer)?).map_err(|l| {
+            raise(if l.repeats {
+                SchemaError::DuplicateKey {
+                    path: element_path(l.index),
+                    key: l.key,
+                }
+            } else {
+                SchemaError::UnsortedList {
+                    path: element_path(l.index),
+                }
+            })
+        })
     }
 }
 

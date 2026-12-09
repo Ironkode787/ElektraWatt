@@ -3,11 +3,17 @@
 
 //! The error type of this crate.
 
+use std::cell::Cell;
 use std::fmt;
+
+thread_local! {
+    static REFUSED: Cell<Option<UnitsError>> = const { Cell::new(None) };
+}
 
 /// An invalid value: a rejected constructor argument or a rejected encoded form.
 ///
-/// Serde errors carry this type's [`Display`](fmt::Display) text.
+/// Serde errors carry this type's [`Display`](fmt::Display) text; a reader that wants the type asks for it as the
+/// deserialiser's error is made ([`UnitsError::take_refused`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]
 pub enum UnitsError {
@@ -29,6 +35,23 @@ pub enum UnitsError {
     NonCanonicalDecimal,
     /// A decimal value outside the `i64` range of thousandths.
     DecimalOverflow,
+}
+
+impl UnitsError {
+    /// This error as the error of the deserialiser `E`, which every `Deserialize` of this crate refuses with. Serde's
+    /// `custom` takes the message alone, so the error itself is kept for the reader that asks for it
+    /// ([`UnitsError::take_refused`]).
+    pub(crate) fn refuse<E: serde::de::Error>(self) -> E {
+        REFUSED.set(Some(self));
+        E::custom(self)
+    }
+
+    /// The error that a `Deserialize` of this crate last refused with on this thread, once: a reader of typed values
+    /// (the strict reader of `ew-schema`) asks for it as it makes the error of its own deserialiser, so that it names
+    /// the typed cause and does not repeat the message; it checks that the message is the error's own.
+    pub fn take_refused() -> Option<UnitsError> {
+        REFUSED.take()
+    }
 }
 
 impl fmt::Display for UnitsError {

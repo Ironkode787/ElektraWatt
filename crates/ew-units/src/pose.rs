@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use serde::de::{self, Error as _, MapAccess, Visitor};
+use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::json::SafeInt;
@@ -145,10 +145,10 @@ impl<'de> Deserialize<'de> for Quat9 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let c = <[SafeInt; 4]>::deserialize(deserializer)?.map(|v| v.0);
         if !Quat9::is_unit(c) {
-            return Err(D::Error::custom(UnitsError::NotUnitQuaternion));
+            return Err(UnitsError::NotUnitQuaternion.refuse());
         }
         if !Quat9::is_sign_normalized(c) {
-            return Err(D::Error::custom(UnitsError::NotSignNormalized));
+            return Err(UnitsError::NotSignNormalized.refuse());
         }
         let [w, x, y, z] = c;
         Ok(Quat9 { w, x, y, z })

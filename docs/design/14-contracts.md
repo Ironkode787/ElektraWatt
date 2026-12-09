@@ -339,7 +339,12 @@ that type first: a part number, a type designation and an order number as identi
 decimal and its word as an identifier, the key a new manufacturer is recorded by, each refused as a kind with its word,
 `IdentWhy` or `NumberWhy`), toml's (a column map's syntax) and the operating system's (the thread of the parser, the
 files of the DWG converter, how a converter that gives no exit code ended; an exit code is a number of its own kind). A
-type's own message that serde passes on is framed the same way (`refusal-serde-said`), never bare. The part sheet a
+foreign type's own message that serde passes on is framed the same way (`refusal-serde-said`), never bare. **The
+error of a type of this workspace is not framed as a reader's:** serde's `custom` takes a message alone, so a type that
+refuses a value inside its own `Deserialize` (`Ident`, `MlText`, `LangTag`, `Id`, `Aspect`, `LetterCode`, `Nm`, `Dec3`,
+`Grid`, `Quat9`) keeps its typed error for the strict reader (`take_refused` of `ew-mltext`, `ew-units`, `ew-ids`,
+`ew-rds`), which makes it `SchemaError::Cause` where the message is its own, and the refusal words it by its type
+(`cause_text`; a text's reason by `ident_error_text`) at the place of the value. The part sheet a
 parts table's row is typed into refuses in the same way: its message is a text by key (an identifier's reason by
 `ident_error_text`, a typed value's by `InputError::why`, which quotes the text as typed and names a bound and a
 field's values in words), which the window renders in its language and which names no column, so the row's sentence

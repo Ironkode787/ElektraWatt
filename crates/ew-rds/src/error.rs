@@ -3,6 +3,7 @@
 
 //! The error types of this crate.
 
+use std::cell::Cell;
 use std::fmt;
 
 /// Why a reference designation does not parse, and where.
@@ -77,9 +78,14 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+thread_local! {
+    static REFUSED: Cell<Option<RdsError>> = const { Cell::new(None) };
+}
+
 /// An invalid value: a letter code, a syntax setting, a known code or an identifier-set row.
 ///
-/// Serde errors carry this type's [`Display`](fmt::Display) text.
+/// Serde errors carry this type's [`Display`](fmt::Display) text; a reader that wants the type asks for it as the
+/// deserialiser's error is made ([`RdsError::take_refused`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]
 pub enum RdsError {
@@ -104,6 +110,23 @@ pub enum RdsError {
     DuplicateMapping,
     /// A letter code that contains `I` or `O`, or starts with a letter its set reserves.
     ReservedLetter,
+}
+
+impl RdsError {
+    /// This error as the error of the deserialiser `E`, which `LetterCode`'s `Deserialize` refuses with. Serde's
+    /// `custom` takes the message alone, so the error itself is kept for the reader that asks for it
+    /// ([`RdsError::take_refused`]).
+    pub(crate) fn refuse<E: serde::de::Error>(self) -> E {
+        REFUSED.set(Some(self));
+        E::custom(self)
+    }
+
+    /// The error that a `Deserialize` of this crate last refused with on this thread, once: a reader of typed values
+    /// (the strict reader of `ew-schema`) asks for it as it makes the error of its own deserialiser, so that it names
+    /// the typed cause and does not repeat the message; it checks that the message is the error's own.
+    pub fn take_refused() -> Option<RdsError> {
+        REFUSED.take()
+    }
 }
 
 impl fmt::Display for RdsError {

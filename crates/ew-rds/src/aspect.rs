@@ -3,6 +3,7 @@
 
 //! `Aspect`: the structuring aspects of IEC 81346-1 and EPLAN's identifier blocks.
 
+use std::cell::Cell;
 use std::fmt;
 use std::str::FromStr;
 
@@ -111,9 +112,31 @@ impl fmt::Display for Aspect {
     }
 }
 
-/// The error of [`Aspect::from_str`]: not one of the eight snake_case names.
+thread_local! {
+    static REFUSED: Cell<Option<UnknownAspect>> = const { Cell::new(None) };
+}
+
+/// The error of [`Aspect::from_str`]: not one of the eight snake_case names. A reader that wants the type of a
+/// deserialiser's error asks for it as the error is made ([`UnknownAspect::take_refused`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct UnknownAspect;
+
+impl UnknownAspect {
+    /// This error as the error of the deserialiser `E`, which `Aspect`'s `Deserialize` refuses with. Serde's `custom`
+    /// takes the message alone, so the error itself is kept for the reader that asks for it
+    /// ([`UnknownAspect::take_refused`]).
+    fn refuse<E: de::Error>(self) -> E {
+        REFUSED.set(Some(self));
+        E::custom(self)
+    }
+
+    /// The error that `Aspect`'s `Deserialize` last refused with on this thread, once: a reader of typed values (the
+    /// strict reader of `ew-schema`) asks for it as it makes the error of its own deserialiser, so that it names the
+    /// typed cause and does not repeat the message; it checks that the message is the error's own.
+    pub fn take_refused() -> Option<UnknownAspect> {
+        REFUSED.take()
+    }
+}
 
 impl fmt::Display for UnknownAspect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -157,7 +180,7 @@ impl Visitor<'_> for AspectVisitor {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Aspect, E> {
-        v.parse().map_err(E::custom)
+        v.parse().map_err(UnknownAspect::refuse)
     }
 }
 

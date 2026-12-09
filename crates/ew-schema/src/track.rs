@@ -37,7 +37,7 @@ use serde::{Deserialize, forward_to_deserialize_any};
 use serde_json::{Map, Number, Value};
 
 use crate::json::check_value;
-use crate::{MalformedVariant, SchemaError};
+use crate::{Cause, MalformedVariant, SchemaError};
 
 // ---------------------------------------------------------------------------------------------------------
 // Context
@@ -230,6 +230,15 @@ pub(crate) fn invalid(message: impl fmt::Display) -> SchemaError {
     }
 }
 
+/// A [`SchemaError::Cause`] at the current path: the error of a type of this workspace, kept as what it is where a
+/// variant's own reader met it parsing the payload.
+pub(crate) fn caused(cause: impl Into<Cause>) -> SchemaError {
+    SchemaError::Cause {
+        path: current_path(),
+        cause: cause.into(),
+    }
+}
+
 /// The error type of [`ValueDe`]: a [`SchemaError`] with the path where it arose.
 #[derive(Debug)]
 pub(crate) struct TrackError(pub(crate) SchemaError);
@@ -245,8 +254,33 @@ impl std::error::Error for TrackError {}
 impl de::Error for TrackError {
     fn custom<T: fmt::Display>(msg: T) -> TrackError {
         let pending = CTX.with(|c| c.borrow_mut().pending.take());
-        TrackError(pending.unwrap_or_else(|| invalid(msg)))
+        TrackError(pending.unwrap_or_else(|| {
+            let message = msg.to_string();
+            match refused_cause(&message) {
+                Some(cause) => SchemaError::Cause {
+                    path: current_path(),
+                    cause,
+                },
+                None => invalid(message),
+            }
+        }))
     }
+}
+
+/// The error of a type of the workspace that refuses inside its own `Deserialize`, which serde's `custom` passes on as
+/// its message alone: each of those types keeps its error for the reader as it refuses (`take_refused`), and the one
+/// whose message is `message` is the cause. Every such error is taken, so that none stays behind for a later one.
+fn refused_cause(message: &str) -> Option<Cause> {
+    [
+        ew_mltext::TextError::take_refused().map(Cause::Text),
+        ew_units::UnitsError::take_refused().map(Cause::Units),
+        ew_ids::ParseIdError::take_refused().map(Cause::Id),
+        ew_rds::UnknownAspect::take_refused().map(Cause::Aspect),
+        ew_rds::RdsError::take_refused().map(Cause::Rds),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|cause| cause.to_string() == message)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -416,6 +450,17 @@ pub fn from_value_tracked<T: DeserializeOwned>(value: &Value) -> Result<T, Schem
     let context = Context {
         active: true,
         closed: true,
+        ..Context::default()
+    };
+    run_in(context, || de_here(value)).0
+}
+
+/// [`from_value_tracked`] for a document that a person wrote and a newer format may have written (a symbol draft): a tag
+/// that names no known variant is kept as `Unknown`, as a record keeps it, and every error carries its JSON Pointer
+/// ([`SchemaError::path`]), relative to `value`.
+pub fn from_value_open<T: DeserializeOwned>(value: &Value) -> Result<T, SchemaError> {
+    let context = Context {
+        active: true,
         ..Context::default()
     };
     run_in(context, || de_here(value)).0
@@ -781,14 +826,16 @@ pub(crate) fn malformed<T, E: de::Error>(
     }
     let path = current_path();
     // The finding names its own path; an inner message at that same path would repeat it.
-    let message = match inner {
-        SchemaError::Invalid { path: p, message } if p == path => message,
-        other => other.to_string(),
+    let (message, cause) = match inner {
+        SchemaError::Invalid { path: p, message } if p == path => (message, None),
+        SchemaError::Cause { path: p, cause } if p == path => (cause.to_string(), Some(cause)),
+        other => (other.to_string(), None),
     };
     let finding = MalformedVariant {
         path,
         variant: variant.to_owned(),
         message,
+        cause,
     };
     if is_lenient() {
         CTX.with(|c| {

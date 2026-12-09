@@ -86,7 +86,8 @@ Rules every struct follows:
 2. `normalize_nfc(&mut value)` (see above).
 3. `Record::load(value)` / `LibDocument::load(value)` is the loader's typed reading: a malformed variant is
    kept verbatim as that enum's `Unknown`, so nothing is lost and the record stays editable, and it is
-   returned as a `MalformedVariant { path, variant, message }`, which the loader reports as
+   returned as a `MalformedVariant { path, variant, message, cause }` (`cause`: the typed error of the type of ours
+   that refused the payload, where one did), which the loader reports as
    **EW-CORE-017** (error, blocks release; ADR-0011 amendment 2).
 4. `Record::from_value(value)` / `from_json(text)` and serde's `Deserialize` are the strict readers for
    third parties and tests: a malformed variant is an error (`SchemaError::MalformedVariant`).

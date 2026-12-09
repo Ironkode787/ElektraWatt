@@ -54,14 +54,14 @@ impl Visitor<'_> for SafeIntVisitor {
         if is_safe(v) {
             Ok(SafeInt(v))
         } else {
-            Err(E::custom(UnitsError::IntegerOutOfRange))
+            Err(UnitsError::IntegerOutOfRange.refuse())
         }
     }
 
     fn visit_u64<E: de::Error>(self, v: u64) -> Result<SafeInt, E> {
         match i64::try_from(v) {
             Ok(v) => self.visit_i64(v),
-            Err(_) => Err(E::custom(UnitsError::IntegerOutOfRange)),
+            Err(_) => Err(UnitsError::IntegerOutOfRange.refuse()),
         }
     }
 

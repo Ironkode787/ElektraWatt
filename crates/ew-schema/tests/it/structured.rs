@@ -227,6 +227,7 @@ fn malformed_variants_fail_every_strict_reader() {
         path: "/kind".into(),
         variant: "core".into(),
         message: String::new(),
+        cause: None,
     });
     for err in [
         Record::from_json(&line).unwrap_err(),
@@ -1072,6 +1073,22 @@ fn extra_variant_cps_and_arrangement_slots_are_ordered() {
     );
     let arrangement = |slots: &str| sub(&doc, r#""slots":[0,1]}"#, &format!(r#""slots":{slots}}}"#));
     assert_lib_canonical(&arrangement("[0,1,2]"));
-    expect_unsorted(lib_err(&arrangement("[1,0]")), "/arrangements/0/slots/1");
-    expect_duplicate_key(lib_err(&arrangement("[1,1]")), "/arrangements/0/slots/1", "1");
+    // An arrangement names itself and the slot that stands out of order or is listed twice.
+    assert_eq!(
+        lib_err(&arrangement("[1,0]")),
+        SchemaError::SlotOutOfOrder {
+            path: "/arrangements/0/slots/1".into(),
+            arrangement: "full".into(),
+            slot: 0,
+            after: 1,
+        }
+    );
+    assert_eq!(
+        lib_err(&arrangement("[1,1]")),
+        SchemaError::SlotListedTwice {
+            path: "/arrangements/0/slots/1".into(),
+            arrangement: "full".into(),
+            slot: 1,
+        }
+    );
 }

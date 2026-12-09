@@ -32,11 +32,17 @@ use crate::{Nm, Pt2, UnitsError, arith};
 /// assert_eq!(g.snap(Nm(2_645_833)), 1);
 /// assert_eq!(serde_json::to_string(&g).unwrap(), r#"{"num":7937500,"den":3}"#);
 /// ```
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
-#[serde(try_from = "GridRepr", into = "GridRepr")]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize)]
+#[serde(into = "GridRepr")]
 pub struct Grid {
     num: u64,
     den: u64,
+}
+
+impl<'de> Deserialize<'de> for Grid {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Grid::try_from(GridRepr::deserialize(deserializer)?).map_err(UnitsError::refuse)
+    }
 }
 
 /// The JSON shape of [`Grid`]. Deserialised by hand so that only the object form is accepted (a derived

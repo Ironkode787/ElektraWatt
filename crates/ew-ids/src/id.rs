@@ -3,6 +3,7 @@
 
 //! `Id<T>`: a typed UUID.
 
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -103,9 +104,30 @@ fn is_canonical(s: &str) -> bool {
         })
 }
 
-/// A string that is not a UUID in the accepted form.
+thread_local! {
+    static REFUSED: Cell<Option<ParseIdError>> = const { Cell::new(None) };
+}
+
+/// A string that is not a UUID in the accepted form. A reader that wants the type of a deserialiser's error asks for it
+/// as the error is made ([`ParseIdError::take_refused`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ParseIdError;
+
+impl ParseIdError {
+    /// This error as the error of the deserialiser `E`, which `Id`'s `Deserialize` refuses with. Serde's `custom` takes
+    /// the message alone, so the error itself is kept for the reader that asks for it ([`ParseIdError::take_refused`]).
+    fn refuse<E: de::Error>(self) -> E {
+        REFUSED.set(Some(self));
+        E::custom(self)
+    }
+
+    /// The error that `Id`'s `Deserialize` last refused with on this thread, once: a reader of typed values (the strict
+    /// reader of `ew-schema`) asks for it as it makes the error of its own deserialiser, so that it names the typed
+    /// cause and does not repeat the message; it checks that the message is the error's own.
+    pub fn take_refused() -> Option<ParseIdError> {
+        REFUSED.take()
+    }
+}
 
 impl fmt::Display for ParseIdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -203,7 +225,7 @@ impl<T> Visitor<'_> for IdVisitor<T> {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Id<T>, E> {
-        v.parse().map_err(E::custom)
+        v.parse().map_err(ParseIdError::refuse)
     }
 }
 

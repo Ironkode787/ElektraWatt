@@ -550,3 +550,41 @@ fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
     assert_eq!(shown("some"), [2, 10]);
     assert_eq!(shown("tag"), [0]);
 }
+
+/// A hand-written arrangement whose slots are in their numeric order, not the stored one (the order of their text: 10
+/// before 2), is refused with the arrangement and the slot named, in either language, at the slot's place in the file;
+/// the command line prints the same sentence in English. Another set out of its order, and a value one of our types
+/// refuses, are told as the strict reader tells them.
+#[test]
+fn a_hand_written_arrangement_out_of_the_stored_order_is_refused_in_words() {
+    let said = |draft: &serde_json::Value, lang: &str| match SymbolDraft::parse(&serde_json::to_vec(draft).unwrap()) {
+        Err(symbols::Error::Refused(text)) => ew_api::catalogue().text_or_english(&text, lang),
+        other => panic!("{other:?}"),
+    };
+    let mut draft = twelve_slots();
+    draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10]);
+    let en = said(&draft, "en-GB");
+    assert!(
+        en.contains("text arrangement \"some\": slot 10 stands out of order, after slot 2")
+            && en.contains("\"/symbol/arrangements/1/slots/1\""),
+        "{en}"
+    );
+    let nl = said(&draft, "nl-NL");
+    assert!(
+        nl.contains("tekstindeling \"some\": tekstpositie 10 staat niet op zijn plaats, na tekstpositie 2")
+            && nl.contains("\"/symbol/arrangements/1/slots/1\""),
+        "{nl}"
+    );
+    // What the command line prints.
+    let cli = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()).unwrap_err();
+    assert_eq!(cli.to_string(), en);
+    draft["symbol"]["arrangements"][1]["slots"] = json!([2, 2]);
+    assert_eq!(
+        said(&draft, "en-GB"),
+        "text arrangement \"some\" lists slot 2 twice at \"/symbol/arrangements/1/slots/1\""
+    );
+    // A text that is not NFC is the cause of a type of ours, told in the words of the program in either language.
+    let mut draft = twelve_slots();
+    draft["symbol"]["name"] = json!("e\u{301}");
+    assert!(said(&draft, "nl-NL").starts_with("de tekst is niet in Unicode-normalisatievorm C"));
+}

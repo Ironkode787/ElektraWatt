@@ -60,6 +60,27 @@ pub enum SchemaError {
         /// The element's JSON text or the key.
         key: String,
     },
+    /// A slot of a symbol's arrangement listed out of order (doc 05 §3.2, FR-SYM-012): the slots are a set of numbers,
+    /// kept in the order of the numbers' text (10 before 2), which is not their numeric order.
+    SlotOutOfOrder {
+        /// The JSON Pointer of the slot.
+        path: String,
+        /// The arrangement's name.
+        arrangement: String,
+        /// The slot that stands out of order.
+        slot: u16,
+        /// The slot it is listed after, which sorts after it.
+        after: u16,
+    },
+    /// A slot listed twice in a symbol's arrangement.
+    SlotListedTwice {
+        /// The JSON Pointer of the second occurrence.
+        path: String,
+        /// The arrangement's name.
+        arrangement: String,
+        /// The slot.
+        slot: u16,
+    },
     /// A value whose tag names a known variant but whose payload does not parse (EW-CORE-017,
     /// ADR-0011 amendment 2). Strict readers fail with it; `Record::load` keeps the value as `Unknown`.
     MalformedVariant(MalformedVariant),
@@ -72,6 +93,61 @@ pub enum SchemaError {
     },
     /// A company colour code that is one of the IEC 60757 codes, which would re-read as that code.
     CompanyCodeIsIec(String),
+    /// A value that a type of this workspace refuses inside its own `Deserialize` (a text that is not NFC, an integer
+    /// outside the JSON-safe range): the typed error of that type, where serde passed on its message alone.
+    Cause {
+        /// The JSON Pointer of the value.
+        path: String,
+        /// The type's own error.
+        cause: Cause,
+    },
+}
+
+/// The error of a type of the workspace that refuses a value inside its own `Deserialize`: the type the strict reader
+/// recovers where serde's `custom` takes the message alone ([`SchemaError::Cause`]). Every such type keeps its error for
+/// the reader as it refuses (`take_refused` of `ew-mltext`, `ew-units`, `ew-ids` and `ew-rds`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cause {
+    /// A text, an identifier or a language tag (`MlText`, `Ident`, `LangTag`).
+    Text(ew_mltext::TextError),
+    /// A number, a decimal, a grid step or a quaternion (`Nm`, `Dec3`, `Grid`, `Quat9`).
+    Units(ew_units::UnitsError),
+    /// An ID (`Id`).
+    Id(ew_ids::ParseIdError),
+    /// An aspect of a designation (`Aspect`).
+    Aspect(ew_rds::UnknownAspect),
+    /// A letter code (`LetterCode`).
+    Rds(ew_rds::RdsError),
+}
+
+impl fmt::Display for Cause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Cause::Text(e) => e.fmt(f),
+            Cause::Units(e) => e.fmt(f),
+            Cause::Id(e) => e.fmt(f),
+            Cause::Aspect(e) => e.fmt(f),
+            Cause::Rds(e) => e.fmt(f),
+        }
+    }
+}
+
+impl From<ew_mltext::TextError> for Cause {
+    fn from(e: ew_mltext::TextError) -> Cause {
+        Cause::Text(e)
+    }
+}
+
+impl From<ew_units::UnitsError> for Cause {
+    fn from(e: ew_units::UnitsError) -> Cause {
+        Cause::Units(e)
+    }
+}
+
+impl From<ew_ids::ParseIdError> for Cause {
+    fn from(e: ew_ids::ParseIdError) -> Cause {
+        Cause::Id(e)
+    }
 }
 
 /// A value whose tag names a variant this reader knows but whose payload does not parse (doc 05 §6.3,
@@ -85,6 +161,9 @@ pub struct MalformedVariant {
     pub variant: String,
     /// Why the payload does not parse.
     pub message: String,
+    /// The type's own error where the payload is refused by a type of this workspace ([`SchemaError::Cause`]), which
+    /// `message` repeats in English.
+    pub cause: Option<Cause>,
 }
 
 impl SchemaError {
@@ -94,6 +173,9 @@ impl SchemaError {
             SchemaError::DuplicateMember { path, .. }
             | SchemaError::UnsortedList { path }
             | SchemaError::DuplicateKey { path, .. }
+            | SchemaError::SlotOutOfOrder { path, .. }
+            | SchemaError::SlotListedTwice { path, .. }
+            | SchemaError::Cause { path, .. }
             | SchemaError::Invalid { path, .. }
             | SchemaError::MalformedVariant(MalformedVariant { path, .. }) => Some(path),
             _ => None,
@@ -146,8 +228,27 @@ impl fmt::Display for SchemaError {
             SchemaError::DuplicateKey { path, key } => {
                 write!(f, "duplicate set element or key {key} at \"{path}\"")
             }
+            SchemaError::SlotOutOfOrder {
+                path,
+                arrangement,
+                slot,
+                after,
+            } => write!(
+                f,
+                "text arrangement \"{arrangement}\": slot {slot} stands out of order, after slot {after} (the slots of an \
+                 arrangement are kept in the order of their text, so 10 comes before 2) at \"{path}\""
+            ),
+            SchemaError::SlotListedTwice {
+                path,
+                arrangement,
+                slot,
+            } => write!(
+                f,
+                "text arrangement \"{arrangement}\" lists slot {slot} twice at \"{path}\""
+            ),
             SchemaError::MalformedVariant(m) => m.fmt(f),
             SchemaError::Invalid { path, message } => write!(f, "{message} at \"{path}\""),
+            SchemaError::Cause { path, cause } => write!(f, "{cause} at \"{path}\""),
             SchemaError::CompanyCodeIsIec(code) => {
                 write!(f, "company colour code \"{code}\" is an IEC 60757 code")
             }

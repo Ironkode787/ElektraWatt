@@ -275,7 +275,7 @@ impl Visitor<'_> for LangTagVisitor {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<LangTag, E> {
-        v.parse().map_err(E::custom)
+        v.parse().map_err(TextError::refuse)
     }
 }
 

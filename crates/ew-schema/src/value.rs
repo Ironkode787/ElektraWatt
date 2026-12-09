@@ -19,7 +19,6 @@ use ew_mltext::Ident;
 use ew_rds::Aspect;
 use ew_units::{Dec3, Pt2, Rect};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::de::Error as _;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
@@ -27,7 +26,9 @@ use serde_json::Value;
 use crate::json::{Extra, de_extra};
 use crate::proxy::{Dec3S, IdentS, Pt2S, UuidS};
 use crate::set::keyed;
-use crate::track::{buffer, de_here, de_member, invalid, kept_unknown, malformed, not_a_variant, open_enum};
+use crate::track::{
+    buffer, caused, de_here, de_member, kept_unknown, malformed, not_a_variant, open_enum, raise,
+};
 use crate::{Function, ImportLineage, Junction, LibItem, Library, Part, SchemaError, StructureNode};
 
 // ---------------------------------------------------------------------------------------------------------
@@ -226,7 +227,7 @@ impl<'de> Deserialize<'de> for Csa {
         let value = buffer(deserializer)?;
         let parsed = match &value {
             Value::String(s) if s.starts_with(|c: char| c.is_ascii_digit() || c == '-') => {
-                ("mm2", s.parse::<Dec3>().map(Csa::Mm2).map_err(invalid))
+                ("mm2", s.parse::<Dec3>().map(Csa::Mm2).map_err(caused))
             }
             Value::String(_) => return Ok(Csa::Unknown(kept_unknown(value))),
             Value::Object(map) if map.len() == 1 => {
@@ -426,7 +427,7 @@ impl<'de> Deserialize<'de> for ColourCode {
                 Ok(c) => return Ok(ColourCode::Iec(c)),
                 Err(()) => (
                     "company",
-                    s.parse::<Ident>().map(ColourCode::Company).map_err(invalid),
+                    s.parse::<Ident>().map(ColourCode::Company).map_err(caused),
                 ),
             },
             Value::Object(map) if map.len() == 1 => match map.get("foreign") {
@@ -510,7 +511,7 @@ impl Serialize for ColourSpec {
 
 impl<'de> Deserialize<'de> for ColourSpec {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        ColourSpec::new(Vec::<ColourCode>::deserialize(deserializer)?).map_err(D::Error::custom)
+        ColourSpec::new(Vec::<ColourCode>::deserialize(deserializer)?).map_err(raise)
     }
 }
 
@@ -580,7 +581,7 @@ impl Serialize for Bounds {
 impl<'de> Deserialize<'de> for Bounds {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let [min, max] = <[Pt2; 2]>::deserialize(deserializer)?;
-        Bounds::new(min, max).map_err(D::Error::custom)
+        Bounds::new(min, max).map_err(raise)
     }
 }
 
@@ -686,7 +687,7 @@ impl Serialize for Date {
 impl<'de> Deserialize<'de> for Date {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = Cow::<str>::deserialize(deserializer)?;
-        s.parse().map_err(D::Error::custom)
+        s.parse().map_err(raise)
     }
 }
 
@@ -766,7 +767,7 @@ impl Serialize for Sha256 {
 impl<'de> Deserialize<'de> for Sha256 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = Cow::<str>::deserialize(deserializer)?;
-        s.parse().map_err(D::Error::custom)
+        s.parse().map_err(raise)
     }
 }
 
@@ -855,7 +856,7 @@ impl<'de> Deserialize<'de> for Slot {
             Value::String(s) if s == "none" => Ok(Slot::None),
             Value::String(s) => match s.parse::<Id<StructureNode>>() {
                 Ok(id) => Ok(Slot::Node(id)),
-                Err(e) if Uuid::try_parse(s).is_ok() => malformed("node", invalid(e), value, Slot::Unknown),
+                Err(e) if Uuid::try_parse(s).is_ok() => malformed("node", caused(e), value, Slot::Unknown),
                 Err(_) => Ok(Slot::Unknown(kept_unknown(value))),
             },
             Value::Object(map) if map.len() == 1 => Ok(Slot::Unknown(kept_unknown(value))),
@@ -1075,7 +1076,7 @@ impl<'de> Deserialize<'de> for TechVal {
         let value = buffer(deserializer)?;
         let parsed = match &value {
             Value::Object(_) => ("quantity", de_here(&value).map(TechVal::Quantity)),
-            Value::String(s) => ("ident", s.parse::<Ident>().map(TechVal::Ident).map_err(invalid)),
+            Value::String(s) => ("ident", s.parse::<Ident>().map(TechVal::Ident).map_err(caused)),
             _ => return Ok(TechVal::Unknown(kept_unknown(value))),
         };
         match parsed {

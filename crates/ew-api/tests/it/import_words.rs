@@ -621,7 +621,7 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
 fn every_variant_below_the_importers_has_words_in_both_languages() {
     use ew_api::output::InputError;
     use ew_mltext::TextError;
-    use ew_schema::{MalformedVariant, SchemaError};
+    use ew_schema::{Cause, MalformedVariant, SchemaError};
     let input = [
         InputError::Invalid(ew_api::ident_error_text(&TextError::EmptyIdent)),
         InputError::UnknownPart("533356".into()),
@@ -691,17 +691,64 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
             path: path(),
             key: "in".into(),
         },
+        SchemaError::SlotOutOfOrder {
+            path: path(),
+            arrangement: "full".into(),
+            slot: 10,
+            after: 2,
+        },
+        SchemaError::SlotListedTwice {
+            path: path(),
+            arrangement: "full".into(),
+            slot: 2,
+        },
         SchemaError::MalformedVariant(MalformedVariant {
             path: path(),
             variant: "ident".into(),
             message: "m".into(),
+            cause: None,
+        }),
+        SchemaError::MalformedVariant(MalformedVariant {
+            path: path(),
+            variant: "ident".into(),
+            message: "m".into(),
+            cause: Some(Cause::Text(TextError::NotNfc)),
         }),
         SchemaError::Invalid {
             path: path(),
             message: "m".into(),
         },
+        SchemaError::Cause {
+            path: path(),
+            cause: Cause::Id(ew_ids::ParseIdError),
+        },
         SchemaError::CompanyCodeIsIec("RD".into()),
     ];
+    // Every typed cause of a type of ours that refuses a value inside its own `Deserialize`.
+    use ew_units::UnitsError as U;
+    texts.extend(
+        [
+            U::IntegerOutOfRange,
+            U::ZeroGrid,
+            U::GridTooFine,
+            U::UnreducedGrid,
+            U::NotUnitQuaternion,
+            U::NotSignNormalized,
+            U::InvalidDecimal,
+            U::NonCanonicalDecimal,
+            U::DecimalOverflow,
+        ]
+        .into_iter()
+        .map(Cause::Units)
+        .chain([
+            Cause::Text(TextError::NotNfc),
+            Cause::Id(ew_ids::ParseIdError),
+            Cause::Aspect(ew_rds::UnknownAspect),
+            Cause::Rds(ew_rds::RdsError::InvalidLetterCode),
+            Cause::Rds(ew_rds::RdsError::ReservedLetter),
+        ])
+        .map(|c| ew_api::cause_text(&c)),
+    );
     texts.extend(schema.iter().map(|e| match e {
         SchemaError::Float
         | SchemaError::IntegerOutOfRange
@@ -717,8 +764,11 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
         | SchemaError::DuplicateMember { .. }
         | SchemaError::UnsortedList { .. }
         | SchemaError::DuplicateKey { .. }
+        | SchemaError::SlotOutOfOrder { .. }
+        | SchemaError::SlotListedTwice { .. }
         | SchemaError::MalformedVariant(_)
         | SchemaError::Invalid { .. }
+        | SchemaError::Cause { .. }
         | SchemaError::CompanyCodeIsIec(_) => ew_api::schema_error_text(e),
     }));
     let missing: Vec<String> = texts

@@ -28,7 +28,7 @@ use crate::json::{Extra, de_extra, is_default, is_false, is_true, is_v1, r#true,
 use crate::part_sections::PartSections;
 use crate::proxy::{Angle2S, Dec3S, GridS, IdentS, MlTextS, NmS, Pt2S, UuidS, Vec2NmS};
 use crate::set::{KeyedList, Set, keyed};
-use crate::track::{buffer, de_here, de_member, invalid, open_enum, raise};
+use crate::track::{buffer, de_here, de_member, invalid, open_enum, path_of, push_token, raise};
 use crate::value::{AnyId, Bounds, Date, LibRef, Sha256, TechValue};
 
 mod form;
@@ -887,7 +887,7 @@ pub enum SlotKind {
 }
 
 /// A named set of visible text slots, by index into `text_slots` ("full", "tag + rating").
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, JsonSchema)]
 pub struct Arrangement {
     /// The name.
     #[schemars(with = "IdentS")]
@@ -896,8 +896,51 @@ pub struct Arrangement {
     #[serde(default, skip_serializing_if = "Set::is_empty")]
     pub slots: Set<u16>,
     /// Unknown members.
-    #[serde(flatten, deserialize_with = "de_extra")]
+    #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// An arrangement as a file lists it: the slots a plain list, which [`Arrangement`] reads as a set.
+#[derive(Deserialize)]
+struct ArrangementWire {
+    name: Ident,
+    #[serde(default)]
+    slots: Vec<u16>,
+    #[serde(flatten, deserialize_with = "de_extra")]
+    extra: Extra,
+}
+
+/// The slots are a set of numbers, kept in the order of the numbers' text (`[0, 1, 10, 11, 2, …]`: 10 before 2), which
+/// is not their numeric order, so a hand-written arrangement may list them out of it. The arrangement reads its own
+/// slots, so that the error names the arrangement and the slot ([`SchemaError::SlotOutOfOrder`]).
+impl<'de> Deserialize<'de> for Arrangement {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = ArrangementWire::deserialize(deserializer)?;
+        let slots = Set::from_listed(wire.slots.clone()).map_err(|listed| {
+            let mut path = path_of("slots");
+            push_token(&mut path, &listed.index.to_string());
+            let (arrangement, slot) = (wire.name.as_str().to_owned(), wire.slots[listed.index]);
+            raise(if listed.repeats {
+                SchemaError::SlotListedTwice {
+                    path,
+                    arrangement,
+                    slot,
+                }
+            } else {
+                SchemaError::SlotOutOfOrder {
+                    path,
+                    arrangement,
+                    slot,
+                    after: wire.slots[listed.index - 1],
+                }
+            })
+        })?;
+        Ok(Arrangement {
+            name: wire.name,
+            slots,
+            extra: wire.extra,
+        })
+    }
 }
 
 /// Where a symbol's cross-reference anchor lies (FR-SYM-010).

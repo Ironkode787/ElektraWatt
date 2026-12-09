@@ -276,7 +276,7 @@ impl Visitor<'_> for Dec3Visitor {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Dec3, E> {
-        v.parse().map_err(E::custom)
+        v.parse().map_err(UnitsError::refuse)
     }
 }
 
