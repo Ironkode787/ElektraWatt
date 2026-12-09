@@ -483,21 +483,46 @@ pub fn shipped_renders(text: &ew_api::Text) -> Vec<String> {
         .collect()
 }
 
+/// `text` rendered in every shipped language that has words for it, with the language's tag.
+fn shipped_rendered(text: &ew_api::Text) -> Vec<(&'static str, String)> {
+    shipped()
+        .into_iter()
+        .filter_map(|(tag, locale)| {
+            let rendered = locale
+                .language
+                .as_ref()?
+                .text_with(text, OnError::Miss, &|_| None)?;
+            Some((tag, rendered))
+        })
+        .collect()
+}
+
 /// Renders `text` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object: the one way a text the program
-/// stores in the project in several languages is made (a panel layout page's title, a legend's, a scheme's name);
+/// stores in the project in several languages is made where the command is still written as JSON (a scheme's name);
 /// `cargo xtask rules` refuses a language tag written out in the shell's source.
 pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
-    let mut map = serde_json::Map::new();
-    for (tag, locale) in shipped() {
-        if let Some(rendered) = locale
-            .language
-            .as_ref()
-            .and_then(|l| l.text_with(text, OnError::Miss, &|_| None))
-        {
-            map.insert(tag.to_owned(), serde_json::Value::String(rendered));
-        }
-    }
-    serde_json::Value::Object(map)
+    serde_json::Value::Object(
+        shipped_rendered(text)
+            .into_iter()
+            .map(|(tag, rendered)| (tag.to_owned(), serde_json::Value::String(rendered)))
+            .collect(),
+    )
+}
+
+/// `text` in every shipped language as the text type ([`shipped_render_map`] as a value, for a command written as a
+/// struct).
+pub fn shipped_mltext(text: &ew_api::Text) -> ew_api::symbols::MlText {
+    shipped_mltext_of(shipped_rendered(text))
+}
+
+/// A text in the languages the program ships, from the (tag, text) pairs of the shipped files. A tag that is no
+/// language tag leaves its language out; none is, a test parses every shipped tag.
+pub fn shipped_mltext_of(pairs: impl IntoIterator<Item = (&'static str, String)>) -> ew_api::symbols::MlText {
+    ew_api::symbols::MlText::from_langs(
+        pairs
+            .into_iter()
+            .filter_map(|(tag, text)| Some((tag.parse::<ew_api::symbols::LangTag>().ok()?, text))),
+    )
 }
 
 /// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
@@ -1696,6 +1721,16 @@ mod tests {
         let title = shipped_render_map(&keyed(key!("enclosure-layout-title"), vec!["CAB".into()]));
         assert_eq!(title["en-GB"], "Cabinet layout CAB");
         assert_eq!(title["nl-NL"], "Paneellayout CAB");
+    }
+
+    /// Every shipped language's tag is a language tag, so that [`shipped_mltext_of`] leaves none out.
+    #[test]
+    fn every_shipped_tag_is_a_language_tag() {
+        for (tag, _) in shipped() {
+            assert!(tag.parse::<ew_api::symbols::LangTag>().is_ok(), "{tag}");
+        }
+        let text = shipped_mltext(&keyed(key!("layout-legend-title"), Vec::new()));
+        assert_eq!(text.languages().count(), shipped().len());
     }
 
     /// A title the program stores for its pages to print keeps the placeholder the printing fills in, in each language:

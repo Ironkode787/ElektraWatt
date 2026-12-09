@@ -30,6 +30,7 @@ use ew_api::commands::{
     SetCompany, SetFields, SetProjectSettings,
 };
 use ew_api::output::{ExportOptions, ExportPages, Id, PageSelection};
+use ew_api::symbols::schema::FormDef;
 use ew_api::{AnyCommand, CmdError, CmdLog, DynCommand, ReportKind, Session};
 use serde_json::{Value, json};
 
@@ -1320,8 +1321,8 @@ pub(crate) fn shipped_form(key: &str) -> Option<Value> {
 }
 
 /// The copy ID of the shipped form with `key` ([`SHIPPED_FORMS`]).
-pub(crate) fn shipped_form_id(key: &str) -> Option<Value> {
-    shipped_form(key).and_then(|form| form.get("id").cloned())
+pub(crate) fn shipped_form_id(key: &str) -> Option<Id<FormDef>> {
+    shipped_form(key).and_then(|form| serde_json::from_value(form.get("id")?.clone()).ok())
 }
 
 /// The shipped forms of `keys` ([`shipped_form`]) that the project of `session` does not hold, the copies a block on
@@ -2241,7 +2242,7 @@ mod tests {
         );
         assert_eq!(blocks[0].get("section"), None, "no section holds folio 2");
         assert_eq!(blocks[1]["section"], json!({"ref": "section:9"}));
-        assert_eq!(blocks[1]["form"], shipped_form_id(NOGRID_FRAME).unwrap());
+        assert_eq!(blocks[1]["form"], json!(shipped_form_id(NOGRID_FRAME).unwrap()));
         let copies: Vec<&str> = blocks[1]["form_copies"]
             .as_array()
             .unwrap()
@@ -2255,10 +2256,10 @@ mod tests {
             "every shipped form parses and is embedded"
         );
         let frames = &cmds[1].1["value"];
-        assert_eq!(frames["default"], shipped_form_id(GRID_FRAME).unwrap());
+        assert_eq!(frames["default"], json!(shipped_form_id(GRID_FRAME).unwrap()));
         assert_eq!(
             frames["per_page_type"][0]["form"],
-            shipped_form_id(ew_api::output::COVER_FRAME).unwrap()
+            json!(shipped_form_id(ew_api::output::COVER_FRAME).unwrap())
         );
         assert_eq!(
             cmds[6].1["value"],
@@ -2351,7 +2352,7 @@ mod tests {
         };
         assert_eq!(
             member("frames").1["value"]["default"],
-            shipped_form_id(NOGRID_FRAME).unwrap()
+            json!(shipped_form_id(NOGRID_FRAME).unwrap())
         );
         assert_eq!(member("languages").1["value"]["date"], "iso8601");
         assert_ne!(c.preview_key(), Draft::default().preview_key());

@@ -26,7 +26,7 @@ use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, Too
 use ew_api::commands::Command as _;
 use ew_api::commands::PasteFragment;
 use ew_api::output::Uuid;
-use ew_api::{AnyCommand, DerivedDiff};
+use ew_api::DerivedDiff;
 
 impl ShellModel {
     /// The shell's clipboard.
@@ -324,8 +324,8 @@ impl ShellModel {
             .collect::<Vec<_>>()
             .join(", ");
         let message = strings::keyed(key!("reason-paste-versions"), vec![ew_api::TextArg::Plain(list)]);
-        // The card holds the choice, not a command: the paste's name with no members stands in until Apply.
-        let edit = PendingEdit::for_command(AnyCommand::named::<PasteFragment>(Value::Null));
+        // The card holds the choice, not a command: the empty one stands in until Apply.
+        let edit = PendingEdit::for_command(crate::properties::no_command());
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,

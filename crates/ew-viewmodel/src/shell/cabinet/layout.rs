@@ -35,8 +35,12 @@ use crate::{count_key, key};
 
 // Setting the panel up from the window
 mod setup;
+use crate::shell::creation::report_block;
+use ew_api::ReportKind;
 use ew_api::commands::CreateReportBlock;
 use ew_api::commands::DeleteSelection;
+use ew_api::symbols::MlText;
+use ew_api::symbols::schema::{Bounds, EmbedSpec, ReportColumn, ReportSource};
 use ew_api::commands::ResetRepTexts;
 use ew_api::commands::SetFields;
 use ew_api::commands::SetRepText;
@@ -1344,28 +1348,26 @@ impl ShellModel {
         let Some(form) = crate::wizard::shipped_form_id(crate::wizard_data::NOGRID_FRAME) else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let held = self.project_session().is_some_and(|s| {
-            form.as_str().is_some_and(|id| {
-                s.query()
-                    .forms()
-                    .iter()
-                    .any(|(f, _)| f.as_uuid().to_string() == id)
-            })
+        let held = self
+            .project_session()
+            .is_some_and(|s| s.query().forms().iter().any(|(f, _)| f == form));
+        let form_copies = match self.project_session() {
+            Some(session) if !held => {
+                let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
+                crate::wizard::shipped_forms_lacking(session, &keys)
+            }
+            _ => Vec::new(),
+        };
+        let out = self.commit_from_host(&CreateReportBlock {
+            embedded: Some(EmbedSpec {
+                page: Id::from_uuid(page),
+                rect: Bounds(r),
+                extra: Default::default(),
+            }),
+            columns: legend_columns(),
+            form_copies,
+            ..report_block(ReportSource::Kind(ReportKind::EnclosureLegend), form)
         });
-        let mut params = json!({
-            "source": { "kind": "enclosure_legend" },
-            "form": form,
-            "embedded": {
-                "page": page.to_string(),
-                "rect": [[r.min().x.0, r.min().y.0], [r.max().x.0, r.max().y.0]],
-            },
-            "columns": legend_columns(),
-        });
-        if !held && let Some(session) = self.project_session() {
-            let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
-            params["form_copies"] = Value::Array(crate::wizard::shipped_forms_lacking(session, &keys));
-        }
-        let out = self.commit_from_host(&AnyCommand::named::<CreateReportBlock>(params));
         // A legend beside devices that show their tags offers their numbers.
         if out == Outcome::Done && !self.panel_view_shows_numbers() {
             let numbers = self.session_offer(
@@ -1386,21 +1388,17 @@ impl ShellModel {
     }
 
     /// [`ShellModel::add_legend_page`] with the printed `columns`.
-    fn add_legend_list(&mut self, page: Uuid, columns: Value) -> Outcome {
+    fn add_legend_list(&mut self, page: Uuid, columns: Vec<ReportColumn>) -> Outcome {
         let Some((form, copies)) = self.list_form() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let mut params = json!({
-            "source": { "kind": "enclosure_legend" },
-            "form": form,
-            "layout_page": page.to_string(),
-            "columns": columns,
-            "title": strings::shipped_render_map(&strings::keyed(key!("layout-legend-title"), Vec::new())),
-        });
-        if let Some(copies) = copies {
-            params["form_copies"] = copies;
-        }
-        self.commit_from_host(&AnyCommand::named::<CreateReportBlock>(params))
+        self.commit_from_host(&CreateReportBlock {
+            layout_page: Some(Id::from_uuid(page)),
+            columns,
+            title: strings::shipped_mltext(&strings::keyed(key!("layout-legend-title"), Vec::new())),
+            form_copies: copies,
+            ..report_block(ReportSource::Kind(ReportKind::EnclosureLegend), form)
+        })
     }
 
     /// The printed folio of the first legend page of the panel page `page`'s layout; empty without one.
@@ -1442,24 +1440,15 @@ impl ShellModel {
         else {
             return Outcome::refused(key!("reason-legend-no-box"));
         };
-        let own: Vec<Value> = self
+        let own: Vec<ReportColumn> = self
             .project_session()
             .and_then(|s| {
                 let q = s.query();
                 let (_, b) = q.report_blocks().iter().find(|(id, _)| id.as_uuid() == block)?;
-                Some(
-                    b.columns
-                        .iter()
-                        .filter_map(|c| serde_json::to_value(c).ok())
-                        .collect(),
-                )
+                Some(b.columns.clone())
             })
             .unwrap_or_default();
-        let columns = if own.is_empty() {
-            legend_columns()
-        } else {
-            Value::Array(own)
-        };
+        let columns = if own.is_empty() { legend_columns() } else { own };
         let rev = self.revision();
         let out = self.add_legend_list(page, columns);
         if out != Outcome::Done {
@@ -1622,10 +1611,15 @@ impl ShellModel {
 
 /// The printed columns of a legend a person makes ([`ew_api::output::LEGEND_COLUMNS`]) as `report_block.create`
 /// takes them.
-fn legend_columns() -> Value {
+fn legend_columns() -> Vec<ReportColumn> {
     ew_api::output::LEGEND_COLUMNS
         .iter()
-        .map(|(key, weight)| json!({"key": key, "weight": weight}))
+        .map(|(key, weight)| ReportColumn {
+            key: (*key).to_owned(),
+            weight: *weight,
+            heading: MlText::new(),
+            extra: Default::default(),
+        })
         .collect()
 }
 

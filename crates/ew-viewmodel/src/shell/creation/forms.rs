@@ -6,8 +6,8 @@
 use super::{
     CHANNEL_SETTINGS, DRAW_PLUG, DRAW_SOLENOID, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS,
     MODULE_SAFETY, PLC_EXPORT, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL,
-    VALVE_TERMINAL, WIRE_STANDARD, medium_preset, report_kind_title, report_kind_words, report_kinds,
-    section_of,
+    VALVE_TERMINAL, WIRE_STANDARD, medium_preset, report_block, report_kind_title, report_kind_words,
+    report_kinds, section_of,
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
@@ -19,6 +19,10 @@ use ew_api::commands::{
     CreateExternalRef, CreateReportBlock, EditMedium, KindName, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
+use ew_api::ReportKind;
+use ew_api::symbols::schema::{Bounds, EmbedSpec, FormDef, ReportSource};
+use ew_units::Rect;
+use crate::tools::pt2;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -28,26 +32,26 @@ fn cover_wire_table_rect(session: &ew_api::Session, cover_id: ew_api::output::Uu
     ew_api::output::cover_table_rect(&session.query(), ew_api::output::Id::from_uuid(cover_id))
 }
 
-/// The `report_block.create` parameters of the table on the cover page; `None` when the cover leaves no room for it.
-fn cover_wire_table_params(
+/// The `report_block.create` of the table on the cover page; `None` when the cover leaves no room for it. The
+/// rectangle is the program's own search of the cover form's clear room, a normalised one, which `Rect::from_points`
+/// gives back as it is.
+fn cover_wire_table(
     session: &ew_api::Session,
     cover_id: ew_api::output::Uuid,
-    form: Value,
-    copies: Option<Value>,
-) -> Option<Value> {
-    let mut params = json!({
-        "source": { "kind": "profile_tables" },
-        "form": form,
-        "embedded": {
-            "page": cover_id.to_string(),
-            "rect": cover_wire_table_rect(session, cover_id)?,
-        },
-        "title": report_kind_title("profile_tables"),
-    });
-    if let Some(copies) = copies {
-        params["form_copies"] = copies;
-    }
-    Some(params)
+    form: Id<FormDef>,
+    copies: Vec<Value>,
+) -> Option<CreateReportBlock> {
+    let [[x0, y0], [x1, y1]] = cover_wire_table_rect(session, cover_id)?;
+    Some(CreateReportBlock {
+        embedded: Some(EmbedSpec {
+            page: Id::from_uuid(cover_id),
+            rect: Bounds(Rect::from_points(pt2((x0, y0)), pt2((x1, y1)))),
+            extra: Default::default(),
+        }),
+        title: report_kind_title("profile_tables"),
+        form_copies: copies,
+        ..report_block(ReportSource::Kind(ReportKind::ProfileTables), form)
+    })
 }
 
 impl ShellModel {
@@ -998,7 +1002,7 @@ impl ShellModel {
     /// The form a new list prints on and the library copies to embed with it (`form_copies`, absent where the project
     /// holds the form): the set's own frame when it has one (`Session::new_list_form`, doc 09 §3.8), else the shipped
     /// frame without the grid with its title block. `None` without a project.
-    pub(in crate::shell) fn list_form(&self) -> Option<(Value, Option<Value>)> {
+    pub(in crate::shell) fn list_form(&self) -> Option<(Id<FormDef>, Vec<Value>)> {
         list_form_of(&self.project.as_ref()?.session)
     }
 
@@ -1107,14 +1111,14 @@ impl ShellModel {
             "form": form,
             "first_folio": number,
         });
-        if let Some(copies) = copies {
-            params["form_copies"] = copies;
+        if !copies.is_empty() {
+            params["form_copies"] = json!(copies);
         }
         // Without a title of its own the block is titled by its report's name, so its pages read "912 Tube list" in
         // the page tree, not a bare folio: in every language the program ships, so that its pages
         // print it in the project's language (doc 09 §3.8). A title typed stays as typed.
         params["title"] = if title.is_empty() {
-            report_kind_title(&kind)
+            json!(report_kind_title(&kind))
         } else {
             Value::String(title)
         };
@@ -1248,11 +1252,11 @@ impl ShellModel {
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
-                let params = {
+                let block = {
                     let project = or_return!(crate::shell::gated(&self.project));
-                    cover_wire_table_params(&project.session, cover_id, form, copies)
+                    cover_wire_table(&project.session, cover_id, form, copies)
                 };
-                let Some(params) = params else {
+                let Some(block) = block else {
                     let msg = strings::text(key!("reason-cover-no-room")).to_owned();
                     return if self.in_form_of(WIRE_STANDARD.action) {
                         self.form_failed(WIRE_STANDARD.action, msg)
@@ -1260,8 +1264,7 @@ impl ShellModel {
                         Outcome::refused(key!("reason-cover-no-room"))
                     };
                 };
-                let command = AnyCommand::named::<CreateReportBlock>(params);
-                let out = self.host_create(&command);
+                let out = self.host_create(&block);
                 if out == Outcome::Done {
                     self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
                 }
@@ -1280,20 +1283,20 @@ impl ShellModel {
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
-                let mut params = json!({
-                    "source": { "kind": "profile_tables" },
-                    "form": form,
-                    "first_folio": number,
-                    "title": report_kind_title("profile_tables"),
+                let section = match section_of(self, number) {
+                    Some(id) => match id.parse() {
+                        Ok(id) => Some(Id::from_uuid(id)),
+                        Err(_) => return failed(key!("error-bad-param"), &["section"]),
+                    },
+                    None => None,
+                };
+                let out = self.host_create(&CreateReportBlock {
+                    first_folio: Some(number),
+                    section,
+                    title: report_kind_title("profile_tables"),
+                    form_copies: copies,
+                    ..report_block(ReportSource::Kind(ReportKind::ProfileTables), form)
                 });
-                if let Some(copies) = copies {
-                    params["form_copies"] = copies;
-                }
-                if let Some(id) = section_of(self, number) {
-                    params["section"] = Value::String(id);
-                }
-                let command = AnyCommand::named::<CreateReportBlock>(params);
-                let out = self.host_create(&command);
                 if out == Outcome::Done {
                     let words = report_kind_words("profile_tables");
                     self.notify(
@@ -1378,11 +1381,8 @@ impl ShellModel {
             let mut tmp = base.clone_detached();
             if !has_table {
                 let (form, copies) = list_form_of(&tmp)?;
-                let params = cover_wire_table_params(&tmp, cover_id, form, copies)?;
-                let log = crate::wizard::Draft::cmdlog(
-                    "report-preview",
-                    &[Box::new(ew_api::AnyCommand::named::<CreateReportBlock>(params))],
-                ).ok()?;
+                let block = cover_wire_table(&tmp, cover_id, form, copies)?;
+                let log = crate::wizard::Draft::cmdlog("report-preview", &[Box::new(block)]).ok()?;
                 let parsed = ew_api::CmdLog::parse(&log).ok()?;
                 tmp.run_script(&parsed, "report-preview").ok()?;
             }
@@ -1427,19 +1427,13 @@ impl ShellModel {
         let mut tmp = base.clone_detached();
         let (form, copies) = list_form_of(&tmp)?;
         let preview_folio = 99_999_u32;
-        let mut params = json!({
-            "source": { "kind": kind },
-            "form": form,
-            "first_folio": preview_folio,
-            "title": report_kind_title(kind),
-        });
-        if let Some(copies) = copies {
-            params["form_copies"] = copies;
-        }
-        let log = crate::wizard::Draft::cmdlog(
-            "report-preview",
-            &[Box::new(ew_api::AnyCommand::named::<CreateReportBlock>(params))],
-        ).ok()?;
+        let block = CreateReportBlock {
+            first_folio: Some(preview_folio),
+            title: report_kind_title(kind),
+            form_copies: copies,
+            ..report_block(ReportSource::Kind(ReportKind::from_name(kind)?), form)
+        };
+        let log = crate::wizard::Draft::cmdlog("report-preview", &[Box::new(block)]).ok()?;
         let parsed = ew_api::CmdLog::parse(&log).ok()?;
         tmp.run_script(&parsed, "report-preview").ok()?;
         // Its first page as the window shows it: a list of rows, else the block's place, which the window draws.
@@ -1458,20 +1452,17 @@ impl ShellModel {
     }
 }
 
-fn list_form_of(session: &ew_api::Session) -> Option<(Value, Option<Value>)> {
+fn list_form_of(session: &ew_api::Session) -> Option<(Id<FormDef>, Vec<Value>)> {
     let own = session.new_list_form();
     let form = own
-        .map(|id| Value::String(id.to_string()))
+        .map(Id::from_uuid)
         .or_else(|| crate::wizard::shipped_form_id(crate::wizard_data::NOGRID_FRAME))?;
-    let held = own.is_some()
-        || form.as_str().is_some_and(|id| {
-            session
-                .query()
-                .forms()
-                .iter()
-                .any(|(f, _)| f.as_uuid().to_string() == id)
-        });
+    let held = own.is_some() || session.query().forms().iter().any(|(f, _)| f == form);
     let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
-    let copies = (!held).then(|| Value::Array(crate::wizard::shipped_forms_lacking(session, &keys)));
+    let copies = if held {
+        Vec::new()
+    } else {
+        crate::wizard::shipped_forms_lacking(session, &keys)
+    };
     Some((form, copies))
 }

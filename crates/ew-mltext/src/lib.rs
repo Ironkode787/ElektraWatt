@@ -69,7 +69,7 @@ mod nfc;
 
 pub use confusable::{IdentFinding, ident_findings};
 pub use error::TextError;
-pub use ident::{CaseSensitivity, Ident};
+pub use ident::{CaseSensitivity, Ident, is_ascii_literal};
 pub use langtag::LangTag;
 pub use mltext::{MlText, MlTextView};
 pub use natural::{NaturalKey, natural_cmp, natural_key};

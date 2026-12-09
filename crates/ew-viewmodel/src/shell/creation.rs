@@ -23,9 +23,12 @@
 //! **After a page is created** the focused tab shows it: a person who creates a page works on it next, and a page
 //! change ends a modal tool like any other.
 
-use ew_api::commands::SetPageGrid;
+use ew_api::commands::{CreateReportBlock, SetPageGrid};
 use ew_api::output::{Id, PageRow};
-use ew_api::symbols::schema::StructureNode;
+use ew_api::symbols::MlText;
+use ew_api::symbols::schema::{
+    ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, StructureNode,
+};
 use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
 
@@ -466,17 +469,33 @@ pub(super) fn report_kind_words(kind: &str) -> String {
 
 /// A report kind's name in every language the program ships, as a block's multi-language title
 /// (`{"en-GB": "Terminal diagram", "nl-NL": "Klemmenschema"}`); its key for a kind without words.
-pub(super) fn report_kind_title(kind: &str) -> Value {
+pub(in crate::shell) fn report_kind_title(kind: &str) -> MlText {
     let texts = ew_api::report_kind_names(kind);
     if texts.is_empty() {
-        return Value::String(kind.to_owned());
+        return MlText::neutral(kind);
     }
-    Value::Object(
-        texts
-            .into_iter()
-            .map(|(tag, text)| (tag.to_owned(), Value::String(text)))
-            .collect(),
-    )
+    strings::shipped_mltext_of(texts)
+}
+
+/// A `report_block.create` of `source` on the form `form`, as a list on a page of its own with every other member at its
+/// default: the members a site sets come after it (`..report_block(…)`).
+pub(in crate::shell) fn report_block(source: ReportSource, form: Id<FormDef>) -> CreateReportBlock {
+    CreateReportBlock {
+        source,
+        form,
+        section: None,
+        first_folio: None,
+        title: MlText::new(),
+        manual: ManualSelection::default(),
+        sort: Vec::new(),
+        group: None,
+        continuation: ContinuationPolicy::default(),
+        empty: EmptyPolicy::default(),
+        embedded: None,
+        columns: Vec::new(),
+        layout_page: None,
+        form_copies: Vec::new(),
+    }
 }
 
 /// The ID text of the section whose folio range contains `number`, else `None` (a page outside every section is front

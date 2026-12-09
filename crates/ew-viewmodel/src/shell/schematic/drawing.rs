@@ -14,7 +14,6 @@
 
 use std::io::Read as _;
 
-use ew_api::AnyCommand;
 use serde_json::{Map, Value, json};
 
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
@@ -22,11 +21,14 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
     BINDABLE, EntityKind, Ghost, GraphicShape, GraphicTool, ImageAsset, ImageTool, MarkerTool,
-    StructureBoxTool, TextEditTool, TextTool, selection_kinds, tool_named,
+    StructureBoxTool, TextEditTool, TextTool, pt2, selection_kinds, tool_named,
 };
 use crate::{count_key, key};
-use ew_api::commands::PlaceItem;
 use ew_api::commands::SetProjectSettings;
+use ew_api::commands::{AlignParam, AnchorParam, FreeTextParam, ItemKindParam, PlaceItem};
+use ew_api::output::Id;
+use ew_api::symbols::{Ident, MlText, ident};
+use ew_units::Angle2;
 
 /// The text popup of the window: the title's label key and the field's initial text.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -565,8 +567,14 @@ impl ShellModel {
                 .map(|r| r.body[1]);
             wires.chain(bodies).min().unwrap_or(y0)
         });
-        let at = json!([x, top - step]);
-        self.place_bound_text(page, rep.id, "device.function_text", at, "centre", "baseline")
+        self.place_bound_text(
+            page,
+            rep.id,
+            ident!("device.function_text"),
+            (x, top - step),
+            AlignParam::Centre,
+            AnchorParam::Baseline,
+        )
     }
 
     /// `text.strip_name` (Name the strip here, in the canvas context menu over one terminal's symbol; doc 06 §3.8):
@@ -577,8 +585,14 @@ impl ShellModel {
             return Outcome::refused(key!("reason-one-terminal-symbol"));
         };
         let [x0, y0, _, y1] = rep.body;
-        let at = json!([x0 - step, y0 + (y1 - y0) / 2]);
-        self.place_bound_text(page, rep.id, "strip.tag", at, "right", "middle")
+        self.place_bound_text(
+            page,
+            rep.id,
+            ident!("strip.tag"),
+            (x0 - step, y0 + (y1 - y0) / 2),
+            AlignParam::Right,
+            AnchorParam::Middle,
+        )
     }
 
     /// The page, the one selected symbol and the page's grid step in nm.
@@ -598,17 +612,24 @@ impl ShellModel {
         &mut self,
         page: ew_api::output::Uuid,
         rep: ew_api::output::Uuid,
-        bind: &str,
-        at: Value,
-        align: &str,
-        anchor: &str,
+        bind: Ident,
+        at: (i64, i64),
+        align: AlignParam,
+        anchor: AnchorParam,
     ) -> Outcome {
-        self.commit_from_host(&AnyCommand::named::<PlaceItem>(json!({
-            "page": page.to_string(),
-            "kind": {"free_text": {
-                "bind": bind, "of": rep.to_string(), "at": at, "align": align, "anchor": anchor,
-            }},
-        })))
+        self.commit_from_host(&PlaceItem {
+            page: Id::from_uuid(page),
+            kind: ItemKindParam::FreeText(FreeTextParam {
+                text: MlText::new(),
+                bind: Some(bind),
+                of: Some(Id::from_uuid(rep)),
+                at: pt2(at),
+                angle: Angle2::ZERO,
+                style: None,
+                align: Some(align),
+                anchor: Some(anchor),
+            }),
+        })
     }
 
     /// The toast of a marker-mode switch, how many wires carry a marker now (`0 wires carry an annotation`), so a

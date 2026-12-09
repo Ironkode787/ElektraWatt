@@ -12,7 +12,7 @@
 
 use ew_api::checks::{CheckMode, FindingState};
 use ew_api::commands::{Command as _, DrawValves, FixAll, FixCommand};
-use ew_api::output::{NavKind, NavTable};
+use ew_api::output::{Id, NavKind, NavTable};
 use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
 
@@ -817,8 +817,13 @@ impl ShellModel {
         else {
             return Outcome::refused(key!("reason-not-waived"));
         };
-        let cmd = AnyCommand::named::<UnwaiveFinding>(serde_json::json!({ "waiver": waiver }));
-        self.run_commit(&cmd)
+        // The report names the waiver by the text of its ID.
+        let Ok(waiver) = waiver.parse() else {
+            return failed(key!("error-bad-param"), &["waiver"]);
+        };
+        self.run_commit(&UnwaiveFinding {
+            waiver: Id::from_uuid(waiver),
+        })
     }
 
     // -----------------------------------------------------------------------------------------------------------

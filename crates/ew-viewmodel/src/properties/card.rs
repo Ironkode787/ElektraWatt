@@ -34,8 +34,9 @@ pub struct PendingEdit {
     pub label: String,
 }
 
-/// The command of a card that applies nothing (a gesture whose cells all refuse): no name and no members; its preview is a
-/// refusal, so it is never run.
+/// The command of a card that holds no command: a gesture whose cells all refuse, a choice the person makes before there
+/// is a command (the paste of a fragment that carries another version of a held copy). No name and no members; its
+/// preview is a refusal, so it is never run.
 pub(crate) fn no_command() -> AnyCommand {
     AnyCommand {
         name: String::new(),

@@ -79,7 +79,47 @@ fn lower(s: &str) -> String {
     s.chars().flat_map(char::to_lowercase).collect()
 }
 
+/// Whether `s` is a literal [`ident!`] accepts: one or more printable ASCII characters, no space. Such text is in NFC,
+/// has no control character and no surrounding white space, so [`Ident::from_input`] would give it back as it is.
+#[doc(hidden)]
+pub const fn is_ascii_literal(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if !(bytes[i] > b' ' && bytes[i] < 0x7f) {
+            return false;
+        }
+        i += 1;
+    }
+    !bytes.is_empty()
+}
+
+/// An [`Ident`] from a literal in the source, checked when the program compiles: a literal that is no identifier
+/// (empty, a space, a control character, anything but printable ASCII) is a compile error, not a refusal at run time.
+///
+/// ```
+/// use ew_mltext::{Ident, ident};
+///
+/// assert_eq!(ident!("device.tag"), "device.tag".parse::<Ident>().unwrap());
+/// ```
+#[macro_export]
+macro_rules! ident {
+    ($text:literal) => {{
+        const _: () = assert!(
+            $crate::is_ascii_literal($text),
+            "an `ident!` literal is printable ASCII without a space"
+        );
+        $crate::Ident::from_checked_literal($text)
+    }};
+}
+
 impl Ident {
+    /// The identifier of a literal [`ident!`] has checked.
+    #[doc(hidden)]
+    pub fn from_checked_literal(s: &'static str) -> Ident {
+        Ident(s.into())
+    }
+
     /// An identifier from typed, pasted or imported text: surrounding white space is removed and the rest
     /// is NFC-normalised.
     ///
@@ -210,6 +250,18 @@ mod tests {
 
     fn strict(s: &str) -> Result<Ident, TextError> {
         s.parse()
+    }
+
+    #[test]
+    fn a_literal_the_macro_accepts_is_an_identifier_as_it_stands() {
+        assert_eq!(crate::ident!("-101F1"), strict("-101F1").unwrap());
+        for s in ["", " ", "a b", " a", "a\t", "é", "e\u{301}", "a\u{7f}"] {
+            assert!(!is_ascii_literal(s), "{s:?}");
+        }
+        for s in ["a", "device.tag", "-101F1", "~!@#$%^&*()_+{}|:<>?"] {
+            assert!(is_ascii_literal(s));
+            assert_eq!(strict(s).unwrap().as_str(), s);
+        }
     }
 
     #[test]

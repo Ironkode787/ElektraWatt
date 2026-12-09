@@ -8,19 +8,35 @@
 //! their sizes and pages (`Session::surface_offers`).
 
 use ew_api::commands::AddSurface;
-use ew_api::output::SurfaceOffer;
+use ew_api::output::{Id, SurfaceOffer};
 use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
-use ew_api::AnyCommand;
 
 /// The face of the chooser's choice.
 const FACE: &str = "surface";
 
 /// Surface…'s table: its column heads, and per face its value and its three cells.
 pub type SurfaceRows = ([String; 3], Vec<(String, [String; 3])>);
+
+/// The `layout.surface.add` an offer `<enclosure>/<kind>[:<door>]` names (the value the form's choice carries, which the
+/// program wrote from the session's offers); `None` for text that is none: a door that is no number is no door.
+fn surface_offer(value: &str) -> Option<AddSurface> {
+    let (enclosure, face) = value.split_once('/')?;
+    let (kind, door) = match face.split_once(':') {
+        Some((k, d)) => (k, Some(d.parse::<u16>().ok()?)),
+        None => (face, None),
+    };
+    Some(AddSurface {
+        enclosure: Id::from_uuid(enclosure.parse().ok()?),
+        kind: serde_json::from_value(Value::String(kind.to_owned())).ok()?,
+        door,
+        width: None,
+        height: None,
+    })
+}
 
 impl ShellModel {
     /// The cabinet Surface… works on: the enclosure of the panel page shown, else the project's only one; `None` with
@@ -177,15 +193,9 @@ impl ShellModel {
 
     /// Creates the `MountingSurface` record described by `offer_value` (`<enclosure>/<kind>[:<door>]`).
     fn ensure_surface_record(&mut self, offer_value: &str) -> Result<ew_api::output::Uuid, Outcome> {
-        let (enclosure, face) = offer_value.split_once('/').unwrap_or_default();
-        let (kind, door) = match face.split_once(':') {
-            Some((k, d)) => (k, d.parse::<u16>().ok()),
-            None => (face, None),
+        let Some(command) = surface_offer(offer_value) else {
+            return Err(failed(key!("error-bad-param"), &["surface"]));
         };
-        let mut params = json!({"enclosure": enclosure, "kind": kind});
-        if let Some(d) = door {
-            params["door"] = json!(d);
-        }
         let before: Vec<_> = self
             .project
             .as_ref()
@@ -197,7 +207,6 @@ impl ShellModel {
                     .collect()
             })
             .unwrap_or_default();
-        let command = AnyCommand::named::<AddSurface>(params);
         let out = self.host_create(&command);
         if out != Outcome::Done {
             return Err(out);
