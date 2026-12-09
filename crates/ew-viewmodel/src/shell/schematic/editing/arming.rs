@@ -15,6 +15,7 @@ use crate::tools::{
     BlackBoxTool, BoxTarget, ExchangeTool, PendingTerminal, Picker, PickerMode, PlaceTarget, PlaceTool,
 };
 use ew_api::output::{CatalogueSymbol, PlaceCatalogue, SymbolShape, Uuid};
+use ew_api::symbols::Ident;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -139,11 +140,11 @@ impl ShellModel {
         letter: Option<String>,
     ) -> Outcome {
         let part = &cat.parts[pi];
-        let Some(letter) = letter.or(part.letter.clone()).or_else(|| {
+        let Some(letter) = letter.or_else(|| words(part.letter.as_ref())).or_else(|| {
             cat.symbols
                 .iter()
                 .find(|r| r.black_box)
-                .and_then(|r| r.letter.clone())
+                .and_then(|r| words(r.letter.as_ref()))
         }) else {
             return Outcome::refused(key!("reason-letter-needed"));
         };
@@ -213,7 +214,7 @@ impl ShellModel {
                 let part = &cat.parts[*pi];
                 let f = &part.functions[*fi];
                 part_copy = Some(part.copy);
-                part_letter.clone_from(&part.letter);
+                part_letter = words(part.letter.as_ref());
                 // The CPs come from the part's `cp_pattern`, which the catalogue lists whether or not the FnDef is
                 // embedded yet; `f.black_box` is false until it is (the first black box of a project arms through
                 // the starter symbol row instead), so the CPs are kept apart from that test (row 4).
@@ -239,7 +240,7 @@ impl ShellModel {
             Pick::PartSymbol(pi, i) => {
                 let part = &cat.parts[*pi];
                 part_copy = Some(part.copy);
-                part_letter.clone_from(&part.letter);
+                part_letter = words(part.letter.as_ref());
                 (*i, Some((part.copy.to_string(), 0, part.part_number.clone())))
             }
         };
@@ -347,7 +348,7 @@ impl ShellModel {
                 slots: j.slots,
             },
             (_, Some((part, template, number))) if !terminal => {
-                let Some(letter) = letter_param.or(row.letter.clone()) else {
+                let Some(letter) = letter_param.or_else(|| words(row.letter.as_ref())) else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 PlaceTarget::Part {
@@ -362,7 +363,7 @@ impl ShellModel {
                 Err(out) => return out,
             },
             _ => {
-                let Some(letter) = letter_param.or(row.letter.clone()) else {
+                let Some(letter) = letter_param.or_else(|| words(row.letter.as_ref())) else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 PlaceTarget::NewDevice { letter }
@@ -546,7 +547,10 @@ impl ShellModel {
         let named = part.as_ref().map(|(_, _, number)| number.clone());
         let target = match part {
             Some((part, template, number)) => {
-                let Some(letter) = letter_param.or(part_letter).or(row.letter.clone()) else {
+                let Some(letter) = letter_param
+                    .or(part_letter)
+                    .or_else(|| words(row.letter.as_ref()))
+                else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 // A PLC card without a device box of its own is laid out as a card (doc 10 §3.6).
@@ -565,7 +569,7 @@ impl ShellModel {
                 }
             }
             None => {
-                let Some(letter) = letter_param.or(row.letter.clone()) else {
+                let Some(letter) = letter_param.or_else(|| words(row.letter.as_ref())) else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 BoxTarget::NewDevice { letter }
@@ -711,6 +715,11 @@ impl ShellModel {
 
 /// What the toast says of the part `name` drawn as a box because it has no symbol of its own: placed by one click where
 /// its pins give its box (`one_click`), else by its two corners.
+/// A catalogue row's letter as the text a tool's target holds, beside a letter a script gives as text.
+fn words(letter: Option<&Ident>) -> Option<String> {
+    letter.map(ToString::to_string)
+}
+
 fn drawn_as_box_words(name: &str, one_click: bool) -> String {
     let key = if one_click {
         key!("toast-drawn-as-box-click")

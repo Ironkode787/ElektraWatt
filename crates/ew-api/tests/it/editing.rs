@@ -9,6 +9,7 @@ use crate::common;
 
 use ew_api::geometry::{orient_dir, orient_point};
 use ew_api::output::{TableEnd, page_layer};
+use ew_api::symbols::Ident;
 use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session, SessionOptions};
 use ew_derive::{PageOrder, cp_point};
 use ew_dl::{ItemKind, Layer, PathEl};
@@ -71,11 +72,14 @@ fn the_catalogue_of_folio_102_keeps_the_grid_family_and_maps_the_letters() {
         .and_then(|r| r.device)
         .and_then(|d| q.devices().get(Id::<Device>::from_uuid(d)).cloned())
         .expect("-102F1");
-    assert_eq!(mcb.letter.as_deref(), Some(f1.tag.letter.as_str()));
-    assert_eq!(mcb.letter.as_deref(), Some("F"));
+    assert_eq!(mcb.letter.as_ref(), Some(&f1.tag.letter));
+    assert_eq!(mcb.letter.as_ref().map(Ident::as_str), Some("F"));
     assert!(row("ew.gen.blackbox@qet10").black_box);
     assert!(row("ew.iec.terminal@qet10").terminal);
-    assert_eq!(row("ew.iec.terminal@qet10").letter.as_deref(), Some("X"));
+    assert_eq!(
+        row("ew.iec.terminal@qet10").letter.as_ref().map(Ident::as_str),
+        Some("X")
+    );
     // A starter symbol the sample has not embedded is listed as one.
     assert!(
         cat.symbols.iter().any(|r| r.copy.is_none()),

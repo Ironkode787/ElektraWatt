@@ -10,10 +10,11 @@
 
 use ew_api::commands::{
     ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, DrawValves, FixCommand, PlaceSymbol,
-    SetValveOccupancy,
+    PlaceTarget, SetValveOccupancy,
 };
 use ew_api::output::{Id, Uuid};
-use ew_api::symbols::MlText;
+use ew_api::symbols::{MlText, ident};
+use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
@@ -247,23 +248,30 @@ impl ShellModel {
         let Some(symbol) = symbol else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
-        let mut params = json!({
-            "page": c.page().tables.page.to_string(),
-            "symbol": symbol.to_string(),
-            "pos": [fill.at.0, fill.at.1],
-            "target": {"from_part": {"part": part.to_string(), "template": f.index,
-                "letter": row.letter.clone().unwrap_or_else(|| "Q".to_owned())}},
-            "into": fill.terminal.to_string(),
-        });
-        if fill.replace {
-            params["replace"] = Value::Bool(true);
-        }
-        match project.session.starter_embed_part(part, &key) {
-            Ok(Some(embed)) => params["copies"] = Value::Array(embed.copies),
-            Ok(None) => {}
+        let copies = match project.session.starter_embed_part(part, &key) {
+            Ok(Some(embed)) => embed.copies,
+            Ok(None) => Vec::new(),
             Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
-        }
-        self.run_logged(&AnyCommand::named::<PlaceSymbol>(params))
+        };
+        self.run_logged(&PlaceSymbol {
+            page: Id::from_uuid(c.page().tables.page),
+            symbol: Id::from_uuid(symbol),
+            pos: Pt2::new(Nm(fill.at.0), Nm(fill.at.1)),
+            orient: Orient2::default(),
+            rep_type: None,
+            variant: 0,
+            target: PlaceTarget::FromPart {
+                part: Id::from_uuid(part),
+                template: f.index,
+                letter: row.letter.clone().unwrap_or_else(|| ident!("Q")),
+                part_variant: None,
+                device: None,
+            },
+            connect: Vec::new(),
+            copies,
+            into: Some(Id::from_uuid(fill.terminal)),
+            replace: fill.replace,
+        })
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an

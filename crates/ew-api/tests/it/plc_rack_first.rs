@@ -257,7 +257,7 @@ fn a_new_stations_letter_follows_its_part() {
         .parts
         .into_iter()
         .find(|p| p.part_number == "EW-GEN-VTM-1")
-        .and_then(|p| p.letter)
+        .and_then(|p| p.letter.map(|l| l.to_string()))
         .expect("the terminal's letter");
     assert_eq!(placed, "K");
     let letter_of_new = |s: &mut Session, number: &str| {

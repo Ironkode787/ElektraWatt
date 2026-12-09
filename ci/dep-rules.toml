@@ -399,7 +399,7 @@ reason = "the page, section and structure forms' typed label and code (`Ident`s)
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/fluid/fluid.rs"
-reason = "a valve's device letter, an `Ident` read from the part's row (`PlaceSymbol`, `PlaceTarget::FromPart`); Add valve's position, the script's or the menu's parameter, which the engine reads and refuses past its range (`SetValveOccupancy`)"
+reason = "Add valve's position, the script's or the menu's parameter, which the engine reads and refuses past its range (`SetValveOccupancy`)"
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/messages.rs"

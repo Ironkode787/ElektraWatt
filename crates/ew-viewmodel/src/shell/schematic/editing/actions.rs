@@ -216,9 +216,13 @@ impl ShellModel {
             Some(PickerRow::Symbol(i)) => picker.catalogue.symbols.get(*i),
             _ => None,
         };
-        let Some((key, letter, [(num, den), _])) =
-            symbol.and_then(|s| Some((s.key.clone(), s.letter.clone(), s.grid_mismatch?)))
-        else {
+        let Some((key, letter, [(num, den), _])) = symbol.and_then(|s| {
+            Some((
+                s.key.clone(),
+                s.letter.as_ref().map(ToString::to_string),
+                s.grid_mismatch?,
+            ))
+        }) else {
             return Outcome::refused(key!("reason-no-grid-mismatch"));
         };
         self.tools.picker = None;

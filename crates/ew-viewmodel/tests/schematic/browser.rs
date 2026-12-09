@@ -220,7 +220,7 @@ fn the_starter_contactor_is_under_contactors_with_the_letter_q() {
             _ => None,
         })
         .expect("the contactor under Contactors");
-    assert_eq!(contactor.letter.as_deref(), Some("Q"));
+    assert_eq!(contactor.letter.as_ref().map(|l| l.as_str()), Some("Q"));
     s.shutdown();
 }
 

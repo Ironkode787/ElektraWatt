@@ -22,6 +22,7 @@ use ew_schema::{
 
 use crate::Session;
 use crate::output::join::fndef_copy;
+use crate::symbols::Ident;
 
 /// What can be placed on a page: symbols and parts.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -91,7 +92,7 @@ pub struct CatalogueSymbol {
     /// The symbol's representation type in its JSON spelling (`multi_line`).
     pub rep_type: String,
     /// The letter code the project's identifier set maps the FnDef's category to (`F`), `None` without a mapping.
-    pub letter: Option<String>,
+    pub letter: Option<Ident>,
     /// Whether the row is a black-box frame: a starter symbol without pins of its own on a FnDef of contact kind
     /// `black_box` (placed with the black box tool).
     pub black_box: bool,
@@ -185,7 +186,7 @@ pub struct CataloguePart {
     /// The letter code the project's identifier set maps the part's own function category to (`G` for a power
     /// supply), `None` when the part has no category or the set no mapping: a black box placed from the part
     /// takes it.
-    pub letter: Option<String>,
+    pub letter: Option<Ident>,
     /// The first level of the part's own category, else of its main function's FnDef category (the browser's tree
     /// node); empty when it has neither.
     pub category: String,
@@ -785,8 +786,8 @@ fn catalogue_part(
         words.extend([a, b, c].map(|w| w.as_str().to_owned()));
     }
     let letter = listed.as_ref().and_then(|(category, group, _)| {
-        set?.mapping(category.as_str(), Some(group.as_str()))
-            .map(|m| m.letter().as_str().to_owned())
+        let mapping = set?.mapping(category.as_str(), Some(group.as_str()))?;
+        letter_ident(mapping.letter())
     });
     // A valve for a valve terminal: a valve without a coil of its own to wire, and no PLC part.
     let defs: Vec<_> = part
@@ -908,15 +909,19 @@ fn ml_texts(m: &ew_mltext::MlText) -> Vec<String> {
 }
 
 /// The letter the identifier set maps a FnDef's category to.
-fn letter_of(set: Option<&IdentifierSet>, def: Option<&LibCopy<FnDef>>) -> Option<String> {
+fn letter_of(set: Option<&IdentifierSet>, def: Option<&LibCopy<FnDef>>) -> Option<Ident> {
     category_letter(set?, &def?.item.category)
 }
 
 /// The letter the identifier set maps the function category `category` to: the one a new device of it takes.
-fn category_letter(set: &IdentifierSet, category: &ew_schema::CategoryKey) -> Option<String> {
+fn category_letter(set: &IdentifierSet, category: &ew_schema::CategoryKey) -> Option<Ident> {
     let (category, group, _) = category;
-    set.mapping(category.as_str(), Some(group.as_str()))
-        .map(|m| m.letter().as_str().to_owned())
+    letter_ident(set.mapping(category.as_str(), Some(group.as_str()))?.letter())
+}
+
+/// The letter code `code` as a tag's letter: one to three letters `A`–`Z` are an identifier, so none is `None`.
+fn letter_ident(code: ew_rds::LetterCode) -> Option<Ident> {
+    Ident::from_input(code.as_str()).ok()
 }
 
 impl Session {
@@ -925,7 +930,7 @@ impl Session {
     pub fn device_letter(&self, category: &ew_schema::CategoryKey) -> Option<String> {
         let q = self.query();
         let set = IdentifierSet::by_key(&q.profile().identifier_set)?;
-        category_letter(set, category)
+        category_letter(set, category).map(|l| l.as_str().to_owned())
     }
 }
 
