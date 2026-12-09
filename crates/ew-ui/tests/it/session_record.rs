@@ -920,16 +920,19 @@ fn a_job_is_named_by_its_kind_whatever_number_each_side_gave_it() {
     assert_eq!(code, 0, "{transcript}");
     assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
     assert!(!tmp.path("replay/numbered.pdf").exists(), "no PDF written");
-    // Without the export, the replay has no job of that kind.
+    // Without the export, the replay has no job of that kind: it did not reproduce the session, though no line of it
+    // was refused.
     let without: String = text
         .lines()
         .filter(|l| !l.starts_with(r#"{"action":"file.export_pdf""#))
         .map(|l| format!("{l}\n"))
         .collect();
-    let (_, transcript, _) = replay(&tmp, "replay", &without);
+    let (code, transcript, _) = replay(&tmp, "replay", &without);
     for lacks in [r#"{"lacks":{"job":"pdf"},"#, r#"{"lacks":{"jobs":["pdf"]},"#] {
         assert_eq!(transcript.matches(lacks).count(), 1, "{lacks} once: {transcript}");
     }
+    assert!(!transcript.contains(r#""outcome":"refused""#), "{transcript}");
+    assert_eq!(code, 1, "{transcript}");
 }
 
 /// A toast's close names its toast by its key, not by its serial. The print's toast is the window's first and the

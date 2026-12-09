@@ -576,8 +576,10 @@ the input made, with the outcome's word and, for a refusal, its key (`# done`, `
 `# failed`); never the worded sentence, which follows the language, and never a failure's message (`Outcome::Failed`
 keeps no kind). A setter that dispatches nothing (a form's field) has no comment. When the dispatch has another name
 than its line (an event line, a file dialog's answer), the comment names it: `# done (file.open)`. The script parser
-skips a line that starts with `#`. A replay runs a line the window saw refused or failed again, and with `--keep-going`
-goes on and ends with exit code 1.
+skips a line that starts with `#`. A replay runs a line the window saw refused or failed again: an action line that is
+refused or fails there ends it with exit code 1, with `--keep-going` after its last line; an event line's dispatch
+does not count. A line that lacks its thing (below) ends it with exit code 1 too, and the run goes on to its last line
+with or without `--keep-going`: the replay did not reproduce the session there.
 
 | Input | Line |
 |---|---|
@@ -628,8 +630,9 @@ has the same: a wait line its jobs and build (above), a pick line its dialog (`f
 a confirm its question (`for`), a banner's close its banner (`banner`), a toast's close its toast (`toast`), an action
 line the job or the notification of a parameter (`job`, `entry`). What a line names that the replay does not have is
 said in the transcript after the line's own: `{"lacks":{"jobs":["pdf"]},"line":9}` (`{"lacks":{"form":"page.new"},…}`,
-`{"lacks":{"for":"file.open"},…}`, `{"lacks":{"banner":"failed"},…}`, `{"lacks":{"job":"print"},…}`), and an event, a
-pick or an action line that lacks its thing does nothing. The other lines name their thing already: an action line its
+`{"lacks":{"for":"file.open"},…}`, `{"lacks":{"banner":"failed"},…}`, `{"lacks":{"job":"print"},…}`), an event, a
+pick or an action line that lacks its thing does nothing, and the replay ends with exit code 1 (above); the lines of a
+hand-written script, which name no such thing, keep their codes. The other lines name their thing already: an action line its
 action and parameters, an ask or a disabled click its action (the command bar, the menus and the symbol editor send
 those; none carries a job or a notification).
 
@@ -743,7 +746,8 @@ project; and the command search's text and highlight. The record says what the p
 not a recording of the screen.
 
 Two things run for a while in the window and not in a replay, and no line pins their ends (a hold as the exports have
-is not built for them). What the person did while one ran can meet another thing in the replay:
+is not built for them). What the person did while one ran can meet another thing in the replay, and where a line then
+lacks its thing the replay ends with exit code 1 as anywhere: it did not reproduce the session there.
 
 - **An import in flight** (a QET import, a re-import, a drawing import, a read). The window shows "Importing <file>…"
   and takes the import's end some frames later; a replay ends it at the line that starts it. The lines of what the

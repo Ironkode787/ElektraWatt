@@ -2113,9 +2113,11 @@ fn drive(
             }
         }
         // What a record's line named that the replay does not have, said after its line
-        // (`{"lacks":{"jobs":["pdf"]},"line":9}`).
+        // (`{"lacks":{"jobs":["pdf"]},"line":9}`): the replay did not reproduce the session there, and ends with exit
+        // code 1 after its last line.
         if let Some(lacks) = driver.lacking.take() {
             sink(&format!("{{\"lacks\":{lacks},\"line\":{}}}", i + 1))?;
+            not_done += 1;
         }
     }
     Ok(match parser.finish() {
