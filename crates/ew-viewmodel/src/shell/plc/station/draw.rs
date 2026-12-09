@@ -6,7 +6,7 @@
 //! (`plc.rack_next`), Place here on a PLC part (`plc.module_place`), and Put a station on this page
 //! (`bus.put_station`).
 //!
-//! The box layout ([`ShellModel::station_boxes`]) takes the page's free place, its drawing area's right and foot from
+//! The box layout (`station_boxes`) takes the page's free place, its drawing area's right and foot from
 //! `Session::station_draw_params` and lays the boxes out here, in the view-model.
 //!
 //! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
@@ -21,8 +21,10 @@ use crate::area::StationTab;
 use crate::key;
 use crate::shell::creation::PUT_STATION;
 use crate::shell::forms::text_param;
+use crate::shell::plc::State;
+use crate::shell::whole::Area;
 use crate::shell::whole::run_handler;
-use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::FaceCard;
@@ -61,7 +63,7 @@ fn laid_box(device: Uuid, (pos, outline, cps): crate::tools::black_box::BoxLayou
     (station_box, [pos.0, pos.1, pos.0 + w, pos.1 + h])
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The one selected box when it is a PLC card drawn in the older form: channel pins on both its upper and
     /// its lower edge. With it its device, its station, and its part's black-box pins by kind ([`Session::card_pins`]);
     /// else why not.
@@ -759,7 +761,7 @@ impl ShellModel {
 
     /// `plc.rack_next {step, folio?}`: what is left to do for the station on show, from its To do list, on the page
     /// `folio` names or a new one (`new`): `draw` draws the station and its cards that no electrical page draws yet on a
-    /// schematic page ([`ShellModel::draw_from_rack`]); `fluid` draws a valve terminal on a fluid page, without `folio`
+    /// schematic page ([`Self::draw_from_rack`]); `fluid` draws a valve terminal on a fluid page, without `folio`
     /// as `fluid.draw_terminal` chooses its page; `bus` opens a bus-topology page, without `folio` the only one or a
     /// new one, and puts the station's interfaces not drawn there on the pointer; `overview` makes a valve terminal's
     /// overview pages (`fluid.generate_overview`, previewed).
@@ -916,7 +918,7 @@ impl ShellModel {
     }
 
     /// `plc.module_place {device?}`: Place here on a PLC part (`device`; absent, the device under the
-    /// station view's cursor) that the page on show takes ([`ShellModel::place_here`]): its box on the pointer on an
+    /// station view's cursor) that the page on show takes ([`Self::place_here`]): its box on the pointer on an
     /// electrical page, as after choosing it in the device browser; its bus ports on a bus page; a valve terminal's
     /// positions on a fluid page. From the station view the page the view stands on is shown first. Refused in words
     /// where that page does not take it.
@@ -1057,7 +1059,7 @@ impl ShellModel {
             .collect()
     }
 
-    /// The toast of a placement `name` that changed the tags `before` ([`ShellModel::redrawn_tags`]): of devices placed
+    /// The toast of a placement `name` that changed the tags `before` ([`Self::redrawn_tags`]): of devices placed
     /// first on a bus page (a device's tag names the page that draws its main function, so its box on a
     /// schematic page takes that page's tag), or of devices a paste brought back from a cut to another page, whose
     /// page their tags follow; `None` where no tag changed.
@@ -1120,7 +1122,7 @@ impl ShellModel {
         })
     }
 
-    /// Of the tags `before` ([`ShellModel::redrawn_tags`]), those that changed: each device with its tag before and now.
+    /// Of the tags `before` ([`Self::redrawn_tags`]), those that changed: each device with its tag before and now.
     pub(in crate::shell) fn retagged(&self, before: &[(Uuid, String)]) -> Vec<(Uuid, String, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();

@@ -30,12 +30,14 @@ use crate::area::{StationDraft, StationKind};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::move_page::PageMove;
+use crate::shell::plc::State;
+use crate::shell::whole::Area;
 use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use ew_api::AnyCommand;
 
-impl ShellModel {
+impl Area<State> {
     /// `plc.attach_cards {station, card?}`: the cards that wait for a station (with `card`, that one of
     /// them) become children of `station`, after its last child position, with one `assembly.attach`; a toast names
     /// them.
@@ -1117,7 +1119,7 @@ impl ShellModel {
     /// `plc.rack_rename {device?, plc?, text?, cancel?}`: a tag of the station on show changed in place, as the
     /// Tag row of Properties changes it: the station's in the view's header, a card's in its row (`device`; absent,
     /// the device under the cursor, else the station). Without `text` the field opens on the tag; with `text` the typed
-    /// tag goes through the Tag field's own path ([`ShellModel::tag_rename_commit`]): taken, the field closes; refused
+    /// tag goes through the Tag field's own path (properties' `tag_rename_commit`): taken, the field closes; refused
     /// (a tag in use), the sentence stands under the rack and the field stays open on the text as typed. `cancel`
     /// closes the field.
     pub(crate) fn act_plc_rack_rename(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1353,7 +1355,7 @@ impl ShellModel {
 
     /// `plc.rack_channel {channel?, column?, text?, next?, cancel?}` (a symbol typed into the channel table did
     /// nothing): a channel's symbol (`column` `symbol`) or function text (`function_text`) of the module on show, or
-    /// of any channel of the project, set as Properties set them ([`ShellModel::set_channel_text`]). Without
+    /// of any channel of the project, set as Properties set them ([`Self::set_channel_text`]). Without
     /// `text` the field opens on the
     /// cell; with it the cell takes the text, and with `next` the same cell of the next channel opens, so a card's
     /// channels are typed in one go. The function text is the wired device's (the PLC overview prints that): a channel

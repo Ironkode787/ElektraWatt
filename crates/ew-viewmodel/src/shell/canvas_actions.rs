@@ -16,6 +16,7 @@ use crate::canvas::{CanvasBackend, CanvasModel, nm_of_mm, pane_out_of_bounds};
 use crate::key;
 use crate::settings::{CANVAS_BACKENDS, MIN_FONT_RANGE};
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 
 /// The canvas view of the shell: the pane's size, the grid, the statistics overlay, the backend and the build error.
@@ -75,7 +76,7 @@ pub(super) fn point_mm(p: &Map<String, Value>) -> Result<Option<(i64, i64)>, Out
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The canvas of the page on show (the focused group's active tab); `None` without a page (or when its content
     /// could not be built), and while the tab shows a station's view: no page is on show there, so nothing draws on
     /// the page the view was opened from.

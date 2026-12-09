@@ -12,6 +12,7 @@ use ew_dl::EntityRef;
 use super::ShellModel;
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 
@@ -30,7 +31,9 @@ impl ShellModel {
         self.canvas()
             .map_or(0, |c| selected_ips(self, &c.page().tables).len())
     }
+}
 
+impl Whole {
     /// The one selected black box of the page shown, its representation and its box (`box.grip`, `box.add_cp`, their
     /// gate).
     ///
@@ -236,7 +239,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Whether two or more terminals of one row are selected on the page shown (Spacing…'s condition).
     pub fn terminal_row_selected(&self) -> bool {
         self.canvas()

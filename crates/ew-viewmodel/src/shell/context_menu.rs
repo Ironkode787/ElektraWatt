@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 
 use super::{Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
+use crate::shell::plc;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
@@ -185,11 +186,15 @@ impl ShellModel {
                         self.box_pin_entries(rep, at, &mut out);
                         out.extend(self.menu_item("box.centre_pins"));
                         // A card of the older two-row form: Draw the card in one row.
-                        if self.older_card().is_ok() {
+                        if self.lens::<plc::State>().older_card().is_ok() {
                             out.extend(self.menu_item("plc.card_redraw"));
                         }
                         // A card's terminals: the wire to the card on the pin that faces it.
-                        if self.card_box(key!("reason-not-card-box")).is_ok() {
+                        if self
+                            .lens::<plc::State>()
+                            .card_box(key!("reason-not-card-box"))
+                            .is_ok()
+                        {
                             out.extend(self.menu_item("plc.card_terminals_face"));
                         }
                     }
@@ -752,7 +757,7 @@ impl ShellModel {
                     && !self.place_here_entry(card, &mut out)
                     && node.badges.iter().any(|b| b == "unplaced")
                 {
-                    let why = if self.is_valve_terminal(card) {
+                    let why = if self.lens::<plc::State>().is_valve_terminal(card) {
                         key!("reason-place-channel-valve")
                     } else {
                         key!("reason-place-channel-pin")
@@ -1121,7 +1126,7 @@ impl ShellModel {
     /// page to open while the page on show takes no side of it; none for a part drawn on every page it belongs on.
     /// Whether the entry was added.
     fn place_here_entry(&self, device: Uuid, out: &mut Vec<ActionItem>) -> bool {
-        let Some(fits) = self.place_here(device) else {
+        let Some(fits) = self.lens::<plc::State>().place_here(device) else {
             return false;
         };
         self.place_entry(device, fits.map(|_| ()), out);
@@ -1162,9 +1167,9 @@ impl ShellModel {
         let Some(station) = station else {
             return;
         };
-        let state = match self.place_here(station) {
+        let state = match self.lens::<plc::State>().place_here(station) {
             Some(Ok("bus")) => Ok(()),
-            Some(_) if self.bus_side_undrawn(station) => Err(key!("reason-place-bus")),
+            Some(_) if self.lens::<plc::State>().bus_side_undrawn(station) => Err(key!("reason-place-bus")),
             _ => return,
         };
         self.place_entry(station, state, out);
@@ -1299,7 +1304,7 @@ impl ShellModel {
         }
         // What kind of valve terminal it is, in words (F15: a PLC station or a multipin terminal), as a heading (a
         // line with a key that did nothing).
-        if let Some(words) = self.terminal_kind_words(device) {
+        if let Some(words) = self.lens::<plc::State>().terminal_kind_words(device) {
             out.extend(self.heading(words));
         }
         // Valves put on their positions without a symbol (from the rack, the PLC list, an older project).

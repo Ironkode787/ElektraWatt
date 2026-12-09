@@ -120,7 +120,7 @@ pub use glossary::GlossaryRow;
 pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, Prompt, PromptSpec};
 pub use tips::Tip;
-use whole::Areas;
+use whole::{Areas, Whole};
 
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
@@ -1521,7 +1521,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `page.describe {folio?}`: the content of the page `folio` (default the page on show) as text, read
     /// from the page-content cache (one `page_tables` call when the (revision, folio) is not in it, none when it is);
     /// the script runner takes the text with [`Frame::take_page_text`]. Changes no state.
@@ -1791,7 +1791,7 @@ impl ShellModel {
         }
         // Escape in a station's view goes back to the page: the view's tab stays beside the page's (a station placed
         // on a page opens its view over that page; Escape returns to the drawing, as it closed the rack's dialog).
-        if self.station_tab().is_some()
+        if self.lens::<plc::State>().station_tab().is_some()
             && let Some(Focus::Canvas(g)) = self.focus
         {
             self.leave_station(g);

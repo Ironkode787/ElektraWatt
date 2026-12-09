@@ -23,6 +23,7 @@ use crate::navigator::RowKind;
 use crate::navigators::table::GestureCellText;
 use crate::properties::{Provenance, RowValue};
 use crate::settings::{KEYMAPS, LANGUAGES, THEMES};
+use crate::shell::plc;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
 use crate::strings::Key;
@@ -1432,7 +1433,7 @@ fn project_view(model: &ShellModel, lines: &mut Vec<String>) {
     lines.push(model.clipboard().describe_line());
     tab_lines(model, lines);
     // A station's view on show, in place of its tab's page.
-    lines.extend(model.station_lines());
+    lines.extend(model.lens::<plc::State>().station_lines());
     // A station's view stands on the page it was opened from.
     match model.current_folio().or(model.station_page_folio()) {
         Some(folio) => lines.push(format!("page view: {folio}")),

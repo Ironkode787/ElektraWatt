@@ -18,8 +18,9 @@ use serde_json::{Value, json};
 
 use crate::area::{StationCursor, StationDraft, StationKind, StationTab, rack_position_text, rack_slot_text};
 use crate::key;
-use crate::shell::ShellModel;
 use crate::shell::copies::valve_copies;
+use crate::shell::plc::State;
+use crate::shell::whole::Area;
 use crate::strings;
 use crate::strings::Key;
 
@@ -45,21 +46,21 @@ pub struct StationPart {
     pub unfit: Option<String>,
 }
 
-/// What a station's view draws besides its tab ([`ShellModel::station_shown`]).
+/// What a station's view draws besides its tab ([`Area::station_shown`]).
 #[derive(Clone, PartialEq, Debug)]
 pub struct StationShown {
     /// The rack: the station's, or the draft's.
     pub rack: ew_api::output::RackView,
-    /// The catalogue's parts ([`ShellModel::station_catalogue`]).
+    /// The catalogue's parts ([`Area::station_catalogue`]).
     pub catalogue: Vec<StationPart>,
-    /// The device under the cursor ([`ShellModel::station_device`]).
+    /// The device under the cursor ([`Area::station_device`]).
     pub device: Option<Uuid>,
     /// The channels of the card under the cursor, in channel-number order (`Session::module_channels`).
     pub channels: Vec<ew_api::output::RackChannel>,
-    /// What is left to do ([`ShellModel::station_todo`]).
+    /// What is left to do ([`Area::station_todo`]).
     pub todo: Vec<StationTodo>,
-    /// For a station not made yet: the project's PLCs by name ([`ShellModel::plc_config_projects`]) and the devices
-    /// that can be the station ([`ShellModel::station_candidates`]); empty for a made station.
+    /// For a station not made yet: the project's PLCs by name ([`Area::plc_config_projects`]) and the devices
+    /// that can be the station ([`Area::station_candidates`]); empty for a made station.
     pub plcs: Vec<(Uuid, String)>,
     /// See [`StationShown::plcs`].
     pub candidates: Vec<(Uuid, String)>,
@@ -135,12 +136,12 @@ pub enum TodoFix {
     },
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The view of `station` (doc 10 §6), as the window draws it: made once per revision and station.
     pub fn rack_view(&self, station: Uuid) -> Option<ew_api::output::RackView> {
         let rev = self.revision()?;
         {
-            let mut cache = self.areas.plc.rack_cache.borrow_mut();
+            let mut cache = self.state().rack_cache.borrow_mut();
             if cache.0 != rev {
                 *cache = (rev, Default::default());
             }
@@ -150,8 +151,7 @@ impl ShellModel {
         }
         self.count(|c| c.rack_view += 1);
         let view = self.project_session()?.rack_view(station);
-        self.areas
-            .plc
+        self.state()
             .rack_cache
             .borrow_mut()
             .1
@@ -166,7 +166,7 @@ impl ShellModel {
         self.station_shown_of(self.station_tab()?)
     }
 
-    /// [`ShellModel::station_shown`] for the station view of `tab`, which may stand in the group without the focus
+    /// [`Self::station_shown`] for the station view of `tab`, which may stand in the group without the focus
     /// (side by side, it shows its lists too). The views of both groups are kept, so that neither is made every frame:
     /// a frame, a pointer move and the view's bar read it, and it is made again only when the project, the language,
     /// the catalogue, the view's state or the page it stands on changes.
@@ -179,8 +179,7 @@ impl ShellModel {
             self.page_index(),
         );
         if let Some((_, shown)) = self
-            .areas
-            .plc
+            .state()
             .station_cache
             .borrow()
             .iter()
@@ -206,7 +205,7 @@ impl ShellModel {
             plcs,
             candidates,
         });
-        let mut cache = self.areas.plc.station_cache.borrow_mut();
+        let mut cache = self.state().station_cache.borrow_mut();
         // One view per group of tabs: the oldest goes.
         if cache.len() >= 2 {
             cache.remove(0);
@@ -268,7 +267,7 @@ impl ShellModel {
         }
     }
 
-    /// The rack the station view on show draws ([`ShellModel::rack_of`], read from [`ShellModel::station_shown`]).
+    /// The rack the station view on show draws ([`Self::rack_of`], read from [`Self::station_shown`]).
     pub fn shown_rack(&self) -> Option<ew_api::output::RackView> {
         Some(self.station_shown()?.rack.clone())
     }
@@ -304,7 +303,7 @@ impl ShellModel {
             .unwrap_or_default()
     }
 
-    /// [`ShellModel::station_candidates`] of the station not made yet `d`.
+    /// [`Self::station_candidates`] of the station not made yet `d`.
     fn candidates_of(&self, d: &StationDraft) -> Vec<(Uuid, String)> {
         let Some(s) = self.project_session() else {
             return Vec::new();
@@ -371,7 +370,7 @@ impl ShellModel {
             .unwrap_or_default()
     }
 
-    /// [`ShellModel::station_catalogue`] of the station view of `tab`, whose rack is `view`.
+    /// [`Self::station_catalogue`] of the station view of `tab`, whose rack is `view`.
     fn catalogue_of(&self, tab: &StationTab, view: &ew_api::output::RackView) -> Vec<StationPart> {
         let Some((_, cat)) = self.tools.catalogue.as_ref() else {
             return Vec::new();
@@ -499,7 +498,7 @@ impl ShellModel {
         true
     }
 
-    /// [`ShellModel::station_device`] of the station view of `tab`, whose rack is `view`.
+    /// [`Self::station_device`] of the station view of `tab`, whose rack is `view`.
     fn device_of(&self, tab: &StationTab, view: &ew_api::output::RackView) -> Option<Uuid> {
         tab.draft.is_none().then_some(())?;
         match tab.cursor? {
@@ -528,7 +527,7 @@ impl ShellModel {
         self.station_shown().map(|s| s.todo.clone()).unwrap_or_default()
     }
 
-    /// [`ShellModel::station_todo`] of the station view of `tab`, whose rack is `view`.
+    /// [`Self::station_todo`] of the station view of `tab`, whose rack is `view`.
     fn todo_of(&self, tab: &StationTab, view: &ew_api::output::RackView) -> Vec<StationTodo> {
         let Some(session) = self.project_session() else {
             return Vec::new();
@@ -717,7 +716,7 @@ impl ShellModel {
         out
     }
 
-    /// [`ShellModel::station_taken`] for the commands that change a slot (Replace, Remove, Move): a made station's
+    /// [`Self::station_taken`] for the commands that change a slot (Replace, Remove, Move): a made station's
     /// head stays where it is, which is said in words.
     pub fn station_module(&self) -> Result<(), Key<'static>> {
         self.station_taken()?;

@@ -339,7 +339,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// After an Undo or a Redo of history entry `index`: what it took back or did again and where
     /// ([`HistoryPane::pages_words`]), in a toast
     /// ("Undone: Draw wire on 101"), with Go to page when no page it changed is the one on show (an Undo with a
@@ -382,7 +382,9 @@ impl ShellModel {
             None => self.notify_with(text, "edit", false),
         }
     }
+}
 
+impl ShellModel {
     /// After an undo or redo that crossed `step` (the revision it was committed at and the folios of the pages it
     /// changed): shows the page it changed ([`Self::restore_context`]), unless Undo to here walks (it shows the last
     /// step's only).

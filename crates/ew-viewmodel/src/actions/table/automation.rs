@@ -7,6 +7,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::plc;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // A CPU row's Attach cards without a station: the cards that wait for a CPU become children of the station.
@@ -30,7 +31,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     writable,
                     sub(Menu::Plc, Submenu::AttachCards, false),
-                    |s, p| s.act_plc_attach_cards(p),
+                    |s, p| s.lens_mut::<plc::State>().act_plc_attach_cards(p),
                 ),
             ),
         )),
@@ -48,7 +49,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 sub(Menu::Plc, Submenu::RackEditor, false),
-                |s, p| s.act_plc_rack_editor(p),
+                |s, p| s.lens_mut::<plc::State>().act_plc_rack_editor(p),
             ),
         )),
     ),
@@ -61,7 +62,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_plc_rack_select(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_select(p),
         )),
     ),
     // The commands on the module under a station view's cursor (`plc.module_*`): the view's own controls, in its bar
@@ -79,7 +80,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 station_module,
                 None,
-                |s, p| s.act_plc_module(p, "replace"),
+                |s, p| s.lens_mut::<plc::State>().act_plc_module(p, "replace"),
             ),
         )),
     ),
@@ -92,7 +93,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             station_module,
             None,
-            |s, p| s.act_plc_module(p, "empty"),
+            |s, p| s.lens_mut::<plc::State>().act_plc_module(p, "empty"),
         ),
     )),
     with_params(
@@ -106,7 +107,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 station_module_undrawn,
                 None,
-                |s, p| s.act_plc_module(p, "draw"),
+                |s, p| s.lens_mut::<plc::State>().act_plc_module(p, "draw"),
             ),
         )),
     ),
@@ -122,7 +123,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 station_module_movable,
                 None,
-                |s, p| s.act_plc_module_move(p),
+                |s, p| s.lens_mut::<plc::State>().act_plc_module_move(p),
             ),
         )),
     ),
@@ -142,7 +143,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     station_module_placeable,
                     None,
-                    |s, p| s.act_plc_module_place(p),
+                    |s, p| s.lens_mut::<plc::State>().act_plc_module_place(p),
                 ),
             ),
         )),
@@ -157,7 +158,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             older_card,
             None,
-            |s, _| s.act_card_redraw(),
+            |s, _| s.lens_mut::<plc::State>().act_card_redraw(),
         ),
     )),
     // The terminals wired to a card take its wire on the pin that faces it; the box's menu offers it.
@@ -170,7 +171,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             card_box,
             None,
-            |s, _| s.act_card_terminals_face(),
+            |s, _| s.lens_mut::<plc::State>().act_card_terminals_face(),
         ),
     )),
     hidden(with_icon(
@@ -182,7 +183,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             station_module_drawn,
             None,
-            |s, _| s.act_plc_module_goto(),
+            |s, _| s.lens_mut::<plc::State>().act_plc_module_goto(),
         ),
     )),
     hidden(with_icon(
@@ -194,7 +195,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             station_module_slot,
             None,
-            |s, p| s.act_plc_module(p, "up"),
+            |s, p| s.lens_mut::<plc::State>().act_plc_module(p, "up"),
         ),
     )),
     hidden(with_icon(
@@ -206,7 +207,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             station_module_slot,
             None,
-            |s, p| s.act_plc_module(p, "down"),
+            |s, p| s.lens_mut::<plc::State>().act_plc_module(p, "down"),
         ),
     )),
     with_params(
@@ -218,7 +219,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_add(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_add(p),
         )),
     ),
     // A configuration project's or a module's previewed addressing command (its row menu, FR-PLC-014/-015). A small
@@ -240,7 +241,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 sub(Menu::Plc, Submenu::PlcAddressing, false),
-                |s, p| s.act_plc_preview(p),
+                |s, p| s.lens_mut::<plc::State>().act_plc_preview(p),
             ),
         )),
     ),
@@ -257,7 +258,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
             "transfer-out",
             act("plc.export", Command, Menu::Plc, &[], writable, None, |s, p| {
-                s.act_plc_export(p)
+                s.lens_mut::<plc::State>().act_plc_export(p)
             }),
         ),
     ),
@@ -272,7 +273,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
             "transfer-in",
             act("plc.import", View, Menu::Plc, &[], writable, None, |s, p| {
-                s.act_plc_import(p)
+                s.lens_mut::<plc::State>().act_plc_import(p)
             }),
         ),
     ),
@@ -285,7 +286,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_plc_import_tab(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_import_tab(p),
         )),
     ),
     with_params(
@@ -297,7 +298,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_plc_import_choose(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_import_choose(p),
         )),
     ),
     hidden(act(
@@ -307,7 +308,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, _| s.act_plc_import_apply(),
+        |s, _| s.lens_mut::<plc::State>().act_plc_import_apply(),
     )),
     // A configuration project row's Import instrument list… (FR-PLC-050), previewed.
     with_params(
@@ -327,7 +328,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 sub(Menu::Plc, Submenu::InstrumentList, false),
-                |s, p| s.act_plc_instrument_list(p),
+                |s, p| s.lens_mut::<plc::State>().act_plc_instrument_list(p),
             ),
         )),
     ),
@@ -671,7 +672,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_move(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_move(p),
         )),
     ),
     // A station is made as a rack and filled; a bus device is given to a PLC.
@@ -692,7 +693,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_plc_new_station(p),
+                |s, p| s.lens_mut::<plc::State>().act_plc_new_station(p),
             ),
         ),
     ),
@@ -705,7 +706,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_plc_rack_set(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_set(p),
         )),
     ),
     with_params(
@@ -717,7 +718,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_slot(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_slot(p),
         )),
     ),
     hidden(act(
@@ -727,7 +728,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, _| s.act_plc_rack_create(),
+        |s, _| s.lens_mut::<plc::State>().act_plc_rack_create(),
     )),
     with_params(
         "step:text, folio?:text",
@@ -738,7 +739,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_next(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_next(p),
         )),
     ),
     // A station's tag, or a card's, changed in its view; F2 in the view opens it (`shortcut_action`).
@@ -751,7 +752,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_rename(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_rename(p),
         )),
     ),
     // A channel's symbol or function text typed in the view's channel table.
@@ -764,7 +765,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_plc_rack_channel(p),
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_channel(p),
         )),
     ),
     with_params(
@@ -781,7 +782,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     writable,
                     None,
-                    |s, p| s.act_plc_add_to_plc(p),
+                    |s, p| s.lens_mut::<plc::State>().act_plc_add_to_plc(p),
                 ),
             ),
         )),

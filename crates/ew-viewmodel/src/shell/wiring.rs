@@ -24,6 +24,7 @@ use super::{Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -61,7 +62,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Which way the handle under the pointer moves, while Select is idle and a press there would drag a segment or a
     /// bend of the selected line (the window's pointer shape over it); `None` elsewhere.
     pub fn grip_under_pointer(&self) -> Option<crate::tools::route_edit::GripMove> {
@@ -282,10 +283,12 @@ impl ShellModel {
             ));
         }
     }
+}
 
-    // -----------------------------------------------------------------------------------------------------------
-    // The junction sequence editor
+// -----------------------------------------------------------------------------------------------------------
+// The junction sequence editor
 
+impl Whole {
     /// The cell text of a page point of the focused page (`?` outside the frame grid).
     fn cell_of_page_point(&self, p: (i64, i64)) -> String {
         self.canvas()
@@ -347,7 +350,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-one-junction")),
         }
     }
+}
 
+impl ShellModel {
     /// Commits `junction.edit` of the open editor with `members`, then reads the editor again with `row` focused.
     fn junction_commit(&mut self, change: impl FnOnce(&mut EditJunction), row: usize) -> Outcome {
         let Some(editor) = self.tools.junction_editor.clone() else {
@@ -445,7 +450,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Keeps the open editor on its page: closed when the page changed or the junction is gone, read again after a
     /// new revision (the end of a dispatch).
     pub(super) fn sync_junction_editor(&mut self) {
@@ -458,10 +463,12 @@ impl ShellModel {
         }
         self.tools.junction_editor = self.read_junction_editor(editor.junction, editor.row);
     }
+}
 
-    // -----------------------------------------------------------------------------------------------------------
-    // Crossings
+// -----------------------------------------------------------------------------------------------------------
+// Crossings
 
+impl ShellModel {
     /// `project.crossings {on?}`: commits the drawing setting (`project.settings.set`) with `crossings: hops`, or with `null` (the
     /// member removed: plain, as a project without the setting) to turn it off; without `on` it toggles.
     pub(crate) fn act_crossings(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -815,7 +822,9 @@ impl ShellModel {
         self.notify(text, true);
         Outcome::Done
     }
+}
 
+impl Whole {
     /// The tool context of the focused canvas for a host duty that calls the active tool directly.
     fn with_tool_cx<R>(
         &mut self,
@@ -848,7 +857,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     /// Sends a tool key that only some tools take (Tab): the active tool answers.
     /// `tool.wire_dot` (`.`): while a wire is drawn, the joint it makes on a wire is a dot instead of the bevel, or the
     /// bevel again (docs/design/06a-drafting.md §7.6); refused in words while no wire is drawn.
@@ -987,7 +998,9 @@ impl ShellModel {
         self.tools.last_routed = Some((self.notes.newest_serial(), self.revision(), changed));
         Outcome::Done
     }
+}
 
+impl Whole {
     /// Route these too… (the action of Route's toast): the preview card of Route over the wires a page-wide Route
     /// leaves as the person's on the page on show, the card a broken route of his gets; nothing changes until Apply,
     /// one undo step. Where none would run better now, a toast says so.
@@ -1070,7 +1083,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The wire whose handles the keyboard reaches: with Select at rest, the one connection selected on the focused
     /// page, and its line.
     pub(crate) fn wire_handles(&self) -> Option<(EntityRef, Vec<(i64, i64)>)> {
@@ -1093,7 +1106,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `route.handle {step}` (Tab +1, Shift+Tab −1): the focus goes to the next or the previous handle of the
     /// one selected wire along the wire as a person reads it, from its end that comes first (the upper, else the left
     /// one) to the other, round at its ends; the first
@@ -1120,7 +1133,9 @@ impl ShellModel {
         self.tools.handle = Some((wire, usize::try_from(next.rem_euclid(n)).unwrap_or(0)));
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `route.handle_move {dx, dy}` (the arrow keys while a handle has the focus): the focused handle moved by
     /// grid steps as a drag moves it (a segment across itself, a bend both ways), committed as `connection.route` in
     /// one undo step; the focus stays on the moved handle. Refused without a focused handle.
@@ -1183,7 +1198,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Whole {
     /// The selected connections and representations of the focused page, which Route routes.
     pub(crate) fn route_selection_ids(&self) -> Vec<ew_api::output::Uuid> {
         self.canvas().map_or_else(Vec::new, |c| {
@@ -1194,7 +1211,9 @@ impl ShellModel {
                 .collect()
         })
     }
+}
 
+impl ShellModel {
     /// Apply on a Route card: the plan's `layout.apply` commits as a bulk card's command does, and the toast says how
     /// many wires it routed.
     pub(super) fn apply_route_card(&mut self, card: crate::properties::Card) -> Outcome {

@@ -26,7 +26,7 @@ The PLC navigator's tree is configuration project → station (role word) → ra
 
 **The station's view.** A station opens as **a view in a canvas tab**
 beside the page tabs (`area::StationTab` on a `Tab`; the tab keeps the page it was opened from, shows no canvas, and
-`ShellModel::canvas` is `None` there, so no tool draws on a page that is not on show). It opens from the Station view button of a station's row, of a valve terminal's row in the Fluid panel (a valve terminal on a bus) and of the PLC panel's head, Rack… (the PLC
+`Whole::canvas` is `None` there, so no tool draws on a page that is not on show). It opens from the Station view button of a station's row, of a valve terminal's row in the Fluid panel (a valve terminal on a bus) and of the PLC panel's head, Rack… (the PLC
 tab, a station's menu), a double click on a station in the PLC panel, placing a station's part, and New station…; a
 jump to a page from the view (a link, Go to page, Draw on a page…) shows the page in a page tab and leaves the
 station's tab in the strip, and `Esc` in the view goes back to the page (with a tag field or a channel cell open it
@@ -49,7 +49,7 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   square, never the editor's rounded frame), when its field closes: F2 opens the cell the
   cursor stands on and the arrows walk the cells, as in the window's other tables, until a place chosen in the rack
   takes the keys back;
-- **To do** (`ShellModel::station_todo`), the first of the lists under the rack, clear of the toasts at their bottom
+- **To do** (`Area<plc::State>::station_todo`), the first of the lists under the rack, clear of the toasts at their bottom
   right (doc 16a §6.10): EW-PLC-011's findings on the station with the error icon and word and Show,
   a module without a part (Choose part…), then each side of the station on no page of its kind: the devices no
   electrical page draws (`Session::off_electrical_pages`; a drawing on a bus page or as positions on a fluid page does
@@ -76,7 +76,7 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   catalogue does not offer because nothing draws it (`PlaceCatalogue::plc_without_functions`), is listed greyed too,
   with what to do on the part's sheet in Parts (a pin pattern or supply pins give it its box); taking it is refused in those words.
 
-Side by side, a view in the group without the focus shows the same (`ShellModel::station_shown_of`, one kept per group)
+Side by side, a view in the group without the focus shows the same (`Area<plc::State>::station_shown_of`, one kept per group)
 but the view's bar, which acts on the window's selection, and leaves out the catalogue where its pane is too narrow for
 the table's columns and the catalogue both; what is done in it gives it the focus.
 

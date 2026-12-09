@@ -6,6 +6,7 @@
 //! status bar and the alias table of a run.
 
 use super::*;
+use crate::shell::whole::Whole;
 
 impl Frame {
     /// The mode.
@@ -99,7 +100,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The folio of the page in front; `None` off a page: a station's view in front (it shows no page), no project,
     /// or the tab's page gone. It never stands for another page (it was the first page's off a page).
     pub fn current_folio(&self) -> Option<&str> {

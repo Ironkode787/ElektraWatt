@@ -220,7 +220,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The snap indicator the overlay shows: its last marker, with the connection point's label.
     pub fn snap_indicator(&self) -> Option<SnapIndicator> {
         let (at, kind) = self.tools.overlay.snap_marker()?;
@@ -304,7 +304,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// How many selected items the canvas's status field and HUD count: the selection, or none while
     /// nothing of it is drawn on the focused group's page (a page chosen in the page list selects its page record,
     /// which draws nothing there). A device or a function selected by its tag counts where the page draws it, as
@@ -557,13 +557,17 @@ impl ShellModel {
             self.announce_tool();
         }
     }
+}
 
+impl Whole {
     /// The page, zoom and pane of the focused canvas.
     pub(in crate::shell) fn focused_canvas(&self) -> Option<(Arc<CanvasPage>, f64, (f64, f64))> {
         let c = self.canvas()?;
         Some((Arc::clone(c.page()), c.points_per_nm(), c.pane()))
     }
+}
 
+impl ShellModel {
     /// Hands `ev` to the active tool with the focused canvas's context; `None` without a canvas. A state change that
     /// changes the tool's hint is announced (`<tool>: <hint>`); one that leaves the hint as it was (Select's pressed
     /// and rubber-band states) is not, so a click or a drag does not repeat the hint to a screen reader.
@@ -1002,8 +1006,8 @@ impl Frame {
     }
 }
 
-impl ShellModel {
-    /// The tags of the devices a commit draws again, before it ([`ShellModel::redrawn_tags`]); a paste that brings
+impl Whole {
+    /// The tags of the devices a commit draws again, before it ([`Whole::redrawn_tags`]); a paste that brings
     /// back what a cut left unplaced compares with the tags before the cut, once, and names the devices it brings back.
     fn tags_before_commit(
         &mut self,
@@ -1057,7 +1061,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A commit that changed tags says so: a paste first what it moved back from a cut, then the tags it changed, then
     /// what it did besides (the wires it removed with the devices it brought back), and offers to keep the tags it
     /// changed as they read, beside Undo; another commit the tags its boxes changed.
@@ -1319,7 +1323,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A valve placed inside a valve terminal's box must not stay a loose device: a `device.place` whose
     /// insertion point lies inside the box of a valve terminal of the page, and a `rep.move` of one representation whose
     /// new insertion point does, name that terminal as `into` (the command seats a valve or a supply plate there and
@@ -1468,7 +1472,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The wires (or tubes, the `bool`) a placement's autoconnect hints draw, each as its own pin and the pin it goes
     /// to in words: the ghost's pin designation, or for a terminal its strip and designation as the ghost names them
     /// (`-X??:1` before the strip has a tag; the toast names the terminal by the placed strip's tag), since a row of
@@ -1506,7 +1510,9 @@ impl ShellModel {
             .collect();
         Some((tubes, list))
     }
+}
 
+impl ShellModel {
     /// After a committed placement of the schematic Place tool: the representations the page tables
     /// hold now and did not before the commit are the selection, one selection change; the tool stays armed.
     pub(super) fn after_place(&mut self) {

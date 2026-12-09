@@ -28,6 +28,7 @@ use crate::history::Location;
 use crate::key;
 use crate::navigator::{NavMode, NavRow, NavSort, PageNavigator, RowKind};
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
 use crate::strings;
 use crate::strings::Key;
@@ -248,7 +249,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A tab's title: `<folio> <title>`; a station's view `<tag> · rack` (a station drawn nowhere by its part
     /// number, one not made yet "New station").
     pub fn tab_title(&self, tab: &Tab) -> String {
@@ -346,7 +347,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The point the status bar's cursor field shows: the pointer while it is over the focused group's canvas,
     /// else the grid cursor.
     pub fn shown_point(&self) -> Option<(i64, i64)> {
@@ -1040,7 +1041,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-link")),
         }
     }
+}
 
+impl Whole {
     /// The `nav.show` parameters that go from the one selected symbol, the coil of a valve's solenoid, to its valve;
     /// `None` for any other selection.
     fn selected_coil_valve(&self) -> Option<Value> {

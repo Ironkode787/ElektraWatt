@@ -24,6 +24,7 @@ use crate::key;
 use crate::properties::{Card, PasteChoice, PasteConflict, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
 use ew_api::DerivedDiff;
@@ -68,7 +69,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// What a copy takes of the selection: each entity the page shown draws as itself, a device or a function (a
     /// `select.set` by tag) as its representations on the page shown, anything else as it is; in selection order
     /// without repeats.
@@ -521,7 +522,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Whole {
     /// What `paste` (an `edit.paste`) onto the page shown fits: `None` for a fragment of the page's own grid; else the
     /// page's grid in words and where the fragment's representations and junctions would stand moved by `at − anchor`
     /// alone.
@@ -554,7 +557,9 @@ impl ShellModel {
         }
         Some(fit)
     }
+}
 
+impl ShellModel {
     /// A paste fitted to the page's grid: the wires it brought are routed anew between the same ends, folded
     /// into the paste's undo step, and a message says that the paste was fitted, how many of its symbols and junctions
     /// moved onto the grid and that the wires were redrawn. `pasted` are the pasted representations, `before` the page

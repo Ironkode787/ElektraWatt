@@ -17,6 +17,7 @@ use crate::command_bar::Group;
 use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
 use crate::shell::ShellModel;
+use crate::shell::plc;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Ghost, GraphicShape};
@@ -621,11 +622,12 @@ fn station_items(submenu: Submenu, meta: &ActionMeta, model: &ShellModel) -> Vec
 /// The parts a module of the station can be (the module of the station view first).
 fn module_part_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
     let current = model
+        .lens::<plc::State>()
         .station_device()
         .and_then(|d| model.device_part(d))
         .map(|c| json!(c.to_string()));
     // The view's catalogue as made for its state, read in place: the bar asks every frame.
-    let shown = model.station_shown();
+    let shown = model.lens::<plc::State>().station_shown();
     let mut items = target_items(
         meta,
         model,
@@ -673,7 +675,11 @@ fn module_page_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
         (key!("rack-next-draw-on"), key!("rack-draw-on-new-page"))
     };
     let name = page_param(meta);
-    let on: Vec<String> = match (meta.id, model.station_device(), model.project_session()) {
+    let on: Vec<String> = match (
+        meta.id,
+        model.lens::<plc::State>().station_device(),
+        model.project_session(),
+    ) {
         // The selection's own page.
         ("edit.move_to_page", ..) => model
             .canvas()
@@ -699,6 +705,7 @@ fn module_page_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
         meta,
         model,
         model
+            .lens::<plc::State>()
             .schematic_pages()
             .into_iter()
             .filter(|(folio, _)| !on.contains(folio))

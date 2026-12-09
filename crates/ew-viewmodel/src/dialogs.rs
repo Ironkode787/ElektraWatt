@@ -14,6 +14,7 @@
 use serde_json::{Value, json};
 
 use crate::key;
+use crate::shell::plc;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
 use crate::strings;
 use crate::strings::Key;
@@ -260,6 +261,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
             };
             let mut ordered = stations.clone();
             if let Some(i) = model
+                .lens::<plc::State>()
                 .last_station()
                 .and_then(|l| ordered.iter().position(|(s, _)| *s == l))
             {

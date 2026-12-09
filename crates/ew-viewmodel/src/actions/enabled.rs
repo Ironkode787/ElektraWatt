@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use super::{ActionKind, ActionMeta};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::plc;
 use crate::strings;
 use ew_api::Text;
 
@@ -107,15 +108,15 @@ pub(super) fn valve_terminal_selected(m: &ShellModel) -> Result<(), Text> {
 /// Replace, Remove and Move), else why not in words.
 pub(super) fn station_module(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    m.station_module().map_err(Into::into)
+    m.lens::<plc::State>().station_module().map_err(Into::into)
 }
 
 /// The project can be written, and the module or the head under the cursor of a station's view is drawn on no page
 /// yet (Draw on a page).
 pub(super) fn station_module_undrawn(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    match m.station_taken()? {
-        _ if m.station_draft().is_some() => Err(key!("reason-rack-draft").into()),
+    match m.lens::<plc::State>().station_taken()? {
+        _ if m.lens::<plc::State>().station_draft().is_some() => Err(key!("reason-rack-draft").into()),
         true => Err(key!("reason-rack-drawn").into()),
         false if on_valve_position(m) => Err(key!("reason-rack-valve-draw").into()),
         false => Ok(()),
@@ -126,8 +127,8 @@ pub(super) fn station_module_undrawn(m: &ShellModel) -> Result<(), Text> {
 /// (Move to page); a valve is drawn in its terminal's cell.
 pub(super) fn station_module_movable(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    match m.station_taken()? {
-        _ if m.station_draft().is_some() => Err(key!("reason-rack-draft").into()),
+    match m.lens::<plc::State>().station_taken()? {
+        _ if m.lens::<plc::State>().station_draft().is_some() => Err(key!("reason-rack-draft").into()),
         _ if on_valve_position(m) => Err(key!("reason-rack-valve-draw").into()),
         true => Ok(()),
         false => Err(key!("reason-nav-not-placed").into()),
@@ -138,11 +139,14 @@ pub(super) fn station_module_movable(m: &ShellModel) -> Result<(), Text> {
 /// cursor (Place here); a navigator's row names its device and says the same itself.
 pub(super) fn station_module_placeable(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.station_tab().is_none() {
+    if m.lens::<plc::State>().station_tab().is_none() {
         return Ok(());
     }
-    let device = m.station_device().ok_or(key!("reason-rack-no-module"))?;
-    match m.place_here(device) {
+    let device = m
+        .lens::<plc::State>()
+        .station_device()
+        .ok_or(key!("reason-rack-no-module"))?;
+    match m.lens::<plc::State>().place_here(device) {
         Some(Ok(_)) => Ok(()),
         Some(Err(reason)) => Err(reason.into()),
         None => Err(key!("reason-place-drawn").into()),
@@ -151,7 +155,8 @@ pub(super) fn station_module_placeable(m: &ShellModel) -> Result<(), Text> {
 
 /// Whether the cursor of a station's view stands on a valve terminal's position.
 pub(super) fn on_valve_position(m: &ShellModel) -> bool {
-    m.station_tab()
+    m.lens::<plc::State>()
+        .station_tab()
         .and_then(|t| t.cursor)
         .is_some_and(|c| matches!(c, crate::area::StationCursor::Position { .. }))
 }
@@ -168,7 +173,7 @@ pub(super) fn station_module_slot(m: &ShellModel) -> Result<(), Text> {
 
 /// The cursor of a station's view stands on a module that is drawn on a page (Go to page).
 pub(super) fn station_module_drawn(m: &ShellModel) -> Result<(), Text> {
-    match m.station_taken()? {
+    match m.lens::<plc::State>().station_taken()? {
         true => Ok(()),
         false => Err(key!("reason-nav-not-placed").into()),
     }
@@ -1010,13 +1015,17 @@ pub(super) fn bus_box(m: &ShellModel) -> Result<(), Text> {
 /// An editable page with one box of a PLC card in the older form selected (Draw the card in one row).
 pub(super) fn older_card(m: &ShellModel) -> Result<(), Text> {
     editable_page(m)?;
-    m.older_card().map(|_| ()).map_err(Into::into)
+    m.lens::<plc::State>()
+        .older_card()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// An editable page with one box of a PLC card selected (Terminal wires to card side).
 pub(super) fn card_box(m: &ShellModel) -> Result<(), Text> {
     editable_page(m)?;
-    m.card_box(key!("reason-not-card-box"))
+    m.lens::<plc::State>()
+        .card_box(key!("reason-not-card-box"))
         .map(|_| ())
         .map_err(Into::into)
 }
@@ -1276,9 +1285,13 @@ pub(super) fn selection_shown(m: &ShellModel) -> Result<(), Text> {
 /// rows have their own Delete, `table.clear`), so with nothing selected it is disabled for that reason, as Cut is.
 pub(super) fn editable_selection(m: &ShellModel) -> Result<(), Text> {
     // In a station's view Delete takes out what stands under the cursor: a module, a valve.
-    if m.station_tab().is_some() {
+    if m.lens::<plc::State>().station_tab().is_some() {
         writable(m)?;
-        return m.station_taken().map(|_| ()).map_err(Into::into);
+        return m
+            .lens::<plc::State>()
+            .station_taken()
+            .map(|_| ())
+            .map_err(Into::into);
     }
     // Delete on a panel page deletes the selected placements and carriers.
     if panel_page(m).is_ok() {

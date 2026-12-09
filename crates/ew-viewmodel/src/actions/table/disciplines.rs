@@ -7,6 +7,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::plc;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // PLC ▸ Bus: a bus-topology page, a port not drawn yet, the Bus panel.
@@ -49,7 +50,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     put_station_page,
                     sub(Menu::Plc, Submenu::BusPorts, false),
-                    |s, p| s.act_bus_put_station(p),
+                    |s, p| s.lens_mut::<plc::State>().act_bus_put_station(p),
                 ),
             ),
         ),

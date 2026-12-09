@@ -46,6 +46,7 @@ use super::natural::natural_cmp;
 use super::{Outcome, ShellModel};
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::SwapTerminalSides;
@@ -106,7 +107,7 @@ impl Unbridge {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Whether `strip.bridge` can act on the selection: `Ok(the connections it draws)` or `Err(reason key)`.
     ///
     /// `pub(crate)` because the action's enabled predicate in `actions.rs` calls it: the Draw menu evaluates it. Its
@@ -292,7 +293,9 @@ impl ShellModel {
         };
         Ok(pairs.iter().map(connection).collect())
     }
+}
 
+impl ShellModel {
     /// `strip.bridge` (Edit ▸ Bridge terminals): the page-less bridges between the selected
     /// terminals, consecutive in the strip's order, one undo step.
     pub(crate) fn act_strip_bridge(&mut self) -> Outcome {
@@ -470,7 +473,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The level (doc 08 §6.3) of the terminal CP `idx` of function `function` as the page shown draws it; 1 for a CP
     /// without a level or one the page does not draw.
     fn cp_level(&self, function: Uuid, idx: u16) -> u8 {

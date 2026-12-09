@@ -35,6 +35,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::navigators::NavKind;
 use crate::properties::LabelPath as _;
+use crate::shell::plc;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
 use crate::tools::EntityKind;
@@ -740,7 +741,10 @@ pub fn pointer_topic(model: &ShellModel) -> Option<HelpUnder> {
     if let Some(under) = model.help_under() {
         return Some(under.clone());
     }
-    if modal_topic(model).is_some() || model.symbol_editor().is_some() || model.station_tab().is_some() {
+    if modal_topic(model).is_some()
+        || model.symbol_editor().is_some()
+        || model.lens::<plc::State>().station_tab().is_some()
+    {
         return None;
     }
     let canvas = (0..2).find_map(|group| model.canvas_of(group).filter(|c| c.pointer().is_some()))?;
@@ -773,7 +777,7 @@ pub fn context_topic(model: &ShellModel) -> String {
     if let Some(topic) = focus_topic(model) {
         return topic;
     }
-    if let Some(tab) = model.station_tab() {
+    if let Some(tab) = model.lens::<plc::State>().station_tab() {
         return station_topic(model, tab).to_owned();
     }
     if let Some(topic) = selection_topic(model) {

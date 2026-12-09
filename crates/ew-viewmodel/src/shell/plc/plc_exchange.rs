@@ -23,11 +23,12 @@ use super::dialogs::PlcDialog;
 use crate::key;
 use crate::shell::creation::PLC_EXPORT;
 use crate::shell::forms::text_param;
-use crate::shell::whole::Whole;
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::plc::State;
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
 use crate::strings::{self, Key};
 
-impl ShellModel {
+impl Area<State> {
     /// `plc.preview {cmd, params}` (FR-PLC-014, FR-PLC-015): the previewed PLC addressing command `cmd` (`plc.readdress`,
     /// `plc.convert_manual_to_auto`, `plc.freeze`) as a card in the Preview tab, whose list of changes is the command's
     /// notices (every channel whose address moves, old → new); Apply commits it as one undo step.
@@ -336,7 +337,7 @@ pub(in crate::shell) fn plc_format(word: &str) -> Option<ew_api::plc_exchange::P
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// `plc.import {path?, complete?}` (doc 10 §4.4): reads an AML file or a TIA tag workbook and opens its preview
     /// against the project's configuration project; nothing changes until Apply. In the window a missing path asks for
     /// the file.
@@ -370,10 +371,9 @@ impl ShellModel {
                     .run(&file, &bytes)
                     .map_err(|e| e.said(strings::rule_language()))
             });
-            Ok(
-                Box::new(move |s: &mut Whole| s.plc_import_read(path, file, complete, import))
-                    as crate::shell::read_jobs::Finish,
-            )
+            Ok(Area::<State>::later(move |s| {
+                s.plc_import_read(path, file, complete, import)
+            }))
         })
     }
 
@@ -484,7 +484,7 @@ impl ShellModel {
     }
 
     /// `plc.export {format?, stations?, date?, path?}` (doc 10 §6): without a format the window opens the export form
-    /// (its format offered by name); with one the file is written ([`ShellModel::act_plc_export_file`]).
+    /// (its format offered by name); with one the file is written ([`Self::act_plc_export_file`]).
     pub(crate) fn act_plc_export(&mut self, p: &Map<String, Value>) -> Outcome {
         let format = match text_param(p, "format") {
             Ok(f) => f,

@@ -20,8 +20,11 @@ use crate::actions::{self, ActionId};
 use crate::key;
 
 // The faces: what each area offers the frame, the other areas and the window, one forward each (decision 6).
+mod fluid;
 mod parts;
 mod plc;
+mod properties;
+mod schematic;
 mod start;
 
 /// The shell as the whole sees it: the [`Frame`] (by `Deref`), and what runs actions and reaches the areas.
@@ -40,14 +43,14 @@ pub(crate) struct Area<S> {
 }
 
 /// The state of one area, found among the [`Areas`] by its type.
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) reads the first state"
-)]
 pub(crate) trait AreaState {
     /// The area's state among `areas`.
     fn of(areas: &Areas) -> &Self;
     /// The area's state among `areas`, to change.
+    #[expect(
+        dead_code,
+        reason = "plc's state is caches it changes behind a shared reference: outputs' package (WP-20) changes the first"
+    )]
     fn of_mut(areas: &mut Areas) -> &mut Self;
 }
 
@@ -56,7 +59,6 @@ macro_rules! areas {
     ($($area:ident),* $(,)?) => {
         /// The state of each area, its own (`shell/<area>/state.rs`).
         #[derive(Default)]
-        #[expect(dead_code, reason = "fluid's state is empty: no field of it is read until fluid's package")]
         pub(crate) struct Areas {
             $(
                 #[doc = concat!("The ", stringify!($area), " area's state.")]
@@ -105,10 +107,47 @@ impl Whole {
     }
 }
 
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) calls them first"
-)]
+/// The frame-file functions a converted area calls that still reach another area, one forward each (decision 6, test
+/// 6): each goes when the areas it reaches are converted and it becomes the whole's where it stands.
+impl Whole {
+    /// [`ShellModel::run_commit`].
+    pub(in crate::shell) fn run_commit(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
+        ShellModel::run_commit(&mut self.shell, cmd)
+    }
+    /// [`ShellModel::activate_tool`].
+    pub(in crate::shell) fn activate_tool(&mut self, tool: Box<dyn crate::tools::Tool>) {
+        ShellModel::activate_tool(&mut self.shell, tool)
+    }
+    /// [`ShellModel::move_keep`].
+    pub(in crate::shell) fn move_keep(&mut self) -> Option<ew_api::commands::KeepAsIps> {
+        ShellModel::move_keep(&mut self.shell)
+    }
+    /// [`ShellModel::act_press`].
+    pub(in crate::shell) fn act_press(&mut self, p: &Map<String, Value>, release: bool) -> Outcome {
+        ShellModel::act_press(&mut self.shell, p, release)
+    }
+    /// [`ShellModel::announce_selection`].
+    pub(in crate::shell) fn announce_selection(&mut self) {
+        ShellModel::announce_selection(&mut self.shell)
+    }
+    /// [`ShellModel::form_missing`].
+    pub(in crate::shell) fn form_missing(
+        &mut self,
+        spec: &'static super::forms::Spec,
+        p: &Map<String, Value>,
+        name: &str,
+    ) -> Outcome {
+        ShellModel::form_missing(&mut self.shell, spec, p, name)
+    }
+    /// [`ShellModel::ask_put_station`].
+    pub(in crate::shell) fn ask_put_station(
+        &mut self,
+        pending: Option<(ew_api::output::Uuid, Option<String>, u16)>,
+    ) -> Outcome {
+        ShellModel::ask_put_station(&mut self.shell, pending)
+    }
+}
+
 impl Whole {
     /// The shell seen as area `S`'s, to read. (Not `area`: the frame's `area` is the canvas area.)
     pub(crate) fn lens<S: AreaState>(&self) -> &Area<S> {
@@ -121,10 +160,6 @@ impl Whole {
     }
 }
 
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) calls them first"
-)]
 impl<S: AreaState> Area<S> {
     /// The area's own state.
     pub(crate) fn state(&self) -> &S {
@@ -132,11 +167,19 @@ impl<S: AreaState> Area<S> {
     }
 
     /// The area's own state, to change.
+    #[expect(
+        dead_code,
+        reason = "plc's state is caches it changes behind a shared reference: outputs' package (WP-20) changes the first"
+    )]
     pub(crate) fn state_mut(&mut self) -> &mut S {
         S::of_mut(&mut self.shell.areas)
     }
 
     /// The frame and the area's own state apart, for a function that holds a field of each at once.
+    #[expect(
+        dead_code,
+        reason = "plc holds no frame field beside its state: outputs' package (WP-20) does first (a dialog and its state)"
+    )]
     pub(crate) fn split(&mut self) -> (&mut Frame, &mut S) {
         let shell = &mut self.shell;
         (&mut shell.frame, S::of_mut(&mut shell.areas))
