@@ -20,8 +20,10 @@ use ew_api::import::Said;
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::creation::PLC_EXPORT;
+use crate::shell::forms::text_param;
 use crate::shell::whole::Whole;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings::{self, Key};
 
 impl ShellModel {
@@ -478,6 +480,46 @@ impl ShellModel {
             self.notify(strings::format(key!("toast-plc-import"), &[&card.file]), true);
         }
         out
+    }
+
+    /// `plc.export {format?, stations?, date?, path?}` (doc 10 §6): without a format the window opens the export form
+    /// (its format offered by name); with one the file is written ([`ShellModel::act_plc_export_file`]).
+    pub(crate) fn act_plc_export(&mut self, p: &Map<String, Value>) -> Outcome {
+        let format = match text_param(p, "format") {
+            Ok(f) => f,
+            Err(e) => return e,
+        };
+        if format.trim().is_empty() {
+            if self.mode == Mode::Gui && !self.in_form_of(PLC_EXPORT.action) {
+                let mut dialog = PLC_EXPORT.dialog(p);
+                if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "format") {
+                    f.options = crate::shell::plc::plc_exchange::PLC_FORMATS
+                        .iter()
+                        .map(|(w, name)| ((*w).to_owned(), (*name).to_owned()))
+                        .collect();
+                    crate::shell::plc::plc_exchange::PLC_FORMATS[0]
+                        .0
+                        .clone_into(&mut f.value);
+                }
+                // The document date starts as today's, which the window read (headless: empty, the model's date).
+                if let Some(f) = dialog
+                    .fields
+                    .iter_mut()
+                    .find(|f| f.name == "date" && f.value.is_empty())
+                    && let Some(today) = &self.today
+                {
+                    today.clone_into(&mut f.value);
+                }
+                dialog.ok_key = key!("dialog-export");
+                return self.open_dialog(Dialog::Form(dialog));
+            }
+            return self.form_missing(&PLC_EXPORT, p, "format");
+        }
+        let out = self.act_plc_export_file(p, format.trim());
+        match out {
+            Outcome::Failed { message } => self.form_failed(PLC_EXPORT.action, message),
+            other => other,
+        }
     }
 
     /// `plc.export {format?, stations?, date?, path?, replace?}` (doc 10 §4.3, §4.5, §4.6): the configuration project

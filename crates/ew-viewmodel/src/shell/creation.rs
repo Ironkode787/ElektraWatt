@@ -173,7 +173,7 @@ static VALVE_TERMINAL: Spec = Spec {
 
 /// Put a station on this page: on a bus-topology page, which station or bus device of the project the page does
 /// not draw yet ("Put -1A1 here"), or a new one.
-static PUT_STATION: Spec = Spec {
+pub(in crate::shell) static PUT_STATION: Spec = Spec {
     action: "bus.put_station",
     title_key: key!("put-station-title"),
     fields: &[field("station", key!("form-put-station"))],
@@ -243,7 +243,7 @@ pub(super) fn medium_preset_set(word: &str) -> Option<Value> {
 
 /// PLC exchange ▸ Export…'s form (doc 10 §6): the format and version, the stations (tags; empty: all) and the document
 /// date (in the window today's to start with; empty: the model's).
-static PLC_EXPORT: Spec = Spec {
+pub(in crate::shell) static PLC_EXPORT: Spec = Spec {
     action: "plc.export",
     title_key: key!("plc-export-title"),
     fields: &[

@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The creation actions that open a form or a settings form: the PLC export, a medium, a valve terminal, a station put on a bus page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
+//! The creation actions that open a form or a settings form: a medium, a valve terminal, the form that puts a station on a page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
 
 use super::{
     CHANNEL_SETTINGS, DRAW_PLUG, DRAW_SOLENOID, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS,
-    MODULE_SAFETY, PLC_EXPORT, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL,
-    VALVE_TERMINAL, WIRE_STANDARD, medium_preset, report_block, report_kind_title, report_kind_words,
-    report_kinds, section_of,
+    MODULE_SAFETY, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, VALVE_TERMINAL,
+    WIRE_STANDARD, medium_preset, report_block, report_kind_title, report_kind_words, report_kinds,
+    section_of,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -56,46 +56,6 @@ fn cover_wire_table(
 }
 
 impl ShellModel {
-    /// `plc.export {format?, stations?, date?, path?}` (doc 10 §6): without a format the window opens the export form
-    /// (its format offered by name); with one the file is written ([`ShellModel::act_plc_export_file`]).
-    pub(crate) fn act_plc_export(&mut self, p: &Map<String, Value>) -> Outcome {
-        let format = match text_param(p, "format") {
-            Ok(f) => f,
-            Err(e) => return e,
-        };
-        if format.trim().is_empty() {
-            if self.mode == Mode::Gui && !self.in_form_of(PLC_EXPORT.action) {
-                let mut dialog = PLC_EXPORT.dialog(p);
-                if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "format") {
-                    f.options = crate::shell::plc::plc_exchange::PLC_FORMATS
-                        .iter()
-                        .map(|(w, name)| ((*w).to_owned(), (*name).to_owned()))
-                        .collect();
-                    crate::shell::plc::plc_exchange::PLC_FORMATS[0]
-                        .0
-                        .clone_into(&mut f.value);
-                }
-                // The document date starts as today's, which the window read (headless: empty, the model's date).
-                if let Some(f) = dialog
-                    .fields
-                    .iter_mut()
-                    .find(|f| f.name == "date" && f.value.is_empty())
-                    && let Some(today) = &self.today
-                {
-                    today.clone_into(&mut f.value);
-                }
-                dialog.ok_key = key!("dialog-export");
-                return self.open_dialog(Dialog::Form(dialog));
-            }
-            return self.form_missing(&PLC_EXPORT, p, "format");
-        }
-        let out = self.act_plc_export_file(p, format.trim());
-        match out {
-            Outcome::Failed { message } => self.form_failed(PLC_EXPORT.action, message),
-            other => other,
-        }
-    }
-
     /// `fluid.medium_new {preset?, name, p_nom, code?}` (FR-FLU-008): one `fluid.medium.edit` that makes a medium of
     /// that name, nominal pressure (bar) and ISO 1219-2 letter; a usual medium (`preset`, [`MEDIUM_PRESETS`]) gives the
     /// name and the pressure left out. In the window a missing name or pressure opens the form, whose first field
@@ -220,137 +180,6 @@ impl ShellModel {
             return self.act_discipline_picker(crate::tools::PickerMode::Parts, "ValveTerminalNode");
         }
         self.dispatch("fluid.draw_terminal", &json!({ "terminal": terminal }))
-    }
-
-    /// `bus.put_station {station?, x_mm?, y_mm?, group?}` (Put a station on this page…): on a bus-topology page,
-    /// every interface of the station or bus device `station` (its tag or ID) that the page does not draw yet, a box
-    /// each, as the rack's Put it on a bus page puts it: on the pointer, or at the sheet point `x_mm`, `y_mm` (a row
-    /// dropped on the page). `new` places what the asking placement waited with (a part from the device browser), else
-    /// opens the black-box picker. Without `station` the window asks which. On an electrical page it answers the device
-    /// browser's question only: the station or module chosen is placed as Place here places it, `new` places the part.
-    pub(crate) fn act_bus_put_station(&mut self, p: &Map<String, Value>) -> Outcome {
-        let station = match text_param(p, "station") {
-            Ok(t) => t,
-            Err(e) => return e,
-        };
-        let kind = self.page_rows().get(self.page_index()).map(|r| r.kind.clone());
-        if kind.as_ref().is_some_and(ew_api::PageType::is_schematic) && self.tools.put_station_part.is_some()
-        {
-            return self.put_on_electrical_page(&station);
-        }
-        // In words, as a failure: a row dropped on another page says why (the window shows a failure in its banner).
-        if kind != Some(ew_api::PageType::BusTopology) {
-            return Outcome::Failed {
-                message: strings::text(key!("reason-put-station-bus-page")).to_owned(),
-            };
-        }
-        if station.is_empty() {
-            if self.stations_off_page(None).is_empty() {
-                return Outcome::refused(key!("reason-no-station-off-page"));
-            }
-            if self.mode == Mode::Headless {
-                return failed(key!("error-missing-param"), &["station"]);
-            }
-            return self.ask_put_station(None);
-        }
-        let _ = self.form_done(PUT_STATION.action, Outcome::Done);
-        let pending = self.tools.put_station_part.take();
-        if station == "new" {
-            let Some((part, letter, _)) = pending else {
-                return self.act_open_picker(crate::tools::PickerMode::BlackBox);
-            };
-            let Some(cat) = self.catalogue() else {
-                return Outcome::refused(key!("reason-no-catalogue"));
-            };
-            let Some(pi) = cat.parts.iter().position(|r| r.copy == part) else {
-                return Outcome::refused(key!("reason-unknown-symbol"));
-            };
-            return self.arm_part_ports(&cat, pi, letter);
-        }
-        let device = match self.join_device_ref(&station) {
-            Ok(id) => id,
-            Err(reason) => return failed(key!("error-join-device"), &[&station, &reason]),
-        };
-        let out = self.put_station_here(device);
-        // A drop: the boxes' first corner at the drop point and the opposite one a little below to the right (the boxes
-        // grow to hold their sockets).
-        let (Some(x), Some(y)) = (
-            p.get("x_mm").and_then(Value::as_f64),
-            p.get("y_mm").and_then(Value::as_f64),
-        ) else {
-            return out;
-        };
-        if out != Outcome::Done {
-            return out;
-        }
-        for (dx, dy) in [(0.0, 0.0), (40.0, 24.0)] {
-            let mut corner = p.clone();
-            corner.remove("station");
-            corner.insert("x_mm".into(), json!(x + dx));
-            corner.insert("y_mm".into(), json!(y + dy));
-            for release in [false, true] {
-                let out = self.act_press(&corner, release);
-                if out != Outcome::Done {
-                    return out;
-                }
-            }
-        }
-        Outcome::Done
-    }
-
-    /// Arms the black box tool with `device` drawn with its bus symbol on the bus-topology page in front, one click; a
-    /// device without a bus interface, or drawn there already, is refused in words.
-    pub(in crate::shell) fn put_station_here(&mut self, device: ew_api::output::Uuid) -> Outcome {
-        let Some(folio) = self.current_folio().map(str::to_owned) else {
-            return Outcome::refused(key!("reason-no-page"));
-        };
-        let Some((tag, bus, interfaces, shape)) = self.project_session().map(|s| {
-            (
-                s.device_tag(device).unwrap_or_default(),
-                s.has_bus_interfaces(device),
-                s.undrawn_interfaces(device, &folio),
-                s.device_bus_symbol(device, &folio),
-            )
-        }) else {
-            return Outcome::refused(key!("reason-no-project"));
-        };
-        if !bus {
-            return Outcome::Failed {
-                message: strings::format(key!("rack-no-bus-interface"), &[&tag]),
-            };
-        }
-        let Some(shape) = shape.filter(|_| !interfaces.is_empty()) else {
-            return Outcome::Failed {
-                message: strings::format(key!("rack-bus-drawn"), &[&tag, &folio]),
-            };
-        };
-        let Some(cat) = self.catalogue() else {
-            return Outcome::refused(key!("reason-no-catalogue"));
-        };
-        let target = json!({"device": {"device": device.to_string()}});
-        self.arm_ports(&cat, target, tag, &interfaces, shape, None)
-    }
-
-    /// The device browser's question answered on an electrical page: the station or module `station` (its tag or ID)
-    /// placed as its Place here places it, its box on the pointer; `new` the part the browser was placing, as a new
-    /// device (`place.pick`, which does not ask again).
-    fn put_on_electrical_page(&mut self, station: &str) -> Outcome {
-        let _ = self.form_done(PUT_STATION.action, Outcome::Done);
-        let Some((part, letter, template)) = self.tools.put_station_part.take() else {
-            return Outcome::refused(key!("reason-no-station-off-page"));
-        };
-        if station == "new" {
-            let mut params = json!({ "part": part.to_string(), "template": template });
-            if let Some(letter) = letter {
-                params["letter"] = Value::String(letter);
-            }
-            return self.dispatch("place.pick", &params);
-        }
-        let device = match self.join_device_ref(station) {
-            Ok(id) => id,
-            Err(reason) => return failed(key!("error-join-device"), &[station, &reason]),
-        };
-        self.dispatch("plc.module_place", &json!({ "device": device.to_string() }))
     }
 
     /// The form Put a station on this page: "Put -1A1 here" for each station or bus device the bus page does not draw
