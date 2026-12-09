@@ -216,7 +216,9 @@ fn scan(
                         break;
                     }
                 }
-                Tk::Ident(w) if depth == 1 && (p.is_p(j - 1, '<') || p.is_p(j - 1, ',')) => names.push(w.clone()),
+                Tk::Ident(w) if depth == 1 && (p.is_p(j - 1, '<') || p.is_p(j - 1, ',')) => {
+                    names.push(w.clone())
+                }
                 _ => {}
             }
         }
@@ -245,7 +247,8 @@ fn scan(
             .filter(|(open, close, _, _)| *open < i && i < *close)
             .min_by_key(|(open, close, _, _)| close - open)
     };
-    let function = |i: usize| innermost(i).map_or_else(|| "<top level>".to_owned(), |(_, _, name, _)| name.clone());
+    let function =
+        |i: usize| innermost(i).map_or_else(|| "<top level>".to_owned(), |(_, _, name, _)| name.clone());
     let is_name = |i: usize| matches!(&p.toks[i].kind, Tk::Str(s) if names.contains(s));
     // Whether the token `i` is an argument of a call of `action_calls`, directly or through tuples and lists.
     let in_action_call = |i: usize| {
@@ -331,7 +334,8 @@ fn scan(
             found(
                 i,
                 None,
-                "`AnyCommand` is renamed with `as`: the rule reads the name `AnyCommand`; use it as it is".to_owned(),
+                "`AnyCommand` is renamed with `as`: the rule reads the name `AnyCommand`; use it as it is"
+                    .to_owned(),
             );
         }
         // 1c. `from_value::<AnyCommand>` and its like: a command made from the text of a file.
@@ -394,7 +398,9 @@ fn scan(
             found(
                 i,
                 None,
-                format!("`\"{name}\"` is the `\"cmd\"` of a JSON object: write the command's struct (a script's line is read by the command log)"),
+                format!(
+                    "`\"{name}\"` is the `\"cmd\"` of a JSON object: write the command's struct (a script's line is read by the command log)"
+                ),
             );
             continue;
         }

@@ -23,8 +23,8 @@ use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
 use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole, ReleaseContext,
-    ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
+    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole,
+    ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
 };
 use serde_json::{Map, Value, json};
 

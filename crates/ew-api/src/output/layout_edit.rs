@@ -1120,7 +1120,8 @@ impl Session {
                         };
                         let start = (i128::from(a.start.x.0), i128::from(a.start.y.0));
                         let (du, dv) = a.dir.rotate((l, 0));
-                        let (Some(from), Some(to)) = (point(start), point((start.0 + du, start.1 + dv))) else {
+                        let (Some(from), Some(to)) = (point(start), point((start.0 + du, start.1 + dv)))
+                        else {
                             return invalid(length_text());
                         };
                         typed(&EditCarrier {

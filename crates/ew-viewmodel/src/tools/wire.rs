@@ -610,7 +610,6 @@ fn cp_endpoint((function, idx): CpKey) -> EndpointParam {
     }
 }
 
-
 /// A free CP the route meets: where along the route and at which point of it.
 #[derive(Clone, Copy, Debug)]
 struct Hit<'t> {
@@ -1007,7 +1006,6 @@ impl WireKind {
             WireKind::Bus => ConnectionKind::Bus(BusLine::default()),
         }
     }
-
 }
 
 impl Default for WireTool {

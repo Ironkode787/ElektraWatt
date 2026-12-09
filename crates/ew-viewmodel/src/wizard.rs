@@ -1231,7 +1231,8 @@ impl Draft {
         let company =
             self.company_command_with(|logo| format!("fnv1a:{:016x}:{}", logo.digest, logo.bytes.len()));
         // A command with no JSON form is part of the key by its error, so that the key still changes with it.
-        let mut key = Draft::cmdlog("preview", &self.preview_commands_with(company)).unwrap_or_else(|e| e.to_string());
+        let mut key =
+            Draft::cmdlog("preview", &self.preview_commands_with(company)).unwrap_or_else(|e| e.to_string());
         // The first revision's label is a part of the preview too, as the sample's revision is relabelled.
         let rev = self.get("first_revision");
         if rev != "V1.0" {
@@ -1818,7 +1819,9 @@ fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session
         }
         Some(_) => {}
         None => {
-            cmds.push(Box::new(AnyCommand::named::<CreateRevision>(json!({ "label": rev }))));
+            cmds.push(Box::new(AnyCommand::named::<CreateRevision>(
+                json!({ "label": rev }),
+            )));
         }
     }
     run_commands(&mut session, "wizard-preview", &cmds)?;
@@ -1989,7 +1992,12 @@ mod tests {
     fn pairs(commands: Vec<Box<dyn DynCommand>>) -> Vec<(String, Value)> {
         commands
             .into_iter()
-            .map(|c| (c.name().to_owned(), c.to_json().expect("a command has a JSON form")))
+            .map(|c| {
+                (
+                    c.name().to_owned(),
+                    c.to_json().expect("a command has a JSON form"),
+                )
+            })
             .collect()
     }
 
@@ -2360,7 +2368,10 @@ mod tests {
         let mut e = Draft::default();
         e.set("check_scheme", "full").unwrap();
         assert_eq!(e.preview_key(), Draft::default().preview_key());
-        assert_eq!(pairs(e.commands().unwrap()), pairs(Draft::default().commands().unwrap()));
+        assert_eq!(
+            pairs(e.commands().unwrap()),
+            pairs(Draft::default().commands().unwrap())
+        );
     }
 
     #[test]
@@ -2461,7 +2472,10 @@ mod tests {
         let (back, _) = Draft::from_json(&d.to_json(Step::Company)).unwrap();
         assert_eq!(back, d);
         d.set(LOGO_FIELD, "").unwrap();
-        assert_eq!(pairs(d.preview_commands()), pairs(Draft::default().preview_commands()));
+        assert_eq!(
+            pairs(d.preview_commands()),
+            pairs(Draft::default().preview_commands())
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

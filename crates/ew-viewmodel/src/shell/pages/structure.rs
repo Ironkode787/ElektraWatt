@@ -19,10 +19,10 @@ use crate::shell::creation::SIGNS;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
-use ew_api::commands::{DeleteNodeMode, DeleteStructureNode, KindName};
 use ew_api::commands::MergeStructureNodes;
 use ew_api::commands::MoveStructureNode;
 use ew_api::commands::SetFields;
+use ew_api::commands::{DeleteNodeMode, DeleteStructureNode, KindName};
 
 const MERGE_ACTION: &str = "structure.merge";
 const DELETE_ACTION: &str = "structure.delete";

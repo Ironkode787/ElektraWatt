@@ -667,8 +667,10 @@ impl ShellModel {
         reason: Key<'static>,
     ) {
         // A card without a command (nothing applies) keeps the empty one.
-        let (command, targets) =
-            compiled.map_or_else(|| (crate::properties::no_command(), 0), |c| (c.command.clone(), c.targets));
+        let (command, targets) = compiled.map_or_else(
+            || (crate::properties::no_command(), 0),
+            |c| (c.command.clone(), c.targets),
+        );
         let kind = gesture
             .cells
             .iter()

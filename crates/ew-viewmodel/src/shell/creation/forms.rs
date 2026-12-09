@@ -14,15 +14,15 @@ use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::pt2;
 use ew_api::AnyCommand;
+use ew_api::ReportKind;
 use ew_api::commands::{
     CreateExternalRef, CreateReportBlock, EditMedium, KindName, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
-use ew_api::ReportKind;
 use ew_api::symbols::schema::{Bounds, EmbedSpec, FormDef, ReportSource};
 use ew_units::Rect;
-use crate::tools::pt2;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 

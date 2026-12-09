@@ -13,8 +13,8 @@ use crate::tools::{
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
     ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, transform,
 };
-use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
 use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
+use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
 use ew_api::output::{Id, PlacedBy, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};

@@ -12,8 +12,8 @@ use crate::shell::forms::{FormDialog, FormField, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use ew_api::AnyCommand;
-use ew_api::commands::{KindName, SetFields, SetManyFields};
 use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
+use ew_api::commands::{KindName, SetFields, SetManyFields};
 use serde_json::{Map, Value, json};
 
 impl ShellModel {

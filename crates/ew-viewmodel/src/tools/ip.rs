@@ -68,7 +68,8 @@ use serde_json::{Value, json};
 
 use super::wire::WireTarget;
 use super::{
-    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput, orient2,
+    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput,
+    orient2,
 };
 use crate::canvas::CanvasPage;
 use crate::key;

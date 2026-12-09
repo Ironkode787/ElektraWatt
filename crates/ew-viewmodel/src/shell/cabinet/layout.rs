@@ -39,12 +39,12 @@ use crate::shell::creation::report_block;
 use ew_api::ReportKind;
 use ew_api::commands::CreateReportBlock;
 use ew_api::commands::DeleteSelection;
-use ew_api::symbols::MlText;
-use ew_api::symbols::schema::{Bounds, EmbedSpec, ReportColumn, ReportSource};
 use ew_api::commands::ResetRepTexts;
 use ew_api::commands::SetFields;
 use ew_api::commands::SetRepText;
 use ew_api::commands::{KindName, TargetRef};
+use ew_api::symbols::MlText;
+use ew_api::symbols::schema::{Bounds, EmbedSpec, ReportColumn, ReportSource};
 use setup::in_words;
 pub(in crate::shell) use setup::new_location_field;
 
@@ -1025,10 +1025,7 @@ impl ShellModel {
                 MovePlacement {
                     placement: Id::from_uuid(row.id),
                     carrier: None,
-                    pose: Pose3 {
-                        t: [x, y, Nm(0)],
-                        q,
-                    },
+                    pose: Pose3 { t: [x, y, Nm(0)], q },
                     mode: None,
                     part: None,
                     added: None,
@@ -1709,4 +1706,3 @@ fn blocked_text(panel: &PanelTables, by: Option<Uuid>) -> String {
         None => strings::text(key!("layout-rail-end")).to_owned(),
     }
 }
-

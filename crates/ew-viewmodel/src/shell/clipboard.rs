@@ -23,10 +23,10 @@ use crate::key;
 use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdit};
 use crate::strings;
 use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
+use ew_api::DerivedDiff;
 use ew_api::commands::Command as _;
 use ew_api::commands::PasteFragment;
 use ew_api::output::Uuid;
-use ew_api::DerivedDiff;
 
 impl ShellModel {
     /// The shell's clipboard.

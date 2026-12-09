@@ -202,31 +202,29 @@ impl Session {
             .into_iter()
             .find(|o| o.number.eq_ignore_ascii_case(text.trim()))?;
         let part = offer.part;
-        // A core the form cannot spell (a foreign colour code, a cross-section in AWG or kcmil) makes the part no cable type
-        // here: it is not left out of the cable made from it.
-        let mut cores = Vec::new();
-        for c in super::cable_edit::cable_command(offer).conductors {
-            let mut colour = Vec::new();
-            for code in c.colour.iter().flat_map(ColourSpec::codes) {
-                match code {
-                    ColourCode::Iec(code) => colour.push(code.as_str().to_owned()),
-                    ColourCode::Company(code) => colour.push(code.as_str().to_owned()),
-                    ColourCode::Foreign(_) | ColourCode::Unknown(_) => return None,
-                }
-            }
-            let csa = match c.csa {
-                None => None,
-                Some(Csa::Mm2(d)) => Some(d.to_string()),
-                Some(Csa::Awg(_) | Csa::Kcmil(_) | Csa::Unknown(_)) => return None,
-            };
-            cores.push(TypeCore {
+        let cores = super::cable_edit::cable_command(offer)
+            .conductors
+            .into_iter()
+            .map(|c| TypeCore {
                 core: c.core.as_str().to_owned(),
-                colour,
-                csa,
+                colour: c
+                    .colour
+                    .iter()
+                    .flat_map(ColourSpec::codes)
+                    .filter_map(|code| match serde_json::to_value(code) {
+                        Ok(Value::String(word)) => Some(word),
+                        _ => None,
+                    })
+                    .collect(),
+                // A cross-section in AWG or kcmil and a foreign colour code are left out, as the form always left them.
+                csa: match c.csa {
+                    Some(Csa::Mm2(d)) => Some(d.to_string()),
+                    _ => None,
+                },
                 shield: c.shield,
                 pair: c.pair,
-            });
-        }
+            })
+            .collect();
         Some((cores, Some(part)))
     }
 
@@ -548,7 +546,12 @@ impl Session {
                 continue;
             };
             if now.as_ref() != Some(&target) {
-                edits.push(edit(KindName::Connection, Id::from_uuid(*wire), "kind", json!(target)));
+                edits.push(edit(
+                    KindName::Connection,
+                    Id::from_uuid(*wire),
+                    "kind",
+                    json!(target),
+                ));
             }
         }
         // Carry shield conductors from the chosen cable part onto existing cables too.

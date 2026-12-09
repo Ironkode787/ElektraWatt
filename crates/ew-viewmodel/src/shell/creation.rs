@@ -130,8 +130,11 @@ pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
     Ok(code.to_owned())
 }
 
-/// The codes from the root to node `id` in `nodes` (id, code, parent id).
-fn node_path(nodes: &[(Id<StructureNode>, String, Option<Id<StructureNode>>)], id: Id<StructureNode>) -> Vec<String> {
+/// A structure node as `structure_node` looks it up: its id, its code and its parent's id.
+type NodeRow = (Id<StructureNode>, String, Option<Id<StructureNode>>);
+
+/// The codes from the root to node `id` in `nodes`.
+fn node_path(nodes: &[NodeRow], id: Id<StructureNode>) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = Some(id);
     while let Some(c) = cur.take() {
@@ -987,7 +990,7 @@ impl ShellModel {
             strip_sign(aspect, text)?
         };
         let q = project.session.query();
-        let mut all: Vec<(Id<StructureNode>, String, Option<Id<StructureNode>>)> = Vec::new();
+        let mut all: Vec<NodeRow> = Vec::new();
         for (id, node) in q.structure_nodes().iter() {
             let node_aspect = serde_json::to_value(&node.aspect).ok();
             if node_aspect.as_ref().and_then(Value::as_str) != Some(aspect) {
@@ -995,7 +998,7 @@ impl ShellModel {
             }
             all.push((id, node.code.as_str().to_owned(), node.parent));
         }
-        let mut hits: Vec<&(Id<StructureNode>, String, Option<Id<StructureNode>>)> = all
+        let mut hits: Vec<&NodeRow> = all
             .iter()
             .filter(|n| {
                 if whole_uuid {
