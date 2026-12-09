@@ -65,10 +65,9 @@ impl crate::import::Said for CatalogError {
             CatalogError::Library(e) => e.to_string(),
             CatalogError::NeedsBump(rows) => {
                 let rows: Vec<String> = rows.iter().map(|row| crate::import::text_in(row, lang)).collect();
-                crate::import::text_in(
-                    &text!("catalog-needs-bump", rows.len().to_string(), rows.join("; ")),
-                    lang,
-                )
+                let words = crate::package::counted(key!("catalog-needs-bump"), rows.len())
+                    .with("rows", rows.join("; "));
+                crate::import::text_in(&words, lang)
             }
         }
     }

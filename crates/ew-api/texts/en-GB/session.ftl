@@ -1429,4 +1429,7 @@ import-not-a-reimport = { $p0 } is not an earlier import of this project; import
 dxf-cache = The underlay's file could not be kept in the underlay cache; embed it instead.
 # A part of the table that changed under its published version: its line, its part number and its version.
 catalog-needs-bump-row = line { $p0 }: { $p1 } ({ $p2 })
-catalog-needs-bump = { $p0 } parts changed under their published version (give the import `--bump` to write them as the next patch version): { $p1 }
+catalog-needs-bump = { $count ->
+        [one] 1 part changed under its published version (give the import `--bump` to write it as the next patch version): { $rows }
+       *[many] { $n } parts changed under their published version (give the import `--bump` to write them as the next patch version): { $rows }
+    }

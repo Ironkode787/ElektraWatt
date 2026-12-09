@@ -1398,8 +1398,11 @@ plc-unwritable = De PLC-kenmerkentabel kan niet als werkmap worden geschreven.
 ## An import that is not applied, a re-import of a file that is no earlier import, a parts import that needs a bump
 
 import-apply-too-large = { $p0 } maakt meer records dan een import kan vastleggen ({ $p1 }); er is niets geïmporteerd.
-import-apply-no-lineage = De import noemt geen afstamming; er is niets geïmporteerd.
+import-apply-no-lineage = De import noemt geen importherkomst; er is niets geïmporteerd.
 import-not-a-reimport = { $p0 } is geen eerdere import van dit project; importeer het in een nieuw project.
 dxf-cache = Het bestand van de ondergrond kon niet in de ondergrondcache worden bewaard; sluit het in plaats daarvan in.
 catalog-needs-bump-row = regel { $p0 }: { $p1 } ({ $p2 })
-catalog-needs-bump = { $p0 } artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): { $p1 }
+catalog-needs-bump = { $count ->
+        [one] 1 artikel is gewijzigd onder zijn gepubliceerde versie (geef de import `--bump` om het als de volgende patchversie te schrijven): { $rows }
+       *[many] { $n } artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): { $rows }
+    }

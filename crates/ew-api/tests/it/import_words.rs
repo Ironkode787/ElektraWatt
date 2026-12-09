@@ -251,7 +251,7 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     );
     assert_eq!(
         said(not_his(), "nl-NL"),
-        "rij geweigerd: `P-1` is niet aan hem om te wijzigen"
+        "rij geweigerd: `P-1` hoort niet bij uw eigen artikelen"
     );
     let e = ew_api::import::ImportError::unsupported(ew_interop_api::Say::from(
         ew_interop_api::InputNameError::NotAFileName,
@@ -539,7 +539,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             colour_why: ColourWhy::Count,
         }
         .into()),
-        "rij overgeslagen: kolom `colour`: `BKBNRD`: een kleur heeft een of twee codes"
+        "rij overgeslagen: kolom `colour`: `BKBNRD` is geen kleurcode: een kleur heeft een of twee codes"
     );
     assert_eq!(
         nl(TablesSay::RectReversed {
@@ -553,7 +553,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             image_why: ImageWhy::TooManyPixels,
         }
         .into()),
-        "afbeelding overgeslagen: de afbeelding heeft meer pixels dan een tekening kan tonen; verklein hem en voeg hem opnieuw toe"
+        "afbeelding overgeslagen: de afbeelding heeft meer pixels dan een tekening kan tonen; verklein hem in het bronbestand en voeg hem opnieuw toe"
     );
     assert_eq!(
         nl(RefuseSay::QetMapCpsCount {
@@ -601,11 +601,11 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
     );
     assert_eq!(
         DxfError::Apply(ApplyError::NoLineage).said("nl-NL"),
-        "De import noemt geen afstamming; er is niets geïmporteerd."
+        "De import noemt geen importherkomst; er is niets geïmporteerd."
     );
     assert_eq!(
         CatalogError::NeedsBump(vec![ew_api::Text::bare("A1 (1.0.0)")]).said("nl-NL"),
-        "1 artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): A1 (1.0.0)"
+        "1 artikel is gewijzigd onder zijn gepubliceerde versie (geef de import `--bump` om het als de volgende patchversie te schrijven): A1 (1.0.0)"
     );
 }
 
