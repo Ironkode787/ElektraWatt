@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Part uses told apart (doc 12 §2.3, EW-INV-027) where a project comes from outside the edit path: a project saved
-//! before, or edited by hand, opened (the steps on open, each on its own).
+//! before, or edited by hand, opened (the steps on open, each on its own); the tables `ew import csv` writes; a part
+//! made as a person makes one, given to a device twice and listed again by a script.
+
+use std::collections::BTreeMap;
+use std::path::Path;
 
 use crate::common;
 use ew_api::Session;
+use ew_api::import::{ImportMode, StarterLibrary, create_project, import_tables, read_tables};
 use ew_ids::{Id, Uuid};
 use ew_schema::{Device, LayoutSpace, Part, Placement, Record, ReportBlock};
-use serde_json::json;
+use serde_json::{Value, json};
 
 type Uses = Vec<(Id<Part>, Option<u16>)>;
 
@@ -179,4 +184,147 @@ fn two_placements_of_two_uses_that_shared_a_number_keep_what_they_realised() {
     assert_eq!(realise_nothing(&s), [made(2).as_uuid()]);
     assert_eq!(unplaced(&s, device), [Some(2)]);
     assert_eq!(a_second_open(&s), 0);
+}
+
+/// A second part used twice without a number, each use placed: the second use takes the number 1 and its placement
+/// (the second by ID) names it; both stay placed, nothing waits and nothing realises nothing.
+#[test]
+fn a_second_part_used_twice_with_two_placements_keeps_both_placed() {
+    let (s, device, own, b) = opened(
+        &[("own", None), ("b", None), ("b", None)],
+        &[(1, "b", None), (2, "b", None)],
+        |_, _| {},
+    );
+    assert_eq!(uses(&s, device), [(own, None), (b, None), (b, Some(1))]);
+    assert_eq!((added(&s, made(1)), added(&s, made(2))), (None, Some(1)));
+    assert!(realise_nothing(&s).is_empty());
+    assert!(unplaced(&s, device).is_empty());
+    assert_eq!(a_second_open(&s), 0);
+}
+
+/// The own part used three times, the own placement and a second one naming the part: the later uses take 1 and 2;
+/// the own placement stays the device's, the second realised nothing before and realises nothing now, and both
+/// numbered uses wait.
+#[test]
+fn three_uses_of_the_own_part_take_two_numbers() {
+    let (s, device, own, _) = opened(
+        &[("own", None), ("own", None), ("own", None)],
+        &[(3, "own", None)],
+        |_, _| {},
+    );
+    assert_eq!(uses(&s, device), [(own, None), (own, Some(1)), (own, Some(2))]);
+    assert_eq!(added(&s, made(3)), None);
+    assert_eq!(realise_nothing(&s), [made(3).as_uuid()]);
+    assert_eq!(unplaced(&s, device), [Some(1), Some(2)]);
+    assert_eq!(a_second_open(&s), 0);
+}
+
+/// The table rows that give a device, a terminal and a cable a part twice: the project `ew import csv` writes holds
+/// the second use numbered, read from its files before any session opens it.
+#[test]
+fn the_tables_project_holds_its_second_uses_numbered() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let work = ew_testdir::Tmp::new("ew-api-part-uses-tables");
+    let tables = work.join("tables");
+    std::fs::create_dir_all(&tables).unwrap();
+    let twice = [
+        ("devices.csv", "-102F1,", "A9F78116"),
+        ("devices.csv", "-3W1,", "6XV1830-0EH10"),
+        ("terminals.csv", "-X1031:1,", "PT 2.5-TWIN"),
+    ];
+    for e in std::fs::read_dir(repo.join("fixtures/tables")).unwrap() {
+        let p = e.unwrap().path();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        let mut text = std::fs::read_to_string(&p).unwrap();
+        for (file, row, part) in twice {
+            if file == name {
+                let line = (text.lines()).find(|l| l.starts_with(row)).expect(row).to_owned();
+                assert!(line.contains(&format!(",{part},")), "{line}");
+                text = text.replace(&line, &line.replace(&format!(",{part},"), &format!(",{part};{part},")));
+            }
+        }
+        std::fs::write(tables.join(&name), text).unwrap();
+    }
+    let library = StarterLibrary::from_dir(&repo.join("content")).expect("the starter content");
+    let batch = import_tables(&read_tables(&tables).unwrap(), &library, ImportMode::Strict).expect("imported");
+    let twice_in_batch: Vec<String> = (batch.records.iter())
+        .filter_map(|r| match r {
+            Record::Device(d) if d.parts.len() == 2 && d.parts[0].part.copy == d.parts[1].part.copy => {
+                Some(d.id.to_string())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(twice_in_batch.len(), 3, "the three rows");
+    let out = work.join("new.ew");
+    let mut store = ew_api::StoreOptions::new(env!("CARGO_PKG_VERSION"));
+    store.state_dir = None;
+    create_project(&batch, &out, store).expect("written");
+    let mut written: BTreeMap<String, Vec<Option<u64>>> = BTreeMap::new();
+    let mut stack = vec![out];
+    while let Some(dir) = stack.pop() {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "jsonl") {
+                for line in std::fs::read_to_string(&p).unwrap().lines() {
+                    let v: Value = serde_json::from_str(line).unwrap();
+                    if v["$k"] == "device" && twice_in_batch.iter().any(|id| v["id"] == json!(id)) {
+                        let numbers = (v["parts"].as_array().unwrap().iter())
+                            .map(|u| u.get("added").and_then(Value::as_u64))
+                            .collect();
+                        written.insert(v["id"].as_str().unwrap().to_owned(), numbers);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(written.len(), 3);
+    assert!(
+        written.values().all(|n| *n == [None, Some(1)]),
+        "{written:?}"
+    );
+}
+
+/// A part made as a person makes one (the Parts place's draft and its command), given to -102F1 twice by Add part…
+/// (`part.assign` mode `append`): the numbers 1 and 2; a script that lists it twice more without a number
+/// (`fields.set` of `parts`): the first stands as a part of the device's own of another copy, the second takes 3.
+#[test]
+fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
+    let mut s = common::sample();
+    let mut d = s.new_part_draft().expect("a new part");
+    d.to_library = false;
+    for (f, v) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "OWN-AUX-11"),
+        ("kind", "device"),
+        ("mech.width", "9"),
+        ("mech.height", "45"),
+        ("mech.mount_kind", "ts35x7_5"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let command = s.new_part_command(&d).expect("the new part's command").command;
+    common::run_cmd(&mut s, &command.name, command.params.clone());
+    let part = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-AUX-11")
+        .map(|(id, _)| id)
+        .expect("the part in the project");
+    let device = Id::<Device>::from_uuid(s.resolve_reference("tag:-102F1").expect("-102F1"));
+    let own = uses(&s, device)[0];
+    for _ in 0..2 {
+        common::run_cmd(
+            &mut s,
+            "part.assign",
+            json!({"devices": [device.to_string()], "part": part.to_string()}),
+        );
+    }
+    assert_eq!(uses(&s, device), [own, (part, Some(1)), (part, Some(2))]);
+    common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
+    common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
+    assert_eq!(
+        uses(&s, device),
+        [own, (part, Some(1)), (part, Some(2)), (part, None), (part, Some(3))]
+    );
 }
