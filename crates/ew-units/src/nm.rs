@@ -7,6 +7,7 @@ use std::ops::{Add, AddAssign, Neg, Sub, SubAssign};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::MAX_SAFE_INTEGER;
 use crate::json::SafeInt;
 
 /// A length or coordinate in nanometres (ADR-0005): the only linear unit in the model and in files.
@@ -44,6 +45,18 @@ impl Nm {
     /// `um` micrometres. Overflows like `i64` multiplication beyond ±9.2 × 10¹⁵ µm.
     pub const fn from_um(um: i64) -> Nm {
         Nm(um * 1_000)
+    }
+
+    /// `nm` as a length a project holds, within ±[`MAX_SAFE_INTEGER`] (doc 05 §3.2), or `None` beyond it. A length
+    /// computed from a typed one and a stored one goes into a command through this: one longer than a project holds is
+    /// refused, never changed to fit.
+    pub const fn within_file(nm: i128) -> Option<Nm> {
+        let max = MAX_SAFE_INTEGER as i128;
+        if -max <= nm && nm <= max {
+            Some(Nm(nm as i64))
+        } else {
+            None
+        }
     }
 
     /// `self + rhs`, or `None` on overflow.
@@ -138,7 +151,6 @@ impl<'de> Deserialize<'de> for Nm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MAX_SAFE_INTEGER;
     use proptest::prelude::*;
 
     #[test]
@@ -152,6 +164,18 @@ mod tests {
         assert_eq!(Nm(i64::MIN).checked_neg(), None);
         assert_eq!(Nm(9).checked_neg(), Some(Nm(-9)));
         assert_eq!(Nm(-9).abs(), Nm(9));
+    }
+
+    #[test]
+    fn a_length_within_the_file_and_one_beyond_it() {
+        let max = i128::from(MAX_SAFE_INTEGER);
+        assert_eq!(Nm::within_file(max), Some(Nm(MAX_SAFE_INTEGER)));
+        assert_eq!(Nm::within_file(-max), Some(Nm(-MAX_SAFE_INTEGER)));
+        assert_eq!(Nm::within_file(0), Some(Nm::ZERO));
+        // Beyond the file, though within `i64`: the band a typed length and a stored one can reach together.
+        assert_eq!(Nm::within_file(max + 1), None);
+        assert_eq!(Nm::within_file(-max - 1), None);
+        assert_eq!(Nm::within_file(i128::from(i64::MAX) + 1), None);
     }
 
     #[test]

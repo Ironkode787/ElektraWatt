@@ -816,6 +816,32 @@ fn tab_cycles_the_rail_with_the_live_region() {
     shell.shutdown();
 }
 
+/// A device on the plate at the edge of what a project holds is not nudged past it: the arrow is refused in words, as
+/// a drag past the drawing is, and nothing moves (the engine stopped it as an internal error).
+#[test]
+fn a_nudge_past_what_a_project_holds_is_refused() {
+    let tmp = Tmp::new("layout-nudge-edge");
+    let mut shell = writable(&tmp);
+    let surface = panel(&shell).surface.to_string();
+    let q1 = placement(&shell, "-101Q1");
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "layout.move", "params": {
+            "placement": q1.to_string(),
+            "carrier": {"surface": surface},
+            "pose": {"t": [ew_units::MAX_SAFE_INTEGER, 300 * MM, 0], "q": [1_000_000_000, 0, 0, 0]},
+        }}),
+    );
+    done(&mut shell, "select.set", json!({"ids": [q1.to_string()]}));
+    let revision = shell.revision();
+    assert_eq!(
+        key(&mut shell, "cursor.right"),
+        Outcome::refused(key!("reason-point-outside-drawing"))
+    );
+    assert_eq!(shell.revision(), revision, "nothing moved");
+}
+
 /// The arrows nudge (free stops with "Blocked by …", push pushes); R is refused on a rail in words, X flips;
 /// Lock and Unlock in the context menu; Delete removes the placement.
 #[test]

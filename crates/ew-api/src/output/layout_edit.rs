@@ -200,17 +200,25 @@ pub(super) fn comma(q: &Q) -> bool {
     )
 }
 
-/// A length in nm as the format holds it; `None` when it does not fit. A typed length is at most
-/// [`ew_units::MAX_SAFE_INTEGER`], but the sum or the difference of one and a stored position may not be.
-fn nm_fit(l: i128) -> Option<Nm> {
-    i64::try_from(l).ok().map(Nm)
-}
-
 /// A length typed in millimetres (`158`, `158.5`, `158,5`, `158 mm`) or with its unit `cm` or `m` (`35 cm`, `2 m`), with
 /// an optional sign: nm, or `None` for any other text. The program's one reader of a typed length: at most the digits
 /// of a nanometre (six fraction digits in millimetres, seven in centimetres, nine in metres) and at most
 /// [`ew_units::MAX_SAFE_INTEGER`] nm either way, so the value stays an exact JSON integer well inside the `Nm` range.
 pub fn parse_mm(text: &str) -> Option<i128> {
+    read_mm(text).ok()
+}
+
+/// Why a typed text is no length [`read_mm`] gives.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MmRefused {
+    /// The text does not read as a length.
+    NotALength,
+    /// It reads as a length longer than a project holds (beyond ±[`ew_units::MAX_SAFE_INTEGER`] nm).
+    TooLong,
+}
+
+/// [`parse_mm`] with the reason of a refusal: a length longer than a project holds is said as such.
+fn read_mm(text: &str) -> Result<i128, MmRefused> {
     let t = text.trim();
     let lower = t.to_ascii_lowercase();
     // The unit's fraction digits down to the nanometre, and its size in nanometres.
@@ -234,17 +242,31 @@ pub fn parse_mm(text: &str) -> Option<i128> {
         || !int.bytes().all(|b| b.is_ascii_digit())
         || !frac.bytes().all(|b| b.is_ascii_digit())
     {
-        return None;
+        return Err(MmRefused::NotALength);
     }
-    let whole: i128 = if int.is_empty() { 0 } else { int.parse().ok()? };
-    let frac: i128 = format!("{frac:0<places$}").parse().ok()?;
-    let v = whole.checked_mul(unit)?.checked_add(frac)?;
-    (v <= i128::from(ew_units::MAX_SAFE_INTEGER)).then_some(if neg { -v } else { v })
+    // Digits alone from here: what does not fit is too long.
+    let whole: i128 = if int.is_empty() {
+        0
+    } else {
+        int.parse().map_err(|_| MmRefused::TooLong)?
+    };
+    let frac: i128 = format!("{frac:0<places$}")
+        .parse()
+        .map_err(|_| MmRefused::TooLong)?;
+    let v = whole
+        .checked_mul(unit)
+        .and_then(|w| w.checked_add(frac))
+        .ok_or(MmRefused::TooLong)?;
+    let v = if neg { -v } else { v };
+    match Nm::within_file(v) {
+        Some(_) => Ok(v),
+        None => Err(MmRefused::TooLong),
+    }
 }
 
 /// Two or three lengths typed in millimetres, separated by `;`, or by `,` when the project writes a decimal point
 /// (`40, 740`; with a decimal comma `40; 740`).
-fn parse_mm_list(q: &Q, text: &str, n: usize) -> Option<Vec<i128>> {
+fn read_mm_list(q: &Q, text: &str, n: usize) -> Result<Vec<i128>, MmRefused> {
     let t = text.trim();
     let t = t.strip_suffix("mm").unwrap_or(t);
     let parts: Vec<&str> = if comma(q) || t.contains(';') {
@@ -253,12 +275,12 @@ fn parse_mm_list(q: &Q, text: &str, n: usize) -> Option<Vec<i128>> {
         t.split(',').collect()
     };
     if parts.len() != n {
-        return None;
+        return Err(MmRefused::NotALength);
     }
-    parts.iter().map(|p| parse_mm(p)).collect()
+    parts.iter().map(|p| read_mm(p)).collect()
 }
 
-/// The separator of a list of lengths as the project reads it back ([`parse_mm_list`]).
+/// The separator of a list of lengths as the project reads it back ([`read_mm_list`]).
 fn list_sep(q: &Q) -> &'static str {
     if comma(q) { "; " } else { ", " }
 }
@@ -523,6 +545,15 @@ impl Session {
                 text!("refusal-layout-lengths-two")
             }
         };
+        // A typed length, or a computed one from it, longer than a project holds: the program's words for a typed
+        // value out of range, quoting the text.
+        let too_long = || text!("refusal-input-out-of-range", text);
+        // The typed length, or the row's refusal: `not` for text that is no length.
+        let length_or = |not: crate::Text| match read_mm(text) {
+            Ok(v) => Ok(v),
+            Err(MmRefused::TooLong) => Err(LayoutEditError::Refused(too_long())),
+            Err(MmRefused::NotALength) => Err(LayoutEditError::Refused(not)),
+        };
         let surface_edit = |surface| EditSurface {
             surface,
             pe_bond: None,
@@ -552,14 +583,14 @@ impl Session {
             }
             // The centre of a free thing on a face, or of each of several (doc 12-3d §12.6): one `layout.centre`.
             ("placement" | "surface_feature", "centre_x" | "centre_y") => {
-                let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()) else {
-                    return invalid(length_text());
+                let Some(v) = Nm::within_file(length_or(length_text())?) else {
+                    return invalid(too_long());
                 };
                 let things = std::iter::once(edit.target)
                     .chain(edit.others.iter().copied())
                     .map(Id::from_uuid)
                     .collect();
-                let along = Some(Nm(v));
+                let along = Some(v);
                 let (x, y) = if name == "centre_x" {
                     (along, None)
                 } else {
@@ -589,10 +620,10 @@ impl Session {
                 let value = if text.is_empty() {
                     Value::Null
                 } else {
-                    match parse_mm(text) {
-                        Some(nm) if nm > 0 => match i64::try_from(nm) {
-                            Ok(nm) => Value::from(nm),
-                            Err(_) => return invalid(length_text()),
+                    match length_or(length_text())? {
+                        nm if nm > 0 => match Nm::within_file(nm) {
+                            Some(nm) => Value::from(nm.0),
+                            None => return invalid(too_long()),
                         },
                         _ => return invalid(length_text()),
                     }
@@ -917,8 +948,10 @@ impl Session {
                         None => return invalid(text!("refusal-layout-choose-yes-no")),
                     }
                 } else if !text.is_empty() {
-                    let Some(v) = parse_mm_list(&q, text.trim_end_matches("mm").trim(), 2) else {
-                        return invalid(pair_text());
+                    let v = match read_mm_list(&q, text.trim_end_matches("mm").trim(), 2) {
+                        Ok(v) => v,
+                        Err(MmRefused::TooLong) => return invalid(too_long()),
+                        Err(MmRefused::NotALength) => return invalid(pair_text()),
                     };
                     let surface = if edit.kind == "placement" {
                         placement_surface(&q, Id::from_uuid(edit.target))
@@ -944,8 +977,8 @@ impl Session {
                     // The typed point from the datum, in the surface frame; the offset from the hole's own place.
                     let (u, v) = ew_derive::layout::from_datum(&q, &s, (v[0], v[1]));
                     let offset = (u - i128::from(at.x.0), v - i128::from(at.y.0));
-                    let (Some(x), Some(y)) = (nm_fit(offset.0), nm_fit(offset.1)) else {
-                        return invalid(length_text());
+                    let (Some(x), Some(y)) = (Nm::within_file(offset.0), Nm::within_file(offset.1)) else {
+                        return invalid(too_long());
                     };
                     choice.offset = Some(Pt2::new(x, y));
                 }
@@ -965,11 +998,12 @@ impl Session {
                 match name {
                     // Along the rail from the end the assembly list counts from.
                     "position" => {
-                        let (Some(s), CarrierRef::Carrier(rail)) = (parse_mm(text), &p.carrier) else {
+                        let s = length_or(length_text())?;
+                        let CarrierRef::Carrier(rail) = &p.carrier else {
                             return invalid(length_text());
                         };
-                        let Some(s) = nm_fit(ew_derive::layout::rail_position(&q, *rail, s)) else {
-                            return invalid(length_text());
+                        let Some(s) = Nm::within_file(ew_derive::layout::rail_position(&q, *rail, s)) else {
+                            return invalid(too_long());
                         };
                         typed(&MovePlacement {
                             placement: pid,
@@ -1042,7 +1076,7 @@ impl Session {
                 };
                 let cid = c.id;
                 let axis = RailAxis::of(&c.path);
-                let point = |p: (i128, i128)| Some(Pt2::new(nm_fit(p.0)?, nm_fit(p.1)?));
+                let point = |p: (i128, i128)| Some(Pt2::new(Nm::within_file(p.0)?, Nm::within_file(p.1)?));
                 let edit_carrier = EditCarrier {
                     carrier: cid,
                     surface: None,
@@ -1084,10 +1118,7 @@ impl Session {
                         let Some(p0) = c.path.first() else {
                             return invalid(text!("refusal-layout-row-not-here"));
                         };
-                        let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()).map(i128::from)
-                        else {
-                            return invalid(length_text());
-                        };
+                        let v = length_or(length_text())?;
                         let surface = q.table::<MountingSurface>().get(c.surface);
                         let cur_p0 = (i128::from(p0.x.0), i128::from(p0.y.0));
                         let (cur_x, cur_y) = surface
@@ -1104,7 +1135,7 @@ impl Session {
                             .map(|pt| point((i128::from(pt.x.0) + dx, i128::from(pt.y.0) + dy)))
                             .collect::<Option<Vec<_>>>()
                         else {
-                            return invalid(length_text());
+                            return invalid(too_long());
                         };
                         typed(&EditCarrier {
                             path: Some(path),
@@ -1115,14 +1146,15 @@ impl Session {
                         let Some(a) = axis else {
                             return invalid(text!("refusal-layout-row-not-here"));
                         };
-                        let Some(l) = parse_mm(text).filter(|l| *l > 0) else {
+                        let l = length_or(text!("refusal-layout-length-above-zero"))?;
+                        if l <= 0 {
                             return invalid(text!("refusal-layout-length-above-zero"));
-                        };
+                        }
                         let start = (i128::from(a.start.x.0), i128::from(a.start.y.0));
                         let (du, dv) = a.dir.rotate((l, 0));
                         let (Some(from), Some(to)) = (point(start), point((start.0 + du, start.1 + dv)))
                         else {
-                            return invalid(length_text());
+                            return invalid(too_long());
                         };
                         typed(&EditCarrier {
                             path: Some(vec![from, to]),
@@ -1133,16 +1165,17 @@ impl Session {
                         let CarrierParams::Duct(d) = &c.params else {
                             return invalid(text!("refusal-layout-row-not-here"));
                         };
-                        let Some(l) = parse_mm(text).filter(|l| *l > 0) else {
+                        let l = length_or(text!("refusal-layout-length-above-zero"))?;
+                        if l <= 0 {
                             return invalid(text!("refusal-layout-length-above-zero"));
-                        };
+                        }
                         let (w, h) = if name == "width" {
                             (l, i128::from(d.height.0))
                         } else {
                             (i128::from(d.width.0), l)
                         };
-                        let (Some(width), Some(height)) = (nm_fit(w), nm_fit(h)) else {
-                            return invalid(length_text());
+                        let (Some(width), Some(height)) = (Nm::within_file(w), Nm::within_file(h)) else {
+                            return invalid(too_long());
                         };
                         typed(&EditCarrier {
                             params: Some(CarrierParamsParam::Duct {
@@ -1158,12 +1191,13 @@ impl Session {
                 }
             }
             ("mounting_surface", "width" | "height" | "edge_margin") => {
-                let value = match parse_mm(text) {
-                    None if name == "edge_margin" && text.is_empty() => None,
-                    Some(l) if l > 0 || (name == "edge_margin" && l == 0) => match nm_fit(l) {
+                let value = match read_mm(text) {
+                    Err(MmRefused::NotALength) if name == "edge_margin" && text.is_empty() => None,
+                    Ok(l) if l > 0 || (name == "edge_margin" && l == 0) => match Nm::within_file(l) {
                         Some(nm) => Some(nm),
-                        None => return invalid(length_text()),
+                        None => return invalid(too_long()),
                     },
+                    Err(MmRefused::TooLong) => return invalid(too_long()),
                     _ => return invalid(text!("refusal-layout-length-above-zero")),
                 };
                 let mut surface = surface_edit(Id::from_uuid(edit.target));
@@ -1202,13 +1236,18 @@ impl Session {
                 None => invalid(text!("refusal-layout-choose-yes-no")),
             },
             ("enclosure", "position") => {
-                let v = parse_mm_list(&q, text, 3).or_else(|| {
-                    parse_mm_list(&q, text, 2).map(|mut v| {
-                        v.push(0);
-                        v
-                    })
+                let v = read_mm_list(&q, text, 3).or_else(|three| {
+                    read_mm_list(&q, text, 2)
+                        .map(|mut v| {
+                            v.push(0);
+                            v
+                        })
+                        .map_err(|two| if three == MmRefused::TooLong { three } else { two })
                 });
-                let Some(v) = v else {
+                if v == Err(MmRefused::TooLong) {
+                    return invalid(too_long());
+                }
+                let Ok(v) = v else {
                     // The row shows three lengths (x, y, z), so its refusal asks for three.
                     return invalid(if comma(&q) {
                         text!("refusal-layout-lengths-three-comma")
@@ -1216,8 +1255,12 @@ impl Session {
                         text!("refusal-layout-lengths-three")
                     });
                 };
-                let (Some(x), Some(y), Some(z)) = (nm_fit(v[0]), nm_fit(v[1]), nm_fit(v[2])) else {
-                    return invalid(length_text());
+                let (Some(x), Some(y), Some(z)) = (
+                    Nm::within_file(v[0]),
+                    Nm::within_file(v[1]),
+                    Nm::within_file(v[2]),
+                ) else {
+                    return invalid(too_long());
                 };
                 typed(&EditEnclosure {
                     enclosure: Id::from_uuid(edit.target),
@@ -1325,13 +1368,15 @@ impl Session {
                         }
                     }
                     _ => {
-                        let Some(v) = parse_mm_list(&q, text, 2) else {
-                            return invalid(pair_text());
+                        let v = match read_mm_list(&q, text, 2) {
+                            Ok(v) => v,
+                            Err(MmRefused::TooLong) => return invalid(too_long()),
+                            Err(MmRefused::NotALength) => return invalid(pair_text()),
                         };
-                        let (Ok(x), Ok(y)) = (i64::try_from(v[0]), i64::try_from(v[1])) else {
-                            return invalid(pair_text());
+                        let (Some(x), Some(y)) = (Nm::within_file(v[0]), Nm::within_file(v[1])) else {
+                            return invalid(too_long());
                         };
-                        datum = Some((x, y));
+                        datum = Some((x.0, y.0));
                     }
                 }
                 let Some(surface) = surface else {

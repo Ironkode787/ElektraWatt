@@ -1101,7 +1101,7 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let (Some(x), Some(y)) = (super::nm_of(d.0), super::nm_of(d.1)) else {
+                    let (Some(x), Some(y)) = (Nm::within_file(d.0), Nm::within_file(d.1)) else {
                         return Some(ToolOutput::Refused(key!("reason-point-outside-drawing")));
                     };
                     return Some(ToolOutput::Commit(Box::new(ShiftThings {
@@ -1121,8 +1121,8 @@ impl SelectTool {
                         return Some(ToolOutput::Cancel);
                     }
                     let (Some(x), Some(y)) = (
-                        super::nm_of(i128::from(u) + d.0),
-                        super::nm_of(i128::from(v) + d.1),
+                        Nm::within_file(i128::from(u) + d.0),
+                        Nm::within_file(i128::from(v) + d.1),
                     ) else {
                         return Some(ToolOutput::Refused(key!("reason-point-outside-drawing")));
                     };
@@ -1150,8 +1150,8 @@ impl SelectTool {
                         .iter()
                         .map(|p| {
                             Some(Pt2::new(
-                                super::nm_of(i128::from(p.0) + d.0)?,
-                                super::nm_of(i128::from(p.1) + d.1)?,
+                                Nm::within_file(i128::from(p.0) + d.0)?,
+                                Nm::within_file(i128::from(p.1) + d.1)?,
                             ))
                         })
                         .collect();

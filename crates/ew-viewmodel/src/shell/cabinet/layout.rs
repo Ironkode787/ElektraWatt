@@ -28,7 +28,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, place_mode};
 use crate::tools::{
-    CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64, nm_of,
+    CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64,
     page_entity_kind,
 };
 use crate::{count_key, key};
@@ -1000,7 +1000,7 @@ impl ShellModel {
                 } else {
                     SnapMode::Free
                 };
-                let Some(x) = nm_of(s_left + row.clip) else {
+                let Some(x) = Nm::within_file(s_left + row.clip) else {
                     return Outcome::refused(key!("reason-point-outside-drawing"));
                 };
                 MovePlacement {
@@ -1017,8 +1017,8 @@ impl ShellModel {
             }
             None => {
                 let (Some(x), Some(y)) = (
-                    nm_of(i128::from(row.pose.0) + i128::from(dx) * grid),
-                    nm_of(i128::from(row.pose.1) - i128::from(dy) * grid),
+                    Nm::within_file(i128::from(row.pose.0) + i128::from(dx) * grid),
+                    Nm::within_file(i128::from(row.pose.1) - i128::from(dy) * grid),
                 ) else {
                     return Outcome::refused(key!("reason-point-outside-drawing"));
                 };

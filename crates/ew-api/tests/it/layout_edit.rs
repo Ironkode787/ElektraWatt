@@ -375,6 +375,34 @@ fn length_lengthens_the_rail_and_a_bad_text_is_refused_in_words() {
     );
 }
 
+/// A length longer than a project holds is refused at its row in the program's words for a typed value out of range,
+/// quoting the text: typed on its own (which read "Type a length above 0 mm." on the Length row), or reached by a
+/// typed length and a stored place together, which the engine stopped as an internal error: rail 1's length and start
+/// (it starts 25 mm into the plate), a fixing hole moved by hand, a position along a rail measured from its far end.
+#[test]
+fn a_length_longer_than_a_project_holds_is_refused_at_its_row() {
+    let mut s = common::sample();
+    let r1 = carrier(&s, CarrierKind::Rail, 0);
+    let out = |typed: &str| format!("`{typed}` is out of range");
+    for row in ["length", "start_x"] {
+        for typed in ["9007199254740 mm", "9007199254 mm"] {
+            assert_eq!(refusal(edit(&s, "carrier", r1, row, typed)), out(typed), "{row} {typed}");
+        }
+    }
+    assert_eq!(
+        refusal(edit(&s, "carrier", r1, "holes[1]", "-9007199254; 0")),
+        out("-9007199254; 0")
+    );
+    // From the bottom-right corner rail 1 is measured from its far end: a position before its start lies past it.
+    let corner = edit(&s, "mounting_surface", plate(&s), "measured_from", "bottom_right").expect("a corner");
+    run(&mut s, &corner);
+    let f1 = placement_of(&s, "-101F1");
+    assert_eq!(
+        refusal(edit(&s, "placement", f1, "position", "-9007199254 mm")),
+        out("-9007199254 mm")
+    );
+}
+
 #[test]
 fn a_placements_locked_and_rotation_rows_commit_their_commands() {
     let mut s = common::sample();

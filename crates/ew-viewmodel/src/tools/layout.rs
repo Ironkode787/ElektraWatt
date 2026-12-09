@@ -42,7 +42,7 @@ use ew_units::{Nm, Pose3, Pt2, Rect};
 
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool, ToolCx,
-    ToolKey, ToolOutput, clamp64, nm_of,
+    ToolKey, ToolOutput, clamp64,
 };
 use crate::key;
 use crate::strings;
@@ -1061,7 +1061,7 @@ fn resolve_at(
                 .map_or(Fit::Unknown, |profile| fits_rail(mount.as_ref(), profile));
             let result = resolve(&c.items, length, moved_item, s_input, mode);
             let tx = s_input + ext.clip;
-            let command = nm_of(tx).map(|x| {
+            let command = Nm::within_file(tx).map(|x| {
                 LayoutCommand::of(
                     g.source,
                     PlaceOnParam::Carrier(Id::from_uuid(c.id)),
@@ -1247,17 +1247,19 @@ fn resolve_at(
                     None => strings::format(key!("layout-off-rail"), &[&label, &mount_label]),
                 })
             };
-            let command = nm_of(anchor.0).zip(nm_of(anchor.1)).map(|(x, y)| {
-                LayoutCommand::of(
-                    g.source,
-                    PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
-                    Pose3 {
-                        t: [x, y, Nm(0)],
-                        q: Quarter::new(turn).quat(),
-                    },
-                    PlaceMode::Free,
-                )
-            });
+            let command = Nm::within_file(anchor.0)
+                .zip(Nm::within_file(anchor.1))
+                .map(|(x, y)| {
+                    LayoutCommand::of(
+                        g.source,
+                        PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
+                        Pose3 {
+                            t: [x, y, Nm(0)],
+                            q: Quarter::new(turn).quat(),
+                        },
+                        PlaceMode::Free,
+                    )
+                });
             let local_text = match command {
                 None => Some(strings::text(key!("reason-point-outside-drawing")).to_owned()),
                 Some(_) => local_text,
