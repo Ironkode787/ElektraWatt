@@ -683,9 +683,7 @@ impl ShellModel {
                 &part,
             ) {
                 Ok(set) => self.commit_from_host(&set),
-                Err(e) => Outcome::Failed {
-                    message: e.to_string(),
-                },
+                Err(e) => crate::shell::tools::command_failed(&e, &Value::Null),
             };
             steps += 1;
         }

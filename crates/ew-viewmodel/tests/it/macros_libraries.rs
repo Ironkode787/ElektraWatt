@@ -307,6 +307,46 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     assert_eq!(reps_on_show(&shell), before, "one undo step removes the macro");
 }
 
+/// The macro card of the whole block keeps the session's conflicts, among them the refusal of EW-CORE-052 with the
+/// finding's text by key: after a language switch its lead and its rows read in Dutch, the rule's finding among them,
+/// and back in English they read as they did.
+#[test]
+fn a_macro_card_with_conflicts_follows_the_language() {
+    let tmp = Tmp::new("macros-nl");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    save_psu(&mut shell, "PSU block", true);
+    add_folio_106(&mut shell);
+    done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+    let block = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU block");
+    done(&mut shell, "navigator.open", json!({"kind": "macros", "key": block}));
+    done(
+        &mut shell,
+        "macros.place",
+        json!({"key": block, "x_mm": 100.0, "y_mm": 100.0}),
+    );
+    let said = |shell: &ShellModel| {
+        let card = shell.properties().card().expect("the macro card");
+        let CardOrigin::Macro(m) = &card.origin else {
+            panic!("a macro card: {:?}", card.origin)
+        };
+        let lead = card.failed_lead().expect("the refused card's lead").text;
+        let mut lines = vec![lead];
+        lines.extend(m.conflict_lines());
+        lines
+    };
+    let english = said(&shell);
+    assert!(english.len() > 2, "a lead, the refusal and the pairings: {english:?}");
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let dutch = said(&shell);
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    assert_eq!(said(&shell), english);
+    assert_eq!(dutch.len(), english.len());
+    for (en, nl) in english.iter().zip(&dutch) {
+        assert_ne!(en, nl, "a conflict row left in English: {english:?} {dutch:?}");
+    }
+}
+
 /// Save as macro… writes into a user library (the Macros navigator shows the macro at once); a system library
 /// refuses; headless the action refuses (a library write is a front-end operation); without a name the window opens
 /// the dialog, whose OK is the confirmation.

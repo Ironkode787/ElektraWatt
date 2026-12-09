@@ -928,7 +928,10 @@ impl ShellModel {
                 }
                 Outcome::Done
             }
-            Err(e) => failed(key!("error-purge"), &[&e.to_string()]),
+            Err(e) => failed(
+                key!("error-purge"),
+                &[&super::tools::command_error_message(&e, &Value::Null)],
+            ),
         }
     }
 }

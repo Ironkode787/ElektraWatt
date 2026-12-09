@@ -27,6 +27,29 @@ use crate::shell::{Mode, Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 
+/// A strip gesture's refusal in the window's words, as every shell path that composes a strip edit says it
+/// (`Session::strip_edit`, the part dialog's `api_refusal`): a reason by its key, a command's own refusal by its text,
+/// a command error as every command error is worded, the parts that fit an accessory by their names.
+pub(in crate::shell) fn strip_refusal(e: StripEditError) -> Outcome {
+    match e {
+        StripEditError::Refused(reason_key) => Outcome::Refused {
+            reason: Key::run_time(reason_key).into(),
+        },
+        StripEditError::Invalid(message) => Outcome::Failed {
+            message: crate::shell::tools::rejected_words("", Some(&message)),
+        },
+        StripEditError::Command(e) => crate::shell::tools::command_failed(&e, &Value::Null),
+        StripEditError::Ambiguous(choices) => failed(
+            key!("error-accessory-part-ambiguous"),
+            &[&choices
+                .iter()
+                .map(|c| c.text.as_str())
+                .collect::<Vec<_>>()
+                .join("; ")],
+        ),
+    }
+}
+
 /// The strip a gesture acts on and the rows it acts on, in display order.
 struct Rows {
     /// The table.
@@ -358,23 +381,7 @@ impl ShellModel {
         if !self.is_writable() {
             return Err(Outcome::refused(key!("reason-read-only")));
         }
-        project.session.strip_edit(edit).map_err(|e| match e {
-            StripEditError::Refused(reason_key) => Outcome::Refused {
-                reason: Key::run_time(reason_key).into(),
-            },
-            StripEditError::Invalid(message) => Outcome::Failed {
-                message: crate::shell::tools::rejected_words("", Some(&message)),
-            },
-            StripEditError::Command(e) => crate::shell::tools::command_failed(&e, &Value::Null),
-            StripEditError::Ambiguous(choices) => failed(
-                key!("error-accessory-part-ambiguous"),
-                &[&choices
-                    .iter()
-                    .map(|c| c.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join("; ")],
-            ),
-        })
+        project.session.strip_edit(edit).map_err(strip_refusal)
     }
 
     /// Delete with the cell cursor in the strip table's key column (`table.clear`) takes the acted rows whole:

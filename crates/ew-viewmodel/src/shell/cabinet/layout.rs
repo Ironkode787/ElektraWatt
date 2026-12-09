@@ -1283,7 +1283,7 @@ impl ShellModel {
         match project.session.layout_edit(&edit) {
             Ok(cmd) => self.commit_from_host(&cmd),
             Err(e) => Outcome::Failed {
-                message: e.to_string(),
+                message: crate::shell::tools::layout_edit_words(&e),
             },
         }
     }

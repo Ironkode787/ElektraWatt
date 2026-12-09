@@ -398,13 +398,8 @@ impl ShellModel {
         };
         let cmd = match project.session.layout_edit(&edit) {
             Ok(c) => c,
-            Err(ew_api::output::LayoutEditError::Refused(reason)) => {
-                let message = crate::shell::text_words(&reason);
-                self.error_under_row(row.key.clone(), message.clone());
-                return Outcome::Failed { message };
-            }
-            Err(ew_api::output::LayoutEditError::Command(e)) => {
-                let message = crate::shell::tools::command_error_message(&e, &Value::Null);
+            Err(e) => {
+                let message = crate::shell::tools::layout_edit_words(&e);
                 self.error_under_row(row.key.clone(), message.clone());
                 return Outcome::Failed { message };
             }

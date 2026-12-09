@@ -421,12 +421,7 @@ impl ShellModel {
                 out
             }
             Err(e) => {
-                let message = match e {
-                    ew_api::output::LayoutEditError::Refused(reason) => crate::shell::text_words(&reason),
-                    ew_api::output::LayoutEditError::Command(e) => {
-                        crate::shell::tools::command_error_message(&e, &Value::Null)
-                    }
-                };
+                let message = crate::shell::tools::layout_edit_words(&e);
                 if in_form {
                     self.form_failed(ACTION, message)
                 } else {
@@ -604,11 +599,7 @@ impl ShellModel {
                 copies: Vec::new(),
             }) {
                 Ok(command) => command,
-                Err(e) => {
-                    return Outcome::Failed {
-                        message: e.to_string(),
-                    };
-                }
+                Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
             },
             typed: String::new(),
             label: crate::properties::row_label(section, row),

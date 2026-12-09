@@ -866,6 +866,46 @@ fn route_previews_a_broken_route_the_person_drew() {
     assert!(s.route_preview(group).is_empty(), "the plan goes with the card");
 }
 
+/// The Route card of a broken route the person drew keeps its lead and its rows as keyed texts, and the page it names by
+/// its folio: after a language switch they read in Dutch, and back in English as they did.
+#[test]
+fn a_route_card_follows_the_language() {
+    use ew_viewmodel::properties::CardOrigin;
+    let tmp = Tmp::new("rw-nl");
+    let mut s = actual_size(&tmp, "103");
+    coils_and_wires(
+        &mut s,
+        &[(55, 20), (55, 29), (60, 29)],
+        &[(
+            "-103K1:A2",
+            "-103K3:A2",
+            &[(55, 24), (55, 36), (60, 36), (60, 33)],
+        )],
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "layout.route", json!({}));
+    let said = |s: &ShellModel| {
+        let Some(CardOrigin::Route { lead, rows, folio, .. }) = s.properties().card().map(|c| c.origin.clone())
+        else {
+            panic!("a Route card")
+        };
+        assert_eq!(folio, "103", "the toast names the page by its folio");
+        let render = ew_viewmodel::strings::render;
+        let mut lines = vec![render(&lead)];
+        lines.extend(rows.iter().map(render));
+        lines
+    };
+    let english = said(&s);
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = said(&s);
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(said(&s), english);
+    assert_eq!(dutch.len(), english.len());
+    for (en, nl) in english.iter().zip(&dutch) {
+        assert_ne!(en, nl, "a statement left in English: {english:?} {dutch:?}");
+    }
+}
+
 /// The label of a connection's end `a`.
 fn cp_label_at(t: &PageTables, c: &TableConnection) -> String {
     end_label(t, &c.a)
@@ -1879,6 +1919,37 @@ fn coils_out_of_line(tmp: &Tmp) -> ShellModel {
     );
     done(&mut s, "ui.dismiss", json!({}));
     s
+}
+
+/// The Arrange and route card keeps its lead, its figures now and then, what happens to each row and the wires without a
+/// way as keyed texts, and a row's name as a name or a keyed text: after a language switch they read in Dutch, and back in
+/// English as they did.
+#[test]
+fn an_arrange_card_follows_the_language() {
+    use ew_viewmodel::properties::CardOrigin;
+    let tmp = Tmp::new("ar-nl");
+    let mut s = coils_out_of_line(&tmp);
+    done(&mut s, "layout.arrange", json!({}));
+    let said = |s: &ShellModel| {
+        let Some(CardOrigin::Arrange(a)) = s.properties().card().map(|c| c.origin.clone()) else {
+            panic!("an Arrange and route card")
+        };
+        let render = ew_viewmodel::strings::render;
+        let mut lines = vec![render(&a.lead), render(&a.now), render(&a.then)];
+        lines.extend(a.parts.iter().chain(&a.wires).chain(&a.left).map(|r| render(&r.words)));
+        lines.extend(a.ways.iter().map(render));
+        lines
+    };
+    let english = said(&s);
+    assert!(english.len() > 3, "a row says what happens to it: {english:?}");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = said(&s);
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(said(&s), english);
+    assert_eq!(dutch.len(), english.len());
+    for (en, nl) in english.iter().zip(&dutch) {
+        assert_ne!(en, nl, "a statement left in English: {english:?} {dutch:?}");
+    }
 }
 
 /// Arrange and route's lead counts the wires the person drew that get a new route (doc 06a §7.3); the heading of their rows

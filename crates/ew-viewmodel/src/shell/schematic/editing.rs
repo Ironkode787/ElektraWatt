@@ -906,9 +906,7 @@ fn embedding(session: &Session, key: &str, part: Option<Uuid>) -> Result<Vec<Val
         },
         None => match session.symbol_embed(key) {
             Ok(embed) => Ok(embed.map(|e| e.copies).unwrap_or_default()),
-            Err(error) => Err(Outcome::Failed {
-                message: error.to_string(),
-            }),
+            Err(error) => Err(crate::shell::parts::part_dialog::api_refusal(error)),
         },
     }
 }

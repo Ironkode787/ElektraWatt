@@ -2111,6 +2111,15 @@ pub(super) fn command_failed(e: &CmdError, params: &Value) -> Outcome {
     }
 }
 
+/// The refusal of a layout row's edit in the window's words: the refusal's own text, or a command error as every command
+/// error is worded.
+pub(crate) fn layout_edit_words(e: &ew_api::output::LayoutEditError) -> String {
+    match e {
+        ew_api::output::LayoutEditError::Refused(reason) => super::text_words(reason),
+        ew_api::output::LayoutEditError::Command(e) => command_error_message(e, &Value::Null),
+    }
+}
+
 /// The command `cmd` as the shell keeps it (a card's, the record's): an untyped command as it was named, a typed one by
 /// its JSON form ([`AnyCommand::of`]).
 pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {

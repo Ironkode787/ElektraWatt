@@ -428,22 +428,16 @@ pub(crate) fn purposes(text: &str) -> (Vec<String>, Vec<String>) {
 
 /// A library operation's refusal in the window's words: a refusal of the command by the window's own function for those,
 /// a reference that no library holds or an item at another version by its reason.
-pub(super) fn api_refusal(e: ApiError) -> Outcome {
+pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
     match e {
-        ApiError::Cmd(command) => Outcome::Failed {
-            message: crate::shell::tools::command_error_words(&command),
-        },
+        ApiError::Cmd(command) => crate::shell::tools::command_failed(&command, &Value::Null),
         ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-part-other-version")),
         ApiError::Library { .. } => Outcome::refused(key!("reason-part-not-installed")),
-        ApiError::Strip(ew_api::output::StripEditError::Refused(reason_key)) => Outcome::Refused {
-            reason: Key::run_time(reason_key).into(),
-        },
-        ApiError::Strip(ew_api::output::StripEditError::Command(e)) => {
-            crate::shell::tools::command_failed(&e, &Value::Null)
-        }
-        other => Outcome::Failed {
-            message: other.to_string(),
-        },
+        ApiError::NotHeld(_) => Outcome::refused(key!("reason-lib-not-held")),
+        ApiError::NotAPart(_) => Outcome::refused(key!("reason-lib-not-part")),
+        ApiError::NotAMacro(_) => Outcome::refused(key!("reason-lib-not-macro")),
+        ApiError::NothingToDo => Outcome::refused(key!("reason-lib-nothing-to-do")),
+        ApiError::Strip(e) => crate::shell::schematic::strip_editor::strip_refusal(e),
     }
 }
 
