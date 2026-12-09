@@ -284,7 +284,8 @@ on. A later package that writes into this ADR takes the next amendment's number.
    2. the caller stands in a frame file and is named here as an area's own: `act_plc_export`,
       `act_bus_put_station` (the handler of `bus.put_station`) and `put_station_here` are plc's;
       `act_export_pdf` and `act_export_pdf_set` in `jobs.rs` are outputs'; `act_fluid_valve_terminal` is fluid's.
-      Each moves into its area's folder in that area's package. The functions named here, and no other, are an
+      Each moves into its area's folder in that area's package, and a private function that it alone calls moves
+      with it (`put_on_electrical_page` with `act_bus_put_station`). The functions named here, and no other, are an
       area's own standing in a frame file: every other function of a frame file stays in its file and reaches an
       area through the area's face (test 6), `act_page_new`, `act_page_grid`, `act_page_fit_grid`,
       `act_strip_bridge`, `act_strip_unbridge`, `act_cable_swap_cores` and `act_layout_route` among them. A
@@ -345,9 +346,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
      down); one job's end (`later`); and six frame methods that reach an area: `canvas` and
      `station_page_folio`, which reach plc alone (`Whole`'s in plc's package), `put_station_here`, plc's own in
      `creation/forms.rs` (test 2), and `run_commit`, `activate_tool`, `move_keep` (the forwards of decision 3).
-     The handler of `bus.put_station` calls two functions of `creation/forms.rs` that test 2 does not name and
-     that stay there, widened from private: `ask_put_station` (the frame's) and `put_on_electrical_page`, which
-     reaches schematic (a forward of decision 3).
+     The handler of `bus.put_station` calls two more functions of `creation/forms.rs`: `put_on_electrical_page`,
+     which it alone calls and which moves with it (in plc it reaches schematic through schematic's face), and
+     `ask_put_station`, which schematic calls as well and which stays the frame's.
    - **outputs.** In, `act_export_pdf` and `act_export_pdf_set` in `jobs.rs` are outputs' own (test 2): with them
      `page_choice`, `PageChoice` and `PrintRange` stay outputs', and the window's path to them
      (`shell::outputs::print`) stays.
