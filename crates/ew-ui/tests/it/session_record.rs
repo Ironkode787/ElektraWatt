@@ -804,7 +804,11 @@ fn a_banner_is_closed_at_its_line_whatever_banners_each_side_showed_before() {
     let lacks = r#"{"lacks":{"banner":"banner-importing"},"#;
     assert_eq!(transcript.matches(lacks).count(), 1, "{transcript}");
     let replayed: Value = serde_json::from_str(&replayed).unwrap();
-    assert!(replayed["banner"].is_string(), "the banner stays: {}", replayed["banner"]);
+    assert!(
+        replayed["banner"].is_string(),
+        "the banner stays: {}",
+        replayed["banner"]
+    );
 }
 
 /// Print… and its Print on the current page: a harness has no printer, so the platform's print ends at once, in a

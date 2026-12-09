@@ -535,11 +535,7 @@ fn the_canvas_view_actions_leave_the_banner_standing() {
         let read = ew_viewmodel::strings::text(key!("banner-settings-write"));
         shell.show_banner(key!("banner-settings-write"), &[]);
         done(&mut shell, action, params);
-        assert_eq!(
-            shell.banner(),
-            Some(read),
-            "{action} cleared the banner"
-        );
+        assert_eq!(shell.banner(), Some(read), "{action} cleared the banner");
     }
     // Moving to another page is not a view of this page: it clears it, as before.
     done(&mut shell, "page.next", json!({}));

@@ -419,7 +419,9 @@ fn escape_does_not_dismiss_the_banner_and_its_button_does() {
     let mut h = harness(&tmp, Scripted::default(), None);
     settle(&mut h);
     let read = ew_viewmodel::strings::text(ew_viewmodel::key!("banner-settings-write"));
-    h.state_mut().shell_mut().show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
+    h.state_mut()
+        .shell_mut()
+        .show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     settle(&mut h);
     assert!(h.query_by_label(read).is_some());
     // With nothing else open Escape does nothing (NFR-UX-07).

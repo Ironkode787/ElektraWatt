@@ -456,7 +456,9 @@ fn the_banner_overlays_the_canvas_and_moves_nothing() {
     let (bar, _, pane) = h.state().command_surface_rects();
     let (bar, pane) = (bar.expect("the command bar"), pane.expect("the page view"));
     let read = ew_viewmodel::strings::text(ew_viewmodel::key!("banner-settings-write"));
-    h.state_mut().shell_mut().show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
+    h.state_mut()
+        .shell_mut()
+        .show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     settle(&mut h);
     let (bar2, _, pane2) = h.state().command_surface_rects();
     assert_eq!(bar2, Some(bar), "the command bar stays");
