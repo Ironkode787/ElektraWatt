@@ -619,6 +619,65 @@ fn jobs_that_end_in_another_order_than_they_started_end_in_that_order_in_the_rep
     );
 }
 
+/// The window's frames, without an input, until one of them took the end of the running export of `kind`.
+fn frames_until_the_end_of(h: &mut Harness<'_, App>, kind: &str) {
+    for _ in 0..500 {
+        h.step();
+        let runs = h
+            .state()
+            .shell()
+            .jobs()
+            .entries()
+            .any(|e| e.is_running() && e.kind.word() == kind);
+        if !runs {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the {kind} export ran on");
+}
+
+/// Two exports end in frames of the window before the person's next input: the package, started second, in one frame,
+/// the PDF in a later one. The wait line names them in the order the frames took them, and the replay takes them so,
+/// the PDF's toast on top as in the window. Named in the order they started, as the next input finds the ends a frame
+/// took when no frame said them, the package's toast was the replay's last.
+#[test]
+fn ends_the_frames_took_one_after_another_are_named_in_that_order() {
+    let tmp = Tmp::new();
+    let (pdf, package) = (Gate::new(), Gate::new());
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        let target = |name: &str| tmp.path("window").join(name);
+        held_export(
+            h,
+            &pdf,
+            "file.export_pdf",
+            json!({"path": target("ends-last.pdf"), "range": "current"}),
+        );
+        held_export(
+            h,
+            &package,
+            "package.export",
+            json!({"path": target("ends-first.zip"), "wait": false}),
+        );
+        for (gate, kind) in [(&package, "package"), (&pdf, "pdf")] {
+            gate.release();
+            frames_until_the_end_of(h, kind);
+        }
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    assert!(state.contains("Exported ends-last.pdf"), "{state}");
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert_eq!(waited_for(&text).concat(), ["package", "pdf"], "{text}");
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same state"
+    );
+}
+
 /// A file dialog that stands open longer than a toast's life: the edit's toast expires meanwhile, and its line stands
 /// before the dialog's answer. The replay closes toasts at their lines only: run on for longer than a toast's life
 /// after the export's toast showed (two waits of 4.5 seconds put in), it still ends with the window's toasts.
