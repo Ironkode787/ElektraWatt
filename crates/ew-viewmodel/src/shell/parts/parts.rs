@@ -328,18 +328,18 @@ pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, Stri
 }
 
 /// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its
-/// fields, and what a new or a changed row lacks that a list or a check needs of it; `None` for a new row that lacks
-/// nothing of that.
+/// fields, the cells of the file its part does not hold, and what a new or a changed row lacks that a list or a check
+/// needs of it; `None` for a new row that lacks nothing of that.
 pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
     let line = row.line.to_string();
     let base = row_status_sentence(row, &line);
-    // A part brought in without what a list or a check needs of it, said as its sheet says it.
-    let base = match (base, row_lacks_sentence(row, &line)) {
+    // The cells of the file that its part does not hold, said rather than dropped: before the rest, which is long.
+    let base = match (base, row_left_out_sentence(row, &line)) {
         (Some(b), Some(l)) => Some(format!("{b} {l}")),
         (b, l) => b.or(l),
     };
-    // The cells of the file that its part does not hold, said rather than dropped.
-    let base = match (base, row_left_out_sentence(row, &line)) {
+    // A part brought in without what a list or a check needs of it, said as its sheet says it.
+    let base = match (base, row_lacks_sentence(row, &line)) {
         (Some(b), Some(l)) => Some(format!("{b} {l}")),
         (b, l) => b.or(l),
     };
