@@ -299,13 +299,14 @@ impl NewProjectDialog {
             .unwrap_or_else(|| self.copies_pages() && self.start().wire_numbers)
     }
 
-    /// The parameters of `file.new` that Create dispatches.
+    /// The parameters of `file.new` that Create dispatches; the built-in template, which has no folder, as an empty
+    /// `template` (every value of a path parameter is a path, which a session record writes as its last part).
     pub fn create_params(&self) -> Value {
         let template = self
             .start()
             .dir
             .as_ref()
-            .map_or_else(|| "builtin".to_owned(), |d| d.to_string_lossy().into_owned());
+            .map_or_else(String::new, |d| d.to_string_lossy().into_owned());
         json!({
             "dir": self.target().to_string_lossy(),
             "template": template,

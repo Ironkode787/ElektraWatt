@@ -18,7 +18,7 @@ use ew_viewmodel::ew_api::IdTape;
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::script;
 use ew_viewmodel::shell::outputs::print::PrintBuild;
-use ew_viewmodel::shell::{ConfirmAnswer, DispatchEntry, ShellModel};
+use ew_viewmodel::shell::{ConfirmAnswer, Dialog, DispatchEntry, ShellModel};
 use serde_json::{Map, Value};
 
 use crate::app::{Event, Pick};
@@ -37,6 +37,21 @@ pub struct SessionRecord {
     tape: IdTape,
     /// The IDs minted since the last line that wrote them and not yet written.
     minted: Vec<Uuid>,
+    /// The line of a path the person types ([`typed_path`]), written once they move on.
+    held: Option<Held>,
+}
+
+/// A line that sets a path the person types, held until the next input: written then, unless that input sets the same
+/// path again over a setting that was done (each key typed sets it again; only the last stands).
+#[derive(Debug)]
+struct Held {
+    /// What it sets: its action or `form_field`, and the parameter.
+    sets: String,
+    line: String,
+    /// The comments of its outcome.
+    comments: Vec<String>,
+    /// Whether each dispatch it made was done: a refused or a failed setting said so, and is written.
+    done: bool,
 }
 
 impl SessionRecord {
@@ -76,11 +91,13 @@ impl SessionRecord {
             running: (Vec::new(), false),
             tape: IdTape::new(),
             minted: Vec::new(),
+            held: None,
         };
         let header = ordered(&[
             ("$schema", Value::from(script::SCRIPT_SCHEMA)),
             ("label", Value::from(format!("session of elektrawatt {version}"))),
             (BY_LINES.0, Value::from(BY_LINES.1)),
+            (NAMED_PATHS.0, Value::from(NAMED_PATHS.1)),
         ]);
         record.write(&header).map_err(cannot)?;
         record
@@ -112,12 +129,24 @@ impl SessionRecord {
     }
 
     /// Before an input reaches the shell: what the shell logged since the last input (a frame's own work) is no
-    /// input's and goes; a job or a print build the window saw end since then gets the wait line, where a replay takes
-    /// its end (it takes none elsewhere); then `line`. The IDs the frames minted since the last input follow the wait
-    /// line, or else the pick's line (`runs_frames`), whose frames mint them in a replay; with neither, they follow the
-    /// line before.
-    pub(crate) fn begin(&mut self, shell: &mut ShellModel, line: &str, runs_frames: bool) -> io::Result<()> {
+    /// input's and goes; the line of a path typed before is written, unless this input sets the same path again
+    /// (`sets`, [`typed_path`]); a job or a print build the window saw end since then gets the wait line, where a
+    /// replay takes its end (it takes none elsewhere); then `line`, held instead while it sets a path being typed. The
+    /// IDs the frames minted since the last input follow the wait line, or else the pick's line (`runs_frames`), whose
+    /// frames mint them in a replay; with neither, they follow the line before.
+    pub(crate) fn begin(
+        &mut self,
+        shell: &mut ShellModel,
+        line: &str,
+        runs_frames: bool,
+        sets: Option<String>,
+    ) -> io::Result<()> {
         let _ = shell.take_dispatch_log();
+        if let Some(held) = self.held.take()
+            && !(held.done && sets.as_ref() == Some(&held.sets))
+        {
+            self.write_held(&held)?;
+        }
         let running = running_jobs(shell);
         self.minted.extend(self.tape.take_minted());
         let ended = self.running.0.iter().any(|n| !running.0.contains(n)) || (self.running.1 && !running.1);
@@ -131,19 +160,51 @@ impl SessionRecord {
         if ended || !runs_frames {
             self.write_ids()?;
         }
-        self.write(line)
+        match sets {
+            Some(sets) => {
+                self.held = Some(Held {
+                    sets,
+                    line: line.to_owned(),
+                    comments: Vec::new(),
+                    done: true,
+                });
+                Ok(())
+            }
+            None => self.write(line),
+        }
     }
 
     /// After the input: the IDs it minted, then a comment with the outcome of each dispatch the input made itself (the
-    /// log's outer entries), naming the action where it is not `own`, the line's own; the command log again when it
-    /// changed.
+    /// log's outer entries), naming the action where it is not `own`, the line's own; both wait with a held line, which
+    /// they follow when it is written. The command log again when it changed.
     pub(crate) fn end(&mut self, shell: &mut ShellModel, own: Option<&str>) -> io::Result<()> {
         self.minted.extend(self.tape.take_minted());
-        self.write_ids()?;
-        for entry in shell.take_dispatch_log().iter().filter(|e| !e.nested) {
-            self.write(&outcome_comment(entry, own))?;
+        let entries: Vec<DispatchEntry> = shell
+            .take_dispatch_log()
+            .into_iter()
+            .filter(|e| !e.nested)
+            .collect();
+        let comments = entries.iter().map(|e| outcome_comment(e, own));
+        if let Some(held) = self.held.as_mut() {
+            held.done = entries.iter().all(|e| e.outcome == "done");
+            held.comments = comments.collect();
+        } else {
+            self.write_ids()?;
+            for comment in comments {
+                self.write(&comment)?;
+            }
         }
         self.after(shell)
+    }
+
+    /// A held line written: the line, the IDs minted since (its own), the comments of its outcome.
+    fn write_held(&mut self, held: &Held) -> io::Result<()> {
+        self.write(&held.line)?;
+        self.write_ids()?;
+        for comment in &held.comments {
+            self.write(comment)?;
+        }
+        Ok(())
     }
 
     /// After a run of the command search: what it ran, as the lines a replay runs (its run is not replayable: its list
@@ -206,14 +267,27 @@ impl SessionRecord {
     }
 }
 
+/// The record ends with the path typed last, if no input came after it.
+impl Drop for SessionRecord {
+    fn drop(&mut self) {
+        if let Some(held) = self.held.take() {
+            let _ = self.write_held(&held);
+        }
+    }
+}
+
 /// The member of a record's header that says its replay runs by its lines (doc 16 §3.11): nothing happens by the
 /// runner's own time. A hand-written script has none and runs as before.
-const BY_LINES: (&str, &str) = ("clock", "lines");
+pub(crate) const BY_LINES: (&str, &str) = ("clock", "lines");
 
-/// Whether `header`, a script's first line, is a session record's: it says its replay runs by its lines.
-pub(crate) fn by_lines(header: &str) -> bool {
+/// The member of a record's header that says its paths are names in its folder (doc 16 §3.11), where its replay finds
+/// them as it finds a pick's. A hand-written script has none: its paths go to the shell as written.
+pub(crate) const NAMED_PATHS: (&str, &str) = ("paths", "names");
+
+/// Whether `header`, a script's first line, says `member` (a session record's [`BY_LINES`], [`NAMED_PATHS`]).
+pub(crate) fn says(header: &str, member: (&str, &str)) -> bool {
     serde_json::from_str::<Map<String, Value>>(header)
-        .is_ok_and(|o| o.get(BY_LINES.0).and_then(Value::as_str) == Some(BY_LINES.1))
+        .is_ok_and(|o| o.get(member.0).and_then(Value::as_str) == Some(member.1))
 }
 
 /// What the shell runs that the window takes the end of in a frame of its own: the numbers of its running jobs, and
@@ -253,14 +327,98 @@ fn ordered(members: &[(&str, Value)]) -> String {
     format!("{{{}}}", inner.join(","))
 }
 
-/// The action line of a dispatch, its paths written as their last parts; parameters that are no object (the window's
-/// `null` for none) are left out, as a script reads none.
+/// The action line of a dispatch, each parameter that takes a path written as its last part ([`paths_of`]);
+/// parameters that are no object (the window's `null` for none) are left out, as a script reads none.
 pub(crate) fn action_line(action: &str, params: &Value) -> String {
     let mut members = vec![("action", Value::from(action))];
     if params.is_object() {
-        members.push(("params", without_folders(params)));
+        members.push(("params", paths_of(action, params, &last_part)));
     }
     ordered(&members)
+}
+
+/// Whether `action` takes its parameter `param` as a path, by its signature.
+fn takes_path(action: &str, param: &str) -> bool {
+    ew_viewmodel::actions::find(action).is_some_and(|a| a.takes_path(param))
+}
+
+/// The action of the form dialog that is open, whose signature says which of its fields hold a path.
+pub(crate) fn open_form(shell: &ShellModel) -> Option<&'static str> {
+    match shell.dialog() {
+        Some(Dialog::Form(form)) => Some(form.action),
+        _ => None,
+    }
+}
+
+/// `params` of `action` with `path` applied to the text of each parameter the action takes as a path: a record writes
+/// its last part, a replay finds that in the record's folder ([`found_in`]).
+fn paths_of(action: &str, params: &Value, path: &dyn Fn(&str) -> String) -> Value {
+    let Value::Object(members) = params else {
+        return params.clone();
+    };
+    let members = members.iter().map(|(name, value)| {
+        let value = match value {
+            Value::String(text) if takes_path(action, name) => Value::String(path(text)),
+            other => other.clone(),
+        };
+        (name.clone(), value)
+    });
+    Value::Object(members.collect())
+}
+
+/// `event` with `path` applied to each path it holds: the text of a field the open `form` takes as a path, and the
+/// paths among the parameters of the action an ask or a disabled click names.
+fn event_paths(event: &Event, form: Option<&str>, path: &dyn Fn(&str) -> String) -> Event {
+    match event {
+        Event::FormField(field, text) if form.is_some_and(|f| takes_path(f, field)) => {
+            Event::FormField(field.clone(), path(text))
+        }
+        Event::SymbolAsk(action, params) => Event::SymbolAsk(action, paths_of(action, params, path)),
+        Event::DisabledClick(action, params) => Event::DisabledClick(action, paths_of(action, params, path)),
+        other => other.clone(),
+    }
+}
+
+/// What a line sets when it sets a path the person types: a screen's own control (a hidden action) called with one
+/// parameter, which it takes as a path (the New project dialog's and the wizard's Folder, the wizard's logo). Its line
+/// is held until they move on ([`SessionRecord::begin`]); `None` for any other line.
+pub(crate) fn typed_path(action: &str, params: &Value) -> Option<String> {
+    let Value::Object(members) = params else {
+        return None;
+    };
+    let mut names = members.keys();
+    let (Some(name), None) = (names.next(), names.next()) else {
+        return None;
+    };
+    ew_viewmodel::actions::find(action)
+        .is_some_and(|a| a.hidden && a.takes_path(name))
+        .then(|| format!("{action} {name}"))
+}
+
+/// [`typed_path`] for an event: a form's field the open `form` takes as a path (Save as template's Folder).
+pub(crate) fn typed_field(event: &Event, form: Option<&str>) -> Option<String> {
+    match event {
+        Event::FormField(field, _) if form.is_some_and(|f| takes_path(f, field)) => Some(format!("form_field {field}")),
+        _ => None,
+    }
+}
+
+/// `params` of `action` in a record's replay: each path, a name in the record's folder, found in `dir` as a pick's is.
+pub(crate) fn params_found_in(action: &str, params: &Value, dir: &Path) -> Value {
+    paths_of(action, params, &|name| found_in(name, dir))
+}
+
+/// `event` in a record's replay, the open `form`'s (an event line's paths, as [`params_found_in`]).
+pub(crate) fn event_found_in(event: &Event, form: Option<&str>, dir: &Path) -> Event {
+    event_paths(event, form, &|name| found_in(name, dir))
+}
+
+/// The name `name` in `dir`; an empty name (a path typed away, a drive's root) stays empty.
+fn found_in(name: &str, dir: &Path) -> String {
+    if name.is_empty() {
+        return String::new();
+    }
+    dir.join(name).to_string_lossy().into_owned()
 }
 
 /// The pick input of a file dialog's answer: the file by its name, none when the dialog was cancelled or the system
@@ -275,29 +433,11 @@ pub(crate) fn pick_line(pick: &Pick) -> String {
     }
 }
 
-/// `value` with every text that is an absolute path of the system written as its last part: a record names no
-/// folder of the machine it was made on.
-fn without_folders(value: &Value) -> Value {
-    match value {
-        Value::String(text) => Value::String(last_part(text)),
-        Value::Array(items) => Value::Array(items.iter().map(without_folders).collect()),
-        Value::Object(members) => Value::Object(
-            members
-                .iter()
-                .map(|(name, v)| (name.clone(), without_folders(v)))
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
-
-/// `text`, or its last part when it is an absolute path (a drive's root has none: empty).
+/// The last part of the path `text`, its file's or its folder's name: a record names no folder of the machine it was
+/// made on. A path without one (a drive's root, `..`, an empty text) is written empty.
 fn last_part(text: &str) -> String {
-    let path = Path::new(text);
-    if !path.is_absolute() {
-        return text.to_owned();
-    }
-    path.file_name()
+    Path::new(text)
+        .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
@@ -310,21 +450,22 @@ fn answer_word(answer: ConfirmAnswer) -> &'static str {
     }
 }
 
-/// The event line of a setter (doc 16 §3.11), its paths written as their last parts; `None` for an event no line of
-/// its own stands for: an action and Go to's Go (`App::dispatch` writes their action lines), the command search's run
-/// (the lines of what it ran), and the setters whose effect a later line carries or that are the platform's.
-pub(crate) fn event_line(event: &Event) -> Option<String> {
+/// The event line of a setter (doc 16 §3.11) at the open `form` ([`open_form`]), each path it holds written as its
+/// last part ([`event_paths`]); `None` for an event no line of its own stands for: an action and Go to's Go
+/// (`App::dispatch` writes their action lines), the command search's run (the lines of what it ran), and the setters
+/// whose effect a later line carries or that are the platform's.
+pub(crate) fn event_line(event: &Event, form: Option<&str>) -> Option<String> {
     let kind = |name: &str| ("event", Value::from(name));
-    let line = match event {
+    let line = match &event_paths(event, form, &last_part) {
         Event::FormField(field, text) => ordered(&[
             kind("form_field"),
             ("field", Value::from(field.as_str())),
-            ("text", without_folders(&Value::from(text.as_str()))),
+            ("text", Value::from(text.as_str())),
         ]),
         Event::FormTableCell(row, column, text) => {
             let mut members = vec![kind("form_table_cell"), ("row", Value::from(*row))];
             members.extend(column.map(|c| ("column", Value::from(c))));
-            members.push(("text", without_folders(&Value::from(text.as_str()))));
+            members.push(("text", Value::from(text.as_str())));
             ordered(&members)
         }
         Event::FormTableAdd => ordered(&[kind("form_table_add")]),
@@ -334,14 +475,14 @@ pub(crate) fn event_line(event: &Event) -> Option<String> {
         Event::SymbolAsk(action, params) => ordered(&[
             kind("symbol_ask"),
             ("action", Value::from(*action)),
-            ("params", without_folders(params)),
+            ("params", params.clone()),
         ]),
         Event::DismissBanner => ordered(&[kind("banner_dismiss")]),
         Event::DismissToast(serial) => ordered(&[kind("toast_dismiss"), ("serial", Value::from(*serial))]),
         Event::DisabledClick(action, params) => ordered(&[
             kind("disabled_click"),
             ("action", Value::from(*action)),
-            ("params", without_folders(params)),
+            ("params", params.clone()),
         ]),
         Event::Action(..)
         | Event::GotoGo(_)
@@ -693,15 +834,21 @@ mod record_tests {
         assert_eq!(replayed, window);
     }
 
-    /// A line names no folder: a path is written as its last part, a file dialog's answer as the file's name, and an
-    /// event line reads back as the event it was written from.
+    /// A line names no folder: a parameter its action takes as a path is written as its last part, a form's field its
+    /// form's action takes so as well, a file dialog's answer as the file's name; a text goes as it is, whatever it
+    /// holds; and an event line reads back as the event it was written from.
     #[test]
     fn lines_name_no_folder_and_event_lines_read_back() {
         let folder = std::env::temp_dir().join("plans");
         let file = folder.join("s.ew");
         assert_eq!(
-            action_line("file.open", &json!({"dir": file, "pages": ["101", folder]})),
-            r#"{"action":"file.open","params":{"dir":"s.ew","pages":["101","plans"]}}"#
+            action_line("file.open", &json!({"dir": file, "read_only": true})),
+            r#"{"action":"file.open","params":{"dir":"s.ew","read_only":true}}"#
+        );
+        let name = json!({"name": folder});
+        assert_eq!(
+            action_line("new_project.set", &name),
+            format!(r#"{{"action":"new_project.set","params":{name}}}"#)
         );
         assert_eq!(action_line("app.quit", &Value::Null), r#"{"action":"app.quit"}"#);
         assert_eq!(
@@ -722,13 +869,15 @@ mod record_tests {
             Event::DismissToast(7),
             Event::DisabledClick("edit.undo", json!({})),
         ] {
-            let line = event_line(&event).expect("an event line");
+            // Save as template…'s form, whose action takes its Folder as a path.
+            let form = Some("project.save_as_template");
+            let line = event_line(&event, form).expect("an event line");
             assert!(!line.contains(&*folder.to_string_lossy()), "{line}");
             let Ok(Value::Object(o)) = serde_json::from_str(&line) else {
                 panic!("{line} is an object");
             };
             let read = event_of_line(&o).unwrap_or_else(|e| panic!("{line}: {e}"));
-            assert_eq!(event_line(&read).as_deref(), Some(line.as_str()));
+            assert_eq!(event_line(&read, form).as_deref(), Some(line.as_str()));
         }
         let wrong = |v: Value| event_of_line(v.as_object().unwrap()).unwrap_err();
         assert_eq!(wrong(json!({"event": "drag"})), "unknown event `drag`");

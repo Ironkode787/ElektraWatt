@@ -89,7 +89,12 @@ fn text_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, value: &st
     if response.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
         if buffer != value {
-            set(events, meta.key, &buffer);
+            // The logo's file goes as Browse…'s does, by the action whose parameter says that it is a path.
+            if meta.key == LOGO_FIELD {
+                events.push(Event::Action("wizard.logo", json!({ "path": buffer })));
+            } else {
+                set(events, meta.key, &buffer);
+            }
         }
         None
     } else if response.has_focus() {

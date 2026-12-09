@@ -15,14 +15,16 @@ impl App {
             return self.apply_event(event);
         }
         let search = matches!(event, Event::PaletteRun | Event::PaletteClick(_));
-        let line = match session_record::event_line(&event) {
+        let form = session_record::open_form(&self.shell);
+        let line = match session_record::event_line(&event, form) {
             Some(line) => line,
             // A crash inside the run leaves this comment as the record's last line.
             None if search => "# the command search runs its entry".to_owned(),
             None => return self.apply_event(event),
         };
         let open = self.shell.palette().is_some();
-        self.recording(|r, shell| r.begin(shell, &line, false));
+        let sets = session_record::typed_field(&event, form);
+        self.recording(|r, shell| r.begin(shell, &line, false, sets));
         self.apply_event(event);
         if search {
             let closed = open && self.shell.palette().is_none();
@@ -121,7 +123,7 @@ impl App {
             return self.answer_pick(ctx, request, pick);
         }
         let line = session_record::pick_line(&pick);
-        self.recording(|r, shell| r.begin(shell, &line, true));
+        self.recording(|r, shell| r.begin(shell, &line, true, None));
         let record = self.record.take();
         self.answer_pick(ctx, request, pick);
         self.record = record;

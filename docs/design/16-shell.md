@@ -565,12 +565,13 @@ and `--record-session: <file> is the name of its command log; give the record an
 a banner ("The session record could not be written; it stops here and holds what came before."); the window goes on.
 
 **When a line is written.** The line of an input is written before the shell runs it and flushed, the comment with its
-outcome after it, so a crash leaves the record up to the input that caused it, that input included. The command log is
-written again, all or nothing (beside it, then renamed over it), after each input that changed it.
+outcome after it, so a crash leaves the record up to the input that caused it, that input included; a path being typed
+is written once the person moves on (below). The command log is written again, all or nothing (beside it, then renamed
+over it), after each input that changed it.
 
-**The lines.** The head is the header with the label `session of elektrawatt <version>` and the member
-`"clock":"lines"`, which says that its replay runs by its lines (below), then two comments: how to replay, and what is
-not written (below). Then a line per recorded input, each followed by a comment for each dispatch
+**The lines.** The head is the header with the label `session of elektrawatt <version>` and two members, which say how
+its replay runs: `"clock":"lines"`, by its lines (below), and `"paths":"names"`, its paths names in its folder (below).
+Then two comments: how to replay, and what is not written (below). Then a line per recorded input, each followed by a comment for each dispatch
 the input made, with the outcome's word and, for a refusal, its key (`# done`, `# refused reason-no-project`,
 `# failed`); never the worded sentence, which follows the language, and never a failure's message (`Outcome::Failed`
 keeps no kind). A setter that dispatches nothing (a form's field) has no comment. When the dispatch has another name
@@ -596,7 +597,7 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 | `GotoText` | `set_goto_text` | Not written: Go carries the text (`nav.goto`). A Go to closed without Go is lost |
 | `GotoGo` | `dispatch("nav.goto")` | The action line |
 | `WorkspaceText` | `set_workspace_text` | Not written: OK dispatches `view.workspace_save` with the name |
-| `FormField` | `set_form_field` | `{"event":"form_field","field":"title","text":"Motor"}`: a field's change acts besides setting it (New cable type… opens Parts, New page's folio follows its section) |
+| `FormField` | `set_form_field` | `{"event":"form_field","field":"title","text":"Motor"}`: a field's change acts besides setting it (New cable type… opens Parts, New page's folio follows its section). A path field's once, when the person moves on (below) |
 | `FormTableCell` | `set_form_table_cell` | `{"event":"form_table_cell","row":0,"column":1,"text":…}` (no `column`: the row's first cell) |
 | `FormTableAdd` | `add_form_table_row` | `{"event":"form_table_add"}` |
 | `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","row":0}` |
@@ -657,15 +658,27 @@ beside any session such as `ew symbol publish`). A UUIDv7's leading 48 bits are 
 minted, so the ids lines hold the session's times to the millisecond: when each new record was made. They are written
 only with `--record-session`, as the rest of the record.
 
-**What is never written.** A path the person did not choose as the record's own: every text of a line that is an
-absolute path of the system is written as its last part (`C:\…\Rookkast 7.ew` as `Rookkast 7.ew`), and a file dialog's
-answer as its name. The replay resolves a name in its working folder, a dialog's answer in the record's folder, which is
-why it runs in one folder with the files. A name, not the path relative to the record and not a placeholder: the record
-names no folder of the machine it was made on (a user folder carries the person's name), it replays on another machine
-and drive, and it needs no mapping given to the replay. Two files of one name in two folders read as one in a replay; a
-file outside its folder is copied in. On Linux and macOS a typed text that starts with `/` reads as a path and is
-written as its last part. No personal name read from the system (the user name of the project's lock file never reaches
-an action). Typed text is written as typed. The record is as safe to attach to a public issue as the project is.
+**What is never written.** A path the person did not choose as the record's own. Which values are paths, the actions
+say by their types: a parameter whose signature types it `path`, and a form's field whose form's action types it so.
+Each is written as its last part (`C:\…\Rookkast 7.ew` as `Rookkast 7.ew`), as a file dialog's answer is written as
+its name; a text of another type is written as typed, whatever it holds. So a value the window sends in a path
+parameter is a path and nothing else: New project's Create sends the built-in template as an empty `template`, and the
+wizard's logo file, typed, goes by `wizard.logo`, as Browse…'s answer does.
+
+A path is not written while it is typed. Each key sets the field again in the window; the line of a screen's own
+control called with one path (New project's and the wizard's Folder, the wizard's logo) or of a form's path field is
+held until the person's next input and written once then, unless that input sets the same path again over a setting
+that was done. A crash while a path is typed loses it, and the record ends with the last one typed.
+
+The header's `"paths":"names"` says that the record's paths are names: the replay finds each in the record's folder,
+as it finds a dialog's answer, which is why it runs in one folder with the files. A script without it, as a hand-written
+one, gives its paths to the shell as written. A name, not the path relative to the record and not a placeholder: the
+record names no folder of the machine it was made on (a user folder carries the person's name), it replays on another
+machine and drive, and it needs no mapping given to the replay. Two files of one name in two folders read as one in a
+replay; a file outside its folder is copied in, a template New project started from too; a folder typed without its
+drive (which New project reads from the projects folder) is found in the record's folder. No personal name read from
+the system (the user name of the project's lock file never reaches an action). The record is as safe to attach to a
+public issue as the project is.
 
 **What a replay does not reproduce.** The time between inputs (the replay runs on its own frame clock); the pointer's
 paths of the dock's drags and the layout they leave; the window's size and scale (the canvas's size is in the

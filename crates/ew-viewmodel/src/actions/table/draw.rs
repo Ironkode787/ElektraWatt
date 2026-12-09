@@ -2139,7 +2139,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "name?:text, folder?:text, pages?:bool, use?:bool",
+        "name?:text, folder?:path, pages?:bool, use?:bool",
         placed(
             place(
                 Group::Standards,

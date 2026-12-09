@@ -634,7 +634,8 @@ impl App {
         // The session record's line goes first, so a crash leaves the record up to this input.
         if self.record.is_some() {
             let line = session_record::action_line(action, params);
-            self.recording(|r, shell| r.begin(shell, &line, false));
+            let sets = session_record::typed_path(action, params);
+            self.recording(|r, shell| r.begin(shell, &line, false, sets));
         }
         self.run(Some(action), |shell| shell.dispatch(action, params));
         self.recording(|r, shell| r.end(shell, Some(action)));

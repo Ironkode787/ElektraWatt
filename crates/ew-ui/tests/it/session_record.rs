@@ -623,3 +623,101 @@ fn a_line_that_mints_one_id_more_than_the_record_holds_is_named_and_the_replay_g
         "{transcript}"
     );
 }
+
+/// Types `text` key by key into the text field labelled `label`, each key in a frame of its own as a person types it,
+/// over what the field held (Ctrl+A first).
+fn type_into(h: &mut Harness<'_, App>, label: &str, text: &str) {
+    use egui_kittest::kittest::NodeT as _;
+    h.get_all_by_role(egui::Role::TextInput)
+        .find(|n| n.accesskit_node().label().as_deref() == Some(label))
+        .unwrap_or_else(|| panic!("no field {label}"))
+        .focus();
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    for key in text.chars() {
+        h.event(egui::Event::Text(key.to_string()));
+        h.run_ok();
+    }
+}
+
+/// The names of the folders under `dir` that hold a project or a template (its `manifest.json`), in order.
+fn made_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = files(dir)
+        .into_keys()
+        .filter(|f| f.file_name().is_some_and(|n| n == "manifest.json"))
+        .filter_map(|f| Some(f.parent()?.file_name()?.to_string_lossy().into_owned()))
+        .collect();
+    names.sort();
+    names
+}
+
+/// A folder under the person's own (as `C:\Users\somebody\Documents\cabinet`) typed key by key into each field that
+/// holds a path: New project's Folder, the wizard's logo file and its Folder, Save as template's Folder. Each key sets
+/// the field again in the window; the record writes each path once, by its last part, when the person moves on, and
+/// never the folders above it, and the replay finds those parts in its own folder and makes what the window made.
+#[test]
+fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
+    use ew_viewmodel::wizard::Step;
+    let tmp = Tmp::new();
+    let cabinet = tmp.path("window").join("somebody").join("Documents").join("cabinet");
+    let logo = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10"/></svg>"#;
+    std::fs::create_dir_all(&cabinet).unwrap();
+    std::fs::write(cabinet.join("logo.svg"), logo).unwrap();
+    std::fs::create_dir_all(tmp.path("replay")).unwrap();
+    std::fs::write(tmp.path("replay/logo.svg"), logo).unwrap();
+    let typed = cabinet.to_string_lossy().into_owned();
+    record(&tmp, |h, _| {
+        send(h, "file.new", json!({}));
+        type_into(h, "Folder", &typed);
+        send(h, "new_project.set", json!({"name": "Cabinet one"}));
+        h.get_by_label("Create").click();
+        h.run_ok();
+        finish_jobs(h);
+        send(h, "project.save_as_template", json!({}));
+        type_into(h, "Folder", &typed);
+        // The form's Primary (the command bar has a button of that name too).
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+        h.run_ok();
+        send(h, "tools.company_standard", json!({}));
+        send(
+            h,
+            "wizard.set",
+            json!({"field": "company_name", "value": "Example Panels"}),
+        );
+        let logo = cabinet.join("logo.svg");
+        type_into(h, "Logo file (SVG; PNG or JPEG print rasterised)", &logo.to_string_lossy());
+        // The field left: the logo goes.
+        h.get_by_label("Company name").focus();
+        h.run_ok();
+        send(h, "wizard.goto", json!({"step": Step::Review.index()}));
+        type_into(h, "Folder", &typed);
+        h.get_by_label("Create the company standard").click();
+        h.run_ok();
+        finish_jobs(h);
+        send(h, "wizard.cancel", json!({}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    for folder in ["somebody", "Documents"] {
+        assert!(
+            !text.lines().any(|l| l.contains(folder)),
+            "no line names {folder}: {text}"
+        );
+    }
+    for line in [
+        r#"{"action":"new_project.set","params":{"folder":"cabinet"}}"#,
+        r#"{"event":"form_field","field":"folder","text":"cabinet"}"#,
+        r#"{"action":"wizard.logo","params":{"path":"logo.svg"}}"#,
+        r#"{"action":"wizard.folder","params":{"folder":"cabinet"}}"#,
+    ] {
+        assert_eq!(
+            text.lines().filter(|l| *l == line).count(),
+            1,
+            "{line} once: {text}"
+        );
+    }
+    let (code, transcript, _) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}\nthe record:\n{text}");
+    let made = made_in(&tmp.path("window"));
+    assert_eq!(made.len(), 4, "the sample's copy, a project and two templates: {made:?}");
+    assert_eq!(made_in(&tmp.path("replay")), made, "{transcript}");
+}

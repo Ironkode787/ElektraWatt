@@ -53,7 +53,9 @@
 //! canvas's tiles and the page view's image are waited for in the frame that asked for them, and a running job is
 //! waited for by blocking on it, never on time. A session record's header says `"clock":"lines"` (doc 16 §3.11): its
 //! replay runs on [`crate::clock::Clock::Lines`], whose time changes no state; a job ends at a wait line only, a toast
-//! closes at its line only, the canvas rests at its lines only.
+//! closes at its line only, the canvas rests at its lines only. Its header's `"paths":"names"` says that each path of
+//! its lines (an action's parameter its signature types `path`, a form's field its form's action types so) is a name,
+//! which the runner finds in the script's folder as it finds a pick's.
 
 use std::cell::RefCell;
 use std::io::{self, BufRead, Write};
@@ -1829,6 +1831,8 @@ fn drive(
     };
     let mut number = 0usize;
     let mut not_done = 0usize;
+    // Whether the script's paths are names in its folder (a session record's).
+    let mut named_paths = false;
     // What was minted before the script is none of its lines'.
     let _ = ids.tape.settle();
     let mut lines = lines.enumerate().peekable();
@@ -1839,13 +1843,16 @@ fn drive(
             Ok(l) => l,
             Err(e) => return Ok(Err(e)),
         };
-        // A session record says so in its header: nothing of its replay happens by the runner's own time.
-        if header
-            && parser.header_seen()
-            && crate::session_record::by_lines(&raw)
-            && let Some(app) = driver.app.as_mut()
-        {
-            app.replay_by_lines();
+        // A session record says so in its header: nothing of its replay happens by the runner's own time, and its
+        // paths are names in its folder.
+        if header && parser.header_seen() {
+            use crate::session_record::{BY_LINES, NAMED_PATHS, says};
+            if says(&raw, BY_LINES)
+                && let Some(app) = driver.app.as_mut()
+            {
+                app.replay_by_lines();
+            }
+            named_paths = says(&raw, NAMED_PATHS);
         }
         // A line's IDs: the ids lines after it, comment and blank lines between them read here.
         if ids.ahead && matches!(line, Line::Action(_) | Line::Input(..) | Line::Event(..)) {
@@ -1873,8 +1880,12 @@ fn drive(
                     sink,
                 )?;
             }
-            Line::Action(step) => {
+            Line::Action(mut step) => {
                 number += 1;
+                if named_paths {
+                    step.params =
+                        crate::session_record::params_found_in(&step.action, &step.params, &driver.script_dir);
+                }
                 let shell = driver.shell_mut();
                 let result = script::run_step(shell, &mut ext, number, &step);
                 // An action line's own dispatches are its outcome, not an input's.
@@ -1910,6 +1921,12 @@ fn drive(
             Line::Event(value, event) => {
                 number += 1;
                 if let Some(app) = driver.app.as_mut() {
+                    let event = if named_paths {
+                        let form = crate::session_record::open_form(app.shell());
+                        crate::session_record::event_found_in(&event, form, &driver.script_dir)
+                    } else {
+                        event
+                    };
                     app.apply(event);
                     // The model changed under the window, as after an action line.
                     driver.last_delay = None;

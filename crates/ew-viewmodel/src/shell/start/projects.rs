@@ -188,11 +188,12 @@ pub(crate) fn refusal_text(file: &str, refusal: &Refusal) -> String {
 }
 
 impl ShellModel {
-    /// The template of a new project: the `template` parameter (`builtin` or a directory), else the template the
-    /// settings use for new projects when it still is a directory, else the built-in one.
+    /// The template of a new project: the `template` parameter (`builtin`, or empty as New project's Create sends it,
+    /// or a directory), else the template the settings use for new projects when it still is a directory, else the
+    /// built-in one.
     fn template_dir(&self, p: &Map<String, Value>) -> Result<Option<PathBuf>, Outcome> {
         match string_param(p, "template")? {
-            Some("builtin") => Ok(None),
+            Some("builtin" | "") => Ok(None),
             Some(dir) => Ok(Some(PathBuf::from(dir))),
             None => Ok(self
                 .settings
