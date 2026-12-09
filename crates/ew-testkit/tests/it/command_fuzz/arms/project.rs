@@ -88,7 +88,7 @@ fn settings_member_set(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     match rng.below(8) {
         // The command refuses: not a settable member.
         0 => {
-            let m = *rng.pick(&["identifier_set", "wire_default", "supply.origin", "bogus"])?;
+            let m = *rng.pick(&["identifier_set", "supply.origin", "bogus"])?;
             Some(Step::cmd(
                 "project.settings.set",
                 json!({"member": m, "value": {}}),

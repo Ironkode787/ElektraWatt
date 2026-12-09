@@ -83,7 +83,7 @@ fn a_function_with_the_retired_part_use_member_opens_keeps_it_and_derives_as_wit
 }
 
 /// A project whose settings hold `wire_default`, a member no version wrote or reads (a hand edit): it opens without
-/// it, and its next save writes the settings without it.
+/// it.
 #[test]
 fn the_setting_wire_default_is_dropped_on_open() {
     let (mut project, records, lib) = common::sample_records();
