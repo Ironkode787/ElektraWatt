@@ -141,6 +141,11 @@ fn a_properties_row_refused_by_its_type_is_worded_by_its_error() {
         NOT_NFC.0,
         NOT_NFC.1,
     );
+    // The row is the place: the refusal names no other ("op "De parameters"" was the empty place of the value read).
+    for (lang, at) in [("nl-NL", " op \""), ("en-GB", " at \"")] {
+        let (_, words) = refusal(&mut s, "fields.set", set("function_text", "Cafe\u{301}"), lang);
+        assert!(!words.contains(at), "{words}");
+    }
     assert_in_words(
         &mut s,
         "fields.set",

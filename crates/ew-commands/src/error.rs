@@ -496,6 +496,8 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
             ),
         },
         E::Invalid { path, message } => text!("refusal-schema-invalid", message, pointer(path)),
+        // A cause at the root of what was read (a value read alone, as Properties' row is) has no place to name.
+        E::Cause { path, cause } if path.is_empty() => cause_text(cause),
         E::Cause { path, cause } => text!("refusal-schema-invalid", cause_text(cause), pointer(path)),
         E::CompanyCodeIsIec(code) => text!("refusal-schema-company-code-iec", code),
     }
