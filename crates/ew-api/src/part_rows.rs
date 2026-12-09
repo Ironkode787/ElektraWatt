@@ -154,6 +154,23 @@ fn without_unit<'t>(path: &str, text: &'t str) -> &'t str {
         .map_or(text, str::trim_end)
 }
 
+/// `why`, a refusal that quotes `number` (the text read without its unit, [`without_unit`]), quoting the text as it was
+/// typed, `typed`, in its place: a refusal quotes what the person typed, whole.
+fn quoting_typed(why: crate::Text, number: &str, typed: &str) -> crate::Text {
+    let Some((key, english)) = crate::TEXTS.iter().find(|(key, _)| *key == why.key()) else {
+        return why;
+    };
+    let args = why
+        .args()
+        .iter()
+        .map(|arg| match arg {
+            ew_l10n::TextArg::Plain(s) if s == number => ew_l10n::TextArg::Plain(typed.to_owned()),
+            arg => arg.clone(),
+        })
+        .collect();
+    crate::Text::checked_by_macro(key, english, Some(crate::catalogue), args)
+}
+
 /// Whether a column holds a reference to a part (an accessory's `part`), which the editor reads and types as the
 /// part's number.
 fn is_part_ref(ty: &FieldType) -> bool {
@@ -919,8 +936,9 @@ impl Session {
         text: &str,
         docs: &mut Vec<Value>,
     ) -> Result<Value, DraftMessage> {
-        // A number typed with the unit the sheet writes after it is that number.
-        let t = without_unit(field, text.trim());
+        // A number typed with the unit the sheet writes after it is that number; a refusal quotes the text as typed.
+        let typed = text.trim();
+        let t = without_unit(field, typed);
         if t.is_empty() {
             return Ok(Value::Null);
         }
@@ -941,13 +959,13 @@ impl Session {
                 .and_then(|n| i64::try_from(n).ok())
                 .filter(|n| *n > 0 || (!positive && *n == 0))
                 .map(Value::from)
-                .ok_or_else(|| message(field, key!("error-part-length"), &[t]));
+                .ok_or_else(|| message(field, key!("error-part-length"), &[typed]));
         }
         let member = field.rsplit('.').next().unwrap_or(field);
         // The grid's own words, in the window's language.
         let value = self
             .parse_typed_text(ty, member, t)
-            .map_err(|e| said(field, e.why(t)))?;
+            .map_err(|e| said(field, quoting_typed(e.why(typed), t, typed)))?;
         Ok(value)
     }
 

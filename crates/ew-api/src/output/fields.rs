@@ -787,6 +787,60 @@ mod tests {
         assert!(matches!(parse(FieldType::Dec3, "x"), Err(InputError::Invalid(_))));
     }
 
+    /// A refusal quotes the text as typed, a number too large is out of range, a bound reads in words and a word not
+    /// among a field's or a column's values lists them as a file holds them (review pass 4).
+    #[test]
+    fn a_refusal_quotes_the_text_as_typed_and_names_its_bounds_in_words() {
+        let why = |ty: FieldType, text: &str| parse(ty, text).unwrap_err().why(text).to_string();
+        let pink = why(FieldType::Colour, "pink");
+        assert!(pink.starts_with("`pink` is not a colour code"), "{pink}");
+        assert_eq!(
+            why(FieldType::Quantity, "1,5,5 V"),
+            "`1,5,5 V` is not a decimal number"
+        );
+        assert_eq!(why(FieldType::Csa, "AWG x"), "`AWG x` is not an AWG size");
+        assert_eq!(
+            why(FieldType::Dec3, "99999999999999999999"),
+            "`99999999999999999999` is out of range"
+        );
+        assert_eq!(
+            why(FieldType::Quantity, "99999999999999999999 A"),
+            "`99999999999999999999 A` is out of range"
+        );
+        let int = |min, max| FieldType::Int { min, max };
+        assert_eq!(
+            why(int(None, None), "99999999999999999999"),
+            "`99999999999999999999` is out of range"
+        );
+        assert_eq!(why(int(Some(0), None), "-5"), "-5 is below 0");
+        assert_eq!(why(int(None, Some(10)), "11"), "11 is above 10");
+        assert_eq!(
+            why(int(Some(0), Some(10)), "11"),
+            "11 is out of range: a value must lie between 0 and 10"
+        );
+        let state = FieldType::Enum {
+            options: vec!["used".to_owned(), "spare".to_owned()],
+        };
+        let e = parse(state, "gebruikt").unwrap_err();
+        assert_eq!(
+            e.why("gebruikt"),
+            "`gebruikt` is not one of this field's values: `used`, `spare`"
+        );
+        assert_eq!(
+            e.why_in_column("gebruikt"),
+            "`gebruikt` is not one of this column's values: `used`, `spare`"
+        );
+        let dutch = |t: crate::Text| crate::catalogue().text_or_english(&t, "nl-NL");
+        assert_eq!(
+            dutch(e.why_in_column("gebruikt")),
+            "`gebruikt` is geen van de waarden voor deze kolom: `used`, `spare`"
+        );
+        assert_eq!(
+            dutch(parse(int(Some(0), None), "-5").unwrap_err().why("-5")),
+            "-5 is lager dan 0"
+        );
+    }
+
     #[test]
     fn units_csa_nm_and_colours() {
         assert_eq!(

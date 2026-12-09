@@ -54,6 +54,8 @@ refusal-words-cp-other-page = a connection point of another page
 # The property grid's own parse errors: a typed value that is not one of its field's type.
 refusal-input-scale = `{ $p0 }` is not a scale; type 1:n with n a whole number from 1 to 4294967295
 refusal-input-decimal = `{ $p0 }` is not a decimal number
+# A number too large or too small for any value.
+refusal-input-out-of-range = `{ $p0 }` is out of range
 refusal-input-awg = `{ $p0 }` is not an AWG size
 refusal-input-mm = `{ $p0 }` is not a length: type millimetres (at most 6 decimals), or the length with its unit, such as 2 m or 35 cm
 refusal-input-rect = `{ $p0 }` is not a rectangle: type its place and its size in millimetres, such as 20, 15 mm · 60 × 40 mm
@@ -66,7 +68,9 @@ refusal-input-text-control = a text has no line breaks or control characters
 refusal-input-yes-no = `{ $p0 }` is not yes or no
 refusal-input-whole = `{ $p0 }` is not a whole number
 refusal-input-bus-address = `{ $p0 }` is no bus address: type a station number, a PROFINET name with its IP address, pos and alias (EtherCAT), port and number (IO-Link), or TBD
-refusal-input-range = { $p0 } is outside { $p1 }..{ $p2 }
+refusal-input-range = { $p0 } is out of range: a value must lie between { $p1 } and { $p2 }
+refusal-input-below = { $p0 } is below { $p1 }
+refusal-input-above = { $p0 } is above { $p1 }
 refusal-input-no-unit = `{ $p0 }` has no unit; units: { $p1 }
 refusal-input-ac-dc = `{ $p0 }`: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
 refusal-input-no-node = no structure node `{ $p0 }` of this aspect
@@ -89,8 +93,13 @@ refusal-tech-value = { $p0 } does not read as a technical value ({ $p1 }): type 
 refusal-tech-value-device = the device is not in the project
 refusal-input-no-part-copy = the project has no part copy `{ $p0 }`
 error-no-part = The project has no part with the part number { $p0 }: choose one of the project's parts from the list
-# A word that is not one of an enumerated field's, the field's words listed.
+# A word typed in the window that is not one of an enumerated field's, the field's words listed as the window
+# shows them.
 error-not-one-of = "{ $p0 }" is not one of the choices: { $p1 }.
+# A word of a file that is not one of an enumerated field's, the values listed as a file holds them: a field's
+# (a part's sheet, a row of a parts table), a column's (a table round trip).
+refusal-input-not-a-value = `{ $p0 }` is not one of this field's values: { $p1 }
+refusal-input-not-a-column-value = `{ $p0 }` is not one of this column's values: { $p1 }
 refusal-input-ambiguous = `{ $p0 }` reads in more than one way: write it so that it reads one way
 refusal-input-quantity = `{ $p0 }` is not a quantity above 0
 refusal-input-not-a-field = `{ $p0 }` is not a field of { $p1 }

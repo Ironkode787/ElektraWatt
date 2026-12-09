@@ -219,8 +219,8 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
         [
             (
                 "In".to_owned(),
-                "`99999999999999999999` is not a decimal number".to_owned(),
-                "`99999999999999999999` is geen decimaal getal".to_owned(),
+                "`99999999999999999999 A` is out of range".to_owned(),
+                "`99999999999999999999 A` ligt buiten het bereik".to_owned(),
             ),
             (
                 "Article".to_owned(),
@@ -237,6 +237,44 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
                     .to_owned(),
             ),
         ]
+    );
+}
+
+/// A refusal quotes the cell as it was typed, its unit and letters with it: a mass in grams typed in kilograms, a
+/// colour in small letters (review pass 4).
+#[test]
+fn a_refused_cell_is_quoted_as_typed() {
+    let tmp = ew_testdir::Tmp::new("parts-set-typed");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Mass\nExample;Q-2;device;1,5,5 kg\nExample;Q-3;device;1,5,5 g\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("mech.mass", "Mass"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let words: Vec<String> = set
+        .rows
+        .iter()
+        .map(|r| match &r.status {
+            SetStatus::Refused(SetRefusal::Field { why, .. }) => {
+                let ew_api::PartDraftError::Field(m) = why.as_ref() else {
+                    panic!("{why:?}")
+                };
+                ew_api::catalogue().text_or_english(&m.text, "en-GB")
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        words,
+        ["`1,5,5 kg` is not a whole number", "`1,5,5 g` is not a whole number"]
     );
 }
 

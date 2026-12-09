@@ -420,7 +420,7 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
     assert_eq!(
         rest,
         [
-            "\"Rij 3 is geweigerd: in kolom In: `99999999999999999999` is geen decimaal getal\"",
+            "\"Rij 3 is geweigerd: in kolom In: `99999999999999999999 A` ligt buiten het bereik\"",
             "\"Rij 4 is geweigerd: in kolom Article: de identificatie bevat een stuurteken\"",
             "\"Rij 5 is geweigerd: in kolom In: `24 VDC`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is \
              het type van een potentiaal, in te stellen bij haar definitie\"",

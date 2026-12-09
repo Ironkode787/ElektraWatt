@@ -108,15 +108,40 @@ pub enum InputError {
 }
 
 impl InputError {
-    /// Why `typed` does not parse, in words of every variant: where no one picks a reading (the table round trip, a
-    /// part's sheet and the rows of a parts table), two readings are a refusal too.
+    /// Why `typed`, a field's text (a part's sheet, a row of a parts table), does not parse, in words of every
+    /// variant: where no one picks a reading, two readings are a refusal too; a word not among the field's values
+    /// lists them as a file holds them.
     pub fn why(&self, typed: &str) -> crate::Text {
+        self.words(typed, false)
+    }
+
+    /// [`InputError::why`] for a cell of a table round trip: a word not among the column's values.
+    pub fn why_in_column(&self, typed: &str) -> crate::Text {
+        self.words(typed, true)
+    }
+
+    fn words(&self, typed: &str, column: bool) -> crate::Text {
+        // Stored words as a file holds them, each quoted: "`used`, `spare`".
+        let quoted = |options: &[String]| {
+            options
+                .iter()
+                .map(|o| format!("`{o}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         match self {
             InputError::Invalid(why) => why.clone(),
             InputError::UnknownPart(number) => text!("error-no-part", number.as_str()),
             InputError::Ambiguous { .. } => text!("refusal-input-ambiguous", typed.trim()),
+            InputError::NotOneOf { typed, options } if column => {
+                text!(
+                    "refusal-input-not-a-column-value",
+                    typed.as_str(),
+                    quoted(options)
+                )
+            }
             InputError::NotOneOf { typed, options } => {
-                text!("error-not-one-of", typed.as_str(), options.join(", "))
+                text!("refusal-input-not-a-value", typed.as_str(), quoted(options))
             }
         }
     }
@@ -169,8 +194,9 @@ fn invalid(text: crate::Text) -> InputError {
     InputError::Invalid(text)
 }
 
-/// A decimal input: `1,500` and `1.500` are ambiguous (doc 16 §6.3).
-fn parse_dec3(text: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, InputError> {
+/// A decimal input: `1,500` and `1.500` are ambiguous (doc 16 §6.3). `typed` is the text a refusal quotes: the whole
+/// text the number stands in (`1,5,5 V`, `AWG x`).
+fn parse_dec3(text: &str, typed: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, InputError> {
     let t = text.trim();
     let b = t.as_bytes();
     // `^[0-9]{1,3}[.,][0-9]{3}$`
@@ -181,7 +207,7 @@ fn parse_dec3(text: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, Input
     if ambiguous {
         let int: String = t[..t.len() - 4].to_owned();
         let frac: String = t[t.len() - 3..].to_owned();
-        let refused = |_| invalid(text!("refusal-input-decimal", t));
+        let refused = |_| invalid(text!("refusal-input-decimal", typed));
         let decimal = Dec3::parse_lenient(&format!("{int}.{frac}")).map_err(refused)?;
         let thousands = Dec3::parse_lenient(&format!("{int}{frac}")).map_err(refused)?;
         return Err(InputError::Ambiguous {
@@ -199,27 +225,31 @@ fn parse_dec3(text: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, Input
     }
     Dec3::parse_lenient(t)
         .map(|d| wrap(dec3_text(d)))
-        .map_err(|_| invalid(text!("refusal-input-decimal", t)))
+        .map_err(|e| match e {
+            ew_units::UnitsError::DecimalOverflow => invalid(text!("refusal-input-out-of-range", typed)),
+            _ => invalid(text!("refusal-input-decimal", typed)),
+        })
 }
 
 /// A cross-section as Properties shows it, or with a space before the gauge: `0.75`, `0.75 mm²`, `AWG18`, `AWG 18`,
 /// `18 AWG`, `AWG2/0`, `250 kcmil`.
 fn parse_csa(text: &str) -> Result<Value, InputError> {
     let t = text.trim();
+    // A refusal quotes the text as typed.
     let awg = |n: &str| -> Result<Value, InputError> {
         let n = n.trim();
         let value = if let Some(zeros) = n.strip_suffix("/0") {
             let k: i64 = zeros
                 .parse()
-                .map_err(|_| invalid(text!("refusal-input-awg", n)))?;
+                .map_err(|_| invalid(text!("refusal-input-awg", t)))?;
             if !(1..=4).contains(&k) {
-                return Err(invalid(text!("refusal-input-awg", n)));
+                return Err(invalid(text!("refusal-input-awg", t)));
             }
             1 - k
         } else {
-            let k: i64 = n.parse().map_err(|_| invalid(text!("refusal-input-awg", n)))?;
+            let k: i64 = n.parse().map_err(|_| invalid(text!("refusal-input-awg", t)))?;
             if !(1..=40).contains(&k) {
-                return Err(invalid(text!("refusal-input-awg", n)));
+                return Err(invalid(text!("refusal-input-awg", t)));
             }
             k
         };
@@ -233,13 +263,13 @@ fn parse_csa(text: &str) -> Result<Value, InputError> {
         return awg(rest);
     }
     if let Some(rest) = lower.strip_suffix("kcmil") {
-        return parse_dec3(rest, &|d| serde_json::json!({ "kcmil": d }));
+        return parse_dec3(rest, t, &|d| serde_json::json!({ "kcmil": d }));
     }
     let number = t
         .strip_suffix("mm²")
         .or_else(|| t.strip_suffix("mm2"))
         .unwrap_or(t);
-    parse_dec3(number, &Value::String)
+    parse_dec3(number, t, &Value::String)
 }
 
 /// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.
@@ -253,7 +283,11 @@ fn parse_nm(text: &str) -> Result<Value, InputError> {
 /// One or two colour codes separated by space, `/` or nothing (`GNYE`).
 fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, InputError> {
     let t = text.trim();
-    let known = |c: &str| c.parse::<IecColour>().is_ok() || company.iter().any(|(k, _)| k == c);
+    // A code in any case; a refusal quotes it as typed.
+    let known = |c: &str| {
+        let c = c.to_uppercase();
+        c.parse::<IecColour>().is_ok() || company.iter().any(|(k, _)| *k == c)
+    };
     let accepted = || {
         let mut all: Vec<String> = IecColour::ALL.iter().map(|c| c.as_str().to_owned()).collect();
         all.extend(company.iter().map(|(c, _)| c.clone()));
@@ -278,7 +312,7 @@ fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, Input
     let mut tokens: Vec<String> = t
         .split(|c: char| c.is_whitespace() || c == '/')
         .filter(|s| !s.is_empty())
-        .map(str::to_uppercase)
+        .map(str::to_owned)
         .collect();
     if tokens.is_empty() {
         return Err(invalid(text!("refusal-input-colour-none")));
@@ -309,7 +343,9 @@ fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, Input
             return Err(unknown(code));
         }
     }
-    Ok(Value::Array(tokens.into_iter().map(Value::String).collect()))
+    Ok(Value::Array(
+        tokens.iter().map(|c| Value::String(c.to_uppercase())).collect(),
+    ))
 }
 
 /// A parsed value without notes.
@@ -385,7 +421,7 @@ pub(crate) fn parse_input(
             _ => Err(invalid(text!("refusal-input-yes-no", text.trim()))),
         },
         FieldType::Int { min, max } => parse_int(text, *min, *max),
-        FieldType::Dec3 => parse_dec3(text, &Value::String).map(|value| ParsedInput {
+        FieldType::Dec3 => parse_dec3(text, text.trim(), &Value::String).map(|value| ParsedInput {
             value,
             notes: Vec::new(),
         }),
@@ -479,16 +515,22 @@ pub(crate) fn parse_input(
 /// A whole number within the schema's bounds.
 fn parse_int(text: &str, min: Option<i64>, max: Option<i64>) -> Result<ParsedInput, InputError> {
     let t = text.trim();
-    let n: i64 = t.parse().map_err(|_| invalid(text!("refusal-input-whole", t)))?;
-    if min.is_some_and(|m| n < m) || max.is_some_and(|m| n > m) {
-        return Err(invalid(text!(
-            "refusal-input-range",
-            n.to_string(),
-            min.map_or_else(String::new, |m| m.to_string()),
-            max.map_or_else(String::new, |m| m.to_string())
-        )));
-    }
-    plain(Value::from(n))
+    let n: i64 = t.parse().map_err(|e: std::num::ParseIntError| match e.kind() {
+        std::num::IntErrorKind::PosOverflow | std::num::IntErrorKind::NegOverflow => {
+            invalid(text!("refusal-input-out-of-range", t))
+        }
+        _ => invalid(text!("refusal-input-whole", t)),
+    })?;
+    // The bounds in words: a range without an upper or a lower bound has none to name.
+    let why = match (min, max) {
+        (Some(lo), Some(hi)) if n < lo || n > hi => {
+            text!("refusal-input-range", t, lo.to_string(), hi.to_string())
+        }
+        (Some(lo), None) if n < lo => text!("refusal-input-below", t, lo.to_string()),
+        (None, Some(hi)) if n > hi => text!("refusal-input-above", t, hi.to_string()),
+        _ => return plain(Value::from(n)),
+    };
+    Err(invalid(why))
 }
 
 /// A number with its unit.
@@ -522,7 +564,7 @@ fn parse_quantity(text: &str) -> Result<ParsedInput, InputError> {
         return Err(invalid(text!("refusal-input-no-unit", t, units.join(", "))));
     };
     let number = t[..t.len() - spelling.len()].trim();
-    parse_dec3(number, &|d| serde_json::json!({ "value": d, "unit": unit })).map(|value| ParsedInput {
+    parse_dec3(number, t, &|d| serde_json::json!({ "value": d, "unit": unit })).map(|value| ParsedInput {
         value,
         notes: Vec::new(),
     })

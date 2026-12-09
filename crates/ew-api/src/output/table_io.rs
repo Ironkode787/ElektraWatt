@@ -1099,7 +1099,7 @@ impl Merge<'_> {
             Ok(parsed) => CellValue::Valid(parsed.value),
             Err(e) => {
                 line.outcome = CellOutcome::Refused;
-                line.reason = Some(e.why(&input));
+                line.reason = Some(e.why_in_column(&input));
                 import.cells.push(line);
                 return;
             }
