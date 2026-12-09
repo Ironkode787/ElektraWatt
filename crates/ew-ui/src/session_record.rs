@@ -128,11 +128,11 @@ impl SessionRecord {
     }
 
     /// Appends `line` and flushes it, so a crash leaves the record up to the input that caused it: the one place a
-    /// line is written. A text in it that names a folder the session knows ([`Folders`]) is cut first, and a comment
-    /// says so.
+    /// line is written. A text in it that is a path in a folder the session knows ([`Folders`]) is cut first, and a
+    /// comment says so.
     fn write(&mut self, line: &str) -> io::Result<()> {
         let (line, note) = self.folders.cut(line);
-        for line in line.as_deref().into_iter().chain(note) {
+        for line in std::iter::once(line.as_str()).chain(note) {
             self.file.write_all(line.as_bytes())?;
             self.file.write_all(b"\n")?;
         }
@@ -560,12 +560,10 @@ pub(crate) fn params_here(action: &str, params: &Value, shell: &ShellModel) -> R
 /// The comment after a line whose text named a folder of this machine and was cut ([`Folders`]).
 const CUT: &str = "# a text of the line above named a folder of this machine: it holds the path's last part";
 
-/// The comment in place of a comment that named a folder of this machine ([`Folders`]).
-const LEFT_OUT: &str = "# a comment here named a folder of this machine: it is left out";
-
-/// The folders of this machine that the session knows and no line of its record names (doc 16 §3.11): the person's
-/// home folder, the temporary folder, the folder the program was started in, the settings folder and the folder of
-/// each project it opened, each as [`compared`] writes it.
+/// The folders of this machine that the session knows, of which a text that is a path in one is cut to its last part
+/// (doc 16 §3.11): the person's home folder, the temporary folder, the folder the program was started in, the
+/// settings folder and the folder of each project it opened, each as [`compared`] writes it. Another text is written
+/// as the person typed it, a path in it too.
 #[derive(Debug, Default)]
 struct Folders(Vec<String>);
 
@@ -592,28 +590,28 @@ impl Folders {
         }
     }
 
-    /// Whether `text` names one of the folders, or a file or a folder in one.
-    fn named_in(&self, text: &str) -> bool {
+    /// Whether `text` is one of the folders, or a file or a folder in one.
+    fn holds(&self, text: &str) -> bool {
         let text = compared(text);
         self.0.iter().any(|folder| {
-            text.match_indices(folder.as_str())
-                .any(|(at, _)| matches!(text[at + folder.len()..].chars().next(), None | Some('/')))
+            text.strip_prefix(folder.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         })
     }
 
-    /// `line` as it may be written, and the comment that follows it: each text of a JSON line that names a folder cut to
-    /// its last part as a path is ([`last_part`]), and [`CUT`] after it. A line that is no JSON (a comment) and holds
-    /// one is left out, [`LEFT_OUT`] in its place.
-    fn cut(&self, line: &str) -> (Option<String>, Option<&'static str>) {
+    /// `line` as it may be written, and the comment that follows it: each text of a JSON line that is a path in a
+    /// folder cut to its last part ([`last_part`]), and [`CUT`] after it. A comment the writer makes holds no text a
+    /// person typed, and goes as it is.
+    fn cut(&self, line: &str) -> (String, Option<&'static str>) {
         let seen = compared(line);
         if !self.0.iter().any(|folder| seen.contains(folder.as_str())) {
-            return (Some(line.to_owned()), None);
+            return (line.to_owned(), None);
         }
         let Ok(mut value) = serde_json::from_str::<Value>(line) else {
-            return (None, Some(LEFT_OUT));
+            return (line.to_owned(), None);
         };
         if !self.cut_value(&mut value) {
-            return (Some(line.to_owned()), None);
+            return (line.to_owned(), None);
         }
         let cut = match &value {
             // `action`, `event` and `input` first, as a record reads them ([`ordered`]); the rest as `serde_json` sorts.
@@ -625,31 +623,18 @@ impl Folders {
             }
             other => other.to_string(),
         };
-        (Some(cut), Some(CUT))
+        (cut, Some(CUT))
     }
 
-    /// Cuts each text in `value` that names a folder to its last part ([`Folders::cut`]); whether one was.
+    /// Cuts each text in `value` that is a path in a folder to its last part ([`Folders::cut`]); whether one was.
     fn cut_value(&self, value: &mut Value) -> bool {
         match value {
-            Value::String(text) if self.named_in(text) => {
+            Value::String(text) if self.holds(text) => {
                 *text = last_part(text);
                 true
             }
             Value::Array(items) => items.iter_mut().fold(false, |cut, v| self.cut_value(v) | cut),
-            Value::Object(members) => {
-                let mut cut = false;
-                for (name, mut v) in std::mem::take(members) {
-                    cut |= self.cut_value(&mut v);
-                    let name = if self.named_in(&name) {
-                        cut = true;
-                        last_part(&name)
-                    } else {
-                        name
-                    };
-                    members.insert(name, v);
-                }
-                cut
-            }
+            Value::Object(members) => members.values_mut().fold(false, |cut, v| self.cut_value(v) | cut),
             _ => false,
         }
     }
@@ -1337,31 +1322,23 @@ mod record_tests {
         }
     }
 
-    /// A text that names a folder the session knows, typed into a field its form's action types `text` (New page's
-    /// Title): the line holds the path's last part, nothing for the person's home folder itself, and a comment after it
-    /// says so; the record names neither the open project's folder nor the home folder, in any spelling.
+    /// A text typed into a field its form's action types `text` (New page's Title): one that is a path in a folder the
+    /// session knows is written as its last part, the person's home folder itself as nothing, and a comment after it
+    /// says so; a text that holds such a path in a sentence is written as typed.
     #[test]
-    fn a_folder_in_a_text_field_is_cut_from_its_line() {
+    fn a_text_that_is_a_path_in_a_known_folder_is_cut_and_another_is_written_as_typed() {
         let tmp = Tmp::new("ew-ui-record");
         let mut app = window(&tmp, "101");
         let project = app.shell().project_folder().expect("the project").to_path_buf();
         let home = std::env::home_dir().expect("a home folder");
+        let plans = project.join("plans").to_string_lossy().into_owned();
+        let sentence = format!("Copy of {plans}");
         app.dispatch_from_window("page.new", &json!({}));
         assert_eq!(open_form(app.shell()), Some("page.new"));
-        for text in [project.join("plans"), home.clone()] {
-            app.apply(Event::FormField(
-                "title".to_owned(),
-                text.to_string_lossy().into_owned(),
-            ));
+        for typed in [&plans, &home.to_string_lossy().into_owned(), &sentence] {
+            app.apply(Event::FormField("title".to_owned(), typed.clone()));
         }
         let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-        for folder in [&project, &home] {
-            assert!(
-                !compared(&text).contains(&compared(&folder.to_string_lossy())),
-                "{} in {text}",
-                folder.display()
-            );
-        }
         let cut = |title: &str| {
             format!(
                 "{{\"event\":\"form_field\",\"field\":\"title\",\"form\":\"page.new\",\"text\":\"{title}\"}}\n{CUT}\n"
@@ -1369,6 +1346,14 @@ mod record_tests {
         };
         assert!(text.contains(&cut("plans")), "{text}");
         assert!(text.contains(&cut("")), "{text}");
+        let typed = format!(
+            "{{\"event\":\"form_field\",\"form\":\"page.new\",\"field\":\"title\",\"text\":{}}}\n",
+            Value::from(sentence.as_str())
+        );
+        assert!(
+            text.contains(&typed) && !text.contains(&format!("{typed}{CUT}")),
+            "{text}"
+        );
     }
 
     /// The record is refused in words before the window opens: over a file that exists (the record or its command

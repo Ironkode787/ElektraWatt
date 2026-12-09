@@ -699,12 +699,13 @@ parameter is a path and nothing else: New project's Create sends the built-in te
 wizard's logo file, typed, goes by `wizard.logo`, as Browse…'s answer does.
 
 Every parameter a file dialog answers and every form field that offers or holds paths of the machine is typed `path`
-(`ShellModel::need_path` asserts the one, a test that opens every form with a template of the person's own the other).
-The writer holds the promise as well, with what the session knows: at the one place a line is written, a text that
-names the home folder, the temporary folder, the folder the program was started in, the settings folder or an open
-project's folder (compared without regard to the separator and, on Windows, to case) is cut to its last part, the home
-folder itself to nothing, and a comment after the line says so (a comment that names one is left out), so a mistyped
-signature costs a replay's fidelity at that line, never the person's name.
+(`ShellModel::need_path` asserts the one, a test that opens every form with a template of the person's own the other):
+a record never holds a path the program put in a line. At the one place a line is written the writer cuts one thing
+more: a text that is itself a path in the home folder, the temporary folder, the folder the program was started in,
+the settings folder or an open project's folder (compared without regard to the separator and, on Windows, to case) is
+written as its last part, the home folder itself as nothing, and a comment after the line says so. Any other text a
+person typed is written as typed, in the record and in the `.ewcmd` beside it, a name and a path inside a sentence
+too: read a record before you share it.
 
 A path is not written while it is typed. Each key sets the field again in the window; the line of a screen's own
 control called with one path (New project's and the wizard's Folder, the wizard's logo) or of a form's path field is
@@ -713,13 +714,12 @@ that was done. A crash while a path is typed loses it, and the record ends with 
 
 The header's `"paths":"names"` says that the record's paths are names: the replay finds each in the record's folder,
 as it finds a dialog's answer, which is why it runs in one folder with the files. A script without it, as a hand-written
-one, gives its paths to the shell as written. A name, not the path relative to the record and not a placeholder: the
-record names no folder of the machine it was made on (a user folder carries the person's name), it replays on another
+one, gives its paths to the shell as written. A name, not the path relative to the record and not a placeholder: its
+paths name no folder of the machine it was made on (a user folder carries the person's name), it replays on another
 machine and drive, and it needs no mapping given to the replay. Two files of one name in two folders read as one in a
 replay; a file outside its folder is copied in, a template New project started from too; a folder typed without its
 drive (which New project reads from the projects folder) is found in the record's folder. No personal name read from
-the system (the user name of the project's lock file never reaches an action). The record is as safe to attach to a
-public issue as the project is.
+the system (the user name of the project's lock file never reaches an action).
 
 **What a replay does not reproduce.** The time between inputs (the replay runs on its own frame clock); the pointer's
 paths of the dock's drags and the layout they leave; the window's size and scale (the canvas's size is in the
