@@ -261,6 +261,7 @@ impl Serialize for LangTag {
 
 impl<'de> Deserialize<'de> for LangTag {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        TextError::begin_read();
         deserializer.deserialize_str(LangTagVisitor)
     }
 }

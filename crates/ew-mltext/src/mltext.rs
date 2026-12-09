@@ -219,6 +219,7 @@ impl Serialize for MlText {
 
 impl<'de> Deserialize<'de> for MlText {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        TextError::begin_read();
         deserializer.deserialize_any(MlTextVisitor)
     }
 }

@@ -15,7 +15,7 @@ use ew_schema::{Kind, LibCopy, LibDocument, Part, Sha256};
 use serde_json::Value;
 
 use crate::commands::{KeepPart, KeptCopy};
-use crate::part_editor::{PartDraftError, PartSheet, message};
+use crate::part_editor::{PartDraftError, PartSheet, message, said};
 use crate::part_offers::lib_ref;
 use crate::{AnyCommand, OfferView, PartOffer, PartOfferQuery, PartPick, Session};
 
@@ -597,9 +597,7 @@ impl Session {
     where
         T: serde::Serialize + serde::de::DeserializeOwned,
     {
-        let bad = |e: serde_json::Error| {
-            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-        };
+        let bad = |e: serde_json::Error| PartDraftError::Field(said("part", crate::serde_error_text(&e)));
         let mut value = serde_json::to_value(&c.item).map_err(bad)?;
         self.keep_named(&mut value, lib, kept)?;
         Ok(LibCopy {

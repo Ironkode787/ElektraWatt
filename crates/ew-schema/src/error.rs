@@ -3,6 +3,7 @@
 
 //! The error type of the value encodings and the record envelope.
 
+use std::cell::Cell;
 use std::fmt;
 
 /// A violation of the canonical encoding (doc 05 §3.1–§3.2) found while reading or building a value.
@@ -60,19 +61,7 @@ pub enum SchemaError {
         /// The element's JSON text or the key.
         key: String,
     },
-    /// A slot of a symbol's arrangement listed out of order (doc 05 §3.2, FR-SYM-012): the slots are a set of numbers,
-    /// kept in the order of the numbers' text (10 before 2), which is not their numeric order.
-    SlotOutOfOrder {
-        /// The JSON Pointer of the slot.
-        path: String,
-        /// The arrangement's name.
-        arrangement: String,
-        /// The slot that stands out of order.
-        slot: u16,
-        /// The slot it is listed after, which sorts after it.
-        after: u16,
-    },
-    /// A slot listed twice in a symbol's arrangement.
+    /// A slot listed twice in a symbol's arrangement (FR-SYM-012): the slots are a set, read in any order.
     SlotListedTwice {
         /// The JSON Pointer of the second occurrence.
         path: String,
@@ -103,10 +92,11 @@ pub enum SchemaError {
     },
 }
 
-/// The error of a type of the workspace that refuses a value inside its own `Deserialize`: the type the strict reader
-/// recovers where serde's `custom` takes the message alone ([`SchemaError::Cause`]). Every such type keeps its error for
-/// the reader as it refuses (`take_refused` of `ew-mltext`, `ew-units`, `ew-ids` and `ew-rds`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// The error of a type of the workspace that refuses a value inside its own `Deserialize`: the type that
+/// [`refused_cause`](crate::refused_cause) recovers where serde's `custom` takes the message alone
+/// ([`SchemaError::Cause`]). Every such type keeps its error for the one reader that asks, as it refuses (`take_refused`
+/// of `ew-mltext`, `ew-units`, `ew-ids` and `ew-rds`, and this crate's own for [`ValueCause`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Cause {
     /// A text, an identifier or a language tag (`MlText`, `Ident`, `LangTag`).
     Text(ew_mltext::TextError),
@@ -118,6 +108,75 @@ pub enum Cause {
     Aspect(ew_rds::UnknownAspect),
     /// A letter code (`LetterCode`).
     Rds(ew_rds::RdsError),
+    /// A value type of this crate (`Date`, `Sha256`, `ColourSpec`, `Bounds`, `Rgb`, `Digest128`, `Conflict`).
+    Value(ValueCause),
+    /// A structured error of this crate's own readers (a set out of order, a malformed variant, a number beyond the
+    /// format's) that a read without a place passed on as its message alone.
+    Schema(Box<SchemaError>),
+}
+
+/// Why a value type of this crate refuses its own encoded form (what [`Cause::Value`] holds).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ValueCause {
+    /// A date that is no `YYYY-MM-DD` calendar date.
+    Date,
+    /// A hash that is no `sha256:` and 64 lower-case hexadecimal digits.
+    Hash,
+    /// A colour specification with no code or more than two.
+    ColourCount,
+    /// A rectangle whose second corner is smaller than its first.
+    ReversedRect,
+    /// A colour that is no `#rrggbb` in lower case, with the text as it was written.
+    Rgb(String),
+    /// A digest that is no 32 lower-case hexadecimal digits, with the text as it was written.
+    Digest(String),
+    /// A conflict record of no shape a conflict has.
+    ConflictShape,
+}
+
+thread_local! {
+    static REFUSED: Cell<Option<ValueCause>> = const { Cell::new(None) };
+}
+
+impl ValueCause {
+    /// This error as the error of the deserialiser `E`, which a value type of this crate refuses with. Serde's `custom`
+    /// takes the message alone, so the error itself is kept for the one reader that asks ([`crate::refused_cause`]).
+    pub(crate) fn refuse<E: serde::de::Error>(self) -> E {
+        REFUSED.set(Some(self.clone()));
+        E::custom(self)
+    }
+
+    /// A read of a value type of this crate begins: an error an earlier read left is not this read's.
+    pub(crate) fn begin_read() {
+        REFUSED.set(None);
+    }
+
+    /// The error a value type of this crate last refused with on this thread, once.
+    pub(crate) fn take_refused() -> Option<ValueCause> {
+        REFUSED.take()
+    }
+}
+
+impl fmt::Display for ValueCause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ValueCause::Date => f.write_str("not a valid YYYY-MM-DD date"),
+            ValueCause::Hash => f.write_str("not a hash of the form sha256:<64 lower-case hex digits>"),
+            ValueCause::ColourCount => f.write_str("a colour specification has one or two codes"),
+            ValueCause::ReversedRect => {
+                f.write_str("rectangle corners reversed: the minimum corner comes first")
+            }
+            ValueCause::Rgb(s) => write!(f, "not a colour \"#rrggbb\" in lower case: \"{s}\""),
+            ValueCause::Digest(s) => write!(
+                f,
+                "`{s}` is not a 128-bit digest (32 lower-case hexadecimal digits)"
+            ),
+            ValueCause::ConflictShape => f.write_str(
+                "a conflict record holds `base` (an object), `ours` and `theirs` (objects or \"deleted\"), or \
+                 `kind` \"file\" with `path`, `side` and `lines`",
+            ),
+        }
+    }
 }
 
 impl fmt::Display for Cause {
@@ -128,6 +187,8 @@ impl fmt::Display for Cause {
             Cause::Id(e) => e.fmt(f),
             Cause::Aspect(e) => e.fmt(f),
             Cause::Rds(e) => e.fmt(f),
+            Cause::Value(e) => e.fmt(f),
+            Cause::Schema(e) => e.fmt(f),
         }
     }
 }
@@ -173,7 +234,6 @@ impl SchemaError {
             SchemaError::DuplicateMember { path, .. }
             | SchemaError::UnsortedList { path }
             | SchemaError::DuplicateKey { path, .. }
-            | SchemaError::SlotOutOfOrder { path, .. }
             | SchemaError::SlotListedTwice { path, .. }
             | SchemaError::Cause { path, .. }
             | SchemaError::Invalid { path, .. }
@@ -228,24 +288,10 @@ impl fmt::Display for SchemaError {
             SchemaError::DuplicateKey { path, key } => {
                 write!(f, "duplicate set element or key {key} at \"{path}\"")
             }
-            SchemaError::SlotOutOfOrder {
-                path,
-                arrangement,
-                slot,
-                after,
-            } => write!(
-                f,
-                "text arrangement \"{arrangement}\": slot {slot} stands out of order, after slot {after} (the slots of an \
-                 arrangement are kept in the order of their text, so 10 comes before 2) at \"{path}\""
-            ),
+            // The arrangement and the slot name the place; the pointer is in `path`.
             SchemaError::SlotListedTwice {
-                path,
-                arrangement,
-                slot,
-            } => write!(
-                f,
-                "text arrangement \"{arrangement}\" lists slot {slot} twice at \"{path}\""
-            ),
+                arrangement, slot, ..
+            } => write!(f, "text arrangement \"{arrangement}\" lists slot {slot} twice"),
             SchemaError::MalformedVariant(m) => m.fmt(f),
             SchemaError::Invalid { path, message } => write!(f, "{message} at \"{path}\""),
             SchemaError::Cause { path, cause } => write!(f, "{cause} at \"{path}\""),

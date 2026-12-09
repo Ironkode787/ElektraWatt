@@ -30,13 +30,14 @@ impl Serialize for SafeInt {
         if is_safe(self.0) {
             serializer.serialize_i64(self.0)
         } else {
-            Err(serde::ser::Error::custom(UnitsError::IntegerOutOfRange))
+            Err(UnitsError::IntegerOutOfRange.refuse_write())
         }
     }
 }
 
 impl<'de> Deserialize<'de> for SafeInt {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnitsError::begin_read();
         deserializer.deserialize_i64(SafeIntVisitor)
     }
 }

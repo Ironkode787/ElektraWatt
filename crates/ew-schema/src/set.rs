@@ -19,7 +19,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::SchemaError;
-use crate::track::{current_path, push_token, raise};
+use crate::track::{begin_read, current_path, push_token, raise};
 
 /// The sort key of a set element: its compact JSON text.
 fn json_key<T: Serialize>(item: &T) -> String {
@@ -186,6 +186,7 @@ impl<T: Serialize> Set<T> {
 
 impl<'de, T: Deserialize<'de> + Serialize> Deserialize<'de> for Set<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Set<T>, D::Error> {
+        begin_read();
         Set::from_listed(Vec::<T>::deserialize(deserializer)?).map_err(|l| {
             raise(if l.repeats {
                 SchemaError::DuplicateKey {
@@ -347,6 +348,7 @@ impl<T: Serialize> Serialize for KeyedList<T> {
 
 impl<'de, T: Deserialize<'de> + Keyed> Deserialize<'de> for KeyedList<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<KeyedList<T>, D::Error> {
+        begin_read();
         let items = Vec::<T>::deserialize(deserializer)?;
         for (i, pair) in items.windows(2).enumerate() {
             match pair[0].key().cmp(pair[1].key()) {

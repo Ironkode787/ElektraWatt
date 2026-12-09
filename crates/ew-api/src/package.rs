@@ -1149,7 +1149,8 @@ fn without_personal(m: ew_model::Model) -> Result<ew_model::Model, PackageError>
     if !changed {
         return Ok(m);
     }
-    let after: ew_schema::Project = serde_json::from_value(value).map_err(|e| failed(&e))?;
+    let after: ew_schema::Project =
+        serde_json::from_value(value).map_err(|e| failed(&crate::serde_error_text(&e)))?;
     let op = ew_model::Op::update(
         ew_model::AnyRow::Project(before),
         ew_model::AnyRow::Project(std::sync::Arc::new(after)),

@@ -18,11 +18,10 @@ use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, Dec3, Grid, Nm, Pt2, Rect, Vec2Nm};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::de::{DeserializeOwned, Error as _};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::SchemaError;
 use crate::connect::PotentialType;
 use crate::json::{Extra, de_extra, is_default, is_false, is_true, is_v1, r#true, v1};
 use crate::part_sections::PartSections;
@@ -30,6 +29,7 @@ use crate::proxy::{Angle2S, Dec3S, GridS, IdentS, MlTextS, NmS, Pt2S, UuidS, Vec
 use crate::set::{KeyedList, Set, keyed};
 use crate::track::{buffer, de_here, de_member, invalid, open_enum, path_of, push_token, raise};
 use crate::value::{AnyId, Bounds, Date, LibRef, Sha256, TechValue};
+use crate::{SchemaError, ValueCause};
 
 mod form;
 mod part;
@@ -336,9 +336,10 @@ impl Serialize for Rgb {
 
 impl<'de> Deserialize<'de> for Rgb {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Cow::<str>::deserialize(deserializer)?
-            .parse()
-            .map_err(D::Error::custom)
+        ValueCause::begin_read();
+        let s = Cow::<str>::deserialize(deserializer)?;
+        s.parse()
+            .map_err(|_: String| ValueCause::Rgb(s.to_string()).refuse())
     }
 }
 
@@ -910,34 +911,26 @@ struct ArrangementWire {
     extra: Extra,
 }
 
-/// The slots are a set of numbers, kept in the order of the numbers' text (`[0, 1, 10, 11, 2, …]`: 10 before 2), which
-/// is not their numeric order, so a hand-written arrangement may list them out of it. The arrangement reads its own
-/// slots, so that the error names the arrangement and the slot ([`SchemaError::SlotOutOfOrder`]).
+/// The slots are a set: a file may list them in any order (they are held in the stored order, the order of the numbers'
+/// text: `[0, 1, 10, 11, 2, …]`, 10 before 2), and nothing a person meant is lost by it. A slot listed twice is a slip
+/// that is refused with the arrangement and the slot named ([`SchemaError::SlotListedTwice`]), which is why the
+/// arrangement reads its own slots.
 impl<'de> Deserialize<'de> for Arrangement {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let wire = ArrangementWire::deserialize(deserializer)?;
-        let slots = Set::from_listed(wire.slots.clone()).map_err(|listed| {
+        let mut seen = std::collections::BTreeSet::new();
+        if let Some(at) = wire.slots.iter().position(|slot| !seen.insert(*slot)) {
             let mut path = path_of("slots");
-            push_token(&mut path, &listed.index.to_string());
-            let (arrangement, slot) = (wire.name.as_str().to_owned(), wire.slots[listed.index]);
-            raise(if listed.repeats {
-                SchemaError::SlotListedTwice {
-                    path,
-                    arrangement,
-                    slot,
-                }
-            } else {
-                SchemaError::SlotOutOfOrder {
-                    path,
-                    arrangement,
-                    slot,
-                    after: wire.slots[listed.index - 1],
-                }
-            })
-        })?;
+            push_token(&mut path, &at.to_string());
+            return Err(raise(SchemaError::SlotListedTwice {
+                path,
+                arrangement: wire.name.as_str().to_owned(),
+                slot: wire.slots[at],
+            }));
+        }
         Ok(Arrangement {
             name: wire.name,
-            slots,
+            slots: Set::from(wire.slots),
             extra: wire.extra,
         })
     }

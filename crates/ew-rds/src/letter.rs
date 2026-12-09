@@ -132,6 +132,7 @@ impl Serialize for LetterCode {
 
 impl<'de> Deserialize<'de> for LetterCode {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        RdsError::begin_read();
         deserializer.deserialize_str(LetterCodeVisitor)
     }
 }

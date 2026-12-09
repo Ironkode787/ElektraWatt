@@ -1073,16 +1073,8 @@ fn extra_variant_cps_and_arrangement_slots_are_ordered() {
     );
     let arrangement = |slots: &str| sub(&doc, r#""slots":[0,1]}"#, &format!(r#""slots":{slots}}}"#));
     assert_lib_canonical(&arrangement("[0,1,2]"));
-    // An arrangement names itself and the slot that stands out of order or is listed twice.
-    assert_eq!(
-        lib_err(&arrangement("[1,0]")),
-        SchemaError::SlotOutOfOrder {
-            path: "/arrangements/0/slots/1".into(),
-            arrangement: "full".into(),
-            slot: 0,
-            after: 1,
-        }
-    );
+    // An arrangement's slots are a set, read in any order (`typed_causes`); one listed twice names the arrangement and
+    // the slot.
     assert_eq!(
         lib_err(&arrangement("[1,1]")),
         SchemaError::SlotListedTwice {

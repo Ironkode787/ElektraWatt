@@ -243,7 +243,8 @@ impl Session {
         let parse = |ids: &[Uuid]| -> Result<Fragment, MacroError> {
             let copied = self.copy_fragment(ids).map_err(MacroError::Copy)?;
             let parsed = parse_fragment(&copied.text).map_err(|e| MacroError::Pages(e.to_string()))?;
-            serde_json::from_value(parsed.params).map_err(|e| MacroError::Pages(e.to_string()))
+            serde_json::from_value(parsed.params)
+                .map_err(|e| MacroError::Pages(crate::serde_error_text(&e).to_string()))
         };
         let (mut fragment, pages) = match scope {
             MacroScope::Window(ids) => {

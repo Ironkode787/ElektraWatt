@@ -37,7 +37,7 @@ use serde::{Deserialize, forward_to_deserialize_any};
 use serde_json::{Map, Number, Value};
 
 use crate::json::check_value;
-use crate::{Cause, MalformedVariant, SchemaError};
+use crate::{Cause, MalformedVariant, SchemaError, ValueCause};
 
 // ---------------------------------------------------------------------------------------------------------
 // Context
@@ -70,6 +70,14 @@ struct Context {
 
 thread_local! {
     static CTX: RefCell<Context> = RefCell::new(Context::default());
+    /// The structured error of the last [`raise`] made outside an entry point, which serde passed on as its message
+    /// alone: kept for [`refused_cause`], the one place that takes it.
+    static ASIDE: RefCell<Option<SchemaError>> = const { RefCell::new(None) };
+}
+
+/// A read of a type of this crate begins: an error an earlier read set aside is not this read's.
+pub(crate) fn begin_read() {
+    ASIDE.with(|a| *a.borrow_mut() = None);
 }
 
 /// Restores the enclosing context when an entry point returns or unwinds.
@@ -97,6 +105,8 @@ pub(crate) fn with_context<R>(lenient: bool, f: impl FnOnce() -> R) -> (R, Vec<M
 
 /// Runs `f` in the active context `fresh` and returns its result with the malformed variants it kept.
 fn run_in<R>(fresh: Context, f: impl FnOnce() -> R) -> (R, Vec<MalformedVariant>) {
+    // A read begins: no error a type of ours kept in an earlier read is this read's.
+    refused_cause("");
     let outer = CTX.with(|c| std::mem::replace(&mut *c.borrow_mut(), fresh));
     let restore = Restore(Some(outer));
     let result = f();
@@ -210,16 +220,28 @@ fn is_lenient() -> bool {
 /// Turns a structured error into the error type of the deserialiser at hand. Under an entry point the
 /// structure survives (the deserialiser's error is [`TrackError`]); elsewhere it becomes a message.
 pub(crate) fn raise<E: de::Error>(err: SchemaError) -> E {
-    CTX.with(|c| {
+    let active = CTX.with(|c| {
         let mut c = c.borrow_mut();
         if c.active {
             c.raised = Some(err.clone());
         }
         c.pending = Some(err.clone());
+        c.active
     });
+    // Outside an entry point the error becomes a message: it is kept for the one reader that asks ([`refused_cause`]).
+    if !active {
+        ASIDE.with(|a| *a.borrow_mut() = Some(err.clone()));
+    }
     let e = E::custom(&err);
     CTX.with(|c| c.borrow_mut().pending = None);
     e
+}
+
+/// A structured error as the error of the serialiser `E`, which a `Serialize` of this crate refuses with: kept for the one
+/// reader that asks ([`refused_cause`]), as [`raise`] keeps one made outside an entry point.
+pub(crate) fn raise_write<E: serde::ser::Error>(err: SchemaError) -> E {
+    ASIDE.with(|a| *a.borrow_mut() = Some(err.clone()));
+    E::custom(&err)
 }
 
 /// A [`SchemaError::Invalid`] at the current path.
@@ -267,16 +289,23 @@ impl de::Error for TrackError {
     }
 }
 
-/// The error of a type of the workspace that refuses inside its own `Deserialize`, which serde's `custom` passes on as
-/// its message alone: each of those types keeps its error for the reader as it refuses (`take_refused`), and the one
-/// whose message is `message` is the cause. Every such error is taken, so that none stays behind for a later one.
-fn refused_cause(message: &str) -> Option<Cause> {
+/// The error of a type of the workspace that refused a value inside its own `Deserialize`, for the failed read whose
+/// message is `message`: serde's `custom` passes that on as its message alone, so each of those types keeps its error
+/// for the reader as it refuses (`take_refused`), and the one whose message is `message` is the cause. **The one place
+/// that takes them**, for the strict reader (it asks as it makes its error) and for every conversion of a serde error
+/// into words (`ew_commands::serde_error_text`, which every other place calls): a message that names none of them is a
+/// foreign reader's own. Every such error is taken whether it fits or not, so that none stays behind for a later read.
+pub fn refused_cause(message: &str) -> Option<Cause> {
     [
         ew_mltext::TextError::take_refused().map(Cause::Text),
         ew_units::UnitsError::take_refused().map(Cause::Units),
         ew_ids::ParseIdError::take_refused().map(Cause::Id),
         ew_rds::UnknownAspect::take_refused().map(Cause::Aspect),
         ew_rds::RdsError::take_refused().map(Cause::Rds),
+        ValueCause::take_refused().map(Cause::Value),
+        ASIDE
+            .with(|a| a.borrow_mut().take())
+            .map(|e| Cause::Schema(Box::new(e))),
     ]
     .into_iter()
     .flatten()
@@ -807,6 +836,7 @@ pub(crate) fn tag_of(value: &Value) -> Option<&str> {
 
 /// Reads any value at the current path, applying the number rule.
 pub(crate) fn buffer<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Value, D::Error> {
+    begin_read();
     let value = Value::deserialize(deserializer)?;
     check_value_at(&value, &mut current_path()).map_err(raise)?;
     Ok(value)

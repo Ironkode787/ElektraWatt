@@ -27,7 +27,7 @@ use ew_mltext::Ident;
 use ew_schema::{Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part, Sha256, TemplateFn};
 use serde_json::{Value, json};
 
-use crate::part_editor::{BusRow, PartDraftError, PartSheet, bus_section, message};
+use crate::part_editor::{BusRow, PartDraftError, PartSheet, bus_section, message, said};
 use crate::{AnyCommand, Session};
 
 /// What saving a new part does: the command that brings it into the project and the library it was added to.
@@ -432,9 +432,7 @@ impl Session {
                 &[&number, &maker],
             )));
         }
-        let bad = |e: serde_json::Error| {
-            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-        };
+        let bad = |e: serde_json::Error| PartDraftError::Field(said("part", crate::serde_error_text(&e)));
         let mut value = serde_json::to_value(&part).map_err(bad)?;
         self.keep_named(&mut value, lib, kept)?;
         let mut part: Part = serde_json::from_value(value).map_err(bad)?;

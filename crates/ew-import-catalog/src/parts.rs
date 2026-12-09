@@ -10,7 +10,7 @@ use ew_interop_api::ew_ids::v5::{self, LineageAnchor};
 use ew_interop_api::ew_ids::{Id, Uuid};
 use ew_interop_api::ew_mltext::Ident;
 use ew_interop_api::ew_schema::{
-    Date, LibCopy, LibDocument, LibItem, Library, Manufacturer, Part, Sha256, Unit, normalize_nfc,
+    Cause, Date, LibCopy, LibDocument, LibItem, Library, Manufacturer, Part, Sha256, Unit, normalize_nfc,
 };
 use ew_interop_api::ew_units::Dec3;
 use ew_interop_api::pn_norm;
@@ -520,9 +520,16 @@ impl<'m> Makers<'m> {
             return Ok(maker);
         }
         let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name})).map_err(|e| {
-            RowRefusal::Value(CatalogSay::RejectMakerUnrecordable {
-                maker: ew_interop_api::Datum::from_file(text),
-                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+            RowRefusal::Value(match refused_by_its_type(&e) {
+                // A text a type of ours refused is told by its reason, as the identifiers above are.
+                Some(Cause::Text(why)) => CatalogSay::RejectMakerNotIdent {
+                    maker: ew_interop_api::Datum::from_file(text),
+                    ident_why: (&why).into(),
+                },
+                _ => CatalogSay::RejectMakerUnrecordable {
+                    maker: ew_interop_api::Datum::from_file(text),
+                    reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+                },
             })
         })?;
         report.push(
@@ -604,13 +611,36 @@ fn tech_value(column: &str, key: &str, cell: &str) -> Result<Value, CatalogSay> 
     };
     let probe = json!({"key": key, "value": value});
     serde_json::from_value::<ew_interop_api::ew_schema::TechValue>(probe.clone()).map_err(|e| {
-        CatalogSay::RejectTechValue {
-            column: ew_interop_api::Datum::from_file(column),
-            value: ew_interop_api::Datum::from_file(cell),
-            reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+        let (column, value) = (
+            ew_interop_api::Datum::from_file(column),
+            ew_interop_api::Datum::from_file(cell),
+        );
+        // A text or a number a type of ours refused is told by its reason, as the cells above are.
+        match refused_by_its_type(&e) {
+            Some(Cause::Text(why)) => CatalogSay::RejectNotIdent {
+                column,
+                value,
+                ident_why: (&why).into(),
+            },
+            Some(Cause::Units(why)) => CatalogSay::RejectTechNumber {
+                column,
+                value,
+                number_why: (&why).into(),
+            },
+            _ => CatalogSay::RejectTechValue {
+                column,
+                value,
+                reason: ew_interop_api::ReaderSaid::of(e.to_string()),
+            },
         }
     })?;
     Ok(probe)
+}
+
+/// The type of ours that refused the value of a failed read, where the serde error is its own ([`Cause`]): what this
+/// importer asks before it puts a reader's text in a refusal.
+fn refused_by_its_type(e: &serde_json::Error) -> Option<Cause> {
+    ew_interop_api::ew_schema::refused_cause(&e.to_string())
 }
 
 /// A cell of column `column` whose value the format stores as an identifier, checked as the format reads one.

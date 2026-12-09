@@ -552,41 +552,52 @@ fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
 }
 
 /// A hand-written arrangement whose slots are in their numeric order, not the stored one (the order of their text: 10
-/// before 2), is refused with the arrangement and the slot named, in either language, at the slot's place in the file;
-/// the command line prints the same sentence in English. Another set out of its order, and a value one of our types
-/// refuses, are told as the strict reader tells them.
+/// before 2), is accepted on every path that reads a symbol (the symbol editor's import, `ew symbol`, a library's file):
+/// the slots are a set, held in the stored order, and the draft is the one the same file in order is. A slot listed twice
+/// is a slip and is refused with the arrangement and the slot named, in either language; the command line prints the same
+/// sentence in English.
 #[test]
-fn a_hand_written_arrangement_out_of_the_stored_order_is_refused_in_words() {
-    let said =
-        |draft: &serde_json::Value, lang: &str| match SymbolDraft::parse(&serde_json::to_vec(draft).unwrap())
-        {
-            Err(symbols::Error::Refused(text)) => ew_api::catalogue().text_or_english(&text, lang),
-            other => panic!("{other:?}"),
-        };
+fn a_hand_written_arrangement_in_any_order_is_accepted_and_a_slot_twice_is_refused_in_words() {
+    let parse = |draft: &serde_json::Value| SymbolDraft::parse(&serde_json::to_vec(draft).unwrap());
+    let said = |draft: &serde_json::Value, lang: &str| match parse(draft) {
+        Err(symbols::Error::Refused(text)) => ew_api::catalogue().text_or_english(&text, lang),
+        other => panic!("{other:?}"),
+    };
     let mut draft = twelve_slots();
+    let in_order = parse(&draft).expect("the stored order");
+    // The arrangement "some" lists 10 before 2 as stored; listed as a person counts, it reads to the same draft.
     draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10]);
-    let en = said(&draft, "en-GB");
-    assert!(
-        en.contains("text arrangement \"some\": slot 10 stands out of order, after slot 2")
-            && en.contains("\"/symbol/arrangements/1/slots/1\""),
-        "{en}"
-    );
-    let nl = said(&draft, "nl-NL");
-    assert!(
-        nl.contains("tekstindeling \"some\": tekstpositie 10 staat niet op zijn plaats, na tekstpositie 2")
-            && nl.contains("\"/symbol/arrangements/1/slots/1\""),
-        "{nl}"
-    );
-    // What the command line prints.
-    let cli = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()).unwrap_err();
-    assert_eq!(cli.to_string(), en);
-    draft["symbol"]["arrangements"][1]["slots"] = json!([2, 2]);
+    let by_number = parse(&draft).expect("a set is read in any order");
+    assert_eq!(by_number, in_order);
     assert_eq!(
-        said(&draft, "en-GB"),
-        "text arrangement \"some\" lists slot 2 twice at \"/symbol/arrangements/1/slots/1\""
+        serde_json::to_value(&by_number).unwrap()["symbol"]["arrangements"][1]["slots"],
+        json!([10, 2]),
+        "what is written is the stored order"
     );
+    // A slot twice names the arrangement and the slot, as the symbol editor says its own labels.
+    draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10, 2]);
+    let en = said(&draft, "en-GB");
+    assert_eq!(en, "text arrangement \"some\" lists slot 2 twice");
+    assert_eq!(said(&draft, "nl-NL"), "tekstindeling \"some\" noemt tekstvak 2 twee keer");
+    // What the command line prints.
+    assert_eq!(parse(&draft).unwrap_err().to_string(), en);
     // A text that is not NFC is the cause of a type of ours, told in the words of the program in either language.
     let mut draft = twelve_slots();
     draft["symbol"]["name"] = json!("e\u{301}");
     assert!(said(&draft, "nl-NL").starts_with("de tekst is niet in Unicode-normalisatievorm C"));
+}
+
+/// The refusal of the first read stands unless the second, strict one names a cause: a draft with a member no draft has
+/// and a variant of a newer format is refused with the reader's own message, whatever the second read finds.
+#[test]
+fn the_first_refusal_of_a_draft_stands_where_the_strict_read_names_no_cause() {
+    let mut draft = twelve_slots();
+    draft["bogus"] = json!(1);
+    draft["symbol"]["anchor"] = json!({"a_variant_of_a_newer_format": 1});
+    match SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()) {
+        Err(symbols::Error::Input(message)) => {
+            assert!(message.contains("unknown field `bogus`"), "{message}");
+        }
+        other => panic!("{other:?}"),
+    }
 }

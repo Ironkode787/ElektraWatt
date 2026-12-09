@@ -285,21 +285,26 @@ fn invariant_text(id: &str) -> Option<Text> {
     })
 }
 
-/// A parameter that does not deserialise, by key: serde's sentence, what it got and the expected
-/// value in words where serde names a plain kind (a number by its kind, not its Rust type), any other part as serde
-/// writes it. Its English is serde's own text, but for those words; a type's own message is framed as the reader's
+/// A parameter that does not deserialise, by key: the words of **the one function that makes words of a serde error**,
+/// which every place that shows one to a person calls. A type of this workspace that refused the value inside its own
+/// `Deserialize` is worded by its own error first ([`ew_schema::refused_cause`], [`cause_text`]); any other message is
+/// serde's sentence, what it got and the expected value in words where serde names a plain kind (a number by its kind,
+/// not its Rust type), any other part as serde writes it, and a foreign type's own message framed as the reader's
 /// words.
 pub fn serde_error_text(e: &serde_json::Error) -> Text {
     let full = e.to_string();
     let at = format!(" at line {} column {}", e.line(), e.column());
-    match full.strip_suffix(&at) {
-        Some(body) if e.line() > 0 => text!(
-            "refusal-serde-at",
-            serde_message_text(body),
-            e.line().to_string(),
-            e.column().to_string()
-        ),
-        _ => serde_message_text(&full),
+    let (body, place) = match full.strip_suffix(&at) {
+        Some(body) if e.line() > 0 => (body, Some((e.line(), e.column()))),
+        _ => (full.as_str(), None),
+    };
+    let words = match ew_schema::refused_cause(body) {
+        Some(cause) => cause_text(&cause),
+        None => serde_message_text(body),
+    };
+    match place {
+        Some((line, column)) => text!("refusal-serde-at", words, line.to_string(), column.to_string()),
+        None => words,
     }
 }
 
@@ -472,29 +477,10 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
         E::DuplicateMember { path, key } => text!("refusal-schema-duplicate-member", key, pointer(path)),
         E::UnsortedList { path } => text!("refusal-schema-unsorted", pointer(path)),
         E::DuplicateKey { path, key } => text!("refusal-schema-duplicate-key", key, pointer(path)),
-        // The arrangement and the slot by their names, as the symbol editor says them: the pointer says only where.
-        E::SlotOutOfOrder {
-            path,
-            arrangement,
-            slot,
-            after,
-        } => text!(
-            "refusal-schema-slot-order",
-            arrangement,
-            slot.to_string(),
-            after.to_string(),
-            pointer(path)
-        ),
+        // The arrangement and the slot by their names, as the symbol editor says them: they are the place.
         E::SlotListedTwice {
-            path,
-            arrangement,
-            slot,
-        } => text!(
-            "refusal-schema-slot-twice",
-            arrangement,
-            slot.to_string(),
-            pointer(path)
-        ),
+            arrangement, slot, ..
+        } => text!("refusal-schema-slot-twice", arrangement, slot.to_string()),
         E::MalformedVariant(m) => match &m.cause {
             Some(cause) => text!(
                 "refusal-schema-malformed-variant",
@@ -516,10 +502,10 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
 }
 
 /// The error of a type of this workspace that refused its own value ([`ew_schema::Cause`]) in words: a text's
-/// ([`ident_error_text`]), a number's, an ID's, an aspect's, a letter code's; every one by its own type, never as the
-/// message of the reader that read it.
+/// ([`ident_error_text`]), a number's, an ID's, an aspect's, a letter code's, a value type of the schema's; every one by
+/// its own type, never as the message of the reader that read it.
 pub fn cause_text(cause: &ew_schema::Cause) -> Text {
-    use ew_schema::Cause as C;
+    use ew_schema::{Cause as C, ValueCause as V};
     match cause {
         C::Text(e) => ident_error_text(e),
         C::Units(e) => units_error_text(e),
@@ -527,6 +513,14 @@ pub fn cause_text(cause: &ew_schema::Cause) -> Text {
         C::Aspect(_) => text!("refusal-aspect-unknown"),
         C::Rds(ew_rds::RdsError::InvalidLetterCode) => text!("refusal-letter-code"),
         C::Rds(_) => text!("refusal-letter-other"),
+        C::Value(V::Date) => text!("refusal-schema-date"),
+        C::Value(V::Hash) => text!("refusal-schema-hash"),
+        C::Value(V::ColourCount) => text!("refusal-schema-colour-count"),
+        C::Value(V::ReversedRect) => text!("refusal-schema-reversed-rect"),
+        C::Value(V::Rgb(s)) => text!("refusal-schema-rgb", clip(s)),
+        C::Value(V::Digest(s)) => text!("refusal-schema-digest", clip(s)),
+        C::Value(V::ConflictShape) => text!("refusal-schema-conflict-shape"),
+        C::Schema(e) => schema_error_text(e),
     }
 }
 
@@ -544,6 +538,8 @@ fn units_error_text(e: &ew_units::UnitsError) -> Text {
         U::InvalidDecimal => text!("refusal-units-decimal-invalid"),
         U::NonCanonicalDecimal => text!("refusal-units-decimal-canonical"),
         U::DecimalOverflow => text!("refusal-units-decimal-range"),
+        U::DuplicateGridMember => text!("refusal-units-grid-member-twice"),
+        U::DuplicatePoseMember => text!("refusal-units-pose-member-twice"),
         _ => text!("refusal-units-other"),
     }
 }
@@ -888,12 +884,6 @@ mod tests {
             S::DuplicateKey {
                 path: "/a/1".into(),
                 key: "k".into(),
-            },
-            S::SlotOutOfOrder {
-                path: "/a/slots/1".into(),
-                arrangement: "full".into(),
-                slot: 10,
-                after: 2,
             },
             S::SlotListedTwice {
                 path: "/a/slots/1".into(),

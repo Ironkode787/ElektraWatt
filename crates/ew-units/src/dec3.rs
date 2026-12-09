@@ -262,6 +262,7 @@ impl Serialize for Dec3 {
 
 impl<'de> Deserialize<'de> for Dec3 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnitsError::begin_read();
         deserializer.deserialize_str(Dec3Visitor)
     }
 }

@@ -37,7 +37,7 @@ use crate::json::{Extra, de_extra, is_v1, v1};
 use crate::proxy::{IdentS, MlTextS, UuidS};
 use crate::track::open_enum;
 use crate::value::{Date, Sha256, SourceRef};
-use crate::{Page, PartyRole, SchemaError, Waiver};
+use crate::{Page, PartyRole, SchemaError, ValueCause, Waiver};
 
 /// One managed project revision (doc 03 §18, rank 60, `revisions.jsonl`; FR-REV-001).
 ///
@@ -337,8 +337,10 @@ impl Serialize for Digest128 {
 
 impl<'de> Deserialize<'de> for Digest128 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ValueCause::begin_read();
         let s = Cow::<str>::deserialize(deserializer)?;
-        s.parse().map_err(serde::de::Error::custom)
+        s.parse()
+            .map_err(|_: SchemaError| ValueCause::Digest(s.to_string()).refuse())
     }
 }
 

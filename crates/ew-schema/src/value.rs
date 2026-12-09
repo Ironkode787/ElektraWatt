@@ -27,9 +27,11 @@ use crate::json::{Extra, de_extra};
 use crate::proxy::{Dec3S, IdentS, Pt2S, UuidS};
 use crate::set::keyed;
 use crate::track::{
-    buffer, caused, de_here, de_member, kept_unknown, malformed, not_a_variant, open_enum, raise,
+    buffer, caused, de_here, de_member, kept_unknown, malformed, not_a_variant, open_enum, raise_write,
 };
-use crate::{Function, ImportLineage, Junction, LibItem, Library, Part, SchemaError, StructureNode};
+use crate::{
+    Function, ImportLineage, Junction, LibItem, Library, Part, SchemaError, StructureNode, ValueCause,
+};
 
 // ---------------------------------------------------------------------------------------------------------
 // Quantity and Unit
@@ -403,9 +405,9 @@ impl Serialize for ColourCode {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             ColourCode::Iec(c) => serializer.serialize_str(c.as_str()),
-            ColourCode::Company(c) if c.as_str().parse::<IecColour>().is_ok() => Err(
-                serde::ser::Error::custom(SchemaError::CompanyCodeIsIec(c.as_str().to_owned())),
-            ),
+            ColourCode::Company(c) if c.as_str().parse::<IecColour>().is_ok() => {
+                Err(raise_write(SchemaError::CompanyCodeIsIec(c.as_str().to_owned())))
+            }
             ColourCode::Company(c) => c.serialize(serializer),
             ColourCode::Foreign(c) => {
                 let mut map = serializer.serialize_map(Some(1))?;
@@ -511,7 +513,9 @@ impl Serialize for ColourSpec {
 
 impl<'de> Deserialize<'de> for ColourSpec {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        ColourSpec::new(Vec::<ColourCode>::deserialize(deserializer)?).map_err(raise)
+        ValueCause::begin_read();
+        ColourSpec::new(Vec::<ColourCode>::deserialize(deserializer)?)
+            .map_err(|_| ValueCause::ColourCount.refuse())
     }
 }
 
@@ -581,7 +585,8 @@ impl Serialize for Bounds {
 impl<'de> Deserialize<'de> for Bounds {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let [min, max] = <[Pt2; 2]>::deserialize(deserializer)?;
-        Bounds::new(min, max).map_err(raise)
+        ValueCause::begin_read();
+        Bounds::new(min, max).map_err(|_| ValueCause::ReversedRect.refuse())
     }
 }
 
@@ -686,8 +691,9 @@ impl Serialize for Date {
 
 impl<'de> Deserialize<'de> for Date {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ValueCause::begin_read();
         let s = Cow::<str>::deserialize(deserializer)?;
-        s.parse().map_err(raise)
+        s.parse().map_err(|_: SchemaError| ValueCause::Date.refuse())
     }
 }
 
@@ -766,8 +772,9 @@ impl Serialize for Sha256 {
 
 impl<'de> Deserialize<'de> for Sha256 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ValueCause::begin_read();
         let s = Cow::<str>::deserialize(deserializer)?;
-        s.parse().map_err(raise)
+        s.parse().map_err(|_: SchemaError| ValueCause::Hash.refuse())
     }
 }
 

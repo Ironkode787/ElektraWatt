@@ -41,6 +41,7 @@ pub struct Grid {
 
 impl<'de> Deserialize<'de> for Grid {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnitsError::begin_read();
         Grid::try_from(GridRepr::deserialize(deserializer)?).map_err(UnitsError::refuse)
     }
 }
@@ -83,7 +84,7 @@ impl<'de> Visitor<'de> for GridVisitor {
                 GridField::Den => &mut den,
             };
             if slot.is_some() {
-                return Err(de::Error::custom("duplicate grid member"));
+                return Err(UnitsError::DuplicateGridMember.refuse());
             }
             *slot = Some(map.next_value()?);
         }

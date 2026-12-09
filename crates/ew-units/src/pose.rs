@@ -143,6 +143,7 @@ impl Serialize for Quat9 {
 
 impl<'de> Deserialize<'de> for Quat9 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnitsError::begin_read();
         let c = <[SafeInt; 4]>::deserialize(deserializer)?.map(|v| v.0);
         if !Quat9::is_unit(c) {
             return Err(UnitsError::NotUnitQuaternion.refuse());
@@ -189,6 +190,7 @@ enum PoseField {
 /// Deserialised by hand so that only the object form is accepted (a derived impl would also take `[t, q]`).
 impl<'de> Deserialize<'de> for Pose3 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnitsError::begin_read();
         deserializer.deserialize_struct("Pose3", &["t", "q"], PoseVisitor)
     }
 }
@@ -208,7 +210,7 @@ impl<'de> Visitor<'de> for PoseVisitor {
             match field {
                 PoseField::T if t.is_none() => t = Some(map.next_value()?),
                 PoseField::Q if q.is_none() => q = Some(map.next_value()?),
-                _ => return Err(de::Error::custom("duplicate pose member")),
+                _ => return Err(UnitsError::DuplicatePoseMember.refuse()),
             }
         }
         match (t, q) {

@@ -621,7 +621,7 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
 fn every_variant_below_the_importers_has_words_in_both_languages() {
     use ew_api::output::InputError;
     use ew_mltext::TextError;
-    use ew_schema::{Cause, MalformedVariant, SchemaError};
+    use ew_schema::{Cause, MalformedVariant, SchemaError, ValueCause};
     let input = [
         InputError::Invalid(ew_api::ident_error_text(&TextError::EmptyIdent)),
         InputError::UnknownPart("533356".into()),
@@ -691,12 +691,6 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
             path: path(),
             key: "in".into(),
         },
-        SchemaError::SlotOutOfOrder {
-            path: path(),
-            arrangement: "full".into(),
-            slot: 10,
-            after: 2,
-        },
         SchemaError::SlotListedTwice {
             path: path(),
             arrangement: "full".into(),
@@ -737,6 +731,8 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
             U::InvalidDecimal,
             U::NonCanonicalDecimal,
             U::DecimalOverflow,
+            U::DuplicateGridMember,
+            U::DuplicatePoseMember,
         ]
         .into_iter()
         .map(Cause::Units)
@@ -746,6 +742,14 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
             Cause::Aspect(ew_rds::UnknownAspect),
             Cause::Rds(ew_rds::RdsError::InvalidLetterCode),
             Cause::Rds(ew_rds::RdsError::ReservedLetter),
+            Cause::Value(ValueCause::Date),
+            Cause::Value(ValueCause::Hash),
+            Cause::Value(ValueCause::ColourCount),
+            Cause::Value(ValueCause::ReversedRect),
+            Cause::Value(ValueCause::Rgb("red".into())),
+            Cause::Value(ValueCause::Digest("xyz".into())),
+            Cause::Value(ValueCause::ConflictShape),
+            Cause::Schema(Box::new(SchemaError::UnsortedList { path: path() })),
         ])
         .map(|c| ew_api::cause_text(&c)),
     );
@@ -764,7 +768,6 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
         | SchemaError::DuplicateMember { .. }
         | SchemaError::UnsortedList { .. }
         | SchemaError::DuplicateKey { .. }
-        | SchemaError::SlotOutOfOrder { .. }
         | SchemaError::SlotListedTwice { .. }
         | SchemaError::MalformedVariant(_)
         | SchemaError::Invalid { .. }

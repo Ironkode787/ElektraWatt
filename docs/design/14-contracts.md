@@ -341,10 +341,20 @@ decimal and its word as an identifier, the key a new manufacturer is recorded by
 files of the DWG converter, how a converter that gives no exit code ended; an exit code is a number of its own kind). A
 foreign type's own message that serde passes on is framed the same way (`refusal-serde-said`), never bare. **The
 error of a type of this workspace is not framed as a reader's:** serde's `custom` takes a message alone, so a type that
-refuses a value inside its own `Deserialize` (`Ident`, `MlText`, `LangTag`, `Id`, `Aspect`, `LetterCode`, `Nm`, `Dec3`,
-`Grid`, `Quat9`) keeps its typed error for the strict reader (`take_refused` of `ew-mltext`, `ew-units`, `ew-ids`,
-`ew-rds`), which makes it `SchemaError::Cause` where the message is its own, and the refusal words it by its type
-(`cause_text`; a text's reason by `ident_error_text`) at the place of the value. The part sheet a
+refuses a value inside its own `Deserialize` or `Serialize` (`Ident`, `MlText`, `LangTag`, `Id`, `Aspect`, `LetterCode`,
+`Nm`, `Dec3`, `Grid`, `Quat9`, `Pose3`, and the schema's `Date`, `Sha256`, `ColourSpec`, `Bounds`, `Rgb`, `Digest128`,
+`Conflict`) keeps its typed error as it refuses (`refuse` of its crate, `raise` of `ew-schema`). **One function takes
+it: `ew_schema::refused_cause`**, asked by the strict reader as it makes its error (`SchemaError::Cause`) and by the one
+function that makes words of a serde error for a person (`ew_commands::serde_error_text`, which every other place
+calls: a command's parameters, a value a command re-reads untracked, a setting, a part's field, a symbol file). The
+refusal words it by its type (`cause_text`; a text's reason by `ident_error_text`) at the place of the value, and a
+message no type of ours owns is the reader's, framed as such. The error cannot outlive its read: a read of a type of
+ours begins by clearing what an earlier one left, `refused_cause` takes every kept error whether it fits or not, and
+answers only with the one whose message is the failed read's own. Each crate that holds such a type keeps its own slot
+(four of them, `ew-mltext`, `ew-units`, `ew-ids`, `ew-rds`, beside `ew-schema`'s) because the permissive crates depend
+on none of one another and a shared one would need a new crate between them; `ew-schema`, which depends on all, is the
+one reader. A test walks the sources of these crates and fails at every call of serde's `custom` that is neither a
+carrier nor the reader's own protocol. The part sheet a
 parts table's row is typed into refuses in the same way: its message is a text by key (an identifier's reason by
 `ident_error_text`, a typed value's by `InputError::why`, which quotes the text as typed and names a bound and a
 field's values in words), which the window renders in its language and which names no column, so the row's sentence
@@ -418,7 +428,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-001 | Input limit exceeded; item or file refused | error | — | — |
 | EW-IMP-002 | Malformed or refused item skipped (NaN, overflow, unparsable node; in a strict import, a value that a prevent rule refuses, the message naming the rule, for example EW-CORE-031 for a foreign colour code) | error | — | — |
 | EW-IMP-003 | Unresolvable reference dropped (conductor end, link UUID) | error | — | — |
-| EW-IMP-004 | Content dropped by design (QET custom SQL, `.ema` geometry, `.e3d`, DXF 3D solids) | info | — | — |
+| EW-IMP-004 | Content dropped by design (QET custom SQL, `.ema` geometry, `.e3d`, DXF 3D solids, a parts table's unmapped column), and a parts table's mapped column that is not in the table or filled cell of a row that its part does not hold | info; warning for the last two | — | — |
 | EW-IMP-005 | Object inferred (strip, cable, section, junction), review | warning | — | confirm / split |
 | EW-IMP-006 | Font substituted | info | — | — |
 | EW-IMP-007 | Value mapped through an alias table (manufacturer, colour code, structure alias) | info | D-17, D-18 | revert / choose |

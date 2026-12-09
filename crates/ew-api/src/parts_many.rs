@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use ew_ids::{Id, Uuid};
 use ew_schema::{Kind, LibCopy, LibDocument, Part};
 
-use crate::part_editor::{PartDraftError, PartSheet, message};
+use crate::part_editor::{PartDraftError, PartSheet, message, said};
 use crate::parts_set::SHARED_SIZES;
 use crate::{AnyCommand, Session};
 
@@ -190,7 +190,7 @@ impl Session {
                 let bad = |e: serde_json::Error| {
                     (
                         i,
-                        PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()])),
+                        PartDraftError::Field(said("part", crate::serde_error_text(&e))),
                     )
                 };
                 let mut value = serde_json::to_value(&item).map_err(bad)?;

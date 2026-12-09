@@ -233,6 +233,7 @@ impl Serialize for Ident {
 
 impl<'de> Deserialize<'de> for Ident {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        TextError::begin_read();
         deserializer.deserialize_str(IdentVisitor)
     }
 }

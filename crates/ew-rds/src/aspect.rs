@@ -130,9 +130,14 @@ impl UnknownAspect {
         E::custom(self)
     }
 
-    /// The error that `Aspect`'s `Deserialize` last refused with on this thread, once: a reader of typed values (the
-    /// strict reader of `ew-schema`) asks for it as it makes the error of its own deserialiser, so that it names the
-    /// typed cause and does not repeat the message; it checks that the message is the error's own.
+    /// A read of an `Aspect` begins: an error an earlier read left is not this read's.
+    fn begin_read() {
+        REFUSED.set(None);
+    }
+
+    /// The error that `Aspect`'s `Deserialize` last refused with on this thread, once: a reader of typed values
+    /// (`ew_schema::refused_cause`, the only one that asks) takes it where it makes words of a failed read, so that it
+    /// names the typed cause and does not repeat the message; it checks that the message is the error's own.
     pub fn take_refused() -> Option<UnknownAspect> {
         REFUSED.take()
     }
@@ -166,6 +171,7 @@ impl Serialize for Aspect {
 
 impl<'de> Deserialize<'de> for Aspect {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        UnknownAspect::begin_read();
         deserializer.deserialize_str(AspectVisitor)
     }
 }

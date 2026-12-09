@@ -22,6 +22,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::ValueCause;
 use crate::json::{Extra, de_extra, v1};
 use crate::proxy::UuidS;
 use crate::track::open_enum;
@@ -236,7 +237,7 @@ fn is_side(value: &Value) -> bool {
 
 impl<'de> Deserialize<'de> for Conflict {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
+        ValueCause::begin_read();
         let w = WireIn::deserialize(deserializer)?;
         let body = match (w.kind.as_str(), w.base, w.ours, w.theirs, w.path, w.side, w.lines) {
             (FILE_CONFLICT_KIND, None, None, None, Some(path), Some(side), Some(lines)) => {
@@ -252,12 +253,7 @@ impl<'de> Deserialize<'de> for Conflict {
                     theirs,
                 }
             }
-            _ => {
-                return Err(D::Error::custom(
-                    "a conflict record holds `base` (an object), `ours` and `theirs` (objects or \"deleted\"), or \
-                     `kind` \"file\" with `path`, `side` and `lines`",
-                ));
-            }
+            _ => return Err(ValueCause::ConflictShape.refuse()),
         };
         Ok(Conflict {
             id: w.id,

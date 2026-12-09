@@ -180,14 +180,23 @@ fn input(e: impl std::fmt::Display) -> Error {
     Error::Input(e.to_string())
 }
 
-/// Why the document `value` is no draft, in words where the format names the cause: a set out of its order (an
-/// arrangement's slots, by the arrangement and the slot), a value that a type of the workspace refuses by its own error,
-/// every one with its place in the document. The document is read again as the strict reader reads a record, which
-/// keeps the typed error serde's message leaves out; `None` where it names none (the reader's own message stands).
+/// Why the document `value` is no draft, in words where the format names the cause: a slot an arrangement lists twice
+/// (by the arrangement and the slot), a set or keyed list out of its order or with an element twice, a value that a type
+/// of the workspace refuses by its own error, each with its place in the document. The document is read again as the
+/// strict reader reads a record, which keeps the typed error serde's message leaves out. **The refusal of the first read
+/// stands** (`None`) unless this read names one of these: where it succeeds or names anything else, the reader's own
+/// message is what the person is told.
 fn typed_refusal(value: &Value) -> Option<Error> {
+    use ew_schema::SchemaError as S;
     match ew_schema::from_value_open::<SymbolDraft>(value).err()? {
-        ew_schema::SchemaError::Invalid { .. } => None,
-        e => Some(Error::Refused(crate::schema_error_text(&e))),
+        e @ (S::Cause { .. }
+        | S::SlotListedTwice { .. }
+        | S::UnsortedList { .. }
+        | S::DuplicateKey { .. }
+        | S::MalformedVariant(ew_schema::MalformedVariant { cause: Some(_), .. })) => {
+            Some(Error::Refused(crate::schema_error_text(&e)))
+        }
+        _ => None,
     }
 }
 
@@ -937,7 +946,8 @@ impl SymbolDraft {
         }
         doc["grid"] = json!(grid);
         let mut out = self.clone();
-        out.symbol = serde_json::from_value(doc).map_err(|e| Error::Input(e.to_string()))?;
+        out.symbol =
+            serde_json::from_value(doc).map_err(|e| Error::Input(crate::serde_error_text(&e).to_string()))?;
         let suffix = if grid == units::Grid::QET_10PX {
             ew_schema::starter::QET10_EDITION.to_owned()
         } else {
