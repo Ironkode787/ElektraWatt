@@ -447,7 +447,7 @@ fn part_uses_apart(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(),
         let twice = d
             .parts
             .iter()
-            .find(|u| !seen.insert(u.added.map_or(Err(u.part.copy), Ok)));
+            .find(|u| !seen.insert(u.added.ok_or(u.part.copy)));
         if let Some(u) = twice {
             let what = match u.added {
                 Some(n) => format!("two part uses with the added-part number {n}"),

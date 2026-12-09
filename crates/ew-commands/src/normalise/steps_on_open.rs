@@ -43,7 +43,10 @@ pub fn steps_on_open(model: Model) -> (Model, Vec<AnyKey>) {
     if project.settings.extra.contains_key(WIRE_DEFAULT) {
         let mut after = (*project).clone();
         after.settings.extra.remove(WIRE_DEFAULT);
-        ops.push(Op::update(AnyRow::Project(project), AnyRow::Project(Arc::new(after))));
+        ops.push(Op::update(
+            AnyRow::Project(project),
+            AnyRow::Project(Arc::new(after)),
+        ));
     }
     drop(q);
     if ops.is_empty() {
@@ -74,7 +77,10 @@ fn part_use_ops(q: &Q) -> Vec<Op> {
             let primary = ew_derive::layout::primary_use(q, device)
                 .and_then(|u| device.parts.iter().position(|v| *v == u));
             let now = parts.as_deref().unwrap_or(&device.parts);
-            for (pl, i) in placements.iter().zip(realised_before(device, placements, primary)) {
+            for (pl, i) in placements
+                .iter()
+                .zip(realised_before(device, placements, primary))
+            {
                 let Some(added) = i.and_then(|i| now[i].added) else {
                     continue;
                 };
@@ -116,12 +122,14 @@ fn realised_before(device: &Device, placements: &[&Placement], primary: Option<u
             let pl = placements[k];
             let free = |i: &Option<usize>| !taken.contains(&(*i, pl.function));
             let want = match (step, pl.part.is_some(), pl.added) {
-                (1, true, Some(n)) => (0..parts.len()).find(|i| parts[*i].added == Some(n) && of_copy(*i, pl)).map(Some),
+                (1, true, Some(n)) => (0..parts.len())
+                    .find(|i| parts[*i].added == Some(n) && of_copy(*i, pl))
+                    .map(Some),
                 (2, true, None) => own.filter(|i| of_copy(*i, pl)).map(Some),
                 (3, false, _) => Some(primary),
-                (4, true, None) if own.is_none_or(|i| !of_copy(i, pl)) => {
-                    (0..parts.len()).map(Some).find(|i| i.is_some_and(|i| of_copy(i, pl)) && free(i))
-                }
+                (4, true, None) if own.is_none_or(|i| !of_copy(i, pl)) => (0..parts.len())
+                    .map(Some)
+                    .find(|i| i.is_some_and(|i| of_copy(i, pl)) && free(i)),
                 _ => None,
             };
             if let Some(i) = want.filter(free) {

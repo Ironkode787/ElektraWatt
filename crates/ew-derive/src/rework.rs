@@ -1099,9 +1099,9 @@ fn followed_from(
                 .get(*p)
                 .map(|d| d.name.as_str().to_owned())?,
         ),
-        PropSource::ColourRow { .. }
-        | PropSource::SizeRow { .. }
-        | PropSource::BuiltIn { .. } => FollowedFrom::Rules,
+        PropSource::ColourRow { .. } | PropSource::SizeRow { .. } | PropSource::BuiltIn { .. } => {
+            FollowedFrom::Rules
+        }
     })
 }
 

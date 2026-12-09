@@ -132,9 +132,7 @@ pub fn check_member(member: Member, value: &Value) -> Result<(), SettingsIssue> 
             Ok(())
         }
         Member::XrefFormat => crate::xref::check_format_member(value),
-        Member::ColourProfile | Member::SizeProfile => {
-            crate::wire_profile::check_member(member, value)
-        }
+        Member::ColourProfile | Member::SizeProfile => crate::wire_profile::check_member(member, value),
         Member::IpPairing => serde_json::from_value::<IpPairing>(value.clone())
             .map(drop)
             .map_err(SettingsIssue::Serde),

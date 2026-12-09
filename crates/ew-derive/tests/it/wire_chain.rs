@@ -266,12 +266,7 @@ fn unrelated_project_edit_reexecutes_no_wire_props() {
     assert_eq!(got, before, "the edit changed no wire value");
 
     let stats = store.commit_stats();
-    for family in [
-        "wire_props_of",
-        "wire_profiles",
-        "profile_row_for",
-        "end_class",
-    ] {
+    for family in ["wire_props_of", "wire_profiles", "profile_row_for", "end_class"] {
         assert_eq!(stats.family(family).re_executions, 0, "{family}: {stats:?}");
     }
     // The projection memos of the members re-ran and cut off.
@@ -356,11 +351,7 @@ fn wire_props_reads_no_project_row() {
             .iter()
             .any(|r| r.query == Some("settings_member") && r.dep == DepKey::Project)
     );
-    for family in [
-        "wire_profiles",
-        "profile_row_for",
-        "end_class",
-    ] {
+    for family in ["wire_profiles", "profile_row_for", "end_class"] {
         assert!(
             !reads
                 .iter()

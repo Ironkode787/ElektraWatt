@@ -444,7 +444,9 @@ fn a_legend_list_holds_no_first_folio_and_no_section() {
     assert_eq!(stored(&s), (None, None));
     let printed = |s: &Session| {
         let order = s.query().get::<PageOrder>(());
-        let folio = order.entry(PageRef::Generated { block, index: 0 }).map(|e| e.folio.clone());
+        let folio = order
+            .entry(PageRef::Generated { block, index: 0 })
+            .map(|e| e.folio.clone());
         folio.expect("the legend's first page")
     };
     let before = printed(&s);

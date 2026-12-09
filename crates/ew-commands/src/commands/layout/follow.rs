@@ -13,7 +13,11 @@ use super::*;
 /// left or moved before it; `None` where it left.
 fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
     // A number the step gave: no use carried it before.
-    let given = |j: usize| now[j].added.is_some_and(|n| was.iter().all(|u| u.added != Some(n)));
+    let given = |j: usize| {
+        now[j]
+            .added
+            .is_some_and(|n| was.iter().all(|u| u.added != Some(n)))
+    };
     let own = was.iter().position(|u| u.added.is_none());
     let same = |i: usize, j: usize| now[j].part.copy == was[i].part.copy;
     let steps: [&dyn Fn(usize, usize) -> bool; 4] = [

@@ -1080,15 +1080,20 @@ fn set_uses(device: Id<Device>, uses: &[(Id<Part>, Option<u16>)]) -> ew_commands
 #[test]
 fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
     let bare: Id<Device> = id(0x1d02);
-    let mut e = engine(model_with(|records| records.push(Record::Device(device(bare, "U", 52)))));
+    let mut e = engine(model_with(|records| {
+        records.push(Record::Device(device(bare, "U", 52)))
+    }));
     for (d, own_copy) in [
         (DEV_K1, PART_K),
         (bare, PART_BOXP),
         (DEV_T1, PART_BOXP),
         (DEV_3W1, PART_BOXP),
     ] {
-        e.execute(&set_uses(d, &[(own_copy, None), (PART_AUX, Some(1)), (own_copy, None)]))
-            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        e.execute(&set_uses(
+            d,
+            &[(own_copy, None), (PART_AUX, Some(1)), (own_copy, None)],
+        ))
+        .unwrap_or_else(|err| panic!("{d:?}: {err}"));
         checked(&e);
         assert_eq!(
             uses_of(&e, d),
@@ -1096,11 +1101,17 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
             "{d:?}"
         );
         let rev = e.model().rev();
-        match e.execute(&set_uses(d, &[(own_copy, None), (PART_AUX, Some(1)), (PART_SW, Some(1))])) {
+        match e.execute(&set_uses(
+            d,
+            &[(own_copy, None), (PART_AUX, Some(1)), (PART_SW, Some(1))],
+        )) {
             Err(CmdError::Model(ew_model::ModelError::Invariant { id, .. }, Some(text))) => {
                 assert_eq!(id, ew_model::PART_USES_APART);
                 let words = text.to_string();
-                assert!(words.contains("each added part has a number of its own"), "{words}");
+                assert!(
+                    words.contains("each added part has a number of its own"),
+                    "{words}"
+                );
             }
             other => panic!("{d:?}: {other:?}"),
         }
@@ -1113,10 +1124,16 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
 #[test]
 fn add_part_on_a_device_without_a_main_function_numbers_every_part_after_its_own() {
     let bare: Id<Device> = id(0x1d03);
-    let mut e = engine(model_with(|records| records.push(Record::Device(device(bare, "U", 53)))));
+    let mut e = engine(model_with(|records| {
+        records.push(Record::Device(device(bare, "U", 53)))
+    }));
     e.execute(&add(bare, PART_BOXP)).expect("its own part");
     let again = e.execute(&add(bare, PART_BOXP)).expect("the same part again");
-    assert!(notices(&again).contains("is now a part of"), "{}", notices(&again));
+    assert!(
+        notices(&again).contains("is now a part of"),
+        "{}",
+        notices(&again)
+    );
     e.execute(&add(bare, PART_AUX)).expect("a block");
     checked(&e);
     assert_eq!(
@@ -1133,8 +1150,11 @@ fn a_use_beside_a_block_takes_the_next_number_and_the_blocks_functions_stay() {
     let mut e = engine(the_model());
     e.execute(&add(DEV_K1, PART_AUX)).expect("part.assign append");
     let block = functions_of(&e, DEV_K1);
-    e.execute(&set_uses(DEV_K1, &[(PART_K, None), (PART_AUX, Some(1)), (PART_K, None)]))
-        .expect("fields.set parts");
+    e.execute(&set_uses(
+        DEV_K1,
+        &[(PART_K, None), (PART_AUX, Some(1)), (PART_K, None)],
+    ))
+    .expect("fields.set parts");
     checked(&e);
     assert_eq!(
         uses_of(&e, DEV_K1),

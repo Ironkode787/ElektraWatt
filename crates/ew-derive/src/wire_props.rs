@@ -37,8 +37,8 @@ use crate::profile;
 use crate::query::{Policy, Query};
 use crate::settings;
 use crate::wire_profile::{
-    Attrs, ProfileKey, ProfileRow, ProfileRowFor, attrs_of, builtin_colour_for,
-    builtin_csa, csa_raised, own_class,
+    Attrs, ProfileKey, ProfileRow, ProfileRowFor, attrs_of, builtin_colour_for, builtin_csa, csa_raised,
+    own_class,
 };
 use crate::wires::{EndKind, OverrideSources, PhysicalWire, PhysicalWiresOf, WireEnd};
 use crate::{FunctionCps, Q};

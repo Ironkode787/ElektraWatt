@@ -1313,10 +1313,15 @@ fn an_older_project_with_one_part_used_twice_opens_with_both_uses() {
         own,
         numbers: [1, 1],
     };
-    let uses: Vec<(Id<Part>, Option<u16>)> = (b.s.query().devices().get(device).expect("-102F1").parts.iter())
-        .map(|u| (u.part.copy, u.added))
-        .collect();
-    assert_eq!(uses, [(part, None), (part, Some(1))], "both uses, the second numbered");
+    let uses: Vec<(Id<Part>, Option<u16>)> =
+        (b.s.query().devices().get(device).expect("-102F1").parts.iter())
+            .map(|u| (u.part.copy, u.added))
+            .collect();
+    assert_eq!(
+        uses,
+        [(part, None), (part, Some(1))],
+        "both uses, the second numbered"
+    );
     assert!(b.placement(own).is_some(), "the placed one stays");
     assert_eq!(b.unplaced(), [Some(1)], "the other waits");
     assert!(sound(&b.s, device, "an older project opened").is_empty());

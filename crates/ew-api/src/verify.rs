@@ -22,8 +22,8 @@ use ew_derive::{
     DevicesByStructure, DrawnPageOrder, EndClass, EndScope, FlowBfs, FunctionLinksOf, Member, PageIds,
     PageLocalNets, PageOrder, PageRef, PagelessLinks, PhysicalWiresOf, PotentialAttrsOf, PotentialId,
     PotentialNameOf, PotentialPartition, ProfileKey, ProfileRowFor, Q, Query, RailBondsQ, RailTerminalOf,
-    RailTerminals, SettingsMember, StitchGraphQ, TitleBlockValues, TocRows, WireNumbers,
-    WireProfilesQ, WirePropsOf, XrefTextOf,
+    RailTerminals, SettingsMember, StitchGraphQ, TitleBlockValues, TocRows, WireNumbers, WireProfilesQ,
+    WirePropsOf, XrefTextOf,
 };
 use ew_derive::{IpFunctions, IpInfoOf, IpPairingQ};
 use ew_ids::Id;

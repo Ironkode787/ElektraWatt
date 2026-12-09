@@ -87,10 +87,10 @@ fn a_function_with_the_retired_part_use_member_opens_keeps_it_and_derives_as_wit
 #[test]
 fn the_setting_wire_default_is_dropped_on_open() {
     let (mut project, records, lib) = common::sample_records();
-    project
-        .settings
-        .extra
-        .insert("wire_default".to_owned(), serde_json::json!({"csa": "4", "colour": "RD"}));
+    project.settings.extra.insert(
+        "wire_default".to_owned(),
+        serde_json::json!({"csa": "4", "colour": "RD"}),
+    );
     let s = common::session_of(project, records, lib);
     assert!(!s.query().project().settings.extra.contains_key("wire_default"));
 }

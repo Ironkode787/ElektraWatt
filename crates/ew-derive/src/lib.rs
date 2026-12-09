@@ -287,8 +287,8 @@ pub use valve_cells::{
     terminal_cells, terminal_supply, wired_solenoid_channel,
 };
 pub use wire_profile::{
-    Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ,
-    csa_short_of, current_table_basis,
+    Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,
+    current_table_basis,
 };
 pub use wire_props::{
     ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, SizeRule, Unrated,
