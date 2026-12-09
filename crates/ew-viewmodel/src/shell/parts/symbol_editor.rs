@@ -560,7 +560,9 @@ fn symbol_error(e: symbols::Error) -> String {
             .join("\n"),
         // A DXF reader's refusal reads in English here, as it always has: the open gives it its own words
         // (`file_error`).
-        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => crate::shell::text_words(&t),
+        // A pointer in it is a place in the person's own symbol file, shown as it is: `text_words` names members of a
+        // command's parameters, and a symbol's `slots` is no PLC's.
+        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => strings::render(&t),
         symbols::Error::KeyTaken { key, function } => strings::format(
             if function {
                 key!("symbol-function-key-taken")
