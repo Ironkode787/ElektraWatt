@@ -19,10 +19,11 @@
 //!   `("page.create", params)`): a command built from a name and JSON;
 //! - a constant or static that holds a command's name as a literal (`const COMMAND: &str = "fields.set_many"`);
 //! - a way round the rule: `AnyCommand` under another name (`use … as Cmd`), `AnyCommand` read from JSON text
-//!   (`from_value::<AnyCommand>`), a command's name as the `"cmd"` of a `json!` object, and `named` called through
-//!   a generic parameter (`fn wrap<C>(…) { AnyCommand::named::<C>(…) }`, which hides the command's type from a
-//!   search for it). `AnyCommand` has no `Default` (a doc test in `ew-commands` pins that), so no empty command can be
-//!   filled in by assignment.
+//!   (`from_value::<AnyCommand>`, or `let c: AnyCommand = serde_json::from_value(…)`), a command's `name` set after
+//!   `named` or `of` made it (`c.name = …`), a command's name as the `"cmd"` of a `json!` object, and `named` called
+//!   through a generic parameter (`fn wrap<C>(…) { AnyCommand::named::<C>(…) }`, which hides the command's type from
+//!   a search for it). `AnyCommand` has no `Default` (a doc test in `ew-commands` pins that), so no empty command can
+//!   be filled in by assignment.
 //!
 //! The names are the `NAME` constants and the aliases that the commands declare in `names_in`, read from the source:
 //! the rule keeps no list. A command named alone (`command_title("page.copy")`, `menu_item("layout.route")`, a
@@ -40,8 +41,9 @@
 //!
 //! **What the rule does not see.** A name made by `format!` or `concat!` and assembled into a tuple or a call is
 //! seen only where it is a literal; a name carried through a variable from another file (`let name = other::NAME`)
-//! is not a literal, and an `AnyCommand` made through `serde_json::from_value` (reading a file's text) is not a
-//! struct expression. The window's `json!({"cmd": …})` parameters of an action stand outside, as the action table does.
+//! is not a literal. The window's `json!({"cmd": …})` parameters of an action stand outside, as the action table does.
+//! Four contrived ways round it are not seen either: `AnyCommand` under a `type` alias, `named` through the generic
+//! parameter of an `impl<C>`, a `macro_rules!` that writes the call, and a check's `FixCommand { cmd: "…" }`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -351,6 +353,65 @@ fn scan(
                 None,
                 "an `AnyCommand` is read from JSON text: a command is made from its struct, or named by its type".to_owned(),
             );
+        }
+        // 1e. The same with its type by annotation: `let c: AnyCommand = serde_json::from_value(v)`, the initialiser's
+        //     first call a `from_*`.
+        if p.is_ident(i, "AnyCommand") && p.is_p(i + 1, '=') && !p.is_p(i + 2, '=') {
+            let mut first = i;
+            while first >= 3
+                && p.is_p(first - 1, ':')
+                && p.is_p(first - 2, ':')
+                && p.ident(first - 3).is_some()
+            {
+                first -= 3;
+            }
+            let annotated = first >= 2 && p.is_p(first - 1, ':') && !p.is_p(first - 2, ':');
+            let call = (i + 2..n)
+                .take_while(|&k| !p.is_p(k, ';'))
+                .find(|&k| p.is_p(k, '('));
+            if annotated && call.is_some_and(|k| p.ident(k - 1).is_some_and(|w| w.starts_with("from_"))) {
+                found(
+                    i,
+                    None,
+                    "an `AnyCommand` is read from JSON text: a command is made from its struct, or named by its type"
+                        .to_owned(),
+                );
+            }
+        }
+        // 1f. `c.name = …` where `c` was made by `AnyCommand::named` or `AnyCommand::of` in the same function: a
+        //     command renamed by hand.
+        if p.is_p(i, '.')
+            && p.is_ident(i + 1, "name")
+            && p.is_p(i + 2, '=')
+            && !p.is_p(i + 3, '=')
+            && let Some(var) = i.checked_sub(1).and_then(|k| p.ident(k))
+            && let Some((open, _, _, _)) = innermost(i)
+        {
+            // Whether the statement from `from` to its `;` calls `AnyCommand::named` or `AnyCommand::of`.
+            let made = |from: usize| {
+                (from..n).take_while(|&m| !p.is_p(m, ';')).any(|m| {
+                    p.is_ident(m, "AnyCommand") && {
+                        let c = if p.is_p(m + 1, '>') { m + 2 } else { m + 1 };
+                        p.is_p(c, ':')
+                            && p.is_p(c + 1, ':')
+                            && (p.is_ident(c + 2, "named") || p.is_ident(c + 2, "of"))
+                    }
+                })
+            };
+            let bound = (*open..i).any(|k| {
+                let v = if p.is_ident(k + 1, "mut") { k + 2 } else { k + 1 };
+                p.is_ident(k, "let") && p.is_ident(v, var) && made(v + 1)
+            });
+            if bound {
+                found(
+                    i,
+                    None,
+                    format!(
+                        "`{var}.name` is set after the command was made: its name is its struct's `NAME`; make the \
+                         command of the struct you mean"
+                    ),
+                );
+            }
         }
     }
     let mut named_calls: Vec<usize> = Vec::new();
@@ -720,6 +781,38 @@ mod tests {
         let v = run("fn c() { let c = <AnyCommand>::named::<SetPageGrid>(v); }\n", "");
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(v[0].contains("not one of its files"), "{}", v[0]);
+    }
+
+    /// An `AnyCommand` read from JSON with its type by annotation, and a command's `name` set after `named` or `of`
+    /// made it, are found; a `from_*` inside the initialiser's call, a `name` set on another value and a comparison
+    /// are not.
+    #[test]
+    fn a_command_read_by_annotation_and_one_renamed_are_found() {
+        let app = "fn a() { let c: AnyCommand = serde_json::from_value(v)?; }\n\
+                   fn b() { let c: ew_api::AnyCommand = serde_json::from_str(&t).unwrap(); }\n\
+                   fn c() { let c: AnyCommand = AnyCommand::of(&C::from_parts(x)).unwrap(); }\n\
+                   fn d() { let mut c = AnyCommand::named::<SetPageGrid>(v); c.name = n.into(); }\n\
+                   fn e() { let mut c = ew_api::AnyCommand::of(&SetPageGrid {})?; c.name = n; }\n\
+                   fn f() { let mut row = Row::default(); row.name = n; if c.name == n {} }\n";
+        let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named call\"\n";
+        let v = run(app, listed);
+        let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
+        assert_eq!(
+            lines,
+            [
+                "crates/app/src/lib.rs:1",
+                "crates/app/src/lib.rs:2",
+                "crates/app/src/lib.rs:4",
+                "crates/app/src/lib.rs:5"
+            ],
+            "{v:?}"
+        );
+        assert!(v[0].contains("read from JSON text"), "{}", v[0]);
+        assert!(
+            v[2].contains("`c.name` is set after the command was made"),
+            "{}",
+            v[2]
+        );
     }
 
     /// An outer-edge entry names a constant as `const NAME` and exempts that one alone, not every constant of the file.
