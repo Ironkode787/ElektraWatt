@@ -149,7 +149,7 @@ impl ShellModel {
                         |mut drawn| {
                             if let Some(options) = &page {
                                 let converted = ew_api::dxf::convert_dxf(&drawn.name, &drawn.bytes, options)
-                                    .map_err(|e| DrawingError::Refused(drawing_why(&e, true)))?;
+                                    .map_err(|e| DrawingError::Refused(drawing_why(&e)))?;
                                 drawn.converted = Some(converted);
                             }
                             Ok(drawn)
@@ -273,7 +273,7 @@ impl ShellModel {
                         );
                         Outcome::Done
                     }
-                    Err(e) => self.import_failed(&name, &drawing_why(&e, kind != DrawingKind::Pdf)),
+                    Err(e) => self.import_failed(&name, &drawing_why(&e)),
                 };
                 self.refresh_rows();
                 outcome
@@ -321,7 +321,7 @@ impl ShellModel {
                 );
                 Outcome::Done
             }
-            Err(e) => self.import_failed(name, &drawing_why(&e, true)),
+            Err(e) => self.import_failed(name, &drawing_why(&e)),
         }
     }
 
@@ -409,7 +409,7 @@ fn read_drawing(
     if probe {
         let unitless = match kind {
             DrawingKind::Dxf => ew_api::dxf::probe_dxf(name, &bytes)
-                .map_err(|e| DrawingError::Refused(refusal_why(&e)))?
+                .map_err(|e| DrawingError::Refused(e.said(strings::rule_language())))?
                 .unit
                 .is_none(),
             DrawingKind::Dwg | DrawingKind::Pdf => false,
@@ -447,28 +447,12 @@ fn read_drawing(
     }
 }
 
-/// Why a drawing's reading or import did nothing, in words: a missing unit or page, and (`dxf`) the DXF reader's
-/// refusals, by the session's `dxf-*` texts; a PDF's refusal, a refused transaction and a source the cache could not
-/// keep as they read.
-fn drawing_why(e: &ew_api::dxf::DxfError, dxf: bool) -> String {
-    use ew_api::dxf::DxfError;
+/// Why a drawing's reading or import did nothing, in words: a refusal of its reader (a DXF's, a PDF's, the reader's
+/// stop, a breach of the import contract) as the reader says it, a missing unit or page and a source the cache could
+/// not keep by the session's `dxf-*` texts, a refused transaction in the window's words.
+fn drawing_why(e: &ew_api::dxf::DxfError) -> String {
     match e {
-        DxfError::Refused(r) if dxf => refusal_why(r),
-        DxfError::Apply(apply) => super::projects::apply_error_words(apply),
-        other => other.said(strings::rule_language()),
-    }
-}
-
-/// Why the DXF reader refused a file, in words: a file past the reader's limits, or one it does not read as a DXF
-/// drawing (the reader's own sentence gives way to the words), by the session's `dxf-*` texts; the reader's stop and
-/// a breach of the import contract as they read.
-fn refusal_why(r: &ew_api::import::Refusal) -> String {
-    use ew_api::import::{ImportError, Refusal};
-    match r {
-        Refusal::Import(ImportError::LimitExceeded { .. }) => {
-            strings::text(key!("dxf-input-limit")).to_owned()
-        }
-        Refusal::Import(_) => strings::text(key!("dxf-input-invalid")).to_owned(),
+        ew_api::dxf::DxfError::Apply(apply) => super::projects::apply_error_words(apply),
         other => other.said(strings::rule_language()),
     }
 }

@@ -555,7 +555,6 @@ parts-set-maker-letters = zijn fabrikant { $p0 } heeft geen letters of cijfers.
 parts-set-number-letters = zijn artikelnummer { $p0 } heeft geen letters of cijfers.
 parts-set-repeats-other = hij heeft de fabrikant en het nummer van rij { $p0 }, met andere waarden.
 parts-set-no-version = het artikel in Mijn artikelen heeft geen volgende versie om het te nemen.
-parts-set-unread = hij leest niet als een artikel.
 parts-set-field = in kolom { $p0 }: { $p1 }
 parts-set-like = zijn kolom Zoals noemt { $p0 }, wat geen artikel van Mijn artikelen of van een bibliotheek is.
 parts-export = Exporteren

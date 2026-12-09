@@ -407,7 +407,6 @@ eplan-slk-encoding = Dit oudere SLK-bestand heeft een niet-ondersteunde tekstcod
 eplan-slk-companion = Bewaar het SLK-bestand naast de volledige .sdb-map en open het opnieuw. Een vereiste tekentabel ontbreekt.
 eplan-slk-record-unsupported = De database van de symboolbibliotheek bevat een niet-ondersteunde recordcodering.
 dxf-input-limit = Het DXF-bestand overschrijdt de ondersteunde grootte of complexiteit.
-dxf-input-invalid = Het bestand is geen DXF-tekening die deze lezer begrijpt.
 dxf-no-unit = De tekening noemt geen eenheid. Kies de eenheid waarin ze getekend is.
 dxf-no-blocks = De tekening heeft geen blok met een naam om een symbool van te maken.
 dxf-no-page = Het project heeft geen getekende pagina { $p0 }.

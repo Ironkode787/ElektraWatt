@@ -428,6 +428,37 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
     );
 }
 
+/// A row the reader refuses before the part sheet sees it says the reader's reason in the window's language, the row
+/// named once: a maker whose key is no identifier (review pass 4).
+#[test]
+fn a_row_the_reader_refuses_says_why_in_dutch() {
+    let tmp = Tmp::new("parts-set-reader");
+    let file = tmp.0.join("probe.csv");
+    std::fs::write(&file, "Maker;Article;Kind\n\u{2}Example;Q-2;device\n").unwrap();
+    let mut shell = with_my_parts(&tmp, Mode::Headless);
+    common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    done(
+        &mut shell,
+        "parts.import",
+        json!({"path": file.to_string_lossy()}),
+    );
+    for (column, member) in [("Maker", "manufacturer"), ("Article", "part_number")] {
+        done(
+            &mut shell,
+            "parts.map",
+            json!({"column": column, "member": member}),
+        );
+    }
+    let refused = lines_with(&shell, "\"Rij ");
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert_eq!(
+        refused,
+        ["\"Rij 2 is geweigerd: de fabrikant `\u{2}Example` kan niet worden vastgelegd: de identificatie bevat een \
+          stuurteken\""]
+    );
+}
+
 /// A member is named by one text, which the mapping form and an import's sentence both read (the sentence's words are
 /// pinned in `ew-api`'s `import_words`): the form shows what the part-fields declaration says, in the window's language.
 #[test]

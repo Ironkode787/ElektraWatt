@@ -142,7 +142,10 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Refused(t) => t.fmt(f),
+            // In the command line's words: a text of another crate's catalogue (an importer's refusal) by its own.
+            Self::Refused(t) => {
+                f.write_str(&crate::import::text_in(t, ew_checks::messages::DEFAULT_LANGUAGE))
+            }
             Self::Input(s) => f.write_str(s),
             Self::Invalid(v) => {
                 for (i, issue) in v.iter().enumerate() {
@@ -1464,10 +1467,13 @@ pub fn import_dxf(
     let limits = Limits::default();
     front_door(name, &[bytes.len() as u64], text!("dxf-input-limit"), || {
         let blocks =
-            ew_import_dxf::symbols(bytes, &limits, unit, ew_units::Grid::MM4, name).map_err(|e| match e {
-                ref e if ew_import_dxf::is_no_unit(e) => Error::Refused(text!("dxf-no-unit")),
-                ew_interop_api::ImportError::LimitExceeded { .. } => Error::Refused(text!("dxf-input-limit")),
-                _ => Error::Refused(text!("dxf-input-invalid")),
+            ew_import_dxf::symbols(bytes, &limits, unit, ew_units::Grid::MM4, name).map_err(|e| {
+                if ew_import_dxf::is_no_unit(&e) {
+                    Error::Refused(text!("dxf-no-unit"))
+                } else {
+                    // The reader's refusal as it says it: the file's fault, a limit and its number.
+                    Error::Refused(ew_checks::rules::imp::refusal_text(&e))
+                }
             })?;
         if blocks.is_empty() {
             return Err(Error::Refused(text!("dxf-no-blocks")));

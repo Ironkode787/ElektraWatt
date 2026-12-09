@@ -569,7 +569,6 @@ parts-set-maker-letters = its maker { $p0 } has no letters or digits.
 parts-set-number-letters = its part number { $p0 } has no letters or digits.
 parts-set-repeats-other = it has the maker and the number of row { $p0 }, with other values.
 parts-set-no-version = the part in My parts has no next version to take it.
-parts-set-unread = it does not read as a part.
 parts-set-field = in column { $p0 }: { $p1 }
 parts-set-like = its Like column names { $p0 }, which is no part of My parts or of a library.
 parts-export = Export

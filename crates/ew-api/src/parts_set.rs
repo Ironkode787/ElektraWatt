@@ -542,7 +542,7 @@ impl Session {
             };
             refused(&m, e)
         })?;
-        let mut json = serde_json::to_value(&part).unwrap_or(Value::Null);
+        let mut json = serde_json::to_value(&part).expect("a part has a JSON form");
         // A new cable a row gives no cores has none: the form's three cores are the window's start, not the row's.
         if cable
             && count.is_none()
@@ -593,11 +593,7 @@ impl Session {
         }
         match json {
             Value::Object(o) => Ok(o),
-            _ => Err(SetRefusal::Read(RowRefusal::Host(
-                CatalogSay::RejectFieldRefused {
-                    column: ew_interop_api::Datum::from_file(String::new()),
-                },
-            ))),
+            _ => unreachable!("a part's JSON form is an object"),
         }
     }
 
@@ -774,13 +770,14 @@ impl Session {
                     RowStatus::Updated { .. } => SetStatus::Changed,
                     RowStatus::Unchanged => SetStatus::Same,
                     RowStatus::Duplicate { of_line } => SetStatus::Repeats(*of_line),
-                    RowStatus::Rejected(RowRefusal::Host(_)) => match host.next() {
+                    RowStatus::Rejected(said @ RowRefusal::Host(_)) => match host.next() {
                         Some(HostRow::Same(p)) => {
                             part = Some((**p).clone());
                             SetStatus::Same
                         }
                         Some(HostRow::Refused(why)) => SetStatus::Refused(why.clone()),
-                        None => SetStatus::Refused(SetRefusal::Read(RowRefusal::NoPartNumber)),
+                        // A host refusal the build did not record: what it said of the row.
+                        None => SetStatus::Refused(SetRefusal::Read(said.clone())),
                     },
                     RowStatus::Rejected(why) => SetStatus::Refused(SetRefusal::Read(why.clone())),
                 };

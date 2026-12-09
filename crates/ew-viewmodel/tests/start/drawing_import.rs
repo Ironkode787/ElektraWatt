@@ -98,8 +98,8 @@ fn a_drawing_that_cannot_be_read_says_so_in_the_banner() {
     s.shutdown();
 }
 
-/// A file the DXF reader refuses is said in the window's language: in Dutch the session's words of the refusal, never
-/// the reader's English sentence.
+/// A file the DXF reader refuses is said in the window's language: in Dutch the reader's reason in the program's
+/// words (review pass 4: it read as a fixed sentence that dropped the reason).
 #[test]
 fn a_dxf_refusal_reads_in_the_windows_language() {
     let tmp = Tmp::new("drawing-refused");
@@ -115,9 +115,9 @@ fn a_dxf_refusal_reads_in_the_windows_language() {
     s.wait_jobs();
     assert_eq!(s.page_rows().len(), pages, "nothing imported");
     let banner = s.banner().unwrap_or_default().to_owned();
-    assert!(
-        banner.contains("Het bestand is geen DXF-tekening die deze lezer begrijpt"),
-        "{banner}"
+    assert_eq!(
+        banner,
+        "Kan plan.dxf niet importeren: onjuiste invoer op regel 1: een groepscode is geen getal."
     );
     s.shutdown();
 }

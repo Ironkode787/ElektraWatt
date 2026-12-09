@@ -140,8 +140,27 @@ fn reimport_args(f: Finding, record: &str, file: &str) -> Finding {
 /// The words of an import finding in the reader's language: the text of the key `import-<kind>` with the finding's
 /// arguments, each a number, a value of the source file as it is, or a word of the program the importer stored by
 /// name (the text `import-word-<argument>-<word>`). A kind this build does not know (a run a newer build stored)
-/// reads as the text `import-unknown`.
+/// reads as the text `import-unknown`. A refused row of a parts table reads as its reason ([`rejected_row_reason`]) in
+/// the report's frame ("row rejected: …").
 pub fn import_text(say: &Say) -> Text {
+    let words = kind_text(say);
+    if say.kind.starts_with(REJECTED_ROW) {
+        return keyed(key!("import-refusal-row")).with("why", ew_l10n::TextArg::Text(words));
+    }
+    words
+}
+
+/// The kinds of a parts table's refused row, which a report frames and a window names by its row.
+const REJECTED_ROW: &str = "catalog-reject-";
+
+/// Why a parts table's row was refused (a kind `catalog-reject-*`), without the report's frame: the window names the
+/// row in its own sentence.
+pub fn rejected_row_reason(say: &Say) -> Text {
+    kind_text(say)
+}
+
+/// The text of the key `import-<kind>` with the finding's arguments ([`import_text`]), without a frame.
+fn kind_text(say: &Say) -> Text {
     let Some(key) = crate::KEYS
         .iter()
         .copied()
@@ -489,6 +508,7 @@ mod tests {
             "import-refusal-said",
             "import-refusal-said-row",
             "import-refusal-said-line",
+            "import-refusal-row",
         ] {
             for lang in crate::messages::LANGUAGES {
                 let language = crate::messages::bundle(lang).expect("a shipped language");

@@ -37,6 +37,15 @@ pub fn said(say: &Say, lang: &str) -> String {
     crate::import::text_in(&ew_checks::rules::imp::import_text(say), lang)
 }
 
+/// Why a parts table's row was refused, in the words of `lang`, without the report's frame ("row rejected: "): the
+/// window names the row in its own sentence.
+pub fn rejected_row_said(why: &ew_import_catalog::RowRefusal, lang: &str) -> String {
+    crate::import::text_in(
+        &ew_checks::rules::imp::rejected_row_reason(&Say::from(why.say())),
+        lang,
+    )
+}
+
 /// A finding of an import in the command line's words (the default language): what a report line prints.
 pub fn said_by_default(say: &Say) -> String {
     said(say, ew_checks::messages::DEFAULT_LANGUAGE)
