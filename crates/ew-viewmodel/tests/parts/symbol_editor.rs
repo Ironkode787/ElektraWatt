@@ -879,6 +879,23 @@ fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
     shell.shutdown();
 }
 
+/// A drawing opened as a symbol that the DXF reader refuses says the reader's reason in the window's language, not a
+/// fixed sentence (review pass 4).
+#[test]
+fn a_drawing_the_dxf_reader_refuses_says_why_in_dutch() {
+    let tmp = Tmp::new("symbol-dxf-words");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    let bad = tmp.0.join("bad.dxf");
+    std::fs::write(&bad, "x\nSECTION\n").unwrap();
+    // On the drawing a DXF file is a symbol's.
+    done(&mut shell, "parts.new_symbol", json!({}));
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let message = failed(&mut shell, "parts.import", json!({ "path": bad }));
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert_eq!(message, "onjuiste invoer op regel 1: een groepscode is geen getal");
+    shell.shutdown();
+}
+
 /// Place on a new page with its grid makes the page for the symbol alone: when the placement is then refused (a
 /// terminal in a project without a terminal strip), the page is taken back, the page that was on show shows again,
 /// and the refusal is said in words.

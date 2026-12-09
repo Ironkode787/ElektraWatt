@@ -615,7 +615,6 @@ pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -
 fn file_error(e: symbols::Error, words: strings::Key<'static>) -> String {
     match e {
         symbols::Error::Input(_) => strings::text(words).to_owned(),
-        symbols::Error::Refused(t) if t.key().starts_with("dxf-") => strings::text(words).to_owned(),
         e => symbol_error(e),
     }
 }
