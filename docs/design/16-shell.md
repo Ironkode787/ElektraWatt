@@ -732,8 +732,12 @@ its own My parts makes it under a new ID (its line's IDs run out), and the proje
 library; the system clipboard (a paste is written with its text); the platform's answers (a replay's answers a written
 file's open and a second window as done, as the window's system mostly does, so a banner the window showed where the
 system could not open one is not shown there; it names the guide's page in a toast where the window opened the page in
-the browser; a print, below); and the command search's text and highlight. The record says what the person did and in
-what order; it is not a recording of the screen.
+the browser; a print, below); a file dialog the system could not show, which the window says in a banner and the record
+writes as a cancelled pick, so the replay shows no banner; the commands only a person may give (`HumanOnly`: a
+release, an approval, a waiver, the checks' settings `project.checks.set`, a purge) and their undo and redo, which a
+replay refuses, no person driving it (`ShellModel::new_scripted`), where the window did them, so it ends on another
+project; and the command search's text and highlight. The record says what the person did and in what order; it is
+not a recording of the screen.
 
 Two things run for a while in the window and not in a replay, and no line pins their ends (a hold as the exports have
 is not built for them). What the person did while one ran can meet another thing in the replay:
