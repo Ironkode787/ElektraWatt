@@ -610,7 +610,9 @@ fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_re
     }
     draft["bogus"] = json!(1);
     match parse(&draft) {
-        Err(symbols::Error::Input(message)) => assert!(message.contains("unknown field `bogus`"), "{message}"),
+        Err(symbols::Error::Input(message)) => {
+            assert!(message.contains("unknown field `bogus`"), "{message}")
+        }
         other => panic!("{other:?}"),
     }
 }
