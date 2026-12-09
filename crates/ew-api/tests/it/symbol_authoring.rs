@@ -557,10 +557,12 @@ fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
 /// refuses, are told as the strict reader tells them.
 #[test]
 fn a_hand_written_arrangement_out_of_the_stored_order_is_refused_in_words() {
-    let said = |draft: &serde_json::Value, lang: &str| match SymbolDraft::parse(&serde_json::to_vec(draft).unwrap()) {
-        Err(symbols::Error::Refused(text)) => ew_api::catalogue().text_or_english(&text, lang),
-        other => panic!("{other:?}"),
-    };
+    let said =
+        |draft: &serde_json::Value, lang: &str| match SymbolDraft::parse(&serde_json::to_vec(draft).unwrap())
+        {
+            Err(symbols::Error::Refused(text)) => ew_api::catalogue().text_or_english(&text, lang),
+            other => panic!("{other:?}"),
+        };
     let mut draft = twelve_slots();
     draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10]);
     let en = said(&draft, "en-GB");

@@ -46,28 +46,35 @@ fn a_page_title_that_is_not_nfc_is_refused_in_the_words_of_its_error() {
         (json!({}), "de meertalige tekst heeft geen taal"),
     ] {
         let (path, said) = page_create_refusal(title, "nl-NL");
-        assert!(path == "/title" && said.contains(nl) && !said.contains("lezer"), "{path}: {said}");
+        assert!(
+            path == "/title" && said.contains(nl) && !said.contains("lezer"),
+            "{path}: {said}"
+        );
     }
 }
 
 /// The ID of a record that is no ID reads alike: at its member, in the words of its own error.
 #[test]
 fn an_id_that_is_no_id_is_refused_in_the_words_of_its_error() {
-    let refusal = |lang: &str| {
-        match CommandRegistry::builtin().resolve(&AnyCommand {
-            name: "page.create".into(),
-            params: json!({"section": "not-an-id", "number": 1, "title": "x"}),
-        }) {
-            Err(CmdError::InvalidParams { path, text, .. }) => {
-                (path, ew_api::catalogue().text_or_english(&text, lang))
-            }
-            Err(other) => panic!("{other:?}"),
-            Ok(_) => panic!("taken"),
+    let refusal = |lang: &str| match CommandRegistry::builtin().resolve(&AnyCommand {
+        name: "page.create".into(),
+        params: json!({"section": "not-an-id", "number": 1, "title": "x"}),
+    }) {
+        Err(CmdError::InvalidParams { path, text, .. }) => {
+            (path, ew_api::catalogue().text_or_english(&text, lang))
         }
+        Err(other) => panic!("{other:?}"),
+        Ok(_) => panic!("taken"),
     };
     let (path, nl) = refusal("nl-NL");
     assert_eq!(path, "/section");
-    assert!(nl.contains("geen UUID in de vaste vorm") && !nl.contains("lezer"), "{nl}");
+    assert!(
+        nl.contains("geen UUID in de vaste vorm") && !nl.contains("lezer"),
+        "{nl}"
+    );
     let (_, en) = refusal("en-GB");
-    assert!(en.contains("not a canonical lower-case hyphenated UUID") && !en.contains("the reader says"), "{en}");
+    assert!(
+        en.contains("not a canonical lower-case hyphenated UUID") && !en.contains("the reader says"),
+        "{en}"
+    );
 }

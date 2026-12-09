@@ -609,8 +609,8 @@ fn column_of(say: &ew_api::import::Say) -> String {
 /// and a cable's cores on a part that is no cable.
 #[test]
 fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_part() {
-    use ew_api::parts_set::{CABLE_CORES, SHARED_SIZES, field_columns};
     use ew_api::part_fields::{Entry, Has, PART_FIELDS, field};
+    use ew_api::parts_set::{CABLE_CORES, SHARED_SIZES, field_columns};
     let tmp = ew_testdir::Tmp::new("parts-set-left-out");
     let s = project(&tmp.0);
     let mut said = 0;
@@ -643,12 +643,16 @@ fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_
                 if kind != "cable" {
                     lacking.push((column, if column == CABLE_CORES[0] { "3" } else { "1.5" }));
                 }
-            } else if field(column).is_some_and(|f| matches!(f.has, Has::Kinds(kinds) if !kinds.contains(&shape.kind))) {
+            } else if field(column)
+                .is_some_and(|f| matches!(f.has, Has::Kinds(kinds) if !kinds.contains(&shape.kind)))
+            {
                 lacking.push((column, "abc"));
             }
         }
         let header = |columns: &[(&str, &str)]| {
-            columns.iter().fold("Maker;Article;Kind".to_owned(), |h, (c, _)| format!("{h};{c}"))
+            columns
+                .iter()
+                .fold("Maker;Article;Kind".to_owned(), |h, (c, _)| format!("{h};{c}"))
         };
         let row = lacking
             .iter()
@@ -657,9 +661,13 @@ fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_
         let input = ImportInput::new("t.csv", table.into_bytes()).expect("an input");
         let map = ColumnMap::new(
             None,
-            [("manufacturer", "Maker"), ("part_number", "Article"), ("kind", "Kind")]
-                .into_iter()
-                .chain(lacking.iter().map(|(c, _)| (*c, *c))),
+            [
+                ("manufacturer", "Maker"),
+                ("part_number", "Article"),
+                ("kind", "Kind"),
+            ]
+            .into_iter()
+            .chain(lacking.iter().map(|(c, _)| (*c, *c))),
         )
         .expect("the map");
         let set = s.table_set(&input, &map).expect("the set");
@@ -678,8 +686,16 @@ fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_
             .filter(|e| e.say.kind == "catalog-cell-no-field")
             .collect();
         assert_eq!(report.len(), want.len(), "{kind}");
-        assert!(report.iter().all(|e| e.severity == ew_api::import::Severity::Warning));
-        assert!(report.iter().all(|e| e.location.as_ref().is_some_and(|l| l.line == Some(set.rows[0].line))));
+        assert!(
+            report
+                .iter()
+                .all(|e| e.severity == ew_api::import::Severity::Warning)
+        );
+        assert!(report.iter().all(|e| {
+            e.location
+                .as_ref()
+                .is_some_and(|l| l.line == Some(set.rows[0].line))
+        }));
         said += noted.len();
     }
     assert!(said > 0, "no kind of part lacked a column");
@@ -709,7 +725,10 @@ fn a_left_out_cell_is_worded_in_both_languages() {
     );
     assert_eq!(en.len(), 1, "{en:?}");
     for (words, why) in [(&en[0], "no such field"), (&nl[0], "zo'n veld niet")] {
-        assert!(words.contains("`Cores`") && words.contains("`7`") && words.contains(why), "{words}");
+        assert!(
+            words.contains("`Cores`") && words.contains("`7`") && words.contains(why),
+            "{words}"
+        );
     }
     assert!(set.rows[1].left_out.is_empty(), "an empty cell is no cell");
 }
@@ -734,7 +753,13 @@ fn a_cell_another_column_wins_over_is_said_of_its_row() {
     )
     .expect("the map");
     let set = s.table_set(&input, &map).expect("the set");
-    let width = set.rows[0].part.clone().expect("a part").mech.expect("its size").width;
+    let width = set.rows[0]
+        .part
+        .clone()
+        .expect("a part")
+        .mech
+        .expect("its size")
+        .width;
     assert_eq!(width, Some(ew_units::Nm(45_000_000)));
     let [said] = set.rows[0].left_out.as_slice() else {
         panic!("{:?}", set.rows[0].left_out)

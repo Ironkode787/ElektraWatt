@@ -9,8 +9,8 @@ use ew_ids::Id;
 use ew_mltext::{Ident, LangTag, MlText, TextError};
 use ew_rds::{Aspect, LetterCode, RdsError, UnknownAspect};
 use ew_schema::{
-    Arrangement, Bounds, Cause, ColourCode, ColourSpec, Csa, Date, LibDocument, MalformedVariant, SchemaError,
-    Sha256, Slot, TechVal, from_value_tracked,
+    Arrangement, Bounds, Cause, ColourCode, ColourSpec, Csa, Date, LibDocument, MalformedVariant,
+    SchemaError, Sha256, Slot, TechVal, from_value_tracked,
 };
 use ew_units::{Dec3, Grid, Nm, Quat9, UnitsError};
 use serde::de::DeserializeOwned;
@@ -105,7 +105,10 @@ fn an_id_keeps_its_error() {
 
 #[test]
 fn an_aspect_keeps_its_error() {
-    assert_eq!(refused::<Aspect>(json!("nope")), cause(Cause::Aspect(UnknownAspect)));
+    assert_eq!(
+        refused::<Aspect>(json!("nope")),
+        cause(Cause::Aspect(UnknownAspect))
+    );
 }
 
 #[test]
@@ -226,7 +229,8 @@ fn an_arrangement_names_itself_and_the_slot_that_stands_out_of_order() {
             slot: 1,
         }
     );
-    let stored: Arrangement = from_value_tracked(&json!({"name": "some", "slots": [0, 1, 10, 2]})).expect("stored order");
+    let stored: Arrangement =
+        from_value_tracked(&json!({"name": "some", "slots": [0, 1, 10, 2]})).expect("stored order");
     assert_eq!(stored.slots.as_slice(), [0, 1, 10, 2]);
     // The reader that keeps no place (serde_json's) says both in its message.
     let message = serde_json::from_value::<Arrangement>(json!({"name": "some", "slots": [2, 10]}))
