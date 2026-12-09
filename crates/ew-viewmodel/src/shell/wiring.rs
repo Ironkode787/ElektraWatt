@@ -935,7 +935,7 @@ impl ShellModel {
             return self.preview_host_card_as(
                 &params,
                 key!("reason-route"),
-                crate::properties::CardOrigin::Route {
+                crate::shell::CardOrigin::Route {
                     lead,
                     rows,
                     folio,
@@ -999,7 +999,7 @@ impl ShellModel {
         self.preview_host_card_as(
             &params,
             key!("reason-route"),
-            crate::properties::CardOrigin::Route {
+            crate::shell::CardOrigin::Route {
                 lead,
                 rows,
                 folio,
@@ -1031,7 +1031,7 @@ impl ShellModel {
             .as_ref()
             .filter(|c| self.revision() == Some(c.preview.base_rev))
             .and_then(|c| match &c.origin {
-                crate::properties::CardOrigin::Route { ghost, .. } => Some(ghost),
+                crate::shell::CardOrigin::Route { ghost, .. } => Some(ghost),
                 _ => None,
             })
         else {
@@ -1172,7 +1172,7 @@ impl ShellModel {
     /// many wires it routed.
     pub(super) fn apply_route_card(&mut self, card: crate::properties::Card) -> Outcome {
         let toast = match &card.origin {
-            crate::properties::CardOrigin::Route { folio, routed, .. } => strings::format_counted(
+            crate::shell::CardOrigin::Route { folio, routed, .. } => strings::format_counted(
                 crate::count_key!("toast-route-applied"),
                 *routed,
                 &[&strings::render(&route_folio(folio))],

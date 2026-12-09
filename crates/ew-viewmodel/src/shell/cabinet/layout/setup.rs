@@ -721,7 +721,7 @@ impl ShellModel {
         self.preview_host_card_as(
             &plan.command,
             key!("reason-enclosure-set-part"),
-            crate::properties::CardOrigin::Part(Box::new(card)),
+            crate::shell::CardOrigin::Part(Box::new(card)),
         )
     }
 

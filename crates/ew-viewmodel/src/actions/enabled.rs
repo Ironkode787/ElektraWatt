@@ -1225,9 +1225,9 @@ pub(super) fn reorder_card(m: &ShellModel) -> Result<(), Text> {
     if m.property_grid().card().is_some_and(|c| {
         matches!(
             c.origin,
-            crate::properties::CardOrigin::Reorder { .. }
-                | crate::properties::CardOrigin::QuickFix { .. }
-                | crate::properties::CardOrigin::Table { .. }
+            crate::shell::CardOrigin::Reorder { .. }
+                | crate::shell::CardOrigin::QuickFix { .. }
+                | crate::shell::CardOrigin::Table { .. }
         )
     }) {
         Ok(())
@@ -1360,7 +1360,7 @@ pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
     if matches!(
         m.property_grid().card().map(|c| &c.origin),
-        Some(crate::properties::CardOrigin::PasteVersions(_))
+        Some(crate::shell::CardOrigin::PasteVersions(_))
     ) {
         Ok(())
     } else {

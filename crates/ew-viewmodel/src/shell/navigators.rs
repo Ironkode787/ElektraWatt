@@ -37,7 +37,8 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::navigator::RowKind;
 use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
-use crate::properties::{Card, CardOrigin, PendingEdit};
+use crate::properties::{Card, PendingEdit};
+use crate::shell::CardOrigin;
 use crate::strings;
 use crate::tools::{OverlayItem, PreviewState, SelectionChange};
 
@@ -371,7 +372,7 @@ impl ShellModel {
             && self
                 .property_grid()
                 .card()
-                .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::Find { .. }))
+                .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::Find { .. }))
         {
             return ("preview.apply", Value::Null);
         }

@@ -21,7 +21,7 @@ use egui::{Color32, RichText, Sense, Ui, Vec2};
 use ew_viewmodel::ew_api::checks::Severity as ApiSeverity;
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::{NavKind, NavView};
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{FindingLook, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};

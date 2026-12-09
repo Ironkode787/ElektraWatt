@@ -10,7 +10,8 @@
 use serde_json::{Map, Value};
 
 use crate::key;
-use crate::properties::{Card, CardOrigin};
+use crate::properties::Card;
+use crate::shell::CardOrigin;
 use crate::shell::forms::{FormDialog, FormField, FormTable};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;

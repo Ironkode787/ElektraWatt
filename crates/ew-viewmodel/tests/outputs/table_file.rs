@@ -250,7 +250,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
          the file"
     );
     // A cell line says what Apply will do, never "applied" before it.
-    let ew_viewmodel::properties::CardOrigin::TableImport(c) = &shell.property_grid().card().unwrap().origin
+    let ew_viewmodel::shell::CardOrigin::TableImport(c) = &shell.property_grid().card().unwrap().origin
     else {
         panic!("a table import card");
     };
@@ -615,7 +615,7 @@ fn the_export_is_cut_to_the_rows_and_columns_on_show() {
     std::fs::write(&file, edited(&bytes, "Function text", &[(2, "Valve")])).unwrap();
     done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
     let card = shell.property_grid().card().unwrap();
-    let ew_viewmodel::properties::CardOrigin::TableImport(c) = &card.origin else {
+    let ew_viewmodel::shell::CardOrigin::TableImport(c) = &card.origin else {
         panic!("a table import card");
     };
     assert!(c.import.three_way, "three-way against the cut's base");

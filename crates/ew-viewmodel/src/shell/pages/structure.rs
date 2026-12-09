@@ -693,7 +693,7 @@ impl ShellModel {
         let out = self.preview_host_card_as(
             &command,
             key!("reason-move-preview"),
-            crate::properties::CardOrigin::Bulk {
+            crate::shell::CardOrigin::Bulk {
                 rows: Vec::new(),
                 lead: None,
             },
@@ -712,7 +712,7 @@ impl ShellModel {
                     total_devices,
                     vec![space_label.as_str().into(), target_label.as_str().into()],
                 );
-                card.origin = crate::properties::CardOrigin::Bulk {
+                card.origin = crate::shell::CardOrigin::Bulk {
                     rows,
                     lead: Some(lead),
                 };

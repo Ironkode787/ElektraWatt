@@ -916,7 +916,7 @@ fn parts_map_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// conflicts <n> refused <n> unknown <n> missing <n>` (status `failed` when the import's command does not preview),
 /// then one `cell` line per cell of the file that differs and one `missing` line per table row the file lacks.
 fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<String>) {
-    let crate::properties::CardOrigin::TableImport(c) = &card.origin else {
+    let crate::shell::CardOrigin::TableImport(c) = &card.origin else {
         return;
     };
     let n = c.import.counts();
@@ -962,7 +962,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
         match &card.preview.result {
             // The table import card prints its counts, its cells and its missing rows, also when no
             // cell applies.
-            _ if matches!(card.origin, crate::properties::CardOrigin::TableImport(_)) => {
+            _ if matches!(card.origin, crate::shell::CardOrigin::TableImport(_)) => {
                 table_import_lines(card, rev, lines);
             }
             Err(refusal) => {
@@ -972,7 +972,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     user(&refusal.words(&card.preview.command))
                 ));
                 // The paste choice card names its origin, its copies and its two choices.
-                if let crate::properties::CardOrigin::PasteVersions(choice) = &card.origin {
+                if let crate::shell::CardOrigin::PasteVersions(choice) = &card.origin {
                     if let Some(last) = lines.last_mut() {
                         last.push_str(" paste");
                     }
@@ -1006,21 +1006,21 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     card.preview.derived.xrefs.len()
                 );
                 // The reorder card names its origin and its folio changes.
-                if let crate::properties::CardOrigin::Reorder { notices } = &card.origin {
+                if let crate::shell::CardOrigin::Reorder { notices } = &card.origin {
                     line.push_str(" reorder");
                     for n in crate::shell::tools::notices_words(notices) {
                         line.push_str(&format!(" \"{}\"", user(&n)));
                     }
                 }
                 // The route card names its origin, its lead and its unrouted rows.
-                if let crate::properties::CardOrigin::Route { lead, rows, .. } = &card.origin {
+                if let crate::shell::CardOrigin::Route { lead, rows, .. } = &card.origin {
                     line.push_str(&format!(" route \"{}\"", user(&strings::render(lead))));
                     for r in rows {
                         line.push_str(&format!(" \"{}\"", user(&strings::render(r))));
                     }
                 }
                 // A cabinet's Route card names its origin, its lead and its rows by group.
-                if let crate::properties::CardOrigin::Cabinet(c) = &card.origin {
+                if let crate::shell::CardOrigin::Cabinet(c) = &card.origin {
                     line.push_str(&format!(" cabinet \"{}\"", user(&strings::render(&c.lead))));
                     for g in c.columns().groups() {
                         if !g.heading.is_empty() {
@@ -1035,7 +1035,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     }
                 }
                 // The Arrange and route card names its origin, its lead, its figures and its rows.
-                if let crate::properties::CardOrigin::Arrange(a) = &card.origin {
+                if let crate::shell::CardOrigin::Arrange(a) = &card.origin {
                     let said = |t: &ew_api::Text| strings::render(t);
                     line.push_str(&format!(
                         " arrange \"{}\" \"{}\" \"{}\"",
@@ -1063,17 +1063,17 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     }
                 }
                 // The quick-fix card names its origin and the finding's rule.
-                if let crate::properties::CardOrigin::QuickFix { rule } = &card.origin {
+                if let crate::shell::CardOrigin::QuickFix { rule } = &card.origin {
                     line.push_str(&format!(" fix \"{}\"", user(rule)));
                 }
                 // The table card names its origin.
-                if matches!(card.origin, crate::properties::CardOrigin::Table { .. }) {
+                if matches!(card.origin, crate::shell::CardOrigin::Table { .. }) {
                     line.push_str(" table");
                 }
                 lines.push(line);
                 // The part card names its origin, the field diff, the devices, the BOM
                 // rows and a fork's note.
-                if let crate::properties::CardOrigin::Part(p) = &card.origin {
+                if let crate::shell::CardOrigin::Part(p) = &card.origin {
                     if let Some(last) = lines.last_mut() {
                         last.push_str(" part");
                     }
@@ -1116,7 +1116,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
             }
         }
         // The table card's invalid and ambiguous cells, numbered by their place in the gesture.
-        if let crate::properties::CardOrigin::Table { gesture } = &card.origin {
+        if let crate::shell::CardOrigin::Table { gesture } = &card.origin {
             for (i, c) in gesture.cells.iter().enumerate() {
                 if !c.blocking() {
                     continue;

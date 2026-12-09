@@ -25,7 +25,7 @@ use egui::text::LayoutJob;
 use egui::{Align, Layout, RichText, Ui};
 use ew_viewmodel::key;
 use ew_viewmodel::preview::PreviewNotice;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::strings;

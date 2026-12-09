@@ -27,6 +27,7 @@ use crate::first_run::FirstRun;
 use crate::key;
 use crate::layout::{Layout, PaneKind};
 use crate::navigator::PageNavigator;
+use crate::properties::{ArrangeCard, MacroInsert, PartCard, PasteChoice, TableImportCard, WiresCard};
 use crate::settings::{self, Settings, UI_SCALES, scale_index};
 use crate::status;
 use crate::strings;
@@ -111,7 +112,7 @@ mod wire_colours;
 mod prompts;
 pub use glossary::GlossaryRow;
 pub use parts::macros::MacroVariable;
-pub use prompts::{PickKind, PromptSpec};
+pub use prompts::{PickKind, Prompt, PromptSpec};
 pub use tips::Tip;
 
 pub use bulk::PURGE_LISTED;
@@ -542,6 +543,130 @@ pub enum Dialog {
     },
 }
 
+/// Where a card was opened: the property grid, the find pane's replace, or the parts table import (the transcript's
+/// `origin`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CardOrigin {
+    /// An edit of the property grid.
+    Properties,
+    /// A replace of the find pane: the query whose hits it writes, so that a stale card runs it again.
+    Find {
+        /// The query.
+        query: crate::find::FindQuery,
+        /// The number of hits the replace writes.
+        hits: usize,
+    },
+    /// The Pages navigator's reorder (`pages.reorder`): the card in the Pages pane, with the preview's folio
+    /// changes `"<old> → <new>"` in position order.
+    Reorder {
+        /// The notices of `page.reorder`'s preview, by key: [`reorder_line`](crate::properties::reorder_line) words them
+        /// where the card is drawn.
+        notices: Vec<ew_api::Text>,
+    },
+    /// A finding's quick fix (`messages.fix`): the card in the Messages pane, always previewed.
+    QuickFix {
+        /// The rule ID of the finding.
+        rule: String,
+    },
+    /// The card of a `Bulk` command a dialog built: Page, Renumber pages… (`page.renumber`) and Tools, Renumber
+    /// devices… (`numbering.renumber`); its targets and changes are the number of entity changes. Draw ▸ Bond's
+    /// `bond.create` (FT row 7 of the G-PP triage) uses the same card with its own reason. Move to page's card says in
+    /// `rows`, one line each in the tab's notices, what the move leaves on the page (the selected texts and boxes), and
+    /// in `lead` what moves where; Update library's says in `rows` what changes, each part's lines under its name.
+    Bulk {
+        /// What the command leaves as it stands, or what it changes, one notice each.
+        rows: Vec<crate::preview::PreviewNotice>,
+        /// What the command does, which the summary leads with, then what its count of items is made of; a keyed text,
+        /// worded where the summary is drawn ([`ShellModel::preview_summary`](crate::shell::ShellModel::preview_summary)).
+        lead: Option<ew_api::Text>,
+    },
+    /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
+    /// `table.resolve` and `table.drop` rebuild the command and a stale card retargets its rows.
+    Table {
+        /// The gesture, with its title.
+        gesture: crate::navigators::table::TableGesture,
+    },
+    /// A macro's insertion from the Macros navigator (`macro.insert`, FR-MAC-005): the card in the Preview tab
+    /// with the conflicts the user decides on before Apply; a refused preview (a prevent rule) still shows them.
+    Macro(Box<MacroInsert>),
+    /// Another cabinet for an enclosure's device (`layout.enclosure.set_part`): the card in the Preview tab with
+    /// each surface whose size changes, what then lies outside its surface, where the datum stays and whether the
+    /// plate stays. (The sheet's Save and Save of his parts ask in `Dialog::SavePart`, not in a card.)
+    Part(Box<PartCard>),
+    /// The paste choice: a paste whose fragment carries another version of a held library copy; the card in
+    /// the Preview tab lists the copies and offers Use the project's copy and Update the project's copy (`paste.resolve`).
+    /// It previews nothing: its result is the refusal, so Apply stays blocked.
+    PasteVersions(Box<PasteChoice>),
+    /// The `library.update` card that "Update the project's copy" opens from the pasted fragment's documents:
+    /// after its Apply commits, the shell arms the pending paste of `text` again (two commands, two undo steps).
+    PasteUpdate {
+        /// The clipboard text of the pending paste.
+        text: String,
+    },
+    /// A table round trip's file read against a navigator's table (`navigator.import_table`): the card in the Preview tab with the counts and the per-cell list; Apply commits the import's one
+    /// `fields.set_many`.
+    TableImport(Box<TableImportCard>),
+    /// Arrange and route (`layout.arrange`, docs/design/06a-drafting.md §7.3): the card in the Preview tab with the plan's
+    /// rows; Apply commits the plan's `layout.apply`.
+    Arrange(Box<ArrangeCard>),
+    /// Route (`layout.route`) over routes a person drew: the card in the Preview tab with the plan's
+    /// lead line and one row per connection left unrouted; Apply commits the plan's `layout.apply`.
+    Route {
+        /// "Route: folio 101. 5 wires get a new route, 2 of them drawn by you and broken. Nothing has changed yet."
+        lead: ew_api::Text,
+        /// One row per connection left unrouted, with its reason.
+        rows: Vec<ew_api::Text>,
+        /// The page's folio (`101`), which the toast names the page by.
+        folio: String,
+        /// How many wires the plan routes.
+        routed: usize,
+        /// The routes the plan lays, by connection, as points in page nm: what the canvas draws as the card's ghost,
+        /// read once from the plan's `layout.apply` where the card is made.
+        ghost: Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)>,
+    },
+    /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
+    /// commits its one `layout.route`.
+    Cabinet(Box<crate::shell::cabinet::CabinetCard>),
+    /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
+    /// which plan it again, its lines and its lead; Apply commits the one renumber.
+    Wires(Box<WiresCard>),
+    /// Page ▸ Copy pages… (`page.copy`, doc 06 §3.6): the card in the Preview tab with its lead line and what the copy
+    /// leaves out or continues, one line each in the tab's notices; Apply commits the one `page.copy`.
+    PageCopy {
+        /// "Copy 3 pages: 101, 102, 103"
+        lead: ew_api::Text,
+        /// The devices drawn also on pages not copied, the frozen tags cleared, the names whose points continue.
+        rows: Vec<ew_api::Text>,
+        /// The bus devices of the copy, whose copies need a bus line and an address of their own (the toast after Apply
+        /// says so too).
+        bus: Vec<String>,
+    },
+}
+
+impl CardOrigin {
+    /// The transcript's word (`properties`, `find`, `reorder`, `fix`, `bulk`).
+    pub fn word(&self) -> &'static str {
+        match self {
+            CardOrigin::Properties => "properties",
+            CardOrigin::Find { .. } => "find",
+            CardOrigin::Reorder { .. } => "reorder",
+            CardOrigin::QuickFix { .. } => "fix",
+            CardOrigin::Bulk { .. } => "bulk",
+            CardOrigin::Table { .. } => "table",
+            CardOrigin::Macro(_) => "macro",
+            CardOrigin::Part(_) => "part",
+            CardOrigin::PasteVersions(_) => "paste",
+            CardOrigin::PasteUpdate { .. } => "update",
+            CardOrigin::TableImport(_) => "table-import",
+            CardOrigin::Route { .. } => "route",
+            CardOrigin::Arrange(_) => "arrange",
+            CardOrigin::Cabinet(_) => "cabinet",
+            CardOrigin::Wires(_) => "wires",
+            CardOrigin::PageCopy { .. } => "page-copy",
+        }
+    }
+}
+
 /// A marker line of the history (view state, never a `History` entry): an export, a recovery.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct HistoryMarker {
@@ -549,64 +674,6 @@ pub struct HistoryMarker {
     pub rev: u64,
     /// The text (`Exported PDF to sample.pdf`).
     pub text: String,
-}
-
-/// What the file dialog of the window must ask for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Prompt {
-    /// An existing project directory (Open).
-    OpenFolder,
-    /// A new, empty directory (Save As, the wizard's template).
-    NewFolder,
-    /// A folder that new projects are made in (New project's Browse…).
-    Folder,
-    /// A PDF file name (Export).
-    SavePdf,
-    /// The folder a DXF set goes into, empty or holding a DXF set only (Output ▸ Export DXF…).
-    SaveDxf,
-    /// An existing QElectroTech project file (Import).
-    OpenQet,
-    /// An existing parts table, `parts.csv` (Import, Parts table).
-    OpenPartsTable,
-    /// An image file the asset store accepts: SVG, PNG or JPEG (Insert, Image).
-    OpenImage,
-    /// A font file of one typeface, TTF or OTF (Text styles' Choose a font file…).
-    OpenFont,
-    /// A DXF drawing of a part's front (the sheet's Import outline…).
-    OpenOutline,
-    /// An existing keymap file (the keymap editor's Import…).
-    OpenKeymap,
-    /// A keymap file name (the keymap editor's Export…).
-    SaveKeymap,
-    /// A table file name, XLSX or CSV (a navigator table's Export table…).
-    SaveTable,
-    /// An existing table file, XLSX or CSV (Import table…).
-    OpenTable,
-    /// An `.ewz` file name (File ▸ Export .ewz…).
-    SaveEwz,
-    /// An existing `.ewz` (`file.open_ewz`).
-    OpenEwz,
-    /// An existing QElectroTech project, `.ewz`, DXF, DWG or PDF (File ▸ Import…).
-    OpenImport,
-    /// The program of the ODA File Converter (a DWG import).
-    OpenConverter,
-    /// A symbol file to import into Parts' drawing.
-    OpenSymbol,
-    /// A symbol authoring file name (the drawing's Export draft).
-    SaveSymbol,
-    /// A PLC exchange file name of the chosen format, whose extension (`aml`, `xlsx`, `xml`) this holds (PLC
-    /// exchange…'s export).
-    SavePlcExchange(&'static str),
-    /// An existing PLC exchange file, AML or a TIA tag workbook (PLC exchange…'s import).
-    OpenPlcExchange,
-    /// An as-built archive of a release, `.ewarchive` (Rework list…'s Archive file…).
-    OpenArchive,
-    /// A rework list file name, XLSX or CSV (Rework list…'s Export…).
-    SaveRework,
-    /// The folder the label files go into (Labels…' Export).
-    LabelFolder,
-    /// The file the package for the workshop is written to (Package…' Choose…).
-    SavePackage,
 }
 
 /// A request to the window to open a page of the user guide in the system browser (F1).
@@ -2171,9 +2238,9 @@ impl ShellModel {
             && self.property_grid.card().is_some_and(|c| {
                 matches!(
                     c.origin,
-                    crate::properties::CardOrigin::Reorder { .. }
-                        | crate::properties::CardOrigin::QuickFix { .. }
-                        | crate::properties::CardOrigin::TableImport(_)
+                    crate::shell::CardOrigin::Reorder { .. }
+                        | crate::shell::CardOrigin::QuickFix { .. }
+                        | crate::shell::CardOrigin::TableImport(_)
                 )
             })
         {

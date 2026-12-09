@@ -16,7 +16,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::app::{App, Pick};
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Focus, Prompt};
 use std::collections::BTreeSet;
 use support::{Scripted, Tmp, harness, settle, wait_for_page};

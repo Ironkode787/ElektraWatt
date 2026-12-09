@@ -10,7 +10,9 @@ use ew_api::cabinet_route::CabinetRoute;
 use ew_api::output::Uuid;
 use serde_json::{Map, Value};
 
-use crate::properties::{Card, CardColumns, CardGroup, CardGroupRow, CardOrigin, CardTick};
+use crate::properties::{Card, CardColumns, CardGroup, CardGroupRow, CardTick};
+
+use crate::shell::CardOrigin;
 use crate::shell::{Outcome, ShellModel};
 use crate::strings::{self, Key};
 use crate::{count_key, key};

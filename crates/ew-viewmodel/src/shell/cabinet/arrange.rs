@@ -21,7 +21,8 @@ use serde_json::{Map, Value};
 
 use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
-use crate::properties::{ArrangeCard, ArrangeRow, Card, CardOrigin};
+use crate::properties::{ArrangeCard, ArrangeRow, Card};
+use crate::shell::CardOrigin;
 use crate::shell::{Outcome, ShellModel};
 use crate::strings;
 use crate::{count_key, key};

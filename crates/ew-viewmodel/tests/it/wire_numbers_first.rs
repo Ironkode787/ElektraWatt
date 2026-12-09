@@ -9,7 +9,7 @@ use crate::common;
 
 use common::{Tmp, at, done, tables};
 use ew_api::output::TableCp;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 

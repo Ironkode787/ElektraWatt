@@ -33,7 +33,8 @@ use super::tools::Kept;
 use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::layout::PaneKind;
 use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
-use crate::properties::{Card, CardOrigin, PendingEdit};
+use crate::properties::{Card, PendingEdit};
+use crate::shell::CardOrigin;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -110,25 +111,25 @@ impl ShellModel {
         let card = self.property_grid.card()?;
         // A route card's summary is its plan's lead, and so is an Arrange and route card's; the lead is worded here, where
         // it is drawn.
-        if let crate::properties::CardOrigin::Route { lead, .. } = &card.origin {
+        if let crate::shell::CardOrigin::Route { lead, .. } = &card.origin {
             return Some(strings::render(lead));
         }
-        if let crate::properties::CardOrigin::Arrange(a) = &card.origin {
+        if let crate::shell::CardOrigin::Arrange(a) = &card.origin {
             return Some(strings::render(&a.lead));
         }
-        if let crate::properties::CardOrigin::Cabinet(c) = &card.origin {
+        if let crate::shell::CardOrigin::Cabinet(c) = &card.origin {
             return Some(strings::render(&c.lead));
         }
-        if let crate::properties::CardOrigin::PageCopy { lead, .. } = &card.origin {
+        if let crate::shell::CardOrigin::PageCopy { lead, .. } = &card.origin {
             return Some(strings::render(lead));
         }
-        if let crate::properties::CardOrigin::Wires(w) = &card.origin {
+        if let crate::shell::CardOrigin::Wires(w) = &card.origin {
             return Some(w.lead.as_ref().map(strings::render).unwrap_or_default());
         }
         // A card with a lead (Move to page's) says what it does, then what its count of items is made of. Move layout's
         // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
         // it sets) would contradict: its lead stands alone, its lines below it.
-        if let crate::properties::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
+        if let crate::shell::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
             let lead = strings::render(lead);
             if card.preview.name == MoveLayoutSpace::NAME {
                 return Some(lead);

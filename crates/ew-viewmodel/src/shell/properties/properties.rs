@@ -26,10 +26,10 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::navigators::NavKind;
 use crate::properties::{
-    Block, CardOrigin, Face, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey,
-    SheetSection, TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, place_of,
-    rows_on_show,
+    Block, Face, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
+    TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, place_of, rows_on_show,
 };
+use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;

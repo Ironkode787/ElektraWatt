@@ -36,7 +36,8 @@ use crate::navigators::table::{
     cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, potential_input,
     route_type, row_targets, row_terminal, rows_word, strip_route, strip_targets,
 };
-use crate::properties::{Card, CardOrigin, Decision, PendingEdit, policy};
+use crate::properties::{Card, Decision, PendingEdit, policy};
+use crate::shell::CardOrigin;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};

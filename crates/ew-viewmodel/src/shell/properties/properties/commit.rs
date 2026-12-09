@@ -6,10 +6,11 @@
 use super::{GROUP_ROW, PRINTED_LABEL_ROW, TAG_ROW, form_choices, grid_choices, message_of, tag_edit_of};
 use crate::key;
 use crate::properties::{
-    Card, CardOrigin, ChoiceKind, Choices, Decision, PendingEdit, Popup, PropRow, RowAction, RowMenuItem,
-    RowValue, SheetSection, is_derived, kind_plural, member_path, policy,
+    Card, ChoiceKind, Choices, Decision, PendingEdit, Popup, PropRow, RowAction, RowMenuItem, RowValue,
+    SheetSection, is_derived, kind_plural, member_path, policy,
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
+use crate::shell::CardOrigin;
 use crate::shell::navigation::bump;
 use crate::shell::tools::Kept;
 use crate::shell::{Outcome, ShellModel, failed};

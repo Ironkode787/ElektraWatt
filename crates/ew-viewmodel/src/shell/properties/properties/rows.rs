@@ -5,9 +5,10 @@
 
 use crate::key;
 use crate::properties::{
-    Card, CardOrigin, ChoiceKind, Choices, EditBuffer, PendingEdit, Popup, PropRow, Provenance, RowAction,
-    RowMenuItem, RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
+    Card, ChoiceKind, Choices, EditBuffer, PendingEdit, Popup, PropRow, Provenance, RowAction, RowMenuItem,
+    RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
 };
+use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;

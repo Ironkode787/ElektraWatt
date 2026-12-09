@@ -12,7 +12,7 @@ use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_ui::app::App;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Focus};
 use serde_json::json;
 use support::{Tmp, dispatch, on_sample, settle};

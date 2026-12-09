@@ -25,7 +25,8 @@ use super::{Outcome, ShellModel, failed, string_param};
 use crate::find::{FindQuery, FindResults, FindState, Ran, field_of_word, updated_note};
 use crate::key;
 use crate::layout::PaneKind;
-use crate::properties::{Card, CardOrigin, EditRoute, PendingEdit};
+use crate::properties::{Card, EditRoute, PendingEdit};
+use crate::shell::CardOrigin;
 use crate::strings;
 use crate::tools::{PreviewRefusal, PreviewState};
 

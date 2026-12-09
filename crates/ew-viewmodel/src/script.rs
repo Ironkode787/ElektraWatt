@@ -925,7 +925,7 @@ pub fn renderer_word(shell: &ShellModel) -> &'static str {
 /// without a card: a failed card prints its failure; a bulk or table card, which the window shows only in the Preview
 /// tab, prints that tab's title and summary line, `<title> · <summary>` ([`ShellModel::preview_summary`]).
 pub fn card_summary(shell: &ShellModel) -> Option<String> {
-    use crate::properties::CardOrigin;
+    use crate::shell::CardOrigin;
     let card = shell.property_grid().card()?;
     // A macro card's line ends with its conflicts, also when a prevent rule refused it.
     if let CardOrigin::Macro(m) = &card.origin {

@@ -30,7 +30,8 @@ use serde_json::{Map, Value, json};
 use crate::canvas::PageId;
 use crate::key;
 use crate::navigators::{NavKind, TableRef};
-use crate::properties::{Card, CardOrigin, MacroField, MacroInsert, PendingEdit};
+use crate::properties::{Card, MacroField, MacroInsert, PendingEdit};
+use crate::shell::CardOrigin;
 use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
 use crate::shell::navigation::bump;
 use crate::shell::said::Banner;
@@ -880,7 +881,7 @@ impl ShellModel {
                 false,
             ));
         }
-        let origin = crate::properties::CardOrigin::Bulk { rows, lead: None };
+        let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
         self.preview_host_card_as(&plan.command, key!("reason-library-update"), origin)
     }
 

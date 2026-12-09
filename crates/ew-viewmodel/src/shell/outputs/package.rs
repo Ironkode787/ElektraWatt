@@ -551,7 +551,7 @@ impl ShellModel {
         let fix_card = self
             .property_grid()
             .card()
-            .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::QuickFix { .. }));
+            .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         if out == Outcome::Done && fix_card {
             self.outputs.package_after_fix = self.project_epoch().zip(old);
         }
@@ -564,7 +564,7 @@ impl ShellModel {
         let card = self
             .property_grid()
             .card()
-            .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::QuickFix { .. }));
+            .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         // The dialog belongs to the project it was opened on: another project (or this one opened again, a new epoch)
         // drops it.
         if self.outputs.package_after_fix.as_ref().map(|(e, _)| *e) != self.project_epoch() {

@@ -14,7 +14,7 @@ use common::{Tmp, done, grid_point, user_library};
 use ew_api::output::{NavRole, Uuid};
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;

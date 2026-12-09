@@ -2796,7 +2796,8 @@ mod ft779 {
 #[cfg(test)]
 mod refused_card {
     use super::*;
-    use crate::properties::{Card, CardOrigin, MacroInsert, PendingEdit};
+    use crate::properties::{Card, MacroInsert, PendingEdit};
+    use crate::shell::CardOrigin;
 
     /// A card of `origin` whose preview of `name` was refused with `refusal`.
     fn refused(name: &str, refusal: PreviewRefusal, origin: CardOrigin) -> Card {

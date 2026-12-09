@@ -13,7 +13,7 @@ use ew_viewmodel::key;
 use common::{Tmp, at, done, refused};
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::{NavKind, NavNode, NavRole};
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Focus, Mode, Outcome, ShellModel};
 use serde_json::json;
 

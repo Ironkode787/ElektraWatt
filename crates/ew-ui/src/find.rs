@@ -20,7 +20,7 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{Key, Modifiers, Sense, TextEdit, Ui};
 use ew_viewmodel::find::{FIELDS, FindHit, field_label_key, field_word, hit_label, marked};
 use ew_viewmodel::key;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Focus, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;

@@ -5,9 +5,67 @@
 //! save starts with and its filters. The desktop program builds its native dialog from it; the window says nothing of
 //! its own.
 
-use super::{Prompt, ShellModel};
+use super::ShellModel;
 use crate::key;
 use crate::strings;
+
+/// What the file dialog of the window must ask for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Prompt {
+    /// An existing project directory (Open).
+    OpenFolder,
+    /// A new, empty directory (Save As, the wizard's template).
+    NewFolder,
+    /// A folder that new projects are made in (New project's Browse…).
+    Folder,
+    /// A PDF file name (Export).
+    SavePdf,
+    /// The folder a DXF set goes into, empty or holding a DXF set only (Output ▸ Export DXF…).
+    SaveDxf,
+    /// An existing QElectroTech project file (Import).
+    OpenQet,
+    /// An existing parts table, `parts.csv` (Import, Parts table).
+    OpenPartsTable,
+    /// An image file the asset store accepts: SVG, PNG or JPEG (Insert, Image).
+    OpenImage,
+    /// A font file of one typeface, TTF or OTF (Text styles' Choose a font file…).
+    OpenFont,
+    /// A DXF drawing of a part's front (the sheet's Import outline…).
+    OpenOutline,
+    /// An existing keymap file (the keymap editor's Import…).
+    OpenKeymap,
+    /// A keymap file name (the keymap editor's Export…).
+    SaveKeymap,
+    /// A table file name, XLSX or CSV (a navigator table's Export table…).
+    SaveTable,
+    /// An existing table file, XLSX or CSV (Import table…).
+    OpenTable,
+    /// An `.ewz` file name (File ▸ Export .ewz…).
+    SaveEwz,
+    /// An existing `.ewz` (`file.open_ewz`).
+    OpenEwz,
+    /// An existing QElectroTech project, `.ewz`, DXF, DWG or PDF (File ▸ Import…).
+    OpenImport,
+    /// The program of the ODA File Converter (a DWG import).
+    OpenConverter,
+    /// A symbol file to import into Parts' drawing.
+    OpenSymbol,
+    /// A symbol authoring file name (the drawing's Export draft).
+    SaveSymbol,
+    /// A PLC exchange file name of the chosen format, whose extension (`aml`, `xlsx`, `xml`) this holds (PLC
+    /// exchange…'s export).
+    SavePlcExchange(&'static str),
+    /// An existing PLC exchange file, AML or a TIA tag workbook (PLC exchange…'s import).
+    OpenPlcExchange,
+    /// An as-built archive of a release, `.ewarchive` (Rework list…'s Archive file…).
+    OpenArchive,
+    /// A rework list file name, XLSX or CSV (Rework list…'s Export…).
+    SaveRework,
+    /// The folder the label files go into (Labels…' Export).
+    LabelFolder,
+    /// The file the package for the workshop is written to (Package…' Choose…).
+    SavePackage,
+}
 
 /// The answer a file dialog asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -548,7 +548,7 @@ impl PropertiesPane {
             return;
         };
         // A replace card is the find pane's.
-        if !matches!(card.origin, ew_viewmodel::properties::CardOrigin::Properties) {
+        if !matches!(card.origin, ew_viewmodel::shell::CardOrigin::Properties) {
             return;
         }
         let title = strings::format(

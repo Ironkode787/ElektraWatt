@@ -870,7 +870,7 @@ fn route_previews_a_broken_route_the_person_drew() {
 /// its folio: after a language switch they read in Dutch, and back in English as they did.
 #[test]
 fn a_route_card_follows_the_language() {
-    use ew_viewmodel::properties::CardOrigin;
+    use ew_viewmodel::shell::CardOrigin;
     let tmp = Tmp::new("rw-nl");
     let mut s = actual_size(&tmp, "103");
     coils_and_wires(
@@ -1928,7 +1928,7 @@ fn coils_out_of_line(tmp: &Tmp) -> ShellModel {
 /// English as they did.
 #[test]
 fn an_arrange_card_follows_the_language() {
-    use ew_viewmodel::properties::CardOrigin;
+    use ew_viewmodel::shell::CardOrigin;
     let tmp = Tmp::new("ar-nl");
     let mut s = coils_out_of_line(&tmp);
     done(&mut s, "layout.arrange", json!({}));

@@ -13,7 +13,7 @@
 
 use egui::{Align, Atom, Button, Layout, Response, RichText, Sense, Ui, Vec2};
 use ew_viewmodel::key;
-use ew_viewmodel::properties::CardOrigin;
+use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use ew_viewmodel::tools::PreviewStatus;

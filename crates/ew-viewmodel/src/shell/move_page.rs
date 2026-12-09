@@ -13,7 +13,7 @@ use ew_units::Pt2;
 use serde_json::{Map, Value};
 
 use crate::key;
-use crate::properties::CardOrigin;
+use crate::shell::CardOrigin;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{EntityKind, selection_kinds};
