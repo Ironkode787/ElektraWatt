@@ -343,9 +343,10 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
         .expect("cable_apply commands");
     let create = cmds
         .iter()
-        .find(|c| c.name == "cable.create")
+        .find(|c| c.name() == "cable.create")
+        .and_then(|c| c.to_json().ok())
         .expect("cable.create command");
-    let conductors = create.params["conductors"].as_array().expect("conductors");
+    let conductors = create["conductors"].as_array().expect("conductors");
     assert!(
         conductors.iter().any(|c| c["core"] == "1" && c["pair"] == 1),
         "expected pair preserved on core 1: {conductors:#?}"

@@ -32,7 +32,7 @@ use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use crate::output::Uuid;
-use crate::{AnyCommand, Session};
+use crate::{AnyCommand, DynCommand, Session};
 
 /// One core of a cable type: its identification, its colour codes and its cross-section (the file spelling of a
 /// `Csa`, `1.5`).
@@ -439,7 +439,7 @@ impl Session {
         frozen_tag: Option<Value>,
         type_text: &str,
         rows: &[(Uuid, String)],
-    ) -> Result<Vec<AnyCommand>, CableRefused> {
+    ) -> Result<Vec<Box<dyn DynCommand>>, CableRefused> {
         let refused = |key: &'static str, args: Vec<String>| CableRefused { key, args };
         let Some((cores, part)) = self.cable_type(type_text) else {
             return Err(refused(
@@ -497,7 +497,7 @@ impl Session {
             if let Some(tag) = frozen_tag {
                 params["frozen_tag"] = tag;
             }
-            return Ok(vec![AnyCommand::named::<CreateCable>(params)]);
+            return Ok(vec![Box::new(AnyCommand::named::<CreateCable>(params))]);
         };
         let q = self.query();
         let mut edits: Vec<SetFields> = Vec::new();
@@ -560,21 +560,18 @@ impl Session {
                 added.push(spec(t));
             }
         }
-        let mut out = Vec::new();
+        let mut out: Vec<Box<dyn DynCommand>> = Vec::new();
         if !added.is_empty() {
-            out.push(AnyCommand::named::<AddConductors>(
+            out.push(Box::new(AnyCommand::named::<AddConductors>(
                 json!({ "cable": cable.to_string(), "conductors": added }),
-            ));
+            )));
         }
         if !edits.is_empty() {
             let set = SetManyFields {
                 edits,
                 copies: Vec::new(),
             };
-            out.push(
-                AnyCommand::of(&set)
-                    .map_err(|e| refused(key!("error-cable-command"), vec![e.to_string()]))?,
-            );
+            out.push(Box::new(set));
         }
         Ok(out)
     }

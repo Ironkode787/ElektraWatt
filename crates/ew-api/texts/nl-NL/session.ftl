@@ -363,7 +363,6 @@ saveerr-external-unreadable = het project op schijf is gewijzigd en kan niet wor
 reason-cores-no-wires = Selecteer de draden die de aders van de kabel worden
 reason-cores-no-cable = Het project heeft nog geen kabel; maak er eerst een
 error-cores-too-few = { $p0 } heeft { $p1 } vrije aders voor { $p2 } draden: selecteer minder draden, of kies een andere kabel.
-error-cable-command = De kabel kon niet worden opgeschreven: { $p0 }
 error-cable-type = "{ $p0 }" is geen kabeltype. Schrijf het als 3G1.5 of 4x0.75, of geef het artikelnummer van een kabel.
 error-cable-core-unknown = De kabel heeft geen ader { $p0 }: zijn aders zijn { $p1 }.
 error-cable-core-twice = Ader { $p0 } is aan twee draden gegeven: geef elke draad een eigen ader.

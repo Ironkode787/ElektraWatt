@@ -553,7 +553,7 @@ impl ShellModel {
             }
         };
         for cmd in &commands {
-            match self.commit_from_host(cmd) {
+            match self.commit_from_host(cmd.as_ref()) {
                 Outcome::Done => {}
                 Outcome::Failed { message } => return self.form_failed(FROM_WIRES, message),
                 other => return other,

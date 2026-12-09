@@ -382,7 +382,6 @@ saveerr-external-unreadable = the project on disk changed and cannot be read; yo
 reason-cores-no-wires = Select the wires that become the cable's cores
 reason-cores-no-cable = The project has no cable yet; create one first
 error-cores-too-few = { $p0 } has { $p1 } free cores for { $p2 } wires: select fewer wires, or choose another cable.
-error-cable-command = The cable could not be written: { $p0 }
 error-cable-type = "{ $p0 }" is not a cable type. Write it as 3G1.5 or 4x0.75, or give a cable part's number.
 error-cable-core-unknown = The cable has no core { $p0 }: its cores are { $p1 }.
 error-cable-core-twice = Core { $p0 } is given to two wires: give each wire its own core.
