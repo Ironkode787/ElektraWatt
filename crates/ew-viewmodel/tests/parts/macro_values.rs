@@ -397,6 +397,17 @@ fn an_invalid_cell_is_refused_naming_the_set_and_the_variable() {
         panic!("the save is refused")
     };
     assert_eq!(message, "Value set 1 needs a name.");
+    // A name with a control character is refused in the words of the identifier's own error, in the window's language.
+    shell.set_form_table_cell(0, None, "a\tb");
+    assert!(strings::set_locale("nl"));
+    let refused = shell.submit_form();
+    assert!(strings::set_locale("en"));
+    assert_eq!(
+        refused,
+        Outcome::Failed {
+            message: "De macro is niet opgeslagen: de identificatie bevat een stuurteken".to_owned()
+        }
+    );
     // Nothing was written; a valid cell saves.
     done(&mut shell, "ui.dismiss", json!({}));
     done(&mut shell, "navigator.show", json!({"kind": "macros"}));

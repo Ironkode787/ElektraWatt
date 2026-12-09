@@ -1247,7 +1247,12 @@ impl ShellModel {
                 .collect(),
         )) {
             Ok(v) => v,
-            Err(e) => return self.save_done(failed(key!("error-macro-save"), &[&e.to_string()])),
+            Err(e) => {
+                return self.save_done(failed(
+                    key!("error-macro-save"),
+                    &[&crate::shell::text_words(&ew_api::serde_error_text(&e))],
+                ));
+            }
         };
         // The value sets, each cell read as its variable's type; a set needs a name.
         let mut set_names = Vec::new();
@@ -1280,7 +1285,12 @@ impl ShellModel {
         }
         let value_sets = match serde_json::from_value(Value::Array(sets)) {
             Ok(v) => v,
-            Err(e) => return self.save_done(failed(key!("error-macro-save"), &[&e.to_string()])),
+            Err(e) => {
+                return self.save_done(failed(
+                    key!("error-macro-save"),
+                    &[&crate::shell::text_words(&ew_api::serde_error_text(&e))],
+                ));
+            }
         };
         let (Ok(name_text), Ok(description_text)) = (
             serde_json::from_value(Value::String(name.clone())),
