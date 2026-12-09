@@ -1299,6 +1299,51 @@ fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
     );
 }
 
+/// The Part row with two and with three uses of one part (Add part… on -101F1, each use a phrase of the row's words):
+/// at 1280 × 800, 1920 × 1080 and 2560 × 1440 nothing in it is cut and every part number stands whole on its line; at
+/// 1920 × 1080 every use stands whole on one line, the lines breaking between uses.
+#[test]
+fn the_part_rows_uses_stand_whole() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    for uses in [2, 3] {
+        dispatch(&mut h, "part.choose", json!({"add": true}));
+        dispatch(&mut h, "part.pick", json!({"part": "EW-GEN-MCB-4", "add": true}));
+        for size in [(1280.0, 800.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+            h.set_size(egui::Vec2::new(size.0, size.1));
+            settle(&mut h);
+            settle(&mut h);
+            let sheet = h.state().shell().properties().sheet().expect("a sheet");
+            let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
+            let words: Vec<String> = row.words.iter().map(ew_viewmodel::strings::render).collect();
+            assert_eq!(words.len(), uses, "{words:?}");
+            let texts = texts_in_row(&h, "Parts");
+            assert!(texts.iter().all(|(_, cut)| !cut), "at {size:?}: {texts:?}");
+            let rect = h
+                .get_all_by_role(egui::Role::Group)
+                .find(|g| g.accesskit_node().label().as_deref() == Some("Parts"))
+                .expect("the Parts row")
+                .rect();
+            let lines: Vec<String> = support::texts(&h)
+                .iter()
+                .filter(|t| rect.contains(t.pos))
+                .flat_map(|t| t.galley.rows.iter().map(|r| r.text()))
+                .collect();
+            let numbers: usize = lines.iter().map(|l| l.matches("EW-GEN-MCB-4").count()).sum();
+            assert_eq!(numbers, uses, "every part number whole at {size:?}: {lines:?}");
+            if size.0 == 1920.0 {
+                for u in &words {
+                    assert!(
+                        lines.iter().any(|l| l.contains(u.as_str())),
+                        "{u} whole on a line at {size:?}: {lines:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// In a narrow window (1280 × 800) the header's fact line leaves out whole facts from the end where they do not fit:
 /// the facts it shows are painted whole, and the device's main location, a link, is either whole or not there.
 #[test]

@@ -360,7 +360,8 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
     }
     assert_eq!(uses(&s, device), [own, (part, Some(1)), (part, Some(2))]);
     assert!(
-        parts_row(&s, device).ends_with(", OWN-AUX-11 · added part 1 × 1, OWN-AUX-11 · added part 2 × 1"),
+        parts_row(&s, device)
+            .ends_with(" × 1 · OWN-AUX-11 · added part 1 × 1 · OWN-AUX-11 · added part 2 × 1"),
         "the Parts row reads the two apart: {}",
         parts_row(&s, device)
     );

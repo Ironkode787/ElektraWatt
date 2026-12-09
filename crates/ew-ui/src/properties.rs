@@ -664,31 +664,25 @@ impl PropertiesPane {
         // after it and before the chip: wrapped, the link stood over the chip.
         let prose = (!editing && !header && !is_link(row) && row.link.is_none())
             .then(|| {
-                prose_layout(
-                    ui,
-                    &t,
-                    row,
-                    &value,
-                    width - 2.0 * t.space_4 - label_width - t.space_3 - reserve,
-                )
+                let value_w = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve;
+                if whole_uses(row) {
+                    uses_layout(ui, &t, row, value_w)
+                } else {
+                    prose_layout(ui, &t, row, &value, value_w)
+                }
             })
             .flatten();
-        // The Part row's Part details stands after the part number, and under it where both do not fit on one line:
-        // the number is never cut for the link.
+        // The Part row's Part details stands after the part number, and under it where both do not fit on one line or
+        // the uses take more than one: the number is never cut for the link.
         let details = (row.key == PART_ROW).then_some(self.part_details).flatten();
-        let details_below = details.is_some() && {
-            let font = crate::theme::font(&t.type_body);
-            let w = |s: &str| {
-                ui.painter()
-                    .layout_no_wrap(s.to_owned(), font.clone(), crate::theme::NONE)
-                    .size()
-                    .x
-            };
-            let room = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve - 2.0 * t.space_icon;
-            w(&value) + t.space_2 + w(strings::text(key!("action-part-details"))) > room
-        };
+        let details_below = details.is_some()
+            && (prose.is_some() || {
+                let w = |s: &str| body_width(ui, &t, s);
+                let room = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve - 2.0 * t.space_icon;
+                w(&value) + t.space_2 + w(strings::text(key!("action-part-details"))) > room
+            });
         let value_height = if details_below {
-            2.0 * t.size_control_inline + 2.0 * t.space_1
+            value_lines(&t, prose.as_ref()) + t.size_control_inline + 2.0 * t.space_1
         } else {
             prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1)
         };
@@ -928,10 +922,14 @@ impl PropertiesPane {
         events: &mut Vec<Event>,
     ) {
         let t = p.t;
-        // Beside a value with a line under it, the label stands at the value's line.
-        let lines = if p.details_below { 2.0 } else { 1.0 };
+        // Beside a value with a line under it, the label stands at the value's first line.
+        let height = if p.details_below {
+            value_lines(t, p.prose) + t.size_control_inline
+        } else {
+            t.size_control_inline
+        };
         let (label_rect, label_button) = child.allocate_exact_size(
-            Vec2::new(label_width, (lines * t.size_control_inline).max(galley.size().y)),
+            Vec2::new(label_width, height.max(galley.size().y)),
             Sense::click(),
         );
         let label_name = middle(p.label);
@@ -1086,7 +1084,7 @@ impl PropertiesPane {
         // that row and is refused with its reason, never into the row before (a text must not land in the date
         // row above).
         let height = if p.details_below {
-            2.0 * t.size_control_inline
+            value_lines(t, prose) + t.size_control_inline
         } else {
             t.size_control_inline.max(prose.map_or(0.0, |p| p.height))
         };
@@ -1112,7 +1110,10 @@ impl PropertiesPane {
             p.empty_act
                 .unwrap_or_else(|| strings::text(key!("props-empty-value")))
                 .to_owned()
-        } else if prose.is_some() {
+        } else if let Some(prose) = prose {
+            prose.text.clone()
+        } else if whole_uses(row) {
+            // The Part row's uses on one line: whole, never cut in their middle.
             value.to_owned()
         } else {
             middle(value)
@@ -1331,7 +1332,7 @@ impl PropertiesPane {
             let at = if p.details_below {
                 egui::pos2(
                     cell.left() + t.space_icon,
-                    cell.top() + 1.5 * t.size_control_inline - g.size().y / 2.0,
+                    cell.top() + value_lines(t, prose) + 0.5 * t.size_control_inline - g.size().y / 2.0,
                 )
             } else {
                 egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0)
@@ -2167,6 +2168,8 @@ fn value_need(
     let value = row_value(section, row);
     let shown = if value.is_empty() && !header {
         strings::text(key!("props-empty-value")).to_owned()
+    } else if whole_uses(row) {
+        value.clone()
     } else {
         middle(&value)
     };
@@ -2183,8 +2186,8 @@ fn value_need(
     let varies = matches!(row.value, RowValue::Varies { .. });
     let head = match shown.split_once(' ') {
         _ if varies => Some(shown.clone()),
-        // A value the program words is prose whatever its first word.
-        Some(_) if !row.words.is_empty() => return (f32::INFINITY, f32::INFINITY),
+        // A value the program words is prose whatever its first word; the Part row's uses are identifiers.
+        Some(_) if !row.words.is_empty() && !whole_uses(row) => return (f32::INFINITY, f32::INFINITY),
         Some((first, _)) if first.chars().any(|c| c.is_ascii_digit()) => Some(format!("{first} …")),
         Some(_) => return (f32::INFINITY, f32::INFINITY),
         // A single word is an identifier only with a digit; prose or a choice word
@@ -2215,12 +2218,14 @@ fn profile_reference(row: &PropRow) -> Option<String> {
     }
 }
 
-/// How a prose value that does not fit on one line stands in its value cell (doc 16a §6.8).
+/// How a prose value, or the Part row's uses, that does not fit on one line stands in its value cell (doc 16a §6.8).
 struct Prose {
     /// The text rows it takes, at most three.
     rows: usize,
     /// The cell's height: the text's, and the line of the provenance chip under it when the chip shows.
     height: f32,
+    /// The text as it stands in the cell: the value, or the Part row's uses on their lines.
+    text: String,
 }
 
 /// The layout of a prose value `value` too wide for its value cell `value_w` wide, beside its chip, on one line: it
@@ -2245,7 +2250,48 @@ fn prose_layout(
         return None;
     }
     let room = value_w.max(t.size_control_inline) - 2.0 * t.space_icon;
-    let chip = (!matches!(row.provenance, Provenance::Authored)).then(|| {
+    let chip = chip_room(ui, t, row);
+    if body_width(ui, t, value) + chip.unwrap_or(0.0) <= room {
+        return None;
+    }
+    Some(wrapped(ui, t, value.to_owned(), room, 3, chip.is_some()))
+}
+
+/// The Part row's uses ([`PropRow::words`], "EW-GEN-MCB-4 · added part 1 × 1") where they do not stand on one line
+/// beside its chip, in a value cell `value_w` wide: whole uses on each line, a line that goes on ending in its
+/// separator, and a use wider than the cell wrapped at its own words; never cut, so a part number stands whole. The
+/// chip, when it shows, stands under them. `None` where they stand on one line, as an identifier does.
+fn uses_layout(ui: &Ui, t: &crate::theme::Tokens, row: &PropRow, value_w: f32) -> Option<Prose> {
+    let room = value_w.max(t.size_control_inline) - 2.0 * t.space_icon;
+    let chip = chip_room(ui, t, row);
+    let between = PropRow::BETWEEN_WORDS;
+    let uses: Vec<String> = row.words.iter().map(strings::render).collect();
+    if body_width(ui, t, &uses.join(between)) + chip.unwrap_or(0.0) <= room {
+        return None;
+    }
+    let mut lines: Vec<String> = Vec::new();
+    for u in uses {
+        match lines.last_mut() {
+            Some(line) if body_width(ui, t, &format!("{line}{between}{u}")) <= room => {
+                line.push_str(between);
+                line.push_str(&u);
+            }
+            _ => lines.push(u),
+        }
+    }
+    let text = lines.join(&format!("{}\n", between.trim_end()));
+    Some(wrapped(ui, t, text, room, usize::MAX, chip.is_some()))
+}
+
+/// Whether `row` is the Part row of one device, whose uses ([`PropRow::words`]) stand whole: never cut, and wrapped
+/// between uses where they do not stand on one line.
+fn whole_uses(row: &PropRow) -> bool {
+    row.key == PART_ROW && !row.words.is_empty() && matches!(row.value, RowValue::One { .. })
+}
+
+/// The room the provenance chip of `row` takes beside its value, with its gap; `None` while it does not show.
+fn chip_room(ui: &Ui, t: &crate::theme::Tokens, row: &PropRow) -> Option<f32> {
+    (!matches!(row.provenance, Provenance::Authored)).then(|| {
         ui.painter()
             .layout_no_wrap(
                 chip_word(&row.provenance).to_owned(),
@@ -2256,35 +2302,40 @@ fn prose_layout(
             .x
             + 2.0 * t.space_icon
             + t.space_2
-    });
-    let whole = ui
-        .painter()
+    })
+}
+
+/// The width of `text` on one line in `type.body`.
+fn body_width(ui: &Ui, t: &crate::theme::Tokens, text: &str) -> f32 {
+    ui.painter()
         .layout_no_wrap(
-            value.to_owned(),
+            text.to_owned(),
             crate::theme::font(&t.type_body),
             crate::theme::NONE,
         )
         .size()
-        .x;
-    if whole + chip.unwrap_or(0.0) <= room {
-        return None;
-    }
+        .x
+}
+
+/// `text` wrapped at its words into `room` onto `rows` lines at most, with the chip's line under it when `chip`.
+fn wrapped(ui: &Ui, t: &crate::theme::Tokens, text: String, room: f32, rows: usize, chip: bool) -> Prose {
     let mut job = egui::text::LayoutJob::single_section(
-        value.to_owned(),
+        text.clone(),
         egui::TextFormat::simple(crate::theme::font(&t.type_body), crate::theme::NONE),
     );
-    job.wrap = prose_wrapping(room, 3);
+    job.wrap = prose_wrapping(room, rows);
     let galley = ui.painter().layout_job(job);
-    let height = galley.size().y
-        + if chip.is_some() {
-            t.space_1 + t.size_chip
-        } else {
-            0.0
-        };
-    Some(Prose {
+    let height = galley.size().y + if chip { t.space_1 + t.size_chip } else { 0.0 };
+    Prose {
         rows: galley.rows.len(),
         height,
-    })
+        text,
+    }
+}
+
+/// The height of a value's lines in its cell: one line, or the lines a wrapped value takes.
+fn value_lines(t: &crate::theme::Tokens, prose: Option<&Prose>) -> f32 {
+    prose.map_or(t.size_control_inline, |p| p.height.max(t.size_control_inline))
 }
 
 /// A prose value's wrapping: at its words into `width`, onto `rows` lines at most, the rest cut.

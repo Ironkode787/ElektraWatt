@@ -222,10 +222,16 @@ pub struct PropRow {
     /// A line under the row that says how its value is made (doc 12-3d §9: "Routed: 821 mm of way, 50 mm reserve at
     /// each end and a 300 mm door loop, rounded up to 1225 mm"; the way in words); `None` for every other row.
     pub note: Option<crate::Text>,
-    /// The value as the program words it, phrases a window renders in its language and joins by " · " (architecture
-    /// §18: a text stays a text until the window renders it; `value`'s text is their English, which the command line
-    /// prints): a duct's Fill, a placement's Ways. Empty for a value that is no phrase.
+    /// The value as the program words it, phrases a window renders in its language and joins by
+    /// [`PropRow::BETWEEN_WORDS`] (architecture §18: a text stays a text until the window renders it; `value`'s text is
+    /// their English, which the command line prints): a duct's Fill, a placement's Ways, a device's part uses. Empty for
+    /// a value that is no phrase.
     pub words: Vec<crate::Text>,
+}
+
+impl PropRow {
+    /// What stands between the phrases of [`PropRow::words`] where they are joined into one text, in every language.
+    pub const BETWEEN_WORDS: &str = " · ";
 }
 
 /// A row's label: what the row is called, worded where the row is drawn, in the window's language, so a language switch
@@ -988,7 +994,7 @@ fn added_numbers_read_only(built: &mut [Built]) {
 
 /// The Parts row of one device names each part use as every text names it to a person (`ew_derive::layout::use_name`,
 /// as the Unplaced devices rows do), so that two uses of one part read apart ("A9F78116 · added part 1 × 1"), in the
-/// window's language; its text is their English.
+/// window's language: a phrase a use, which a window keeps whole; its text is their English.
 fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
     let [device] = targets else {
         return;
@@ -1006,21 +1012,22 @@ fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
     let RowValue::One { text, .. } = &mut b.row.value else {
         return;
     };
-    let between = |s: &str| crate::Text::bare(crate::TextArg::Plain(s.to_owned()));
-    let uses: Vec<crate::TextArg> = (device.parts.iter())
+    let times = || crate::Text::bare(crate::TextArg::Plain(" × ".to_owned()));
+    let uses: Vec<crate::Text> = (device.parts.iter())
         .map(|u| {
             let name = ew_derive::layout::use_name(q, device, &u.part, u.added);
             let qty = crate::TextArg::Plain(u.qty.to_string());
-            crate::TextArg::List(ew_l10n::List::new(
+            crate::Text::bare(ew_l10n::List::new(
                 vec![crate::TextArg::Text(name), qty],
-                between(" × "),
-                between(" × "),
+                times(),
+                times(),
             ))
         })
         .collect();
-    let word = crate::Text::bare(ew_l10n::List::new(uses, between(", "), between(", ")));
-    *text = word.to_string();
-    b.row.words = vec![word];
+    *text = (uses.iter().map(ToString::to_string))
+        .collect::<Vec<_>>()
+        .join(PropRow::BETWEEN_WORDS);
+    b.row.words = uses;
 }
 
 /// A configuration project's address profile is a choice of the profiles at hand (the built-ins and

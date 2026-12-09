@@ -1201,7 +1201,7 @@ fn fill_phrases(fill: &ew_derive::layout::DuctFillV) -> Vec<crate::Text> {
 }
 
 /// A read-only row whose value the program words (`PropRow::words`): the phrases, which the window renders in its
-/// language, and their English joined by " · " as its text, which the command line prints.
+/// language, and their English joined by [`PropRow::BETWEEN_WORDS`] as its text, which the command line prints.
 pub(super) fn phrase_row(
     kind: &str,
     name: &str,
@@ -1213,7 +1213,7 @@ pub(super) fn phrase_row(
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(" · ");
+        .join(PropRow::BETWEEN_WORDS);
     let mut row = text_row(kind, name, label, english, provenance, None);
     row.words = phrases;
     row
