@@ -482,6 +482,7 @@ impl ShellModel {
         let Some(fmt) = plc_format(format) else {
             return failed(key!("error-bad-param"), &["format"]);
         };
+        // Each as typed: a bare tag is a reference of its own, and a refusal names what was typed.
         let stations: Vec<String> = string_param(p, "stations")
             .ok()
             .flatten()
@@ -489,7 +490,6 @@ impl ShellModel {
             .split(',')
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty())
-            .map(|s| if s.contains(':') { s } else { format!("tag:{s}") })
             .collect();
         let date = match string_param(p, "date")
             .ok()

@@ -868,3 +868,18 @@ fn every_written_file_offers_open_and_a_gone_one_says_so() {
     );
     s.shutdown();
 }
+
+/// A station no station has is named as typed, not by the reference the window made of it (review pass 3).
+#[test]
+fn an_unknown_station_is_named_as_typed() {
+    let tmp = Tmp::new("plc-no-station");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let aml = tmp.0.join("tags.aml");
+    let message = failed(
+        &mut s,
+        "plc.export",
+        json!({"format": "aml-1.4.0", "path": path_text(&aml), "stations": "nope"}),
+    );
+    assert!(message.contains("the tag `nope`."), "{message}");
+    s.shutdown();
+}
