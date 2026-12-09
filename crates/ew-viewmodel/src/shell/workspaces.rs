@@ -215,7 +215,7 @@ impl Frame {
 
 impl ShellModel {
     /// The user changed the layout in the frame (a splitter, a tab drag): remembers it and the time `now` (seconds
-    /// on the frame's clock). Does not bump [`ShellModel::layout_version`], because the frame already shows it.
+    /// on the frame's clock). Does not bump [`Frame::layout_version`], because the frame already shows it.
     pub fn set_layout(&mut self, layout: Layout, now: f64) {
         if layout != self.panes.layout {
             self.panes.layout = layout;

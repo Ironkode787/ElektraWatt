@@ -22,7 +22,7 @@ use crate::tools::{EntityKind, selection_kinds};
 /// The key of the notice by which a move names a pair of interruption points it makes.
 const PAIR: &str = "notice-rep-move-keep-pair";
 
-/// A cross-page move as [`ShellModel::move_card`] shows it: its command, whose members give the card's lead.
+/// A cross-page move as [`Frame::move_card`] shows it: its command, whose members give the card's lead.
 pub(super) enum PageMove<'a> {
     /// `rep.move` onto another page.
     ToPage(&'a MoveReps),
@@ -32,7 +32,7 @@ pub(super) enum PageMove<'a> {
 
 impl Frame {
     /// The folio `rep.move_to_new_page` gives the page it makes after the page `after` (`number`), where
-    /// a made page of that page's kind goes ([`ShellModel::new_page_proposal`]), with the section it makes for it where
+    /// a made page of that page's kind goes ([`Frame::new_page_proposal`]), with the section it makes for it where
     /// no section is for the kind (`new_section`); neither where the proposal is no number.
     pub(super) fn new_page_folio(&self, after: Uuid) -> (Option<u32>, Option<CreateSection>) {
         let kind = self
@@ -130,10 +130,10 @@ impl Frame {
 impl ShellModel {
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
     /// symbols of the page shown onto the schematic page of folio `page` where they stand (`new`: a new page where a made
-    /// page of this one's kind goes, its folio as New page proposes it, [`ShellModel::new_page_folio`]), one undo step.
-    /// Its preview card comes first ([`ShellModel::move_card`]): what moves where, the pairs of interruption points
+    /// page of this one's kind goes, its folio as New page proposes it, [`Frame::new_page_folio`]), one undo step.
+    /// Its preview card comes first ([`Frame::move_card`]): what moves where, the pairs of interruption points
     /// that keep a wire to what stays behind, the selected texts and boxes that stay on the page; Apply moves and shows
-    /// the page ([`ShellModel::moved_to`]).
+    /// the page ([`Frame::moved_to`]).
     pub(crate) fn act_move_to_page(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "page") {
             Ok(Some(f)) => f.to_owned(),

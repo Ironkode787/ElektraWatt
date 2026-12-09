@@ -172,7 +172,7 @@ pub struct Settings {
     #[serde(deserialize_with = "font_size", skip_serializing_if = "is_zero")]
     pub min_font_pt: u8,
     /// Reduce motion (`reduce_motion`, NFR-A11Y-04); `None` while unset, which is on with the CPU canvas
-    /// and off otherwise (`ShellModel::reduce_motion`). Written only when set.
+    /// and off otherwise (`Frame::reduce_motion`). Written only when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduce_motion: Option<bool>,
     /// Whether the plain mouse wheel scrolls the canvas, Ctrl with the wheel zooming

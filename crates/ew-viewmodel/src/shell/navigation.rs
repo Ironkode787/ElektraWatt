@@ -34,7 +34,7 @@ use crate::strings::Key;
 /// How many pages no tab shows the page-content cache keeps, most recently shown first.
 pub const RECENT_PAGES: usize = 8;
 
-/// Where a page of a generated list of more than one page stands ([`ShellModel::list_pages`]).
+/// Where a page of a generated list of more than one page stands ([`Frame::list_pages`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ListPages {
     /// The page's number in the list, from 1.

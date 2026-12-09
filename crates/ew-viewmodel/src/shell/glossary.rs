@@ -122,7 +122,7 @@ impl Frame {
         }
     }
 
-    /// The row cursor of the glossary pane: the index of its row among [`ShellModel::glossary_rows`], none
+    /// The row cursor of the glossary pane: the index of its row among [`Frame::glossary_rows`], none
     /// before the first move or a new search.
     pub fn glossary_row(&self) -> Option<usize> {
         let n = self.glossary_rows().len();

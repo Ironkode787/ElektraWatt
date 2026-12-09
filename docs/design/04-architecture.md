@@ -287,7 +287,7 @@ size, the time of a frame); anything a script must be able to do is an action.
 
 ### 9.1 What the shell owns
 
-- **Which screen shows:** `ShellModel::screen()` answers one `Screen` (the start page, the first run, a project,
+- **Which screen shows:** `Frame::screen()` answers one `Screen` (the start page, the first run, a project,
   Parts, …), and each model the window draws (the command bar, the panes, the dialog) is the shell's
   for that screen.
 - **What can be done:** the action table's enable check is the one gate (`enabled_with`). It answers a reason as

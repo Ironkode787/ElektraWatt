@@ -9,7 +9,7 @@
 //! with its project session and revision) merged with the markers by revision, newest first; a marker sits after the
 //! entry of its revision in time, so above it in the list. An entry's state is `redo` at and above the history's
 //! cursor, `now` for the entry right below it and `done` below that. Its origin is the shell's annotation for its
-//! revision (`quick fix <rule>`, [`crate::shell::ShellModel::note_history_origin`]) if any, else `Session`'s text.
+//! revision (`quick fix <rule>`, `Frame::note_history_origin`) if any, else `Session`'s text.
 //!
 //! **Context** ([`HistoryContext`]): before every action the shell takes the focused tab's page, its viewport and the
 //! window selection; when the action committed, the context is kept under the revision of each new history entry (at

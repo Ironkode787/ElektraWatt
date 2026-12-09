@@ -5,7 +5,7 @@
 
 use ew_api::output::Uuid;
 
-/// The fields of the shell that only the properties area reads and writes (`ShellModel::properties`).
+/// The fields of the shell that only the properties area reads and writes (`Areas::properties`).
 #[derive(Default)]
 pub(crate) struct State {
     /// The key of the field of the project's own that the open Rename… form renames.

@@ -102,7 +102,7 @@ impl Frame {
         Ok(kind)
     }
 
-    /// The navigator whose table the two actions read ([`ShellModel::table_file_nav`]); the Messages pane refuses as
+    /// The navigator whose table the two actions read ([`Frame::table_file_nav`]); the Messages pane refuses as
     /// `navigator.table` does.
     fn file_table_kind(&self) -> Result<NavKind, Outcome> {
         let kind = self.table_file_nav().map_err(|reason_key| Outcome::Refused {

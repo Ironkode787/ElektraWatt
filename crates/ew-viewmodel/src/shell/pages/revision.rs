@@ -10,12 +10,12 @@
 //! `confirm` it validates the fields (the typed label, the role, the reason, the date the window passed, the git
 //! consent), then submits the `HumanOnly` command.
 //!
-//! **Who may confirm**: the `HumanOnly` gate is per submission. The submission carries the
-//! shell's own origin ([`ShellModel::origin`]): `Origin::Gui` only in the window a person drives. The headless shell and
-//! a window a script drives ([`ShellModel::new_scripted`], the visual driver) open, fill, validate and frame the
-//! dialogs, but their confirm is refused with `error-revision-person`, and the session judges the same origin again
-//! (`Session::approve_as`, `release_as`, `complete_release_as`, `discard_incomplete_release_as`, and `execute_with` for
-//! withdraw and set author), so no parameter or script line reaches a release.
+//! **Who may confirm**: the `HumanOnly` gate is per submission. The submission carries the shell's own origin
+//! ([`Frame::origin`](crate::shell::Frame::origin)): `Origin::Gui` only in the window a person drives. The headless
+//! shell and a window a script drives ([`ShellModel::new_scripted`], the visual driver) open, fill, validate and
+//! frame the dialogs, but their confirm is refused with `error-revision-person`, and the session judges the same
+//! origin again (`Session::approve_as`, `release_as`, `complete_release_as`, `discard_incomplete_release_as`, and
+//! `execute_with` for withdraw and set author), so no parameter or script line reaches a release.
 
 use std::path::{Path, PathBuf};
 

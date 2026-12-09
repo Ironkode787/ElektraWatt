@@ -252,7 +252,7 @@ pub(super) fn has_pages(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Export table… and Import table…: a project with a navigator shown as its table, the
-/// one the actions read (`ShellModel::table_file_nav`); the Messages pane passes, and its action refuses as
+/// one the actions read (`Frame::table_file_nav`); the Messages pane passes, and its action refuses as
 /// `navigator.table` does.
 pub(super) fn table_shown(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;

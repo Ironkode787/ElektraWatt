@@ -4,7 +4,7 @@
 //! The Preview tab's host duties, the renumber dialogs and their `bulk` card
 //! and the GUI purge step.
 //!
-//! **The Preview tab.** [`ShellModel::sync_preview`] runs at the end of every dispatch and after the window changed the
+//! **The Preview tab.** [`Frame::sync_preview`] runs at the end of every dispatch and after the window changed the
 //! layout: a new card (by [`crate::preview::card_key`]) fetches its lists once (`Session::preview_entities`, counted) and
 //! shows the tab; a card whose tab was closed is cancelled; when the last card is applied or cancelled, a tab the cards
 //! opened closes and a tab the user opened by hand stays. The card itself stays the property grid's state and its
@@ -386,7 +386,7 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// [`ShellModel::preview_host_card`] with the card's origin (the part card).
+    /// [`Frame::preview_host_card`] with the card's origin (the part card).
     pub(super) fn preview_host_card_as(
         &mut self,
         cmd: &dyn DynCommand,

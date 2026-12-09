@@ -648,7 +648,7 @@ impl App {
     fn popups(&mut self, ctx: &egui::Context, held_for_picker: Vec<egui::Event>, events: &mut Vec<Event>) {
         // The palette, the picker and a dialog take their first focus in the frame they open (the picker's when it
         // moves on to a part's symbols too; a dialog's when it replaced the last in one frame, the collision dialog
-        // after Renumber, or is of the same kind, rebuilt by a second change: [`ShellModel::dialog_generation`]).
+        // after Renumber, or is of the same kind, rebuilt by a second change: [`Frame::dialog_generation`]).
         let palette_open = self.shell.palette().is_some();
         palette::show(
             ctx,

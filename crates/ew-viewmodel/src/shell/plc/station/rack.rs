@@ -146,7 +146,7 @@ impl ShellModel {
     /// under the cursor move to the schematic page `folio` where they stand, with one `rep.move` (one undo step), so the
     /// device keeps its channels, bindings, slot and wires drawn with it; the page is shown. A wire whose other end
     /// stays behind is kept as a pair of interruption points, which a preview card lists first
-    /// ([`ShellModel::move_card`]); a module drawn on that page already is refused.
+    /// ([`Frame::move_card`]); a module drawn on that page already is refused.
     /// `folio` `new`: a new page after the module's own, made and taken in one step, which the toast names.
     pub(crate) fn act_plc_module_move(&mut self, p: &Map<String, Value>) -> Outcome {
         let cursor = self.station_tab().and_then(|t| t.cursor);

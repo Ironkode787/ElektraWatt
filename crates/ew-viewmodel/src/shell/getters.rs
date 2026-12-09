@@ -171,7 +171,7 @@ impl Frame {
     }
 
     /// A number that changes when the shell replaces the layout (a workspace was loaded or reset): the frame
-    /// rebuilds its dock tree from [`ShellModel::layout`] then.
+    /// rebuilds its dock tree from [`Frame::layout`] then.
     pub fn layout_version(&self) -> u64 {
         self.panes.version
     }
@@ -247,7 +247,7 @@ impl Frame {
         self.shown_banner().map(|b| b.text.as_str())
     }
 
-    /// The key of the banner that is showing ([`ShellModel::banner`]), by which a line of a session record names it
+    /// The key of the banner that is showing ([`Frame::banner`]), by which a line of a session record names it
     /// (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it), or the word of its kind
     /// where no key says its text (`failed`, a failure's message; `hint`, a check rule's).
     pub fn banner_key(&self) -> Option<&str> {
@@ -281,7 +281,7 @@ impl Frame {
         }
     }
 
-    /// Why the last action pressed in the open dialog did nothing ([`ShellModel::say_refusal`]).
+    /// Why the last action pressed in the open dialog did nothing ([`Frame::say_refusal`]).
     pub fn dialog_refusal(&self) -> Option<&str> {
         match (&self.dialog, &self.dialog_refusal) {
             (Some(_), Some((generation, text))) if *generation == self.dialog_gen => Some(text),

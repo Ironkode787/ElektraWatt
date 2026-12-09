@@ -173,7 +173,7 @@ pub fn apply(tokens: &Tokens, ctx: &egui::Context) {
 
 /// Installs the `theme` and `density` settings (`settings.toml`): both egui slots, then the preference, so that
 /// `system` follows the operating system. The settings `min_font_pt` and
-/// `reduce_motion` (as `ShellModel::reduce_motion` resolves it) come as two more arguments; `min_font_pt` raises every
+/// `reduce_motion` (as `Frame::reduce_motion` resolves it) come as two more arguments; `min_font_pt` raises every
 /// text token below it to it, and reduced motion sets the motion tokens, egui's animation time with them,
 /// to zero and scrolls to a target without animation.
 pub fn apply_setting(theme: &str, density: &str, min_font_pt: u8, reduce_motion: bool, ctx: &egui::Context) {

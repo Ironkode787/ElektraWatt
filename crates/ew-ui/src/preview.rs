@@ -14,7 +14,7 @@
 //! `size.row` in `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column, the
 //! kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
 //! cross-reference row "old → new" with the arrow in tertiary, a cross-reference with its folio first. Without a card
-//! the tab shows its empty state ("No preview is open"). The lists are the shell's ([`ShellModel::preview_pane`]).
+//! the tab shows its empty state ("No preview is open"). The lists are the shell's (`Frame::preview_pane`).
 //!
 //! **The strip** that stands in for an inline card while the tab is open is [`crate::components::card_strip`].
 //!

@@ -5,7 +5,7 @@
 //! command bar, a menu item, a row of a list or of Properties, a part of a screen) offers it with the words it is named
 //! by while the pointer is on it. Of the offers of a frame the smallest rectangle wins, so a row answers before the
 //! pane it stands in whatever the order they are painted in. The frame hands the winner to the shell
-//! (`ShellModel::set_help_under`), where F1 and the status bar read it.
+//! (`Frame::set_help_under`), where F1 and the status bar read it.
 
 use egui::{Context, Id, Rect, Response, Ui};
 use ew_viewmodel::help::HelpUnder;

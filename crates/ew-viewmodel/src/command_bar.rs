@@ -775,7 +775,7 @@ pub fn command_bar(model: &ShellModel) -> CommandBarModel {
     command_bar_of(model, model.command_tab())
 }
 
-/// The command bar the window shows for the screen ([`ShellModel::screen`]): [`command_bar`], but over Parts, which has
+/// The command bar the window shows for the screen (`Frame::screen`): [`command_bar`], but over Parts, which has
 /// its own row of commands, a bar never collapsed with the place's two tabs, Part and Drawing, and no workspaces.
 pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
     let mut bar = command_bar(model);

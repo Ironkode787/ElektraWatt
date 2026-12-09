@@ -34,7 +34,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::{count_key, key};
 
-/// The key of a placement's toast that names the wires it made ([`ShellModel::notify_wired`]).
+/// The key of a placement's toast that names the wires it made ([`Frame::notify_wired`]).
 const WIRED: &str = "wired";
 
 /// A `uint` parameter: `Ok(None)` when absent, `Err` when present with another type.
@@ -233,7 +233,7 @@ impl Frame {
 
     /// Holds the jobs from now on, as a session record's replay runs (doc 16 §3.11): every export waits before it
     /// writes its file, and no poll takes a print build's end, until the record's wait line that names it takes it
-    /// ([`ShellModel::take_job_ends`], [`ShellModel::take_print_end`]). A cancel before then is seen as the window saw
+    /// ([`Frame::take_job_ends`], [`ShellModel::take_print_end`]). A cancel before then is seen as the window saw
     /// it.
     pub fn hold_jobs(&mut self) {
         self.jobs.hold();
@@ -889,7 +889,7 @@ impl ShellModel {
     }
 
     /// Takes the ends of the jobs that have finished (the window every frame, the script runner before every step).
-    /// An export a replay holds ([`ShellModel::hold_jobs`]) is left to the wait line that names it, also when it ended
+    /// An export a replay holds ([`Frame::hold_jobs`]) is left to the wait line that names it, also when it ended
     /// before its hold (a failure before it wrote): a poll that took that end left the line nothing to take. Makes no
     /// `Session` call.
     pub fn poll_jobs(&mut self) {
@@ -963,7 +963,7 @@ impl ShellModel {
 
 impl Frame {
     /// Takes the ends of the running exports of `kinds` (each the word of its kind, [`JobKind::word`]) in their order,
-    /// each as a step that waits for it does ([`ShellModel::wait_job`]): a session record's wait line (doc 16 §3.11),
+    /// each as a step that waits for it does ([`Frame::wait_job`]): a session record's wait line (doc 16 §3.11),
     /// which names the jobs whose ends the window took, in the order it took them. A job's number is no name for it
     /// there: a print the platform runs takes one in a frame, which a replay runs at other lines. Its kind is: the
     /// exports refuse a second of a kind while one runs. Each goes on past a replay's hold for it, and no other job

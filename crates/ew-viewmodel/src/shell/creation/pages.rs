@@ -24,7 +24,7 @@ impl ShellModel {
     /// `page.new {folio, type?, title?, section?, grid?, at?}`: one `page.create` with the explicit folio and the
     /// connection grid given, else the current page's, then the new page is shown. Without a folio the dialog opens
     /// with the folio proposed after the Pages row `at` the menu was opened on, else after the open page
-    /// ([`ShellModel::new_page_proposal`]).
+    /// ([`Frame::new_page_proposal`]).
     pub(crate) fn act_page_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for f in PAGE_NEW.fields {

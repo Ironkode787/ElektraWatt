@@ -479,7 +479,7 @@ impl Frame {
 }
 
 impl ShellModel {
-    /// Undo or Redo with something in flight on the pointer ([`ShellModel::tool_in_flight`]): it is put away as Esc
+    /// Undo or Redo with something in flight on the pointer ([`Frame::tool_in_flight`]): it is put away as Esc
     /// puts it away, the tool ends where it holds nothing more, nothing is undone, and the status line says so.
     pub(super) fn put_away_in_flight(&mut self, redo: bool) {
         if let Some(out) = self.run_tool(&CanvasEvent::Escape) {
@@ -1692,7 +1692,7 @@ impl ShellModel {
                 key!("reason-no-project")
             });
         }
-        // By its canonical name and its JSON form, as the tool's preview keeps it ([`ShellModel::run_preview`]).
+        // By its canonical name and its JSON form, as the tool's preview keeps it ([`Frame::run_preview`]).
         let any = match AnyCommand::of(cmd) {
             Ok(any) => any,
             Err(e) => return command_failed(&e, &Value::Null),

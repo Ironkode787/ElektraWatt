@@ -4,12 +4,12 @@
 //! The history panel's host duties and context restore (doc 16 §8.1, FR-UI-023).
 //!
 //! **The panel** fetches `Session::history_view` once per (project session, revision) while it is open
-//! ([`ShellModel::sync_history`], counted) and none while it is closed. `history.row` moves its row cursor over the
+//! ([`Frame::sync_history`], counted) and none while it is closed. `history.row` moves its row cursor over the
 //! entries (newest first, as shown), `history.undo_to` undoes or redoes to an entry, `history.changes` opens Show changes
 //! (the entry's records, `Session::history_entities`). Entries are numbered from 1 (oldest kept) as the describe text
 //! prints them; Undo to here on entry `n` leaves the history's cursor at `n` (entry `n` is the state `now`).
 //!
-//! **Context restore.** [`ShellModel::take_context`] runs before every action; [`ShellModel::keep_contexts`] after it
+//! **Context restore.** [`Frame::take_context`] runs before every action; [`Frame::keep_contexts`] after it
 //! keeps that context under the revision of every history entry the action committed (same project session only).
 //! Undo and redo record the revision of the step they cross and the pages it changed; [`ShellModel::restore_context`]
 //! then opens that step's page in the focused tab as a jump (one back-history entry), sets its viewport (a fitted view

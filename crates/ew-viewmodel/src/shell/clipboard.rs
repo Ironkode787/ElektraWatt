@@ -357,7 +357,7 @@ impl Frame {
             reason: key!("reason-paste-versions"),
             origin: CardOrigin::PasteVersions(Box::new(choice)),
         });
-        // The HUD's prompt follows the card ([`ShellModel::card_prompt`]), short, since the card
+        // The HUD's prompt follows the card ([`Frame::card_prompt`]), short, since the card
         // holds the choice; a stale tool notice must not stand over it.
         self.tools.notice = None;
         self.tools.notice_sticky = false;

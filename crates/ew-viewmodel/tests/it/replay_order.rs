@@ -3,7 +3,7 @@
 
 //! No shell output is ordered by UUID. One creating script runs twice on equal
 //! copies of the sample, once with new IDs that ascend and once with new IDs that descend
-//! (`ShellModel::set_id_source_for_tests`), so every pair of records the script creates sorts the other way round by ID
+//! (`Frame::set_id_source_for_tests`), so every pair of records the script creates sorts the other way round by ID
 //! in the second run. The transcripts must be byte-identical with aliases in them, and each alias `@n` must name the
 //! same record in both runs (compared by what a person sees of it: kind, title, place, label). An output ordered by
 //! UUID fails one of the two: a list printed in another order changes the bytes, and a list of records printed for the

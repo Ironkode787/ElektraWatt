@@ -32,7 +32,7 @@ pub struct Frame {
     /// Parts, the one place for parts, while it is shown.
     pub(in crate::shell) parts_place: Option<Box<parts::parts_place::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
-    /// session is the project's ([`ShellModel::parts_session`]).
+    /// session is the project's ([`ShellModel::parts_session`](super::ShellModel::parts_session)).
     pub(in crate::shell) parts_alone: Option<Box<Session>>,
     pub(in crate::shell) mode: Mode,
     pub(in crate::shell) config: ShellConfig,
@@ -56,7 +56,8 @@ pub struct Frame {
     /// Why the last action pressed in the open dialog did nothing, beside its buttons: the dialog's generation and
     /// the sentence. The next action that runs takes it away.
     pub(in crate::shell) dialog_refusal: Option<(u64, String)>,
-    /// The banner [`ShellModel::run_said`] raised for a failure, and the action that failed.
+    /// The banner [`ShellModel::run_said`](super::ShellModel::run_said) raised for a failure, and the action that
+    /// failed.
     pub(in crate::shell) reported: said::Reported,
     pub(in crate::shell) prompt: Option<PromptRequest>,
     pub(in crate::shell) record: Record,
@@ -157,8 +158,9 @@ pub struct Frame {
     pub(in crate::shell) dispatch_log: Option<Vec<DispatchEntry>>,
     /// How many `dispatch` calls are running: above zero, an action's handler is dispatching another.
     pub(in crate::shell) dispatch_depth: usize,
-    /// Whether a person drives this shell: the window's own shell ([`ShellModel::new`] in [`Mode::Gui`]). A headless
-    /// shell and a window shell a script drives ([`ShellModel::new_scripted`], the visual driver) are not, and every
+    /// Whether a person drives this shell: the window's own shell ([`ShellModel::new`](super::ShellModel::new) in
+    /// [`Mode::Gui`]). A headless shell and a window shell a script drives
+    /// ([`ShellModel::new_scripted`](super::ShellModel::new_scripted), the visual driver) are not, and every
     /// `HumanOnly` submission from them is refused. Set at construction only; no action or parameter changes it.
     pub(in crate::shell) person: bool,
     /// The revision dialogs' view state (the gate's lines of the open dialog) and the integrity items of the opened
@@ -197,7 +199,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// Whether a person drives this shell (see [`ShellModel::new_scripted`]).
+    /// Whether a person drives this shell (see [`ShellModel::new_scripted`](super::ShellModel::new_scripted)).
     pub fn is_person(&self) -> bool {
         self.person
     }
@@ -210,7 +212,7 @@ impl Frame {
         Self::origin_of(self.mode, self.person, &self.origin_file)
     }
 
-    /// [`ShellModel::origin`] from the fields it reads (for a caller that holds the project mutably).
+    /// [`Frame::origin`] from the fields it reads (for a caller that holds the project mutably).
     pub(crate) fn origin_of(mode: Mode, person: bool, origin_file: &str) -> Origin {
         if mode == Mode::Gui && person {
             Origin::Gui

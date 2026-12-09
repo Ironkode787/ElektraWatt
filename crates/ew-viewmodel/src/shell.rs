@@ -252,7 +252,7 @@ impl ShellConfig {
     }
 }
 
-/// The screen the window shows ([`ShellModel::screen`]).
+/// The screen the window shows ([`Frame::screen`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     /// The first-run flow.
@@ -582,7 +582,7 @@ pub enum CardOrigin {
         /// What the command leaves as it stands, or what it changes, one notice each.
         rows: Vec<crate::preview::PreviewNotice>,
         /// What the command does, which the summary leads with, then what its count of items is made of; a keyed text,
-        /// worded where the summary is drawn ([`ShellModel::preview_summary`](crate::shell::ShellModel::preview_summary)).
+        /// worded where the summary is drawn ([`Frame::preview_summary`](crate::shell::Frame::preview_summary)).
         lead: Option<ew_api::Text>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
@@ -782,7 +782,7 @@ const TERMINAL_SPACING_DEFAULT: u32 = 3;
 const TERMINAL_PICK_STEPS: u32 = 2;
 
 /// All state of the application shell: the frame, which every area uses, and the state of each area (ADR-0035
-/// amendment 5). It derefs to [`Whole`], the shell as the whole sees it, which derefs to [`Frame`].
+/// amendment 5). It derefs to [`Whole`](whole::Whole), the shell as the whole sees it, which derefs to [`Frame`].
 pub struct ShellModel {
     /// What every area uses and what knows no area.
     frame: Frame,
@@ -807,7 +807,7 @@ pub struct DispatchEntry {
     pub reason: Option<&'static str>,
 }
 
-/// A maker of [`IdSource`]s for `ShellModel::set_id_source_for_tests` (a debug build's).
+/// A maker of [`IdSource`]s for `Frame::set_id_source_for_tests` (a debug build's).
 #[cfg(debug_assertions)]
 pub type IdSourceFactory = fn() -> Box<dyn IdSource + Send>;
 
@@ -1524,7 +1524,7 @@ impl ShellModel {
 impl ShellModel {
     /// `page.describe {folio?}`: the content of the page `folio` (default the page on show) as text, read
     /// from the page-content cache (one `page_tables` call when the (revision, folio) is not in it, none when it is);
-    /// the script runner takes the text with [`ShellModel::take_page_text`]. Changes no state.
+    /// the script runner takes the text with [`Frame::take_page_text`]. Changes no state.
     pub(crate) fn act_page_describe(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "folio") {
             Err(e) => return e,

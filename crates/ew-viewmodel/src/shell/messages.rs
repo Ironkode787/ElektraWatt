@@ -323,7 +323,7 @@ impl Frame {
     // The editing page
 
     /// The project session and revision before an action runs (the dispatch's argument to
-    /// [`ShellModel::track_editing_page`]).
+    /// [`Frame::track_editing_page`]).
     pub(crate) fn epoch_rev(&self) -> Option<(u64, u64)> {
         self.project.as_ref().map(|p| (p.epoch, p.session.world().rev.0))
     }

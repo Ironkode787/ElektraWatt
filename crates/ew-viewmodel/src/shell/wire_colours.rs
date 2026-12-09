@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The wire-colour view's host duties (FR-UI-047). `view.wire_colours {on?}` (View ▸ Wire
-//! colours) switches the view, a session's view state like View ▸ Grid, off at start; [`ShellModel::wire_colour_overlay`]
+//! colours) switches the view, a session's view state like View ▸ Grid, off at start; [`Frame::wire_colour_overlay`]
 //! gives the strokes of a canvas group's shown page for the window's painter ([`crate::wire_colours`]).
 //!
 //! **The colours** are the effective colours `Session::wire_colours` gives for the page's connections, as lists of

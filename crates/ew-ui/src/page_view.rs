@@ -7,7 +7,7 @@
 //! The project view shows the page canvas ([`crate::canvas`]); this fitted image remains the
 //! company-standard wizard's live preview, and [`render_page`] the whole-page path of `view.snapshot` and `--smoke`.
 //!
-//! 1. On the UI thread, [`ShellModel::page_content`] gives the page's sheet display list through the session's memo
+//! 1. On the UI thread, `Frame::page_content` gives the page's sheet display list through the session's memo
 //!    store (the `Session` is not `Send`).
 //! 2. One worker thread (a latest-request-wins slot, so a held Page Down key does not stack renders) runs [`render_page`] and sends the image back over a channel, tagged with
 //!    `(revision, folio, dpi)`. The UI uploads it as a texture; a result whose tag no longer matches is dropped.

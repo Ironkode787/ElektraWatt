@@ -445,7 +445,7 @@ impl Frame {
     }
 
     /// The records a cell of route (`kind`, `path`) sets: a PLC channel's Function text the wired device
-    /// ([`ShellModel::channel_device`]), a wire's end the connection that lands on it ([`ShellModel::wire_end_of`]),
+    /// ([`Frame::channel_device`]), a wire's end the connection that lands on it ([`Frame::wire_end_of`]),
     /// every other cell its row's ([`row_targets`]).
     fn cell_targets(
         &self,

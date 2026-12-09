@@ -547,7 +547,7 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The row key of Show wire numbers on the pages in the project's Properties ([`ShellModel::wire_numbers_in_row`]).
+    /// The row key of Show wire numbers on the pages in the project's Properties ([`Frame::wire_numbers_in_row`]).
     pub(super) const WIRE_NUMBERS_ROW: &'static str = "project/settings.drawing.wire_numbers";
 
     /// The project's sheet gets Show wire numbers on the pages as a checkbox, which the project's face puts under

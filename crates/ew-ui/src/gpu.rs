@@ -8,7 +8,7 @@
 //! setting (View, Use the CPU renderer for the canvas, effective at once), the adapter of eframe's render state
 //! (none in the headless mode and in kittest: the CPU canvas), and how the GPU canvas fared: an initialisation
 //! failure, a lost device or an uncaptured error moves the canvas to the CPU for the rest of the session, each with
-//! one banner. The result is set with `ShellModel::set_canvas_backend` and shows in the status bar.
+//! one banner. The result is set with `Frame::set_canvas_backend` and shows in the status bar.
 //!
 //! **The texture.** The GPU canvas renders into its own multisampled attachments resolved into a texture of the
 //! pane's physical size, registered once per size as an egui native texture (`Rgba8Unorm`, nearest filtering: one

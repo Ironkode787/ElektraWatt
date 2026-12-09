@@ -127,7 +127,7 @@ impl Frame {
 
     /// Whether motion is reduced (NFR-A11Y-04; View, Reduce motion): the `reduce_motion` setting, and
     /// while it is unset whether the canvas draws on the CPU, because the setting asks for it
-    /// ([`ShellModel::cpu_canvas_setting`]) or because the window's canvas is on the CPU path (FR-UI-028's fallback
+    /// ([`Frame::cpu_canvas_setting`]) or because the window's canvas is on the CPU path (FR-UI-028's fallback
     /// after a GPU failure, headless, the tests' harness).
     pub fn reduce_motion(&self) -> bool {
         self.settings
@@ -146,7 +146,7 @@ impl Frame {
         self.view.backend = backend;
     }
 
-    /// How many times the shell has built a page's sheet display list ([`ShellModel::page_content`] and the
+    /// How many times the shell has built a page's sheet display list ([`Frame::page_content`] and the
     /// canvas's own fetch): the engine-statistics tests count it.
     pub fn page_content_calls(&self) -> u64 {
         self.page_content_calls.get()
@@ -415,7 +415,7 @@ impl Frame {
         Outcome::Done
     }
 
-    /// View, Reduce motion: `on`, else the opposite of [`ShellModel::reduce_motion`]; the setting is set
+    /// View, Reduce motion: `on`, else the opposite of [`Frame::reduce_motion`]; the setting is set
     /// from then on.
     pub(crate) fn act_reduce_motion(&mut self, p: &Map<String, Value>) -> Outcome {
         let on = match p.get("on") {

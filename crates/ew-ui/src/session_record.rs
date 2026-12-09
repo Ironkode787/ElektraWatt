@@ -140,7 +140,7 @@ impl SessionRecord {
         self.file.flush()
     }
 
-    /// The tape the shell's sessions mint their new IDs on while the window records ([`ShellModel::set_id_tape`]).
+    /// The tape the shell's sessions mint their new IDs on while the window records (`Frame::set_id_tape`).
     pub(crate) fn tape(&self) -> &IdTape {
         &self.tape
     }
@@ -392,7 +392,7 @@ fn running_jobs(shell: &ShellModel) -> Ends {
 }
 
 /// What the window has there that an event acts on (doc 16 §3.11): the open form by its action, the unsaved-changes
-/// question by the action it stands before, the banner by the key of its text ([`ShellModel::banner_key`]) and the
+/// question by the action it stands before, the banner by the key of its text (`Frame::banner_key`) and the
 /// toasts that show by theirs, of which one of a key shows at a time. None is named by a number the session counted:
 /// a window and its replay count apart whatever one of them shows and the other does not, or shows at another line.
 /// An event's line names the one its event acts on, and a replay applies the event only where it has the same

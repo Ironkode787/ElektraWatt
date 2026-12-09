@@ -81,7 +81,7 @@ impl Clock {
     /// the day the person lives in, not the UTC one). A run on the frame clock reads no wall clock and gives
     /// [`FRAME_CLOCK_DATE`], so a visual run is reproducible. Read on a click, never in the frame path; the shell never
     /// reads a clock: the window passes this into `messages.waive` and, before each action, into the shell
-    /// (`ShellModel::set_today`, the PLC export form's date).
+    /// (`Frame::set_today`, the PLC export form's date).
     pub fn today(self) -> String {
         if self.is_frame() {
             return FRAME_CLOCK_DATE.to_owned();

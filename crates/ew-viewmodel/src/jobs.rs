@@ -194,10 +194,10 @@ pub struct JobsState {
 /// no job gets a gate and the body checks no fault, so neither is compiled into the product.
 #[derive(Clone, Default)]
 pub(crate) struct TestHooks {
-    /// The test gate (`ShellModel::set_job_gate_for_tests`).
+    /// The test gate (`Frame::set_job_gate_for_tests`).
     #[cfg(debug_assertions)]
     pub(crate) gate: Option<Gate>,
-    /// A test fault (`ShellModel::set_job_panic_for_tests`): the body panics at this step.
+    /// A test fault (`Frame::set_job_panic_for_tests`): the body panics at this step.
     #[cfg(debug_assertions)]
     pub(crate) panic_at: Option<&'static str>,
 }

@@ -749,7 +749,7 @@ impl ShellModel {
             self.drop_print();
             return;
         }
-        // A replay's build ends at its wait line (`ShellModel::hold_jobs`).
+        // A replay's build ends at its wait line (`Frame::hold_jobs`).
         if self.jobs.held() {
             return;
         }

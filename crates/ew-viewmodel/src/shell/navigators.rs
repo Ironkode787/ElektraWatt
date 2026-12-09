@@ -49,7 +49,7 @@ pub const MAX_CHIPS: usize = 12;
 /// The page kinds whose place is the front matter (doc 06 §2.3, "Where a made page goes").
 const FRONT_KINDS: [&str; 2] = ["title_page", "table_of_contents"];
 
-/// Where a page that a command makes goes ([`ShellModel::page_place`]).
+/// Where a page that a command makes goes ([`Frame::page_place`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(super) enum PagePlace {
     /// The section of this number.
@@ -300,7 +300,7 @@ impl Frame {
         })
     }
 
-    /// [`ShellModel::generic`], mutable.
+    /// [`Frame::generic`], mutable.
     pub(super) fn generic_mut(&mut self, kind: NavKind) -> Option<&mut Navigator> {
         match kind {
             NavKind::Pages => self.pages_table.as_mut(),

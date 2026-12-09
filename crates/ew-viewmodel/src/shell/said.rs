@@ -62,7 +62,7 @@ pub(super) struct Reported {
     message: Option<String>,
     /// The action whose failure raised it: the open palette form's when the form ran it.
     by: Option<String>,
-    /// Where the step running now said its failure or refusal itself ([`ShellModel::said_at`]).
+    /// Where the step running now said its failure or refusal itself ([`Frame::said_at`]).
     placed: Option<Said>,
 }
 
@@ -165,7 +165,7 @@ impl ShellModel {
     /// A failure the open palette form shows under its fields is not made a banner either, and the
     /// banner this raised for an action's failure clears when that action next succeeds.
     ///
-    /// Any other refusal is said where the person looks ([`ShellModel::say_refusal`]: beside the open dialog's buttons,
+    /// Any other refusal is said where the person looks ([`Frame::say_refusal`]: beside the open dialog's buttons,
     /// else in a toast and the status line), unless the step said it on screen itself (`said`: a banner, a toast, the
     /// HUD's notice, the dialog's own line) or one of the places above shows it (a button that is not greyed
     /// and was refused stayed silent).

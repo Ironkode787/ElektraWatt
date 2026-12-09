@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The navigator panes (doc 16a §6.6): one generic tree widget for every
-//! navigator, the shell's rows on show (`ShellModel::shown_rows`) drawn as a filter field and a tree of rows with
+//! navigator, the shell's rows on show (`Frame::shown_rows`) drawn as a filter field and a tree of rows with
 //! egui's row virtualisation (only the rows in view are painted).
 //!
 //! **Input.** A click marks one row and moves the cursor (`navigator.select`), Ctrl+click toggles its mark
@@ -894,7 +894,7 @@ pub(crate) fn empty_texts(kind: NavKind) -> (crate::icons::IconId, &'static str,
         NavKind::Messages => (key!("empty-messages"), key!("empty-messages-text")),
         NavKind::Pages => (key!("empty-nav-pages"), key!("empty-nav-pages-text")),
         NavKind::Macros => (key!("empty-nav-macros"), key!("empty-nav-macros-text")),
-        // The pane draws the shell's texts (`ShellModel::unplaced_empty`); these are the first state's.
+        // The pane draws the shell's texts (`Frame::unplaced_empty`); these are the first state's.
         NavKind::Unplaced => (key!("empty-nav-unplaced"), key!("empty-nav-unplaced-text")),
         NavKind::Devices => (key!("empty-nav-devices"), key!("empty-nav-text")),
         NavKind::Connections => (key!("empty-nav-connections"), key!("empty-nav-text")),
