@@ -1109,7 +1109,7 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
                 assert_eq!(id, ew_model::PART_USES_APART);
                 let words = text.to_string();
                 assert!(
-                    words.contains("each added part has a number of its own"),
+                    words.contains("each added part of a device has a number of its own"),
                     "{words}"
                 );
             }
