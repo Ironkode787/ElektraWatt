@@ -275,6 +275,16 @@ impl PartsMap {
     }
 }
 
+/// A parts table's error in the window's language: a library error as the window words every library error
+/// ([`super::symbol_editor::library_error`]), any other by the error's own words.
+pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
+    use ew_api::import::Said;
+    match e {
+        ew_api::catalog::CatalogError::Library(library) => super::symbol_editor::library_error(library),
+        other => other.said(strings::rule_language()),
+    }
+}
+
 /// Why a row of the set makes no part, in words (the end of the sentence that names the row).
 fn set_refusal_words(why: &SetRefusal) -> String {
     use ew_api::catalog::RowRefusal as R;
@@ -502,8 +512,7 @@ impl ShellModel {
     /// A table: its columns and the set read through the map pre-filled for it.
     fn import_table(&mut self, path: PathBuf, file: String) -> Outcome {
         let limits = catalog::table_limits();
-        let read =
-            catalog::read_input(&path, &limits).map_err(|e| super::symbol_editor::catalog_error_words(&e));
+        let read = catalog::read_input(&path, &limits).map_err(|e| catalog_error_words(&e));
         let (input, columns) = match read.and_then(|input| {
             catalog::table_columns(&input, None, &limits)
                 .map(|c| (input, c))
@@ -547,7 +556,7 @@ impl ShellModel {
                     Some(set)
                 }
                 Err(e) => {
-                    map.error = Some(super::symbol_editor::catalog_error_words(&e));
+                    map.error = Some(catalog_error_words(&e));
                     None
                 }
             },
@@ -750,10 +759,7 @@ impl ShellModel {
                 return failed(key!("error-part-no-my-parts"), &[]);
             }
             Err(ew_api::parts_set::SetSaveError::Catalog(e)) => {
-                return failed(
-                    key!("error-parts-import"),
-                    &[&super::symbol_editor::catalog_error_words(&e)],
-                );
+                return failed(key!("error-parts-import"), &[&catalog_error_words(&e)]);
             }
         };
         // The map is saved with the set it read, not before. The parts are in My parts by now, so a map that cannot
@@ -762,7 +768,7 @@ impl ShellModel {
             (Some(map), Some(dir)) => match map.column_map() {
                 Ok(columns) => catalog::save_column_map(dir, &map.source, &columns)
                     .map(|_| ())
-                    .map_err(|e| super::symbol_editor::catalog_error_words(&e)),
+                    .map_err(|e| catalog_error_words(&e)),
                 Err(_) => Ok(()),
             },
             _ => Ok(()),
@@ -933,11 +939,11 @@ impl ShellModel {
         if let Some(dir) = self.config.config_dir.as_deref()
             && let Err(e) = eplan::save_report_map(dir, &map.source, &report)
         {
-            return self.map_failed(super::symbol_editor::catalog_error_words(&e));
+            return self.map_failed(catalog_error_words(&e));
         }
         let input = match catalog::read_input(&map.path, &catalog::table_limits()) {
             Ok(i) => i,
-            Err(e) => return self.map_failed(super::symbol_editor::catalog_error_words(&e)),
+            Err(e) => return self.map_failed(catalog_error_words(&e)),
         };
         let outcome = self.run_report_import(p, &map.file, &input, report, &map.source);
         if outcome == Outcome::Done && self.dialog.is_none() && self.prompt.is_none() {

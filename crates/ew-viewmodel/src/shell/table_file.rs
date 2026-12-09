@@ -290,7 +290,7 @@ impl ShellModel {
             Err(e) => {
                 return failed(
                     key!("error-table-import-read"),
-                    &[&super::parts::symbol_editor::catalog_error_words(&e)],
+                    &[&super::parts::catalog_error_words(&e)],
                 );
             }
         };
