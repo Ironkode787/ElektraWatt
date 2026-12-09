@@ -84,16 +84,19 @@ impl ShellModel {
         out
     }
 
-    /// The node a `node` parameter names: its ID (or alias), or its designation with its aspect's sign (`+CAB`).
-    fn copy_node(&self, text: &str) -> Result<String, Outcome> {
+    /// The node a `node` parameter names: its ID, or its designation with its aspect's sign (`+CAB`). Refused in words
+    /// for text that is neither.
+    fn copy_node(&self, text: &str) -> Result<ew_api::output::Uuid, Outcome> {
         let Some((_, aspect)) = crate::shell::creation::SIGNS
             .iter()
             .find(|(sign, _)| text.starts_with(sign))
         else {
-            return Ok(text.to_owned());
+            return text
+                .parse()
+                .map_err(|_| failed(key!("error-page-copy-node-unknown"), &[text]));
         };
         self.structure_node(aspect, text)
-            .map(|id| id.to_string())
+            .map(|id| id.as_uuid())
             .map_err(|message| Outcome::Failed { message })
     }
 
@@ -206,9 +209,6 @@ impl ShellModel {
             Vec::new()
         } else {
             let id = or_return!(self.copy_node(&node));
-            let Ok(id) = id.parse() else {
-                return failed(key!("error-page-copy-node-unknown"), &[&node]);
-            };
             if code.is_empty() {
                 return failed(key!("error-page-copy-code"), &[]);
             }

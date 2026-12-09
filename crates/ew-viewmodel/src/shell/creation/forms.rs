@@ -1123,7 +1123,7 @@ impl ShellModel {
             Value::String(title)
         };
         if let Some(id) = section_of(self, number) {
-            params["section"] = Value::String(id);
+            params["section"] = Value::String(id.as_uuid().to_string());
         }
         let had = self.list_pages_of(&kind);
         let command = AnyCommand::named::<CreateReportBlock>(params);
@@ -1283,16 +1283,9 @@ impl ShellModel {
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
-                let section = match section_of(self, number) {
-                    Some(id) => match id.parse() {
-                        Ok(id) => Some(Id::from_uuid(id)),
-                        Err(_) => return failed(key!("error-bad-param"), &["section"]),
-                    },
-                    None => None,
-                };
                 let out = self.host_create(&CreateReportBlock {
                     first_folio: Some(number),
-                    section,
+                    section: section_of(self, number),
                     title: report_kind_title("profile_tables"),
                     form_copies: copies,
                     ..report_block(ReportSource::Kind(ReportKind::ProfileTables), form)

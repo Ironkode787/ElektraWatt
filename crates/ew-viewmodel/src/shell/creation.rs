@@ -27,7 +27,7 @@ use ew_api::commands::{CreateReportBlock, SetPageGrid};
 use ew_api::output::{Id, PageRow};
 use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{
-    ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, StructureNode,
+    ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section, StructureNode,
 };
 use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
@@ -501,21 +501,13 @@ pub(in crate::shell) fn report_block(source: ReportSource, form: Id<FormDef>) ->
     }
 }
 
-/// The ID text of the section whose folio range contains `number`, else `None` (a page outside every section is front
-/// matter).
-fn section_of(shell: &ShellModel, number: u32) -> Option<String> {
+/// The section whose folio range contains `number`, else `None` (a page outside every section is front matter).
+fn section_of(shell: &ShellModel, number: u32) -> Option<Id<Section>> {
     let q = shell.project.as_ref()?.session.query();
-    let mut sections: Vec<(u16, u32, u32, String)> = q
+    let mut sections: Vec<(u16, u32, u32, Id<Section>)> = q
         .sections()
         .iter()
-        .map(|(id, s)| {
-            (
-                s.number,
-                s.folio_range.0,
-                s.folio_range.1,
-                id.as_uuid().to_string(),
-            )
-        })
+        .map(|(id, s)| (s.number, s.folio_range.0, s.folio_range.1, id))
         .collect();
     sections.sort();
     sections

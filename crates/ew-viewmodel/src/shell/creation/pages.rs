@@ -140,12 +140,12 @@ impl ShellModel {
         // The section to make for a page of this kind where no section is for it (doc 06 §2.3, "Where a made page
         // goes"), when it holds the folio: the proposal names it by the number it will have.
         let to_make = self.new_section_for(kind, number);
-        let mut target_section_id: Option<String> = None;
+        let mut target_section_id = None;
         if !section.is_empty() {
             let project = or_return!(crate::shell::gated(&self.project));
             match project.session.resolve_reference(&format!("section:{section}")) {
                 Ok(id) => {
-                    target_section_id = Some(id.to_string());
+                    target_section_id = Some(ew_api::output::Id::from_uuid(id));
                     params["section"] = Value::String(id.to_string());
                 }
                 Err(why) => match to_make {
@@ -161,22 +161,19 @@ impl ShellModel {
         } else if let Some(id) = section_of(self, number) {
             // A new page belongs to the section whose folio range holds its number (window check, item 7): a sub-page
             // of 102 in the range 100–199 sits beside 102 in the navigator, not in the section-less group.
-            target_section_id = Some(id.clone());
-            params["section"] = Value::String(id);
+            target_section_id = Some(id);
+            params["section"] = Value::String(id.as_uuid().to_string());
         } else if let Some((_, made)) = to_make {
             params["new_section"] = json!(made);
         }
         let section_has_location = target_section_id
-            .as_deref()
             .zip(self.project.as_ref())
-            .is_some_and(|(sid, p)| {
-                sid.parse().ok().is_some_and(|id| {
-                    p.session
-                        .query()
-                        .sections()
-                        .get(id)
-                        .is_some_and(|s| s.structure.location.is_some())
-                })
+            .is_some_and(|(id, p)| {
+                p.session
+                    .query()
+                    .sections()
+                    .get(id)
+                    .is_some_and(|s| s.structure.location.is_some())
             });
         // Explicit structure overrides/inheritance on page.new; fallback to made_after_location when no location is
         // passed and the target section has no location of its own.
@@ -647,7 +644,7 @@ impl ShellModel {
                     })
                 })
         } else if let Ok((num, _)) = parse_folio(&folio) {
-            section_of(self, num).and_then(|s| s.parse().ok())
+            section_of(self, num)
         } else {
             None
         };
