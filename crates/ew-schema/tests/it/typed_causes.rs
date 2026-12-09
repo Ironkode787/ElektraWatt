@@ -53,7 +53,9 @@ fn untracked<T: DeserializeOwned>(text: &str) -> Option<Cause> {
         Ok(_) => panic!("{text} was read"),
         Err(e) => e.to_string(),
     };
-    let body = message.rsplit_once(" at line ").map_or(message.as_str(), |(body, _)| body);
+    let body = message
+        .rsplit_once(" at line ")
+        .map_or(message.as_str(), |(body, _)| body);
     refused_cause(body)
 }
 
@@ -132,8 +134,14 @@ fn an_id_keeps_its_error() {
 
 #[test]
 fn an_aspect_keeps_its_error() {
-    assert_eq!(refused::<Aspect>(json!("nope")), cause(Cause::Aspect(UnknownAspect)));
-    assert_eq!(untracked::<Aspect>(r#""nope""#), Some(Cause::Aspect(UnknownAspect)));
+    assert_eq!(
+        refused::<Aspect>(json!("nope")),
+        cause(Cause::Aspect(UnknownAspect))
+    );
+    assert_eq!(
+        untracked::<Aspect>(r#""nope""#),
+        Some(Cause::Aspect(UnknownAspect))
+    );
 }
 
 #[test]
@@ -217,8 +225,14 @@ fn a_date_and_a_hash_keep_their_errors() {
         untracked::<Date>(r#""2026-13-45""#),
         Some(Cause::Value(ValueCause::Date))
     );
-    assert_eq!(refused::<Sha256>(json!("x")), cause(Cause::Value(ValueCause::Hash)));
-    assert_eq!(untracked::<Sha256>(r#""x""#), Some(Cause::Value(ValueCause::Hash)));
+    assert_eq!(
+        refused::<Sha256>(json!("x")),
+        cause(Cause::Value(ValueCause::Hash))
+    );
+    assert_eq!(
+        untracked::<Sha256>(r#""x""#),
+        Some(Cause::Value(ValueCause::Hash))
+    );
 }
 
 #[test]

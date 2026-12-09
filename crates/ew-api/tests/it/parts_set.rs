@@ -845,7 +845,10 @@ fn a_cell_that_is_left_out_never_refuses_its_row_and_two_equal_cells_say_nothing
     let [said] = set.rows[0].left_out.as_slice() else {
         panic!("{:?}", set.rows[0].left_out)
     };
-    assert_eq!((said.kind, column_of(said).as_str()), ("catalog-cell-same-field", "Own"));
+    assert_eq!(
+        (said.kind, column_of(said).as_str()),
+        ("catalog-cell-same-field", "Own")
+    );
     assert_eq!(set.rows[1].status, SetStatus::New);
     assert_eq!(width(1), Some(ew_units::Nm(45_000_000)));
     assert!(set.rows[1].left_out.is_empty(), "{:?}", set.rows[1].left_out);

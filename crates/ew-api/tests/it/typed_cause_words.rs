@@ -38,7 +38,10 @@ fn refusal(s: &mut Session, name: &str, params: Value, lang: &str) -> (String, S
 /// `words` are what a refusal must say in Dutch and in English, and neither language may frame it as the reader's.
 fn assert_in_words(s: &mut Session, name: &str, params: Value, nl: &str, en: &str) {
     let (_, dutch) = refusal(s, name, params.clone(), "nl-NL");
-    assert!(dutch.contains(nl) && !dutch.contains("lezer"), "{name} {params}: {dutch}");
+    assert!(
+        dutch.contains(nl) && !dutch.contains("lezer"),
+        "{name} {params}: {dutch}"
+    );
     let (_, english) = refusal(s, name, params.clone(), "en-GB");
     assert!(
         english.contains(en) && !english.contains("the reader says"),
@@ -106,7 +109,10 @@ fn an_id_that_is_no_id_is_refused_in_the_words_of_its_error() {
     };
     let (path, nl) = refusal("nl-NL");
     assert_eq!(path, "/section");
-    assert!(nl.contains("geen UUID in de vaste vorm") && !nl.contains("lezer"), "{nl}");
+    assert!(
+        nl.contains("geen UUID in de vaste vorm") && !nl.contains("lezer"),
+        "{nl}"
+    );
     let (_, en) = refusal("en-GB");
     assert!(
         en.contains("not a canonical lower-case hyphenated UUID") && !en.contains("the reader says"),
@@ -127,12 +133,28 @@ fn a_properties_row_refused_by_its_type_is_worded_by_its_error() {
         .next()
         .map(|(id, _)| id.as_uuid().to_string())
         .expect("a device");
-    let set = |path: &str, value: &str| {
-        json!({"kind": "device", "targets": [device.clone()], "path": path, "value": value})
-    };
-    assert_in_words(&mut s, "fields.set", set("function_text", "Cafe\u{301}"), NOT_NFC.0, NOT_NFC.1);
-    assert_in_words(&mut s, "fields.set", set("process_tag", "a\tb"), CONTROL.0, CONTROL.1);
-    assert_in_words(&mut s, "fields.set", set("process_tag", "e\u{301}"), NOT_NFC.0, NOT_NFC.1);
+    let set = |path: &str, value: &str| json!({"kind": "device", "targets": [device.clone()], "path": path, "value": value});
+    assert_in_words(
+        &mut s,
+        "fields.set",
+        set("function_text", "Cafe\u{301}"),
+        NOT_NFC.0,
+        NOT_NFC.1,
+    );
+    assert_in_words(
+        &mut s,
+        "fields.set",
+        set("process_tag", "a\tb"),
+        CONTROL.0,
+        CONTROL.1,
+    );
+    assert_in_words(
+        &mut s,
+        "fields.set",
+        set("process_tag", "e\u{301}"),
+        NOT_NFC.0,
+        NOT_NFC.1,
+    );
 }
 
 /// A project setting: its value is read into the setting's type untracked.
@@ -217,15 +239,18 @@ fn a_part_field_refused_by_its_type_is_worded_by_its_error() {
     )
     .expect("a new project");
     let mut sheet = s.new_part_draft().expect("a new part");
-    let refused = |s: &Session, sheet: &mut ew_api::PartSheet, text: &str, lang: &str| {
-        match s.set_draft_field(sheet, "type_designation", text) {
-            Err(ew_api::PartDraftError::Field(m)) => said(&m.text, lang),
-            other => panic!("{text:?}: {other:?}"),
-        }
+    let refused = |s: &Session, sheet: &mut ew_api::PartSheet, text: &str, lang: &str| match s
+        .set_draft_field(sheet, "type_designation", text)
+    {
+        Err(ew_api::PartDraftError::Field(m)) => said(&m.text, lang),
+        other => panic!("{text:?}: {other:?}"),
     };
     assert_eq!(refused(&s, &mut sheet, "a\tb", "nl-NL"), CONTROL.0);
     assert_eq!(refused(&s, &mut sheet, "a\tb", "en-GB"), CONTROL.1);
-    assert!(s.set_draft_field(&mut sheet, "type_designation", "e\u{301}").is_ok());
+    assert!(
+        s.set_draft_field(&mut sheet, "type_designation", "e\u{301}")
+            .is_ok()
+    );
 }
 
 /// The one function that makes words of a serde error asks for the type's error first, and answers with the reader's own
@@ -238,7 +263,11 @@ fn serde_error_text_names_the_type_and_frames_a_foreign_message() {
     assert_eq!(said(&own, "nl-NL"), CONTROL.0);
     assert_eq!(said(&own, "en-GB"), CONTROL.1);
     // A read that recovers leaves its cause behind; the next failure is a foreign reader's own, framed so.
-    assert!(serde_json::from_value::<ew_mltext::Ident>(json!("a\tb")).ok().is_none());
+    assert!(
+        serde_json::from_value::<ew_mltext::Ident>(json!("a\tb"))
+            .ok()
+            .is_none()
+    );
     let foreign = text_of(serde_json::from_value::<u8>(json!(300)).unwrap_err());
     assert_eq!(foreign.key(), "refusal-serde-invalid-value");
     assert!(said(&foreign, "nl-NL").starts_with("ongeldige waarde: "));

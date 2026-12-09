@@ -578,7 +578,10 @@ fn a_hand_written_arrangement_in_any_order_is_accepted_and_a_slot_twice_is_refus
     draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10, 2]);
     let en = said(&draft, "en-GB");
     assert_eq!(en, "text arrangement \"some\" lists slot 2 twice");
-    assert_eq!(said(&draft, "nl-NL"), "tekstindeling \"some\" noemt tekstvak 2 twee keer");
+    assert_eq!(
+        said(&draft, "nl-NL"),
+        "tekstindeling \"some\" noemt tekstvak 2 twee keer"
+    );
     // What the command line prints.
     assert_eq!(parse(&draft).unwrap_err().to_string(), en);
     // A text that is not NFC is the cause of a type of ours, told in the words of the program in either language.
@@ -587,17 +590,27 @@ fn a_hand_written_arrangement_in_any_order_is_accepted_and_a_slot_twice_is_refus
     assert!(said(&draft, "nl-NL").starts_with("de tekst is niet in Unicode-normalisatievorm C"));
 }
 
-/// The refusal of the first read stands unless the second, strict one names a cause: a draft with a member no draft has
-/// and a variant of a newer format is refused with the reader's own message, whatever the second read finds.
+/// The second read of a refused draft, which names a cause, keeps a variant of a newer format as the first read does and
+/// never refuses a draft the first read took, nor replaces the first refusal by one of its own: a draft with such a
+/// variant is taken; one that also lists a slot twice is refused for the slot, not for the variant; one that also has a
+/// member no draft has is refused by the reader's own message, which the second read names no cause for.
 #[test]
-fn the_first_refusal_of_a_draft_stands_where_the_strict_read_names_no_cause() {
+fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_refusal() {
+    let parse = |draft: &serde_json::Value| SymbolDraft::parse(&serde_json::to_vec(draft).unwrap());
     let mut draft = twelve_slots();
-    draft["bogus"] = json!(1);
     draft["symbol"]["anchor"] = json!({"a_variant_of_a_newer_format": 1});
-    match SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()) {
-        Err(symbols::Error::Input(message)) => {
-            assert!(message.contains("unknown field `bogus`"), "{message}");
-        }
+    assert!(parse(&draft).is_ok(), "a variant of a newer format is kept");
+    draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10, 2]);
+    match parse(&draft) {
+        Err(symbols::Error::Refused(text)) => assert_eq!(
+            ew_api::catalogue().text_or_english(&text, "en-GB"),
+            "text arrangement \"some\" lists slot 2 twice"
+        ),
+        other => panic!("{other:?}"),
+    }
+    draft["bogus"] = json!(1);
+    match parse(&draft) {
+        Err(symbols::Error::Input(message)) => assert!(message.contains("unknown field `bogus`"), "{message}"),
         other => panic!("{other:?}"),
     }
 }

@@ -18,20 +18,52 @@ const CRATES: [&str; 5] = ["ew-ids", "ew-mltext", "ew-rds", "ew-schema", "ew-uni
 /// Every call of serde's `custom` that is no type refusing with a message: the carriers (`refuse`, `raise`) and what the
 /// reader says of its own protocol, each as often as it is called. (file below `crates/`, the call as written, why)
 const OWNED: [(&str, &str, &str); 10] = [
-    ("ew-ids/src/id.rs", "E::custom(self)", "the carrier `ParseIdError::refuse`"),
-    ("ew-mltext/src/error.rs", "E::custom(self)", "the carrier `TextError::refuse`"),
-    ("ew-rds/src/aspect.rs", "E::custom(self)", "the carrier `UnknownAspect::refuse`"),
-    ("ew-rds/src/error.rs", "E::custom(self)", "the carrier `RdsError::refuse`"),
-    ("ew-schema/src/error.rs", "E::custom(self)", "the carrier `ValueCause::refuse`"),
+    (
+        "ew-ids/src/id.rs",
+        "E::custom(self)",
+        "the carrier `ParseIdError::refuse`",
+    ),
+    (
+        "ew-mltext/src/error.rs",
+        "E::custom(self)",
+        "the carrier `TextError::refuse`",
+    ),
+    (
+        "ew-rds/src/aspect.rs",
+        "E::custom(self)",
+        "the carrier `UnknownAspect::refuse`",
+    ),
+    (
+        "ew-rds/src/error.rs",
+        "E::custom(self)",
+        "the carrier `RdsError::refuse`",
+    ),
+    (
+        "ew-schema/src/error.rs",
+        "E::custom(self)",
+        "the carrier `ValueCause::refuse`",
+    ),
     ("ew-schema/src/track.rs", "E::custom(&err)", "the carrier `raise`"),
-    ("ew-schema/src/track.rs", "E::custom(&err)", "the carrier `raise_write`"),
+    (
+        "ew-schema/src/track.rs",
+        "E::custom(&err)",
+        "the carrier `raise_write`",
+    ),
     (
         "ew-schema/src/track.rs",
         "de::Error::custom(\"value requested before its key\")",
         "the strict reader's own protocol: a map access asked for a value before its key, which no file can cause",
     ),
-    ("ew-units/src/error.rs", "E::custom(self)", "the carrier `UnitsError::refuse`"),
-    ("ew-units/src/error.rs", "E::custom(self)", "the carrier `UnitsError::refuse_write`"),
+    (
+        "ew-units/src/error.rs",
+        "E::custom(self)",
+        "the carrier `UnitsError::refuse`",
+    ),
+    (
+        "ew-units/src/error.rs",
+        "E::custom(self)",
+        "the carrier `UnitsError::refuse_write`",
+    ),
 ];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -55,7 +87,11 @@ fn every_call_of_custom_in_a_crate_with_our_types_is_a_carrier_or_the_readers_ow
         let mut files = Vec::new();
         sources(&src, &mut files);
         for file in files {
-            let below = file.strip_prefix(&src).expect("below src").to_string_lossy().replace('\\', "/");
+            let below = file
+                .strip_prefix(&src)
+                .expect("below src")
+                .to_string_lossy()
+                .replace('\\', "/");
             let name = format!("{krate}/src/{below}");
             let text = std::fs::read_to_string(&file).expect("a source file");
             for line in text.lines().map(str::trim).filter(|l| !l.starts_with("//")) {
