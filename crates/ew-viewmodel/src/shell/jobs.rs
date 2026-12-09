@@ -554,7 +554,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// Shows a paste's `text` with its Undo and Keep, which freezes each tag of `kept` (a device and its tag before the
     /// paste) as it read, both valid while the paste is the next undo step. Keep is left out when no tag can be read
     /// back as typed; its label names the tag when it keeps one.
@@ -595,13 +597,10 @@ impl ShellModel {
                 .once()
                 .labelled(label)
         });
-        self.frame
-            .notes
+        self.notes
             .push(Note::new("edit", text).offering([self.undo_offer(), keep]));
     }
-}
 
-impl Frame {
     /// The `edit.delete` of the terminals `terminals` and of each strip that would keep none of its terminals and draws
     /// nothing itself (a strip's segment), in one step.
     pub(super) fn removal_command(&self, terminals: &[ew_api::output::Uuid]) -> Option<DeleteSelection> {
