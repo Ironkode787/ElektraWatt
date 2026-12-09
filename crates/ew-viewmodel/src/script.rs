@@ -5,7 +5,8 @@
 //!
 //! **Script** (`ew.uiscript/1`, JSON Lines). The first non-empty line is the header
 //! `{"$schema":"ew.uiscript/1","label":"..."}`; every further line is `{"action":"<id>","params":{...}}` with
-//! `params` optional. A line has no other member, an action ID is one of the registry.
+//! `params` optional. A line has no other member, an action ID is one of the registry. A line whose first character
+//! other than a blank is `#` is a comment, read as a blank line (a session record's outcomes, doc 16 §3.11).
 //! A refused step ends the run (unless `--keep-going`). To frame a refusal's window and go on, wrap the step in
 //! `{"action":"script.expect_refused","params":{"action":"<id>","params":{...}}}`: it runs the inner step and
 //! is `done` exactly when that step is refused, with the refusal's key in `reason`; an accepted inner step makes it
@@ -158,7 +159,7 @@ impl ScriptParser {
         self.label.as_deref()
     }
 
-    /// Reads one line: `Ok(None)` for a blank line or the header, `Ok(Some(step))` for a step.
+    /// Reads one line: `Ok(None)` for a blank line, a comment or the header, `Ok(Some(step))` for a step.
     ///
     /// # Errors
     ///
@@ -166,7 +167,7 @@ impl ScriptParser {
     pub fn feed(&mut self, raw: &str) -> Result<Option<Step>, ScriptError> {
         self.line += 1;
         let line = self.line;
-        if raw.trim().is_empty() {
+        if raw.trim().is_empty() || is_comment(raw) {
             return Ok(None);
         }
         let value: Value =
@@ -224,6 +225,11 @@ impl ScriptParser {
             Err(malformed(1, "empty script: the header line is missing"))
         }
     }
+}
+
+/// Whether `raw` is a comment line of a script: its first character other than a blank is `#`.
+pub fn is_comment(raw: &str) -> bool {
+    raw.trim_start().starts_with('#')
 }
 
 /// Parses a whole script; a bad line or an unknown action ID anywhere is an error before any step runs.
@@ -1352,16 +1358,18 @@ mod tests {
         (end, lines)
     }
 
+    /// Steps with their lines; a blank line and a comment line (a session record's outcome) are no step but count.
     #[test]
     fn a_script_parses_into_steps() {
         let text = format!(
-            "{HEADER}\n\n{}\n{}\n",
+            "{HEADER}\n\n{}\n# done\n  # refused reason-no-project\n{}\n",
             r#"{"action":"file.open","params":{"dir":"x"}}"#, r#"{"action":"edit.undo"}"#
         );
         let steps = parse(&text).unwrap();
         assert_eq!(steps.len(), 2);
         assert_eq!(steps[0].action, "file.open");
         assert_eq!(steps[0].line, 3);
+        assert_eq!(steps[1].line, 6);
         assert_eq!(steps[1].params, serde_json::json!({}));
     }
 

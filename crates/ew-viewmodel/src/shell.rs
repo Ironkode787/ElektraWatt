@@ -842,9 +842,11 @@ pub struct ShellModel {
     history: crate::undo_history::HistoryPane,
     /// The command bar's tab and the collapse state of the command bar and the rail.
     chrome: start::onboarding::ChromeState,
-    /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence;
-    /// off by default, so the window and the headless runner keep nothing).
+    /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence and a
+    /// session record's; off by default, so the window and the headless runner keep nothing).
     dispatch_log: Option<Vec<DispatchEntry>>,
+    /// How many `dispatch` calls are running: above zero, an action's handler is dispatching another.
+    dispatch_depth: usize,
     /// Whether a person drives this shell: the window's own shell ([`ShellModel::new`] in [`Mode::Gui`]). A headless
     /// shell and a window shell a script drives ([`ShellModel::new_scripted`], the visual driver) are not, and every
     /// `HumanOnly` submission from them is refused. Set at construction only; no action or parameter changes it.
@@ -889,12 +891,17 @@ pub struct ShellModel {
     test_dir: Option<ew_testdir::Tmp>,
 }
 
-/// One `dispatch` in the dispatch log: the action as given, the outcome's word (`done`,
-/// `refused`, `failed`) and a refusal's reason key. A failure's message is not kept (the log never carries a path).
+/// One `dispatch` in the dispatch log: the action and its parameters as given, who dispatched it, the outcome's word
+/// (`done`, `refused`, `failed`) and a refusal's reason key. A failure's message is not kept (it is worded).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DispatchEntry {
     /// The action ID as dispatched.
     pub action: String,
+    /// The parameters as dispatched.
+    pub params: Value,
+    /// Dispatched by another action's handler (the outer entry stands before it); `false`: by the window, a dialog's
+    /// answer or a script.
+    pub nested: bool,
     /// `done`, `refused` or `failed`.
     pub outcome: &'static str,
     /// The reason key of a refusal.
@@ -1155,16 +1162,25 @@ mod dispatch_log_tests {
 
     use super::{DispatchEntry, ShellModel};
 
-    fn entry(action: &str, outcome: &'static str, reason: Option<&'static str>) -> DispatchEntry {
+    fn entry(
+        action: &str,
+        params: serde_json::Value,
+        nested: bool,
+        outcome: &'static str,
+        reason: Option<&'static str>,
+    ) -> DispatchEntry {
         DispatchEntry {
             action: action.to_owned(),
+            params,
+            nested,
             outcome,
             reason,
         }
     }
 
     /// The log is off by default; on, it keeps every dispatch in the order the calls started
-    /// (an action that dispatches another comes first), with the outcome's word and a refusal's reason key.
+    /// (an action that dispatches another comes first, marked nested by the depth of the calls), with its parameters,
+    /// the outcome's word and a refusal's reason key.
     #[test]
     fn the_dispatch_log_is_off_by_default_and_keeps_every_call_in_order() {
         let mut shell = ShellModel::for_tests();
@@ -1178,15 +1194,18 @@ mod dispatch_log_tests {
             panic!("edit.undo without a project: {refused:?}");
         };
         shell.start_first_run_if_needed();
-        let _ = shell.dispatch("first_run.set", &json!({"field": "ui_scale", "value": 1.25}));
+        let set = json!({"field": "ui_scale", "value": 1.25});
+        let _ = shell.dispatch("first_run.set", &set);
+        let _ = shell.dispatch("help.about", &json!({}));
         assert_eq!(
             shell.take_dispatch_log(),
             [
-                entry("help.about", "done", None),
-                entry("no.such_action", "failed", None),
-                entry("edit.undo", "refused", Some(reason_key.key())),
-                entry("first_run.set", "done", None),
-                entry("view.ui_scale", "done", None),
+                entry("help.about", json!({}), false, "done", None),
+                entry("no.such_action", json!({}), false, "failed", None),
+                entry("edit.undo", json!({}), false, "refused", Some(reason_key.key())),
+                entry("first_run.set", set, false, "done", None),
+                entry("view.ui_scale", json!({"scale": 1.25}), true, "done", None),
+                entry("help.about", json!({}), false, "done", None),
             ]
         );
         assert!(shell.take_dispatch_log().is_empty(), "taken");
@@ -1328,6 +1347,7 @@ impl ShellModel {
             parts_alone: None,
             parts_state: parts::State::default(),
             dispatch_log: None,
+            dispatch_depth: 0,
             person: mode == Mode::Gui,
             revision: pages::revision::RevisionState::default(),
             glossary: glossary::GlossaryState::default(),
@@ -1409,15 +1429,20 @@ impl ShellModel {
     /// is [`Outcome::Refused`] with the reason key; a failing one is [`Outcome::Failed`] with an English message
     /// that carries no file system path.
     pub fn dispatch(&mut self, action: &actions::ActionId, params: &Value) -> Outcome {
-        // The dispatch log keeps the calls in the order they started (an action that dispatches another comes first).
+        // The dispatch log keeps the calls in the order they started (an action that dispatches another comes first);
+        // a call made while another runs is that one's handler's.
+        let nested = self.dispatch_depth > 0;
         let slot = self.dispatch_log.as_mut().map(|log| {
             log.push(DispatchEntry {
                 action: action.to_owned(),
+                params: params.clone(),
+                nested,
                 outcome: "done",
                 reason: None,
             });
             log.len() - 1
         });
+        self.dispatch_depth += 1;
         let page_toasts = self.symbol_editor().is_none().then(|| self.notes.newest_serial());
         let (epoch, rev, released) = (self.project_epoch(), self.revision(), self.released_label());
         // A command of the project's window (any but the place's own, `parts.*`, and its card's, `preview.*`) run while
@@ -1461,6 +1486,7 @@ impl ShellModel {
         if outcome == Outcome::Done {
             self.dialog_refusal = None;
         }
+        self.dispatch_depth -= 1;
         if let Some(entry) = slot.and_then(|i| self.dispatch_log.as_mut()?.get_mut(i)) {
             (entry.outcome, entry.reason) = match &outcome {
                 Outcome::Done => ("done", None),
@@ -1485,7 +1511,7 @@ impl ShellModel {
         })
     }
 
-    /// Turns the dispatch log on (an empty log) or off (the visual driver).
+    /// Turns the dispatch log on (an empty log) or off (the visual driver, a session record).
     pub fn set_dispatch_log(&mut self, on: bool) {
         self.dispatch_log = on.then(Vec::new);
     }
