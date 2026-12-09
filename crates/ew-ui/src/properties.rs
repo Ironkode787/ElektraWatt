@@ -186,7 +186,7 @@ impl PropertiesPane {
 
     /// Paints the grid of `shell` into `ui`.
     pub(crate) fn show(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-        let props = shell.properties();
+        let props = shell.property_grid();
         // An ended edit (committed, cancelled, or dropped by a selection change) ends the editor's session: the next
         // editor takes the shell's buffer afresh.
         if props.edit().is_none() {
@@ -457,7 +457,7 @@ impl PropertiesPane {
             }
         }
         // The actions popup: Up, Down and Enter.
-        if let Some(ew_viewmodel::properties::Popup::Actions { index, .. }) = shell.properties().popup() {
+        if let Some(ew_viewmodel::properties::Popup::Actions { index, .. }) = shell.property_grid().popup() {
             if pressed(Modifiers::NONE, Key::ArrowDown) {
                 events.push(Event::Action("props.row_menu", json!({"step": 1})));
             } else if pressed(Modifiers::NONE, Key::ArrowUp) {
@@ -468,7 +468,7 @@ impl PropertiesPane {
             return;
         }
         // The choices under a field: their number keys (1 to 9) choose.
-        if let Some(c) = shell.properties().choices() {
+        if let Some(c) = shell.property_grid().choices() {
             let keys = [
                 Key::Num1,
                 Key::Num2,
@@ -507,7 +507,7 @@ impl PropertiesPane {
         } else if pressed(Modifiers::NONE, Key::ArrowRight) {
             events.push(Event::Action("props.category", json!({"expanded": true})));
         } else if pressed(Modifiers::NONE, Key::Enter) {
-            if shell.properties().card().is_none() {
+            if shell.property_grid().card().is_none() {
                 events.push(Event::Action("props.edit", json!({})));
             }
         } else if pressed(Modifiers::NONE, Key::Space) {
@@ -544,7 +544,7 @@ impl PropertiesPane {
     /// The inline preview card (doc 16a §6.23): "Preview of `<command>`" with its revision and
     /// status badge, the summary as a polite live region, the first tag changes, Apply and Cancel.
     fn card(&self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-        let Some(card) = shell.properties().card() else {
+        let Some(card) = shell.property_grid().card() else {
             return;
         };
         // A replace card is the find pane's.
@@ -589,7 +589,7 @@ impl PropertiesPane {
         focused: Option<&str>,
         events: &mut Vec<Event>,
     ) {
-        let props = shell.properties();
+        let props = shell.property_grid();
         self.drawn.push(row.key.clone());
         let label = row_label(section, row);
         let header = is_header(section, row);
@@ -1402,7 +1402,7 @@ impl PropertiesPane {
         events: &mut Vec<Event>,
     ) {
         let (t, row) = (p.t, p.row);
-        let props = shell.properties();
+        let props = shell.property_grid();
         let id = actions_id;
         let r = egui::Rect::from_min_size(
             egui::pos2(value_rect.right() - t.size_control_inline, value_rect.top()),
@@ -1456,7 +1456,7 @@ impl PropertiesPane {
         e: String,
         events: &mut Vec<Event>,
     ) {
-        let props = shell.properties();
+        let props = shell.property_grid();
         let (t, row) = (p.t, p.row);
         // The message wraps inside the panel (never cut at its edge), its icon at the first line.
         let shown = Some((row.key.clone(), e.clone()));
@@ -1630,11 +1630,11 @@ impl PropertiesPane {
         label: &str,
         events: &mut Vec<Event>,
     ) {
-        let Some(edit) = shell.properties().edit() else {
+        let Some(edit) = shell.property_grid().edit() else {
             return;
         };
         let targets = shell
-            .properties()
+            .property_grid()
             .sheet()
             .and_then(|sheet| ew_viewmodel::properties::find_row(sheet, &row.key))
             .map(|(section, _)| section.targets.clone())
@@ -1648,7 +1648,7 @@ impl PropertiesPane {
         let shift_enter = ui.input(|i| i.modifiers.shift && i.key_pressed(Key::Enter));
         let escape = ui.input(|i| i.key_pressed(Key::Escape));
         // A choice editor's options: Up and Down move the highlight; Enter then chooses it.
-        let choices = shell.properties().choices().filter(|c| c.row == row.key);
+        let choices = shell.property_grid().choices().filter(|c| c.row == row.key);
         let highlighted = choices.is_some_and(|c| c.index.is_some());
         if choices.is_some() {
             if ui
@@ -1717,9 +1717,9 @@ impl PropertiesPane {
         // it on Escape before the frame, and a refused Enter leaves the field without it until it is focused again);
         // the window's keys leave Escape to the field (`App::route_keys`). A popup's or an ambiguity's Escape is the
         // shell's `ui.dismiss`, which closes them first.
-        let open_field = shell.properties().popup().is_none()
+        let open_field = shell.property_grid().popup().is_none()
             && shell
-                .properties()
+                .property_grid()
                 .choices()
                 .is_none_or(|c| c.kind == ChoiceKind::Options);
         if open_field {
@@ -1879,7 +1879,7 @@ fn is_link(row: &PropRow) -> bool {
 /// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]) or offers one beside its value.
 fn link_row(shell: &ShellModel, key: &str) -> bool {
     shell
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|sheet| ew_viewmodel::properties::find_row(sheet, key))
         .is_some_and(|(_, row)| is_link(row) || row.link.is_some())
@@ -1887,7 +1887,7 @@ fn link_row(shell: &ShellModel, key: &str) -> bool {
 
 /// The focused row's key and value when it is an editable boolean (Space toggles it).
 fn bool_row(shell: &ShellModel, key: &str) -> Option<(String, bool)> {
-    let sheet = shell.properties().sheet()?;
+    let sheet = shell.property_grid().sheet()?;
     let (_, row) = ew_viewmodel::properties::find_row(sheet, key)?;
     if !matches!(row.ty.inner(), FieldType::Bool) || !row.actions.contains(&RowAction::Edit) {
         return None;

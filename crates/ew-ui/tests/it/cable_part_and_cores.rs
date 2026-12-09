@@ -72,7 +72,7 @@ fn the_cables_mark_shows_the_cable_and_the_cable_is_drawn() {
     select_both(&mut d, &pixel);
     cable_of_selection(&mut d);
     click_mark(&mut d, &pixel);
-    let sheet = d.shell_mut().properties().sheet().expect("a sheet").clone();
+    let sheet = d.shell_mut().property_grid().sheet().expect("a sheet").clone();
     assert_eq!(sheet.header.title, "-1W1");
     assert_eq!(
         what_words(sheet.header.what.as_ref().expect("what it is")),
@@ -265,7 +265,7 @@ fn a_wire_of_a_cable_says_its_cross_section_is_changed_at_the_cable() {
         .expect("the button under the row");
     d.input(&click(button));
     d.settle();
-    let sheet = d.shell_mut().properties().sheet().expect("a sheet").clone();
+    let sheet = d.shell_mut().property_grid().sheet().expect("a sheet").clone();
     assert_eq!(sheet.header.title, "-1W1", "the cable's sheet");
     assert_eq!(
         d.shell_mut().properties_row().as_deref(),

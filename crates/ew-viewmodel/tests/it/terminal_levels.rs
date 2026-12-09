@@ -75,7 +75,7 @@ fn levels_two_lays_each_block_as_one_terminal_with_a_number_on_each_level() {
     }
     // The block carries the starter's two-level part, once.
     done(&mut s, "select.set", json!({"ids": [symbols[0].1]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let parts = match &find_row(sheet, "device/parts").expect("the Parts row").1.value {
         RowValue::One { text, .. } => text.clone(),
         other => format!("{other:?}"),

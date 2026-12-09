@@ -29,7 +29,7 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 // The update of the project's copies of an EPLAN set's parts, while its card shows.
-                if shell.properties().card().is_some() {
+                if shell.property_grid().card().is_some() {
                     crate::preview::show(ui, shell, events);
                     ui.add_space(t.space_4);
                 }

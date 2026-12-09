@@ -619,7 +619,7 @@ fn every_row_of_the_insert_symbol_list_arms_a_tool_or_says_why_not() {
 
 /// The text of the selection's Parts row.
 fn parts_text(s: &ShellModel) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
     match &row.value {
         RowValue::One { text, .. } => text.clone(),

@@ -43,7 +43,7 @@ fn props_follow_goes_from_a_placement_to_its_device_on_its_main_page() {
         .unwrap()
         .id;
     done(&mut s, "select.set", json!({"ids": [f1.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let device = sheet.sections[0]
         .rows
         .iter()
@@ -70,7 +70,7 @@ fn props_follow_goes_from_a_placement_to_its_device_on_its_main_page() {
     done(&mut s, "props.follow", json!({}));
     assert_eq!(s.current_folio(), Some("102"));
     assert!(!s.selection().items.is_empty());
-    let sheet = s.properties().sheet().expect("the device's sheet");
+    let sheet = s.property_grid().sheet().expect("the device's sheet");
     assert_eq!(sheet.header.title, "-102F1");
     s.shutdown();
 }
@@ -135,10 +135,10 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
         ])
     );
     done(&mut s, "props.edit", json!({"row": "page/scale"}));
-    assert_eq!(s.properties().edit().map(|e| e.buffer.as_str()), Some("1:5"));
+    assert_eq!(s.property_grid().edit().map(|e| e.buffer.as_str()), Some("1:5"));
     done(&mut s, "props.input", json!({"text": "1:10"}));
     assert_eq!(s.dispatch("props.commit", &json!({})), Outcome::Done);
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let scale = sheet
         .sections
         .iter()
@@ -174,7 +174,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
         json!({"kind": "project", "category": "standards", "expanded": true}),
     );
     let values = |s: &ShellModel| {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let rows = shown(s, true);
         let value = |label: &str| {
             rows.iter()
@@ -206,7 +206,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
         [("Size profile".to_owned(), "0.75/1.5".to_owned())]
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.header.title, "Project");
     let texts: Vec<String> = ["project/settings.text_styles", "project/settings.numbering"]
         .iter()
@@ -226,7 +226,7 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
 
 /// The value of the row `key` of the first section of the sheet on show.
 fn row_value(s: &ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     match sheet.sections[0]
         .rows
         .iter()

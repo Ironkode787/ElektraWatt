@@ -88,7 +88,7 @@ fn the_hud_counts_the_glands_that_wait_and_offers_their_page_or_their_placing() 
         .expect("EW-LAY-018 on -101W1");
     done(&mut s, "messages.fix", json!({"key": key}));
     assert_eq!(s.current_folio(), Some("905"));
-    assert!(s.properties().card().is_none());
+    assert!(s.property_grid().card().is_none());
 
     // The button places them in a row on the bottom.
     done(&mut s, "layout.glands_place", json!({}));
@@ -139,7 +139,7 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
     done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
     let (part, _) = row_value(&s, "device/derived.gland");
     assert_eq!(part, "EW-GEN-GLD-M20");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert!(
         !sheet
             .sections
@@ -176,7 +176,7 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
 
 /// The value text and the JSON of row `key` of the window's property sheet.
 fn row_value(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> (String, serde_json::Value) {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()
@@ -347,7 +347,7 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
         json!({"field": "cable.diameter", "value": ""}),
     );
     done(&mut s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.back", json!({}));
@@ -398,7 +398,7 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
         json!({"field": "cable.diameter", "value": "10"}),
     );
     done(&mut s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.back", json!({}));
@@ -422,7 +422,7 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
         json!({"field": "cable.diameter", "value": ""}),
     );
     done(&mut s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.back", json!({}));
@@ -460,7 +460,7 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
 
 /// The line under row `key` of the window's property sheet.
 fn row_note(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> Option<String> {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()

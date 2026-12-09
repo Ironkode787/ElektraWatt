@@ -248,7 +248,7 @@ fn fill_down_from_the_keyboard_is_one_step() {
     let last = shell.recorded_commands().last().unwrap();
     assert_eq!(last.cmd, "fields.set");
     assert_eq!(last.params["targets"].as_array().unwrap().len(), 5);
-    assert!(shell.properties().card().is_none(), "a direct commit");
+    assert!(shell.property_grid().card().is_none(), "a direct commit");
     let filled = texts(shell, NavKind::Strips, "Function text");
     assert_eq!(&filled[2..7], ["Spare"; 5]);
     for row in 3..=7 {

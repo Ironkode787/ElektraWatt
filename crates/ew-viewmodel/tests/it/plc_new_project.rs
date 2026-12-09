@@ -62,7 +62,7 @@ fn a_click_on_the_selection_brings_its_properties_back() {
         done(s, "canvas.activate", json!({}));
     };
     let kinds = |s: &ShellModel| -> Vec<String> {
-        s.properties()
+        s.property_grid()
             .sheet()
             .map(|x| x.sections.iter().map(|x| x.kind.clone()).collect())
             .unwrap_or_default()

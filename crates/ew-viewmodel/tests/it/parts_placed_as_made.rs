@@ -248,7 +248,7 @@ fn place(s: &mut ShellModel, way: &str, number: &str, k: (i64, i64), alt: bool) 
 /// Properties of the one device placed (`laid`, its symbols) read the technical values its part was made with.
 fn properties(s: &mut ShellModel, m: &Made, laid: &[String], label: &str, found: &mut Vec<String>) {
     done(s, "select.set", json!({"ids": laid}));
-    let Some(sheet) = s.properties().sheet().cloned() else {
+    let Some(sheet) = s.property_grid().sheet().cloned() else {
         found.push(format!("{label}: Properties shows no sheet"));
         return;
     };

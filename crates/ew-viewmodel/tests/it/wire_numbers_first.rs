@@ -94,7 +94,7 @@ fn renumber_wires_opens_its_card_at_once_and_the_scope_plans_it_again() {
     let tmp = Tmp::new("renumber-wires");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut s, "wires.renumber", json!({}));
-    let scope = |s: &ShellModel| match &s.properties().card().expect("the card").origin {
+    let scope = |s: &ShellModel| match &s.property_grid().card().expect("the card").origin {
         CardOrigin::Wires(w) => (w.scope, w.include_frozen),
         other => panic!("not the Renumber wires card: {other:?}"),
     };
@@ -176,7 +176,7 @@ fn the_wire_number_rows_menu_opens_the_card_that_names_the_wires_ends() {
     done(&mut s, "edit.delete_selection", json!({}));
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "select.set", json!({"ids": [second.id.to_string()]}));
-    let number = |s: &ShellModel| match &find_row(s.properties().sheet().expect("a sheet"), ROW)
+    let number = |s: &ShellModel| match &find_row(s.property_grid().sheet().expect("a sheet"), ROW)
         .expect("the row")
         .1
         .value

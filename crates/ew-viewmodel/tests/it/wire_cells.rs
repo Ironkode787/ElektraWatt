@@ -103,7 +103,7 @@ fn a_set_no_cell_takes_says_why_and_is_not_done() {
     );
     assert!(message.contains("is read-only here: "), "{message}");
     assert_eq!(s.recorded_commands().len(), before, "nothing is committed");
-    assert!(s.properties().card().is_none(), "no card is left behind");
+    assert!(s.property_grid().card().is_none(), "no card is left behind");
 }
 
 /// A wire whose every connection another wire stands for as well (its row's first record `shared`) has no connection of

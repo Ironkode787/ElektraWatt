@@ -399,7 +399,7 @@ fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
     for rep in reps {
         done(&mut s, "select.set", json!({"ids": [rep, text]}));
         let out = s.dispatch("edit.move_to_page", &json!({"page": "103"}));
-        if out == Outcome::Done && s.properties().card().is_some() {
+        if out == Outcome::Done && s.property_grid().card().is_some() {
             moved = Some(rep);
             break;
         }

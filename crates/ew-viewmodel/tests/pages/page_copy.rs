@@ -194,7 +194,7 @@ fn a_script_copies_a_relay_a_strip_over_two_pages_and_a_cable_together() {
     let before_cables = cables(&mut s);
     let before = rules(&mut s);
     done(&mut s, "pages.copy", json!({"pages": ["11", "12"], "offset": 10}));
-    let card = s.properties().card().expect("the copy's card");
+    let card = s.property_grid().card().expect("the copy's card");
     assert!(matches!(card.origin, CardOrigin::PageCopy { .. }));
     assert_eq!(s.preview_summary().as_deref(), Some("Copy 2 pages: 11, 12"));
     done(&mut s, "preview.apply", json!({}));

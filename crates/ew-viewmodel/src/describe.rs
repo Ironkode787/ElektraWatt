@@ -691,7 +691,7 @@ fn provenance_words(p: &Provenance) -> String {
 
 /// The property grid's lines, after the navigator's; none while the pane is closed.
 fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let props = model.properties();
+    let props = model.property_grid();
     let (true, Some(sheet)) = (model.properties_shown(), props.sheet()) else {
         return;
     };
@@ -957,7 +957,7 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
 /// The inline preview card and the toast, after the panes' lines: the card of the property grid or of
 /// the find pane's replace.
 fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let props = model.properties();
+    let props = model.property_grid();
     if let (Some(card), Some(rev)) = (props.card(), model.revision()) {
         match &card.preview.result {
             // The table import card prints its counts, its cells and its missing rows, also when no
@@ -1233,7 +1233,7 @@ fn preview_lines(model: &ShellModel, lines: &mut Vec<String>) {
     if !model.preview_shown() {
         return;
     }
-    let (Some(card), Some(rev)) = (model.properties().card(), model.revision()) else {
+    let (Some(card), Some(rev)) = (model.property_grid().card(), model.revision()) else {
         lines.push("preview none".to_owned());
         return;
     };

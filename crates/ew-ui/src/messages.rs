@@ -717,7 +717,7 @@ fn paint_severity_chip(ui: &mut Ui, severity: Severity, word: &str, name: &str, 
 /// The quick-fix card (doc 16a §6.23): "Quick fix `<rule>`" with its revision and status badge,
 /// what the fix changes, Apply and Cancel.
 fn fix_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    let Some(card) = shell.properties().card() else {
+    let Some(card) = shell.property_grid().card() else {
         return;
     };
     let CardOrigin::QuickFix { rule } = &card.origin else {
@@ -833,7 +833,7 @@ fn small_action_link(
 /// Returns whether a quick-fix preview card is currently staged.
 fn has_quick_fix_card(shell: &ShellModel) -> bool {
     shell
-        .properties()
+        .property_grid()
         .card()
         .is_some_and(|c| matches!(c.origin, CardOrigin::QuickFix { .. }))
 }

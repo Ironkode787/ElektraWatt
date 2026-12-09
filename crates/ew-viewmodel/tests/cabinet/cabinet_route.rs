@@ -15,7 +15,7 @@ use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
 fn cabinet_card(shell: &ShellModel) -> Option<ew_viewmodel::shell::cabinet::CabinetCard> {
-    shell.properties().card().and_then(|c| match &c.origin {
+    shell.property_grid().card().and_then(|c| match &c.origin {
         CardOrigin::Cabinet(c) => Some(c.as_ref().clone()),
         _ => None,
     })
@@ -306,7 +306,7 @@ fn a_wire_selected_in_the_table_is_headed_by_its_number_and_ends() {
         "navigator.select",
         json!({"kind": "connections", "keys": ["104.3"]}),
     );
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.header.title, "104.3 · -104E1:X2 → -104A1-A1:M");
     // Its section counts the wire, not its stretches.
     let section = &sheet.sections[0];
@@ -428,7 +428,7 @@ fn routes_preview_says_a_changed_way_with_its_old_length() {
             "mode": "free",
         }}),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     done(&mut shell, "layout.route", json!({}));

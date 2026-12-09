@@ -585,7 +585,7 @@ fn page_describe_lists_items_and_boxes() {
     let p = json!({"x_mm": at[0].parse::<f64>().unwrap(), "y_mm": at[1].parse::<f64>().unwrap()});
     done(&mut s, "canvas.press", p.clone());
     done(&mut s, "canvas.release", p);
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.sections[0].kind, "page_item", "{marker}");
     assert_eq!(
         sheet.header.title,

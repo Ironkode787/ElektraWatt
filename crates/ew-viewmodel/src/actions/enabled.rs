@@ -1222,7 +1222,7 @@ pub(super) fn card_writable(m: &ShellModel) -> Result<(), Text> {
 /// quick-fix card or a navigator's table card on show.
 pub(super) fn reorder_card(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.properties().card().is_some_and(|c| {
+    if m.property_grid().card().is_some_and(|c| {
         matches!(
             c.origin,
             crate::properties::CardOrigin::Reorder { .. }
@@ -1359,7 +1359,7 @@ pub(super) fn keymap_editor_open(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
     if matches!(
-        m.properties().card().map(|c| &c.origin),
+        m.property_grid().card().map(|c| &c.origin),
         Some(crate::properties::CardOrigin::PasteVersions(_))
     ) {
         Ok(())

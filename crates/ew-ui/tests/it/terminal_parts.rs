@@ -159,7 +159,7 @@ fn place_row(h: &mut Harness<'static, App>, n: u32) -> Vec<Pos2> {
 /// Whether the terminal at `at`, clicked, is reported in its Properties' header as a device without a part.
 fn without_part(h: &mut Harness<'static, App>, at: Pos2) -> bool {
     click_at(h, at, PointerButton::Primary, Modifiers::NONE);
-    let sheet = h.state().shell().properties().sheet().expect("its properties");
+    let sheet = h.state().shell().property_grid().sheet().expect("its properties");
     assert!(
         sheet.header.title.contains(':'),
         "a terminal: {}",

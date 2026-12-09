@@ -128,7 +128,7 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
 
 /// The text of Properties row `key` on show.
 fn row_text(h: &Window, key: &str) -> String {
-    let sheet = h.state().shell().properties().sheet().cloned().expect("a sheet");
+    let sheet = h.state().shell().property_grid().sheet().cloned().expect("a sheet");
     match find_row(&sheet, key).map(|(_, r)| r.value.clone()) {
         Some(RowValue::One { text, .. }) => text,
         _ => String::new(),
@@ -148,7 +148,7 @@ fn row_key(h: &Window, label: &str) -> String {
 
 /// The row whose editor is open.
 fn editing(h: &Window) -> Option<String> {
-    h.state().shell().properties().edit().map(|e| e.row.clone())
+    h.state().shell().property_grid().edit().map(|e| e.row.clone())
 }
 
 /// The cabinet run (t0004): in the project's Properties a title typed, Tab, the next text typed. Tab takes the value

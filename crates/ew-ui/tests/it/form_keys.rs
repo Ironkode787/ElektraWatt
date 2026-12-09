@@ -56,9 +56,9 @@ fn ctrl_enter_submits_a_form_from_any_focus_before_the_keys_under_it() {
     settle(&mut h);
     refused_in_the_form(&h, "Ctrl+Enter over the find pane");
     assert!(
-        h.state().shell().properties().card().is_none(),
+        h.state().shell().property_grid().card().is_none(),
         "no find card: {:?}",
-        h.state().shell().properties().card().map(|c| &c.origin)
+        h.state().shell().property_grid().card().map(|c| &c.origin)
     );
     h.key_press(Key::Escape);
     settle(&mut h);
@@ -67,7 +67,7 @@ fn ctrl_enter_submits_a_form_from_any_focus_before_the_keys_under_it() {
     dispatch(&mut h, "find.replace_all", json!({}));
     settle(&mut h);
     assert!(matches!(
-        h.state().shell().properties().card().map(|c| &c.origin),
+        h.state().shell().property_grid().card().map(|c| &c.origin),
         Some(CardOrigin::Find { .. })
     ));
     let recorded = h.state().shell().recorded_commands().len();
@@ -82,7 +82,7 @@ fn ctrl_enter_submits_a_form_from_any_focus_before_the_keys_under_it() {
         recorded,
         "the find card not applied"
     );
-    let card = h.state().shell().properties().card().expect("the renumber card");
+    let card = h.state().shell().property_grid().card().expect("the renumber card");
     assert!(
         matches!(card.origin, CardOrigin::Bulk { .. }),
         "the form's card, not the find pane's replace: {:?}",
@@ -137,9 +137,9 @@ fn ctrl_enter_on_the_forms_first_frame_stays_with_the_form() {
     open_the_form_and_ctrl_enter_in_one_frame(&mut h, Some("selection"));
     refused_in_the_form(&h, "Ctrl+Enter on the form's first frame");
     assert!(
-        h.state().shell().properties().card().is_none(),
+        h.state().shell().property_grid().card().is_none(),
         "no find card: {:?}",
-        h.state().shell().properties().card().map(|c| &c.origin)
+        h.state().shell().property_grid().card().map(|c| &c.origin)
     );
     h.key_press(Key::Escape);
     settle(&mut h);
@@ -147,7 +147,7 @@ fn ctrl_enter_on_the_forms_first_frame_stays_with_the_form() {
     // An accepted submit on the form's first frame: the form's card.
     open_the_form_and_ctrl_enter_in_one_frame(&mut h, None);
     assert_eq!(form(&h), None, "Ctrl+Enter submitted the form");
-    let card = h.state().shell().properties().card().expect("the renumber card");
+    let card = h.state().shell().property_grid().card().expect("the renumber card");
     assert!(
         matches!(card.origin, CardOrigin::Bulk { .. }),
         "{:?}",

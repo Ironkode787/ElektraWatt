@@ -138,7 +138,7 @@ pub(crate) fn worded(section: &SheetSection, row: &PropRow) -> bool {
 
 /// The rows of the sheet on show into `out`.
 fn rows_on_show(s: &ShellModel, out: &mut Rows) {
-    if let Some(sheet) = s.properties().sheet() {
+    if let Some(sheet) = s.property_grid().sheet() {
         rows_of_sheet(sheet, out);
     }
 }
@@ -360,7 +360,7 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let mut sheets = vec![s.properties().sheet().expect("a device's sheet").clone()];
+    let mut sheets = vec![s.property_grid().sheet().expect("a device's sheet").clone()];
     let folios: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
     for folio in folios {
         done(&mut s, "page.goto", json!({ "folio": folio }));
@@ -371,7 +371,7 @@ fn a_language_switch_words_the_labels_of_the_rows_again() {
             continue;
         };
         done(&mut s, "select.set", json!({"ids": [placement.to_string()]}));
-        sheets.push(s.properties().sheet().expect("a placement's sheet").clone());
+        sheets.push(s.property_grid().sheet().expect("a placement's sheet").clone());
         break;
     }
     let row = |key: &str| {
@@ -413,7 +413,7 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("the project's sheet").clone();
+    let sheet = s.property_grid().sheet().expect("the project's sheet").clone();
     let section = sheet
         .sections
         .iter()
@@ -493,7 +493,7 @@ fn a_list_item_is_headed_by_its_name_or_the_singular_of_its_list() {
         };
         for c in &tables.connections {
             done(&mut s, "select.set", json!({"ids": [c.id.to_string()]}));
-            let sheet = s.properties().sheet().expect("a wire's sheet");
+            let sheet = s.property_grid().sheet().expect("a wire's sheet");
             point = sheet.sections.iter().find_map(|sec| {
                 sec.rows
                     .iter()
@@ -550,7 +550,7 @@ fn a_functions_connection_points_read_as_their_field_in_both_languages() {
         };
         for rep in &tables.reps {
             done(&mut s, "select.set", json!({"ids": [rep.id.to_string()]}));
-            let sections = s.properties().sheet().map(cps).unwrap_or_default();
+            let sections = s.property_grid().sheet().map(cps).unwrap_or_default();
             match sections.len() {
                 0 => {}
                 1 if one.is_empty() => one = sections.concat(),
@@ -589,7 +589,7 @@ fn a_tags_chip_names_its_numbering_scheme_by_its_words() {
     done(&mut s, "props.show", json!({"on": true}));
     let chip = |s: &mut ShellModel| -> Text {
         done(s, "select.set", json!({"refs": ["tag:-101F1"]}));
-        let sheet = s.properties().sheet().expect("a device's sheet");
+        let sheet = s.property_grid().sheet().expect("a device's sheet");
         let row = sheet
             .sections
             .iter()
@@ -636,7 +636,7 @@ fn the_settings_the_program_writes_read_in_words_in_both_languages() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("the project's sheet").clone();
+    let sheet = s.property_grid().sheet().expect("the project's sheet").clone();
     let section = sheet
         .sections
         .iter()

@@ -16,13 +16,13 @@ fn a_report_pages_rows_share_one_generated_chip() {
     let tmp = Tmp::new("generated-chip");
     // The sample's 901 is a generated parts list; its 101 a drawn page.
     let s = tmp.sample_in(Mode::Headless, false, "901");
-    let sheet = s.properties().sheet().expect("the page's sheet");
+    let sheet = s.property_grid().sheet().expect("the page's sheet");
     assert!(
         matches!(shared_provenance(sheet), Some(Provenance::Generated { .. })),
         "{:?}",
         shared_provenance(sheet)
     );
     let s = tmp.sample_in(Mode::Headless, false, "101");
-    let sheet = s.properties().sheet().expect("the page's sheet");
+    let sheet = s.property_grid().sheet().expect("the page's sheet");
     assert_eq!(shared_provenance(sheet), None);
 }

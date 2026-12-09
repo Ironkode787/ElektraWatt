@@ -84,7 +84,7 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
         );
     }
     let labels = |s: &ShellModel, topic: Option<&str>| -> Vec<String> {
-        let sheet = s.properties().sheet().expect("the project's sheet");
+        let sheet = s.property_grid().sheet().expect("the project's sheet");
         crate::common::topic_keys(s, topic)
             .iter()
             .filter_map(|k| ew_viewmodel::properties::find_row(sheet, k))

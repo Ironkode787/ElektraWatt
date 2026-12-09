@@ -389,7 +389,7 @@ fn a_wire_on_a_lone_target_point_carries_its_name() {
     tap(&mut d, at);
     let sheet = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("the wire's properties")
         .clone();

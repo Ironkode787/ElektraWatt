@@ -1434,7 +1434,7 @@ fn several_things_of_a_face_are_measured_together() {
         .collect();
     assert!(things.len() > 1);
     done(&mut shell, "select.set", json!({ "ids": things }));
-    let sheet = shell.properties().sheet().expect("a sheet").clone();
+    let sheet = shell.property_grid().sheet().expect("a sheet").clone();
     assert!(
         sheet.header.title.contains("devices") && sheet.header.title.contains("cable glands"),
         "{}",
@@ -1482,7 +1482,7 @@ fn several_things_of_a_face_are_measured_together() {
         "select.set",
         json!({"ids": [f1.to_string(), stud.to_string()]}),
     );
-    let sheet = shell.properties().sheet().expect("a sheet").clone();
+    let sheet = shell.property_grid().sheet().expect("a sheet").clone();
     let rows: Vec<_> = sheet.sections.iter().flat_map(|s| &s.rows).collect();
     assert_eq!(rows.len(), 1);
     let words = rows[0]
@@ -1860,7 +1860,7 @@ fn a_changed_rail_fixing_says_how_many_holes_followed() {
         "props.set",
         json!({"row": "project/settings.workshop.rail_fixing.pitch", "value": "200"}),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     let said = shell
@@ -2067,7 +2067,7 @@ fn the_realised_part_row_offers_replace_part() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "904");
     select_placement(&mut shell, "-102S1");
     let key = shell
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|s| {
             s.sections

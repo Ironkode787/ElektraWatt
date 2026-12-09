@@ -31,13 +31,13 @@ fn walk_every_record(s: &mut ShellModel, rows: &mut Rows) {
         .collect();
     for id in ids {
         done(s, "select.set", json!({ "ids": [id] }));
-        if let Some(sheet) = s.properties().sheet() {
+        if let Some(sheet) = s.property_grid().sheet() {
             rows_of_sheet(sheet, rows);
         }
     }
     done(s, "select.set", json!({"ids": []}));
     done(s, "props.project", json!({}));
-    if let Some(sheet) = s.properties().sheet() {
+    if let Some(sheet) = s.property_grid().sheet() {
         rows_of_sheet(sheet, rows);
     }
 }
@@ -143,7 +143,7 @@ fn the_company_member_is_rows_of_its_parts_and_no_row_of_its_own() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("the project's sheet").clone();
+    let sheet = s.property_grid().sheet().expect("the project's sheet").clone();
     let section = sheet
         .sections
         .iter()

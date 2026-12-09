@@ -992,7 +992,7 @@ impl ShellModel {
     /// that is drawn or wired refuses the step in words.
     pub(crate) fn remove_part_use(&mut self, index: usize) -> Outcome {
         let Some(section) = self
-            .props
+            .property_grid
             .sheet()
             .and_then(|s| {
                 s.sections

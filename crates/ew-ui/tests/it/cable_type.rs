@@ -237,7 +237,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     assert_eq!(offer.label, "Type the length…");
     assert_eq!(d.shell_mut().dispatch(offer.id, &offer.params), Outcome::Done);
     assert_eq!(
-        d.shell_mut().properties().edit().map(|e| e.row.as_str()),
+        d.shell_mut().property_grid().edit().map(|e| e.row.as_str()),
         Some("device/cable.length")
     );
     d.shell_mut().shutdown();

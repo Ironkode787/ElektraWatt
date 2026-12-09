@@ -29,7 +29,7 @@ impl ShellModel {
     /// device's connection point; empty for a row that is not on show.
     pub fn row_menu(&self, key: &str) -> Vec<RowMenuItem> {
         // The window asks this of every row it draws: the row is borrowed, not cloned.
-        let Some((section, row)) = self.props.sheet().and_then(|sheet| find_row(sheet, key)) else {
+        let Some((section, row)) = self.property_grid.sheet().and_then(|sheet| find_row(sheet, key)) else {
             return Vec::new();
         };
         // A part use's Part row: its Edit opens the part dialog, so it is named for that, Replace part… (doc 07 §5.11).
@@ -92,7 +92,8 @@ impl ShellModel {
         }
         // A placement's Realised part row chooses among its device's parts; Replace part… gives the device another, from
         // the cabinet's picture where the person stands (doc 07 §5.11).
-        let writable = self.is_writable() && self.props.sheet().is_some_and(|s| s.read_only.is_none());
+        let writable =
+            self.is_writable() && self.property_grid.sheet().is_some_and(|s| s.read_only.is_none());
         if writable && section.kind == "placement" && row.key.ends_with("realised_part") {
             out.push(RowMenuItem::ChoosePart { own: true });
         }
@@ -158,7 +159,10 @@ impl ShellModel {
     /// is changed at the cable; `None` for any other row, among them a row its Override sets (a size from the rating
     /// of a protecting device names that device's Parts row too).
     pub fn cable_row(&self, key: &str) -> Option<String> {
-        let (_, row) = self.props.sheet().and_then(|sheet| find_row(sheet, key))?;
+        let (_, row) = self
+            .property_grid
+            .sheet()
+            .and_then(|sheet| find_row(sheet, key))?;
         let Some(ew_api::output::SourceLink::Record { id, row: to }) = &row.source else {
             return None;
         };
@@ -185,7 +189,7 @@ impl ShellModel {
             ew_api::output::SourceLink::Project { row } => (None, row),
         };
         let shows = |s: &Self| {
-            s.props.sheet().is_some_and(|sheet| {
+            s.property_grid.sheet().is_some_and(|sheet| {
                 sheet.sections.iter().any(|sec| {
                     target.is_none_or(|t| sec.targets.contains(&t)) && sec.rows.iter().any(|r| r.key == to)
                 })
@@ -206,15 +210,15 @@ impl ShellModel {
             }
             self.sync_properties();
         }
-        let Some(sheet) = self.props.sheet.clone() else {
+        let Some(sheet) = self.property_grid.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
         if find_row(&sheet, &to).is_none() {
             return failed(key!("error-no-row"), &[&to]);
         }
         self.ensure_row_visible(&to, false);
-        self.props.row = Some(to);
-        self.props.popup = None;
+        self.property_grid.row = Some(to);
+        self.property_grid.popup = None;
         self.focus = Some(Focus::Properties);
         Outcome::Done
     }
@@ -224,12 +228,12 @@ impl ShellModel {
     /// colour: which "+" of a power supply a row names is then answered by looking. `None` for any other row, or when
     /// the point is drawn on another page.
     pub fn properties_cp_point(&self) -> Option<(i64, i64)> {
-        let key = self.props.moved_row()?;
+        let key = self.property_grid.moved_row()?;
         if self.properties_row().as_deref() != Some(key) {
             return None;
         }
         let row = self
-            .props
+            .property_grid
             .sheet()?
             .sections
             .iter()
@@ -434,13 +438,15 @@ impl ShellModel {
     /// `props.row_menu` (Shift+F10, the Menu key): the focused row's actions as a popup list; with the list open,
     /// `step` (±1) moves its highlight (Up, Down) and Enter is `props.choose` with the highlighted index.
     pub(crate) fn act_props_row_menu(&mut self, p: &Map<String, Value>) -> Outcome {
-        if let (Some(step), Some(Popup::Actions { row, index })) = (p.get("step"), self.props.popup.clone()) {
+        if let (Some(step), Some(Popup::Actions { row, index })) =
+            (p.get("step"), self.property_grid.popup.clone())
+        {
             let Some(step) = step.as_i64() else {
                 return failed(key!("error-bad-param"), &["step"]);
             };
             let n = self.row_menu(&row).len().max(1);
             let index = (index as i64 + step).clamp(0, n as i64 - 1) as usize;
-            self.props.popup = Some(Popup::Actions { row, index });
+            self.property_grid.popup = Some(Popup::Actions { row, index });
             return Outcome::Done;
         }
         let Some(key) = self.properties_row() else {
@@ -454,7 +460,7 @@ impl ShellModel {
         if menu == [RowMenuItem::Action(RowAction::Edit)] {
             return self.row_action(&key, RowAction::Edit);
         }
-        self.props.popup = Some(Popup::Actions { row: key, index: 0 });
+        self.property_grid.popup = Some(Popup::Actions { row: key, index: 0 });
         Outcome::Done
     }
 
@@ -493,7 +499,7 @@ impl ShellModel {
             self.tip_for_refused_row(&section, &row, &out);
             return out;
         }
-        self.props.row = Some(key.to_owned());
+        self.property_grid.row = Some(key.to_owned());
         match action {
             // The row New field of your own… opens its form.
             RowAction::Edit if key == crate::shell::properties::own_fields::OWN_NEW_ROW => {
@@ -604,7 +610,7 @@ impl ShellModel {
             typed: String::new(),
             label: crate::properties::row_label_text(section, row),
         };
-        self.props.notes.clear();
+        self.property_grid.notes.clear();
         self.run_edit(edit, false)
     }
 
@@ -683,8 +689,8 @@ impl ShellModel {
         let text = match string_param(p, "text") {
             Err(e) => return e,
             Ok(None) => {
-                self.props.row = Some(key.clone());
-                self.props.popup = Some(Popup::MlText { row: key });
+                self.property_grid.row = Some(key.clone());
+                self.property_grid.popup = Some(Popup::MlText { row: key });
                 return Outcome::Done;
             }
             Ok(Some(t)) => t.to_owned(),
@@ -694,7 +700,7 @@ impl ShellModel {
             _ => Value::Null,
         };
         let source = self
-            .props
+            .property_grid
             .sheet()
             .and_then(|s| s.languages.first().cloned())
             .unwrap_or_else(|| "en".to_owned());
@@ -749,11 +755,11 @@ impl ShellModel {
             }
             (Some(l), _) => (Some(json!({ l.clone(): text })), Vec::new()),
         };
-        self.props.popup = None;
+        self.property_grid.popup = None;
         match direct {
             Some(value) => self.commit_value(&key, value, text, Vec::new()),
             None => {
-                self.props.choices = Some(Choices {
+                self.property_grid.choices = Some(Choices {
                     row: key,
                     items: choices,
                     details: Vec::new(),
@@ -767,7 +773,7 @@ impl ShellModel {
 
     /// `preview.apply` (the card's Apply, Ctrl+Enter): a fresh card commits; a stale one is checked and rebuilt.
     pub(crate) fn act_preview_apply(&mut self) -> Outcome {
-        let Some(card) = self.props.card.take() else {
+        let Some(card) = self.property_grid.card.take() else {
             return Outcome::refused(key!("reason-no-card"));
         };
         // A table import card commits the import's own command.
@@ -788,7 +794,7 @@ impl ShellModel {
         }
         // The paste choice card previews nothing; its choices are `paste.resolve`.
         if matches!(card.origin, CardOrigin::PasteVersions(_)) {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::refused(key!("reason-paste-versions"));
         }
         // Update the project's copy commits, then the pending paste is armed again.
@@ -851,7 +857,7 @@ impl ShellModel {
         if now != edit.base || !same_targets {
             let message = strings::text(key!("props-changed-meanwhile")).to_owned();
             self.error_under_row(edit.row.clone(), message);
-            self.props.edit = Some(EditBuffer {
+            self.property_grid.edit = Some(EditBuffer {
                 row: edit.row.clone(),
                 buffer: edit.typed.clone(),
                 initial: None,
@@ -886,7 +892,7 @@ impl ShellModel {
 
     /// `preview.cancel` (the card's Cancel, Escape): the preview is dropped.
     pub(crate) fn act_preview_cancel(&mut self) -> Outcome {
-        if self.props.card.take().is_none() {
+        if self.property_grid.card.take().is_none() {
             return Outcome::refused(key!("reason-no-card"));
         }
         Outcome::Done
@@ -898,13 +904,13 @@ impl ShellModel {
         if self.focus != Some(Focus::Properties) {
             return None;
         }
-        if self.props.choices.take().is_some() || self.props.popup.take().is_some() {
+        if self.property_grid.choices.take().is_some() || self.property_grid.popup.take().is_some() {
             return Some(Outcome::Done);
         }
-        if self.props.edit.is_some() || self.props.error.is_some() {
+        if self.property_grid.edit.is_some() || self.property_grid.error.is_some() {
             return Some(self.act_props_cancel());
         }
-        if self.props.card.take().is_some() {
+        if self.property_grid.card.take().is_some() {
             return Some(Outcome::Done);
         }
         self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));

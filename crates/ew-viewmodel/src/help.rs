@@ -1047,7 +1047,7 @@ fn focus_topic(model: &ShellModel) -> Option<String> {
 
 /// The topic of the cursor row of Properties.
 fn property_cursor_topic(model: &ShellModel) -> Option<String> {
-    let props = model.properties();
+    let props = model.property_grid();
     let key = props.row.as_deref()?;
     props.sheet()?.sections.iter().find_map(|s| {
         s.rows

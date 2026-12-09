@@ -221,7 +221,7 @@ fn check_form(h: &mut Harness<'_, App>, action: &str, params: Value) -> String {
     while shell.dialog().is_some() {
         assert_eq!(shell.dispatch("ui.dismiss", &Value::Null), Outcome::Done);
     }
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         let _ = shell.dispatch("preview.cancel", &json!({}));
     }
     settle(h);

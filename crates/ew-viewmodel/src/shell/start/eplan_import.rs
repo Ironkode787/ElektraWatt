@@ -293,7 +293,7 @@ impl ShellModel {
     /// [`ShellModel::parts_from_file_import`] with `parts.import`'s parameters `p`.
     fn parts_from_file_import_with(&mut self, p: &Map<String, Value>) -> Outcome {
         self.enter_place();
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.shelf_symbols = false;
         }
         self.act_parts_import(p)

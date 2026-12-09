@@ -24,7 +24,7 @@ const BUS_SYMBOL_105: &str = "019b76da-a93d-7000-8000-00000000013d";
 
 /// The topic `id`'s line of the sheet on show, open or closed.
 fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::TopicLine> {
-    let sheet = s.properties().sheet()?;
+    let sheet = s.property_grid().sheet()?;
     lay_out(sheet, face_of(sheet), &s.properties_toggled(), false, "")
         .into_iter()
         .find_map(|b| match b {
@@ -52,7 +52,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let mut raw: BTreeSet<String> = BTreeSet::new();
     let mut check = |s: &ShellModel, what: &str| {
         let sheet = s
-            .properties()
+            .property_grid()
             .sheet()
             .unwrap_or_else(|| panic!("{what}: a sheet"));
         // A stored value reads in words, never as its JSON.
@@ -145,7 +145,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         done(&mut s, "page.goto", json!({ "folio": folio }));
         done(&mut s, "select.set", json!({ "ids": items }));
         check(&s, &items.join(", "));
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let stands_for_a_device = sheet.sections.iter().all(|x| x.kind == "device");
         assert_eq!(
             face_of(sheet).id == "device",
@@ -183,7 +183,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         check(&s, folio);
     }
     // The report block itself, picked as its list picks it.
-    let block = (s.properties().sheet().expect("907").sections.iter())
+    let block = (s.property_grid().sheet().expect("907").sections.iter())
         .find(|x| x.kind == "report_block")
         .map(|x| x.targets[0].to_string())
         .expect("907's block");
@@ -275,7 +275,7 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
     let tmp = Tmp::new("plan-things");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     let key_rows = |s: &ShellModel| -> Vec<(String, Category)> {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         lay_out(sheet, face_of(sheet), &BTreeSet::new(), false, "")
             .into_iter()
             .find_map(|b| match b {
@@ -301,7 +301,7 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
         text.iter().all(|k| k.starts_with("page_item/kind.free_text.")),
         "{text:?}"
     );
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert!(
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic").is_none(),
         "a free text is no graphic"
@@ -336,7 +336,7 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
         shape.first().map(String::as_str),
         Some("page_item/kind.graphic.shape")
     );
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert!(
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic.shape.line").is_none(),
         "a rectangle is no line"
@@ -354,7 +354,7 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
         json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}),
     );
     let junction = key_rows(&s);
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert!(
         matches!(
             ew_viewmodel::properties::place_of(sheet, "junction/fitting"),
@@ -407,7 +407,7 @@ fn a_drawn_lines_width_stands_among_its_first_rows() {
         .find(|id| !before.contains(id))
         .expect("the line");
     done(&mut s, "select.set", json!({ "ids": [line] }));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let first: Vec<(String, String)> = lay_out(sheet, face_of(sheet), &BTreeSet::new(), false, "")
         .into_iter()
         .find_map(|b| match b {
@@ -441,7 +441,7 @@ fn a_row_no_line_names_stands_under_more() {
     let tmp = Tmp::new("plan-unplaced");
     let mut s = tmp.sample_shell("101");
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let mut sheet = s.properties().sheet().expect("a sheet").clone();
+    let mut sheet = s.property_grid().sheet().expect("a sheet").clone();
     let mut row = sheet.sections[0].rows[0].clone();
     row.key = "device/brand_new".to_owned();
     row.path = "brand_new".to_owned();
@@ -473,7 +473,7 @@ fn a_symbols_points_stand_once() {
         "select.set",
         json!({"ids": ["019b76da-a82a-7000-8000-00000000002a"]}),
     );
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let points = |base: &str| {
         sheet
             .sections
@@ -505,7 +505,7 @@ fn a_row_of_a_topic_its_face_lacks_stands_under_more() {
     };
     let tmp = Tmp::new("plan-no-topic");
     let mut s = tmp.sample_shell("101");
-    let sheet = s.properties().sheet().expect("page 101's sheet");
+    let sheet = s.property_grid().sheet().expect("page 101's sheet");
     let more: BTreeSet<String> = ["page/more".to_owned()].into();
     let in_more = lay_out(sheet, &face, &more, false, "").into_iter().any(|b| {
         matches!(b, Block::Rows { rows, topic: Some(t), .. }
@@ -531,7 +531,7 @@ fn a_part_of_ones_own_shows_its_new_technical_value() {
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     common::give_part(&mut s, "MY-MCB-2");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let (section, row) = ew_viewmodel::properties::find_row(sheet, "device/derived.tech.trip_class")
         .expect("the new key's row");
     assert_eq!(value_text(row), "Class 7");
@@ -601,7 +601,7 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
             "project/settings.text_styles",
         ]
     );
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     for key in ["project/settings.formatting", "project/settings.frames"] {
         assert_eq!(
             ew_viewmodel::properties::place_of(sheet, key),
@@ -609,7 +609,7 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
             "{key}"
         );
     }
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let rows: Vec<&ew_viewmodel::properties::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
     assert!(
         !rows
@@ -646,7 +646,7 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
         ("project/settings.workshop.stock", "in Parts", "Edit stock…"),
     ] {
         done(&mut s, "props.project", json!({}));
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let (section, row) = find_row(sheet, key).expect("the row");
         assert!(
             !row.actions
@@ -695,7 +695,7 @@ fn a_closed_topic_says_what_it_shows() {
     let tmp = Tmp::new("plan-summaries");
     let mut s = tmp.sample_shell("102");
     let text_of = |s: &ShellModel, key: &str| {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         find_row(sheet, key)
             .map(|(_, r)| value_text(r))
             .unwrap_or_default()
@@ -750,7 +750,7 @@ fn a_devices_stored_structure_waits_under_more() {
     let tmp = Tmp::new("plan-structure");
     let mut s = tmp.sample_shell("101");
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let stored: Vec<&str> = sheet
         .sections
         .iter()
@@ -884,7 +884,7 @@ fn the_filter_finds_a_row_in_a_closed_topic_and_another_face_clears_it() {
         "select.set",
         json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
     );
-    assert_eq!(s.properties().filter(), "", "a wire after a device clears it");
+    assert_eq!(s.property_grid().filter(), "", "a wire after a device clears it");
     s.shutdown();
 }
 
@@ -903,7 +903,7 @@ fn no_page_on_show_shows_the_project() {
         json!({"cmd": "page.delete", "params": {"pages": [page]}}),
     );
     assert!(s.current_page().is_none(), "no page on show");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert_eq!(face_of(sheet).id, "project", "{:?}", sheet.header);
     s.shutdown();
 }
@@ -918,11 +918,11 @@ fn two_devices_share_the_device_face_and_one_edit() {
         "select.set",
         json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
     );
-    assert_eq!(face_of(s.properties().sheet().unwrap()).id, "device");
+    assert_eq!(face_of(s.property_grid().sheet().unwrap()).id, "device");
     assert!(topic_keys(&s, None).iter().any(|k| k == "device/function_text"));
     let text = |s: &mut ShellModel, tag: &str| {
         done(s, "select.set", json!({ "refs": [tag] }));
-        let sheet = s.properties().sheet().unwrap();
+        let sheet = s.property_grid().sheet().unwrap();
         value_text(
             ew_viewmodel::properties::find_row(sheet, "device/function_text")
                 .unwrap()
@@ -956,7 +956,7 @@ fn an_empty_report_says_it_is_not_printed() {
     let tmp = Tmp::new("plan-unprinted");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     let facts = |s: &ShellModel| -> Vec<String> {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         fact_line(sheet, face_of(sheet))
             .into_iter()
             .map(|f| f.text)
@@ -974,7 +974,7 @@ fn an_empty_report_says_it_is_not_printed() {
     done(&mut s, "page.goto", json!({"folio": "960"}));
     done(&mut s, "select.set", json!({"ids": []}));
     assert_eq!(facts(&s), unprinted, "its place");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let block = sheet
         .sections
         .iter()
@@ -983,7 +983,7 @@ fn an_empty_report_says_it_is_not_printed() {
         .expect("its block");
     done(&mut s, "select.set", json!({ "ids": [block] }));
     assert_eq!(facts(&s), unprinted, "the block");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.header.title, "Frozen");
     let title = find_row(sheet, "report_block/title").map(|(_, r)| value_text(r));
     assert_eq!(title.as_deref(), Some("Frozen {n}"));
@@ -991,7 +991,7 @@ fn an_empty_report_says_it_is_not_printed() {
     done(&mut s, "page.goto", json!({"folio": "907"}));
     done(&mut s, "select.set", json!({"ids": []}));
     assert_eq!(
-        face_of(s.properties().sheet().expect("a sheet")).id,
+        face_of(s.property_grid().sheet().expect("a sheet")).id,
         "report_block"
     );
     assert_eq!(facts(&s), Vec::<String>::new(), "a list that prints");
@@ -1008,7 +1008,7 @@ fn a_device_with_no_function_node_keeps_its_structure_topic() {
         done(&mut s, "select.set", json!({ "refs": [device] }));
         let structure = topic_line(&s, "structure").unwrap_or_else(|| panic!("{device}: Structure"));
         assert!(!structure.summary.is_empty(), "{device}");
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         assert!(
             ew_viewmodel::properties::find_row(sheet, "device/derived.structure.function").is_some(),
             "{device}: its function row"
@@ -1039,7 +1039,7 @@ fn a_cable_mark_says_where_it_stands_and_its_cable_topic_has_no_second_heading()
     done(&mut s, "select.set", json!({ "ids": [MARK_101W1] }));
     let on_page = topic_line(&s, "on_page").expect("On page").summary;
     assert!(on_page.starts_with("101-"), "{on_page}");
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let facts: Vec<String> = fact_line(sheet, face_of(sheet))
         .into_iter()
         .map(|f| f.text)

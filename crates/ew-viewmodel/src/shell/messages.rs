@@ -1089,7 +1089,7 @@ impl ShellModel {
         };
         let changes = result.as_ref().map_or(0, |p| p.diff().len());
         let edit = PendingEdit::for_command(command.clone());
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 result: result.map_err(PreviewRefusal::command),

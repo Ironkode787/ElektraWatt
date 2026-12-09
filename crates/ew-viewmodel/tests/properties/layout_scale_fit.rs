@@ -43,7 +43,7 @@ fn fit_is_on_the_draw_tab_and_a_scale_that_runs_over_offers_it() {
         .and_then(|t| t.split(',').next())
         .unwrap_or_default()
         .to_owned();
-    let sheet = s.properties().sheet().expect("the page's sheet");
+    let sheet = s.property_grid().sheet().expect("the page's sheet");
     let scale = match &ew_viewmodel::properties::find_row(sheet, "page/scale")
         .expect("the Scale row")
         .1

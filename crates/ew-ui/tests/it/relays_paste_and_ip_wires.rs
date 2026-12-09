@@ -283,7 +283,7 @@ fn the_fix_badge_of_a_duplicate_tag_renumbers_the_other_device() {
     d.input(&click(d.find("Fix").expect("the finding's Fix badge")));
     d.settle();
     assert!(
-        d.shell_mut().properties().card().is_some_and(|c| c.changes > 0),
+        d.shell_mut().property_grid().card().is_some_and(|c| c.changes > 0),
         "the fix's card shows what it changes"
     );
     d.input(&click(d.find("Apply").unwrap()));

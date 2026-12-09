@@ -80,7 +80,7 @@ fn copy_and_paste_events_run_the_table_actions() {
     h.event(egui::Event::Paste(copied));
     settle(&mut h);
     assert_eq!(h.state().shell().revision(), rev, "the same text changes nothing");
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     // A read-only cell: the card in the pane, Drop ends the gesture.
     h.event(egui::Event::Paste("X".into()));
     settle(&mut h);

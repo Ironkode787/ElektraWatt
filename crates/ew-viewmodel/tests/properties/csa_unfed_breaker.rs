@@ -16,7 +16,7 @@ use serde_json::json;
 const W29: &str = "wire:-102F1:2 -> -X1021:1/a";
 
 fn csa_via(shell: &ew_viewmodel::shell::ShellModel) -> ew_viewmodel::ew_api::Text {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     match &find_row(sheet, "connection/derived.csa")
         .expect("the Cross-section row")
         .1
@@ -37,7 +37,7 @@ fn page_vias(shell: &mut ew_viewmodel::shell::ShellModel) -> Vec<ew_viewmodel::e
     let mut out = Vec::new();
     for id in ids {
         done(shell, "select.set", json!({"ids": [id]}));
-        let Some(sheet) = shell.properties().sheet() else {
+        let Some(sheet) = shell.property_grid().sheet() else {
             continue;
         };
         if let Some((_, row)) = find_row(sheet, "connection/derived.csa")
@@ -128,7 +128,7 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
         json!({"cmd": "fields.set", "params": {"kind": "connection", "targets": [wire],
             "path": "overrides.csa", "value": "0.5"}}),
     );
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let row = find_row(sheet, "connection/derived.csa")
         .expect("the Cross-section row")
         .1;

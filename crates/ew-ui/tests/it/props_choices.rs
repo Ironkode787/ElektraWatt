@@ -20,7 +20,7 @@ fn a_row_chosen_from_a_list_is_a_combo_box() {
     dispatch(&mut h, "props.show", json!({"on": true}));
     settle(&mut h);
     // The grid holds both kinds of row.
-    let sheet = h.state().shell().properties().sheet().unwrap().clone();
+    let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
     let keys: Vec<(String, Option<ValueChooser>)> = sheet
         .sections
         .iter()

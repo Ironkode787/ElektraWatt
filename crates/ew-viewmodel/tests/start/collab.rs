@@ -665,7 +665,7 @@ fn the_renumber_quick_fix_card_leads_with_its_tags() {
         })
         .expect("the finding");
     done(&mut s, "messages.fix", json!({ "key": key }));
-    let card = s.properties().card().expect("the quick-fix card");
+    let card = s.property_grid().card().expect("the quick-fix card");
     assert_eq!(card.preview.name, "numbering.renumber");
     assert!(card.tags_first());
     s.shutdown();

@@ -298,7 +298,7 @@ fn a_wire_made_a_core_takes_the_cores_cross_section_over_its_marker() {
     d.settle();
     let sheet = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("the wire's properties")
         .clone();
@@ -575,7 +575,7 @@ fn cable_makes_the_selected_wires_a_cable_in_one_step() {
         use ew_viewmodel::properties::{RowValue, find_row};
         let sheet = d
             .shell_mut()
-            .properties()
+            .property_grid()
             .sheet()
             .expect("the wire's properties")
             .clone();
@@ -730,7 +730,7 @@ fn cable_gives_n_the_blue_core_and_proposes_the_tag_it_takes() {
     use ew_viewmodel::properties::{RowValue, find_row};
     let sheet = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("the wire's properties")
         .clone();

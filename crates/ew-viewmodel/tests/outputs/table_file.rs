@@ -250,7 +250,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
          the file"
     );
     // A cell line says what Apply will do, never "applied" before it.
-    let ew_viewmodel::properties::CardOrigin::TableImport(c) = &shell.properties().card().unwrap().origin
+    let ew_viewmodel::properties::CardOrigin::TableImport(c) = &shell.property_grid().card().unwrap().origin
     else {
         panic!("a table import card");
     };
@@ -279,12 +279,12 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
     assert!(d.contains("\"Valve 1\" applied"), "{d}");
     // Escape commits nothing.
     done(&mut shell, "ui.dismiss", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(steps(&shell), before);
 
     done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
     done(&mut shell, "preview.apply", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(steps(&shell), before + 1, "one step");
     assert_eq!(shell.recorded_commands().last().unwrap().cmd, "fields.set_many");
     assert_eq!(
@@ -351,7 +351,7 @@ fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {
         ew_viewmodel::strings::text(ew_viewmodel::key!("reason-table-import-nothing")),
         "The file changes nothing in the project"
     );
-    assert!(shell.properties().card().is_some(), "the card stays");
+    assert!(shell.property_grid().card().is_some(), "the card stays");
     assert_eq!(steps(&shell), before, "nothing is committed");
     // The switch: the file's value is taken.
     done(&mut shell, "preview.take_file", json!({"on": true}));
@@ -361,7 +361,7 @@ fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {
          unknown rows, 0 rows not in the file"
     );
     done(&mut shell, "preview.apply", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(steps(&shell), before + 1, "one step");
     let now = tmp.0.join("now.xlsx");
     done(&mut shell, "navigator.export_table", json!({"path": text(&now)}));
@@ -614,7 +614,7 @@ fn the_export_is_cut_to_the_rows_and_columns_on_show() {
     let file = tmp.0.join("one.xlsx");
     std::fs::write(&file, edited(&bytes, "Function text", &[(2, "Valve")])).unwrap();
     done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
-    let card = shell.properties().card().unwrap();
+    let card = shell.property_grid().card().unwrap();
     let ew_viewmodel::properties::CardOrigin::TableImport(c) = &card.origin else {
         panic!("a table import card");
     };
@@ -664,7 +664,7 @@ fn a_panicking_table_read_fails_with_s2_and_changes_nothing() {
         failed(&mut shell, "navigator.import_table", json!({"path": text(&file)})),
         "The importer stopped on an internal error while reading y.xlsx; nothing was imported."
     );
-    assert!(shell.properties().card().is_none(), "no card");
+    assert!(shell.property_grid().card().is_none(), "no card");
     assert!(
         (steps(&shell), files_of(&tmp.sample_copy())) == before,
         "the import changed the project"
@@ -694,7 +694,7 @@ fn a_stale_import_is_refused_and_the_card_stays() {
         refused(&mut shell, "preview.apply", json!({})),
         "reason-table-import-stale"
     );
-    assert!(shell.properties().card().is_some(), "the card stays");
+    assert!(shell.property_grid().card().is_some(), "the card stays");
     assert_eq!(steps(&shell), before + 1, "only the new page");
     shell.shutdown();
 }

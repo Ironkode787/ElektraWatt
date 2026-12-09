@@ -731,7 +731,7 @@ pub fn every_topic_open(
 /// filter `filter`: (label, value) pairs.
 pub fn rows_shown(s: &ShellModel, advanced: bool, filter: &str) -> Vec<(String, String)> {
     use ew_viewmodel::properties::{face_of, lay_out, row_label, rows_on_show, value_text};
-    let sheet = s.properties().sheet().expect("a Properties sheet");
+    let sheet = s.property_grid().sheet().expect("a Properties sheet");
     rows_on_show(&lay_out(
         sheet,
         face_of(sheet),

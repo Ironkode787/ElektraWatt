@@ -139,7 +139,7 @@ fn a_connection_point_is_marked_not_used_from_its_row() {
     dispatch(&mut h, "select.set", json!({"ids": [f1]}));
     settle(&mut h);
     let key = "function/derived.cp[0]";
-    let point = |h: &Harness<'_, App>| match find_row(h.state().shell().properties().sheet().unwrap(), key)
+    let point = |h: &Harness<'_, App>| match find_row(h.state().shell().property_grid().sheet().unwrap(), key)
         .map(|(_, r)| r.value.clone())
     {
         Some(RowValue::One { json, text }) => (json, text),
@@ -234,7 +234,7 @@ fn a_connection_point_is_marked_not_used_from_the_page() {
     let findings: Vec<(&str, String)> = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .sheet()
         .map(|s| {
             s.header
@@ -266,7 +266,7 @@ fn a_wire_shows_and_sets_its_potential_and_the_source_of_its_colour() {
     let wire = support::wire_between(&h, "-X1011:L1/a", "-101Q1:1");
     dispatch(&mut h, "select.set", json!({"ids": [wire]}));
     settle(&mut h);
-    let sheet = h.state().shell().properties().sheet().unwrap().clone();
+    let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
     assert!(
         sheet.sections.iter().any(|s| s.kind == "potential_def"),
         "the potential's definition"
@@ -279,7 +279,7 @@ fn a_wire_shows_and_sets_its_potential_and_the_source_of_its_colour() {
         "{at:?}"
     );
     let voltage = |h: &Harness<'_, App>| match find_row(
-        h.state().shell().properties().sheet().unwrap(),
+        h.state().shell().property_grid().sheet().unwrap(),
         "potential_def/voltage",
     )
     .map(|(_, r)| r.value.clone())
@@ -369,7 +369,7 @@ fn an_interruption_point_without_a_definition_offers_define_potential() {
     let def = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|s| s.sections.iter().find(|s| s.kind == "potential_def"))
         .expect("the potential's definition")
@@ -381,7 +381,7 @@ fn an_interruption_point_without_a_definition_offers_define_potential() {
     );
     dispatch(&mut h, "select.set", json!({ "ids": [ip] }));
     settle(&mut h);
-    let sheet = h.state().shell().properties().sheet().unwrap().clone();
+    let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
     assert!(sheet.sections.iter().all(|s| s.kind != "potential_def"));
     assert!(find_row(&sheet, "function/derived.potential").is_some());
     choose_from_row_menu(&mut h, "Potential", "Define potential…");
@@ -401,7 +401,7 @@ fn an_interruption_point_without_a_definition_offers_define_potential() {
     );
     dispatch(&mut h, "select.set", json!({ "ids": [ip] }));
     settle(&mut h);
-    let sheet = h.state().shell().properties().sheet().unwrap().clone();
+    let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
     let voltage = find_row(&sheet, "potential_def/voltage").map(|(_, r)| r.value.clone());
     assert!(
         matches!(&voltage, Some(RowValue::One { text, .. }) if text.starts_with("230")),

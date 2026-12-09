@@ -369,7 +369,7 @@ impl ShellModel {
         // Replace all's keys in the find pane apply its open replace card.
         if action == "find.replace_all"
             && self
-                .properties()
+                .property_grid()
                 .card()
                 .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::Find { .. }))
         {
@@ -2038,7 +2038,7 @@ impl ShellModel {
     /// `navigator.apply` (Ctrl+Enter with a card in the pane): applies the reorder card, the
     /// quick-fix card or a table card.
     pub(crate) fn act_navigator_apply(&mut self) -> Outcome {
-        if !self.props.card().is_some_and(|c| {
+        if !self.property_grid.card().is_some_and(|c| {
             matches!(
                 c.origin,
                 CardOrigin::Reorder { .. } | CardOrigin::QuickFix { .. } | CardOrigin::Table { .. }
@@ -2182,7 +2182,7 @@ impl ShellModel {
             ..PendingEdit::for_command(command.clone())
         };
         let changes = notices.len();
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: command.params,

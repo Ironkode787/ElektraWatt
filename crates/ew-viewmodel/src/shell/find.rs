@@ -56,11 +56,11 @@ impl ShellModel {
         // apply it unseen.
         if !self.find_shown()
             && self
-                .props
+                .property_grid
                 .card()
                 .is_some_and(|c| matches!(c.origin, CardOrigin::Find { .. }))
         {
-            self.props.card = None;
+            self.property_grid.card = None;
         }
     }
 
@@ -368,7 +368,7 @@ impl ShellModel {
             typed: String::new(),
             label: ew_api::Text::bare(""),
         };
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: edit.command.params.clone(),
@@ -476,11 +476,11 @@ impl ShellModel {
             return None;
         }
         if self
-            .props
+            .property_grid
             .card()
             .is_some_and(|c| matches!(c.origin, CardOrigin::Find { .. }))
         {
-            self.props.card = None;
+            self.property_grid.card = None;
             return Some(Outcome::Done);
         }
         self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));

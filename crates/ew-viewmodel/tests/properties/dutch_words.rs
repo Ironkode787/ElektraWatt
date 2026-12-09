@@ -537,7 +537,7 @@ fn the_messages_rows_and_the_chip_read_in_dutch() {
         json!({ "ids": [target.as_uuid().to_string()] }),
     );
     let chips: BTreeSet<String> = shell
-        .properties()
+        .property_grid()
         .sheet()
         .expect("its sheet")
         .header
@@ -562,7 +562,7 @@ fn the_messages_rows_and_the_chip_read_in_dutch() {
 
 /// The value text and the JSON of row `key` of the window's property sheet.
 fn row_value(shell: &ShellModel, key: &str) -> (String, serde_json::Value) {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()
@@ -591,7 +591,7 @@ fn a_generated_page_shows_its_kind_and_source_in_words() {
             (kind_json, source_json),
             (json!("report"), json!({"kind": "toc"}))
         );
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let labels: Vec<String> = sheet
             .sections
             .iter()
@@ -713,7 +713,7 @@ fn an_enumerated_row_reads_and_takes_its_words() {
     );
     done(&mut shell, "props.edit", json!({"row": "device/state"}));
     let options: Vec<String> = shell
-        .properties()
+        .property_grid()
         .choices()
         .expect("the combo's options")
         .items
@@ -750,9 +750,9 @@ fn a_fluid_line_kind_is_found_by_its_dutch_word() {
     done(&mut shell, "view.language", json!({"value": "nl"}));
     done(&mut shell, "select.set", json!({"refs": [TUBE]}));
     // The sheet is headed by the line's kind in words, never "?".
-    let title = |s: &ShellModel| s.properties().sheet().expect("a sheet").header.title.clone();
+    let title = |s: &ShellModel| s.property_grid().sheet().expect("a sheet").header.title.clone();
     assert_eq!(title(&shell), "Slang (Werkleiding)");
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let id = sheet.sections[0]
         .rows
         .iter()
@@ -765,7 +765,7 @@ fn a_fluid_line_kind_is_found_by_its_dutch_word() {
     done(&mut shell, "props.edit", json!({"row": "connection/line_kind"}));
     done(&mut shell, "props.input", json!({"text": "Stuur"}));
     let options: Vec<(String, serde_json::Value)> = shell
-        .properties()
+        .property_grid()
         .choices()
         .expect("the combo's options")
         .items
@@ -783,7 +783,7 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "201");
     done(&mut shell, "select.set", json!({"refs": [TUBE]}));
     let rows = |s: &ShellModel, advanced: bool| -> Vec<String> {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, advanced))
             .iter()
             .map(|v| {
@@ -846,7 +846,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
     let tmp = Tmp::new("w51-minor");
     let mut shell = tmp.sample_in(Mode::Headless, true, "902");
     let rows = |s: &ShellModel| -> Vec<String> {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, true))
             .iter()
             .filter(|v| ["grid.num", "derived.label_mode", "derived.surface"].contains(&v.row.path.as_str()))
@@ -1445,7 +1445,7 @@ fn a_strips_accessory_rows_take_the_kinds_word() {
     let tmp = Tmp::new("accessory-labels");
     let mut s = tmp.sample_shell("102");
     done(&mut s, "select.set", json!({"refs": ["tag:-X1021"]}));
-    let sheet = s.properties().sheet().expect("the strip's sheet").clone();
+    let sheet = s.property_grid().sheet().expect("the strip's sheet").clone();
     let rows: Vec<_> = sheet
         .sections
         .iter()
@@ -1501,7 +1501,7 @@ fn a_carrier_reads_in_the_windows_language() {
         .map(|c| c.id)
         .expect("the duct");
     done(&mut shell, "select.set", json!({"ids": [duct.to_string()]}));
-    let title = |s: &ShellModel| s.properties().sheet().expect("a sheet").header.title.clone();
+    let title = |s: &ShellModel| s.property_grid().sheet().expect("a sheet").header.title.clone();
     assert_eq!(title(&shell), "Kabelgoot 1");
     done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
     let placement = shell
@@ -1535,7 +1535,7 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     );
     done(&mut shell, "view.language", json!({ "value": "nl" }));
     let chip = {
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let (_, row) = ew_viewmodel::properties::find_row(sheet, "connection/derived.csa").expect("the row");
         ew_viewmodel::properties::chip_text(&row.provenance)
     };
@@ -1603,7 +1603,7 @@ fn the_place_a_row_is_changed_in_reads_in_dutch() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "view.language", json!({ "value": "nl" }));
     let refusal = |s: &ShellModel, key: &str| {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let (section, row) = find_row(sheet, key).expect("the row");
         refusal_text(sheet, section, row).expect("read-only")
     };
@@ -1652,7 +1652,7 @@ fn why_a_narrowed_row_is_read_only_reads_in_dutch() {
         .id;
     done(&mut shell, "select.set", json!({"ids": [id.to_string()]}));
     done(&mut shell, "view.language", json!({ "value": "nl" }));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (section, row) = find_row(sheet, "page_item/page").expect("the row");
     let why = refusal_text(sheet, section, row).expect("read-only");
     assert!(
@@ -1687,7 +1687,7 @@ fn a_tagged_value_reads_in_the_window_s_language() {
             .unwrap_or_default();
         for id in ids {
             done(&mut shell, "select.set", json!({"ids": [id.clone()]}));
-            let sheet = shell.properties().sheet().expect("a sheet");
+            let sheet = shell.property_grid().sheet().expect("a sheet");
             if let Some((_, row)) = find_row(sheet, "junction/style")
                 && matches!(&row.value, RowValue::One { json, .. } if json["bevel"]["orient"] == "r90")
             {
@@ -1702,7 +1702,7 @@ fn a_tagged_value_reads_in_the_window_s_language() {
         ("nl", "Schuin · oriëntatie 90° rechtsom gedraaid"),
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let (_, row) = find_row(sheet, "junction/style").expect("the row");
         assert_eq!(ew_viewmodel::properties::value_text(row), words, "{language}");
     }

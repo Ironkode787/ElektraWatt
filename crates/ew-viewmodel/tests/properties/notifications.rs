@@ -17,7 +17,7 @@ fn terminals() -> Vec<String> {
 }
 
 fn qty(shell: &ShellModel) -> String {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "device/parts[0].qty").expect("the quantity row");
     match &row.value {
         RowValue::One { text, .. } => text.clone(),

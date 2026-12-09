@@ -302,7 +302,7 @@ impl ShellModel {
     /// reads the bytes the card keeps again with `take_file` on (or off; without `on` it flips), so a cell changed in
     /// both takes the file's value; the card shows the new reading.
     pub(crate) fn act_preview_take_file(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(CardOrigin::TableImport(c)) = self.props.card.as_ref().map(|c| &c.origin) else {
+        let Some(CardOrigin::TableImport(c)) = self.property_grid.card.as_ref().map(|c| &c.origin) else {
             return Outcome::refused(key!("reason-no-card"));
         };
         let on = or_return!(bool_param(p, "on", !c.take_file));
@@ -374,7 +374,7 @@ impl ShellModel {
             ),
         };
         let changes = import.counts().changed;
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: params.clone(),
@@ -410,18 +410,18 @@ impl ShellModel {
         };
         // A file that changes nothing has no Apply; the card stays.
         if c.nothing_to_import() {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::refused(key!("reason-table-import-nothing"));
         }
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
         if card.preview.base_rev != rev {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::refused(key!("reason-table-import-stale"));
         }
         if let Some(message) = card.preview.refusal_words() {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::Failed { message };
         }
         let (changed, source) = (c.import.counts().changed, c.source.clone());

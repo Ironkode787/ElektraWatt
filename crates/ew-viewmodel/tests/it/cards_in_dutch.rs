@@ -22,7 +22,7 @@ use serde_json::json;
 /// keeps beyond them. Every kind of `CardOrigin` is named here, so a kind added later does not compile until it says what
 /// its statements are.
 fn said(shell: &ShellModel) -> Vec<String> {
-    let card = shell.properties().card().expect("an open card");
+    let card = shell.property_grid().card().expect("an open card");
     let mut out = vec![ew_viewmodel::script::card_summary(shell).expect("the card's line")];
     out.extend(shell.preview_pane().notices().iter().map(|n| n.text()));
     let words = |texts: &[Text]| texts.iter().map(strings::render).collect::<Vec<_>>();
@@ -127,7 +127,7 @@ fn a_table_card_follows_the_language() {
     );
     assert!(
         matches!(
-            s.properties().card().map(|c| &c.origin),
+            s.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::Table { .. })
         ),
         "the table card"
@@ -151,10 +151,10 @@ fn a_move_to_page_card_follows_the_language() {
         .expect("a symbol of a device");
     select_ids(&mut s, &[rep]);
     done(&mut s, "edit.move_to_page", json!({"page": "103"}));
-    let Some(CardOrigin::Bulk { lead: Some(_), .. }) = s.properties().card().map(|c| &c.origin) else {
+    let Some(CardOrigin::Bulk { lead: Some(_), .. }) = s.property_grid().card().map(|c| &c.origin) else {
         panic!(
             "Move to page's card: {:?}",
-            s.properties().card().map(|c| &c.origin)
+            s.property_grid().card().map(|c| &c.origin)
         );
     };
     follows_the_language(&mut s, 0);
@@ -172,7 +172,7 @@ fn a_copy_of_pages_card_follows_the_language() {
     let (_tmp, mut s) = sample("cards-nl-copy", "101");
     done(&mut s, "pages.copy", json!({"pages": ["102"], "offset": 20}));
     assert!(matches!(
-        s.properties().card().map(|c| &c.origin),
+        s.property_grid().card().map(|c| &c.origin),
         Some(CardOrigin::PageCopy { .. })
     ));
     follows_the_language(&mut s, 1);
@@ -183,7 +183,7 @@ fn a_cabinet_route_card_follows_the_language() {
     let (_tmp, mut s) = sample("cards-nl-cabinet", "902");
     done(&mut s, "layout.route", json!({}));
     assert!(matches!(
-        s.properties().card().map(|c| &c.origin),
+        s.property_grid().card().map(|c| &c.origin),
         Some(CardOrigin::Cabinet(_))
     ));
     follows_the_language(&mut s, 1);
@@ -202,7 +202,7 @@ fn a_find_card_follows_the_language() {
     done(&mut s, "find.replace_all", json!({}));
     assert!(
         matches!(
-            s.properties().card().map(|c| &c.origin),
+            s.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::Find { .. })
         ),
         "the Find card"
@@ -235,7 +235,7 @@ fn a_quick_fix_card_follows_the_language() {
     done(&mut s, "messages.fix", json!({"key": key}));
     assert!(
         matches!(
-            s.properties().card().map(|c| &c.origin),
+            s.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::QuickFix { .. })
         ),
         "the quick-fix card"
@@ -261,20 +261,20 @@ fn a_properties_card_stays_open_across_a_language_switch_and_still_applies() {
     );
     assert!(
         matches!(
-            s.properties().card().map(|c| &c.origin),
+            s.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::Properties)
         ),
         "the Properties card: {:?}",
-        s.properties().card().map(|c| &c.origin)
+        s.property_grid().card().map(|c| &c.origin)
     );
     follows_the_language(&mut s, 0);
     // Still pending after the switch and back, on the same revision: Apply commits it.
     let rev = s.revision();
     assert_eq!(
-        s.properties().card().map(|c| c.preview.status(rev.unwrap())),
+        s.property_grid().card().map(|c| c.preview.status(rev.unwrap())),
         Some(ew_viewmodel::tools::PreviewStatus::Ready)
     );
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "the edit applied in one step");
-    assert!(s.properties().card().is_none());
+    assert!(s.property_grid().card().is_none());
 }

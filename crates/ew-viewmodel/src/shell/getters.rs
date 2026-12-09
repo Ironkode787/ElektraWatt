@@ -41,7 +41,7 @@ impl ShellModel {
             Screen::FirstRun
         } else if self.wizard().is_some() {
             Screen::Wizard
-        } else if self.parts.as_deref().is_some_and(|p| !p.aside)
+        } else if self.parts_place.as_deref().is_some_and(|p| !p.aside)
             && (self.has_project() || self.parts_alone.is_some())
         {
             Screen::Parts

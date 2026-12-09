@@ -90,7 +90,7 @@ fn tag_of(s: &ShellModel, rep: &TableRep) -> String {
 fn uses_of(s: &mut ShellModel, rep: &TableRep) -> Vec<(String, Option<u64>)> {
     use ew_api::output::RowValue;
     done(s, "select.set", json!({"ids": [rep.id.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let find = |key: &str| ew_viewmodel::properties::find_row(sheet, key).map(|(_, r)| r.value.clone());
     let Some(RowValue::One { json, .. }) = find("device/parts") else {
         panic!("the Parts row")
@@ -177,7 +177,7 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
         "the block is an added part: {uses:?}"
     );
     // The added part's number is shown, never typed.
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let (_, number) =
         ew_viewmodel::properties::find_row(sheet, "device/parts[2].added").expect("the block's number");
     assert!(number.actions.is_empty(), "{:?}", number.actions);
@@ -289,7 +289,7 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     let remove = |s: &mut ShellModel| -> Outcome {
         done(s, "select.set", json!({"ids": [coil.id.to_string()]}));
         let key = {
-            let sheet = s.properties().sheet().expect("a sheet");
+            let sheet = s.property_grid().sheet().expect("a sheet");
             let (_, row) =
                 ew_viewmodel::properties::find_row(sheet, "device/parts[1].part").expect("the block's row");
             row.key.clone()
@@ -321,7 +321,7 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
 fn parts_json(s: &mut ShellModel, reference: &str) -> serde_json::Value {
     use ew_api::output::RowValue;
     done(s, "select.set", json!({"refs": [reference]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     match ew_viewmodel::properties::find_row(sheet, "device/parts").map(|(_, r)| &r.value) {
         Some(RowValue::One { json, .. }) => json.clone(),
         other => panic!("the Parts row of {reference}: {other:?}"),
@@ -339,7 +339,7 @@ fn replace_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &st
 fn offer_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &str) -> usize {
     done(s, "select.set", json!({"refs": [reference]}));
     let key = {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let (_, row) = ew_viewmodel::properties::find_row(sheet, &format!("device/parts[{index}].part"))
             .expect("the use's Part row");
         row.key.clone()
@@ -657,7 +657,7 @@ fn save_in_parts_keeps_a_rename_on_its_pin() {
     );
     // The contact follows its part's entry, now a normally closed contact.
     done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let follows =
         match ew_viewmodel::properties::find_row(sheet, "function/template_entry").map(|(_, r)| &r.value) {
             Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),

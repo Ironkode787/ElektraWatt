@@ -44,7 +44,7 @@ fn focused(h: &Harness<'_, App>) -> (egui::Role, String, egui::Rect) {
 
 /// The key of the row of the sheet on show labelled `label`.
 fn row_key(h: &Harness<'_, App>, label: &str) -> Option<String> {
-    let sheet = h.state().shell().properties().sheet()?;
+    let sheet = h.state().shell().property_grid().sheet()?;
     sheet.sections.iter().find_map(|s| {
         s.rows
             .iter()
@@ -134,7 +134,7 @@ fn the_focus_is_back_on_the_grid_at_the_row_after_a_commit_or_a_cancel() {
     settle(&mut h);
     let on_the_grid = |h: &Harness<'_, App>, what: &str| {
         assert_eq!(focused(h).1, "Properties", "{what}: the focus on the grid");
-        assert!(h.state().shell().properties().edit().is_none(), "{what}: no edit");
+        assert!(h.state().shell().property_grid().edit().is_none(), "{what}: no edit");
         assert_eq!(
             h.state().shell().properties_row().as_deref(),
             Some("device/function_text"),
@@ -186,7 +186,7 @@ fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
     dispatch(&mut h, "props.commit", json!({}));
     settle(&mut h);
     let provenance = |h: &Harness<'_, App>| {
-        let sheet = h.state().shell().properties().sheet().expect("a sheet");
+        let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
         ew_viewmodel::properties::find_row(sheet, "connection/derived.csa")
             .map(|(_, r)| r.provenance.clone())
             .expect("the Cross-section row")

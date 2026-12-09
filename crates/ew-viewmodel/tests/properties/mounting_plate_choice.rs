@@ -18,12 +18,12 @@ fn mounting_plate_opens_the_surface_choice_under_a_filter() {
     done(&mut s, "props.filter", json!({"text": "scale"}));
     done(&mut s, "layout.choose_plate", json!({}));
     assert_eq!(
-        s.properties().filter(),
+        s.property_grid().filter(),
         "",
         "the filter that hid the row is cleared"
     );
     assert_eq!(
-        s.properties().edit().map(|e| e.row.as_str()),
+        s.property_grid().edit().map(|e| e.row.as_str()),
         Some("page/derived.surface"),
         "the Surface row is being chosen"
     );

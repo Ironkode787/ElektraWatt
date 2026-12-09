@@ -153,7 +153,7 @@ impl ShellModel {
             let single = section.is_some_and(|s| s.targets.len() == 1);
             match (target, &self.project) {
                 (Some(_), _) if single => ew_api::Text::bare(
-                    self.props
+                    self.property_grid
                         .sheet()
                         .map_or(String::new(), |s| s.header.title.clone()),
                 ),
@@ -186,8 +186,8 @@ impl ShellModel {
     // Getters
 
     /// The property grid's state.
-    pub fn properties(&self) -> &PropertiesState {
-        &self.props
+    pub fn property_grid(&self) -> &PropertiesState {
+        &self.property_grid
     }
 
     /// The form a bus port's field takes, said under its editor: for `bus_port.address`
@@ -207,8 +207,8 @@ impl ShellModel {
     /// What the open Properties editor says under it: the form of a bus port's address or termination (one port
     /// selected); `None` for another row.
     pub fn property_edit_hint(&self) -> Option<String> {
-        let edit = self.props.edit()?;
-        let (section, row) = crate::properties::find_row(self.props.sheet()?, &edit.row)?;
+        let edit = self.property_grid.edit()?;
+        let (section, row) = crate::properties::find_row(self.property_grid.sheet()?, &edit.row)?;
         match section.targets.as_slice() {
             [function] if section.kind == "function" => self.port_field_hint(*function, &row.path),
             _ => None,
@@ -252,7 +252,7 @@ impl ShellModel {
 
     /// The face of the sheet on show (doc 16 §6.1); `None` without a sheet.
     pub fn properties_face(&self) -> Option<&'static Face> {
-        self.props.sheet().map(face_of)
+        self.property_grid.sheet().map(face_of)
     }
 
     /// The Properties topics a person opened or closed against their faces' defaults (`[properties] toggled`).
@@ -263,7 +263,7 @@ impl ShellModel {
     /// The sheet on show laid out by its face ([`lay_out`]): Key rows, topics, More, Advanced while it is on, the
     /// filter in force; empty without a sheet.
     pub fn properties_layout(&self) -> Vec<Block<'_>> {
-        let Some(sheet) = self.props.sheet() else {
+        let Some(sheet) = self.property_grid.sheet() else {
             return Vec::new();
         };
         lay_out(
@@ -282,7 +282,7 @@ impl ShellModel {
 
     /// The topics of the sheet on show, whatever the filter hides.
     fn properties_topics(&self) -> Vec<TopicLine> {
-        let Some(sheet) = self.props.sheet() else {
+        let Some(sheet) = self.property_grid.sheet() else {
             return Vec::new();
         };
         lay_out(sheet, face_of(sheet), &self.properties_toggled(), false, "")
@@ -336,7 +336,7 @@ impl ShellModel {
 
     /// The filter in force: the text of the header's filter field.
     pub fn properties_filter(&self) -> &str {
-        self.props.filter.trim()
+        self.property_grid.filter.trim()
     }
 
     /// `props.filter {text}`: sets the text of the header's filter field; the rows on show are those whose label or
@@ -347,15 +347,15 @@ impl ShellModel {
             Ok(None) => return failed(key!("error-missing-param"), &["text"]),
             Ok(Some(t)) => t.to_owned(),
         };
-        self.props.filter = text;
-        self.props.popup = None;
+        self.property_grid.filter = text;
+        self.property_grid.popup = None;
         Outcome::Done
     }
 
     /// The focused row: the row the cursor was moved to while it is on show, else the first row on show.
     pub fn properties_row(&self) -> Option<String> {
         let rows = self.properties_rows();
-        if let Some(moved) = self.props.moved_row()
+        if let Some(moved) = self.property_grid.moved_row()
             && rows.iter().any(|r| r.row.key == moved)
         {
             return Some(moved.to_owned());
@@ -371,11 +371,11 @@ impl ShellModel {
             return Vec::new();
         };
         let generation = self.tools.selection.generation;
-        if self.props.project_mode == Some((generation, self.current_page())) {
+        if self.property_grid.project_mode == Some((generation, self.current_page())) {
             return vec![EntityRef(p.session.query().project().id.as_uuid())];
         }
         let made_here = self
-            .props
+            .property_grid
             .selection_page
             .as_ref()
             .is_some_and(|(g, page)| *g == generation && *page == self.current_page());
@@ -395,16 +395,16 @@ impl ShellModel {
         // (window check, item 6).
         let generation = self.tools.selection.generation;
         if self
-            .props
+            .property_grid
             .selection_page
             .as_ref()
             .is_none_or(|(g, _)| *g != generation)
         {
-            self.props.selection_page = Some((generation, self.current_page()));
+            self.property_grid.selection_page = Some((generation, self.current_page()));
         }
         if !self.properties_shown() {
-            self.props.sheet = None;
-            self.props.key = None;
+            self.property_grid.sheet = None;
+            self.property_grid.key = None;
             return;
         }
         let (Some(epoch), Some(rev)) = (self.project_epoch(), self.revision()) else {
@@ -417,11 +417,11 @@ impl ShellModel {
             language: strings::generation(),
             frame: self.frame_choice().cloned(),
         };
-        if self.props.key.as_ref() == Some(&key) {
+        if self.property_grid.key.as_ref() == Some(&key) {
             return;
         }
         let same_records = self
-            .props
+            .property_grid
             .key
             .as_ref()
             .is_some_and(|k| k.epoch == key.epoch && k.ids == key.ids);
@@ -430,37 +430,37 @@ impl ShellModel {
         // identify.
         if same_records
             && self
-                .props
+                .property_grid
                 .key
                 .as_ref()
                 .is_some_and(|k| k.language != key.language)
         {
-            self.props.error = None;
-            self.props.choices = None;
-            self.props.popup = None;
-            self.props.notes.clear();
+            self.property_grid.error = None;
+            self.property_grid.choices = None;
+            self.property_grid.popup = None;
+            self.property_grid.notes.clear();
         }
         if !same_records {
             // Another selection: an open edit, its choices, a popup and the card go; the row cursor follows.
-            self.props.edit = None;
-            self.props.error = None;
-            self.props.tag_proposal = None;
-            self.props.choices = None;
-            self.props.popup = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
+            self.property_grid.tag_proposal = None;
+            self.property_grid.choices = None;
+            self.property_grid.popup = None;
             // The grid's card goes, and says so; a replace card is the find pane's and does not follow the selection.
             if let Some(card) = self
-                .props
+                .property_grid
                 .card
                 .take_if(|c| matches!(c.origin, CardOrigin::Properties))
             {
                 let text = strings::format(key!("toast-preview-left"), &[card.command()]);
                 self.notify(text, false);
             }
-            self.props.row = None;
-            self.props.notes.clear();
+            self.property_grid.row = None;
+            self.property_grid.notes.clear();
         }
         let kinds = |s: &PropertySheet| s.sections.iter().map(|x| x.kind.clone()).collect::<Vec<_>>();
-        let before = self.props.sheet.as_deref().map(kinds);
+        let before = self.property_grid.sheet.as_deref().map(kinds);
         let sheet = match key.frame.as_ref().and_then(|c| self.frame_sheet(c)) {
             Some(frame) => frame,
             None => self.fetch_sheet(&key.ids),
@@ -468,10 +468,10 @@ impl ShellModel {
         // A filter typed for one kind of thing does not hide the rows of another ("grid" typed on a page hid a
         // breaker's rows): it clears when the selection changes kind.
         if !same_records && before.is_some_and(|b| b != kinds(&sheet)) {
-            self.props.filter.clear();
+            self.property_grid.filter.clear();
         }
-        self.props.sheet = Some(Arc::new(sheet));
-        self.props.key = Some(key);
+        self.property_grid.sheet = Some(Arc::new(sheet));
+        self.property_grid.key = Some(key);
     }
 
     /// One `Session::property_sheet` call, counted, with the shell's read-only reason.
@@ -669,7 +669,7 @@ impl ShellModel {
         match string_param(p, "row")? {
             Some(r) => {
                 let sheet = self
-                    .props
+                    .property_grid
                     .sheet()
                     .ok_or(Outcome::refused(key!("reason-no-sheet")))?;
                 if find_row(sheet, r).is_none() {
@@ -685,7 +685,7 @@ impl ShellModel {
 
     /// The section and row of `key` in the current sheet, cloned.
     pub(in crate::shell) fn props_find(&self, key: &str) -> Option<(SheetSection, PropRow)> {
-        let sheet = self.props.sheet()?;
+        let sheet = self.property_grid.sheet()?;
         find_row(sheet, key).map(|(s, r)| (s.clone(), r.clone()))
     }
 
@@ -696,7 +696,7 @@ impl ShellModel {
     /// row that does not
     /// offer the action reads `reason-action-not-offered`.
     fn props_refusal(&self, section: &SheetSection, row: &PropRow, action: RowAction) -> Option<Outcome> {
-        let sheet = self.props.sheet()?;
+        let sheet = self.property_grid.sheet()?;
         let refused = |reason_key: Key<'static>| {
             Some(Outcome::Refused {
                 reason: reason_key.into(),
@@ -769,7 +769,7 @@ impl ShellModel {
     /// `props.project` (Project properties): the project record until the selection changes, `select.set` sets it
     /// (`{"ids": []}` too), or another page shows; the page's own rows show again then.
     pub(crate) fn act_props_project(&mut self) -> Outcome {
-        self.props.project_mode = Some((self.tools.selection.generation, self.current_page()));
+        self.property_grid.project_mode = Some((self.tools.selection.generation, self.current_page()));
         self.act_props_focus()
     }
 
@@ -824,7 +824,7 @@ impl ShellModel {
             self.announce_selection();
         }
         // A selection set, even the empty one it was, ends the project's sheet (`props.project`).
-        self.props.project_mode = None;
+        self.property_grid.project_mode = None;
         Outcome::Done
     }
 
@@ -877,7 +877,7 @@ impl ShellModel {
     /// Ensures `key` is visible on the sheet by opening its closed topic (and turning Advanced on when
     /// `open_advanced` is true and the row is advanced).
     pub(in crate::shell) fn ensure_row_visible(&mut self, key: &str, open_advanced: bool) {
-        let Some(sheet) = self.props.sheet.clone() else {
+        let Some(sheet) = self.property_grid.sheet.clone() else {
             return;
         };
         let Some((_, row)) = find_row(&sheet, key) else {
@@ -905,7 +905,7 @@ impl ShellModel {
         {
             self.ensure_row_visible(key, true);
         }
-        if self.props.sheet.is_none() {
+        if self.property_grid.sheet.is_none() {
             return Outcome::refused(key!("reason-no-sheet"));
         }
         let rows: Vec<String> = self.properties_rows().iter().map(|r| r.row.key.clone()).collect();
@@ -933,8 +933,8 @@ impl ShellModel {
                 Ok(None) => return failed(key!("error-missing-param"), &["step"]),
             }
         };
-        self.props.row = Some(rows[at].clone());
-        self.props.popup = None;
+        self.property_grid.row = Some(rows[at].clone());
+        self.property_grid.popup = None;
         Outcome::Done
     }
 
@@ -943,7 +943,7 @@ impl ShellModel {
     /// topic, opened with `expanded` true and closed with false (else it toggles). What a person toggled is remembered
     /// per `<face>/<topic>` in the settings file. A focused Key row has no topic: nothing folds.
     pub(crate) fn act_props_category(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(sheet) = self.props.sheet.clone() else {
+        let Some(sheet) = self.property_grid.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
         let topics = self.properties_topics();
@@ -1094,7 +1094,7 @@ pub(in crate::shell) mod tests {
             shell.dispatch("select.set", &json!({"refs": ["tag:-101F1", "tag:-102F1"]})),
             Outcome::Done
         );
-        let section = shell.props.sheet().unwrap().sections[0].clone();
+        let section = shell.property_grid.sheet().unwrap().sections[0].clone();
         let err = CmdError::invalid_params(
             "fields.set",
             "/targets/1",

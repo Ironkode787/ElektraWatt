@@ -1642,7 +1642,7 @@ pub(crate) enum CardStatus {
 
 /// The status of the open card in `shell`.
 pub(crate) fn card_status(shell: &ShellModel) -> CardStatus {
-    let (Some(card), Some(rev)) = (shell.properties().card(), shell.revision()) else {
+    let (Some(card), Some(rev)) = (shell.property_grid().card(), shell.revision()) else {
         return CardStatus::Fresh;
     };
     match (card.preview.refusal_words(), card.preview.status(rev)) {
@@ -1722,7 +1722,7 @@ pub(crate) fn apply_cancel(
 /// for a table paste where every cell is invalid); `None` when Apply can run or no card is open. Apply is then
 /// disabled with this reason as its tooltip (doc 16a §6.13: a disabled control shows its reason).
 pub(crate) fn apply_blocked(shell: &ShellModel) -> Option<String> {
-    let card = shell.properties().card()?;
+    let card = shell.property_grid().card()?;
     // A table import that changes nothing has no Apply, and says why.
     if nothing_to_apply(card) {
         return Some(strings::text(key!("reason-table-import-nothing")).to_owned());
@@ -1808,7 +1808,7 @@ pub(crate) fn inline_card(
         return;
     }
     let t = tokens(ui);
-    let rev = shell.properties().card().map(|c| c.preview.base_rev);
+    let rev = shell.property_grid().card().map(|c| c.preview.base_rev);
     card_frame(&t).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = t.space_2;
         card_header(ui, card.title, rev, &status);
@@ -1843,7 +1843,7 @@ pub(crate) fn apply_action(origin: &CardOrigin) -> &'static str {
 /// two rows: the eye icon and the line without "Preview open:" in at most two lines, then the buttons right-aligned
 /// under it. `false` (and nothing painted) while the tab is not open.
 pub(crate) fn card_strip(ui: &mut Ui, shell: &ShellModel, line: &str, events: &mut Vec<Event>) -> bool {
-    let Some(card) = shell.properties().card().filter(|_| shell.preview_shown()) else {
+    let Some(card) = shell.property_grid().card().filter(|_| shell.preview_shown()) else {
         return false;
     };
     let t = tokens(ui);
@@ -1976,7 +1976,7 @@ pub(crate) fn card_strip(ui: &mut Ui, shell: &ShellModel, line: &str, events: &m
 /// the Preview tab can apply or cancel there. Nothing for another card or none.
 pub(crate) fn bulk_strip(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let Some(card) = shell
-        .properties()
+        .property_grid()
         .card()
         .filter(|c| matches!(c.origin, CardOrigin::Bulk { .. }))
     else {

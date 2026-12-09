@@ -56,7 +56,7 @@ fn a_bus_lines_kind_reads_in_words() {
         Outcome::Done
     );
     d.settle();
-    let sheet = d.shell_mut().properties().sheet().expect("the sheet").clone();
+    let sheet = d.shell_mut().property_grid().sheet().expect("the sheet").clone();
     let kind = ew_viewmodel::properties::find_row(&sheet, "connection/kind")
         .map(|(_, r)| ew_viewmodel::properties::value_text(r));
     assert_eq!(kind.as_deref(), Some("Bus line"));

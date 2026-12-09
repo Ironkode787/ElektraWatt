@@ -60,7 +60,7 @@ fn a_signal_row_goes_to_its_station() {
     done(&mut s, "select.set", json!({ "refs": ["tag:-X1041:2"] }));
     let key = "device/derived.signal.device";
     let text = s
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|sh| {
             sh.sections

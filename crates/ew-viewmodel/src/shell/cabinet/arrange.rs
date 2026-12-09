@@ -76,7 +76,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-page"));
         };
         let Some(params) = plan.params.clone() else {
-            self.props.card = None;
+            self.property_grid.card = None;
             let why = in_the_way(session, &folio, &plan);
             if !unticked.is_empty() {
                 self.notify(strings::text(key!("toast-arrange-none-left")).to_owned(), false);
@@ -112,7 +112,7 @@ impl ShellModel {
 
     /// The page the open card's preview would leave, as the canvas shows it.
     fn forked_page(&self, folio: &str) -> Option<Arc<CanvasPage>> {
-        let card = self.props.card.as_ref()?;
+        let card = self.property_grid.card.as_ref()?;
         let preview = card.preview.result.as_ref().ok()?;
         let session = &self.project.as_ref()?.session;
         let shown = self.canvas()?.page();
@@ -132,7 +132,7 @@ impl ShellModel {
 
     /// The open Arrange and route card, while it is current.
     fn arrange_card(&self) -> Option<&ArrangeCard> {
-        let card = self.props.card.as_ref()?;
+        let card = self.property_grid.card.as_ref()?;
         let CardOrigin::Arrange(a) = &card.origin else {
             return None;
         };
@@ -174,7 +174,7 @@ impl ShellModel {
     /// those keep their routes too, so that an unticked row is the last word on your wires (untick all: none of them
     /// changes). Refused without an Arrange and route card or with neither parameter.
     pub(crate) fn act_layout_arrange_tick(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(card) = self.props.card.as_ref().and_then(|c| match &c.origin {
+        let Some(card) = self.property_grid.card.as_ref().and_then(|c| match &c.origin {
             CardOrigin::Arrange(a) => Some(a.as_ref().clone()),
             _ => None,
         }) else {

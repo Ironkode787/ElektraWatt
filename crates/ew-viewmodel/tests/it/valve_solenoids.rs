@@ -82,7 +82,7 @@ fn menu_of(s: &mut ShellModel, rep: &TableRep) -> Vec<(String, &'static str, ser
 
 /// The text of the row `key` of the selection's sheet.
 fn row_text(s: &ShellModel, key: &str) -> Option<String> {
-    let sheet = s.properties().sheet()?;
+    let sheet = s.property_grid().sheet()?;
     match &find_row(sheet, key)?.1.value {
         RowValue::One { text, .. } => Some(text.clone()),
         _ => None,

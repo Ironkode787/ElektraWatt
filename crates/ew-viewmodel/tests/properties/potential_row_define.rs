@@ -19,7 +19,7 @@ fn the_potential_row_of_an_undefined_potential_opens_define_potential() {
     done(&mut shell, "select.set", json!({"ids": [wire]}));
     done(&mut shell, "props.show", json!({"on": true}));
     let key = shell
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|sheet| {
             sheet

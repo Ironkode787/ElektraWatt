@@ -664,7 +664,7 @@ fn copy_and_paste_of_102f1_is_102f2_with_its_part_and_no_wire() {
     done(&mut shell, "props.show", json!({"on": true}));
     let st = state(&shell);
     assert_eq!(st["properties"]["title"], "-102F2");
-    let sheet_ = shell.properties().sheet().unwrap();
+    let sheet_ = shell.property_grid().sheet().unwrap();
     let part = find_row(sheet_, "device/parts[0].part").expect("the part row");
     match &part.1.value {
         RowValue::One { text, .. } => assert!(text.starts_with("EW-GEN-MCB-1"), "{text}"),

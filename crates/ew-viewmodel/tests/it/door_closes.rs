@@ -42,7 +42,7 @@ fn the_door_says_whether_it_closes() {
     done(&mut s, "parts.open", json!({"part": "PL-NO-DEPTH"}));
     done(&mut s, "parts.field", json!({"field": "mech.depth", "value": ""}));
     done(&mut s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.back", json!({}));

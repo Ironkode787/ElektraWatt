@@ -132,7 +132,7 @@ fn notice_and_company_name_round_trip_through_shell_props() {
         json!({ "text": "Confidential drawing" }),
     );
     done(&mut shell, "props.commit", json!({}));
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
 
@@ -144,7 +144,7 @@ fn notice_and_company_name_round_trip_through_shell_props() {
     done(&mut shell, "props.input", json!({ "text": "Control Panels BV" }));
     done(&mut shell, "props.commit", json!({}));
 
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let row_text = |k: &str| {
         let (_, row) = find_row(sheet, k).unwrap_or_else(|| panic!("no row {k}"));
         match &row.value {
@@ -159,7 +159,7 @@ fn notice_and_company_name_round_trip_through_shell_props() {
 fn project_row_json(shell: &mut ShellModel, key: &str) -> serde_json::Value {
     done(shell, "props.show", json!({ "on": true }));
     done(shell, "props.project", json!({}));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}"));
     match &row.value {
         RowValue::One { json, .. } => json.clone(),
@@ -238,7 +238,7 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         json!({ "profile": "sample", "csa_control": "1.0", "csa_mains": "4.0" }),
     );
     // The value is the edit's whole effect: set at once, no card.
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     let size_after = project_row_json(&mut shell, "project/settings.size_profile");
     assert_eq!(size_after["future_size_flag"], 42);
     assert_eq!(size_after["pe_class"], "pe");
@@ -373,7 +373,7 @@ fn notice_and_company_name_preserve_other_languages_and_shift_enter() {
     );
     done(&mut shell, "props.input", json!({ "text": "EN2" }));
     done(&mut shell, "props.commit", json!({}));
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     assert_eq!(
@@ -404,7 +404,7 @@ fn notice_and_company_name_preserve_other_languages_and_shift_enter() {
             "value": json!({ "en": "EN3", "nl": "NL3" }).to_string()
         }),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     assert_eq!(
@@ -416,7 +416,7 @@ fn notice_and_company_name_preserve_other_languages_and_shift_enter() {
         "props.action",
         json!({ "row": "project/[ew.company].notice", "action": "clear" }),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     assert!(project_row_json(&mut shell, "project/[ew.company].notice").is_null());

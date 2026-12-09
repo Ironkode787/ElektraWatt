@@ -324,8 +324,8 @@ impl ShellModel {
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
             _ => {
-                self.props.edit = None;
-                self.props.error = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
             }
         }
         Some(out)

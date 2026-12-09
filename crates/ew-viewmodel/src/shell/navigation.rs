@@ -1165,7 +1165,7 @@ impl ShellModel {
                 Some(_) => {
                     let name = json.get("name").and_then(Value::as_str).unwrap_or_default();
                     let tag = self
-                        .props
+                        .property_grid
                         .sheet()
                         .map(|s| s.header.title.clone())
                         .unwrap_or_default();

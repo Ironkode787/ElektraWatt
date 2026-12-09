@@ -123,7 +123,7 @@ impl ShellModel {
             if value.trim().is_empty() {
                 // A form opened afresh sets the medium on no row (the Medium row's New medium… names its row after).
                 if p.is_empty() {
-                    self.props.medium_for = None;
+                    self.property_grid.medium_for = None;
                 }
                 let out = self.form_missing(&MEDIUM_NEW, p, field);
                 // The first field offers the usual media, in the UI language.
@@ -163,7 +163,8 @@ impl ShellModel {
         let made = self
             .project_session()
             .and_then(|s| s.media().into_iter().find(|(id, _)| !before.contains(id)));
-        if let (Some(row), Some((id, name)), Outcome::Done) = (self.props.medium_for.take(), made, &out)
+        if let (Some(row), Some((id, name)), Outcome::Done) =
+            (self.property_grid.medium_for.take(), made, &out)
             && self.props_find(&row).is_some()
         {
             return self.commit_value(&row, Value::String(id.to_string()), name, Vec::new());

@@ -269,7 +269,7 @@ fn after_a_terminal_row_each_undo_takes_back_one_property_edit() {
     let tmp = Tmp::new("terminal-row-then-props");
     let mut s = common::new_project(&tmp);
     let function_text = |s: &ShellModel| {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         match &ew_viewmodel::properties::find_row(sheet, "device/function_text")
             .expect("a function text row")
             .1

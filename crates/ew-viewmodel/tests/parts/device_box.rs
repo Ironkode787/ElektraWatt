@@ -159,7 +159,7 @@ fn an_own_part_s_box_gets_a_pin_and_a_layout_and_is_placed_that_way() {
     // The project holds the part and no device draws it yet: Save saves and changes the project's copy at once.
     done(&mut s, "parts.save", json!({}));
     assert!(
-        s.properties().card().is_none() && s.dialog().is_none(),
+        s.property_grid().card().is_none() && s.dialog().is_none(),
         "nothing waits"
     );
     leave_parts(&mut s);

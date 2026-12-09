@@ -48,7 +48,7 @@ fn place(s: &mut ShellModel, params: serde_json::Value, k: (i64, i64)) -> TableR
 /// The header's line under the title of the one symbol `rep`'s sheet.
 fn what_of(s: &mut ShellModel, rep: &TableRep) -> String {
     done(s, "select.set", json!({"ids": [rep.id.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     what_words(sheet.header.what.as_ref().expect("what the device is"))
 }
 
@@ -82,7 +82,7 @@ fn the_header_says_what_a_device_is() {
 /// The sheet of the one symbol `rep`.
 fn sheet_of(s: &mut ShellModel, rep: &TableRep) -> PropertySheet {
     done(s, "select.set", json!({"ids": [rep.id.to_string()]}));
-    s.properties().sheet().expect("a sheet").clone()
+    s.property_grid().sheet().expect("a sheet").clone()
 }
 
 /// The keys of every row of `sheet`.

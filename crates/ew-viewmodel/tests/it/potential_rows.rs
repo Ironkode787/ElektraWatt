@@ -34,7 +34,7 @@ fn every_potential_row_shows_something_in_properties() {
             "navigator.select",
             json!({"kind": "potentials", "keys": [key]}),
         );
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         assert!(
             sheet.missing == 0 && sheet.header.items > 0,
             "{label}: {}",

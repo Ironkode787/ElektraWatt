@@ -72,7 +72,7 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_in_one_step() {
     assert_eq!(d.shell_mut().dispatch("parts.field", &width), Outcome::Done);
     assert_eq!(d.shell_mut().dispatch("parts.save", &json!({})), Outcome::Done);
     d.settle();
-    assert!(d.shell_mut().properties().card().is_none(), "nothing waits");
+    assert!(d.shell_mut().property_grid().card().is_none(), "nothing waits");
     let saved = d
         .shell_mut()
         .parts_place()

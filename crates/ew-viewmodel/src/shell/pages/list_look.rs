@@ -670,7 +670,7 @@ impl ShellModel {
     /// report block, selected in Properties. `None` for a row that is not a generated page's.
     pub fn row_offer(&self, key: &str) -> Option<crate::properties::RowOffer> {
         use crate::properties::RowOffer;
-        let sheet = self.props.sheet()?;
+        let sheet = self.property_grid.sheet()?;
         let (section, row) = crate::properties::find_row(sheet, key)?;
         if section.kind != "report_block"
             || !matches!(row.provenance, crate::properties::Provenance::Generated { .. })
@@ -724,9 +724,9 @@ impl ShellModel {
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
             _ => {
-                self.props.edit = None;
-                self.props.error = None;
-                self.props.choices = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
+                self.property_grid.choices = None;
             }
         }
         if out == Outcome::Done {

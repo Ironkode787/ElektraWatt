@@ -628,7 +628,7 @@ impl ShellModel {
     pub fn symbol_editor(&self) -> Option<&SymbolEditor> {
         self.symbol_editor
             .as_ref()
-            .filter(|e| e.shown && self.parts.as_deref().is_some_and(|p| !p.aside))
+            .filter(|e| e.shown && self.parts_place.as_deref().is_some_and(|p| !p.aside))
     }
 
     /// The drawing in hand with its history, also while Parts does not show it.
@@ -815,7 +815,7 @@ impl ShellModel {
             };
             // The page was made for this symbol alone: a refused placement takes it back.
             self.take_back_new_page(back.as_deref());
-            if let Some(place) = self.parts.as_deref_mut() {
+            if let Some(place) = self.parts_place.as_deref_mut() {
                 place.aside = false;
             }
             return Err(refusal);

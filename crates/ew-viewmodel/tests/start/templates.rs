@@ -326,7 +326,7 @@ fn project_properties_name_the_template_the_project_came_from() {
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.project", json!({}));
     let made_from = |shell: &ShellModel| {
-        let sheet = shell.properties().sheet().expect("the project's sheet");
+        let sheet = shell.property_grid().sheet().expect("the project's sheet");
         let rows: Vec<_> = sheet.sections.iter().flat_map(|s| &s.rows).collect();
         assert!(
             !rows.iter().any(|r| r.path.starts_with("basic_project.")),

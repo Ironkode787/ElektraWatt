@@ -82,7 +82,7 @@ fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {
             "mode": "free",
         }}),
     );
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     // The door lamp -102E1 moved to the field: its two wires are made on site at one end.
@@ -132,7 +132,7 @@ fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {
     // The fix: the dialog closes and Route's card opens.
     done(&mut s, "package.fix", json!({ "key": key }));
     assert!(s.dialog().is_none());
-    let card = s.properties().card().expect("Route's card");
+    let card = s.property_grid().card().expect("Route's card");
     assert_eq!(card.preview.name, "layout.route");
     s.shutdown();
 }
@@ -148,7 +148,7 @@ fn a_finding_about_his_own_part_offers_edit_part_at_the_field() {
     done(&mut s, "parts.open", json!({"part": "PL-22-GN"}));
     done(&mut s, "parts.row", json!({"table": "mech.holes", "remove": 1}));
     done(&mut s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.back", json!({}));
@@ -307,7 +307,7 @@ fn the_dialog_comes_back_after_a_fix_without_the_finding_it_mended() {
         .cloned()
         .expect("an open connection point with Mark not used");
     done(&mut s, "package.fix", json!({ "key": finding.key }));
-    assert!(s.properties().card().is_some(), "the fix's card");
+    assert!(s.property_grid().card().is_some(), "the fix's card");
     assert!(s.dialog().is_none(), "the card stands in front");
     done(&mut s, "preview.apply", json!({}));
     assert!(
@@ -346,7 +346,7 @@ fn the_dialog_left_for_a_fix_stays_with_its_project() {
         .cloned()
         .expect("an open connection point with Mark not used");
     done(&mut s, "package.fix", json!({ "key": finding.key }));
-    assert!(s.properties().card().is_some(), "the fix's card");
+    assert!(s.property_grid().card().is_some(), "the fix's card");
     let dir = tmp.sample_copy();
     done(
         &mut s,

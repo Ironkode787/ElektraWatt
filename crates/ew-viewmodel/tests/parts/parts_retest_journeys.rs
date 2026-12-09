@@ -245,7 +245,7 @@ fn three_terminals_given_a_rail_are_saved_in_one_step() {
     assert!(save().enabled_now(&s).is_ok(), "the typed rail can be saved");
     assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "nothing waits");
+    assert!(s.property_grid().card().is_none(), "nothing waits");
     assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
     assert!(
         crate::common::toast(&s).starts_with("3 parts saved to My parts."),
@@ -478,7 +478,7 @@ fn a_save_with_two_bottom_tabs_stays_in_parts() {
     done(&mut s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "nothing asks to leave: {:?}", s.dialog());
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts);
-    assert!(s.properties().card().is_none(), "nothing waits beside the sheet");
+    assert!(s.property_grid().card().is_none(), "nothing waits beside the sheet");
     done(&mut s, "history.show", json!({"on": true}));
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
 }

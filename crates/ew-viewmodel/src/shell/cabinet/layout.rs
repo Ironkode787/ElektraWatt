@@ -66,12 +66,13 @@ impl ShellModel {
     pub(in crate::shell) fn sync_card_view(&mut self) {
         let group = self.area.as_ref().map_or(0, |a| a.focused);
         let layout = self
-            .props
+            .property_grid
             .card
             .as_ref()
             .is_some_and(|c| c.preview.name.starts_with("layout."));
         // So does a wire selected itself (a row of the Connections table) whose way the panel page draws.
-        let wire = self.props.card.is_none() && self.shown_ways(group).iter().any(|w| w.chip.is_some());
+        let wire =
+            self.property_grid.card.is_none() && self.shown_ways(group).iter().any(|w| w.chip.is_some());
         let region = if layout || wire {
             self.panel_tables().and_then(|t| {
                 let snapper = &self.canvas()?.page().snapper;

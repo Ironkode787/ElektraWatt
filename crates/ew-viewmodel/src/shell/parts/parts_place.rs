@@ -760,7 +760,7 @@ impl ShellModel {
     /// first, as a click does, and the menu offers for it what the toolbar offers, and the devices that use it.
     /// `None` without an open part.
     pub fn part_menu(&self) -> Option<PartMenu> {
-        let open = self.parts.as_deref()?.sheet.as_ref()?;
+        let open = self.parts_place.as_deref()?.sheet.as_ref()?;
         let mut items: Vec<crate::actions::ActionItem> = Vec::new();
         items.extend(
             self.aimed(
@@ -814,12 +814,12 @@ impl ShellModel {
 
     /// The place, when it is shown.
     pub fn parts_place(&self) -> Option<&PartsPlace> {
-        self.parts.as_deref()
+        self.parts_place.as_deref()
     }
 
     /// Whether the place shows the set an import brought ([`PartsPlace::set_shown`]).
     pub(crate) fn set_shown(&self) -> bool {
-        self.parts.as_deref().is_some_and(PartsPlace::set_shown)
+        self.parts_place.as_deref().is_some_and(PartsPlace::set_shown)
     }
 
     /// Whether the place works on the libraries alone: it was opened with no project (from the start page), so a new
@@ -843,7 +843,7 @@ impl ShellModel {
             Some(alone) => Some(&mut **alone),
             None => self.project.as_mut().map(|p| &mut p.session),
         };
-        (session, self.parts.as_deref_mut())
+        (session, self.parts_place.as_deref_mut())
     }
 
     /// The part `parts.open`'s `part` names: `id:<copy>`, `lib:<library>/<item>`, or a part number the project holds;
@@ -901,7 +901,7 @@ impl ShellModel {
         {
             return Ok(Some(Named::Held(c)));
         }
-        let grid = self.props.sheet().and_then(|sheet| {
+        let grid = self.property_grid.sheet().and_then(|sheet| {
             let added = (sheet.sections.iter())
                 .find(|s| s.kind == "function")
                 .and_then(|s| match s.targets.as_slice() {
@@ -931,7 +931,7 @@ impl ShellModel {
     /// The place shown over the project, from where the person is now: the part dialog (the strip names its target)
     /// or a form that needs a part; it keeps its list when it is shown already.
     pub(crate) fn enter_place(&mut self) {
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = false;
             return;
         }
@@ -958,7 +958,7 @@ impl ShellModel {
         // With no project the place works on the libraries alone, read anew at each opening.
         self.parts_alone =
             (!self.has_project()).then(|| Box::new(ew_api::Session::libraries_only(self.session_options())));
-        self.parts = Some(Box::new(PartsPlace {
+        self.parts_place = Some(Box::new(PartsPlace {
             origin,
             query: String::new(),
             scope: PartScope::All,
@@ -985,7 +985,7 @@ impl ShellModel {
     /// The place steps aside for the page (a test placement of the drawing): the page shows, the place and its drawing
     /// wait.
     pub(crate) fn step_aside(&mut self) {
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = true;
         }
     }
@@ -993,12 +993,12 @@ impl ShellModel {
     /// The list again, from the place's query.
     pub(crate) fn parts_refresh(&mut self) {
         // The Symbols shelf, while it shows.
-        if let Some((query, scope)) = (self.parts.as_deref())
+        if let Some((query, scope)) = (self.parts_place.as_deref())
             .filter(|p| p.shelf_symbols)
             .map(|p| (p.query.clone(), p.scope))
         {
             let found = self.symbols_found(&query, scope);
-            if let Some(place) = self.parts.as_deref_mut() {
+            if let Some(place) = self.parts_place.as_deref_mut() {
                 place.symbols = found;
             }
         }
@@ -1093,7 +1093,7 @@ impl ShellModel {
         let read_only = !self.parts_without_project() && !self.is_writable();
         self.parts_state.parts_opened = self.parts_state.parts_opened.wrapping_add(1);
         let opened = self.parts_state.parts_opened;
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.asking = None;
             place.many = None;
             if !sheet.new {
@@ -1135,7 +1135,7 @@ impl ShellModel {
             let Some(row) = v.as_u64().and_then(|r| usize::try_from(r).ok()) else {
                 return failed(key!("error-bad-param"), &["row"]);
             };
-            let Some(shown) = self.parts.as_deref_mut().and_then(|p| p.set.as_deref_mut()) else {
+            let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) else {
                 return Outcome::refused(key!("reason-no-import-set"));
             };
             if shown.set.as_ref().is_none_or(|s| row >= s.rows.len()) {
@@ -1146,7 +1146,7 @@ impl ShellModel {
             return Outcome::Done;
         }
         // A row taken into or out of a selection of several (Ctrl), or the rows up to it (Shift).
-        if (flag(p, "add") || flag(p, "range")) && self.parts.is_some() && p.contains_key("part") {
+        if (flag(p, "add") || flag(p, "range")) && self.parts_place.is_some() && p.contains_key("part") {
             // The part as the list names it, a number the project holds too.
             let part = match self.named_part(p) {
                 Ok(Some(Named::Held(c))) => format!("id:{c}"),
@@ -1161,7 +1161,7 @@ impl ShellModel {
         }
         if self.parts_session().is_none() {
             // No project and no place: the place over the libraries alone (one a closed project left goes).
-            self.parts = None;
+            self.parts_place = None;
             self.enter_place();
         }
         // A symbol of the Symbols shelf, in the drawing.
@@ -1199,7 +1199,7 @@ impl ShellModel {
             self.dialog = None;
         }
         self.enter_place();
-        let like = self.parts.as_deref().and_then(|p| p.asking) == Some(Asking::LikeWhich);
+        let like = self.parts_place.as_deref().and_then(|p| p.asking) == Some(Asking::LikeWhich);
         if let Some(sheet) = sheet {
             if like && let Some(session) = self.parts_session() {
                 return match session.new_part_draft_copying(&sheet) {
@@ -1213,7 +1213,7 @@ impl ShellModel {
                 };
             }
             self.open_sheet(sheet, None);
-            if let Some(open) = self.parts.as_deref_mut().and_then(|p| p.sheet.as_mut()) {
+            if let Some(open) = self.parts_place.as_deref_mut().and_then(|p| p.sheet.as_mut()) {
                 open.group = field.and_then(Group::of);
                 open.field = field;
             }
@@ -1224,14 +1224,14 @@ impl ShellModel {
     /// Edit part… of an outcome that comes from a part's missing datum (a finding, a refusal): Parts on the part at the
     /// field, ringed; opened from a finding in Messages (`origin`), its strip says so and Back returns there.
     pub(crate) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
-        let shown = self.parts.is_some();
+        let shown = self.parts_place.is_some();
         let out = self.dispatch(
             "parts.open",
             &serde_json::json!({"part": format!("id:{}", lack.copy), "field": lack.field}),
         );
         if out == Outcome::Done
             && !shown
-            && let (Some(origin), Some(place)) = (origin, self.parts.as_deref_mut())
+            && let (Some(origin), Some(place)) = (origin, self.parts_place.as_deref_mut())
         {
             place.origin = origin;
         }
@@ -1298,7 +1298,7 @@ impl ShellModel {
             }
             Ok(Some("cancel")) => {
                 self.dialog = None;
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     place.many = None;
                 }
                 None
@@ -1346,7 +1346,7 @@ impl ShellModel {
             Some(_) => return failed(key!("error-bad-param"), &["shelf"]),
         };
         // The Symbols shelf keeps the scope he used last.
-        if (shelf == Some(true) || self.parts.as_deref().is_some_and(|p| p.shelf_symbols))
+        if (shelf == Some(true) || self.parts_place.as_deref().is_some_and(|p| p.shelf_symbols))
             && let Some(s) = scope
         {
             self.settings.symbols_scope = Some(s.word().to_owned());
@@ -1354,7 +1354,7 @@ impl ShellModel {
         }
         let last_scope = (self.settings.symbols_scope.as_deref())
             .and_then(|w| PartScope::ALL.into_iter().find(|s| s.word() == w));
-        let Some(place) = self.parts.as_deref_mut() else {
+        let Some(place) = self.parts_place.as_deref_mut() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
         if let Some(symbols) = shelf
@@ -1425,7 +1425,7 @@ impl ShellModel {
         let Some(session) = self.parts_session() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let open = self.parts.as_deref().and_then(|p| p.sheet.as_ref());
+        let open = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref());
         let made = match (&symbol, start, like) {
             (Some(address), _, _) => session.new_part_draft_for_symbol(address),
             (None, Some(start), _) => session.start_sheet(start),
@@ -1440,7 +1440,7 @@ impl ShellModel {
             (None, None, _) => {
                 // What is it?, or the part to start from: the place asks before a sheet opens.
                 self.enter_place();
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     place.sheet = None;
                     place.asking = Some(if like { Asking::LikeWhich } else { Asking::WhatIsIt });
                 }
@@ -1486,7 +1486,7 @@ impl ShellModel {
         };
         // A part made in passing: the open sheet waits under it with the field that takes it.
         if let Some(field) = for_field
-            && let Some(place) = self.parts.as_deref_mut()
+            && let Some(place) = self.parts_place.as_deref_mut()
             && let Some(waiting) = place.sheet.take()
         {
             place.under.push((waiting, field));
@@ -1504,7 +1504,7 @@ impl ShellModel {
 
     /// The open sheet, mutably.
     fn open_mut(&mut self) -> Option<&mut OpenSheet> {
-        self.parts.as_deref_mut()?.sheet.as_mut()
+        self.parts_place.as_deref_mut()?.sheet.as_mut()
     }
 
     /// After a text of the open sheet changed: changed, and what it lacks again.
@@ -1755,11 +1755,11 @@ impl ShellModel {
         if self.many_sheet().is_some() {
             return self.reopen_many();
         }
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         if open.sheet.new {
-            if let Some(place) = self.parts.as_deref_mut() {
+            if let Some(place) = self.parts_place.as_deref_mut() {
                 place.sheet = None;
             }
             return Outcome::Done;
@@ -1788,7 +1788,7 @@ impl ShellModel {
         if self.symbol_editor().is_some() {
             return self.own_drawing();
         }
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let Some(session) = self.parts_session() else {
@@ -1811,7 +1811,7 @@ impl ShellModel {
     /// names the parts kept with it.
     pub(crate) fn act_parts_keep(&mut self) -> Outcome {
         let Some((copy, title)) = self
-            .parts
+            .parts_place
             .as_deref()
             .and_then(|p| p.sheet.as_ref())
             .filter(|o| o.lives == Lives::OnlyHere)
@@ -1857,7 +1857,7 @@ impl ShellModel {
         if self.symbol_editor().is_some() {
             return self.back_from_drawing();
         }
-        let Some(place) = self.parts.as_deref() else {
+        let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
         // What was typed and not saved: the open part's, or the parts' selected together (named by their numbers).
@@ -1881,14 +1881,14 @@ impl ShellModel {
                 if out != Outcome::Done
                     || matches!(self.dialog, Some(Dialog::SavePart(_)))
                     || self
-                        .parts
+                        .parts_place
                         .as_deref()
                         .and_then(|p| p.sheet.as_ref())
                         .is_some_and(|o| o.changed && o.sheet.new)
                 {
                     return out;
                 }
-                if self.parts.is_none() {
+                if self.parts_place.is_none() {
                     // Save and use for, or a form's part: the place gave way already.
                     return Outcome::Done;
                 }
@@ -1902,11 +1902,11 @@ impl ShellModel {
             }
         }
         self.dialog = None;
-        if let Some((waiting, field)) = self.parts.as_deref_mut().and_then(|p| p.under.pop()) {
+        if let Some((waiting, field)) = self.parts_place.as_deref_mut().and_then(|p| p.under.pop()) {
             return self.back_to_waiting(waiting, &field, None);
         }
         let show = string_param(p, "show").ok().flatten().map(str::to_owned);
-        let place = *self.parts.take().expect("checked");
+        let place = *self.parts_place.take().expect("checked");
         self.parts_alone = None;
         // A drawing in hand stays in hand, not shown.
         if let Some(editor) = &mut self.symbol_editor {
@@ -1936,7 +1936,7 @@ impl ShellModel {
     /// of My parts back, so without `confirm` the window asks first and a script is refused in words. A part that is
     /// not his is refused in words.
     pub(crate) fn act_parts_remove(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let (copy, number, lives) = (
@@ -1951,7 +1951,7 @@ impl ShellModel {
                 };
                 let out = self.run_commit(&cmd);
                 if out == Outcome::Done {
-                    if let Some(place) = self.parts.as_deref_mut() {
+                    if let Some(place) = self.parts_place.as_deref_mut() {
                         place.sheet = None;
                     }
                     self.parts_refresh();
@@ -1979,7 +1979,7 @@ impl ShellModel {
                 if matches!(&self.dialog, Some(Dialog::ConfirmRemovePart { .. })) {
                     self.dialog = None;
                 }
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     place.sheet = None;
                 }
                 self.libraries_changed();
@@ -2002,7 +2002,7 @@ impl ShellModel {
     /// The library and item of the open part of My parts `copy` (held, or a library part opened from the list).
     fn mine_item(&self, copy: Uuid) -> Option<(Uuid, Uuid)> {
         let session = self.parts_session()?;
-        let open = self.parts.as_deref()?.sheet.as_ref()?;
+        let open = self.parts_place.as_deref()?.sheet.as_ref()?;
         let held = {
             let q = session.query();
             copy.to_string().parse().ok().and_then(|id| {
@@ -2037,7 +2037,7 @@ impl ShellModel {
         if self.many_sheet().is_some() {
             return self.save_many(confirm);
         }
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let out = match open.lives {
@@ -2089,7 +2089,7 @@ impl ShellModel {
     /// Save of a part of My parts ([`ShellModel::save_own`]): its next version written and the project's copy brought to
     /// it in one step, or the question first where that changes what is drawn or connected.
     fn parts_save_mine(&mut self, confirm: bool) -> Outcome {
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::Done;
         };
         let (title, sheet) = (open.title_text(), open.sheet.clone());
@@ -2106,7 +2106,7 @@ impl ShellModel {
         let Some(session) = self.parts_session() else {
             return Outcome::Done;
         };
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::Done;
         };
         let (title, title_text) = (open.title(), open.title_text());
@@ -2203,7 +2203,7 @@ impl ShellModel {
             return out;
         }
         let open = self
-            .parts
+            .parts_place
             .as_deref_mut()
             .and_then(|p| p.sheet.take())
             .expect("checked");
@@ -2223,17 +2223,17 @@ impl ShellModel {
         if another {
             return self.parts_new_like(open);
         }
-        if let Some((waiting, field)) = self.parts.as_deref_mut().and_then(|p| p.under.pop()) {
+        if let Some((waiting, field)) = self.parts_place.as_deref_mut().and_then(|p| p.under.pop()) {
             return self.back_to_waiting(waiting, &field, Some(&number));
         }
         let origin = self
-            .parts
+            .parts_place
             .as_deref()
             .map(|p| p.origin.clone())
             .unwrap_or(Origin::Project);
         match origin {
             Origin::Form(form) => {
-                self.parts = None;
+                self.parts_place = None;
                 match open.bus_part {
                     Some(b) => self.bus_part_made(*form, &number, b.field),
                     None => self.cable_type_made(*form, &number),
@@ -2242,7 +2242,7 @@ impl ShellModel {
             }
             Origin::Chooser(mut chooser) => {
                 // Save and use for: the part goes to the devices it was chosen for, and the place gives way.
-                self.parts = None;
+                self.parts_place = None;
                 chooser.query.text = number.clone();
                 chooser.cursor = None;
                 self.dialog = Some(Dialog::PartChoose(chooser));
@@ -2253,13 +2253,13 @@ impl ShellModel {
             }
             Origin::Browser => {
                 // Made from a page's device browser: back to the page, where Device from part offers it.
-                self.parts = None;
+                self.parts_place = None;
                 Outcome::Done
             }
             Origin::Station => {
                 // Made from the view of a station not made yet with its empty head chosen, a part that can head a
                 // station is its head; else the part stands in the view's catalogue, offered.
-                self.parts = None;
+                self.parts_place = None;
                 let from_head = self
                     .station_tab()
                     .is_some_and(|t| t.cursor == Some(crate::area::StationCursor::Head));
@@ -2292,7 +2292,7 @@ impl ShellModel {
     /// The sheet that waited under a part made in passing, open again: its field `field` takes the part numbered
     /// `number` when it was saved.
     fn back_to_waiting(&mut self, waiting: OpenSheet, field: &str, number: Option<&str>) -> Outcome {
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.sheet = Some(waiting);
         }
         if let Some(number) = number {
@@ -2334,7 +2334,7 @@ impl ShellModel {
         mark: Option<(usize, ew_dl::Color)>,
     ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let session = self.parts_session()?;
-        let last = (self.parts.as_deref())
+        let last = (self.parts_place.as_deref())
             .and_then(|p| p.sheet.as_ref())
             .filter(|o| o.sheet.copy == sheet.copy && !session.sheet_reads(sheet))
             .map(|o| o.sheet.read());

@@ -1217,7 +1217,7 @@ fn inspector_goto_and_row_fix_pill_keep_list_scannable() {
     settle(&mut h);
     settle(&mut h);
     assert!(
-        h.state().shell().properties().card().is_some(),
+        h.state().shell().property_grid().card().is_some(),
         "quick fix card staged"
     );
     h.get_by_role_and_label(

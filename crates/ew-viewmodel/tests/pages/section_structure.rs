@@ -251,7 +251,7 @@ fn row_choices(s: &mut ShellModel, refs: &[&str], row: &str) -> Vec<String> {
     done(s, "select.set", json!({"refs": refs}));
     done(s, "props.edit", json!({"row": row}));
     let picked = s
-        .properties()
+        .property_grid()
         .choices()
         .unwrap_or_else(|| panic!("the choices of {row}"))
         .items

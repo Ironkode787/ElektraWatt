@@ -162,7 +162,7 @@ fn the_address_of_a_port_says_its_form_in_the_table_and_in_properties() {
     d.settle();
     let first = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|s| s.sections.first().map(|s| s.kind.clone()));
     assert_eq!(first.as_deref(), Some("function"), "the port's section first");

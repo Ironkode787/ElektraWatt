@@ -99,7 +99,7 @@ fn on_folio_106(shell: &mut ShellModel) -> String {
 
 /// The open macro card.
 fn card(shell: &ShellModel) -> MacroInsert {
-    match &shell.properties().card().expect("the macro card").origin {
+    match &shell.property_grid().card().expect("the macro card").origin {
         CardOrigin::Macro(m) => (**m).clone(),
         other => panic!("a macro card: {other:?}"),
     }
@@ -109,7 +109,7 @@ fn card(shell: &ShellModel) -> MacroInsert {
 fn process_tag(shell: &mut ShellModel, tag: &str) -> String {
     done(shell, "select.set", json!({"refs": [format!("tag:{tag}")]}));
     done(shell, "props.show", json!({"on": true}));
-    let sheet = shell.properties().sheet().expect("a property sheet");
+    let sheet = shell.property_grid().sheet().expect("a property sheet");
     let (_, row) =
         ew_viewmodel::properties::find_row(sheet, "device/process_tag").expect("the process tag row");
     ew_viewmodel::properties::value_text(row)
@@ -185,7 +185,7 @@ fn a_typed_value_wins_over_the_value_set_and_the_default() {
         (m.fields[0].value.as_str(), m.fields[0].reason()),
         ("PSU-X", None)
     );
-    let c = shell.properties().card().unwrap();
+    let c = shell.property_grid().card().unwrap();
     assert!(c.preview.result.is_ok(), "{:?}", c.preview.result.as_ref().err());
     assert_eq!(c.preview.command["values"]["pt"], "PSU-X");
     assert_eq!(c.preview.command["value_set"], "a");
@@ -243,10 +243,10 @@ fn a_value_that_does_not_coerce_is_refused_under_its_field() {
             .reason()
             .is_none()
     );
-    assert!(shell.properties().card().unwrap().preview.result.is_err());
+    assert!(shell.property_grid().card().unwrap().preview.result.is_err());
     // The card leads in words naming the variable, not with the command's pointer.
     let lead = shell
-        .properties()
+        .property_grid()
         .card()
         .unwrap()
         .failed_lead()
@@ -259,10 +259,10 @@ fn a_value_that_does_not_coerce_is_refused_under_its_field() {
         shell.dispatch("preview.apply", &json!({})),
         Outcome::Failed { .. }
     ));
-    assert!(shell.properties().card().is_some(), "the refused card stays");
+    assert!(shell.property_grid().card().is_some(), "the refused card stays");
     // A tag counter typed as digits is taken.
     done(&mut shell, "macros.value", json!({"name": "n", "value": "7"}));
-    let c = shell.properties().card().unwrap();
+    let c = shell.property_grid().card().unwrap();
     assert!(c.preview.result.is_ok(), "{:?}", c.preview.result.as_ref().err());
     assert_eq!(c.preview.command["values"]["n"], 7);
     assert!(card(&shell).fields.iter().all(|f| f.reason().is_none()));

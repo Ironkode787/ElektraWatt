@@ -34,7 +34,7 @@ fn the_groups_labels_and_advanced_rows() {
     ] {
         done(&mut shell, "page.goto", json!({ "folio": folio }));
         done(&mut shell, "select.set", select.clone());
-        let Some(sheet) = shell.properties().sheet() else {
+        let Some(sheet) = shell.property_grid().sheet() else {
             continue;
         };
         for section in &sheet.sections {

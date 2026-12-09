@@ -113,7 +113,7 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
 
 /// The text of row `key` of the window's property sheet.
 fn row_text(s: &ew_viewmodel::shell::ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()
@@ -193,7 +193,7 @@ fn a_lists_form_row_reads_in_the_windows_language() {
     let mut s = tmp.sample_in(Mode::Headless, true, "903");
     // The list's block itself, as the Report blocks navigator selects it: its rows are edited there.
     let block = s
-        .properties()
+        .property_grid()
         .sheet()
         .expect("a sheet")
         .sections
@@ -215,7 +215,7 @@ fn a_lists_form_row_reads_in_the_windows_language() {
     let dutch = row_text(&s, "report_block/form");
     assert!(dutch.starts_with(frame("nl-NL")), "{dutch}");
     done(&mut s, "props.edit", json!({ "row": "report_block/form" }));
-    let items = s.properties().choices().expect("the forms").items.clone();
+    let items = s.property_grid().choices().expect("the forms").items.clone();
     assert!(items.iter().any(|(t, _)| *t == dutch), "{items:?}");
     done(&mut s, "props.cancel", json!({}));
     let (other, value) = items
@@ -229,7 +229,7 @@ fn a_lists_form_row_reads_in_the_windows_language() {
         json!({ "row": "report_block/form", "value": other }),
     );
     assert_eq!(row_text(&s, "report_block/form"), other);
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()

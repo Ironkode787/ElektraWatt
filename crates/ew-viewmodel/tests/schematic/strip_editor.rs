@@ -228,7 +228,7 @@ fn group_labels_through_the_table_and_the_properties_row() {
         "props.set",
         json!({"row": "device/derived.group", "value": "Reserve"}),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     assert_eq!(steps(&shell), n + 1, "one step");
@@ -256,7 +256,7 @@ fn group_labels_through_the_table_and_the_properties_row() {
         "table.set",
         json!({"kind": "strips", "column": bridge_part, "value": "BRIDGE-1", "rows": keys}),
     );
-    if shell.properties().card().is_some() {
+    if shell.property_grid().card().is_some() {
         done(&mut shell, "preview.apply", json!({}));
     }
     assert_eq!(steps(&shell), n + 1, "one step");
@@ -309,7 +309,7 @@ fn insert_delete_and_move_rows() {
     mark(&mut shell, &keys);
     let n = steps(&shell);
     assert_eq!(delete_rows(&mut shell), Outcome::Done);
-    assert!(shell.properties().card().is_none(), "no card");
+    assert!(shell.property_grid().card().is_none(), "no card");
     assert_eq!(steps(&shell), n + 1, "one step");
     assert_eq!(last(&shell).0, "edit.delete");
     assert_eq!(strip_texts(&shell, "Terminal"), ["1", "2", "3", "4", "7", "8"]);

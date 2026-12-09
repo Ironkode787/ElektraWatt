@@ -325,7 +325,7 @@ impl ShellModel {
         let message = strings::keyed(key!("reason-paste-versions"), vec![ew_api::TextArg::Plain(list)]);
         // The card holds the choice, not a command: the empty one stands in until Apply.
         let edit = PendingEdit::for_command(crate::properties::no_command());
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: Value::Null,
@@ -350,7 +350,7 @@ impl ShellModel {
     /// the choice card names the copies and points at the card; the update card that "Update the
     /// project's copy" opened says the paste follows its Apply. `None` for any other card or none.
     pub fn card_prompt(&self) -> Option<String> {
-        match &self.props.card()?.origin {
+        match &self.property_grid.card()?.origin {
             CardOrigin::PasteVersions(choice) => {
                 let list = choice
                     .conflicts
@@ -381,7 +381,8 @@ impl ShellModel {
             Ok(None) => return failed(key!("error-missing-param"), &["choice"]),
             Err(e) => return e,
         };
-        let Some(CardOrigin::PasteVersions(pending)) = self.props.card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::PasteVersions(pending)) = self.property_grid.card().map(|c| c.origin.clone())
+        else {
             return Outcome::refused(key!("reason-no-paste-choice"));
         };
         match choice.as_str() {
@@ -391,7 +392,7 @@ impl ShellModel {
                         reason: reason_key.into(),
                     };
                 }
-                self.props.card = None;
+                self.property_grid.card = None;
                 let adapt: Vec<Uuid> = pending.conflicts.iter().map(|c| c.copy).collect();
                 self.arm_paste(pending.text, pending.dropped, &adapt)
             }
@@ -415,7 +416,7 @@ impl ShellModel {
                 };
                 match plan {
                     Ok(plan) => {
-                        self.props.card = None;
+                        self.property_grid.card = None;
                         self.preview_host_card_as(
                             &plan.command,
                             key!("reason-library-update"),

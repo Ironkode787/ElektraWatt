@@ -86,7 +86,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     h.get_by_label("Update them…").click();
     settle(&mut h);
     assert!(
-        h.state().shell().properties().card().is_some(),
+        h.state().shell().property_grid().card().is_some(),
         "the card of the update lists the changed fields"
     );
     support::dispatch(&mut h, "preview.cancel", json!({}));

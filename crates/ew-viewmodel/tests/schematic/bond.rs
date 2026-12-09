@@ -98,7 +98,7 @@ fn a_bond_drawn_on_pelv_wire_keeps_0v_and_pe_apart() {
     let steps = shell.recorded_commands().len();
     done(&mut shell, "bond.draw", json!({}));
     assert_eq!(shell.revision(), rev, "the bond is previewed, not committed");
-    let card = shell.properties().card().expect("the bond's card");
+    let card = shell.property_grid().card().expect("the bond's card");
     assert_eq!(card.preview.name, "bond.create");
     assert_eq!(card.reason, key!("reason-bond"));
     assert!(card.preview.result.is_ok(), "{:?}", card.preview.result);
@@ -186,14 +186,14 @@ fn the_cp_form_the_kinds_and_the_refusals() {
     done(&mut shell, "select.set", json!({"refs": [PELV_WIRE]}));
     failed(&mut shell, "bond.draw", json!({"kind": "copper"}));
     done(&mut shell, "ui.dismiss", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
 
     done(
         &mut shell,
         "bond.draw",
         json!({"a": "-X1021:8/b", "b": "PE", "kind": "equipotential"}),
     );
-    let card = shell.properties().card().expect("the card");
+    let card = shell.property_grid().card().expect("the card");
     assert_eq!(card.preview.command["kind"], "equipotential");
     assert!(
         card.preview.command["via"].is_string(),

@@ -305,7 +305,7 @@ fn several_terminals_only_here_take_one_value_and_are_kept() {
         "{}",
         said(&s)
     );
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     for number in ["EX-TB-1", "EX-TB-2"] {
@@ -665,7 +665,7 @@ fn his_terminals_update_brings_the_end_plate_it_comes_with() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "nothing waits");
+    assert!(s.property_grid().card().is_none(), "nothing waits");
     assert_eq!(
         rows(&mut s, "EX-EP-7", "project"),
         [Lives::Mine],
@@ -707,7 +707,7 @@ fn a_save_of_his_part_writes_my_parts_and_the_project_in_one_step() {
     );
     let n = s.recorded_commands().len();
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "nothing waits");
+    assert!(s.property_grid().card().is_none(), "nothing waits");
     assert_eq!(s.recorded_commands().len(), n + 1, "one step");
     assert!(
         toast(&s).contains("Kept in My parts with it: Example EX-EP-1"),
@@ -797,7 +797,7 @@ fn a_strips_end_plate_only_here_moves_to_the_kept_copy_on_save() {
     );
     let n = s.recorded_commands().len();
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "nothing waits");
+    assert!(s.property_grid().card().is_none(), "nothing waits");
     assert_eq!(s.recorded_commands().len(), n + 1, "one step");
     let kept: Vec<String> = (copies_of(&s, "EX-EP-1").into_iter())
         .filter(|c| *c != old)
@@ -866,7 +866,7 @@ fn several_parts_naming_one_part_only_here_keep_it_once() {
         "{}",
         said(&s)
     );
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     for number in ["EX-TB-1", "EX-TB-2", "EX-EP-1"] {
@@ -1122,7 +1122,7 @@ fn an_enclosure_takes_his_cabinet_with_its_plate_in_one_step() {
     done(&mut s, action, params);
     done(&mut s, "part.search", json!({"text": "EX-CAB-8"}));
     done(&mut s, "part.pick", json!({"part": "EX-CAB-8"}));
-    assert!(s.properties().card().is_some(), "the card first");
+    assert!(s.property_grid().card().is_some(), "the card first");
     let text = s.describe();
     assert!(text.contains("field \"Mounting plate\""), "{text}");
     let n = s.recorded_commands().len();

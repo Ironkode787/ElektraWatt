@@ -155,7 +155,7 @@ fn a_refusal_for_his_cabinet_without_a_depth_opens_parts_at_depth() {
 /// Save of the open part, with its card applied where the project's devices use the part.
 fn save(s: &mut ShellModel) {
     done(s, "parts.save", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(s, "preview.apply", json!({}));
     }
 }

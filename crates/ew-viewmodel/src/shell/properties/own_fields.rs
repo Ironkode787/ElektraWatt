@@ -133,7 +133,7 @@ impl ShellModel {
     /// another row.
     pub(in crate::shell) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
         if key == OWN_NEW_ROW {
-            self.props.edit = None;
+            self.property_grid.edit = None;
             return Some(self.act_field_new(&Map::new()));
         }
         let field = own_key(key)?.to_owned();
@@ -153,8 +153,8 @@ impl ShellModel {
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
             _ => {
-                self.props.edit = None;
-                self.props.error = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
             }
         }
         Some(out)

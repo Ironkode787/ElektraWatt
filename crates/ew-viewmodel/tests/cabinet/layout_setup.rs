@@ -505,7 +505,7 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
     done(&mut s, "page.goto", json!({"folio": "2"}));
     assert!(plate_entry(&s).0);
     done(&mut s, "layout.choose_plate", json!({}));
-    let items = s.properties().choices().expect("the page's plates").items.clone();
+    let items = s.property_grid().choices().expect("the page's plates").items.clone();
     assert_eq!(items.len(), 1, "{items:?}");
     s.shutdown();
 }
@@ -528,7 +528,7 @@ const PS1_DATUM: &str = NEW_PROJECT_DATUM;
 /// The Surface view row's choices on the page shown (the project's plates by their words).
 /// The Surface row's options: the surfaces by their IDs.
 fn surfaces(s: &ShellModel) -> Vec<String> {
-    let sheet = s.properties().sheet().expect("the page's Properties");
+    let sheet = s.property_grid().sheet().expect("the page's Properties");
     let row = sheet
         .sections
         .iter()
@@ -806,7 +806,7 @@ const FAR_POSITION_REFUSAL: &str = "the pose is off the rail: s = 9999 mm is out
 
 /// The text of the shown Properties row `key`.
 fn row_text(s: &ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("a Properties sheet");
+    let sheet = s.property_grid().sheet().expect("a Properties sheet");
     let row = sheet
         .sections
         .iter()
@@ -1342,7 +1342,7 @@ fn the_surface_row_chooses_a_surface_by_its_id() {
     done(&mut s, "page.goto", json!({"folio": "902"}));
     done(&mut s, "select.set", json!({"ids": []}));
     done(&mut s, "props.edit", json!({"row": "page/derived.surface"}));
-    let items = s.properties().choices().expect("the surfaces").items.clone();
+    let items = s.property_grid().choices().expect("the surfaces").items.clone();
     let words: Vec<&str> = items.iter().map(|(w, _)| w.as_str()).collect();
     assert_eq!(words, SURFACE_WORDS);
     for (_, v) in &items {
@@ -1475,7 +1475,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     );
     assert_eq!(s.revision(), rev_before, "preview does not commit before Apply");
     assert_eq!(
-        s.properties().card().expect("preview card").command(),
+        s.property_grid().card().expect("preview card").command(),
         "Move layout"
     );
     let card_line = ew_viewmodel::script::card_summary(&s).expect("card summary");

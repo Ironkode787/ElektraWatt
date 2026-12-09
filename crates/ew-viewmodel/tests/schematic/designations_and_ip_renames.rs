@@ -96,7 +96,7 @@ fn an_interruption_point_is_renamed_and_redirected_from_the_grid() {
     };
     done(&mut s, "select.set", json!({"ids": [rep]}));
     done(&mut s, "props.focus", json!({}));
-    let sheet = s.properties().sheet().expect("the selection's sheet");
+    let sheet = s.property_grid().sheet().expect("the selection's sheet");
     for member in ["name", "direction", "sort", "star_source"] {
         let key = format!("function/kind.ip.{member}");
         let row = sheet

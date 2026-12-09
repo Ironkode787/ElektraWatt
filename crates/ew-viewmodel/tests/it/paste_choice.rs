@@ -203,7 +203,7 @@ fn the_paste_choice_in_the_shell() {
     let prompt = "Another version of FX-MCB-1PN (Fixture) is in the project; choose in the card below";
     assert_eq!(p2.status_fields(false)[0], prompt);
     assert_eq!(ew_viewmodel::command_bar::hud(&p2).prompt, prompt);
-    let card = p2.properties().card().expect("the choice card");
+    let card = p2.property_grid().card().expect("the choice card");
     assert!(matches!(card.origin, CardOrigin::PasteVersions(_)));
     let lines = card_lines(&p2);
     assert!(lines[0].starts_with("card failed \"edit.paste\" "), "{lines:?}");
@@ -217,7 +217,7 @@ fn the_paste_choice_in_the_shell() {
         ]
     );
     // The card's row says the change size in words; the describe line keeps the class word.
-    let CardOrigin::PasteVersions(choice) = &p2.properties().card().unwrap().origin else {
+    let CardOrigin::PasteVersions(choice) = &p2.property_grid().card().unwrap().origin else {
         unreachable!()
     };
     assert_eq!(
@@ -236,7 +236,7 @@ fn the_paste_choice_in_the_shell() {
     // Use the project's copy: one edit.paste with adapt, one undo step.
     assert!(p2.preview_shown(), "the choice card opens the Preview tab");
     done(&mut p2, "paste.resolve", json!({"choice": "adapt"}));
-    assert!(p2.properties().card().is_none(), "the card closes");
+    assert!(p2.property_grid().card().is_none(), "the card closes");
     // The tab the card opened closes with it.
     assert!(!p2.preview_shown(), "the Preview tab closes with the card");
     place(&mut p2, pos);
@@ -270,7 +270,7 @@ fn the_paste_choice_in_the_shell() {
         ]
     );
     done(&mut p1, "paste.resolve", json!({"choice": "update"}));
-    let card = p1.properties().card().expect("the update card");
+    let card = p1.property_grid().card().expect("the update card");
     assert!(matches!(card.origin, CardOrigin::PasteUpdate { .. }));
     assert_eq!(card.preview.name, "library.update");
     assert_eq!(commands(&p1).len(), steps, "nothing committed before Apply");
@@ -315,7 +315,7 @@ fn the_paste_choice_in_the_shell() {
     done(&mut p1, "paste.resolve", json!({"choice": "update"}));
     assert!(p1.preview_shown());
     done(&mut p1, "preview.cancel", json!({}));
-    assert!(p1.properties().card().is_none());
+    assert!(p1.property_grid().card().is_none());
     assert!(!p1.preview_shown(), "Cancel closes the tab");
     assert!(!ew_viewmodel::command_bar::hud(&p1).prompt.contains("card below"));
     // Without a choice card, paste.resolve is refused.
@@ -333,7 +333,7 @@ fn paste_card_said(p: &ShellModel) -> Vec<String> {
     use ew_viewmodel::properties::PasteChoice;
     let mut out = vec![ew_viewmodel::script::card_summary(p).expect("the card's line")];
     out.extend(p.preview_pane().notices().iter().map(|n| n.text()));
-    if let CardOrigin::PasteVersions(c) = &p.properties().card().expect("a card").origin {
+    if let CardOrigin::PasteVersions(c) = &p.property_grid().card().expect("a card").origin {
         out.extend(c.conflicts.iter().map(PasteChoice::conflict_text));
         out.extend(
             [c.adapt, c.update]
@@ -372,13 +372,13 @@ fn the_paste_choice_and_update_cards_follow_the_language() {
         }
     };
     assert!(matches!(
-        p1.properties().card().map(|c| &c.origin),
+        p1.property_grid().card().map(|c| &c.origin),
         Some(CardOrigin::PasteVersions(_))
     ));
     reads_in_dutch(&mut p1);
     done(&mut p1, "paste.resolve", json!({"choice": "update"}));
     assert!(matches!(
-        p1.properties().card().map(|c| &c.origin),
+        p1.property_grid().card().map(|c| &c.origin),
         Some(CardOrigin::PasteUpdate { .. })
     ));
     reads_in_dutch(&mut p1);

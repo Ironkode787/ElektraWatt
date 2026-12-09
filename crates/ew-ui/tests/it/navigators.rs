@@ -198,7 +198,7 @@ fn dragging_104_before_103_opens_the_card_and_apply_commits() {
     let from = item_centre(&h, &format!("104 {t104}, page"));
     let to = item_centre(&h, &format!("103 {t103}, page"));
     drag(&mut h, from, to);
-    let card = h.state().shell().properties().card().map(|c| c.origin.word());
+    let card = h.state().shell().property_grid().card().map(|c| c.origin.word());
     assert_eq!(card, Some("reorder"));
     assert!(
         h.query_by_label_contains("Reorder pages · 104 → 103, 103 → 104 · ")
@@ -411,7 +411,7 @@ fn f2_renames_a_potential_and_delete_opens_the_card() {
     settle(&mut h);
     h.key_press(egui::Key::Delete);
     settle(&mut h);
-    let card = h.state().shell().properties().card().expect("the delete card");
+    let card = h.state().shell().property_grid().card().expect("the delete card");
     assert_eq!(card.reason, key!("reason-nav-delete"));
     assert_eq!(h.state().shell().recorded_commands().len(), n);
     h.state_mut().shell_mut().shutdown();

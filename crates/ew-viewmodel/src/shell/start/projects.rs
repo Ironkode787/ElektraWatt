@@ -1503,7 +1503,7 @@ impl ShellModel {
         self.area = None;
         self.focus = None;
         self.reset_tools();
-        self.props = crate::properties::PropertiesState::default();
+        self.property_grid = crate::properties::PropertiesState::default();
         self.parts_map = None;
         // The toasts of the project go with it (the log keeps them; their Undo expires with the session), and
         // so do its history markers.

@@ -181,7 +181,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_menu() {
 
 /// The PLC row of the selected device's Properties: its text.
 fn plc_row(h: &egui_kittest::Harness<'static, ew_ui::app::App>) -> Option<String> {
-    let sheet = h.state().shell().properties().sheet()?.clone();
+    let sheet = h.state().shell().property_grid().sheet()?.clone();
     ew_viewmodel::properties::find_row(&sheet, "device/derived.plc")
         .map(|(_, r)| ew_viewmodel::properties::value_text(r))
 }

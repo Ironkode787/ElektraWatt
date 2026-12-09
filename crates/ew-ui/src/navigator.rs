@@ -740,7 +740,7 @@ impl NavigatorPane {
                 events.push(Event::Action("navigator.toggle", json!({"kind": kind, "key": k})));
             }
         };
-        let card = shell.properties().card().is_some_and(|c| match c.origin {
+        let card = shell.property_grid().card().is_some_and(|c| match c.origin {
             CardOrigin::Reorder { .. } => pages,
             CardOrigin::QuickFix { .. } => self.kind == NavKind::Messages,
             // A table card.
@@ -1498,7 +1498,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
 /// The reorder card in the Pages pane (doc 16a §6.23): "Reorder pages" with its revision and
 /// status badge, "106 → 103, 103 → 106 · <n> tags, <m> cross-reference texts", Apply and Cancel.
 fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    let Some(card) = shell.properties().card() else {
+    let Some(card) = shell.property_grid().card() else {
         return;
     };
     let CardOrigin::Reorder { notices } = &card.origin else {
@@ -1556,7 +1556,7 @@ fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
 /// title with the gesture and its counts, the pasted columns that were ignored, every invalid or ambiguous cell (row,
 /// column, text, reason) with a button per reading (`table.resolve`) and Drop (`table.drop`), then Apply and Cancel.
 fn table_card(ui: &mut Ui, shell: &ShellModel, kind: NavKind, events: &mut Vec<Event>) {
-    let (Some(_), Some(gesture)) = (shell.properties().card(), shell.table_gesture()) else {
+    let (Some(_), Some(gesture)) = (shell.property_grid().card(), shell.table_gesture()) else {
         return;
     };
     if gesture.nav != kind {

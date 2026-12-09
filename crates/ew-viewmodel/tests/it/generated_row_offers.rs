@@ -38,7 +38,7 @@ fn a_list_pages_rows_offer_where_they_are_changed() {
             "{row}"
         );
         assert_eq!(
-            s.properties().error().map(|(r, _)| r),
+            s.property_grid().error().map(|(r, _)| r),
             Some(row),
             "the reason stands under {row}"
         );

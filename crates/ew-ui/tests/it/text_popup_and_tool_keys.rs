@@ -481,7 +481,7 @@ fn clicking_placed_text_shows_properties_and_f2_edit() {
     assert_eq!(selection.len(), 1, "the pointer selects only the placed text");
     assert_eq!(selection[0].0, item.id);
     let assert_sheet = |h: &Harness<'_, App>| {
-        let sheet = h.state().shell().properties().sheet().unwrap();
+        let sheet = h.state().shell().property_grid().sheet().unwrap();
         assert_eq!(sheet.header.items, 1);
         assert_eq!(sheet.missing, 0);
         assert_eq!(sheet.sections.len(), 1);

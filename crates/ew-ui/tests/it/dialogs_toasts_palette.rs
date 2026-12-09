@@ -296,7 +296,7 @@ fn a_stale_card_shows_its_badge_and_apply_stays_the_primary() {
         json!({"row": "device/tag.counter", "value": "9"}),
     );
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_some());
+    assert!(h.state().shell().property_grid().card().is_some());
     assert!(h.query_by_label("Stale").is_none(), "fresh: no badge");
     // An edit elsewhere makes the card stale.
     dispatch(
@@ -307,7 +307,7 @@ fn a_stale_card_shows_its_badge_and_apply_stays_the_primary() {
     );
     settle(&mut h);
     assert!(
-        h.state().shell().properties().card().is_some(),
+        h.state().shell().property_grid().card().is_some(),
         "the card stays open"
     );
     assert!(

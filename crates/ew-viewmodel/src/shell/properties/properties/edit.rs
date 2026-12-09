@@ -45,8 +45,8 @@ impl ShellModel {
         // line's Width stands in More, apart from its Stroke).
         if let Some(first) = self.first_member_row(&key) {
             self.ensure_row_visible(&first, true);
-            self.props.row = Some(first);
-            self.props.popup = None;
+            self.property_grid.row = Some(first);
+            self.property_grid.popup = None;
             return Outcome::Done;
         }
         self.begin_edit(&key, RowAction::Edit, None)
@@ -188,19 +188,19 @@ impl ShellModel {
                 _ => String::new(),
             },
         };
-        self.props.row = Some(key.to_owned());
-        self.props.edit = Some(EditBuffer {
+        self.property_grid.row = Some(key.to_owned());
+        self.property_grid.edit = Some(EditBuffer {
             row: key.to_owned(),
             initial: shown.then(|| buffer.clone()),
             buffer,
         });
-        self.props.error = None;
-        self.props.tag_proposal = None;
-        self.props.choices = None;
-        self.props.popup = None;
+        self.property_grid.error = None;
+        self.property_grid.tag_proposal = None;
+        self.property_grid.choices = None;
+        self.property_grid.popup = None;
         // A choice editor lists its options.
         if crate::properties::opens_choices(&row) {
-            self.props.choices = self.options(&section, &row, "", key);
+            self.property_grid.choices = self.options(&section, &row, "", key);
         }
         Outcome::Done
     }
@@ -394,7 +394,7 @@ impl ShellModel {
 
     /// The project's source language (the sheet's first language), else the object's first.
     pub(super) fn source_language(&self, object: &serde_json::Map<String, Value>) -> String {
-        self.props
+        self.property_grid
             .sheet()
             .and_then(|s| s.languages.first().cloned())
             .or_else(|| object.keys().next().cloned())
@@ -419,7 +419,7 @@ impl ShellModel {
             Ok(Some(t)) => t.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["text"]),
         };
-        if self.props.edit.is_none() {
+        if self.property_grid.edit.is_none() {
             let Some(key) = self.properties_row() else {
                 return Outcome::refused(key!("reason-no-row"));
             };
@@ -428,34 +428,34 @@ impl ShellModel {
                 return started;
             }
         }
-        if let Some(e) = &mut self.props.edit {
+        if let Some(e) = &mut self.property_grid.edit {
             e.buffer.clone_from(&text);
         }
-        self.props.error = None;
-        self.props.tag_proposal = None;
+        self.property_grid.error = None;
+        self.property_grid.tag_proposal = None;
         // A choice editor filters its options by the buffer; other choices go.
         let options = self
-            .props
+            .property_grid
             .choices
             .as_ref()
             .is_some_and(|c| c.kind == ChoiceKind::Options);
-        self.props.choices = None;
+        self.property_grid.choices = None;
         if options
-            && let Some(row_key) = self.props.edit.as_ref().map(|e| e.row.clone())
+            && let Some(row_key) = self.property_grid.edit.as_ref().map(|e| e.row.clone())
             && let Some((section, row)) = self.props_find(&row_key)
         {
-            self.props.choices = self.options(&section, &row, &text, &row_key);
+            self.property_grid.choices = self.options(&section, &row, &text, &row_key);
         }
         Outcome::Done
     }
 
     /// `props.cancel` (Escape in the field): the stored value comes back.
     pub(crate) fn act_props_cancel(&mut self) -> Outcome {
-        self.props.edit = None;
-        self.props.error = None;
-        self.props.tag_proposal = None;
-        self.props.choices = None;
-        self.props.popup = None;
+        self.property_grid.edit = None;
+        self.property_grid.error = None;
+        self.property_grid.tag_proposal = None;
+        self.property_grid.choices = None;
+        self.property_grid.popup = None;
         Outcome::Done
     }
 
@@ -463,7 +463,7 @@ impl ShellModel {
     /// Shift+Tab −1) the editor then opens on the next (the previous) row typed in, so that a sheet's fields are
     /// filled one after the other (a text typed after Tab replaced the one before in the same field).
     pub(crate) fn act_props_commit(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(edit) = self.props.edit.clone() else {
+        let Some(edit) = self.property_grid.edit.clone() else {
             return Outcome::refused(key!("reason-not-editing"));
         };
         // The stored value's text committed unchanged: nothing to write (its display form need not parse back).
@@ -474,7 +474,11 @@ impl ShellModel {
         };
         let step = p.get("step").and_then(Value::as_i64).unwrap_or(0).signum();
         // A refusal, a proposal or a choice keeps its row.
-        if step == 0 || out != Outcome::Done || self.props.edit.is_some() || self.props.card().is_some() {
+        if step == 0
+            || out != Outcome::Done
+            || self.property_grid.edit.is_some()
+            || self.property_grid.card().is_some()
+        {
             return out;
         }
         match self.typed_row_after(&edit.row, step) {
@@ -486,7 +490,7 @@ impl ShellModel {
     /// The row after `key` (`step` 1) or before it (−1) in the sheet's visible order whose value is typed in its
     /// field: one that can be edited now, not a checkbox and not a form's button. `None` at the sheet's end.
     pub(super) fn typed_row_after(&self, key: &str, step: i64) -> Option<String> {
-        let sheet = self.props.sheet.clone()?;
+        let sheet = self.property_grid.sheet.clone()?;
         let rows = self.properties_rows();
         let here = rows.iter().position(|r| r.row.key == key)?;
         let typed = |i: usize| {

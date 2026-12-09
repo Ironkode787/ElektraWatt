@@ -91,7 +91,7 @@ pub fn field_words(field: &str) -> String {
 impl ShellModel {
     /// The parts selected together, while there are several.
     pub fn many_sheet(&self) -> Option<&ManySheet> {
-        self.parts.as_deref()?.many.as_deref()
+        self.parts_place.as_deref()?.many.as_deref()
     }
 
     /// The sheet of the part `param` names (`id:…`, `lib:…/…`).
@@ -122,7 +122,7 @@ impl ShellModel {
     /// Shift (`range`, the rows from the open part to it, in the list's order): two or more parts make the sheet of
     /// many; one left opens as its own sheet.
     pub(in crate::shell) fn select_many(&mut self, part: &str, range: bool) -> Outcome {
-        let Some(place) = self.parts.as_deref() else {
+        let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
         if place.sheet.as_ref().is_some_and(|o| o.changed) || place.many.as_ref().is_some_and(|m| m.changed) {
@@ -162,7 +162,7 @@ impl ShellModel {
         }
         match chosen.as_slice() {
             [] => {
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     place.many = None;
                     place.sheet = None;
                 }
@@ -170,7 +170,7 @@ impl ShellModel {
             }
             [one] => {
                 let one = one.clone();
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     place.many = None;
                 }
                 self.dispatch("parts.open", &serde_json::json!({ "part": one }))
@@ -191,7 +191,7 @@ impl ShellModel {
         }
         let plain: Vec<PartSheet> = sheets.iter().map(|(s, _)| s.clone()).collect();
         let fields = ew_api::parts_many::shared_fields(&plain);
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.sheet = None;
             place.asking = None;
             place.many = Some(Box::new(ManySheet {
@@ -286,7 +286,11 @@ impl ShellModel {
                     Outcome::Done => String::new(),
                 };
                 let message = strings::format(key!("parts-many-refused"), &[&number, &why]);
-                if let Some(m) = self.parts.as_deref_mut().and_then(|p| p.many.as_deref_mut()) {
+                if let Some(m) = self
+                    .parts_place
+                    .as_deref_mut()
+                    .and_then(|p| p.many.as_deref_mut())
+                {
                     m.error = Some(message.clone());
                 }
                 Outcome::Failed { message }
@@ -475,7 +479,7 @@ impl ShellModel {
     /// After a Save of his own parts is written and committed: the toast `said` with the parts kept with them, the
     /// list again, and the sheet of several over the kept parts.
     fn own_saved(&mut self, save: &ew_api::parts_many::OwnSave, said: Option<String>, undo: bool) {
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             if let Some(open) = place.sheet.as_mut() {
                 open.changed = false;
             }
@@ -492,7 +496,11 @@ impl ShellModel {
         if let Some(text) = text {
             self.notify(text, undo);
         }
-        if let Some(m) = self.parts.as_deref_mut().and_then(|p| p.many.as_deref_mut()) {
+        if let Some(m) = self
+            .parts_place
+            .as_deref_mut()
+            .and_then(|p| p.many.as_deref_mut())
+        {
             for p in &mut m.parts {
                 if let Some((_, to)) = save.moved.iter().find(|(from, _)| *p == format!("id:{from}")) {
                     *p = format!("id:{to}");
@@ -529,7 +537,7 @@ impl ShellModel {
         // The parts as they are saved: what was typed and not saved is not in the file, and the toast says so.
         let (named, typed): (Vec<String>, bool) = match (
             self.many_sheet(),
-            self.parts.as_deref().and_then(|p| p.sheet.as_ref()),
+            self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()),
         ) {
             (Some(m), _) => (m.parts.clone(), m.changed),
             (None, Some(open)) if !open.sheet.new => {

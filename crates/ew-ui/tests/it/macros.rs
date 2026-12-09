@@ -205,7 +205,7 @@ fn insert_the_control_macro_on_folio_106_from_the_macros_navigator() {
     let rev = h.state().shell().revision().unwrap();
     h.get_by_label("Apply").click();
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     assert_eq!(h.state().shell().revision(), Some(rev + 1), "one transaction");
     assert!(reps(&h) > before);
     dispatch(&mut h, "edit.undo", json!({}));

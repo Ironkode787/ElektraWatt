@@ -52,7 +52,7 @@ fn a_tag_scheme_is_edited_in_its_words_and_an_unknown_word_is_refused() {
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     let stored =
-        |s: &ShellModel| match find_row(s.properties().sheet().expect("a sheet"), "device/tag.scheme") {
+        |s: &ShellModel| match find_row(s.property_grid().sheet().expect("a sheet"), "device/tag.scheme") {
             Some((_, row)) => match &row.value {
                 RowValue::One { json, .. } => Some(json.clone()),
                 _ => None,
@@ -78,12 +78,12 @@ fn a_tag_scheme_is_edited_in_its_words_and_an_unknown_word_is_refused() {
     assert!(found, "a device numbered as a child");
     for (language, shown) in [("en", "Child"), ("nl", "Onderliggend")] {
         done(&mut shell, "view.language", json!({ "value": language }));
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let (_, row) = find_row(sheet, "device/tag.scheme").expect("the row");
         assert_eq!(value_text(row), shown, "{language}");
         done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
         assert_eq!(
-            shell.properties().edit().map(|e| e.buffer.as_str()),
+            shell.property_grid().edit().map(|e| e.buffer.as_str()),
             Some(shown),
             "{language}"
         );
@@ -143,7 +143,7 @@ fn a_tagged_value_that_holds_none_offers_its_words() {
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     done(&mut shell, "select.set", json!({"refs": ["tag:-101Q1"]}));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "device/tag.scheme").expect("the row");
     assert!(
         matches!(
@@ -158,7 +158,7 @@ fn a_tagged_value_that_holds_none_offers_its_words() {
         row.value
     );
     done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
-    let choices = shell.properties().choices().expect("the words");
+    let choices = shell.property_grid().choices().expect("the words");
     assert!(
         choices
             .items
@@ -190,7 +190,7 @@ fn the_fact_line_says_the_form_of_a_tagged_value_only() {
     let mut checked = false;
     for id in ids {
         done(&mut shell, "select.set", json!({"ids": [id]}));
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let is_bus = matches!(
             find_row(sheet, "connection/kind"),
             Some((_, row)) if matches!(&row.value, RowValue::One { json, .. } if json.get("bus").is_some())
@@ -213,7 +213,7 @@ fn the_fact_line_says_the_form_of_a_tagged_value_only() {
 /// A value shown in words is read back in them: the sheet's row `key` as (shown text, stored JSON), `None` while it
 /// has no value.
 fn shown(s: &ShellModel, key: &str) -> Option<(String, Value)> {
-    let (_, row) = find_row(s.properties().sheet().expect("a sheet"), key)?;
+    let (_, row) = find_row(s.property_grid().sheet().expect("a sheet"), key)?;
     match &row.value {
         RowValue::One { json, text } => Some((text.clone(), json.clone())),
         _ => None,
@@ -238,7 +238,7 @@ fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
     let (text, was) = shown(&shell, "logical_net/master").expect("a master");
     done(&mut shell, "props.edit", json!({"row": "logical_net/master"}));
     assert_eq!(
-        shell.properties().edit().map(|e| e.buffer.clone()),
+        shell.property_grid().edit().map(|e| e.buffer.clone()),
         Some(text.clone())
     );
     done(&mut shell, "props.cancel", json!({}));
@@ -321,7 +321,7 @@ fn a_part_of_a_tagged_value_is_a_row_that_writes_the_whole_value() {
     done(&mut shell, "select.set", json!({"ids": [BUS_LINE]}));
     let part = "connection/kind.bus.plug_a.termination";
     let (_, before) = shown(&shell, part).expect("the plug's termination as a row");
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, part).expect("the row");
     assert!(row.actions.contains(&ew_viewmodel::properties::RowAction::Edit));
     // The form's member is a heading over its parts, never a second editor of the same value; a plug, which can be
@@ -373,7 +373,7 @@ fn a_plug_taken_off_keeps_its_heading_naming_the_plugs_row() {
         "props.action",
         json!({"row": plug_a, "action": "clear"}),
     );
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, plug_a).expect("the plug's heading stays");
     assert!(row.value == RowValue::Absent && row.actions.is_empty(), "{row:?}");
     assert!(find_row(sheet, &format!("{plug_a}.termination")).is_none());
@@ -403,7 +403,7 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     done(&mut shell, "select.set", json!({"ids": []}));
-    let block = (shell.properties().sheet().expect("907").sections.iter())
+    let block = (shell.property_grid().sheet().expect("907").sections.iter())
         .find(|x| x.kind == "report_block")
         .map(|x| x.targets[0].to_string())
         .expect("907's block");
@@ -418,7 +418,7 @@ fn the_cells_of_a_map_are_rows_of_their_own() {
     );
     let cell = "report_block/added_rows[0].cells.label";
     assert_eq!(shown(&shell, cell).map(|(_, j)| j), Some(json!("X9")));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, map) = find_row(sheet, "report_block/added_rows[0].cells").expect("the map");
     assert!(
         !map.actions.contains(&ew_viewmodel::properties::RowAction::Edit),
@@ -446,7 +446,7 @@ fn no_editor_opens_on_json_text() {
     let (mut opened, mut refused) = (0, 0);
     let mut walk = |shell: &mut ShellModel| {
         let rows: Vec<(String, String, bool)> = shell
-            .properties()
+            .property_grid()
             .sheet()
             .map(|sheet| {
                 sheet
@@ -473,7 +473,7 @@ fn no_editor_opens_on_json_text() {
             if !offered {
                 // Enter on a heading moves to its first member row: no editor opens.
                 assert!(
-                    !matches!(outcome, Outcome::Done) || shell.properties().edit().is_none(),
+                    !matches!(outcome, Outcome::Done) || shell.property_grid().edit().is_none(),
                     "{key} offers no Edit but opens"
                 );
                 refused += 1;
@@ -490,7 +490,7 @@ fn no_editor_opens_on_json_text() {
             }
             opened += 1;
             let buffer = shell
-                .properties()
+                .property_grid()
                 .edit()
                 .map(|e| e.buffer.clone())
                 .unwrap_or_default();
@@ -587,7 +587,7 @@ fn the_choices_offer_every_form_that_can_be_made() {
     );
     done(&mut shell, "props.edit", json!({"row": "device/tag.scheme"}));
     let items: Vec<String> = shell
-        .properties()
+        .property_grid()
         .choices()
         .expect("choices")
         .items
@@ -598,7 +598,7 @@ fn the_choices_offer_every_form_that_can_be_made() {
     let named = items.iter().position(|t| t == "Named").expect("Named");
     done(&mut shell, "props.choose", json!({"index": named}));
     assert_eq!(
-        shell.properties().edit().map(|e| e.buffer.clone()),
+        shell.property_grid().edit().map(|e| e.buffer.clone()),
         Some("Named ".to_owned())
     );
     // Enter on the word alone says that the value is missing, not that the word it offered is none of its choices.

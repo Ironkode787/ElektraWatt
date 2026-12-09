@@ -447,7 +447,7 @@ impl ShellModel {
 
     /// The set an import brought into Parts, while it shows.
     pub fn import_set(&self) -> Option<&ImportSet> {
-        self.parts.as_deref()?.set.as_deref()
+        self.parts_place.as_deref()?.set.as_deref()
     }
 
     /// `workshop.add_generic`: Add the generic stock (doc 07 §2.5): the starter's generic stock parts the
@@ -481,8 +481,11 @@ impl ShellModel {
                 .map(|e| e.to_string_lossy().to_ascii_lowercase())
                 .unwrap_or_default()
         });
-        let drawing =
-            self.symbol_editor().is_some() || self.parts.as_deref().is_some_and(|place| place.shelf_symbols);
+        let drawing = self.symbol_editor().is_some()
+            || self
+                .parts_place
+                .as_deref()
+                .is_some_and(|place| place.shelf_symbols);
         let parts_too =
             |e: &str| matches!(e, "csv" | "xlsx" | "dxf") || crate::shell::EplanKind::of(e).is_some();
         let symbol = match extension.as_deref() {
@@ -523,7 +526,7 @@ impl ShellModel {
     /// words). `None` where the import goes on.
     fn place_for_set(&mut self) -> Option<Outcome> {
         if self
-            .parts
+            .parts_place
             .as_deref()
             .and_then(|p| p.sheet.as_ref())
             .is_some_and(|o| o.changed)
@@ -603,7 +606,7 @@ impl ShellModel {
         input: Option<catalog::ImportInput>,
         project: Option<(usize, usize)>,
     ) {
-        let Some(place) = self.parts.as_deref_mut() else {
+        let Some(place) = self.parts_place.as_deref_mut() else {
             return;
         };
         let keep_row = place.set.as_deref().and_then(|s| s.row);
@@ -730,7 +733,7 @@ impl ShellModel {
             (!updates.matched.is_empty()).then_some((updates.matched.len(), changed))
         });
         self.show_set(Some(set), None, Some(input), project);
-        if let Some(shown) = self.parts.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
+        if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
             shown.held = held;
         }
         Outcome::Done
@@ -772,7 +775,7 @@ impl ShellModel {
             Ok(c) => c,
             // My parts changed since the table was read: nothing is written, the rows are judged anew and shown.
             Err(ew_api::parts_set::SetSaveError::Changed(fresh)) => {
-                if let Some(shown) = self.parts.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
+                if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
                     shown.set = Some(*fresh);
                 }
                 self.parts_refresh();
@@ -800,7 +803,7 @@ impl ShellModel {
             _ => Ok(()),
         };
         self.libraries_changed();
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.set = None;
             place.scope = ew_api::parts::PartScope::Mine;
         }
@@ -821,7 +824,7 @@ impl ShellModel {
 
     /// Discard of the set: it goes, nothing of it saved; the list shows All again.
     pub(crate) fn discard_set(&mut self) -> Outcome {
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.set = None;
             if place.scope == ew_api::parts::PartScope::Import {
                 place.scope = ew_api::parts::PartScope::All;
@@ -998,7 +1001,7 @@ impl ShellModel {
         };
         let in_place = self.import_set().is_some_and(|s| s.map.is_some());
         let taken = if in_place {
-            self.parts
+            self.parts_place
                 .as_deref_mut()
                 .and_then(|p| p.set.as_deref_mut())
                 .and_then(|s| s.map.take())
@@ -1072,7 +1075,7 @@ impl ShellModel {
             match input {
                 Some(input) => self.read_set(input, map),
                 None => {
-                    if let Some(s) = self.parts.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
+                    if let Some(s) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
                         s.map = Some(map);
                     }
                 }

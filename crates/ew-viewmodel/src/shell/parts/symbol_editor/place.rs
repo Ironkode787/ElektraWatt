@@ -288,7 +288,7 @@ impl ShellModel {
         self.symbol_editor = Some(editor);
         self.tools.picker = None;
         self.enter_place();
-        if let Some(place) = self.parts.as_deref_mut() {
+        if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = false;
         }
     }
@@ -308,7 +308,7 @@ impl ShellModel {
                 Some(editor) => {
                     editor.shown = true;
                     self.enter_place();
-                    if let Some(place) = self.parts.as_deref_mut() {
+                    if let Some(place) = self.parts_place.as_deref_mut() {
                         place.aside = false;
                     }
                     Outcome::Done
@@ -320,7 +320,7 @@ impl ShellModel {
             return out;
         }
         // From a page shown in the project's window; in Parts a symbol of his own.
-        let page = (self.parts.is_none() || self.parts.as_deref().is_some_and(|p| p.aside))
+        let page = (self.parts_place.is_none() || self.parts_place.as_deref().is_some_and(|p| p.aside))
             .then(|| self.page_drawing())
             .flatten();
         let made = match like.as_deref() {
@@ -499,14 +499,14 @@ impl ShellModel {
         }
         let Some(piece) = p.get("piece").and_then(Value::as_u64) else {
             return match &mut self.symbol_editor {
-                Some(editor) if self.parts.is_some() => {
+                Some(editor) if self.parts_place.is_some() => {
                     editor.shown = true;
                     Outcome::Done
                 }
                 _ => Outcome::refused(key!("reason-no-drawing-in-hand")),
             };
         };
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         if !open.editable() {
@@ -724,7 +724,7 @@ impl ShellModel {
             }
             return Outcome::Done;
         }
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let Some(row) = open.sheet.pieces.get(of.index).cloned() else {
@@ -877,7 +877,7 @@ impl ShellModel {
     /// §2.7): the bus symbol a page draws the part's devices with now (his own, else the program's) as a new drawing of
     /// his own, named after the part; Done saves it with his parts and the part names it.
     fn own_bus_symbol(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         if !open.editable() || !(open.sheet.new || open.sheet.own) {
@@ -1128,8 +1128,8 @@ impl ShellModel {
         if !matches!(editor.purpose, Drawing::Page(_)) {
             return;
         }
-        if (self.parts.as_deref()).is_some_and(|p| p.origin == Origin::Project && p.sheet.is_none()) {
-            self.parts = None;
+        if (self.parts_place.as_deref()).is_some_and(|p| p.origin == Origin::Project && p.sheet.is_none()) {
+            self.parts_place = None;
             self.parts_alone = None;
         } else {
             self.step_aside();

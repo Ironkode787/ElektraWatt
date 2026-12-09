@@ -16,7 +16,7 @@ const CREATED: &str = "project/master.created";
 
 /// The value text of the property row `key`.
 fn shown(shell: &ShellModel, key: &str) -> String {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     match &find_row(sheet, key)
         .unwrap_or_else(|| panic!("no row {key}"))
         .1

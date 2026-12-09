@@ -16,7 +16,7 @@ const ROW: &str = "project/settings.drawing.wire_numbers";
 
 /// The label and the checkbox's state of the wire-number switch among the project's rows the filter `filter` leaves.
 fn row_under_filter(s: &ShellModel, filter: &str) -> Option<(String, bool)> {
-    let sheet = s.properties().sheet()?;
+    let sheet = s.property_grid().sheet()?;
     rows_on_show(&lay_out(
         sheet,
         face_of(sheet),

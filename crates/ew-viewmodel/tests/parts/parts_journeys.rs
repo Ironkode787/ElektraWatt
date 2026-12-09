@@ -717,7 +717,7 @@ fn a_save_leaves_nothing_waiting_and_another_part_opens_at_once() {
     done(&mut s, "parts.open", json!({"part": "CARD-1"}));
     fill(&mut s, &[("description", "Contactor")]);
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "no card");
+    assert!(s.property_grid().card().is_none(), "no card");
     assert!(
         ew_viewmodel::status::waiting_text(&s).is_none(),
         "the status bar has no waiting field"

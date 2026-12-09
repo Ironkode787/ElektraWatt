@@ -107,7 +107,7 @@ impl ShellModel {
     /// (zero counts left out), or `None` without a card. The window paints it under the tab's header; the text interface
     /// prints it for a bulk or table card, which has no inline card of its own.
     pub fn preview_summary(&self) -> Option<String> {
-        let card = self.props.card()?;
+        let card = self.property_grid.card()?;
         // A route card's summary is its plan's lead, and so is an Arrange and route card's; the lead is worded here, where
         // it is drawn.
         if let crate::properties::CardOrigin::Route { lead, .. } = &card.origin {
@@ -159,7 +159,7 @@ impl ShellModel {
     /// whose tab was closed is cancelled; no card forgets the lists and, when the card chain opened the tab, closes it
     /// (a tab the user opened by hand stays; a fitted, untouched view refits to the freed space).
     pub(super) fn sync_preview(&mut self) {
-        let Some(key) = self.props.card().map(card_key) else {
+        let Some(key) = self.property_grid.card().map(card_key) else {
             let close = self.preview.key.is_some() && self.preview.opened_by_card;
             self.preview.clear();
             if close && self.preview_shown() {
@@ -171,7 +171,7 @@ impl ShellModel {
         if self.preview.key.as_ref() == Some(&key) {
             if !self.preview_shown() {
                 // The tab was closed with the card pending: the card is cancelled.
-                self.props.card = None;
+                self.property_grid.card = None;
                 self.preview.clear();
             }
             return;
@@ -199,7 +199,7 @@ impl ShellModel {
         self.preview.clear();
         let rows = self.page_rows().to_vec();
         let calls = &self.calls;
-        let (Some(project), Some(card)) = (&self.project, self.props.card.as_ref()) else {
+        let (Some(project), Some(card)) = (&self.project, self.property_grid.card.as_ref()) else {
             return;
         };
         let Ok(preview) = &card.preview.result else {
@@ -361,7 +361,7 @@ impl ShellModel {
     /// number changes), as a Properties row is; else its card, which names what else changes.
     pub(super) fn set_standard(&mut self, cmd: &dyn DynCommand, reason: Key<'static>) -> Outcome {
         let out = self.preview_host_card(cmd, reason);
-        let alone = self.props.card().is_some_and(|c| {
+        let alone = self.property_grid.card().is_some_and(|c| {
             c.changes <= 1
                 && c.preview.derived.is_empty()
                 && c.preview
@@ -369,10 +369,10 @@ impl ShellModel {
                     .as_ref()
                     .is_ok_and(|p| p.outcome().notices.is_empty())
         });
-        match self.props.card.take() {
+        match self.property_grid.card.take() {
             Some(card) if out == Outcome::Done && alone => self.apply_bulk_card(card),
             card => {
-                self.props.card = card;
+                self.property_grid.card = card;
                 out
             }
         }
@@ -410,7 +410,7 @@ impl ShellModel {
         let derived = project.session.derived_diff(&preview);
         let changes = preview.diff().len();
         let edit = PendingEdit::for_command(command.clone());
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: command.params,
@@ -434,7 +434,7 @@ impl ShellModel {
             return Outcome::Done;
         };
         if let Some(message) = card.preview.refusal_words() {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
@@ -789,7 +789,7 @@ impl ShellModel {
     /// other); the card says when a released revision stands behind the project and when the pages print the
     /// potentials' codes, and counts the numbers that change and stay.
     pub(crate) fn act_wires_renumber(&mut self, p: &Map<String, Value>) -> Outcome {
-        let open = self.props.card().and_then(|c| match &c.origin {
+        let open = self.property_grid.card().and_then(|c| match &c.origin {
             CardOrigin::Wires(w) => Some((w.scope, w.include_frozen)),
             _ => None,
         });
@@ -847,7 +847,7 @@ impl ShellModel {
         };
         let out = self.preview_host_card_as(&command, key!("reason-bulk"), CardOrigin::Wires(Box::new(card)));
         // The lead counts what the plan changes: the numbers, the rows of the wire list and the wire markers.
-        let lead = self.props.card().and_then(|c| {
+        let lead = self.property_grid.card().and_then(|c| {
             let preview = c.preview.result.as_ref().ok()?;
             let (in_scope, changed, markers) =
                 self.project.as_ref()?.session.renumber_wires_counts(preview)?;
@@ -858,7 +858,7 @@ impl ShellModel {
             ))
         });
         if let (Some(lead), Some(CardOrigin::Wires(w))) =
-            (lead, self.props.card.as_mut().map(|c| &mut c.origin))
+            (lead, self.property_grid.card.as_mut().map(|c| &mut c.origin))
         {
             w.lead = Some(lead);
         }

@@ -63,7 +63,7 @@ impl ShellModel {
                 .into_iter()
                 .find(|r| r.name.eq_ignore_ascii_case(text.trim()))
         {
-            self.props.choices = None;
+            self.property_grid.choices = None;
             return self.commit_value(key, Value::String(style.key), text.to_owned(), Vec::new());
         }
         // A Connection grid typed in its words is that grid.
@@ -72,7 +72,7 @@ impl ShellModel {
                 .into_iter()
                 .find(|(words, _)| words.eq_ignore_ascii_case(text.trim()))
         {
-            self.props.choices = None;
+            self.property_grid.choices = None;
             return self.commit_value(key, value, text.to_owned(), Vec::new());
         }
         // A form typed by its name in the window's language is that form.
@@ -83,7 +83,7 @@ impl ShellModel {
                     .find(|(_, name)| name.eq_ignore_ascii_case(text.trim()))
             })
         {
-            self.props.choices = None;
+            self.property_grid.choices = None;
             return self.commit_value(key, Value::String(id.to_string()), text.to_owned(), Vec::new());
         }
         // A Surface typed in the window's words is that surface, by its ID.
@@ -128,19 +128,19 @@ impl ShellModel {
                 );
             }
             if matches!(&row.value, RowValue::One { text: shown, .. } if shown.trim() == text.trim()) {
-                self.props.edit = None;
-                self.props.error = None;
-                self.props.tag_proposal = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
+                self.property_grid.tag_proposal = None;
                 return Outcome::Done;
             }
         }
         if self
-            .props
+            .property_grid
             .choices
             .as_ref()
             .is_some_and(|c| c.kind == ChoiceKind::Options)
         {
-            self.props.choices = None;
+            self.property_grid.choices = None;
         }
         let project = or_return!(crate::shell::gated(&self.project));
         // Frame of the lists reads a form as a list's Form row does, and refuses as it does.
@@ -160,7 +160,7 @@ impl ShellModel {
                 None => return failed(key!("error-bad-param"), &["choice"]),
             },
             (Err(InputError::Ambiguous { choices }), None) => {
-                self.props.choices = Some(Choices {
+                self.property_grid.choices = Some(Choices {
                     row: key.to_owned(),
                     items: choices,
                     details: Vec::new(),
@@ -261,9 +261,9 @@ impl ShellModel {
                 .zip(value.get("den").and_then(Value::as_i64))
                 .and_then(|(n, d)| crate::shell::creation::page_grid_word(n, d))
         {
-            self.props.edit = None;
-            self.props.error = None;
-            self.props.choices = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
+            self.property_grid.choices = None;
             if let Some(out) = self.grid_question(page, word) {
                 return out;
             }
@@ -271,8 +271,8 @@ impl ShellModel {
         // A bus device's PLC row gives it to the PLC chosen, or to a new one.
         if matches!(&row.route, crate::properties::EditRoute::Command { command } if command == "plc.add_to_plc")
         {
-            self.props.edit = None;
-            self.props.error = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
             let mut params = Map::new();
             if let Some(device) = section.targets.first() {
                 params.insert("device".to_owned(), Value::String(device.to_string()));
@@ -345,13 +345,13 @@ impl ShellModel {
         let unchanged = current.as_ref() == Some(&new) || (current.is_none() && new.is_null());
         // The Printed label row is the function text under another key, not an override.
         if unchanged && (!(is_derived(&row) && row.path == member) || row.key == PRINTED_LABEL_ROW) {
-            self.props.edit = None;
-            self.props.error = None;
-            self.props.tag_proposal = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
+            self.property_grid.tag_proposal = None;
             return Outcome::Done;
         }
         let edit = self.pending_edit(&section, &row, &member, value, new, base, typed);
-        self.props.notes = notes;
+        self.property_grid.notes = notes;
         self.run_edit(edit, false)
     }
 
@@ -379,8 +379,8 @@ impl ShellModel {
         let same_value =
             matches!(&row.value, RowValue::One { json: Value::String(v), .. } if v == text.trim());
         if shown.as_deref().map(str::trim) == Some(text.trim()) || same_value {
-            self.props.edit = None;
-            self.props.error = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
             return Outcome::Done;
         }
         let project = or_return!(crate::shell::gated(&self.project));
@@ -444,8 +444,8 @@ impl ShellModel {
                 key!("toast-position-held"),
                 &[&position.to_string(), &tag(parent), &tag(holder)],
             );
-            self.props.edit = None;
-            self.props.error = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
             let swap = self.session_validity().map(|v| {
                 crate::notifications::Offer::new(
                     "swap",
@@ -527,8 +527,8 @@ impl ShellModel {
             RowValue::Varies { .. } => None,
         };
         if current.as_deref() == Some(label.as_str()) {
-            self.props.edit = None;
-            self.props.error = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
             return Outcome::Done;
         }
         let project = or_return!(crate::shell::gated(&self.project));
@@ -638,7 +638,7 @@ impl ShellModel {
     /// The commit path of an edit: the exposure guard, one preview, the policy, then the commit or the card.
     /// `card` forces the card (a rebuilt stale card).
     pub(super) fn run_edit(&mut self, edit: PendingEdit, card: bool) -> Outcome {
-        self.props.tag_proposal = None;
+        self.property_grid.tag_proposal = None;
         let row = edit.row.clone();
         let project = or_return!(crate::shell::gated(&self.project));
         let Some(meta) = project.session.command_meta(&edit.command.name) else {
@@ -692,14 +692,14 @@ impl ShellModel {
                 // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
                     message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
-                    self.props.tag_proposal = Some(proposal);
+                    self.property_grid.tag_proposal = Some(proposal);
                 }
                 self.error_under_row(row, message.clone());
-                self.props.card = None;
+                self.property_grid.card = None;
                 Outcome::Failed { message }
             }
             (Decision::Direct, Ok(preview)) if !card => {
-                self.props.card = None;
+                self.property_grid.card = None;
                 let state = PreviewState {
                     base_rev: rev,
                     command: edit.command.params.clone(),
@@ -714,7 +714,7 @@ impl ShellModel {
                     Decision::Card(r) => r,
                     _ => key!("reason-rebuilt"),
                 };
-                self.props.card = Some(Card {
+                self.property_grid.card = Some(Card {
                     preview: PreviewState {
                         base_rev: rev,
                         command: edit.command.params.clone(),
@@ -728,9 +728,9 @@ impl ShellModel {
                     edit,
                     origin: CardOrigin::Properties,
                 });
-                self.props.edit = None;
-                self.props.error = None;
-                self.props.tag_proposal = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
+                self.property_grid.tag_proposal = None;
                 Outcome::Done
             }
         }
@@ -746,17 +746,17 @@ impl ShellModel {
             .flatten();
         // Things of one face are counted by their own words ("4 devices, 3 cable glands"), as the sheet's title counts
         // them, not by the record kind of the first of them.
-        let things = (self.props.sheet())
+        let things = (self.property_grid.sheet())
             .filter(|s| s.header.thing.is_some())
             .map(|s| s.header.title.clone());
         let outcome = self.commit(&edit.command, Kept::Card(state, section.as_ref()));
         match &outcome {
             Outcome::Done => {
-                self.props.edit = None;
-                self.props.error = None;
-                self.props.tag_proposal = None;
-                self.props.choices = None;
-                self.props.popup = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
+                self.property_grid.tag_proposal = None;
+                self.property_grid.choices = None;
+                self.property_grid.popup = None;
                 // The toast: the count of a change of several records, then what the command did beside the row (its
                 // outcome's notices, which a card lists before Apply), each a sentence of its own, with Undo.
                 let mut sentences: Vec<String> = Vec::new();
@@ -880,9 +880,9 @@ impl ShellModel {
             None => strings::format(key!("props-join-proposal"), &[&proposal.tag]),
         };
         // The message says what the person can do: the "Join …" button under the row.
-        self.props.choices = None;
+        self.property_grid.choices = None;
         self.error_under_row(key.to_owned(), shown.clone());
-        self.props.tag_proposal = Some(crate::properties::TagProposal {
+        self.property_grid.tag_proposal = Some(crate::properties::TagProposal {
             row: key.to_owned(),
             tag: proposal.tag,
             counter: String::new(),
@@ -895,21 +895,25 @@ impl ShellModel {
     /// `props.accept_tag_proposal` (the "Use -102F2" button under a refused tag-letter edit): commits the proposal
     /// in one undo step; the tag stays unfrozen and the toast names the new tag and its counter.
     pub(crate) fn act_props_accept_tag_proposal(&mut self) -> Outcome {
-        let Some(proposal) = self.props.tag_proposal.take() else {
+        let Some(proposal) = self.property_grid.tag_proposal.take() else {
             return Outcome::refused(key!("reason-no-tag-proposal"));
         };
         // A proposal is accepted only while its refusal is on show and the project has not changed since (a stale
         // proposal would set another device's or another state's tag).
-        let on_show = self.props.error.as_ref().is_some_and(|(r, _)| *r == proposal.row);
+        let on_show = self
+            .property_grid
+            .error
+            .as_ref()
+            .is_some_and(|(r, _)| *r == proposal.row);
         if !on_show || self.revision() != Some(proposal.base_rev) {
             return Outcome::refused(key!("reason-no-tag-proposal"));
         }
         let section = self.props_find(&proposal.row).map(|(s, _)| s);
         let (outcome, notices) = self.run_logged_or_commit(&proposal.command, section.as_ref());
         if outcome == Outcome::Done {
-            self.props.edit = None;
-            self.props.error = None;
-            self.props.tag_proposal = None;
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
+            self.property_grid.tag_proposal = None;
             let toast = if let Ok(Some(join)) = proposal.command.parse::<JoinDevice>() {
                 self.joined_toast(join.rep.as_uuid(), &notices)
             } else {
@@ -997,11 +1001,11 @@ impl ShellModel {
     /// The refusal under a device row's F2 field (the grid's error line of the tag's rows) and its proposal.
     pub fn nav_rename_error(&self) -> Option<(&str, Option<&crate::properties::TagProposal>)> {
         self.rename.as_ref().filter(|r| r.tag)?;
-        let (row, message) = self.props.error()?;
+        let (row, message) = self.property_grid.error()?;
         if !matches!(row, TAG_ROW | "device/tag.letter" | "device/tag.counter") {
             return None;
         }
-        let proposal = self.props.tag_proposal().filter(|p| p.row == row);
+        let proposal = self.property_grid.tag_proposal().filter(|p| p.row == row);
         Some((message, proposal))
     }
 
@@ -1089,7 +1093,7 @@ impl ShellModel {
             let Some(step) = step.as_i64() else {
                 return failed(key!("error-bad-param"), &["step"]);
             };
-            let Some(c) = &mut self.props.choices else {
+            let Some(c) = &mut self.property_grid.choices else {
                 return Outcome::refused(key!("reason-no-choices"));
             };
             if c.items.is_empty() {
@@ -1109,20 +1113,20 @@ impl ShellModel {
                 Some(i) => i,
                 None => return failed(key!("error-bad-param"), &["index"]),
             },
-            None => match self.props.choices.as_ref().and_then(|c| c.index) {
+            None => match self.property_grid.choices.as_ref().and_then(|c| c.index) {
                 Some(i) => i,
-                None if self.props.edit.is_some() => return self.act_props_commit(&Map::new()),
+                None if self.property_grid.edit.is_some() => return self.act_props_commit(&Map::new()),
                 None => return failed(key!("error-missing-param"), &["index"]),
             },
         };
-        if let Some(Popup::Actions { row, .. }) = self.props.popup.clone() {
+        if let Some(Popup::Actions { row, .. }) = self.property_grid.popup.clone() {
             if self.props_find(&row).is_none() {
                 return failed(key!("error-no-row"), &[&row]);
             }
             let Some(item) = self.row_menu(&row).get(index).copied() else {
                 return failed(key!("error-bad-param"), &["index"]);
             };
-            self.props.popup = None;
+            self.property_grid.popup = None;
             return match item {
                 RowMenuItem::Action(action) => self.row_action(&row, action),
                 RowMenuItem::MakeVariable => {
@@ -1188,11 +1192,11 @@ impl ShellModel {
                 }
             };
         }
-        let Some(choices) = self.props.choices.take() else {
+        let Some(choices) = self.property_grid.choices.take() else {
             return Outcome::refused(key!("reason-no-choices"));
         };
         let Some((_, value)) = choices.items.get(index).cloned() else {
-            self.props.choices = Some(choices);
+            self.property_grid.choices = Some(choices);
             return failed(key!("error-bad-param"), &["index"]);
         };
         // New medium… opens its form; the medium it makes is set on the row's tubes.
@@ -1201,9 +1205,9 @@ impl ShellModel {
                 matches!(&r.route, crate::properties::EditRoute::Command { command } if command == DefineMedium::NAME)
             })
         {
-            self.props.edit = None;
+            self.property_grid.edit = None;
             let out = self.act_fluid_medium_new(&Map::new());
-            self.props.medium_for = Some(choices.row.clone());
+            self.property_grid.medium_for = Some(choices.row.clone());
             return out;
         }
         // A form that needs a member of a person's own: its word and a space go into the editor, which stays open.
@@ -1213,13 +1217,13 @@ impl ShellModel {
                 .props_find(&choices.row)
                 .is_some_and(|(_, r)| matches!(r.ty.inner(), crate::properties::FieldType::Variant(_)))
         {
-            if let Some(edit) = self.props.edit.as_mut() {
+            if let Some(edit) = self.property_grid.edit.as_mut() {
                 edit.buffer.clone_from(started);
             }
             return Outcome::Done;
         }
         let typed = self
-            .props
+            .property_grid
             .edit
             .as_ref()
             .map_or_else(String::new, |e| e.buffer.clone());

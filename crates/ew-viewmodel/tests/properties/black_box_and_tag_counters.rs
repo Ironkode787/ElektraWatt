@@ -75,15 +75,15 @@ fn a_refused_letter_edit_offers_the_next_free_counter_in_one_step() {
     );
     assert!(!message.contains("props."), "never a command's name: {message}");
     // The window's text under the field names the tag, never the action ID.
-    let (_, shown) = s.properties().error().expect("the refusal under the field");
+    let (_, shown) = s.property_grid().error().expect("the refusal under the field");
     assert!(shown.ends_with(". Use -102F2 to accept it."), "{shown}");
     assert!(!shown.contains("props."), "{shown}");
-    let proposal = s.properties().tag_proposal().expect("a proposal").clone();
+    let proposal = s.property_grid().tag_proposal().expect("a proposal").clone();
     assert_eq!(proposal.tag, "-102F2");
     let rev = s.revision();
     done(&mut s, "props.accept_tag_proposal", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
-    assert!(s.properties().tag_proposal().is_none());
+    assert!(s.property_grid().tag_proposal().is_none());
     let t = toast(&s);
     assert!(t.contains("-102F2") && t.contains("counter 2"), "{t}");
     done(&mut s, "select.set", json!({"refs": ["tag:-102F2"]}));
@@ -136,7 +136,7 @@ fn a_strip_tag_proposal_names_the_counter_not_the_page_digits() {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    let proposal = s.properties().tag_proposal().expect("a proposal").clone();
+    let proposal = s.property_grid().tag_proposal().expect("a proposal").clone();
     assert!(proposal.tag.starts_with("-Y103"), "{proposal:?} {message}");
     assert_eq!(
         proposal.counter,
@@ -163,7 +163,7 @@ fn a_stale_tag_proposal_is_refused() {
         s.dispatch("props.set", &json!({"row": "device/tag.letter", "value": "F"})),
         Outcome::Failed { .. }
     ));
-    assert!(s.properties().tag_proposal().is_some());
+    assert!(s.property_grid().tag_proposal().is_some());
     done(&mut s, "select.set", json!({"refs": ["tag:-102F1"]}));
     let rev = s.revision();
     assert_eq!(
@@ -179,7 +179,7 @@ fn a_stale_tag_proposal_is_refused() {
         s.dispatch("props.set", &json!({"row": "device/tag.letter", "value": "F"})),
         Outcome::Failed { .. }
     ));
-    assert!(s.properties().tag_proposal().is_some());
+    assert!(s.property_grid().tag_proposal().is_some());
     done(
         &mut s,
         "command.run",

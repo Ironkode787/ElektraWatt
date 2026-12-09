@@ -562,7 +562,7 @@ fn the_quick_fix_is_previewed_applied_in_one_step_and_undone() {
     let rev = shell.revision();
     done(&mut shell, "messages.fix", json!({"key": row.key}));
     assert_eq!(shell.revision(), rev);
-    let card = shell.properties().card().expect("the quick-fix card");
+    let card = shell.property_grid().card().expect("the quick-fix card");
     assert_eq!(
         card.origin,
         CardOrigin::QuickFix {
@@ -588,7 +588,7 @@ fn the_quick_fix_is_previewed_applied_in_one_step_and_undone() {
     let undo_before = shell.can_undo();
     done(&mut shell, "navigator.apply", json!({}));
     assert_eq!(shell.revision(), rev.map(|r| r + 1));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert!(undo_before);
     assert!(findings(&shell, "EW-CORE-023", "102").is_empty());
     assert_eq!(
@@ -923,7 +923,7 @@ fn the_address_row_offers_the_next_free_address() {
     done(&mut shell, "props.row_menu", json!({}));
     done(&mut shell, "props.choose", json!({"index": at}));
     assert_eq!(shell.recorded_commands().len(), steps + 1, "one undo step");
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = ew_viewmodel::properties::find_row(sheet, ROW).expect("the row");
     let text = match &row.value {
         ew_viewmodel::properties::RowValue::One { text, .. } => text.clone(),

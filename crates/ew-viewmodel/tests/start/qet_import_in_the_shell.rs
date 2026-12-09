@@ -217,7 +217,7 @@ fn a_migration_report_row_previews_its_quick_fix() {
     let rev = shell.revision();
     done(&mut shell, "messages.fix", json!({"key": row.key}));
     assert_eq!(shell.revision(), rev, "the fix is previewed first");
-    let card = shell.properties().card().expect("the quick-fix card");
+    let card = shell.property_grid().card().expect("the quick-fix card");
     assert_eq!(card.preview.name, "fields.set");
     shell.shutdown();
 }

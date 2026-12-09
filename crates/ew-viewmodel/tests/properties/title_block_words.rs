@@ -12,7 +12,7 @@ use serde_json::json;
 
 /// The label of the project's row `key` in the sheet on show.
 fn label_of(s: &ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("the project's sheet");
+    let sheet = s.property_grid().sheet().expect("the project's sheet");
     sheet
         .sections
         .iter()

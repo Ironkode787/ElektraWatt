@@ -52,7 +52,7 @@ fn a_staged_delete_is_seen_and_applied_where_it_started() {
         .expect("Apply in the Pages pane")
         .click();
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none(), "applied");
+    assert!(h.state().shell().property_grid().card().is_none(), "applied");
     assert_eq!(h.state().shell().revision(), Some(rev + 1), "one commit");
 
     // A second card, then the History tab put in front: the Preview tab keeps a dot and says why.
@@ -79,6 +79,6 @@ fn a_staged_delete_is_seen_and_applied_where_it_started() {
         h.state().shell().layout().shown_in_place_of(PaneKind::Preview),
         Some(PaneKind::Preview)
     );
-    assert!(h.state().shell().properties().card().is_some(), "still waiting");
+    assert!(h.state().shell().property_grid().card().is_some(), "still waiting");
     h.state_mut().shell_mut().shutdown();
 }

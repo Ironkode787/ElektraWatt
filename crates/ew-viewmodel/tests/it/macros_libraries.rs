@@ -223,7 +223,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         "macros.place",
         json!({"key": block, "x_mm": 100.0, "y_mm": 100.0}),
     );
-    let card = shell.properties().card().expect("the macro card");
+    let card = shell.property_grid().card().expect("the macro card");
     let CardOrigin::Macro(m) = &card.origin else {
         panic!("a macro card: {:?}", card.origin)
     };
@@ -267,7 +267,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         shell.dispatch("preview.apply", &json!({})),
         Outcome::Failed { .. }
     ));
-    assert!(shell.properties().card().is_some(), "the refused card stays");
+    assert!(shell.property_grid().card().is_some(), "the refused card stays");
     done(&mut shell, "preview.cancel", json!({}));
 
     // The core macro: Enter, a click, the card, Apply as one undo step.
@@ -287,7 +287,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         json!({"x_mm": 100.0, "y_mm": 100.0}),
     );
     assert_eq!(shell.tool().name(), "select", "the tool returns to Select");
-    let card = shell.properties().card().expect("the macro card");
+    let card = shell.property_grid().card().expect("the macro card");
     let CardOrigin::Macro(m) = &card.origin else {
         panic!("a macro card")
     };
@@ -334,7 +334,7 @@ fn a_macro_card_with_conflicts_follows_the_language() {
         json!({"key": block, "x_mm": 100.0, "y_mm": 100.0}),
     );
     let said = |shell: &ShellModel| {
-        let card = shell.properties().card().expect("the macro card");
+        let card = shell.property_grid().card().expect("the macro card");
         let CardOrigin::Macro(m) = &card.origin else {
             panic!("a macro card: {:?}", card.origin)
         };
@@ -674,7 +674,7 @@ fn make_variable_is_in_the_row_menu() {
     );
     done(&mut shell, "props.row_menu", json!({}));
     done(&mut shell, "props.choose", json!({ "index": at }));
-    assert!(shell.properties().popup().is_none(), "the menu closes");
+    assert!(shell.property_grid().popup().is_none(), "the menu closes");
     assert_eq!(shell.macro_variables().len(), 1);
     assert_eq!(shell.macro_variables()[0].field, "device.process_tag");
     // Two devices: the row stands for two records, so no Make variable.
@@ -700,7 +700,7 @@ fn save_ids(shell: &mut ShellModel, name: &str, ids: Vec<String>, description: &
 
 /// The copy IDs of the `library.update` card on show.
 fn card_copies(shell: &ShellModel) -> Vec<String> {
-    let card = shell.properties().card().expect("the Update… card");
+    let card = shell.property_grid().card().expect("the Update… card");
     assert_eq!(card.preview.name, "library.update");
     assert!(
         card.preview.result.is_ok(),
@@ -810,7 +810,7 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
 fn card_said(shell: &ShellModel) -> Vec<String> {
     let mut out = vec![ew_viewmodel::script::card_summary(shell).expect("the card's line")];
     out.extend(shell.preview_pane().notices().iter().map(|n| n.text()));
-    if let Some(CardOrigin::Part(p)) = shell.properties().card().map(|c| &c.origin) {
+    if let Some(CardOrigin::Part(p)) = shell.property_grid().card().map(|c| &c.origin) {
         out.push(strings::render(&p.title));
         out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));
         out.extend(p.boxes.iter().chain(&p.drawn).map(strings::render));
@@ -858,7 +858,7 @@ fn an_update_library_card_follows_the_language() {
     done(&mut shell, "libraries.update", json!({}));
     assert!(
         matches!(
-            shell.properties().card().map(|c| &c.origin),
+            shell.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::Bulk { .. })
         ),
         "the Update… card"
@@ -892,11 +892,11 @@ fn a_part_card_follows_the_language() {
     done(&mut shell, "part.pick", json!({"part": "EX-CAB \"S\""}));
     assert!(
         matches!(
-            shell.properties().card().map(|c| &c.origin),
+            shell.property_grid().card().map(|c| &c.origin),
             Some(CardOrigin::Part(_))
         ),
         "the cabinet's card: {:?}",
-        shell.properties().card().map(|c| &c.origin)
+        shell.property_grid().card().map(|c| &c.origin)
     );
     reads_in_dutch(&mut shell, 3, &[]);
 }

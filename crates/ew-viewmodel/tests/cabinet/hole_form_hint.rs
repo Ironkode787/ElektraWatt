@@ -69,7 +69,7 @@ fn the_holes_are_named_as_a_fitter_names_them() {
         .expect("a fitting on the bottom")
         .id;
     done(&mut s, "select.set", json!({"ids": [fitting.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let keys: Vec<&str> = sheet
         .sections
         .iter()

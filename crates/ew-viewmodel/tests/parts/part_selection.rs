@@ -92,7 +92,7 @@ fn item_text(s: &ShellModel, pn: &str) -> String {
 }
 
 fn parts_text(s: &ShellModel) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
     match &row.value {
         RowValue::One { text, .. } => text.clone(),
@@ -435,7 +435,7 @@ fn the_strip_editor_cells_choose_parts() {
         "part.pick",
         json!({ "part": "BRIDGE-1 (Generic) · Plug-in bridge" }),
     );
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     assert_eq!(steps(&s), n + 1);
@@ -555,7 +555,7 @@ fn an_edit_in_place_is_one_step() {
     );
     let n = steps(&s);
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "no card");
+    assert!(s.property_grid().card().is_none(), "no card");
     assert_eq!(steps(&s), n + 1);
     let text = s.describe();
     assert!(
@@ -707,7 +707,7 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
     let mut s = writable(&tmp);
     select(&mut s, "-101F2");
     let key = {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
         row.key.clone()
     };
@@ -888,7 +888,7 @@ fn the_part_rows_menu_says_replace_part() {
     let mut s = writable(&tmp);
     select(&mut s, "-101F2");
     let key = s
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|sheet| {
             sheet

@@ -1176,7 +1176,7 @@ fn the_quick_fix_card_and_the_table_card_in_light() {
         h.run_ok();
         h.run_ok();
         assert!(
-            h.state().shell().properties().card().is_some(),
+            h.state().shell().property_grid().card().is_some(),
             "the quick-fix card"
         );
         // The "Infos" group title drawn in the accent is the cursor row (a cursor row's title takes the
@@ -1517,7 +1517,7 @@ fn the_properties_header_with_many_findings_in_light() {
         h.run_ok();
         let findings = {
             let shell = h.state().shell();
-            let sheet = shell.properties().sheet().expect("a sheet");
+            let sheet = shell.property_grid().sheet().expect("a sheet");
             assert_eq!(sheet.header.title, tag);
             sheet.header.findings.clone()
         };

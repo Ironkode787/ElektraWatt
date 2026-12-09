@@ -274,7 +274,7 @@ fn generated_page(s: &ShellModel) -> (String, String) {
 fn refuse_a_generated_page(s: &mut ShellModel, folio: &str) -> String {
     done(s, "page.goto", json!({ "folio": folio }));
     done(s, "select.set", json!({"ids": []}));
-    let sheet = s.properties().sheet().expect("the page's sheet").clone();
+    let sheet = s.property_grid().sheet().expect("the page's sheet").clone();
     let row = sheet
         .sections
         .iter()
@@ -404,7 +404,7 @@ fn tips_2_and_3_appear_once_each_on_their_refusals_and_never_with_tips_off_or_an
         [block]
     );
     assert_eq!(s.focus(), Some(Focus::Properties));
-    let sheet = s.properties().sheet().expect("the block's sheet");
+    let sheet = s.property_grid().sheet().expect("the block's sheet");
     assert_eq!(sheet.sections[0].kind, "report_block");
     assert_eq!(settings_of(&tmp).tips_seen, ["derived_tag", "generated_page"]);
     // Tip 1 is still to come: it is the only one shown now.
@@ -440,7 +440,7 @@ fn a_read_only_refusal_leaves_tips_2_and_3_unused() {
     let (folio, _) = generated_page(&s);
     done(&mut s, "page.goto", json!({ "folio": folio }));
     done(&mut s, "select.set", json!({"ids": []}));
-    let row = s.properties().sheet().expect("the page's sheet").sections[0].rows[0]
+    let row = s.property_grid().sheet().expect("the page's sheet").sections[0].rows[0]
         .key
         .clone();
     assert_eq!(

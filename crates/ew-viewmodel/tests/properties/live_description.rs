@@ -316,7 +316,7 @@ fn an_unplaced_device_without_a_kind_says_device() {
     done(&mut shell, "page.goto", json!({ "folio": "102" }));
     done(&mut shell, "select.set", json!({ "ids": [id] }));
     let tag = shell
-        .properties()
+        .property_grid()
         .sheet()
         .expect("its sheet")
         .header

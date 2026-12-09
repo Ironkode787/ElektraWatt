@@ -437,7 +437,7 @@ fn find_json(shell: &ShellModel) -> String {
 
 /// The `properties` member: `null` without a project or while the pane is closed.
 fn properties_json(shell: &ShellModel) -> String {
-    let props = shell.properties();
+    let props = shell.property_grid();
     let (true, Some(sheet)) = (shell.properties_shown(), props.sheet()) else {
         return "null".to_owned();
     };
@@ -499,7 +499,7 @@ fn properties_json(shell: &ShellModel) -> String {
 
 /// The `card` member: the inline preview card or `null`.
 fn card_json(shell: &ShellModel) -> String {
-    let (Some(card), Some(rev)) = (shell.properties().card(), shell.revision()) else {
+    let (Some(card), Some(rev)) = (shell.property_grid().card(), shell.revision()) else {
         return "null".to_owned();
     };
     object(vec![
@@ -926,7 +926,7 @@ pub fn renderer_word(shell: &ShellModel) -> &'static str {
 /// tab, prints that tab's title and summary line, `<title> · <summary>` ([`ShellModel::preview_summary`]).
 pub fn card_summary(shell: &ShellModel) -> Option<String> {
     use crate::properties::CardOrigin;
-    let card = shell.properties().card()?;
+    let card = shell.property_grid().card()?;
     // A macro card's line ends with its conflicts, also when a prevent rule refused it.
     if let CardOrigin::Macro(m) = &card.origin {
         let head = match card.failed_lead() {

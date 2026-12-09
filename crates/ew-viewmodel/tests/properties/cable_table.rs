@@ -215,7 +215,7 @@ fn tree_delete_opens_the_card() {
     done(&mut s, "navigator.row", json!({"kind": "cables", "key": bk}));
     let (n, rev) = (steps(&s), s.revision());
     done(&mut s, "navigator.delete", json!({"kind": "cables"}));
-    let card = s.properties().card().expect("the card");
+    let card = s.property_grid().card().expect("the card");
     assert_eq!(card.reason, key!("reason-nav-delete"));
     assert_eq!(card.preview.name, "edit.delete");
     assert_eq!((steps(&s), s.revision()), (n, rev), "nothing committed");
@@ -367,7 +367,7 @@ fn nav_labels(s: &ShellModel, kind: NavKind, role: NavRole) -> Vec<String> {
 /// The device row of the Devices navigator whose records hold the device `tag` names.
 fn device_key(s: &mut ShellModel, tag: &str) -> String {
     done(s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
-    let id = s.properties().sheet().expect("the device's sheet").sections[0].targets[0];
+    let id = s.property_grid().sheet().expect("the device's sheet").sections[0].targets[0];
     done(s, "select.set", json!({"ids": []}));
     let t = s.nav(NavKind::Devices).and_then(|n| n.table()).unwrap();
     t.nodes

@@ -866,7 +866,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     });
     ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
         let t = components::tokens(ui);
-        let Some(card) = shell.properties().card() else {
+        let Some(card) = shell.property_grid().card() else {
             components::empty_state(
                 ui,
                 IconId::eye,

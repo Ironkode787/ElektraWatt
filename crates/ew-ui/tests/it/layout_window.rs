@@ -231,7 +231,7 @@ fn after_undo_clicked_the_arrows_move_the_selection() {
     let centre_y = (h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("a sheet")
         .sections

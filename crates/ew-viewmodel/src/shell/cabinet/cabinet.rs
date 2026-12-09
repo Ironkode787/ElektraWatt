@@ -262,10 +262,15 @@ impl ShellModel {
     /// The card's tick and its rows (`layout.route_card {all?, wire?}`): `all` plans every wire again or the due ones
     /// only; `wire` picks a row to show its way alone (the picked one again shows them all).
     pub(crate) fn act_layout_route_card(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(card) = self.props.card.as_mut().and_then(|c| match &mut c.origin {
-            CardOrigin::Cabinet(c) => Some(c),
-            _ => None,
-        }) else {
+        let Some(card) = self
+            .property_grid
+            .card
+            .as_mut()
+            .and_then(|c| match &mut c.origin {
+                CardOrigin::Cabinet(c) => Some(c),
+                _ => None,
+            })
+        else {
             return Outcome::refused(key!("reason-route-card"));
         };
         if let Some(wire) = p
@@ -335,7 +340,7 @@ impl ShellModel {
     /// The ways the panel page of canvas `group` draws for the selection; none while a cabinet card is open.
     pub(in crate::shell) fn shown_ways(&self, group: usize) -> Vec<ew_api::cabinet_route::ShownWay> {
         if self
-            .props
+            .property_grid
             .card
             .as_ref()
             .is_some_and(|c| matches!(c.origin, CardOrigin::Cabinet(_)))
@@ -393,7 +398,7 @@ impl ShellModel {
     /// The wire of the `i`-th way of an open cabinet card (the order of [`CabinetMarks::ways`]).
     pub fn cabinet_way_wire(&self, group: usize, i: usize) -> Option<Uuid> {
         let _ = group;
-        match &self.props.card.as_ref()?.origin {
+        match &self.property_grid.card.as_ref()?.origin {
             CardOrigin::Cabinet(c) => c.route.ways.get(i).map(|w| w.wire),
             _ => None,
         }
@@ -403,7 +408,7 @@ impl ShellModel {
     /// current.
     pub fn cabinet_marks(&self, group: usize) -> CabinetMarks {
         let Some((card, c)) = self
-            .props
+            .property_grid
             .card
             .as_ref()
             .filter(|c| self.revision() == Some(c.preview.base_rev))

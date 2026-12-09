@@ -17,7 +17,7 @@ const FORM: &str = "report_block/form";
 
 /// The text of row `key` of the sheet on show.
 fn text_of(s: &ShellModel, key: &str) -> Option<String> {
-    let sheet = s.properties().sheet()?;
+    let sheet = s.property_grid().sheet()?;
     match &find_row(sheet, key)?.1.value {
         RowValue::One { text, .. } => Some(text.clone()),
         RowValue::Varies { texts, .. } => Some(texts.join(" | ")),
@@ -37,14 +37,14 @@ fn a_lists_form_row_points_to_frame_of_the_lists_which_sets_every_list() {
         s.dispatch("props.edit", &json!({"row": FORM})),
         Outcome::Failed { .. }
     ));
-    assert_eq!(s.properties().error().map(|(row, _)| row), Some(FORM));
+    assert_eq!(s.property_grid().error().map(|(row, _)| row), Some(FORM));
     let offer = s.row_offer(FORM).expect("the way to where the frame is set");
     assert!(offer.label.contains("every list"), "{}", offer.label);
     for (action, params) in &offer.steps {
         done(&mut s, action, params.clone());
     }
     assert_eq!(
-        s.properties().moved_row(),
+        s.property_grid().moved_row(),
         Some(ROW),
         "the cursor stands on Frame of the lists"
     );
@@ -52,7 +52,7 @@ fn a_lists_form_row_points_to_frame_of_the_lists_which_sets_every_list() {
     // Another frame chosen there goes to every list.
     done(&mut s, "props.edit", json!({"row": ROW}));
     let other = s
-        .properties()
+        .property_grid()
         .choices()
         .expect("the project's forms")
         .items
@@ -83,7 +83,7 @@ fn frame_of_the_lists_frames_the_table_of_contents_too() {
     done(&mut s, "props.project", json!({}));
     done(&mut s, "props.edit", json!({"row": ROW}));
     let other = s
-        .properties()
+        .property_grid()
         .choices()
         .expect("the project's forms")
         .items

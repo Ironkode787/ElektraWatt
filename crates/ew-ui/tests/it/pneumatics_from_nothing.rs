@@ -390,7 +390,7 @@ fn the_tube_part_offers_tubes_and_takes_one_from_the_library() {
     assert_eq!(d.shell_mut().dispatch("props.edit", &edit), Outcome::Done);
     let choices: Vec<String> = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .choices()
         .map(|c| c.items.iter().map(|(t, _)| t.clone()).collect())
         .unwrap_or_default();
@@ -665,7 +665,7 @@ fn item8_a_tube_between_ports_already_on_one_line_says_so() {
 /// The text and the provenance chip of the Properties row `key` of the selection.
 pub(crate) fn prop_row(d: &mut Driver, key: &str) -> (String, String) {
     d.settle();
-    let sheet = d.shell_mut().properties().sheet().cloned().expect("the sheet");
+    let sheet = d.shell_mut().property_grid().sheet().cloned().expect("the sheet");
     let row = sheet
         .sections
         .iter()
@@ -702,7 +702,7 @@ fn a_tubes_properties_show_and_set_its_medium_and_its_tube() {
     assert_eq!(d.shell_mut().dispatch("props.edit", &edit), Outcome::Done);
     let (name, id) = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .choices()
         .and_then(|c| c.items.first().cloned())
         .expect("the project's medium as a choice");
@@ -737,7 +737,7 @@ fn the_fluid_panels_table_lists_the_tubes_and_says_tube() {
     one_tube(&mut d);
     let rows = d.shell_mut().shown_rows(NavKind::Fluid);
     assert_eq!(rows.len(), 1, "the one tube drawn: {rows:?}");
-    let header = d.shell_mut().properties().sheet().map(|s| s.header.title.clone());
+    let header = d.shell_mut().property_grid().sheet().map(|s| s.header.title.clone());
     assert_eq!(header.as_deref(), Some("Tube (Working)"));
     d.shell_mut().shutdown();
 }
@@ -799,7 +799,7 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
     // The row stands among the Key rows, without a filter, and moves the valve to a free position.
     let row = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .and_then(|s| {
             s.sections
@@ -947,7 +947,7 @@ fn a_medium_set_on_two_tubes_at_once_holds_on_both() {
     assert_eq!(d.shell_mut().dispatch("props.edit", &edit), Outcome::Done);
     let (_, id) = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .choices()
         .and_then(|c| c.items.first().cloned())
         .expect("the project's medium as a choice");
@@ -973,7 +973,7 @@ fn a_medium_set_on_two_tubes_at_once_holds_on_both() {
 /// The texts of the choices under the Properties row being edited.
 pub(crate) fn choice_texts(d: &mut Driver) -> Vec<String> {
     d.shell_mut()
-        .properties()
+        .property_grid()
         .choices()
         .map(|c| c.items.iter().map(|(t, _)| t.clone()).collect())
         .unwrap_or_default()
@@ -1078,7 +1078,7 @@ fn a_usual_medium_is_chosen_from_the_medium_list() {
         Outcome::Done
     );
     assert!(
-        d.shell_mut().properties().popup().is_none(),
+        d.shell_mut().property_grid().popup().is_none(),
         "no menu of one entry"
     );
     let texts = choice_texts(&mut d);

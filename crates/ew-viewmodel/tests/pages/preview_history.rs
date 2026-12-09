@@ -219,7 +219,7 @@ fn renumber_previews(mode: Mode) {
     );
     done(&mut shell, "preview.apply", json!({}));
     assert_eq!(history_cursor(&mut shell), cursor + 1, "one transaction");
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     // The tab the card opened closes with it.
     assert!(preview_section(&shell).is_empty() && !shell.preview_shown());
     done(&mut shell, "file.save", json!({}));
@@ -259,7 +259,7 @@ fn renumber_previews(mode: Mode) {
         "{section:#?}"
     );
     // The dialog's card leads with the tags it changes.
-    assert!(shell.properties().card().is_some_and(|c| c.tags_first()));
+    assert!(shell.property_grid().card().is_some_and(|c| c.tags_first()));
     assert!(
         section
             .iter()
@@ -408,7 +408,7 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     );
     // Closing the tab cancels the card.
     done(&mut shell, "preview.show", json!({"on": false}));
-    assert!(shell.properties().card().is_none(), "the card went with the tab");
+    assert!(shell.property_grid().card().is_none(), "the card went with the tab");
     assert!(!shell.preview_shown());
     // The window's dock closing the tab (`set_layout`) cancels the card too.
     done(
@@ -416,10 +416,10 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
         "props.set",
         json!({"row": "device/tag.counter", "value": "9"}),
     );
-    assert!(shell.preview_shown() && shell.properties().card().is_some());
+    assert!(shell.preview_shown() && shell.property_grid().card().is_some());
     let closed = shell.layout().without(PaneKind::Preview);
     shell.set_layout(closed, 1.0);
-    assert!(shell.properties().card().is_none(), "closed in the window");
+    assert!(shell.property_grid().card().is_none(), "closed in the window");
     // Find: a replace card.
     done(&mut shell, "find.open_replace", json!({}));
     done(&mut shell, "find.text", json!({"text": "Spare"}));
@@ -491,13 +491,13 @@ fn the_tab_a_card_opened_closes_with_the_card() {
             "props.set",
             json!({"row": "device/tag.counter", "value": value}),
         );
-        assert!(shell.properties().card().is_some() && shell.preview_shown());
+        assert!(shell.property_grid().card().is_some() && shell.preview_shown());
     };
     assert!(!shell.preview_shown());
     // Apply: the tab the card opened closes.
     card(&mut shell, "9");
     done(&mut shell, "preview.apply", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert!(!shell.preview_shown(), "Apply closes the tab the card opened");
     // Cancel: the same.
     card(&mut shell, "8");

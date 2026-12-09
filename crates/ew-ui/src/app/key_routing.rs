@@ -51,7 +51,8 @@ impl App {
         // Any open menu, a context menu among them, closes and nothing else (the selection stays).
         if egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             egui::Popup::close_all(ctx);
-            if self.shell.properties().choices().is_some() || self.shell.properties().popup().is_some() {
+            if self.shell.property_grid().choices().is_some() || self.shell.property_grid().popup().is_some()
+            {
                 events.push(Event::Action("props.cancel", Value::Null));
             }
             return true;

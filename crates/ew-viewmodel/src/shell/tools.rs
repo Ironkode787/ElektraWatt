@@ -776,7 +776,7 @@ impl ShellModel {
                     // A click on what is selected already, or on the empty page with nothing selected, brings Properties
                     // back to it from the project's sheet (Properties must not stay on the project until something else
                     // is selected first).
-                    self.props.project_mode = None;
+                    self.property_grid.project_mode = None;
                 }
                 // A click on an empty cell of a valve terminal drawn as its positions fills it.
                 if let SelectionChange::Replace(one) = &change

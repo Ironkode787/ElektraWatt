@@ -80,7 +80,7 @@ fn a_face_gets_its_page_and_legend_in_one_undo_step() {
 
 /// The text of row `key` of the window's Properties sheet.
 fn row_text(s: &ew_viewmodel::shell::ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let row = sheet
         .sections
         .iter()
@@ -105,7 +105,7 @@ fn properties_name_the_door_in_the_window_s_language() {
         .expect("-102E1 in the door")
         .id;
     done(&mut s, "select.set", json!({"ids": [t.surface.to_string()]}));
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.header.title, "-UC1 deur");
     done(&mut s, "select.set", json!({"ids": [lamp.to_string()]}));
     assert_eq!(row_text(&s, "placement/derived.carrier"), "-UC1 deur");

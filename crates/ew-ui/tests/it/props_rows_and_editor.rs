@@ -90,7 +90,7 @@ fn the_device_row_is_a_link_that_a_click_follows() {
     settle(&mut h);
     let shell = h.state().shell();
     assert_eq!(shell.current_folio(), Some("102"));
-    assert_eq!(shell.properties().sheet().unwrap().header.title, "-102F1");
+    assert_eq!(shell.property_grid().sheet().unwrap().header.title, "-102F1");
 }
 
 /// "... a click or F (`props.follow`, in the properties context of every keymap ...; typed, not
@@ -108,7 +108,7 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     dispatch(&mut h, "props.row", json!({"to": "placement/derived.position"}));
     settle(&mut h);
     type_f(&mut h);
-    let edit = h.state().shell().properties().edit().cloned().expect("an edit");
+    let edit = h.state().shell().property_grid().edit().cloned().expect("an edit");
     assert_eq!(
         (edit.row.as_str(), edit.buffer.as_str()),
         ("placement/derived.position", "f")
@@ -121,7 +121,7 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     settle(&mut h);
     settle(&mut h);
     type_f(&mut h);
-    let edit = h.state().shell().properties().edit().cloned().expect("an edit");
+    let edit = h.state().shell().property_grid().edit().cloned().expect("an edit");
     assert_eq!(edit.buffer, "f");
     assert_eq!(h.state().shell().current_folio(), Some("902"));
     h.key_press(Key::Escape);
@@ -134,11 +134,11 @@ fn f_follows_the_device_row_and_is_typed_elsewhere() {
     settle(&mut h);
     let shell = h.state().shell();
     assert_eq!(shell.current_folio(), Some("102"));
-    assert_eq!(shell.properties().sheet().unwrap().header.title, "-102F1");
+    assert_eq!(shell.property_grid().sheet().unwrap().header.title, "-102F1");
     assert!(
-        shell.properties().edit().is_none(),
+        shell.property_grid().edit().is_none(),
         "no edit started: {:?}",
-        shell.properties().edit()
+        shell.property_grid().edit()
     );
 }
 
@@ -171,9 +171,9 @@ fn f_follows_the_link_beside_a_rows_value() {
         Some(ew_viewmodel::ew_api::parts::PartScope::Stock)
     );
     assert!(
-        shell.properties().edit().is_none(),
+        shell.property_grid().edit().is_none(),
         "{:?}",
-        shell.properties().edit()
+        shell.property_grid().edit()
     );
 }
 
@@ -232,8 +232,8 @@ fn a_choice_list_with_no_match_opens_no_popup() {
     assert!(
         options(&h).is_some(),
         "the list for a match: {:?} {:?}",
-        h.state().shell().properties().choices(),
-        h.state().shell().properties().edit()
+        h.state().shell().property_grid().choices(),
+        h.state().shell().property_grid().edit()
     );
     dispatch(&mut h, "props.input", json!({"text": "zzz"}));
     settle(&mut h);
@@ -290,7 +290,7 @@ fn home_and_end_scroll_the_cursor_row_into_view() {
     let cursor_row = |h: &Harness<'_, App>| {
         let shell = h.state().shell();
         let key = shell.properties_row().expect("a cursor row");
-        let sheet = shell.properties().sheet().unwrap();
+        let sheet = shell.property_grid().sheet().unwrap();
         let (section, row) = ew_viewmodel::properties::find_row(sheet, &key).unwrap();
         let name = ew_viewmodel::properties::row_label(section, row);
         h.get_all_by_role(egui::Role::Group)

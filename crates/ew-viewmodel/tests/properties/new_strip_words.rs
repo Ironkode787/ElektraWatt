@@ -49,7 +49,7 @@ fn the_project_kind_row_names_a_schematic_project() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.show_advanced", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("the project's sheet");
+    let sheet = s.property_grid().sheet().expect("the project's sheet");
     let kind = sheet
         .sections
         .iter()

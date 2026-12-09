@@ -740,7 +740,7 @@ fn the_address_profile_is_chosen_in_properties() {
     );
 
     let profile = |s: &ShellModel| {
-        let sheet = s.properties().sheet().expect("a sheet");
+        let sheet = s.property_grid().sheet().expect("a sheet");
         let (_, row) = find_row(sheet, "plc_config_project/profile").expect("the profile row");
         let FieldType::Enum { options } = row.ty.clone() else {
             panic!("a chooser: {:?}", row.ty);
@@ -753,7 +753,7 @@ fn the_address_profile_is_chosen_in_properties() {
     let (now_name, options) = profile(&s);
     // The chooser shows each profile's name, its reference as the secondary line, and commits the reference.
     done(&mut s, "props.edit", json!({"row": "plc_config_project/profile"}));
-    let c = s.properties().choices().expect("the profiles").clone();
+    let c = s.property_grid().choices().expect("the profiles").clone();
     let shown: Vec<(&str, &str, &str)> = c
         .items
         .iter()
@@ -905,7 +905,7 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
     done(&mut s, "page.goto", json!({"folio": "101"}));
     done(&mut s, "navigator.show", json!({"kind": "plc"}));
     let row = |s: &ShellModel, key: &str| -> (PropRow, bool) {
-        let sheet = s.properties().sheet().cloned().expect("Properties");
+        let sheet = s.property_grid().sheet().cloned().expect("Properties");
         let (section, row) = find_row(&sheet, key).unwrap_or_else(|| panic!("no row {key}"));
         let found = ["address", "start"].iter().all(|f| row_matches(section, row, f));
         (row.clone(), found)

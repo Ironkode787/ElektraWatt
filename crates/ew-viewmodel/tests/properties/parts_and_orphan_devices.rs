@@ -39,7 +39,7 @@ fn line_of<'b>(bom: &'b [String], pn: &str) -> Option<&'b String> {
 }
 
 fn parts_text(s: &ShellModel) -> String {
-    let sheet = s.properties().sheet().expect("a sheet");
+    let sheet = s.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
     match &row.value {
         RowValue::One { text, .. } => text.clone(),

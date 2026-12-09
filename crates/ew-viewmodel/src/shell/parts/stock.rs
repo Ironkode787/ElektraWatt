@@ -69,7 +69,7 @@ impl ShellModel {
     /// of a kind the stock does not hold.
     pub fn open_stock_place(&self) -> Option<StockPlace> {
         let project = self.project.as_ref()?;
-        let open = self.parts.as_deref()?.sheet.as_ref()?;
+        let open = self.parts_place.as_deref()?.sheet.as_ref()?;
         if open.sheet.new {
             return None;
         }
@@ -141,7 +141,7 @@ impl ShellModel {
                 self.enter_place();
                 // The stock is what shows: a part or a selection with nothing typed into it gives way (one with
                 // changes stays, the stock's card beside it).
-                if let Some(place) = self.parts.as_deref_mut() {
+                if let Some(place) = self.parts_place.as_deref_mut() {
                     if place.sheet.as_ref().is_some_and(|o| !o.changed) {
                         place.sheet = None;
                     }
@@ -184,7 +184,7 @@ impl ShellModel {
                 Err(out) => return out,
             }
         } else {
-            match self.parts.as_deref().and_then(|p| p.sheet.as_ref()) {
+            match self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) {
                 Some(open) if !open.sheet.new => (open.sheet.copy, open.sheet.source),
                 _ => return Outcome::refused(key!("reason-no-part-open")),
             }

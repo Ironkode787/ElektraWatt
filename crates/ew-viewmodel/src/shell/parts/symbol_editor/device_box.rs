@@ -394,7 +394,12 @@ impl ShellModel {
     /// part's box as the drawing of the place, its pins the sheet's. A part that is not his opens in Parts as it is,
     /// and a line says that Make my own from it is the way to its pins; on the open sheet it is refused in words.
     pub(crate) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
-        let open_here = part.is_some() || self.parts.as_deref().and_then(|p| p.sheet.as_ref()).is_none();
+        let open_here = part.is_some()
+            || self
+                .parts_place
+                .as_deref()
+                .and_then(|p| p.sheet.as_ref())
+                .is_none();
         if open_here {
             let named = part.map_or_else(|| json!({}), |part| json!({ "part": part }));
             let opened = self.dispatch("parts.open", &named);
@@ -402,7 +407,7 @@ impl ShellModel {
                 return opened;
             }
         }
-        let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         if !open.editable() {
@@ -452,7 +457,7 @@ impl ShellModel {
                 self.symbol_editor = None;
             }
         }
-        if changed && let Some(open) = self.parts.as_deref_mut().and_then(|p| p.sheet.as_mut()) {
+        if changed && let Some(open) = self.parts_place.as_deref_mut().and_then(|p| p.sheet.as_mut()) {
             open.sheet = draft;
             self.sheet_changed();
         }
@@ -464,7 +469,7 @@ impl ShellModel {
         if let Some(b) = self.symbol_editor.as_mut().and_then(|e| e.device_box.as_mut()) {
             return Some(&mut b.draft);
         }
-        self.parts
+        self.parts_place
             .as_deref_mut()
             .and_then(|p| p.sheet.as_mut())
             .map(|o| &mut o.sheet)

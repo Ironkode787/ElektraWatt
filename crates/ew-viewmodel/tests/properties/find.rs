@@ -164,7 +164,7 @@ fn regex_technical_value_and_library_copy() {
     assert_eq!(hit.after.as_deref(), Some("curve=B"));
     done(&mut shell, "find.replace_all", json!({}));
     done(&mut shell, "preview.apply", json!({}));
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     let (_, row) = find_row(sheet, "device/derived.tech.curve").expect("the datum's value row");
     assert!(
         matches!(&row.value, RowValue::One { json, .. } if json == "B"),
@@ -219,7 +219,7 @@ fn freeze_on_three_devices_is_one_set_many_through_the_card() {
     let mut before = Vec::new();
     for r in refs {
         done(&mut shell, "select.set", json!({ "refs": [r] }));
-        let sheet = shell.properties().sheet().unwrap();
+        let sheet = shell.property_grid().sheet().unwrap();
         let (_, tag) = find_row(sheet, "device/derived.tag").unwrap();
         assert!(matches!(tag.provenance, Provenance::Derived { .. }), "{r}");
         before.push(match &tag.value {
@@ -247,7 +247,7 @@ fn freeze_on_three_devices_is_one_set_many_through_the_card() {
     assert_eq!(log.params["edits"].as_array().unwrap().len(), 3);
     for (r, text) in refs.iter().zip(&before) {
         done(&mut shell, "select.set", json!({ "refs": [r] }));
-        let sheet = shell.properties().sheet().unwrap();
+        let sheet = shell.property_grid().sheet().unwrap();
         let (_, tag) = find_row(sheet, "device/derived.tag").unwrap();
         assert!(
             matches!(tag.provenance, Provenance::Frozen { .. }),

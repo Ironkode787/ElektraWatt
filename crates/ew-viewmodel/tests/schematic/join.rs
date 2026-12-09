@@ -370,7 +370,7 @@ fn the_tag_field_proposes_join_for_an_existing_tag_and_commits_it() {
         format!("{relay} exists. Join it as an auxiliary contact?")
     );
     assert_eq!(s.revision(), rev, "the rename is refused");
-    let (error_row, shown) = s.properties().error().expect("the error line");
+    let (error_row, shown) = s.property_grid().error().expect("the error line");
     assert_eq!(
         (error_row, shown),
         (
@@ -378,7 +378,7 @@ fn the_tag_field_proposes_join_for_an_existing_tag_and_commits_it() {
             format!("{relay} exists. Join it as an auxiliary contact?").as_str()
         )
     );
-    let proposal = s.properties().tag_proposal().expect("the proposal").clone();
+    let proposal = s.property_grid().tag_proposal().expect("the proposal").clone();
     assert!(proposal.join());
     assert_eq!(proposal.button_text(), format!("Join {relay}"));
     done(&mut s, "props.accept_tag_proposal", json!({}));

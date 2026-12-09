@@ -381,14 +381,14 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
     // Properties: the empty page 203's Connection grid row is on show without Advanced and takes "4 mm".
     done(&mut headless, "select.set", json!({"ids": []}));
     let page = headless.current_page().unwrap().uuid_text();
-    let sheet = headless.properties().sheet().unwrap().clone();
+    let sheet = headless.property_grid().sheet().unwrap().clone();
     let section = sheet.sections.iter().find(|s| s.kind == "page").unwrap();
     let row = section.rows.iter().find(|r| r.key == "page/grid").unwrap();
     assert!(!ew_viewmodel::properties::is_advanced(row));
     assert_eq!(ew_viewmodel::properties::value_text(row), "QET 10 px");
     done(&mut headless, "props.edit", json!({"row": "page/grid"}));
     let choices: Vec<String> = headless
-        .properties()
+        .property_grid()
         .choices()
         .unwrap()
         .items

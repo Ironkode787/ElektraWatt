@@ -117,7 +117,7 @@ impl ShellModel {
         };
         self.activate_tool(Box::new(FrameTool::new()));
         self.notify(self.frame_card(&facts), false);
-        self.props.key = None;
+        self.property_grid.key = None;
         Outcome::Done
     }
 
@@ -159,9 +159,9 @@ impl ShellModel {
         if let Some(o) = overlay {
             self.tools.overlay = o;
         }
-        self.props.key = None;
-        self.props.edit = None;
-        self.props.choices = None;
+        self.property_grid.key = None;
+        self.property_grid.edit = None;
+        self.property_grid.choices = None;
         Outcome::Done
     }
 
@@ -243,7 +243,7 @@ impl ShellModel {
         if matches!(out, Outcome::Done) && first {
             self.notify(strings::text(key!("toast-frame-forked")).to_owned(), true);
         }
-        self.props.key = None;
+        self.property_grid.key = None;
         out
     }
 
@@ -901,13 +901,13 @@ impl ShellModel {
             return Some(out);
         }
         if row == TITLE_BLOCK_ROW {
-            self.props.edit = None;
-            self.props.choices = None;
+            self.property_grid.edit = None;
+            self.property_grid.choices = None;
             return Some(self.frame_block_own(value.as_str() == Some("own")));
         }
         let cells = self.chosen_cells()?;
-        self.props.edit = None;
-        self.props.choices = None;
+        self.property_grid.edit = None;
+        self.property_grid.choices = None;
         let text = value.as_str().unwrap_or_default().to_owned();
         Some(match row {
             // The cell waits for the field New field of your own… makes: its form in the window, `field.new` in a script.
@@ -1141,7 +1141,8 @@ fn put_axis(grid: &mut SetFrameGrid, axis: &str, set: GridAxis) {
 impl ShellModel {
     /// The open Columns and rows card's command (`frame.set_grid`), if one is open. It was previewed, so it reads.
     fn grid_pending(&self) -> Option<SetFrameGrid> {
-        let card = (self.props.card.as_ref()).filter(|c| c.edit.command.name == SetFrameGrid::NAME)?;
+        let card =
+            (self.property_grid.card.as_ref()).filter(|c| c.edit.command.name == SetFrameGrid::NAME)?;
         card.edit.command.parse::<SetFrameGrid>().unwrap_or_default()
     }
 
@@ -1372,11 +1373,11 @@ impl ShellModel {
             &facts.frame_forks
         };
         grid.forks = forks.iter().map(|u| Id::from_uuid(*u)).collect();
-        self.props.edit = None;
-        self.props.choices = None;
+        self.property_grid.edit = None;
+        self.property_grid.choices = None;
         let out = self.preview_host_card(&grid, key!("reason-frame-grid"));
         // The rows show the card's values.
-        self.props.key = None;
+        self.property_grid.key = None;
         Some(out)
     }
 }
@@ -1417,7 +1418,7 @@ impl ShellModel {
             })
         };
         let out = self.run_commit(cmd.as_ref());
-        self.props.key = None;
+        self.property_grid.key = None;
         out
     }
 
@@ -1435,7 +1436,7 @@ impl ShellModel {
             frame: None,
             forks: vec![Id::from_uuid(facts.own_frame_item)],
         });
-        self.props.key = None;
+        self.property_grid.key = None;
         out
     }
 

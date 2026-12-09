@@ -37,7 +37,7 @@ fn press(h: &mut Harness<'_, App>, key: Key) {
 
 /// The value text and the provenance chip's text of row `key` of the grid's sheet.
 fn row(h: &Harness<'_, App>, key: &str) -> (String, String) {
-    let sheet = h.state().shell().properties().sheet().expect("a sheet");
+    let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
     let (_, r) = find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}"));
     let text = match &r.value {
         RowValue::One { text, .. } => text.clone(),
@@ -83,7 +83,7 @@ fn a_click_on_the_wire_marker_check_box_ticks_the_wire() {
     settle(&mut h);
     let key = "connection/overrides.show_marker";
     let ticked = |h: &Harness<'_, App>| {
-        let sheet = h.state().shell().properties().sheet().expect("a sheet");
+        let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
         let (_, r) = find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}"));
         matches!(&r.value, RowValue::One { json, .. } if json == &json!(true))
     };
@@ -164,7 +164,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
     row_to(&mut h, "connection/derived.colour");
     press(&mut h, Key::Enter);
     assert!(
-        h.state().shell().properties().edit().is_some(),
+        h.state().shell().property_grid().edit().is_some(),
         "the editor is open"
     );
     // The colour editor: a combo of the IEC codes and the project's company codes, filtered by the typed text; Down
@@ -207,7 +207,7 @@ fn the_description_override_from_the_keyboard() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     // An empty selection shows the page on show.
-    let sheet = h.state().shell().properties().sheet().expect("a sheet");
+    let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.sections[0].kind, "page");
     assert_eq!(
         row(&h, "page/derived.description"),
@@ -232,7 +232,7 @@ fn the_description_override_from_the_keyboard() {
                 .to_owned()
         )
     );
-    let findings = &h.state().shell().properties().sheet().unwrap().header.findings;
+    let findings = &h.state().shell().property_grid().sheet().unwrap().header.findings;
     assert!(
         findings
             .iter()
@@ -247,7 +247,7 @@ fn the_description_override_from_the_keyboard() {
     h.key_press_modifiers(Modifiers::SHIFT, Key::F10);
     settle(&mut h);
     let actions: Vec<String> = {
-        let sheet = h.state().shell().properties().sheet().unwrap();
+        let sheet = h.state().shell().property_grid().sheet().unwrap();
         find_row(sheet, "page/derived.description")
             .unwrap()
             .1
@@ -270,7 +270,7 @@ fn the_description_override_from_the_keyboard() {
     assert!(
         !h.state()
             .shell()
-            .properties()
+            .property_grid()
             .sheet()
             .unwrap()
             .header
@@ -401,7 +401,7 @@ fn a_choice_editor_option_is_picked_with_the_mouse() {
         h.state().shell().recorded_commands().len(),
         before + 1,
         "one commit: {:?}",
-        h.state().shell().properties().error()
+        h.state().shell().property_grid().error()
     );
     assert_eq!(
         row(&h, "connection/derived.colour"),
@@ -491,7 +491,7 @@ fn the_parts_row_chooses_a_part_copy_with_the_mouse() {
         h.state().shell().recorded_commands().len(),
         before + 1,
         "one commit: {:?}",
-        h.state().shell().properties().error()
+        h.state().shell().property_grid().error()
     );
     assert_eq!(row(&h, "device/parts").0, "EW-GEN-SW-3 × 1");
 }
@@ -614,7 +614,7 @@ fn a_finding_chip_opens_messages_filtered_to_the_record() {
     let header = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("a sheet")
         .header
@@ -699,7 +699,7 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     let findings = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("a sheet")
         .header
@@ -754,7 +754,7 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
         assert!(h.query_by_label(&tip).is_some(), "the tooltip {tip}");
     }
     // The actions menu: the cursor on a row with actions, its "…" button, the popup below or above it.
-    let sheet = h.state().shell().properties().sheet().unwrap().clone();
+    let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
     let (section, prow) = sheet
         .sections
         .iter()
@@ -809,7 +809,7 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     press(&mut h, Key::Escape);
     settle(&mut h);
     assert!(
-        h.state().shell().properties().popup().is_none(),
+        h.state().shell().property_grid().popup().is_none(),
         "Escape closes the menu"
     );
     assert_eq!(h.query_all_by_role(egui::Role::MenuItem).count(), 0);
@@ -835,7 +835,7 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     settle(&mut h);
     assert!(
         matches!(
-            h.state().shell().properties().popup(),
+            h.state().shell().property_grid().popup(),
             Some(ew_viewmodel::properties::Popup::Actions { row, .. }) if *row == prow.key
         ),
         "a right-click opens the row's actions menu"
@@ -847,7 +847,7 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     );
     press(&mut h, Key::Escape);
     settle(&mut h);
-    assert!(h.state().shell().properties().popup().is_none());
+    assert!(h.state().shell().property_grid().popup().is_none());
     // A click on an item chooses it: Edit (or the first action) opens the editor or writes.
     dispatch(&mut h, "props.row_menu", json!({}));
     settle(&mut h);
@@ -859,12 +859,12 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     settle(&mut h);
     settle(&mut h);
     assert!(
-        h.state().shell().properties().popup().is_none(),
+        h.state().shell().property_grid().popup().is_none(),
         "a choice closes the menu"
     );
     if prow.actions[0] == ew_viewmodel::properties::RowAction::Edit {
         assert!(
-            h.state().shell().properties().edit().is_some(),
+            h.state().shell().property_grid().edit().is_some(),
             "Edit opens the editor"
         );
     }
@@ -923,7 +923,7 @@ fn the_properties_filter_stands_in_the_header() {
         .type_text("Size profile");
     settle(&mut h);
     settle(&mut h);
-    assert_eq!(h.state().shell().properties().filter(), "Size profile");
+    assert_eq!(h.state().shell().property_grid().filter(), "Size profile");
     let kept = row_names(&h);
     assert!(
         kept.contains(&"Size profile".to_owned()),
@@ -943,7 +943,7 @@ fn the_properties_filter_stands_in_the_header() {
     h.key_press(Key::Escape);
     settle(&mut h);
     settle(&mut h);
-    assert_eq!(h.state().shell().properties().filter(), "");
+    assert_eq!(h.state().shell().property_grid().filter(), "");
     assert!(field(&h).is_none(), "the field closed");
     assert_eq!(row_names(&h), all, "every row again");
     // Ctrl+F in the pane opens it again.
@@ -967,7 +967,7 @@ fn the_properties_filter_stands_in_the_header() {
         .click();
     settle(&mut h);
     settle(&mut h);
-    assert_eq!(h.state().shell().properties().filter(), "");
+    assert_eq!(h.state().shell().property_grid().filter(), "");
     assert_eq!(row_names(&h), all, "every row again");
 }
 
@@ -997,13 +997,13 @@ fn a_refused_letter_edit_offers_use_tag_as_a_button() {
         h.state().shell().recorded_commands().len(),
         before + 1,
         "{:?} {:?} {:?}",
-        h.state().shell().properties().error(),
-        h.state().shell().properties().tag_proposal(),
+        h.state().shell().property_grid().error(),
+        h.state().shell().property_grid().tag_proposal(),
         h.state().shell().toast().map(|t| t.text.clone())
     );
     let last = h.state().shell().recorded_commands().last().unwrap().clone();
     assert_eq!(last.cmd, "fields.set_many");
-    assert!(h.state().shell().properties().tag_proposal().is_none());
+    assert!(h.state().shell().property_grid().tag_proposal().is_none());
     assert_eq!(
         h.state_mut()
             .shell_mut()
@@ -1024,7 +1024,7 @@ fn typing_into_an_opened_field_replaces_its_text() {
     settle(&mut h);
     dispatch(&mut h, "props.edit", json!({"row": "device/derived.tag"}));
     settle(&mut h);
-    let opened = h.state().shell().properties().edit().expect("an editor").clone();
+    let opened = h.state().shell().property_grid().edit().expect("an editor").clone();
     assert_eq!(opened.initial.as_deref(), Some(opened.buffer.as_str()));
     assert!(!opened.buffer.is_empty(), "it opens on the stored value");
     let field = h
@@ -1036,7 +1036,7 @@ fn typing_into_an_opened_field_replaces_its_text() {
     let edit = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .edit()
         .expect("still editing")
         .clone();
@@ -1055,7 +1055,7 @@ fn typing_into_an_opened_field_replaces_its_text() {
     let edit = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .edit()
         .expect("still editing")
         .clone();
@@ -1197,7 +1197,7 @@ fn a_prose_value_wraps_and_is_never_cut() {
         let row = ew_ui::theme::current(&h.ctx).size_row;
         for label in ["Description", "Title"] {
             let value = {
-                let sheet = h.state().shell().properties().sheet().expect("the page's sheet");
+                let sheet = h.state().shell().property_grid().sheet().expect("the page's sheet");
                 let r = sheet
                     .sections
                     .iter()
@@ -1315,7 +1315,7 @@ fn the_part_rows_uses_stand_whole() {
             h.set_size(egui::Vec2::new(size.0, size.1));
             settle(&mut h);
             settle(&mut h);
-            let sheet = h.state().shell().properties().sheet().expect("a sheet");
+            let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
             let (_, row) = find_row(sheet, "device/parts").expect("the Parts row");
             let words: Vec<String> = row.words.iter().map(ew_viewmodel::strings::render).collect();
             assert_eq!(words.len(), uses, "{words:?}");
@@ -1355,7 +1355,7 @@ fn the_fact_line_leaves_out_whole_facts() {
     dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
     settle(&mut h);
     settle(&mut h);
-    let sheet = h.state().shell().properties().sheet().expect("a sheet");
+    let sheet = h.state().shell().property_grid().sheet().expect("a sheet");
     let face = ew_viewmodel::properties::face_of(sheet);
     let facts: Vec<String> = ew_viewmodel::properties::fact_line(sheet, face)
         .into_iter()
@@ -1649,7 +1649,7 @@ fn enter_ends_each_edit_and_the_next_row_takes_what_is_typed() {
         click_value(&mut h, label);
         type_and_enter(&mut h, typed);
         assert!(
-            h.state().shell().properties().edit().is_none(),
+            h.state().shell().property_grid().edit().is_none(),
             "{label}: Enter ends the edit"
         );
         assert_eq!(row(&h, key).0, typed, "{label}");
@@ -1668,7 +1668,7 @@ fn enter_ends_each_edit_and_the_next_row_takes_what_is_typed() {
         Some("project/derivation_profile")
     );
     type_and_enter(&mut h, "24 V DC");
-    assert!(h.state().shell().properties().edit().is_none());
+    assert!(h.state().shell().property_grid().edit().is_none());
     assert_eq!(row(&h, "project/master.created").0, "18-11-2026");
     h.state_mut().shell_mut().shutdown();
 }

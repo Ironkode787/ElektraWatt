@@ -158,7 +158,7 @@ fn fill_down_over_five_terminals_is_one_fields_set_and_one_undo_step() {
     for t in ["2", "3", "4", "5", "6"] {
         assert_eq!(label_of(&shell, t), "Spare", "terminal {t}");
     }
-    assert!(shell.properties().card().is_none(), "a direct commit");
+    assert!(shell.property_grid().card().is_none(), "a direct commit");
     assert_eq!(
         lines_with(&shell, "toast "),
         ["toast \"Set function text on 5 terminals.\" undo"]
@@ -207,7 +207,7 @@ fn pattern_fill_over_the_eight_terminals_of_a_strip_is_one_fields_set_many() {
         let m = failed(&mut shell, "table.pattern_fill", json!({"pattern": p}));
         assert!(m.contains(needle), "{p}: {m}");
     }
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     let n = steps(&shell);
     done(&mut shell, "table.commit", json!({}));
     assert_eq!(steps(&shell), n + 1);
@@ -440,7 +440,7 @@ fn paste_maps_parses_and_refuses_as_specified() {
     done(&mut shell, "table.drop", json!({"cell": 2}));
     assert_eq!(lines_with(&shell, "  cell ").len(), 1);
     done(&mut shell, "table.drop", json!({"cell": 1}));
-    assert!(shell.properties().card().is_none(), "nothing left to apply");
+    assert!(shell.property_grid().card().is_none(), "nothing left to apply");
     assert_eq!(steps(&shell), n);
     shell.shutdown();
 }
@@ -563,7 +563,7 @@ fn tb5_the_policy() {
     done(&mut shell, "table.cell", json!({"row": k2, "column": term}));
     let n = steps(&shell);
     done(&mut shell, "table.paste", json!({"text": "98\n99\n"}));
-    let card = shell.properties().card().expect("rule 2: the card");
+    let card = shell.property_grid().card().expect("rule 2: the card");
     assert_eq!(card.reason, key!("reason-identifiers"));
     assert_eq!(card.targets, 2);
     assert_eq!(steps(&shell), n);
@@ -602,7 +602,7 @@ fn tb5_the_policy() {
     );
     let n = steps(&shell);
     done(&mut shell, "table.commit", json!({"kind": "potentials"}));
-    assert!(shell.properties().card().is_none(), "one target: no card");
+    assert!(shell.property_grid().card().is_none(), "one target: no card");
     assert_eq!(steps(&shell), n + 1);
     assert!(texts(&shell, NavKind::Potentials, "Potential").contains(&"24V-9".to_owned()));
     shell.shutdown();
@@ -659,7 +659,7 @@ fn names_of_two_potentials_and_codes_of_two_structure_nodes_open_the_card() {
             json!({"kind": word, "pattern": pattern}),
         );
         let card = shell
-            .properties()
+            .property_grid()
             .card()
             .unwrap_or_else(|| panic!("{word}: rule 2's card"));
         assert_eq!(card.reason, key!("reason-identifiers"), "{word}");
@@ -707,7 +707,7 @@ fn a_fill_over_more_than_500_rows_opens_the_card() {
         "table.set",
         json!({"kind": "devices", "column": fn_col, "value": "bulk", "all": true}),
     );
-    let card = shell.properties().card().expect("rule 1: the card");
+    let card = shell.property_grid().card().expect("rule 1: the card");
     assert_eq!(card.reason, key!("reason-bulk"));
     assert_eq!(card.targets, keys.len());
     assert_eq!(shell.revision(), rev, "nothing committed before Apply");
@@ -1005,7 +1005,7 @@ fn copy_then_paste_back_changes_nothing_in_either_language() {
             "{copy_in} to {paste_in}: no command to preview"
         );
         assert_eq!(shell.revision(), rev);
-        assert!(shell.properties().card().is_none());
+        assert!(shell.property_grid().card().is_none());
     }
     assert!(
         shell
@@ -1063,7 +1063,7 @@ fn a_fluid_table_header_in_the_other_language_is_a_header() {
         "table.paste",
         json!({"kind": "fluid", "text": "Slangartikel\r\n"}),
     );
-    assert!(shell.properties().card().is_none(), "the header row is no cell");
+    assert!(shell.property_grid().card().is_none(), "the header row is no cell");
     assert_eq!(steps(&shell), n);
     shell.shutdown();
 }

@@ -160,7 +160,7 @@ fn columns_and_rows_are_set_in_properties_and_applied_from_their_card() {
         "props.set",
         json!({"row": "frame/rows.count", "value": "6"}),
     );
-    assert!(s.properties().card().is_some(), "the card waits for Apply");
+    assert!(s.property_grid().card().is_some(), "the card waits for Apply");
     let refused = common::failed(
         &mut s,
         "props.set",
@@ -257,7 +257,7 @@ fn a_double_click_types_a_cells_text_in_the_free_text_editor() {
 
 /// The text of the frame's row `key` in the open sheet.
 fn frame_row(s: &ShellModel, key: &str) -> String {
-    let sheet = s.properties().sheet().expect("the frame's sheet");
+    let sheet = s.property_grid().sheet().expect("the frame's sheet");
     let row = sheet
         .sections
         .iter()

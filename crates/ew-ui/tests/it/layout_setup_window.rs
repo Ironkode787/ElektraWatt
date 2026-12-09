@@ -556,7 +556,7 @@ fn the_editor_of_another_selection_shows_its_own_value() {
         let buffer = h
             .state()
             .shell()
-            .properties()
+            .property_grid()
             .edit()
             .expect("an editor")
             .buffer
@@ -656,7 +656,7 @@ fn an_editor_opened_out_of_view_scrolls_into_view() {
         .map(|r| r.key.clone())
         .expect("an editable row");
     let row_name = {
-        let sheet = h.state().shell().properties().sheet().unwrap();
+        let sheet = h.state().shell().property_grid().sheet().unwrap();
         let (section, row) = ew_viewmodel::properties::find_row(sheet, &last).unwrap();
         ew_viewmodel::properties::row_label(section, row)
     };

@@ -246,7 +246,7 @@ fn supply_points_that_stand_together_print_their_place_once() {
     // Its Properties: where it comes from, changed in the row.
     let sheet = d
         .shell_mut()
-        .properties()
+        .property_grid()
         .sheet()
         .expect("the point's properties")
         .clone();

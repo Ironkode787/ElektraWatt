@@ -102,7 +102,7 @@ fn find_and_replace_from_the_keyboard() {
     let steps = h.state().shell().recorded_commands().len();
     h.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     settle(&mut h);
-    let card = h.state().shell().properties().card().expect("the replace card");
+    let card = h.state().shell().property_grid().card().expect("the replace card");
     assert_eq!(card.changes, 2);
     assert!(
         h.get_all_by_role(egui::Role::Button)
@@ -111,7 +111,7 @@ fn find_and_replace_from_the_keyboard() {
     );
     h.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     assert_eq!(h.state().shell().recorded_commands().len(), steps + 1);
     assert_eq!(
         h.state().shell().find_state().note(),
@@ -126,10 +126,10 @@ fn find_and_replace_from_the_keyboard() {
     // Escape: the card first, then the focus back to the canvas.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_some());
+    assert!(h.state().shell().property_grid().card().is_some());
     h.key_press(Key::Escape);
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     assert_eq!(h.state().shell().focus(), Some(Focus::Find));
     h.key_press(Key::Escape);
     settle(&mut h);
@@ -161,7 +161,7 @@ fn ctrl_enter_in_a_focused_field_builds_then_applies() {
     let card = h
         .state()
         .shell()
-        .properties()
+        .property_grid()
         .card()
         .expect("the first builds the card");
     assert_eq!(card.changes, 2);
@@ -174,7 +174,7 @@ fn ctrl_enter_in_a_focused_field_builds_then_applies() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     settle(&mut h);
     assert!(
-        h.state().shell().properties().card().is_none(),
+        h.state().shell().property_grid().card().is_none(),
         "the second applies it"
     );
     assert_eq!(h.state().shell().recorded_commands().len(), steps + 1);

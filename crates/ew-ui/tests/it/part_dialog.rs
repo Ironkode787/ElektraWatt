@@ -90,7 +90,7 @@ fn the_part_dialog_by_keyboard_and_its_accessibility_tree() {
     assert_eq!(shell.recorded_commands().len(), n + 1);
     let last = shell.recorded_commands().last().unwrap();
     assert_eq!(last.cmd, "part.assign", "{}", last.params);
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     let (_, row) = ew_viewmodel::properties::find_row(sheet, "device/parts").unwrap();
     assert!(
         ew_viewmodel::properties::value_text(row).contains(&second),

@@ -206,7 +206,7 @@ impl ShellModel {
     /// The line of a text's Properties that names its style and opens Text styles at it ("Style: Device tag · Change
     /// styles…"): a free text's own style (the default one without), a device's tag style; `None` for any other sheet.
     pub fn text_style_link(&self) -> Option<crate::actions::ActionItem> {
-        let sheet = self.props.sheet()?;
+        let sheet = self.property_grid.sheet()?;
         let key = match sheet.header.kinds.as_slice() {
             [(kind, 1)] if kind == "page_item" => {
                 let row = sheet

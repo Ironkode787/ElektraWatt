@@ -25,7 +25,7 @@ fn writable(tmp: &Tmp, folio: &str) -> ShellModel {
 
 /// The value text of row `key`.
 fn text(shell: &ShellModel, key: &str) -> String {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}"));
     match &row.value {
         RowValue::One { text, .. } => text.clone(),
@@ -35,7 +35,7 @@ fn text(shell: &ShellModel, key: &str) -> String {
 }
 
 fn provenance(shell: &ShellModel, key: &str) -> Provenance {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     find_row(sheet, key)
         .unwrap_or_else(|| panic!("no row {key}"))
         .1
@@ -57,7 +57,7 @@ fn varies_one_commit_per_edit_and_escape_reverts() {
         "select.set",
         json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
     );
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     assert_eq!(sheet.sections[0].kind, "device");
     assert_eq!(sheet.sections[0].targets.len(), 2);
     let (_, parts) = find_row(sheet, "device/parts").unwrap();
@@ -83,7 +83,7 @@ fn varies_one_commit_per_edit_and_escape_reverts() {
     assert_eq!(st["properties"]["buffer"], "24 V distribution");
     // Escape reverts.
     done(&mut shell, "ui.dismiss", json!({}));
-    assert!(shell.properties().edit().is_none());
+    assert!(shell.property_grid().edit().is_none());
     assert_eq!(text(&shell, "device/function_text"), old);
     assert_eq!(shell.revision(), rev);
     done(&mut shell, "props.edit", json!({"row": "device/function_text"}));
@@ -115,7 +115,7 @@ fn a_wire_override_and_its_reset() {
         "props.action",
         json!({"row": "connection/derived.csa", "action": "override"}),
     );
-    assert_eq!(shell.properties().edit().unwrap().buffer, "2.5 mm²");
+    assert_eq!(shell.property_grid().edit().unwrap().buffer, "2.5 mm²");
     done(&mut shell, "props.input", json!({"text": "1.0"}));
     done(&mut shell, "props.commit", json!({}));
     assert_eq!(steps(&shell), before + 1);
@@ -174,7 +174,7 @@ fn a_strips_terminals_get_a_part_in_one_command() {
     let tmp = Tmp::new("props-pg6");
     let mut shell = writable(&tmp, "102");
     done(&mut shell, "select.set", json!({"refs": terminals()}));
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     assert_eq!(sheet.sections.len(), 1);
     assert_eq!(sheet.sections[0].targets.len(), 8);
     // Enter on the Part row opens the part dialog for the eight (doc 07 §5.11); the part is chosen there (a part number
@@ -263,7 +263,7 @@ fn the_policy_card_and_its_stale_rule() {
         "props.set",
         json!({"row": "device/tag.counter", "value": "9"}),
     );
-    let card = shell.properties().card().expect("a card");
+    let card = shell.property_grid().card().expect("a card");
     assert_eq!(card.reason, key!("reason-identifiers"));
     assert_eq!(state(&shell)["card"]["state"], "ready");
     assert_eq!(state(&shell)["card"]["origin"], "properties");
@@ -271,7 +271,7 @@ fn the_policy_card_and_its_stale_rule() {
     assert_eq!(shell.revision(), rev, "nothing committed");
     // Cancel leaves the revision.
     done(&mut shell, "preview.cancel", json!({}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(shell.revision(), rev);
     // Again, and an edit of another member in between: the card is stale; Apply rebuilds it and needs a second Apply.
     done(
@@ -294,7 +294,7 @@ fn the_policy_card_and_its_stale_rule() {
     done(&mut shell, "preview.apply", json!({}));
     assert_eq!(steps(&shell), before + 2);
     assert_ne!(shell.revision(), at);
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(text(&shell, "device/tag.counter"), "9");
     // A card whose member changed meanwhile on a target is refused, the typed text kept.
     done(
@@ -302,7 +302,7 @@ fn the_policy_card_and_its_stale_rule() {
         "props.set",
         json!({"row": "device/tag.counter", "value": "8"}),
     );
-    assert!(shell.properties().card().is_some());
+    assert!(shell.property_grid().card().is_some());
     done(
         &mut shell,
         "command.run",
@@ -313,7 +313,7 @@ fn the_policy_card_and_its_stale_rule() {
         refused(&mut shell, "preview.apply", json!({})),
         "reason-changed-meanwhile"
     );
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     let st = state(&shell);
     assert_eq!(st["properties"]["error"]["row"], "device/tag.counter");
     assert_eq!(st["properties"]["buffer"], "8");
@@ -321,7 +321,7 @@ fn the_policy_card_and_its_stale_rule() {
     // project.settings.set, a bulk command, commits at once where the field is its whole effect.
     done(&mut shell, "select.set", json!({"ids": []}));
     done(&mut shell, "props.project", json!({}));
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     assert_eq!(sheet.sections[0].kind, "project");
     let RowValue::One { json: colour, .. } = &find_row(sheet, "project/settings.colour_profile")
         .unwrap()
@@ -338,7 +338,7 @@ fn the_policy_card_and_its_stale_rule() {
         "props.set",
         json!({"row": "project/settings.colour_profile", "value": renamed.to_string()}),
     );
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(
         shell.recorded_commands().last().unwrap().cmd,
         "project.settings.set"
@@ -353,7 +353,7 @@ fn the_policy_card_and_its_stale_rule() {
         "project.numbering",
         json!({"device_format": "{page}-{letter}{counter}", "strip_format": "{letter}{page}{counter}"}),
     );
-    let card = shell.properties().card().expect("the card");
+    let card = shell.property_grid().card().expect("the card");
     assert_eq!(card.reason, key!("wizard-step-numbering"));
     assert!(!shell.preview_pane().tags().is_empty());
     assert_eq!(steps(&shell), before, "nothing applied yet");
@@ -407,9 +407,9 @@ fn refusals_notes_and_read_only_rows() {
         json!({"row": "device/process_tag", "value": "P\u{410}1"}),
     );
     assert!(
-        shell.properties().notes().iter().any(|n| n.contains("U+0410")),
+        shell.property_grid().notes().iter().any(|n| n.contains("U+0410")),
         "{:?}",
-        shell.properties().notes()
+        shell.property_grid().notes()
     );
     // The ID row reads its read-only reason ("a row with a read-only reason reads that reason").
     assert_eq!(
@@ -555,7 +555,7 @@ fn exact_counts_of_the_grid() {
     let n = calls(&shell);
     done(&mut shell, "page.goto", json!({"folio": "102"}));
     assert_eq!(calls(&shell), n + 1);
-    assert_eq!(shell.properties().sheet().unwrap().sections[0].kind, "page");
+    assert_eq!(shell.property_grid().sheet().unwrap().sections[0].kind, "page");
     // The pane closed: no sheet whatever happens.
     done(&mut shell, "props.show", json!({"on": false}));
     let n = calls(&shell);
@@ -583,10 +583,10 @@ fn a_page_change_shows_the_pages_sheet_not_the_old_selection() {
         .collect();
     assert_eq!(ids.len(), 12);
     done(&mut shell, "select.set", json!({ "ids": ids }));
-    assert_eq!(shell.properties().sheet().unwrap().header.items, 12);
+    assert_eq!(shell.property_grid().sheet().unwrap().header.items, 12);
     done(&mut shell, "page.goto", json!({"folio": "102"}));
     assert_eq!(shell.selection().items.len(), 12, "the selection survives");
-    let sheet = shell.properties().sheet().expect("the page's sheet");
+    let sheet = shell.property_grid().sheet().expect("the page's sheet");
     assert_eq!(sheet.sections[0].kind, "page");
     assert_eq!(sheet.header.items, 1, "the page on show");
     shell.shutdown();
@@ -594,7 +594,7 @@ fn a_page_change_shows_the_pages_sheet_not_the_old_selection() {
 
 /// The stored JSON of row `key`.
 fn json_of(shell: &ShellModel, key: &str) -> Value {
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     match &find_row(sheet, key)
         .unwrap_or_else(|| panic!("no row {key}"))
         .1
@@ -658,7 +658,7 @@ fn an_address_line_set_and_cleared_leaves_no_empty_address() {
         json!({"row": city, "action": "clear"}),
     );
     assert_eq!(json_of(&shell, "project/parties"), before);
-    let project = shell.properties().sheet().expect("a sheet").sections[0].targets[0];
+    let project = shell.property_grid().sheet().expect("a sheet").sections[0].targets[0];
     let mut parties = before;
     parties[0]["address"] = json!({});
     done(
@@ -673,7 +673,7 @@ fn an_address_line_set_and_cleared_leaves_no_empty_address() {
     done(&mut shell, "props.show_advanced", json!({"on": true}));
     done(&mut shell, "props.project", json!({}));
     assert_eq!(json_of(&shell, "project/parties")[0]["address"], json!({}));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, address) = find_row(sheet, "project/parties[0].address").expect("its heading");
     assert_eq!(address.value, RowValue::Absent);
     shell.shutdown();
@@ -742,7 +742,7 @@ fn a_multilingual_text_keeps_its_other_languages() {
     // The sample's project languages name English as the source.
     let before = steps(&shell);
     done(&mut shell, "props.edit", json!({"row": "device/function_text"}));
-    assert_eq!(shell.properties().edit().unwrap().buffer, "Distribution");
+    assert_eq!(shell.property_grid().edit().unwrap().buffer, "Distribution");
     done(&mut shell, "props.commit", json!({}));
     assert_eq!(
         steps(&shell),
@@ -783,13 +783,13 @@ fn choice_editors_list_options_and_untouched_rows_write_nothing() {
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
     let before = steps(&shell);
     done(&mut shell, "props.edit", json!({"row": "device/parts[0].part"}));
-    assert!(shell.properties().edit().is_none(), "a part is not typed");
+    assert!(shell.property_grid().edit().is_none(), "a part is not typed");
     done(&mut shell, "ui.dismiss", json!({}));
     assert_eq!(steps(&shell), before, "Escape in the part dialog commits nothing");
     // The state combo: its four words, Down twice and Enter picks the second.
     done(&mut shell, "props.edit", json!({"row": "device/state"}));
     let options: Vec<String> = shell
-        .properties()
+        .property_grid()
         .choices()
         .expect("the combo's options")
         .items
@@ -822,7 +822,7 @@ fn choice_editors_list_options_and_untouched_rows_write_nothing() {
         "props.edit",
         json!({"row": "device/derived.structure.location"}),
     );
-    let all = shell.properties().choices().expect("the nodes").items.len();
+    let all = shell.property_grid().choices().expect("the nodes").items.len();
     assert!(all >= 1);
     let d = shell.describe();
     assert!(
@@ -839,7 +839,7 @@ fn a_read_only_project_offers_no_action() {
     let tmp = Tmp::new("props-ro");
     let mut shell = tmp.sample_shell("101");
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     assert!(sheet.read_only.is_some());
     assert!(
         sheet
@@ -878,7 +878,7 @@ fn a_new_project_sets_its_size_profile_from_the_grid() {
     let dir = tmp.0.join("new.ew");
     done(&mut shell, "file.new", json!({ "dir": dir.to_string_lossy() }));
     done(&mut shell, "props.project", json!({}));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     assert_eq!(sheet.sections[0].kind, "project");
     for member in [
         "numbering",
@@ -907,7 +907,7 @@ fn a_new_project_sets_its_size_profile_from_the_grid() {
         json!({"row": "project/settings.size_profile", "value": size.to_string()}),
     );
     assert!(
-        shell.properties().card().is_none(),
+        shell.property_grid().card().is_none(),
         "the field is its whole effect"
     );
     assert_eq!(
@@ -943,14 +943,14 @@ fn an_edit_of_501_targets_opens_the_card() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     done(&mut shell, "file.open", json!({ "dir": dir.to_string_lossy() }));
     done(&mut shell, "select.set", json!({ "ids": ids }));
-    assert_eq!(shell.properties().sheet().unwrap().sections[0].targets.len(), 501);
+    assert_eq!(shell.property_grid().sheet().unwrap().sections[0].targets.len(), 501);
     let rev = shell.revision();
     done(
         &mut shell,
         "props.set",
         json!({"row": "device/function_text", "value": "bulk"}),
     );
-    let card = shell.properties().card().expect("the card");
+    let card = shell.property_grid().card().expect("the card");
     assert_eq!(card.reason, key!("reason-bulk"));
     assert_eq!(card.targets, 501);
     assert_eq!(shell.revision(), rev, "nothing committed before Apply");
@@ -975,7 +975,7 @@ fn a_leaf_below_an_identifier_member_opens_the_card() {
         "props.set",
         json!({"row": "device/plc_module.start.input", "value": "\"excluded\""}),
     );
-    let card = shell.properties().card().expect("the card");
+    let card = shell.property_grid().card().expect("the card");
     assert_eq!(card.reason, key!("reason-identifiers"));
     assert_eq!(shell.revision(), rev);
     shell.shutdown();
@@ -1013,7 +1013,7 @@ fn selected_page_item_properties_refresh_after_edit() {
         "one selection refresh"
     );
     let selection = shell.selection().clone();
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     assert_eq!(sheet.header.items, 1);
     assert_eq!(sheet.missing, 0);
     assert_eq!(sheet.sections.len(), 1);
@@ -1102,8 +1102,8 @@ fn selected_page_item_properties_refresh_after_edit() {
             .as_deref(),
         Some("40x60")
     );
-    assert_eq!(shell.properties().sheet().unwrap().sections[0].targets, [id]);
-    assert_eq!(shell.properties().sheet().unwrap().missing, 0);
+    assert_eq!(shell.property_grid().sheet().unwrap().sections[0].targets, [id]);
+    assert_eq!(shell.property_grid().sheet().unwrap().missing, 0);
     assert_eq!(shell.session_calls().property_sheet, calls + 3);
     assert_eq!(shell.selection(), &selection);
     shell.shutdown();
@@ -1139,7 +1139,7 @@ fn a_terminal_lists_its_connection_point_labels() {
         "{d}"
     );
     // Editable for one device: Edit action is offered.
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     let (_, row) = find_row(sheet, "device/derived.cp[1]").unwrap();
     assert!(row.actions.contains(&ew_viewmodel::properties::RowAction::Edit));
     // Two terminals: the n-th rows merge read-only.
@@ -1148,7 +1148,7 @@ fn a_terminal_lists_its_connection_point_labels() {
         "select.set",
         json!({"refs": ["tag:-X1011:L1", "tag:-X1011:L2"]}),
     );
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     let (_, row) = find_row(sheet, "device/derived.cp[0]").unwrap();
     assert!(row.actions.is_empty());
     assert!(
@@ -1158,7 +1158,7 @@ fn a_terminal_lists_its_connection_point_labels() {
     );
     // A breaker's CPs.
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let sheet = shell.properties().sheet().unwrap();
+    let sheet = shell.property_grid().sheet().unwrap();
     let labels: Vec<String> = sheet.sections[0]
         .rows
         .iter()
@@ -1215,7 +1215,7 @@ fn select_set_takes_a_bare_tag() {
     let tmp = Tmp::new("props-ft544");
     let mut shell = writable(&tmp, "101");
     done(&mut shell, "select.set", json!({"refs": ["-101F1", "-X1021:5"]}));
-    let bare = shell.properties().sheet().unwrap().sections.len();
+    let bare = shell.property_grid().sheet().unwrap().sections.len();
     let st = state(&shell);
     done(
         &mut shell,
@@ -1356,7 +1356,7 @@ fn a_representations_position_reads_in_millimetres_with_its_cell() {
         .expect("-102F1's MCB")
         .id;
     done(&mut shell, "select.set", json!({"ids": [rep.to_string()]}));
-    let sheet = shell.properties().sheet().expect("a sheet");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "representation/pos").expect("the position row");
     assert_eq!(
         ew_viewmodel::properties::value_text(row),
@@ -1463,7 +1463,7 @@ fn no_row_of_properties_answers_that_no_command_edits_it() {
     let mut per_kind: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut problems = std::collections::BTreeSet::new();
     let mut walk = |shell: &ShellModel| {
-        let Some(sheet) = shell.properties().sheet() else {
+        let Some(sheet) = shell.property_grid().sheet() else {
             return;
         };
         for section in &sheet.sections {
@@ -1522,7 +1522,7 @@ fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
         json!({"row": "project/settings.workshop.rail_fixing.pitch", "value": "200"}),
     );
     assert_eq!(
-        shell.properties().card().expect("the card").reason,
+        shell.property_grid().card().expect("the card").reason,
         key!("reason-bulk-command")
     );
     let notices = shell.preview_pane().notice_words();
@@ -1556,7 +1556,7 @@ fn the_notice_commits_at_once_as_every_row() {
         "props.set",
         json!({"row": "project/[ew.company].notice", "value": "Property of the workshop"}),
     );
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(steps(&shell), before + 1);
     assert_eq!(
         text(&shell, "project/[ew.company].notice"),
@@ -1593,9 +1593,9 @@ fn a_card_left_without_apply_says_nothing_was_changed() {
         "props.set",
         json!({"row": "project/settings.workshop.rail_fixing.pitch", "value": "200"}),
     );
-    assert!(shell.properties().card().is_some());
+    assert!(shell.property_grid().card().is_some());
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
-    assert!(shell.properties().card().is_none());
+    assert!(shell.property_grid().card().is_none());
     assert_eq!(steps(&shell), before);
     assert!(
         shell
@@ -1637,7 +1637,7 @@ fn every_thing_a_page_offers_to_select_has_its_sheet() {
             if s.selection().items.is_empty() {
                 continue;
             }
-            let sheet = s.properties().sheet().expect("a sheet");
+            let sheet = s.property_grid().sheet().expect("a sheet");
             if sheet.missing > 0 {
                 gone.push(format!("{folio}: {kind:?}"));
             }
@@ -1714,7 +1714,7 @@ fn aux_contact_cp_rename_updates_overrides_preserves_unused_and_undoes() {
         .clone();
     let fn2 = rep2.functions[0];
     done(&mut shell, "select.set", json!({"ids": [rep2.id.to_string()]}));
-    let sheet = shell.properties().sheet().expect("contact sheet");
+    let sheet = shell.property_grid().sheet().expect("contact sheet");
     let (_, row0) = find_row(sheet, "function/derived.cp[0]").expect("cp[0]");
     assert!(row0.note.is_some(), "duplicate pin note before rename");
     let orig0 = text(&shell, "function/derived.cp[0]");
@@ -1745,7 +1745,7 @@ fn aux_contact_cp_rename_updates_overrides_preserves_unused_and_undoes() {
         "cp.rename",
         json!({"function": fn2.to_string(), "idx": 1, "designation": "1-1"}),
     );
-    let sheet = shell.properties().sheet().expect("updated contact sheet");
+    let sheet = shell.property_grid().sheet().expect("updated contact sheet");
     let (_, r0) = find_row(sheet, "function/derived.cp[0]").unwrap();
     let (_, r1) = find_row(sheet, "function/derived.cp[1]").unwrap();
     assert!(

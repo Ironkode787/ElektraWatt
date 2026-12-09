@@ -11,7 +11,7 @@ use serde_json::json;
 
 /// The text of the project's row `key`.
 fn shown(s: &ShellModel, key: &str) -> Option<String> {
-    let sheet = s.properties().sheet()?;
+    let sheet = s.property_grid().sheet()?;
     let row = sheet
         .sections
         .iter()
@@ -26,7 +26,7 @@ fn shown(s: &ShellModel, key: &str) -> Option<String> {
 /// Sets the project's row `key` to `text`, through the card a bulk edit opens.
 fn set(s: &mut ShellModel, key: &str, text: &str) -> ew_viewmodel::shell::Outcome {
     let out = s.dispatch("props.set", &json!({"row": key, "value": text}));
-    if s.properties().card().is_some_and(|c| c.preview.result.is_ok()) {
+    if s.property_grid().card().is_some_and(|c| c.preview.result.is_ok()) {
         return s.dispatch("preview.apply", &json!({}));
     }
     out

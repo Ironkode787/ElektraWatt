@@ -549,7 +549,7 @@ impl ShellModel {
         };
         let out = self.run_finding_fix(finding);
         let fix_card = self
-            .properties()
+            .property_grid()
             .card()
             .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::QuickFix { .. }));
         if out == Outcome::Done && fix_card {
@@ -562,7 +562,7 @@ impl ShellModel {
     /// its findings read again and its choices kept.
     pub(in crate::shell) fn return_to_package(&mut self) {
         let card = self
-            .properties()
+            .property_grid()
             .card()
             .is_some_and(|c| matches!(c.origin, crate::properties::CardOrigin::QuickFix { .. }));
         // The dialog belongs to the project it was opened on: another project (or this one opened again, a new epoch)

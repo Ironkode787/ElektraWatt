@@ -85,7 +85,7 @@ fn a_value_typed_into_two_of_his_parts_is_saved_into_both_in_one_step() {
     );
     // The project holds both: one Save writes them and brings the project's copies to them, one undo step.
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none(), "nothing waits");
+    assert!(s.property_grid().card().is_none(), "nothing waits");
     assert!(s.can_undo());
     for (number, height) in [("FT-4", "60"), ("FT-6", "70")] {
         let part = row(&mut s, number);

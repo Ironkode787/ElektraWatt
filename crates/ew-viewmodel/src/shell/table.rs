@@ -643,7 +643,7 @@ impl ShellModel {
                 Outcome::Failed { message }
             }
             (Decision::Direct, Ok(preview)) if card.is_none() => {
-                self.props.card = None;
+                self.property_grid.card = None;
                 let state = PreviewState {
                     base_rev: rev,
                     command: c.command.params.clone(),
@@ -700,7 +700,7 @@ impl ShellModel {
             ..PendingEdit::for_command(command.clone())
         };
         self.close_edit(gesture.nav);
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: command.params,
@@ -769,7 +769,7 @@ impl ShellModel {
         };
         let blocking = gesture.blocking();
         if blocking > 0 {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::Failed {
                 message: strings::format_count(crate::count_key!("error-table-blocking"), blocking),
             };
@@ -1641,7 +1641,7 @@ impl ShellModel {
 
     /// The table card's gesture.
     fn table_card(&self) -> Option<&TableGesture> {
-        match &self.props.card()?.origin {
+        match &self.property_grid.card()?.origin {
             CardOrigin::Table { gesture } => Some(gesture),
             _ => None,
         }
@@ -1650,7 +1650,7 @@ impl ShellModel {
     /// The table card's gesture, taken out of the card (`None`: no table card).
     fn take_table_card(&mut self) -> Option<Gesture> {
         self.table_card()?;
-        match self.props.card.take()?.origin {
+        match self.property_grid.card.take()?.origin {
             CardOrigin::Table { gesture } => Some(gesture.0),
             _ => None,
         }

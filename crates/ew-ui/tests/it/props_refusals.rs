@@ -76,7 +76,7 @@ fn star_with_keys(h: &mut Harness<'_, App>, x: f64, y: f64) {
 fn row_error(h: &Harness<'_, App>) -> Option<(String, String)> {
     h.state()
         .shell()
-        .properties()
+        .property_grid()
         .error()
         .map(|(r, m)| (r.to_owned(), m.to_owned()))
 }
@@ -194,7 +194,7 @@ fn escape_in_an_editor_holding_an_error_cancels_the_edit() {
     settle(&mut h);
     settle(&mut h);
     let shell = h.state().shell();
-    assert!(shell.properties().edit().is_none(), "the editor closed");
+    assert!(shell.property_grid().edit().is_none(), "the editor closed");
     assert_eq!(row_error(&h), None);
     assert_eq!(shell.revision(), rev, "the value is unchanged");
     let after = support::sent_ids(&mut h);
@@ -405,7 +405,7 @@ fn a_focused_pin_row_scrolls_into_view_with_its_clash_line() {
     // The row of a pin, by what it prints (its rows stand in the order of their names).
     let row_of = |h: &Harness<'_, App>, name: &str| -> String {
         let shell = h.state().shell();
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         (0..40)
             .map(|n| format!("function/derived.cp[{n}]"))
             .find(|key| {
@@ -430,7 +430,7 @@ fn a_focused_pin_row_scrolls_into_view_with_its_clash_line() {
     settle(&mut h);
     let note = {
         let shell = h.state().shell();
-        let sheet = shell.properties().sheet().expect("a sheet");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
         let (_, row) = ew_viewmodel::properties::find_row(sheet, &pin).expect("the pin row");
         strings::render(
             row.note

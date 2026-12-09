@@ -17,7 +17,7 @@ fn the_advanced_link_counts_what_the_filter_leaves() {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("the project's sheet");
+    let sheet = s.property_grid().sheet().expect("the project's sheet");
     assert!(advanced_count(sheet, "") > 0, "the project has advanced rows");
     assert_eq!(advanced_count(sheet, "wire"), 0, "none of them matches \"wire\"");
     done(&mut s, "props.filter", json!({"text": "wire"}));

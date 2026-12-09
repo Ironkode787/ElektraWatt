@@ -713,7 +713,7 @@ const TERMINAL_PICK_STEPS: u32 = 2;
 pub struct ShellModel {
     symbol_editor: Option<parts::symbol_editor::SymbolEditor>,
     /// Parts, the one place for parts, while it is shown.
-    parts: Option<Box<parts::parts_place::PartsPlace>>,
+    parts_place: Option<Box<parts::parts_place::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
     /// session is the project's ([`ShellModel::parts_session`]).
     parts_alone: Option<Box<Session>>,
@@ -809,7 +809,7 @@ pub struct ShellModel {
     /// Active-tool replacement generation, independent of the replaceable host.
     tool_epoch: u64,
     /// The property grid: the sheet, the row cursor, the edit, the card and the toast.
-    props: crate::properties::PropertiesState,
+    property_grid: crate::properties::PropertiesState,
     /// The find pane: the query, the results, the cursor and the note.
     find: crate::find::FindState,
     /// The clipboard: the headless clipboard, and what a copy hands the window.
@@ -1325,7 +1325,7 @@ impl ShellModel {
             epochs: 0,
             tools: crate::tools::ToolHost::new(),
             tool_epoch: 0,
-            props: crate::properties::PropertiesState::default(),
+            property_grid: crate::properties::PropertiesState::default(),
             find: crate::find::FindState::default(),
             clip: crate::clipboard::ClipboardState::default(),
             aliases: std::cell::RefCell::new(crate::alias::AliasTable::new()),
@@ -1346,7 +1346,7 @@ impl ShellModel {
                 rail_collapsed: false,
             },
             symbol_editor: None,
-            parts: None,
+            parts_place: None,
             parts_alone: None,
             parts_state: parts::State::default(),
             dispatch_log: None,
@@ -2168,7 +2168,7 @@ impl ShellModel {
         // Escape in a navigator cancels the reorder card (and the quick-fix card;
         // And the table import card).
         if matches!(self.focus, Some(Focus::Navigator(_)))
-            && self.props.card().is_some_and(|c| {
+            && self.property_grid.card().is_some_and(|c| {
                 matches!(
                     c.origin,
                     crate::properties::CardOrigin::Reorder { .. }
@@ -2177,7 +2177,7 @@ impl ShellModel {
                 )
             })
         {
-            self.props.card = None;
+            self.property_grid.card = None;
             return Outcome::Done;
         }
         if let Some(outcome) = self.dismiss_find() {

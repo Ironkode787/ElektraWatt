@@ -590,8 +590,8 @@ impl ShellModel {
         match &out {
             Outcome::Failed { message } => self.error_under_row(key.to_owned(), message.clone()),
             _ => {
-                self.props.edit = None;
-                self.props.error = None;
+                self.property_grid.edit = None;
+                self.property_grid.error = None;
             }
         }
         Some(out)
@@ -1026,7 +1026,7 @@ impl ShellModel {
     /// canvas draws them as the preview's ghost until Apply or Cancel.
     pub fn route_preview(&self, group: usize) -> Vec<Vec<(i64, i64)>> {
         let Some(ghost) = self
-            .props
+            .property_grid
             .card
             .as_ref()
             .filter(|c| self.revision() == Some(c.preview.base_rev))

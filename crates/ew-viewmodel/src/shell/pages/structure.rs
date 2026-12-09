@@ -700,7 +700,7 @@ impl ShellModel {
         );
         if out == Outcome::Done {
             let page_rows = self.page_rows().to_vec();
-            if let Some(card) = self.props.card.as_mut() {
+            if let Some(card) = self.property_grid.card.as_mut() {
                 let (total_devices, rows) = match (&card.preview.result, &self.project) {
                     (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
                         move_layout_preview_details(&project.session, preview, &page_rows)

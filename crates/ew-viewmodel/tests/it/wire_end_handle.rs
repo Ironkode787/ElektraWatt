@@ -79,7 +79,7 @@ fn a_click_on_a_terminals_circle_ends_the_wire_on_the_terminal() {
         json!({ "ids": [input.connections[0].to_string()] }),
     );
     done(&mut s, "edit.delete_selection", json!({}));
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     let (next, terminal) = (cp(&s, "-104A1-A1:3"), cp(&s, "-X1041:2/a"));

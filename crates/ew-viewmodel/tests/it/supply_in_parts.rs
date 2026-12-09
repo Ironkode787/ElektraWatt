@@ -70,7 +70,7 @@ fn the_place_a_supply_comes_from_is_offered_in_the_panels_order() {
         json!({"row": "function/derived.supply_place"}),
     );
     let offered: Vec<String> = s
-        .properties()
+        .property_grid()
         .choices()
         .expect("the places")
         .items

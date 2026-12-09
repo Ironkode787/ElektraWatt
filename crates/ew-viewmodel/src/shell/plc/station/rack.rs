@@ -1200,7 +1200,7 @@ impl ShellModel {
         // A tag that changes other tags too (a station's cards follow its tag) is previewed in Properties as the Tag
         // row's change is; the Enter in the view takes it at once (Properties and the Preview each offered an
         // Apply for it, and the line that asked for one stayed after it).
-        if out == Outcome::Done && self.props.card().is_some() {
+        if out == Outcome::Done && self.property_grid.card().is_some() {
             out = self.act_preview_apply();
         }
         if out == Outcome::Done {
@@ -1211,7 +1211,7 @@ impl ShellModel {
             }
             return out;
         }
-        let why = match (self.props.error(), out) {
+        let why = match (self.property_grid.error(), out) {
             (Some((_, message)), _) => message.to_owned(),
             (None, Outcome::Failed { message }) => message,
             (None, Outcome::Refused { reason: reason_key }) => strings::render(&reason_key),

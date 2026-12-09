@@ -68,7 +68,7 @@ impl PropertiesPane {
             }
         }
         // The filter field stands in place of the fact line, so it costs no height.
-        if self.filter_open || !shell.properties().filter().is_empty() {
+        if self.filter_open || !shell.property_grid().filter().is_empty() {
             inset(ui, &mut |ui| self.filter_field(ui, shell, events));
         } else {
             let facts = ew_viewmodel::properties::fact_line(sheet, face);
@@ -254,7 +254,7 @@ impl PropertiesPane {
     /// The filter field (doc 16a §6.5, §6.8): "Filter properties" in place of the fact line, as the navigator's
     /// filter; a change is `props.filter`, Escape clears and closes it.
     fn filter_field(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-        let wanted = shell.properties().filter();
+        let wanted = shell.property_grid().filter();
         if wanted != self.filter_seen || (self.filter != wanted && !ui.ctx().text_edit_focused()) {
             self.filter = wanted.to_owned();
             self.filter_seen = wanted.to_owned();

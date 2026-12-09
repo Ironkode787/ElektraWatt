@@ -91,7 +91,7 @@ impl ShellModel {
     /// Shows `message` under the Properties row `row`, and records that it is said there.
     pub(super) fn error_under_row(&mut self, row: impl Into<String>, message: impl AsRef<str>) {
         let row = row.into();
-        self.props.set_error(row.clone(), message);
+        self.property_grid.set_error(row.clone(), message);
         self.said_at(Said::Row(row));
     }
 

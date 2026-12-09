@@ -100,7 +100,7 @@ fn renumber_devices_through_the_dialog_and_the_preview_tab() {
     let before = h.state().shell().can_undo();
     preview_apply(&h).click();
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     assert!(h.state().shell().can_undo() || before);
     // The tab the card opened closes with it; no empty tab takes the canvas's height.
     assert!(!h.state().shell().preview_shown());
@@ -139,7 +139,7 @@ fn the_grids_card_is_a_chip_while_the_tab_shows_it() {
     // Cancel from the chip's own button: the first Cancel is the chip's or the tab's, either ends the card.
     h.get_all_by_label("Cancel").next().unwrap().click();
     settle(&mut h);
-    assert!(h.state().shell().properties().card().is_none());
+    assert!(h.state().shell().property_grid().card().is_none());
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -530,7 +530,7 @@ fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
         h.query_by_label_contains("Details (").is_none(),
         "no count of their own"
     );
-    let changes = h.state().shell().properties().card().expect("the card").changes;
+    let changes = h.state().shell().property_grid().card().expect("the card").changes;
     assert!(
         h.query_by_label(&format!("Changes ({changes})")).is_some(),
         "the Changes count the waiting changes"

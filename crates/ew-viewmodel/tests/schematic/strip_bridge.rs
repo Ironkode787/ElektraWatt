@@ -423,7 +423,7 @@ fn a_new_bridge_s_toast_offers_its_part() {
         "part.pick",
         json!({ "part": "BRIDGE-1 (Generic) · Plug-in bridge" }),
     );
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
     assert_eq!(s.recorded_commands().len(), steps + 1);
@@ -1370,7 +1370,7 @@ fn the_bridge_row_names_the_bridge_and_its_menu_changes_it() {
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "select.set", json!({ "refs": ["tag:-X1021:2"] }));
     let row = |s: &ShellModel| {
-        s.properties()
+        s.property_grid()
             .sheet()
             .and_then(|sh| {
                 sh.sections

@@ -56,7 +56,7 @@ fn wire(s: &mut ShellModel, a: &TableCp, b: &TableCp) {
 
 /// Applies the card a step left open (a delete's, Route's).
 fn apply_card(s: &mut ShellModel) {
-    if s.properties().card().is_some() {
+    if s.property_grid().card().is_some() {
         done(s, "preview.apply", json!({}));
     }
 }

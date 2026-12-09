@@ -733,7 +733,7 @@ impl ShellModel {
             .unwrap_or_default();
         let changes = result.as_ref().map_or(0, |p| p.diff().len());
         let edit = PendingEdit::for_command(cmd.clone());
-        self.props.card = Some(Card {
+        self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: cmd.params.clone(),
@@ -767,7 +767,7 @@ impl ShellModel {
             Ok(v) => v.filter(|v| !v.is_empty()).map(str::to_owned),
             Err(e) => return e,
         };
-        let Some(CardOrigin::Macro(m)) = self.props.card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Macro(m)) = self.property_grid.card().map(|c| c.origin.clone()) else {
             return Outcome::refused(key!("reason-no-card"));
         };
         let typed = literals(&m);
@@ -787,7 +787,7 @@ impl ShellModel {
             Ok(v) => v.map(|v| v.trim().to_owned()).unwrap_or_default(),
             Err(e) => return e,
         };
-        let Some(CardOrigin::Macro(m)) = self.props.card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Macro(m)) = self.property_grid.card().map(|c| c.origin.clone()) else {
             return Outcome::refused(key!("reason-no-card"));
         };
         if !m.fields.iter().any(|f| f.name == name) {
@@ -809,7 +809,7 @@ impl ShellModel {
             return Outcome::Done;
         };
         if let Some(message) = card.preview.refusal_words() {
-            self.props.card = Some(card);
+            self.property_grid.card = Some(card);
             return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {

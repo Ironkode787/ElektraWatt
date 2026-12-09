@@ -104,7 +104,7 @@ fn a_page_whose_devices_share_a_location_prints_their_tags_without_it() {
 fn page_location(s: &mut ShellModel, folio: &str) -> Option<String> {
     use ew_viewmodel::ew_api::output::RowValue;
     done(s, "page.goto", json!({"folio": folio}));
-    let sheet = s.properties().sheet().cloned().expect("the page's Properties");
+    let sheet = s.property_grid().sheet().cloned().expect("the page's Properties");
     match ew_viewmodel::properties::find_row(&sheet, "page/structure.location").map(|(_, r)| &r.value) {
         Some(RowValue::One { json, .. }) => json.as_str().map(str::to_owned),
         _ => None,
