@@ -373,6 +373,57 @@ Example;CY-4K;cable;4;250 kcmil
     }
 }
 
+/// A cross-section that reads two ways (`1,500` is 1.5 or 1500) is refused in those words where nothing asks which is
+/// meant (doc 16 §6.3): a parts table's cell, the part editor's cross-section and the Cable form's type; Properties
+/// asks.
+#[test]
+fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
+    use ew_api::PartDraftError;
+    let tmp = ew_testdir::Tmp::new("parts-set-two-ways");
+    let s = project(&tmp.0);
+    let typed = ["1,500", "12,345", "1,000 kcmil"];
+    let mut table = String::from("Maker;Article;Kind;Cores;Size
+");
+    for (i, size) in typed.iter().enumerate() {
+        table.push_str(&format!("Example;CY-{i};cable;3;{size}
+"));
+    }
+    let input = ImportInput::new("cables.csv", table.into_bytes()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("cable.cores", "Cores"),
+            ("cable.csa", "Size"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    for (row, size) in set.rows.iter().zip(typed) {
+        let SetStatus::Refused(SetRefusal::Field { why, .. }) = &row.status else {
+            panic!("{size} is refused: {row:?}");
+        };
+        let PartDraftError::Field(m) = why.as_ref() else {
+            panic!("{size}: {why:?}");
+        };
+        assert_eq!(m.text.key(), "refusal-input-ambiguous", "{size}: {}", m.text);
+        let mut sheet = s.new_part_draft().expect("a new part");
+        s.set_draft_field(&mut sheet, "kind", "cable").expect("a cable");
+        match s.set_draft_field(&mut sheet, "cable.csa", size) {
+            Err(PartDraftError::Field(m)) => assert_eq!(m.text.key(), "refusal-input-ambiguous", "{size}"),
+            other => panic!("{size} in the part editor: {other:?}"),
+        }
+        let refused = (s.cable_apply(None, None, &format!("3X{size}"), &[], None)).expect_err(size);
+        assert_eq!(refused.key, "refusal-input-ambiguous", "{size}");
+        assert!(matches!(
+            s.parse_field_input("connection", "overrides.csa", size),
+            Err(ew_api::output::InputError::Ambiguous { .. })
+        ));
+    }
+}
+
 /// A table of any parts he can read, read back unchanged, is the same for every row and writes nothing: a starter part,
 /// a part only in this project and one of his own. Changed, the two that are not his are refused with the way in, his
 /// own is changed with what changes, and it keeps what the table does not carry (its pins).

@@ -260,6 +260,13 @@ pub(crate) fn given_csa(text: &str) -> Option<ew_schema::Csa> {
     some.then_some(csa)
 }
 
+/// Whether `text` is a cross-section that reads two ways (`1,500`, `1,000 kcmil`: doc 16 §6.3), which Properties asks
+/// about and a field that cannot ask (a cable part's cross-section, a parts table's cell, the Cable form's type)
+/// refuses in the words of `refusal-input-ambiguous`.
+pub(crate) fn csa_reads_two_ways(text: &str) -> bool {
+    matches!(parse_csa(text), Err(InputError::Ambiguous { .. }))
+}
+
 /// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.
 fn parse_nm(text: &str) -> Result<Value, InputError> {
     crate::output::parse_mm(text)

@@ -89,8 +89,8 @@ pub struct CableForm {
 /// Why [`Session::cable_apply`] compiles no command: a text key and the texts it names.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CableRefused {
-    /// `error-cable-type` (the typed type), `error-cable-core-unknown` (the core, the type's cores) or
-    /// `error-cable-core-twice` (the core).
+    /// `error-cable-type` or `refusal-input-ambiguous` (the typed type), `error-cable-core-unknown` (the core, the
+    /// type's cores) or `error-cable-core-twice` (the core).
     pub key: &'static str,
     /// The texts the key's pattern takes, in order.
     pub args: Vec<String>,
@@ -100,6 +100,14 @@ pub struct CableRefused {
 /// cross-section, read as Properties reads one (`1,5`, `1.5 mm²`, `AWG20`, `250 kcmil`); `None` when it is not a type.
 /// It reads back every type [`ew_derive::cores_text`] writes with a cross-section (`3G1.5`, `2X AWG20`).
 fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
+    let (count, pe, size) = written_parts(text)?;
+    let csa = crate::output::given_csa(size)?;
+    ((1..=99).contains(&count) && (count > 1 || !pe)).then_some((count, pe, csa))
+}
+
+/// A written type's core count, whether it has a green-yellow core, and its cross-section as typed: `3G1,5` is
+/// (3, true, `1,5`).
+fn written_parts(text: &str) -> Option<(usize, bool, &str)> {
     let t = text.trim();
     let digits = t.chars().take_while(char::is_ascii_digit).count();
     let count: usize = t.get(..digits)?.parse().ok()?;
@@ -110,8 +118,7 @@ fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
         'x' | '×' => false,
         _ => return None,
     };
-    let csa = crate::output::given_csa(&rest[sign.len_utf8()..])?;
-    ((1..=99).contains(&count) && (count > 1 || !pe)).then_some((count, pe, csa))
+    Some((count, pe, &rest[sign.len_utf8()..]))
 }
 
 /// The colour of a core named by its IEC 60757 colour code (`GNYE` is green and yellow).
@@ -458,10 +465,15 @@ impl Session {
     ) -> Result<Option<AnyCommand>, CableRefused> {
         let refused = |key: &'static str, args: Vec<String>| CableRefused { key, args };
         let Some((cores, part)) = self.cable_type(cable, type_text) else {
-            return Err(refused(
-                key!("error-cable-type"),
-                vec![type_text.trim().to_owned()],
-            ));
+            // A type whose cross-section reads two ways (`2X1,500`) is said to (doc 16 §6.3).
+            let two_ways =
+                written_parts(type_text).is_some_and(|(_, _, size)| crate::output::csa_reads_two_ways(size));
+            let key = if two_ways {
+                key!("refusal-input-ambiguous")
+            } else {
+                key!("error-cable-type")
+            };
+            return Err(refused(key, vec![type_text.trim().to_owned()]));
         };
         let existing: Vec<Conductor> = cable.map(|c| self.conductors_of(c)).unwrap_or_default();
         let known = |core: &str| {

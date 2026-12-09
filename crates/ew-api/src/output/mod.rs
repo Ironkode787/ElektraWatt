@@ -149,7 +149,7 @@ pub use fields::{
     STANDARD_EDITORS, catalogue_kinds, edit_offered, field_catalogue, field_catalogue_for, form_place,
     format_field_value, json_words, place_reasons, typed_reader,
 };
-pub(crate) use fields::{FieldSpec, given_csa, library_fields};
+pub(crate) use fields::{FieldSpec, csa_reads_two_ways, given_csa, library_fields};
 pub use job::{DxfExportJob, ExportJob, PrintSetJob};
 pub use layers::{
     CarriersLayer, FeaturesLayer, FrameLayer, LabelsLayer, PageKnockoutsOf, PageLayer, PlacementsLayer,

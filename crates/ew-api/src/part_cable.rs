@@ -453,11 +453,13 @@ impl Session {
             out.push(message("cable.bus", key!("error-part-bus-system"), &[word]));
         }
         if rows.size().is_none() && (rows.needs_size() || !rows.csa.trim().is_empty()) {
-            out.push(message(
-                "cable.csa",
-                key!("error-cable-section-csa"),
-                &[rows.csa.trim()],
-            ));
+            // `1,500` is one; it reads two ways, which is said (doc 16 §6.3).
+            let key = if crate::output::csa_reads_two_ways(&rows.csa) {
+                key!("refusal-input-ambiguous")
+            } else {
+                key!("error-cable-section-csa")
+            };
+            out.push(message("cable.csa", key, &[rows.csa.trim()]));
         }
         if !CABLE_MARKINGS.contains(&rows.marking.as_str()) {
             out.push(message(
