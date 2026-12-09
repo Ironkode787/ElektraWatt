@@ -22,7 +22,7 @@ fn a_new_page_with_a_title_that_is_not_normalised_is_refused_under_the_fields() 
     };
     assert_eq!(
         message,
-        "Create page: Title: text is not in Unicode Normalization Form C"
+        "Create page: Title: the reader says: text is not in Unicode Normalization Form C"
     );
     assert_eq!(
         form(&s).error.as_deref(),
@@ -37,7 +37,7 @@ fn a_new_page_with_a_title_that_is_not_normalised_is_refused_under_the_fields() 
     };
     assert_eq!(
         nl,
-        "Pagina maken: Titel: ongeldige invoer: text is not in Unicode Normalization Form C"
+        "Pagina maken: Titel: ongeldige invoer: de lezer meldt: text is not in Unicode Normalization Form C"
     );
     assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }
