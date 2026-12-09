@@ -271,11 +271,12 @@ impl Session {
     }
 
     /// The cable parts that fit the wires `wires` (the Cable form's type list): power and control cables (each
-    /// core states its cross-section, which a bus cable's do not) with a core for every wire: a green-yellow one for
+    /// core states its cross-section, in mm², AWG or kcmil, which a bus cable's do not) with a core for every wire: a
+    /// green-yellow one for
     /// each wire whose potential says PE, and one of another colour for each other wire (a green-yellow core is never
     /// given to another wire, so a 3G cable takes two wires that are no PE); the closest core count first, then
     /// the cross-section of the size `proposed`, then unshielded, then by number. Each is its number and its words,
-    /// `number · 3G1.5 · BN BU GNYE`.
+    /// `number · 3G1.5 · BN BU GNYE` (`3G AWG18` for another unit).
     pub fn cable_parts_for(&self, wires: &[Uuid], proposed: &str) -> Vec<(String, String)> {
         let pe_wires = wires
             .iter()
@@ -292,13 +293,10 @@ impl Session {
             let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
             let green_yellow_cores = cores.iter().filter(|c| c.colour.as_ref() == Some(&gnye)).count();
             let green_yellow = green_yellow_cores > 0;
-            // A cross-section in mm2 is a word; another form (AWG, kcmil) is none.
+            // A cross-section in mm², AWG or kcmil is a word (`1.5`, `AWG18`); a core without one has none.
             let csas: BTreeSet<Option<String>> = cores
                 .iter()
-                .map(|c| match &c.csa {
-                    Some(Csa::Mm2(d)) => Some(d.to_string()),
-                    _ => None,
-                })
+                .map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_text))
                 .collect();
             let short =
                 cores.len() - green_yellow_cores < wires.len() - pe_wires || green_yellow_cores < pe_wires;
@@ -309,7 +307,17 @@ impl Session {
                 [Some(one)] => one.clone(),
                 _ => String::new(),
             };
-            let size = format!("{}{}{csa}", cores.len(), if green_yellow { "G" } else { "X" });
+            // `3G1.5`, and `3G AWG18` for another unit.
+            let gap = if csa.is_empty() || cores.iter().all(|c| matches!(c.csa, Some(Csa::Mm2(_)))) {
+                ""
+            } else {
+                " "
+            };
+            let size = format!(
+                "{}{}{gap}{csa}",
+                cores.len(),
+                if green_yellow { "G" } else { "X" }
+            );
             let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
             let words = format!("{number} \u{b7} {size} \u{b7} {}", names.join(" "));
             let off = want.as_ref() != Some(&csa);

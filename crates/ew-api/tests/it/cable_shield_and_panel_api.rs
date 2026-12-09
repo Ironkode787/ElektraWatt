@@ -344,6 +344,15 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     );
 
     let wire = s.query().connections().ids().next().unwrap().as_uuid();
+    // The form's type list offers it, its size in AWG.
+    let offered = s.cable_parts_for(&[wire], "1X1.5");
+    assert!(
+        offered.contains(&(
+            "SHIELD-2X2X0.5".to_owned(),
+            "SHIELD-2X2X0.5 \u{b7} 2X AWG20 \u{b7} 1 2".to_owned()
+        )),
+        "{offered:?}"
+    );
     let cmds = s
         .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())])
         .expect("cable_apply commands");
