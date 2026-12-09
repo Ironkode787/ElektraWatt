@@ -512,7 +512,8 @@ script is JSON Lines `ew.uiscript/1`, the transcript JSON Lines `ew.uitranscript
 each step, `ui.describe` returns the visible UI as text for agents, `ui.actions` the list of every action (its ID,
 label, shortcut, whether it runs now with the reason when not, and its parameters as `name[?]:type`) in the same
 member `describe`, and `view.snapshot` a PNG; `--record` keeps the
-committed model commands as an `ew.cmdlog/1` log, and a headless run uses no user settings unless `EW_CONFIG_DIR` or
+committed model commands as an `ew.cmdlog/1` log (the window's `--record-session` writes a person's session as such a
+script, §3.11), and a headless run uses no user settings unless `EW_CONFIG_DIR` or
 `--config-dir` names a directory. The structural words of `ui.describe` are fixed machine text;
 quoted text is user text, including the option lists of a choice, every dialog-text line and an
 unavailable preview's reason. The hidden actions `settings.set`, `first_run.*` and `wizard.*` let a script drive the
@@ -543,4 +544,99 @@ holds.
 
 F6 cycles command bar, navigator, canvas and Properties (and History while it is shown). The headless describe output
 has the `commandbar` section and the `hud` line; the dock tabs' restyle is not built.
+
+### 3.11 The session record
+
+`elektrawatt --record-session <file>` opens the window as `elektrawatt [<project-dir>]` does and writes what the person
+does there as a UI script (`ew.uiscript/1`, §3.9) that the visual runner replays to the same state:
+`elektrawatt --headless --visual --keep-going --script <file>`, run in a folder that holds the files the record names
+(the record, a copy of the project, the files it imported). A fault met at the window then comes with its own failing
+test. Without the flag nothing is recorded and nothing is kept beyond what the window keeps today; no record is on by
+default, and nothing is sent anywhere.
+
+**The files.** The script is written at the path the flag names, the committed model commands beside it as an
+`ew.cmdlog/1` log of the same name with the extension `.ewcmd` (`finding.ewui` and `finding.ewcmd`), by the writer
+`--record` uses. Before the window opens, `elektrawatt` refuses in words on stderr, with exit code 2, as the other flags
+refuse: `--record-session needs a value`; `--record-session is for the window (a headless run keeps its commands with
+--record)` beside `--headless` or `--smoke`; `--record-session: <file> exists already; a record never writes over a
+file` for the record or its command log; `--record-session: <file>: <the system's reason>` when the file cannot be made;
+and `--record-session: <file> is the name of its command log; give the record another extension` for a record named
+`.ewcmd`. A write that fails later stops the record with
+a banner ("The session record could not be written; it stops here and holds what came before."); the window goes on.
+
+**When a line is written.** The line of an input is written before the shell runs it and flushed, the comment with its
+outcome after it, so a crash leaves the record up to the input that caused it, that input included. The command log is
+written again, all or nothing (beside it, then renamed over it), after each input that changed it.
+
+**The lines.** The head is the header with the label `session of elektrawatt <version>`, then two comments: how to
+replay, and what is not written (below). Then a line per recorded input, each followed by a comment with the outcome's
+word and, for a refusal, its key (`# done`, `# refused reason-no-project`, `# failed`); never the worded sentence, which
+follows the language, and never a failure's message (`Outcome::Failed` keeps no kind). When the input's own dispatch has
+another name than its line (an event line, a file dialog's answer), the comment names it: `# done (file.open)`. The
+script parser skips a line that starts with `#`.
+
+| Input | Line |
+|---|---|
+| A dispatch the window hands to the shell (`App::dispatch`): a button, a menu entry, a key's action, a dialog's button that sends an action, the canvas's pointer, press, release and rest (`canvas.pointer`, `canvas.press`, `canvas.release`, `canvas.dwell`), the canvas's size (`view.canvas_resize`), a dropped image (`image.file`), Go to's Go (`nav.goto`), the window's close (`app.quit`), the project of the command line (`file.open`) | The action line `{"action":…,"params":…}` |
+| A paste: the action without the clipboard's text, which asks the system for it | Not written; the action with its `text`, which the paste event runs next, is |
+| A menu only the window draws (`ui.app_menu`, `ui.context_menu`); `ui.dismiss` that closes such a menu | Not written: no shell state; the menu's entry is a line of its own |
+| A file dialog's answer (`App::answer_prompt`) | `{"input":"pick","path":"plan.qet"}`, or `{"input":"pick"}` when the dialog was cancelled or the system has none; the dispatch it makes is not written again |
+
+The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispatch`:
+
+| Event | Shell call | Line, or why none |
+|---|---|---|
+| `PaletteRun`, `PaletteClick` | `run_palette_selection` | What it ran: `{"action":"tools.palette"}` when the run closed the search, then each action the run dispatched, as an action line. The run itself is not replayable: its list is ranked by the recent uses of this run, which shortcuts add to unseen (`note_shortcut_use`), so a replay would run another entry. Written after the run; a comment `# the command search runs its entry` before it stands for a crash inside it |
+| `PaletteQuery`, `PaletteMove`, `PaletteField` | `set_palette_query`, `move_palette_selection`, `set_palette_field` | Not written: the run's lines carry what they chose. A replay's open search shows no text and its first entry |
+| `Confirm` | `answer_confirm` | `{"event":"confirm","answer":"save"}` (`discard`, `cancel`) |
+| `SymbolAsk` | `ask_symbol_discard` | `{"event":"symbol_ask","action":…,"params":…}` |
+| `GotoText` | `set_goto_text` | Not written: Go carries the text (`nav.goto`). A Go to closed without Go is lost |
+| `GotoGo` | `dispatch("nav.goto")` | The action line |
+| `WorkspaceText` | `set_workspace_text` | Not written: OK dispatches `view.workspace_save` with the name |
+| `FormField` | `set_form_field` | `{"event":"form_field","field":"title","text":"Motor"}`: a field's change acts besides setting it (New cable type… opens Parts, New page's folio follows its section) |
+| `FormTableCell` | `set_form_table_cell` | `{"event":"form_table_cell","row":0,"column":1,"text":…}` (no `column`: the row's first cell) |
+| `FormTableAdd` | `add_form_table_row` | `{"event":"form_table_add"}` |
+| `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","row":0}` |
+| `FormSubmit` | `submit_form` | `{"event":"form_submit"}` |
+| `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss"}` |
+| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's |
+| `DisabledClick` | `explain_disabled` | `{"event":"disabled_click","action":…,"params":…}` |
+| `JunctionRow` | `set_junction_row` | Not written: Alt+Up and Alt+Down send `junction.member` with the rows. A replay's junction popup focuses its first row |
+| `OpenPrivacy` | the platform's `open_url` | Not written: the platform's; it changes nothing of the shell while the file opens |
+| The platform's requests: `open_results`, `open_windows`, `open_log_folder`, `print_requests`, `open_documentation` | `take_…` | Not written: a replay's platform answers them itself |
+
+An event line is new in the format; the visual runner replays it through the same `App::apply`, without a frame, as it
+runs an action line. The other ways the window reaches the shell are not inputs a person gave, and none is written:
+the dock's layout (`set_layout`: the drags of the tile library's tabs and splitters, whose pointer paths egui_tiles
+reads), F1's context (`set_help_under`; `help.documentation` carries the topic), today's date (`set_today`), the
+window's geometry (`set_window`), the canvas's backend, the shortcut uses of the command search's ranking, the disk
+polls and the New project dialog's folders read again. A job's end, which the window takes in a frame of its own
+(`poll_jobs`), is written as `{"input":"wait","ms":100}` before the first input after it, so the replay waits for the
+job there too.
+
+**What is never written.** A path the person did not choose as the record's own: every text of a line that is an
+absolute path of the system is written as its last part (`C:\…\Rookkast 7.ew` as `Rookkast 7.ew`), and a file dialog's
+answer as its name. The replay resolves a name in its working folder, a dialog's answer in the record's folder, which is
+why it runs in one folder with the files. A name, not the path relative to the record and not a placeholder: the record
+names no folder of the machine it was made on (a user folder carries the person's name), it replays on another machine
+and drive, and it needs no mapping given to the replay. Two files of one name in two folders read as one in a replay; a
+file outside its folder is copied in. On Linux and macOS a typed text that starts with `/` reads as a path and is
+written as its last part. No personal name read from the system (the user name of the project's lock file never reaches
+an action). Typed text is written as typed. The record is as safe to attach to a public issue as the project is.
+
+**What a replay does not reproduce.** The time between inputs (the replay runs on its own frame clock); the pointer's
+paths of the dock's drags and the layout they leave; the window's size and scale (the canvas's size is in the
+`view.canvas_resize` lines; give the replay `--window` and `--ppp` for pictures); today's date (a replay's is its own);
+the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
+guide, a print, a second window); the command search's text and highlight; and the identity of a record the session
+made: a new record's ID is the system's (ADR-0004), so a replay makes it under another ID and a later line that names
+it by ID fails there (a line that names it by tag, folio, pin or position does not). The record says what the person
+did and in what order; it is not a recording of the screen.
+
+**The dispatch log.** `ShellModel`'s dispatch log (`set_dispatch_log`, `take_dispatch_log`), on for the visual runner
+and for a session record and off otherwise, keeps for every dispatch the action, its parameters, the outcome's word, a
+refusal's key and whether another action's handler dispatched it: `dispatch` keeps a depth around the handler's run,
+and an entry made at a depth above zero is marked nested. The log is flat, the outer entry first; the record writes
+outer entries only, since the replay of the outer one runs the nested ones again. The window's own ring of its last
+256 dispatches, a second log that only tests read, is gone; they read the shell's log.
 
