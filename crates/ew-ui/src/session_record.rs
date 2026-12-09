@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use ew_viewmodel::ew_api::IdTape;
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::script;
+use ew_viewmodel::shell::outputs::print::PrintBuild;
 use ew_viewmodel::shell::{ConfirmAnswer, DispatchEntry, ShellModel};
 use serde_json::{Map, Value};
 
@@ -30,8 +31,8 @@ pub struct SessionRecord {
     log: PathBuf,
     /// The command log's text as last written.
     logged: String,
-    /// The jobs running after the last input.
-    running: Vec<u64>,
+    /// The jobs and the print build running after the last input ([`running_jobs`]).
+    running: (Vec<u64>, bool),
     /// The new IDs of the sessions the shell makes while it records.
     tape: IdTape,
     /// The IDs minted since the last line that wrote them and not yet written.
@@ -72,13 +73,14 @@ impl SessionRecord {
             file,
             log,
             logged: String::new(),
-            running: Vec::new(),
+            running: (Vec::new(), false),
             tape: IdTape::new(),
             minted: Vec::new(),
         };
         let header = ordered(&[
             ("$schema", Value::from(script::SCRIPT_SCHEMA)),
             ("label", Value::from(format!("session of elektrawatt {version}"))),
+            (BY_LINES.0, Value::from(BY_LINES.1)),
         ]);
         record.write(&header).map_err(cannot)?;
         record
@@ -110,22 +112,23 @@ impl SessionRecord {
     }
 
     /// Before an input reaches the shell: what the shell logged since the last input (a frame's own work) is no
-    /// input's and goes; a job the window saw end since then gets the wait line that makes a replay wait for it there
-    /// too, unless `line` runs frames itself (a pick); then `line`. The IDs the frames minted since the last input
-    /// follow the wait line, or the pick's line whose frames mint them in a replay; with neither, they follow the
+    /// input's and goes; a job or a print build the window saw end since then gets the wait line, where a replay takes
+    /// its end (it takes none elsewhere); then `line`. The IDs the frames minted since the last input follow the wait
+    /// line, or else the pick's line (`runs_frames`), whose frames mint them in a replay; with neither, they follow the
     /// line before.
     pub(crate) fn begin(&mut self, shell: &mut ShellModel, line: &str, runs_frames: bool) -> io::Result<()> {
         let _ = shell.take_dispatch_log();
         let running = running_jobs(shell);
         self.minted.extend(self.tape.take_minted());
-        if !runs_frames && self.running.iter().any(|n| !running.contains(n)) {
+        let ended = self.running.0.iter().any(|n| !running.0.contains(n)) || (self.running.1 && !running.1);
+        if ended {
             self.write(&ordered(&[
                 ("input", Value::from("wait")),
                 ("ms", Value::from(100)),
             ]))?;
         }
         self.running = running;
-        if !runs_frames {
+        if ended || !runs_frames {
             self.write_ids()?;
         }
         self.write(line)
@@ -203,14 +206,29 @@ impl SessionRecord {
     }
 }
 
-/// The numbers of the shell's running jobs.
-fn running_jobs(shell: &ShellModel) -> Vec<u64> {
-    shell
+/// The member of a record's header that says its replay runs by its lines (doc 16 §3.11): nothing happens by the
+/// runner's own time. A hand-written script has none and runs as before.
+const BY_LINES: (&str, &str) = ("clock", "lines");
+
+/// Whether `header`, a script's first line, is a session record's: it says its replay runs by its lines.
+pub(crate) fn by_lines(header: &str) -> bool {
+    serde_json::from_str::<Map<String, Value>>(header)
+        .is_ok_and(|o| o.get(BY_LINES.0).and_then(Value::as_str) == Some(BY_LINES.1))
+}
+
+/// What the shell runs that the window takes the end of in a frame of its own: the numbers of its running jobs, and
+/// whether the print pre-dialog's build runs.
+fn running_jobs(shell: &ShellModel) -> (Vec<u64>, bool) {
+    let jobs = shell
         .jobs()
         .entries()
         .filter(|e| e.is_running())
         .map(|e| e.number)
-        .collect()
+        .collect();
+    let building = shell
+        .print_dialog()
+        .is_some_and(|d| matches!(d.build, PrintBuild::Building));
+    (jobs, building)
 }
 
 /// The comment after a line: the outcome's word, a refusal's key, and the action where it is not `own`.

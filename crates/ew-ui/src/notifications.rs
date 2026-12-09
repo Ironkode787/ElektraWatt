@@ -405,6 +405,16 @@ pub(crate) fn show_toasts(
 /// How long a toast stays on screen, measured by the window's frame clock.
 const TOAST_SECONDS: f64 = 8.0;
 
+/// A toast's `age` as its fade and its timeout read it: on a session record's replay its clock stops once it has
+/// faded in, so it stays until its line closes it (doc 16 §3.11).
+fn toast_age(ctx: &Context, age: f64, fade: f64) -> f64 {
+    if crate::clock::Clock::of(ctx).by_lines() {
+        age.min(fade)
+    } else {
+        age
+    }
+}
+
 /// Where the toasts stand in a frame: the page pane and the station's pane on show, the command bar's bottom edge,
 /// the banner's rectangle, the symbol editor's toast corner, and whether Parts shows its list and sheet.
 pub(crate) struct ToastPlace {
@@ -531,6 +541,7 @@ impl ToastHost {
             .iter()
             .map(|n| {
                 let age = self.since.get(&n.serial).map_or(0.0, |s| frame_time - s);
+                let age = toast_age(ctx, age, fade);
                 (n.serial, toast_opacity(age, TOAST_SECONDS, fade))
             })
             .collect();
@@ -565,6 +576,7 @@ impl ToastHost {
         self.since.retain(|s, _| visible.contains(s));
         for serial in visible {
             let age = frame_time - *self.since.entry(serial).or_insert(frame_time);
+            let age = toast_age(ctx, age, fade);
             if age >= TOAST_SECONDS {
                 events.push(Event::DismissToast(serial));
             } else if age < fade || age >= TOAST_SECONDS - fade {

@@ -225,6 +225,13 @@ impl ShellModel {
         self.jobs.waker = waker;
     }
 
+    /// Holds the jobs from now on, as a session record's replay runs (doc 16 §3.11): every export waits before it
+    /// writes its file, and no poll takes a print build's end, until a wait takes them ([`ShellModel::wait_jobs`],
+    /// [`ShellModel::wait_print`]: the record's wait lines). A cancel before then is seen as the window saw it.
+    pub fn hold_jobs(&mut self) {
+        self.jobs.hold();
+    }
+
     /// The test gate of the jobs started from now on (a debug build's; the product never sets one).
     #[cfg(debug_assertions)]
     pub fn set_job_gate_for_tests(&mut self, gate: Option<Gate>) {
@@ -895,6 +902,8 @@ impl ShellModel {
     /// for, whether their end was taken now or by an earlier poll: the runner prints each as
     /// `error: <text>` and exits 1. Which poll took an end depends on timing; this list does not.
     pub fn wait_jobs(&mut self) -> Vec<String> {
+        // A replay's held exports go on to their ends, and the later ones are held again.
+        self.jobs.let_go();
         // A running drawing import ends in its dialog, page or underlay, a running read in its import's.
         self.wait_drawing();
         self.wait_reads();
@@ -921,10 +930,21 @@ impl ShellModel {
                 let _ = self.finish_job(number, end);
             }
         }
+        self.jobs.hold_again();
         self.jobs
             .entries()
             .filter_map(|e| e.unseen_failure.clone())
             .collect()
+    }
+
+    /// Waits for every running job and takes its end as a step that waits for it does (a session record's wait line,
+    /// doc 16 §3.11): the window showed each end, so none is an unseen failure at the run's end.
+    pub fn wait_jobs_seen(&mut self) {
+        let _ = self.wait_jobs();
+        for entry in &mut self.jobs.entries {
+            entry.unseen_failure = None;
+            entry.waited = true;
+        }
     }
 
     /// Waits for job `number` and takes its end; the step's outcome by the end. The waiting step sees
@@ -938,7 +958,9 @@ impl ShellModel {
             }
             return Outcome::Done;
         };
+        self.jobs.let_go();
         let end = handle.wait();
+        self.jobs.hold_again();
         let outcome = self.finish_job(number, end);
         if let Some(entry) = self.jobs.get_mut(number) {
             entry.unseen_failure = None;

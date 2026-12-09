@@ -568,8 +568,9 @@ a banner ("The session record could not be written; it stops here and holds what
 outcome after it, so a crash leaves the record up to the input that caused it, that input included. The command log is
 written again, all or nothing (beside it, then renamed over it), after each input that changed it.
 
-**The lines.** The head is the header with the label `session of elektrawatt <version>`, then two comments: how to
-replay, and what is not written (below). Then a line per recorded input, each followed by a comment for each dispatch
+**The lines.** The head is the header with the label `session of elektrawatt <version>` and the member
+`"clock":"lines"`, which says that its replay runs by its lines (below), then two comments: how to replay, and what is
+not written (below). Then a line per recorded input, each followed by a comment for each dispatch
 the input made, with the outcome's word and, for a refusal, its key (`# done`, `# refused reason-no-project`,
 `# failed`); never the worded sentence, which follows the language, and never a failure's message (`Outcome::Failed`
 keeps no kind). A setter that dispatches nothing (a form's field) has no comment. When the dispatch has another name
@@ -601,7 +602,7 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 | `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","row":0}` |
 | `FormSubmit` | `submit_form` | `{"event":"form_submit"}` |
 | `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss"}` |
-| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. The replay's own clock runs only in the frames of its wait and pick lines (an action or an event line runs none), a few frames each with its reduced motion, so it does not take a toast away before the window did unless such lines settled for 8 seconds within the toast's 8 seconds at the window |
+| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. A replay closes a toast at its line only (the replay's clock, below) |
 | `DisabledClick` | `explain_disabled` | `{"event":"disabled_click","action":…,"params":…}` |
 | `JunctionRow` | `set_junction_row` | Not written: Alt+Up and Alt+Down send `junction.member` with the rows. A replay's junction popup focuses its first row |
 | `OpenPrivacy` | the platform's `open_url` | Not written: the platform's; it changes nothing of the shell while the file opens |
@@ -612,10 +613,27 @@ runs an action line. The other ways the window reaches the shell are not inputs 
 the dock's layout (`set_layout`: the drags of the tile library's tabs and splitters, whose pointer paths egui_tiles
 reads), F1's context (`set_help_under`; `help.documentation` carries the topic), today's date (`set_today`), the
 window's geometry (`set_window`), the canvas's backend, the shortcut uses of the command search's ranking, the disk
-polls and the New project dialog's folders read again. A job's end, which the window takes in a frame of its own
-(`poll_jobs`), is written as `{"input":"wait","ms":100}` before the first input after it, so the replay waits for the
-job there too (without it, a second export right after the first would be refused in the replay, the first still
-running there).
+polls and the New project dialog's folders read again. A job's end or the print pre-dialog's build's, which the window
+takes in a frame of its own (`poll_jobs`), is written as `{"input":"wait","ms":100}` before the first input after it,
+a file dialog's answer too, so the replay takes the end there too (without it, a second export right after the first
+would be refused in the replay, the first still running there).
+
+**The replay's clock.** Nothing of a record's replay happens by the runner's own time: the runner reads the header's
+`"clock":"lines"` and runs the window on its lines' clock (`Clock::Lines`), whose frames change no state. A script
+without that member, as a hand-written one, runs as before: its frames wait for the running jobs, a toast goes after 8
+seconds of frames, the canvas rests by the frame clock. What the window does by its clock, and how a replay meets it:
+
+| Clock | In the record | In a record's replay |
+|---|---|---|
+| A job's end: an export (PDF, table, package, DXF set) and the print pre-dialog's build | The wait line | Taken at the wait line only: an export waits before it writes its file (`ShellModel::hold_jobs`) and no frame or step takes an end, so a cancel before the line is a cancel there as in the window; the line takes the ends as a step that waited for them, so none is an unseen failure at the end |
+| A QET import's, a re-import's, a drawing import's, a read's end, and the look for the recent projects' folders | None | A scripted window awaits each at the line that starts it, so its end waits for no time |
+| A toast's 8 seconds | `toast_dismiss` | Closed at its line only: the toast's time stops once it has faded in |
+| The canvas's rests (80 and 300 ms) | `canvas.dwell` | At its lines only: the canvas does not rest by itself |
+| The New project dialog's folders read again each second | None | Read when a frame runs: they read the disk, which in a replay only its lines change, so any frame reads the same |
+| The project on disk polled every 3 seconds | None | Never on the frame clock (`project.check_disk` is a line); a change made outside the window is not reproduced |
+| The dock's layout written a second after a drag | None | No drag in a record, and the layout changes no state of the replay |
+| A double click on the canvas, the type-ahead of the navigator and of a chooser, a tooltip | The lines of what they dispatched | None of them: they read the window's pointer and keys, of which a record holds none |
+| The toasts' fades, the job field's 200 ms, a new card's highlight, the canvas's tiles; the caret's blink | None | They change only the picture (the blink is off on the frame clock) |
 
 **The new records' IDs.** The window names what a person made by its ID (a selection, most edits), so a replay makes
 each record under the ID the session gave it. While the window records, every session the shell makes mints its new IDs

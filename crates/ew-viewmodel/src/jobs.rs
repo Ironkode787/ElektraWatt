@@ -30,6 +30,10 @@ use crate::strings::Key;
 /// The most entries the Jobs pane keeps (the oldest finished one goes first).
 pub const MAX_JOBS: usize = 20;
 
+/// The checkpoint of an export before it writes its file: a cancel there writes nothing, and a replay's hold keeps the
+/// job there ([`JobsState::hold`]).
+const RENAME: &str = "rename";
+
 /// What a job does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum JobKind {
@@ -168,6 +172,8 @@ pub struct JobsState {
     pub(crate) waker: Option<Waker>,
     /// The test gate and fault of the jobs started from now on (empty in a release build).
     pub(crate) hooks: TestHooks,
+    /// The hold of a session record's replay ([`JobsState::hold`]); `None` otherwise.
+    held: Option<Gate>,
     /// The written file the window must hand to the system's file opener (Open PDF), taken once.
     pub(crate) open_request: Option<std::path::PathBuf>,
 }
@@ -238,6 +244,34 @@ impl JobsState {
 
     pub(crate) fn get_mut(&mut self, number: u64) -> Option<&mut JobEntry> {
         self.entries.iter_mut().find(|e| e.number == number)
+    }
+
+    /// Holds the export jobs started from now on before they write their files, as a session record's replay runs
+    /// (doc 16 §3.11): a wait lets them go ([`JobsState::let_go`]), so a job ends where the record's wait line says,
+    /// never by how fast its thread ran, and a cancel before then is seen as the window saw it.
+    pub(crate) fn hold(&mut self) {
+        let gate = Gate::new();
+        gate.hold(RENAME);
+        self.held = Some(gate);
+    }
+
+    /// Whether the jobs are held ([`JobsState::hold`]).
+    pub(crate) fn held(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// Lets the held jobs go on, for a wait that blocks on them, until [`JobsState::hold_again`].
+    pub(crate) fn let_go(&self) {
+        if let Some(gate) = &self.held {
+            gate.open();
+        }
+    }
+
+    /// Holds the jobs started from now on again after a wait ([`JobsState::let_go`]).
+    pub(crate) fn hold_again(&self) {
+        if let Some(gate) = &self.held {
+            gate.hold(RENAME);
+        }
     }
 
     /// The number of running jobs.
@@ -346,7 +380,7 @@ impl JobsState {
         let options = JobOptions {
             name: kind.word().to_owned(),
             waker: self.waker.clone(),
-            gate: self.hooks.gate(),
+            gate: self.hooks.gate().or_else(|| self.held.clone()),
         };
         let hooks = self.hooks.clone();
         let handle = Job::spawn(options, move |ctl| body(ctl, &hooks))?;
@@ -416,8 +450,9 @@ impl JobsState {
     /// no sibling is left by a killed thread). Returns each job's real end, for the shell to record: a job that had
     /// already written its file is done, not cancelled.
     pub(crate) fn stop_all(&mut self) -> Vec<(u64, JobEnd<ExportDone>)> {
-        // A test gate would hold a cancelled job at its checkpoint: it is let go.
+        // A test gate would hold a cancelled job at its checkpoint: it is let go, and so is a replay's hold.
         self.hooks.release();
+        self.let_go();
         let handles: Vec<(u64, Job<ExportDone>)> = self
             .entries
             .iter_mut()
@@ -517,7 +552,7 @@ fn export_body(
     .map_err(failed)?;
     // A test fault (a debug build only): a panic with the sibling on disk.
     hooks.fault("sibling");
-    ctl.checkpoint("rename")?;
+    ctl.checkpoint(RENAME)?;
     staged.commit().map_err(failed)?;
     Ok(ExportDone {
         pages,
@@ -539,7 +574,7 @@ fn dxf_body(job: DxfExportJob, ctl: &JobCtl, dir: &Path, hooks: &TestHooks) -> R
         .collect();
     // A test fault (a debug build only): a panic before the folder is touched.
     hooks.fault("sibling");
-    ctl.checkpoint("rename")?;
+    ctl.checkpoint(RENAME)?;
     write_file_set(dir, &DXF_SET_EXTENSIONS, &files).map_err(|e| {
         JobError::Failed(match e {
             FileSetError::Foreign(_) => strings::text(key!("reason-export-dxf-folder")).to_owned(),

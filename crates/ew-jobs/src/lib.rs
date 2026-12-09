@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The job runner: one named `std` thread per job, a progress cell, a
-//! cancel flag checked at checkpoints, a waker for the window, `catch_unwind` and a test gate.
+//! cancel flag checked at checkpoints, a waker for the window, `catch_unwind` and a gate.
 //!
 //! **What it is.** [`Job::spawn`] starts a thread named `ew-job-<name>` and returns at once; the body gets a
 //! [`JobCtl`]. [`JobCtl::report`] stores the progress and calls the waker; [`JobCtl::checkpoint`] first waits while a
-//! test [`Gate`] holds that checkpoint, then returns [`Cancelled`] when the job was cancelled. [`Job::cancel`] only
+//! [`Gate`] holds that checkpoint, then returns [`Cancelled`] when the job was cancelled. [`Job::cancel`] only
 //! sets the flag: a body that never reaches a checkpoint is not interrupted (cooperative cancel, ARCH §2). When the
 //! body returns, its end is stored, [`Job::is_finished`] turns true and the waker is called once; [`Job::try_end`]
 //! hands the end over once, [`Job::wait`] blocks for it.
@@ -98,7 +98,7 @@ pub struct JobOptions {
     pub name: String,
     /// The waker; `None` wakes nobody.
     pub waker: Option<Waker>,
-    /// The test gate; product code passes none.
+    /// The gate: a test's, or a session record's replay's (doc 16 §3.11); none otherwise.
     pub gate: Option<Gate>,
 }
 
@@ -131,8 +131,10 @@ struct GateState {
 /// How many waits of a second `Gate::wait_reached` makes before it panics.
 const WAIT_REACHED_ROUNDS: u32 = 60;
 
-/// A test hook (never passed by product code): a job reaching a held checkpoint blocks there until [`Gate::release`];
-/// [`Gate::wait_reached`] blocks the caller until a job is blocked at a checkpoint.
+/// A hold on checkpoints: a job reaching a held checkpoint blocks there until [`Gate::release`] or [`Gate::open`];
+/// [`Gate::wait_reached`] blocks the caller until a job is blocked at a checkpoint. A test's breakpoints, and the replay
+/// of a session record, which holds every export before it writes its file until the record's wait line (doc 16
+/// §3.11).
 ///
 /// A hold is a breakpoint: it stays until the gate is dropped, so every arrival at a held checkpoint blocks, and
 /// each [`Gate::release`] lets the jobs blocked now go on past it once. That makes "after page 2" exact: hold
@@ -161,6 +163,16 @@ impl Gate {
     pub fn release(&self) {
         let (state, cv) = &*self.inner;
         let mut s = lock(state);
+        s.releases += 1;
+        s.blocked.clear();
+        cv.notify_all();
+    }
+
+    /// Holds no checkpoint from now on and lets every blocked job go on (until the next [`Gate::hold`]).
+    pub fn open(&self) {
+        let (state, cv) = &*self.inner;
+        let mut s = lock(state);
+        s.held.clear();
         s.releases += 1;
         s.blocked.clear();
         cv.notify_all();

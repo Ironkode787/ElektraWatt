@@ -732,6 +732,10 @@ impl ShellModel {
             self.drop_print();
             return;
         }
+        // A replay's build ends at its wait line (`ShellModel::hold_jobs`).
+        if self.jobs.held() {
+            return;
+        }
         let ended = match &mut self.outputs.print.job {
             Some((generation, job)) => job.try_end().map(|end| (*generation, end)),
             None => None,

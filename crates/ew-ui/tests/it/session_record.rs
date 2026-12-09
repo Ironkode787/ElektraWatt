@@ -11,19 +11,24 @@
 
 use crate::support;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc::Sender;
 
 use egui_kittest::Harness;
-use ew_ui::app::{App, Pick};
+use egui_kittest::kittest::Queryable;
+use ew_ui::app::{App, Pick, PickReply, Platform};
 use ew_ui::headless::{HeadlessArgs, ScriptSource};
 use ew_ui::session_record::SessionRecord;
 use ew_ui::visual::{self, Driver, Geometry};
+use ew_viewmodel::ew_api::ew_jobs::Gate;
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::script::state_json;
-use ew_viewmodel::shell::{Mode, ShellConfig, ShellModel};
+use ew_viewmodel::shell::{Mode, Prompt, ShellConfig, ShellModel};
 use serde_json::{Value, json};
-use support::{Scripted, Tmp, finish_jobs, harness_with};
+use support::{Tmp, finish_jobs};
 
 /// Every file under `dir` by its path inside it, with its bytes.
 fn files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -55,9 +60,36 @@ fn send(h: &mut Harness<'_, App>, action: &'static str, params: Value) {
     finish_jobs(h);
 }
 
+/// The file dialogs of the window, each on a thread of its own as the program's are: open, the window painting
+/// meanwhile, until the test answers it ([`Dialogs::answer`]).
+#[derive(Clone, Default)]
+struct Dialogs(Rc<RefCell<Option<Sender<Pick>>>>);
+
+impl Platform for Dialogs {
+    fn pick(&mut self, _: Prompt, _: Option<String>) -> Pick {
+        unreachable!("the window starts its file dialogs with start_pick")
+    }
+
+    fn start_pick(&mut self, _: Prompt, _: Option<String>, _: &egui::Context) -> PickReply {
+        let (answer, reply) = std::sync::mpsc::channel();
+        *self.0.borrow_mut() = Some(answer);
+        PickReply::Later(reply)
+    }
+}
+
+impl Dialogs {
+    /// Answers the open file dialog with `pick`; the window's next frame takes the answer.
+    fn answer(&self, h: &mut Harness<'_, App>, pick: Pick) {
+        let open = self.0.borrow_mut().take().expect("an open file dialog");
+        open.send(pick).expect("the window waits for the answer");
+        h.run_ok();
+    }
+}
+
 /// A session in a window on the sample's copy `window/s.ew`, recorded into `window/session.ewui` from before its first
-/// input: the project opened through the file dialog, then `session`. The window's state at the end.
-fn record(tmp: &Tmp, session: impl FnOnce(&mut Harness<'_, App>)) -> String {
+/// input: the project opened through the file dialog, then `session` with the window's file dialogs. The window's state
+/// at the end.
+fn record(tmp: &Tmp, session: impl FnOnce(&mut Harness<'_, App>, &Dialogs)) -> String {
     let project = tmp.sample("window/s.ew");
     tmp.sample("replay/s.ew");
     let config = tmp.config().with_libraries(Some(libraries(tmp, "window")));
@@ -68,14 +100,19 @@ fn record(tmp: &Tmp, session: impl FnOnce(&mut Harness<'_, App>)) -> String {
         "settings.set",
         json!({"key": "canvas_backend", "value": "cpu"}),
     );
-    let platform = Scripted::default();
-    platform.answers.borrow_mut().push_back(Pick::Path(project));
-    let mut h = harness_with(shell, platform, None);
+    let dialogs = Dialogs::default();
+    let app = App::new(shell, Box::new(dialogs.clone()), None, support::CLOCK);
+    let mut h = Harness::builder()
+        .with_size(support::MAIN)
+        .with_context_setup(ew_ui::app::setup)
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
     h.run_ok();
     let made = SessionRecord::create(&tmp.path("window/session.ewui"), "0.0.0-test").expect("the record");
     h.state_mut().record_session(made);
     send(&mut h, "file.open", json!({}));
-    session(&mut h);
+    dialogs.answer(&mut h, Pick::Path(project));
+    finish_jobs(&mut h);
+    session(&mut h, &dialogs);
     let shell = h.state_mut().shell_mut();
     assert!(!shell.is_dirty(), "the window saved its work");
     let state = state_json(shell);
@@ -121,7 +158,7 @@ fn reps(h: &Harness<'_, App>) -> Vec<String> {
 /// its new ID as the window selects, its function text edited; the push-button deleted and the deletion undone; a part
 /// of his own with its number typed, kept in the project and in My parts, which the session makes, and a symbol of his
 /// own drawn and saved into My parts; saved.
-fn placed_selected_edited_and_deleted(h: &mut Harness<'_, App>) {
+fn placed_selected_edited_and_deleted(h: &mut Harness<'_, App>, _: &Dialogs) {
     for (action, params) in [
         ("page.goto", json!({"folio": "104"})),
         ("plc.new_station", json!({})),
@@ -279,6 +316,16 @@ fn without_view(state: &str) -> Value {
     state
 }
 
+/// `state` [`without_view`], the folder `dir` its newest toast names written `<dir>`: the window's exports and the
+/// replay's go to folders of their own, which their toasts say.
+fn exported_in(state: &str, dir: &Path) -> Value {
+    let mut state = without_view(state);
+    if let Some(Value::String(text)) = state.pointer_mut("/toast/text") {
+        *text = text.replace(&*dir.to_string_lossy(), "<dir>");
+    }
+    state
+}
+
 /// A job the window saw end between two inputs gets a wait line before the second: the replay waits for the job there
 /// and takes its end as the window did, so a second export after the first is done there too. Without the wait lines
 /// the replay's first export still runs at the second, which is refused. The replay runs in the window's folder (its
@@ -287,7 +334,7 @@ fn without_view(state: &str) -> Value {
 fn a_job_the_window_saw_end_is_waited_for_at_its_wait_line() {
     let tmp = Tmp::new();
     let _window = Cwd::at(&tmp.path("window"));
-    let state = record(&tmp, |h| {
+    let state = record(&tmp, |h, _| {
         send(h, "page.goto", json!({"folio": "101"}));
         for path in ["one.pdf", "two.pdf"] {
             send(h, "file.export_pdf", json!({"path": path, "range": "current"}));
@@ -322,11 +369,11 @@ fn a_job_the_window_saw_end_is_waited_for_at_its_wait_line() {
 }
 
 /// A toast the window let expire after its 8 seconds is closed by the line a person's Close writes: the replay, whose
-/// clock runs only in its inputs' frames, ends with the toasts as the window did. Without those lines it keeps one.
+/// clock closes no toast, ends with the toasts as the window did. Without those lines it keeps one.
 #[test]
 fn a_toast_the_window_let_expire_is_closed_at_its_line_in_the_replay() {
     let tmp = Tmp::new();
-    let state = record(&tmp, |h| {
+    let state = record(&tmp, |h, _| {
         send(h, "page.goto", json!({"folio": "101"}));
         // An edit of two devices, which a toast reports.
         send(h, "select.set", json!({"refs": ["tag:-101F1", "tag:-102F1"]}));
@@ -372,12 +419,167 @@ fn a_toast_the_window_let_expire_is_closed_at_its_line_in_the_replay() {
     assert!(!replayed.contains(r#""toast":null"#), "a toast stays: {replayed}");
 }
 
+/// An export through its file dialog, cancelled in the window while it ran: the replay cancels it at the same line, so
+/// Cancel is done, no file is written and the cancelled toast is the window's. Without the replay's own clock taking
+/// the job's end in the dialog's frames, the export was written there and Cancel was refused.
+#[test]
+fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_file() {
+    let tmp = Tmp::new();
+    // The window's export waits before it writes its file until Cancel has been clicked.
+    let gate = Gate::new();
+    gate.hold("rename");
+    let state = record(&tmp, |h, dialogs| {
+        h.state_mut().shell_mut().set_job_gate_for_tests(Some(gate.clone()));
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(h, "file.export_pdf", json!({"range": "current"}));
+        dialogs.answer(h, Pick::Path(tmp.path("window/cancelled.pdf")));
+        gate.wait_reached("rename");
+        h.state_mut().dispatch_from_window("jobs.cancel", &json!({}));
+        gate.release();
+        finish_jobs(h);
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    assert!(!tmp.path("window/cancelled.pdf").exists());
+    assert!(state.contains("Export cancelled; no file written."), "{state}");
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert!(
+        text.contains("{\"action\":\"jobs.cancel\",\"params\":{}}\n# done\n{\"input\":\"wait\",\"ms\":100}\n"),
+        "{text}"
+    );
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(
+        !transcript.contains("reason-no-running-job"),
+        "{transcript}"
+    );
+    assert_eq!(without_view(&replayed), without_view(&state), "the same state");
+    assert!(!tmp.path("replay/cancelled.pdf").exists(), "no file written");
+}
+
+/// A file dialog that stands open longer than a toast's life: the edit's toast expires meanwhile, and its line stands
+/// before the dialog's answer. The replay closes toasts at their lines only: run on for longer than a toast's life
+/// after the export's toast showed (two waits of 4.5 seconds put in), it still ends with the window's toasts.
+#[test]
+fn a_toast_stays_in_the_replay_until_its_line_however_long_the_replay_runs() {
+    let tmp = Tmp::new();
+    let state = record(&tmp, |h, dialogs| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(h, "select.set", json!({"refs": ["tag:-101F1", "tag:-102F1"]}));
+        send(
+            h,
+            "props.set",
+            json!({"row": "device/function_text", "value": "Spare"}),
+        );
+        send(h, "file.export_pdf", json!({"range": "current"}));
+        // The window paints on while the dialog stands open, until the edit's toast has gone.
+        for _ in 0..200 {
+            if h.state().shell().notifications().visible().is_empty() {
+                break;
+            }
+            h.step();
+        }
+        assert!(
+            h.state().shell().notifications().visible().is_empty(),
+            "the edit's toast expired while the dialog stood open"
+        );
+        dialogs.answer(h, Pick::Path(tmp.path("window/spare.pdf")));
+        finish_jobs(h);
+        send(h, "file.save", json!({}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    let expired = text.find(r#"{"event":"toast_dismiss","serial":"#).expect("the expiry's line");
+    let picked = text.find(r#"{"input":"pick","path":"spare.pdf"}"#).expect("the answer's line");
+    assert!(expired < picked, "{text}");
+    let save = r#"{"action":"file.save","params":{}}"#;
+    let wait = r#"{"input":"wait","ms":4500}"#;
+    let longer = text.replace(save, &format!("{wait}\n{wait}\n{save}"));
+    let (code, transcript, replayed) = replay(&tmp, "replay", &longer);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(state.contains("Exported spare.pdf"), "{state}");
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same toasts"
+    );
+}
+
+/// An export that ends while New page…'s form is open, between two choices of its Type: the record's wait line stands
+/// between their lines, and the replay takes the end there, not in the file dialog's frames before the form opened, and
+/// ends as the window did.
+#[test]
+fn a_job_that_ends_while_a_form_is_open_ends_at_its_wait_line_in_the_replay() {
+    let tmp = Tmp::new();
+    let gate = Gate::new();
+    gate.hold("rename");
+    let choose = |h: &mut Harness<'_, App>, choice: &str| {
+        support::combos(h)
+            .into_iter()
+            .next()
+            .expect("the Type list")
+            .click();
+        h.run_ok();
+        h.get_by_role_and_label(egui::Role::Button, choice).click();
+        h.run_ok();
+    };
+    let state = record(&tmp, |h, dialogs| {
+        h.state_mut().shell_mut().set_job_gate_for_tests(Some(gate.clone()));
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(h, "file.export_pdf", json!({"range": "current"}));
+        dialogs.answer(h, Pick::Path(tmp.path("window/form.pdf")));
+        gate.wait_reached("rename");
+        h.state_mut().dispatch_from_window("page.new", &json!({}));
+        h.run_ok();
+        choose(h, "Single-line");
+        gate.release();
+        finish_jobs(h);
+        assert!(h.state().shell().dialog().is_some(), "the form stays open");
+        choose(h, "Multi-line");
+        // Ctrl+Enter submits the form from any focus.
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+        finish_jobs(h);
+        assert!(h.state().shell().dialog().is_none(), "the form was taken");
+        send(h, "file.save", json!({}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    let single = json!({"event": "form_field", "field": "type", "text": "single_line"});
+    let wait = r#"{"input":"wait","ms":100}"#;
+    assert!(
+        text.contains(&format!("{single}\n{wait}\n")),
+        "the wait line after the first choice: {text}"
+    );
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    // The steps of the first choice and of the wait line after it, with the newest toast after each.
+    let steps: Vec<Value> = transcript
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
+    let chosen = steps
+        .iter()
+        .position(|l| l.get("event") == Some(&single))
+        .unwrap_or_else(|| panic!("{transcript}"));
+    let toast = |at: usize| steps[at]["state"]["toast"].to_string();
+    assert!(
+        !toast(chosen).contains("form.pdf"),
+        "the export had not ended at the first choice: {transcript}"
+    );
+    assert!(
+        toast(chosen + 1).contains("Exported form.pdf"),
+        "the export ended at the wait line: {transcript}"
+    );
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same state"
+    );
+}
+
 /// A replay whose line mints one ID more than its ids line holds (an engine that now draws one more for the same
 /// action) mints that one from the system, goes on to the record's end, and says once at which line its IDs ran out.
 #[test]
 fn a_line_that_mints_one_id_more_than_the_record_holds_is_named_and_the_replay_goes_on() {
     let tmp = Tmp::new();
-    record(&tmp, |h| {
+    record(&tmp, |h, _| {
         send(h, "page.goto", json!({"folio": "101"}));
         send(
             h,

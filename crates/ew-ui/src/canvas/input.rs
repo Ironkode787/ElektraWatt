@@ -526,7 +526,8 @@ impl CanvasHost {
         // Input this frame means it has not rested since; a queued pointer or view action would otherwise let the
         // previous state's rest clock fire a link preview (or a tool preview) for a pointer that just moved or a view
         // that just changed.
-        if !events.is_empty() {
+        // A session record's replay rests at its `canvas.dwell` lines, never by its own frames (doc 16 §3.11).
+        if !events.is_empty() || crate::clock::Clock::of(ui.ctx()).by_lines() {
             self.rest = None;
             return;
         }

@@ -239,7 +239,7 @@ impl Platform for NoPlatform {
 pub struct App {
     shell: ShellModel,
     platform: Box<dyn Platform>,
-    /// The clock the window runs on: the wall clock, or the frame clock of a visual run.
+    /// The clock the window runs on: the wall clock, or the frame clock of a visual run or of a record's replay.
     clock: crate::clock::Clock,
     /// The page canvases of the project view.
     canvas: CanvasHost,
@@ -428,6 +428,19 @@ impl App {
         self.shell.set_id_tape(Some(record.tape().clone()));
         self.record = Some(record);
         self.recording(|r, shell| r.after(shell));
+    }
+
+    /// Runs the replay of a session record from now on (doc 16 §3.11, the visual runner): on
+    /// [`crate::clock::Clock::Lines`], so nothing the window does by its time changes the shell, with the shell's jobs
+    /// held until the record's wait lines.
+    pub(crate) fn replay_by_lines(&mut self) {
+        self.clock = crate::clock::Clock::Lines;
+        self.shell.hold_jobs();
+    }
+
+    /// Whether the window runs a session record's replay ([`App::replay_by_lines`]).
+    pub(crate) fn by_lines(&self) -> bool {
+        self.clock.by_lines()
     }
 
     /// Writes to the session record, if there is one; a write that fails stops the record with a banner, and the

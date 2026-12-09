@@ -20,6 +20,9 @@ pub enum Clock {
     Wall,
     /// The frame clock only: the statistics read no wall clock and the date is [`FRAME_CLOCK_DATE`] (a visual run).
     Frame,
+    /// The frame clock of a session record's replay (doc 16 §3.11), whose time changes no state: a toast closes at its
+    /// line, the canvas rests at its lines and a job ends at its wait line, never by the runner's frames.
+    Lines,
 }
 
 /// The wall-clock reads of the frame path so far.
@@ -45,7 +48,7 @@ impl Clock {
     /// The statistics' time stamp of now: the wall clock's, none on the frame clock.
     pub fn now(self) -> Stamp {
         match self {
-            Clock::Frame => Stamp(None),
+            Clock::Frame | Clock::Lines => Stamp(None),
             Clock::Wall => {
                 WALL_READS.fetch_add(1, Ordering::Relaxed);
                 Stamp(Some(ew_render2d::stats::now()))
@@ -53,9 +56,14 @@ impl Clock {
         }
     }
 
-    /// Whether this is the frame clock.
+    /// Whether this is the frame clock (a record's replay's too).
     pub fn is_frame(self) -> bool {
-        self == Clock::Frame
+        self != Clock::Wall
+    }
+
+    /// Whether this is a session record's replay's clock, whose time changes no state ([`Clock::Lines`]).
+    pub fn by_lines(self) -> bool {
+        self == Clock::Lines
     }
 
     /// The clock of the window that paints into `ctx` ([`Clock::publish`]); the wall clock before its first frame.

@@ -51,7 +51,9 @@
 //! **Determinism.** The frame clock (`input.time` = frames / 60, [`crate::clock::Clock::Frame`]), theme light,
 //! density comfortable, language `en`, the bundled fonts, `ui_scale` 1, the CPU canvas, the caret's blink off; the
 //! canvas's tiles and the page view's image are waited for in the frame that asked for them, and a running job is
-//! waited for by blocking on it, never on time.
+//! waited for by blocking on it, never on time. A session record's header says `"clock":"lines"` (doc 16 §3.11): its
+//! replay runs on [`crate::clock::Clock::Lines`], whose time changes no state; a job ends at a wait line only, a toast
+//! closes at its line only, the canvas rests at its lines only.
 
 use std::cell::RefCell;
 use std::io::{self, BufRead, Write};
@@ -1083,13 +1085,14 @@ impl Driver {
         // Handled (or, without painters, not needed): egui checks that a frame's texture changes were taken.
         output.textures_delta.clear();
         self.shapes = output.shapes;
-        // A running job is waited for by blocking on it, and the frame after it shows its end.
-        if app.shell().jobs().entries().any(|e| e.is_running()) {
+        // A running job is waited for by blocking on it, and the frame after it shows its end; a record's replay takes
+        // the ends at its wait lines only.
+        if !app.by_lines() && app.shell().jobs().entries().any(|e| e.is_running()) {
             let _ = app.shell_mut().wait_jobs();
             self.last_delay = Some(std::time::Duration::ZERO);
         }
         // So is the print pre-dialog's build, unless a test gate holds it.
-        if app.shell().print_waits() {
+        if !app.by_lines() && app.shell().print_waits() {
             app.shell_mut().wait_print();
             self.last_delay = Some(std::time::Duration::ZERO);
         }
@@ -1292,6 +1295,11 @@ impl Driver {
                 self.frame(vec![ev]);
             }
             Input::Wait { ms } => {
+                // A record's replay takes here the ends of the jobs the window saw end before its next input.
+                if let Some(app) = self.app.as_mut().filter(|a| a.by_lines()) {
+                    app.shell_mut().wait_jobs_seen();
+                    app.shell_mut().wait_print();
+                }
                 let n = (f64::from(*ms) / 1000.0 / FRAME_S).ceil() as u32;
                 for _ in 0..n {
                     self.frame(Vec::new());
@@ -1826,10 +1834,19 @@ fn drive(
     let mut lines = lines.enumerate().peekable();
     while let Some((i, raw)) = lines.next() {
         let raw = raw?;
+        let header = !parser.header_seen();
         let line = match read_line(&mut parser, &raw, i + 1, driver.geometry) {
             Ok(l) => l,
             Err(e) => return Ok(Err(e)),
         };
+        // A session record says so in its header: nothing of its replay happens by the runner's own time.
+        if header
+            && parser.header_seen()
+            && crate::session_record::by_lines(&raw)
+            && let Some(app) = driver.app.as_mut()
+        {
+            app.replay_by_lines();
+        }
         // A line's IDs: the ids lines after it, comment and blank lines between them read here.
         if ids.ahead && matches!(line, Line::Action(_) | Line::Input(..) | Line::Event(..)) {
             while let Some((j, Ok(next))) = lines.peek() {
