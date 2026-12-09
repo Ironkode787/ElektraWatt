@@ -812,8 +812,8 @@ impl ShellModel {
 
     /// `part.replace {part?}` (Replace part… on a device or a placement, Replace in this project… on a part, doc 07
     /// §5.11): the part dialog, headed "Another part for …". On a part (`part`, its copy's ID, as the Parts panel's row
-    /// gives it; else the part open in Parts) this project uses: every device that uses it, its part replaced on each
-    /// (`part.assign` mode `replace`); else the selected device's part, or the part a selected placement realises, as
+    /// gives it; else the part open in Parts) this project uses: every device that uses it, every use of it replaced
+    /// (`part.assign` mode `replace_everywhere`); else the selected device's part, or the part a selected placement realises, as
     /// `part.choose` takes it.
     pub(crate) fn act_part_replace(&mut self, p: &Map<String, Value>) -> Outcome {
         let named = match or_return!(string_param(p, "part")) {
@@ -851,7 +851,7 @@ impl ShellModel {
             text: tag.clone(),
             target: PartTarget::Devices {
                 devices,
-                mode: AssignMode::Replace { from: copy },
+                mode: AssignMode::ReplaceEverywhere { from: copy },
             },
             tag: Some(tag),
             function,
@@ -990,10 +990,7 @@ impl ShellModel {
             _ => Vec::new(),
         };
         let in_use = match &t.target {
-            PartTarget::Devices {
-                mode: AssignMode::Replace { from },
-                ..
-            } => Some(*from).filter(|from| {
+            PartTarget::Devices { mode, .. } => mode.replaced().filter(|from| {
                 (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none())
             }),
             _ => None,

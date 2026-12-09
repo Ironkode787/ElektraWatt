@@ -432,6 +432,57 @@ fn the_insertion_replays_with_no_library() {
     );
 }
 
+/// A macro of an older build whose power supply lists one added-part number twice (FT-2540) is inserted with its uses
+/// told apart as a project saved before is read: the later use takes the lowest free number, nothing is refused.
+#[test]
+fn a_number_given_twice_by_an_older_macro_is_told_apart() {
+    let (_root, t, lib) = user_library("ew-api-mc-twice");
+    let mut s = sample(Some(t));
+    let saved = s.save_macro(lib, &psu_spec(&s)).unwrap();
+    let p106 = add_folio_106(&mut s);
+    let mut cmd = s
+        .insert_macro(
+            &saved.reference,
+            &InsertAt {
+                page: p106,
+                at: Some(free_point()),
+                orient: ew_units::Orient2::R0,
+            },
+            &MacroValues::default(),
+            INSTANCE,
+        )
+        .unwrap();
+    // Every device of the macro given its own part, then that part twice as added part 1.
+    fn number_twice(v: &mut Value) {
+        match v {
+            Value::Object(m) if m.get("$k") == Some(&json!("device")) => {
+                if let Some(Value::Array(parts)) = m.get_mut("parts")
+                    && let Some(own) = parts.first().cloned()
+                {
+                    let mut block = own.clone();
+                    block["added"] = json!(1);
+                    *parts = vec![own, block.clone(), block];
+                }
+            }
+            Value::Object(m) => m.values_mut().for_each(number_twice),
+            Value::Array(a) => a.iter_mut().for_each(number_twice),
+            _ => {}
+        }
+    }
+    let doc = &mut cmd.params["copies"][0];
+    number_twice(doc);
+    let read = LibDocument::from_value(doc.clone()).unwrap();
+    doc["sha256"] = json!(ew_schema::Sha256(
+        ew_format::library_copy_hash(&read).unwrap()
+    ));
+    commit(&mut s, &cmd);
+    for tag in ["-106F1", "-106G1"] {
+        let d = s.query().devices().get(ew_ids::Id::from_uuid(device(&s, tag))).unwrap().clone();
+        let numbers: Vec<Option<u16>> = d.parts.iter().map(|u| u.added).collect();
+        assert_eq!(numbers, [None, Some(1), Some(2)], "{tag}");
+    }
+}
+
 fn saved_bytes(name: &str) -> (SavedMacro, Value, AnyCommand) {
     let (_root, t, lib) = user_library(name);
     let mut s = sample(Some(t));

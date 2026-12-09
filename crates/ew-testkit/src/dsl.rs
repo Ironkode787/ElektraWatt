@@ -321,7 +321,8 @@ impl<'s, S: CommandSink + ?Sized> Builder<'s, S> {
 
     /// `part.assign`: the part copy `part` assigned to `devices`, embedding the library documents
     /// `copies` the project lacks (the part's closure; empty when the project holds it). `mode` is `"append"`,
-    /// `"replace_all"` or `"replace"` (with `from`, the part copy it replaces); `qty` defaults to 1.
+    /// `"replace_all"`, `"replace"` (with `from`, the part copy whose use without a number it replaces) or
+    /// `"replace_everywhere"` (every use of `from`); `qty` defaults to 1.
     ///
     /// # Errors
     ///

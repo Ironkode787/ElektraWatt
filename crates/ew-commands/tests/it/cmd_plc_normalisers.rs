@@ -366,6 +366,7 @@ fn replace_part(device: Id<Device>, from: Id<Part>, to: Id<Part>) -> ew_commands
         copies: Vec::new(),
         mode: ew_commands::commands::AssignModeParam::Replace,
         from: Some(from),
+        added: None,
         qty: None,
         variant: None,
         on_rail: Default::default(),

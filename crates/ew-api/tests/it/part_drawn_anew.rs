@@ -77,6 +77,7 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
                 devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
                 mode: AssignMode::Replace {
                     from: held(s, "EW-GEN-MCB-1"),
+                    added: None,
                 },
             };
             s.part_pick_command(&target, &PartPick::Held(held(s, "EW-GEN-MCB-3")))
@@ -154,6 +155,7 @@ fn a_device_drawn_anew_is_saved_and_opens_so() {
         devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
         mode: AssignMode::Replace {
             from: held(&s, "EW-GEN-MCB-1"),
+            added: None,
         },
     };
     let cmd = s
@@ -280,6 +282,7 @@ fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() 
         devices: vec![d],
         mode: AssignMode::Replace {
             from: held(&s, "EW-GEN-MCB-1"),
+            added: None,
         },
     };
     let cmd = s

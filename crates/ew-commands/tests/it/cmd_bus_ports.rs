@@ -180,6 +180,7 @@ fn assign(
         copies: vec![],
         mode,
         from,
+        added: None,
         qty: None,
         variant: None,
         on_rail: Default::default(),

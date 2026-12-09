@@ -817,17 +817,13 @@ impl Session {
         mode: AssignMode,
         description: &str,
     ) -> Result<AnyCommand, ApiError> {
-        let (mode, from) = match mode {
-            AssignMode::Append => (AssignModeParam::Append, None),
-            AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
-            AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(from))),
-            AssignMode::Own => (AssignModeParam::Replace, None),
-        };
+        let (mode, from, added) = mode.params();
         let cmd = AssignPlaceholder {
             devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
             description: description.to_owned(),
             mode,
             from,
+            added,
         };
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }
@@ -867,12 +863,7 @@ impl Session {
         }
         match (target, pick) {
             (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) => {
-                let (mode, from) = match mode {
-                    AssignMode::Append => (AssignModeParam::Append, None),
-                    AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
-                    AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(*from))),
-                    AssignMode::Own => (AssignModeParam::Replace, None),
-                };
+                let (mode, from, added) = mode.params();
                 // A part that takes another's place may draw its devices anew, with symbols the project may lack.
                 let copies = match mode {
                     AssignModeParam::Append => Vec::new(),
@@ -889,6 +880,7 @@ impl Session {
                     copies,
                     mode,
                     from,
+                    added,
                     qty: None,
                     variant: None,
                     on_rail: Default::default(),

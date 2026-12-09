@@ -189,6 +189,7 @@ fn replace_psu_on_g1(s: &mut Session, lib: Uuid) -> (Id<Device>, Uuid) {
             &lib_ref(lib, item),
             AssignMode::Replace {
                 from: held_copy("EW-GEN-PSU-1"),
+                added: None,
             },
             Dec3::ONE,
         )
@@ -318,7 +319,7 @@ fn every_rejection_of_part_assign_names_its_pointer() {
         (
             json!({"devices": [f55], "part": held_part, "from": held_part}),
             "/from",
-            "mode `replace` only",
+            "goes with mode `replace` or `replace_everywhere` only",
         ),
         (
             json!({"devices": [f55], "part": held_part, "mode": "replace", "from": held_part}),
@@ -417,7 +418,7 @@ fn replacing_a_part_across_devices_lists_them_and_commits_once() {
         .assign_part(
             &users,
             &lib_ref(lib, MCB_C16),
-            AssignMode::Replace { from },
+            AssignMode::ReplaceEverywhere { from },
             Dec3::ONE,
         )
         .unwrap();
@@ -1096,6 +1097,7 @@ fn a_deprecated_part_offers_its_successor() {
             &lib_ref(lib, MCB_C16),
             AssignMode::Replace {
                 from: copy_in(lib, item),
+                added: None,
             },
             Dec3::ONE,
         )

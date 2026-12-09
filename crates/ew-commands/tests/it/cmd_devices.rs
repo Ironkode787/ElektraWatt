@@ -1381,6 +1381,7 @@ fn a_part_given_to_a_cable_sets_its_cores() {
         copies: vec![],
         mode: ew_commands::commands::AssignModeParam::ReplaceAll,
         from: None,
+        added: None,
         qty: None,
         variant: None,
         on_rail: Default::default(),

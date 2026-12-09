@@ -594,6 +594,7 @@ fn the_pads_space_the_fill() {
         mode: ew_commands::commands::AssignModeParam::Replace,
         copies: vec![],
         from: Some(copy_id(ITEM_MCB)),
+        added: None,
         qty: None,
         variant: None,
         on_rail: Default::default(),

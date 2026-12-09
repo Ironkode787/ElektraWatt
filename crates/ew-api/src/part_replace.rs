@@ -190,15 +190,19 @@ impl Session {
         Some((i, d.parts[i].part.copy.as_uuid()))
     }
 
-    /// The device a placement places and the part copy it stands for ([`ew_derive::layout::realisation`]; none for the
-    /// device's own place without a part): what Replace part… acts on where a placement is selected on a layout page
-    /// (doc 07 §5.11). `None` for an ID that is no placement.
-    pub fn placement_part(&self, placement: ew_ids::Uuid) -> Option<(ew_ids::Uuid, Option<ew_ids::Uuid>)> {
+    /// The device a placement places and the part use it stands for, by its part copy and its added-part number
+    /// ([`ew_derive::layout::realisation`]; none for the device's own place without a part): what Replace part… acts on
+    /// where a placement is selected on a layout page (doc 07 §5.11). `None` for an ID that is no placement.
+    pub fn placement_part(
+        &self,
+        placement: ew_ids::Uuid,
+    ) -> Option<(ew_ids::Uuid, Option<(ew_ids::Uuid, Option<u16>)>)> {
         let q = self.query();
         let p = q.table::<Placement>().get(Id::from_uuid(placement))?;
         let device = q.devices().get(p.device)?;
-        let copy = (ew_derive::layout::realisation(&q, device, p).part).map(|r| r.copy.as_uuid());
-        Some((p.device.as_uuid(), copy))
+        let stands = ew_derive::layout::realisation(&q, device, p);
+        let used = (stands.part).map(|r| (r.copy.as_uuid(), stands.added));
+        Some((p.device.as_uuid(), used))
     }
 
     /// The part number of the held copy `copy`; `None` for a copy the project does not hold.

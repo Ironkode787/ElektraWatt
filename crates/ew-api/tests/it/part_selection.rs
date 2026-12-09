@@ -391,7 +391,7 @@ fn choosing_commits_one_command() {
     let generic = offer(&offers, "EW-GEN-MCB-2").pick.clone();
     let replace = PartTarget::Devices {
         devices: vec![f55],
-        mode: AssignMode::Replace { from: mcb },
+        mode: AssignMode::Replace { from: mcb, added: None },
     };
     let cmd = s.part_pick_command(&replace, &generic).unwrap();
     assert_eq!(cmd.name, "part.assign");
@@ -488,6 +488,7 @@ fn another_part_is_planned_before_it_is_chosen() {
         devices: vec![f55],
         mode: AssignMode::Replace {
             from: copy_of(&s, "EW-GEN-MCB-1"),
+            added: None,
         },
     };
     let pick = PartPick::Held(copy_of(&s, "EW-GEN-MCB-3"));
@@ -788,7 +789,7 @@ fn holding_mcb(t: &LibraryTiers, lib: Uuid) -> Session {
         .part_pick_command(
             &PartTarget::Devices {
                 devices: vec![f55],
-                mode: AssignMode::Replace { from },
+                mode: AssignMode::Replace { from, added: None },
             },
             &PartPick::Library {
                 library: lib,

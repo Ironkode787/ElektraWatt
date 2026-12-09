@@ -155,9 +155,10 @@ impl ShellModel {
             .iter()
             .find(|r| r.ty.is_part_uses())
             .map(|r| &r.value);
-        // The use replaced: the one named, else the device's own part (its first use without an added-part number).
-        // Choose part… always means the device's own part: a device without one is given one, its added parts kept.
-        let copy_at = |i: Option<usize>| -> Option<Option<Uuid>> {
+        // The use replaced, by its part and its number (doc 12 §2.3): the one named, else the device's own part (its
+        // first use without an added-part number). Choose part… always means the device's own part: a device without
+        // one is given one, its added parts kept.
+        let use_at = |i: Option<usize>| -> Option<Option<(Uuid, Option<u16>)>> {
             match uses {
                 Some(ew_api::output::RowValue::One { json, .. }) => {
                     let list = json.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -165,11 +166,16 @@ impl ShellModel {
                         Some(i) => list.get(i),
                         None => list.iter().find(|u| u.get("added").is_none()),
                     };
+                    let added = at
+                        .and_then(|u| u.get("added"))
+                        .and_then(Value::as_u64)
+                        .and_then(|n| u16::try_from(n).ok());
                     Some(
                         at.and_then(|u| u.get("part"))
                             .and_then(|p| p.get("copy"))
                             .and_then(Value::as_str)
-                            .and_then(|s| s.parse().ok()),
+                            .and_then(|s| s.parse().ok())
+                            .map(|copy| (copy, added)),
                     )
                 }
                 Some(ew_api::output::RowValue::Varies { .. }) => None,
@@ -179,22 +185,20 @@ impl ShellModel {
         let mode = if add {
             AssignMode::Append
         } else {
-            match (use_, copy_at(use_)) {
+            match (use_, use_at(use_)) {
                 (None, None | Some(None)) => AssignMode::Own,
                 (Some(_), None) => AssignMode::Own,
                 (Some(_), Some(None)) => return Err(failed(key!("error-bad-param"), &["use"])),
-                (_, Some(Some(from))) => AssignMode::Replace { from },
+                (_, Some(Some((from, added)))) => AssignMode::Replace { from, added },
             }
         };
-        // A placeholder is replaced on every device that has it (doc 07 §3.3).
-        let devices = match mode {
-            AssignMode::Replace { from } => self
-                .project
-                .as_ref()
-                .and_then(|p| p.session.placeholder_users(from))
-                .filter(|users| !users.is_empty())
-                .unwrap_or_else(|| section.targets.clone()),
-            _ => section.targets.clone(),
+        // A placeholder is replaced on every device that has it, every use of it (doc 07 §3.3).
+        let placeholder = (mode.replaced())
+            .and_then(|from| Some((from, self.project.as_ref()?.session.placeholder_users(from)?)))
+            .filter(|(_, users)| !users.is_empty());
+        let (devices, mode) = match placeholder {
+            Some((from, users)) => (users, AssignMode::ReplaceEverywhere { from }),
+            None => (section.targets.clone(), mode),
         };
         let tag = self.tag_of(devices[0]);
         // A part added to the device stands beside its function, not in its place: no fit to it (doc 07 §5.11).
@@ -237,13 +241,16 @@ impl ShellModel {
             .iter()
             .find(|s| s.kind == "placement")
             .and_then(|s| s.targets.first().copied())?;
-        let (device, copy) = session.placement_part(placement)?;
+        let (device, used) = session.placement_part(placement)?;
         let tag = self.tag_of(device);
         Some(Target {
             text: tag.clone(),
             target: PartTarget::Devices {
                 devices: vec![device],
-                mode: copy.map_or(AssignMode::Own, |from| AssignMode::Replace { from }),
+                mode: used.map_or(AssignMode::Own, |(from, added)| AssignMode::Replace {
+                    from,
+                    added,
+                }),
             },
             tag: Some(tag),
             function: session.main_function(device).map(|f| f.0),

@@ -377,6 +377,7 @@ fn replace(from: Id<Part>, to: Id<Part>) -> AssignPart {
         copies: Vec::new(),
         mode: AssignModeParam::Replace,
         from: Some(from),
+        added: None,
         qty: None,
         variant: None,
         on_rail: Default::default(),

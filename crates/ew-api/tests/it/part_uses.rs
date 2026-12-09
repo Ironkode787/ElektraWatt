@@ -245,8 +245,9 @@ fn two_identical_added_parts_each_stand_at_their_own_placement() {
     }
 }
 
-/// Moving a block's placement with its part named keeps the block it realises; replacing the part follows each
-/// placement by its number; removing a block takes its placement along, which the notice says.
+/// Moving a block's placement with its part named keeps the block it realises; replacing the part everywhere (Replace in
+/// this project…) follows each placement by its number; removing a block takes its placement along, which the notice
+/// says.
 #[test]
 fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
     for (part, copies) in the_parts() {
@@ -270,7 +271,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         common::run_cmd(
             &mut b.s,
             "part.assign",
-            json!({"devices": [id_json(b.device)], "part": id_json(other), "mode": "replace",
+            json!({"devices": [id_json(b.device)], "part": id_json(other), "mode": "replace_everywhere",
                 "from": id_json(part)}),
         );
         for (p, n) in [(first, n1), (second, n2)] {
@@ -819,7 +820,7 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
 
         assign(
             &mut b,
-            json!({"devices": [&device], "part": id_json(mcb1), "mode": "replace", "from": id_json(part)}),
+            json!({"devices": [&device], "part": id_json(mcb1), "mode": "replace_everywhere", "from": id_json(part)}),
         );
         assert_eq!(named(&b, b.own), (Some(mcb1), None), "replace from");
         assert_eq!(named(&b, block), (Some(mcb1), Some(n1)), "replace from");
@@ -1407,4 +1408,113 @@ fn a_copy_keeps_the_numbers_of_its_placements() {
     assert_eq!(numbers(&copy), before);
     let device = Id::from_uuid(copy.resolve_reference("tag:-102F1").expect("-102F1"));
     assert!(sound(&copy, device, "the copy").is_empty());
+}
+
+/// A use is named by its part and its number (FT-2540), as the window sends it: -102F1 with its own breaker P, a breaker
+/// A of the person's own as its own part too (as a table row gives it) and A again as added part 1, the block placed
+/// from its Unplaced row and A's own use placed beside it. Replace part… on the block's row changes the block alone,
+/// which keeps its number and its placement; a selected placement names its use whole; A's own row refuses P, which the
+/// device holds as its own already, in words, and takes another part, its placement following; the others, their
+/// numbers and their placements stand throughout.
+#[test]
+fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placements() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let mut s = common::sample();
+    let rail = free_rail(&mut s);
+    let device: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-102F1").expect("-102F1"));
+    let own_place = common::placement_of(&s, "-102F1");
+    let p = copy_numbered(&s, "EW-GEN-MCB-1");
+    let other = copy_numbered(&s, "EW-GEN-MCB-4");
+    let (a, doc) = common::own_breaker(&s, "10");
+    let a: Id<Part> = a.parse().expect("an ID");
+    common::run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [id_json(device)], "part": id_json(a), "copies": [doc]}),
+    );
+    let uses = |s: &Session| -> Vec<(Id<Part>, Option<u16>)> {
+        (s.query().devices().get(device).expect("-102F1").parts.iter())
+            .map(|u| (u.part.copy, u.added))
+            .collect()
+    };
+    let mut parts =
+        serde_json::to_value(&s.query().devices().get(device).expect("-102F1").parts).expect("JSON");
+    let mut own_a = parts[1].clone();
+    own_a.as_object_mut().expect("a use").remove("added");
+    parts.as_array_mut().expect("a list").insert(1, own_a);
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [id_json(device)], "path": "parts", "value": parts}),
+    );
+    assert_eq!(uses(&s), [(p, None), (a, None), (a, Some(1))]);
+
+    // Place in the layout from Unplaced: the block's row names its part and its number.
+    let space = (s.query().table::<LayoutSpace>().ids().next()).expect("the layout space");
+    let row = (s.unplaced(space).into_iter())
+        .find(|w| w.device == device)
+        .and_then(|w| w.part)
+        .expect("the block waits");
+    assert_eq!((row.part.copy, row.added), (a, Some(1)));
+    let place = |s: &mut Session, added: Option<u16>, mm: i64| -> Id<Placement> {
+        let mut params = json!({"device": id_json(device), "part": id_json(a),
+            "carrier": {"carrier": id_json(rail)}, "pose": common::rail_at(mm * 10), "mode": "free"});
+        if let Some(n) = added {
+            params["added"] = json!(n);
+        }
+        Id::from_uuid(common::made(&common::run_cmd(s, "layout.place", params)))
+    };
+    let block = place(&mut s, row.added, 200);
+    let own_a = place(&mut s, None, 100);
+    let stands = |s: &Session, pl: Id<Placement>| {
+        let row = s.query().table::<Placement>().get(pl).expect("placed").clone();
+        (row.part.as_ref().map(|r| r.copy), row.added)
+    };
+    assert_eq!(stands(&s, block), (Some(a), Some(1)));
+    assert_eq!(stands(&s, own_a), (Some(a), None));
+    let own = stands(&s, own_place);
+
+    let replace = |s: &Session, added: Option<u16>, to: Id<Part>| {
+        let target = PartTarget::Devices {
+            devices: vec![device.as_uuid()],
+            mode: AssignMode::Replace {
+                from: a.as_uuid(),
+                added,
+            },
+        };
+        s.part_pick_command(&target, &PartPick::Held(to.as_uuid()))
+            .expect("the command")
+    };
+    let cmd = replace(&s, Some(1), p);
+    s.execute(&cmd).expect("the block replaced");
+    assert_eq!(uses(&s), [(p, None), (a, None), (p, Some(1))]);
+    assert_eq!(stands(&s, block), (Some(p), Some(1)), "the block's placement follows");
+    assert_eq!(stands(&s, own_a), (Some(a), None));
+    assert_eq!(stands(&s, own_place), own);
+    assert_eq!(
+        s.placement_part(block.as_uuid()),
+        Some((device.as_uuid(), Some((p.as_uuid(), Some(1))))),
+        "a selected placement names its use whole"
+    );
+    assert!(sound(&s, device, "the block replaced").is_empty());
+
+    let steps = s.history().entries().len();
+    let cmd = replace(&s, None, p);
+    match s.execute(&cmd) {
+        Err(CmdError::InvalidParams { text, .. }) => assert_eq!(
+            text.to_string(),
+            "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own once: choose another \
+             part, or replace one of its added parts instead"
+        ),
+        other => panic!("two own P: {other:?}"),
+    }
+    assert_eq!(s.history().entries().len(), steps, "nothing written");
+
+    let cmd = replace(&s, None, other);
+    s.execute(&cmd).expect("A's own use replaced");
+    assert_eq!(uses(&s), [(p, None), (other, None), (p, Some(1))]);
+    assert_eq!(stands(&s, own_a), (Some(other), None), "its placement follows");
+    assert_eq!(stands(&s, block), (Some(p), Some(1)));
+    assert_eq!(stands(&s, own_place), own);
+    assert!(sound(&s, device, "A's own use replaced").is_empty());
 }

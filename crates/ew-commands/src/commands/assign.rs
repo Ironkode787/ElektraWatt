@@ -34,10 +34,14 @@ pub enum AssignModeParam {
     Append,
     /// Replaces every part use of the device by the one part use, the device's own.
     ReplaceAll,
-    /// Replaces each part use of the copy `from` by the part, which keeps the use's added-part number (a device that
-    /// does not use `from` is refused); without `from`, the device's own part (Choose part…): its own part use
-    /// replaced in its place, or one given to a device without one, its added parts kept.
+    /// Replaces one part use of the device, named whole (doc 12 §2.3): with `from`, the use of the copy `from` with the
+    /// added-part number `added` (without `added`, the device's own use of `from`, the one without a number), which
+    /// keeps its number (a device without that use is refused); without `from`, the device's own part (Choose part…):
+    /// its own part use replaced in its place, or one given to a device without one, its added parts kept.
     Replace,
+    /// Replaces every part use of the copy `from` on each device, each keeping its added-part number: the part replaced
+    /// wherever it is used (Replace in this project…, a placeholder replaced on every device that has it).
+    ReplaceEverywhere,
 }
 
 /// What a placed device on a rail does when its part changes (`part.assign`'s `on_rail`, doc 12 §3.5).
@@ -72,12 +76,20 @@ fn is_push(o: &OnRail) -> bool {
 ///   its own takes it as an added part (doc 12 §2.3);
 /// - `replace_all`: the part uses become the one `{part, qty}`, the device's own part; the functions of the added parts
 ///   that leave go with them where neither drawn nor wired (else the step is refused);
-/// - `replace`: every part use of the copy `from` becomes `{part, qty}` (without `qty`: the replaced use's
-///   quantity), keeping its added-part number; the variant is dropped. A device without a part use of `from` is
-///   refused. Without `from` it is the device's own part (Choose part…, doc 07 §5.11): its own part use
-///   (`Device::own_part`) becomes `{part, qty}` in its place, and a device without one takes the part as its own, a
-///   use without a number; its added parts stay, and its functions without an added-part number follow the new part
-///   (the normaliser `part_functions`).
+/// - `replace`: one part use, named whole by its part and its number (doc 12 §2.3): the use of the copy `from` with
+///   the added-part number `added` (without `added`, the device's own use of `from`, the one without a number)
+///   becomes `{part, qty}` (without `qty`: the replaced use's quantity), keeping its number; the variant is dropped.
+///   The device's other uses of `from` stay. A device without that use is refused. Without `from` it is the device's
+///   own part (Choose part…, doc 07 §5.11): its own part use (`Device::own_part`) becomes `{part, qty}` in its place,
+///   and a device without one takes the part as its own, a use without a number; its added parts stay, and its
+///   functions without an added-part number follow the new part (the normaliser `part_functions`);
+/// - `replace_everywhere`: every part use of the copy `from` becomes `{part, qty}`, each keeping its number: the part
+///   replaced wherever the devices use it (Replace in this project…, a placeholder replaced on every device that has
+///   it). A device without a part use of `from` is refused.
+///
+/// A replacement never gives a device two part uses without a number of one copy (EW-INV-027): a use without a number
+/// replaced by a part the device holds as its own already is refused in words; a use with a number may take that part
+/// (`[P, P#1]`).
 ///
 /// A placement of a device whose part copy leaves the device follows the one copy the change adds, and a placement on
 /// a rail keeps its edge towards the rail's start, a wider part pushing the items after it: the normaliser
@@ -95,8 +107,10 @@ fn is_push(o: &OnRail) -> bool {
 /// `part_functions`, doc 07 §5.11); a replacement by a part of the same definition that lacks a pin something is on is
 /// refused, as it would leave it on no pin. Rejected, with the pointer: an empty device list (`/devices`), a device listed twice or that does
 /// not exist (`/devices/i`), `part` neither held nor in `copies` (`/part`), a copy listed twice or held at another
-/// version (`/copies/i`), `from` with another mode than `replace` (`/from`), a device that does not
-/// use `from` (`/devices/i`), `qty` ≤ 0 (`/qty`), a variant the part does not hold (`/variant`). Cost: `Interactive` below 50 devices, `Bulk` from 50
+/// version (`/copies/i`), `from` with another mode than `replace` and `replace_everywhere`, mode
+/// `replace_everywhere` without it (`/from`), `added` without `from` or with another mode than `replace` (`/added`),
+/// a device that does not have the use named (`/devices/i`), a device left with two uses without a number of one copy
+/// (`/devices/i`), `qty` ≤ 0 (`/qty`), a variant the part does not hold (`/variant`). Cost: `Interactive` below 50 devices, `Bulk` from 50
 /// ([`ASSIGN_BULK_FROM`]). Outcome: the first device.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -114,10 +128,15 @@ pub struct AssignPart {
     /// How the part uses change; default `append`.
     #[serde(default, skip_serializing_if = "is_append")]
     pub mode: AssignModeParam,
-    /// The copy ID of the part to replace; with mode `replace` only (without it: the device's own part).
+    /// The copy ID of the part to replace; with mode `replace` (without it: the device's own part) and
+    /// `replace_everywhere`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub from: Option<Id<Part>>,
+    /// With mode `replace` and `from`: the added-part number of the use of `from` to replace; absent: the device's own
+    /// use of `from`, the one without a number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added: Option<u16>,
     /// The quantity in the part's order unit; default 1 (`replace`: the replaced use's quantity).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<Dec3S>")]
@@ -236,23 +255,56 @@ impl Command for AssignPart {
                 ));
             }
         }
-        if self.from.is_some() && self.mode != AssignModeParam::Replace {
+        let everywhere = self.mode == AssignModeParam::ReplaceEverywhere;
+        if self.from.is_some() && self.mode != AssignModeParam::Replace && !everywhere {
             return Err(CmdError::invalid_params(
                 name,
                 "/from",
                 text!("refusal-assign-from-without-replace"),
             ));
         }
+        if everywhere && self.from.is_none() {
+            return Err(CmdError::invalid_params(
+                name,
+                "/from",
+                text!("refusal-assign-everywhere-without-from"),
+            ));
+        }
+        if self.added.is_some() && (self.mode != AssignModeParam::Replace || self.from.is_none()) {
+            return Err(CmdError::invalid_params(
+                name,
+                "/added",
+                text!("refusal-assign-added-without-from"),
+            ));
+        }
+        // The use named (doc 12 §2.3): the use of `from` with the number `added`, the device's own without one; every
+        // use of `from` for `replace_everywhere`.
+        let named = |u: &PartUse| everywhere || u.added == self.added;
         if let Some(from) = self.from {
             for (i, d) in self.devices.iter().enumerate() {
                 let dev = tx.require::<Device>(*d)?;
-                if !dev.parts.iter().any(|u| u.part.copy == from) {
-                    return Err(CmdError::invalid_params(
-                        name,
-                        format!("/devices/{i}"),
-                        text!("refusal-assign-part-unused", crate::words::device(tx, *d)),
-                    ));
-                }
+                let refusal = if !dev.parts.iter().any(|u| u.part.copy == from) {
+                    text!("refusal-assign-part-unused", crate::words::device(tx, *d))
+                } else if dev.parts.iter().any(|u| u.part.copy == from && named(u)) {
+                    continue;
+                } else if let Some(n) = self.added {
+                    text!(
+                        "refusal-assign-added-unused",
+                        crate::words::device(tx, *d),
+                        n.to_string()
+                    )
+                } else {
+                    let numbers: Vec<ew_l10n::TextArg> = (dev.parts.iter())
+                        .filter(|u| u.part.copy == from)
+                        .filter_map(|u| u.added.map(|n| n.to_string().into()))
+                        .collect();
+                    text!(
+                        "refusal-assign-own-unused",
+                        crate::words::device(tx, *d),
+                        crate::words::and_list(numbers)
+                    )
+                };
+                return Err(CmdError::invalid_params(name, format!("/devices/{i}"), refusal));
             }
         }
         embed_closure(name, tx, &self.copies)?;
@@ -289,7 +341,7 @@ impl Command for AssignPart {
             extra: ew_schema::Extra::new(),
         };
         let mut notices = Vec::new();
-        for d in &self.devices {
+        for (i, d) in self.devices.iter().enumerate() {
             match self.mode {
                 // A device without a main function (made without a symbol) and without a part of its own takes the
                 // part as its own; one with a part of its own takes it as an added part, with no function, as no
@@ -319,22 +371,38 @@ impl Command for AssignPart {
                 AssignModeParam::ReplaceAll => {
                     tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty, None)])?
                 }
-                AssignModeParam::Replace => match self.from {
-                    Some(from) => tx.update::<Device>(*d, |dev| {
-                        for u in &mut dev.parts {
-                            if u.part.copy == from {
+                AssignModeParam::Replace | AssignModeParam::ReplaceEverywhere => {
+                    let mut parts = tx.require::<Device>(*d)?.parts.clone();
+                    match self.from {
+                        Some(from) => {
+                            for u in parts.iter_mut().filter(|u| u.part.copy == from && named(u)) {
                                 *u = new_use(self.qty.unwrap_or(u.qty), u.added);
                             }
                         }
-                    })?,
-                    // The device's own part: its own use replaced in its place, or one given; its added parts stay.
-                    None => tx.update::<Device>(*d, |dev| {
-                        match dev.parts.iter_mut().find(|u| u.added.is_none()) {
+                        // The device's own part: its own use replaced in its place, or one given; its added parts stay.
+                        None => match parts.iter_mut().find(|u| u.added.is_none()) {
                             Some(u) => *u = new_use(self.qty.unwrap_or(u.qty), None),
-                            None => dev.parts.push(new_use(qty, None)),
-                        }
-                    })?,
-                },
+                            None => parts.push(new_use(qty, None)),
+                        },
+                    }
+                    // A device holds a part as its own once (EW-INV-027): a use without a number does not take the
+                    // part another use without a number holds.
+                    let own = parts
+                        .iter()
+                        .filter(|u| u.added.is_none() && u.part.copy == self.part);
+                    if own.count() > 1 {
+                        return Err(CmdError::invalid_params(
+                            name,
+                            format!("/devices/{i}"),
+                            text!(
+                                "refusal-assign-own-twice",
+                                crate::words::device(tx, *d),
+                                crate::words::part(tx, self.part)
+                            ),
+                        ));
+                    }
+                    tx.update::<Device>(*d, |dev| dev.parts = parts)?
+                }
             }
             // A cable takes its cores from a cable part.
             crate::commands::terminal::cores_from_part(tx, *d, self.part)?;

@@ -56,7 +56,7 @@ mod online_numbering;
 mod own_values;
 mod page_slots;
 pub(crate) mod part_functions;
-mod part_numbers;
+pub(crate) mod part_numbers;
 mod part_placements;
 pub(crate) mod plc_aspects;
 mod revision_ensure_open;

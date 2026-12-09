@@ -124,11 +124,14 @@ fn type_not_known_gives_a_placeholder_that_a_real_part_replaces_on_every_device(
     let mut target: Vec<String> = devices.iter().map(ToString::to_string).collect();
     target.sort();
     assert_eq!(target, expected, "every device with the placeholder");
-    assert!(matches!(mode, ew_viewmodel::ew_api::AssignMode::Replace { .. }));
+    assert!(matches!(
+        mode,
+        ew_viewmodel::ew_api::AssignMode::ReplaceEverywhere { .. }
+    ));
     done(&mut s, "part.search", json!({"text": "EW-GEN-TRM-1"}));
     done(&mut s, "part.pick", json!({"index": 1}));
     let step = s.recorded_commands().last().expect("a command").clone();
     assert_eq!(step.cmd, "part.assign");
-    assert_eq!(step.params["mode"], "replace");
+    assert_eq!(step.params["mode"], "replace_everywhere");
     assert_eq!(step.params["devices"].as_array().map(Vec::len), Some(4));
 }

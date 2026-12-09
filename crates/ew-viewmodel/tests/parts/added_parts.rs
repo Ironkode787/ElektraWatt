@@ -317,6 +317,101 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     s.shutdown();
 }
 
+/// The part uses of the device `reference` names, as its Parts row holds them.
+fn parts_json(s: &mut ShellModel, reference: &str) -> serde_json::Value {
+    use ew_api::output::RowValue;
+    done(s, "select.set", json!({"refs": [reference]}));
+    let sheet = s.properties().sheet().expect("a sheet");
+    match ew_viewmodel::properties::find_row(sheet, "device/parts").map(|(_, r)| &r.value) {
+        Some(RowValue::One { json, .. }) => json.clone(),
+        other => panic!("the Parts row of {reference}: {other:?}"),
+    }
+}
+
+/// Replace part… on the Part row of use `index` of the device `reference`, picking part `number`.
+fn replace_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &str) -> Outcome {
+    done(s, "select.set", json!({"refs": [reference]}));
+    let key = {
+        let sheet = s.properties().sheet().expect("a sheet");
+        let (_, row) = ew_viewmodel::properties::find_row(sheet, &format!("device/parts[{index}].part"))
+            .expect("the use's Part row");
+        row.key.clone()
+    };
+    let menu = s.row_menu(&key);
+    let item = (menu.iter())
+        .position(|i| ew_viewmodel::properties::menu_label(*i) == "Replace part…")
+        .expect("Replace part… on the row");
+    done(s, "props.row", json!({"to": key}));
+    done(s, "props.row_menu", json!({}));
+    done(s, "props.choose", json!({"index": item}));
+    done(s, "part.search", json!({"text": number, "fits": false}));
+    let idx = offer(s, number);
+    s.dispatch("part.pick", &json!({"index": idx + 1}))
+}
+
+/// Replace part… on a row names its use by part and number (FT-2540): a device, a terminal and a cable, each given its
+/// own part P, a block of one's own A as its own part too and A again as added part 1. Replace part… on the added row
+/// with P changes that use alone, which keeps its number; on A's own row P is refused in words, the device holding P as
+/// its own already, and nothing changes.
+#[test]
+fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
+    let tmp = Tmp::new("added-replace-row");
+    let mut s = shell(&tmp);
+    own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
+    // AUX-N added to the switch brings its copy into the project.
+    done(&mut s, "select.set", json!({"refs": [format!("tag:{SWITCH}")]}));
+    done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "part.search", json!({"text": "AUX-N", "fits": false}));
+    let idx = offer(&s, "AUX-N");
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    let block = parts_json(&mut s, &format!("tag:{SWITCH}"))[1].clone();
+    assert_eq!(block["added"], json!(1), "{block}");
+    let mut own_a = block.clone();
+    own_a.as_object_mut().expect("a use").remove("added");
+    let copy = |u: &serde_json::Value| u["part"]["copy"].clone();
+    for (reference, p) in [
+        (format!("tag:{SWITCH}"), "EW-GEN-SW-3"),
+        ("tag:-X1011:L1".to_owned(), "EW-GEN-TRM-1"),
+        ("tag:-101W1".to_owned(), "EW-GEN-CBL-17"),
+    ] {
+        let own = parts_json(&mut s, &reference)[0].clone();
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": reference}],
+                "path": "parts", "value": [own, own_a, block]}}),
+        );
+        assert_eq!(
+            replace_on_row(&mut s, &reference, 2, p),
+            Outcome::Done,
+            "{reference}"
+        );
+        let after = parts_json(&mut s, &reference);
+        let uses: Vec<_> = (after.as_array().expect("a list").iter())
+            .map(|u| (copy(u), u["added"].clone()))
+            .collect();
+        assert_eq!(
+            uses,
+            [
+                (copy(&own), json!(null)),
+                (copy(&own_a), json!(null)),
+                (copy(&own), json!(1))
+            ],
+            "{reference}"
+        );
+        match replace_on_row(&mut s, &reference, 1, p) {
+            Outcome::Failed { message } => assert!(
+                message.contains("as its own part already"),
+                "{reference}: {message}"
+            ),
+            other => panic!("{reference}: P twice as its own: {other:?}"),
+        }
+        done(&mut s, "ui.dismiss", json!({}));
+        assert_eq!(parts_json(&mut s, &reference), after, "{reference}");
+    }
+    s.shutdown();
+}
+
 /// A piece's drawing: a connection point's Name is the part's pin (Pins on the Part tab); the drawing's function stays
 /// the starter's.
 #[test]

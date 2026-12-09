@@ -28,9 +28,9 @@ use crate::tx::TxBuilder;
 /// when every device is a terminal, else `device`. A project-local placeholder of the same kind and description (white
 /// space around it trimmed) is reused, so devices given one in several steps share one copy and one row of the parts
 /// list; else a new copy is made (item minted, version 0.1.0, its hash taken over its item). Then the devices take it
-/// as `part.assign` with `mode` and `from` gives a held part.
+/// as `part.assign` with `mode`, `from` and `added` gives a held part.
 ///
-/// Rejected: an empty description (`/description`); every refusal of `part.assign` (`/devices`, `/from`). Cost and
+/// Rejected: an empty description (`/description`); every refusal of `part.assign` (`/devices`, `/from`, `/added`). Cost and
 /// outcome are `part.assign`'s.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -43,10 +43,13 @@ pub struct AssignPlaceholder {
     /// How the part uses change, as `part.assign`'s; default `append`.
     #[serde(default, skip_serializing_if = "is_append")]
     pub mode: AssignModeParam,
-    /// The copy ID of the part to replace; with mode `replace` only.
+    /// The copy ID of the part to replace, as `part.assign`'s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub from: Option<Id<Part>>,
+    /// The added-part number of the use of `from` to replace, as `part.assign`'s.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added: Option<u16>,
 }
 
 impl AssignPlaceholder {
@@ -58,6 +61,7 @@ impl AssignPlaceholder {
             copies: Vec::new(),
             mode: self.mode,
             from: self.from,
+            added: self.added,
             qty: None,
             variant: None,
             on_rail: Default::default(),

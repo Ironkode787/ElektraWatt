@@ -742,6 +742,30 @@ fn an_import_lineage_is_dropped_not_refused() {
     assert_eq!(d.source_ref, None);
 }
 
+/// A clipboard of an older build whose device lists one added-part number twice (FT-2540) is pasted with its uses told
+/// apart as a project saved before is read: the later use takes the lowest free number, nothing is refused.
+#[test]
+fn a_number_given_twice_by_an_older_clipboard_is_told_apart() {
+    let mut s = common::sample();
+    let mut frag = fragment(&s, &reps_of(&s, "102", &["-102F1"]));
+    for r in frag["records"].as_array_mut().unwrap() {
+        if r["$k"] == "device" {
+            let own = r["parts"][0].clone();
+            let block = |n: u16| {
+                let mut u = own.clone();
+                u["added"] = json!(n);
+                u
+            };
+            r["parts"] = json!([own, block(1), block(1)]);
+        }
+    }
+    let receipt = paste(&mut s, "102", at_steps(&frag, (16, 0)), &frag).expect("pasted, not refused");
+    let d = device(&s, created(&receipt, Kind::Device)[0]);
+    let numbers: Vec<Option<u16>> = d.parts.iter().map(|u| u.added).collect();
+    assert_eq!(numbers, [None, Some(1), Some(2)]);
+    assert!(d.parts.iter().all(|u| u.part.copy == d.parts[0].part.copy));
+}
+
 /// CB3 and CB4: the held library copies are reused in the same project: -102F1 pasted on 102 is -102F2 with part
 /// EW-GEN-MCB-1, no connection, and no copy is inserted.
 #[test]

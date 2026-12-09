@@ -3,9 +3,9 @@
 
 //! Normaliser `part_numbers` (doc 12 §2.3, EW-INV-027): a part use is told apart by its part and its added-part number,
 //! so the second use of a part copy that a device uses without a number takes a number, whichever command made it
-//! (`fields.set` of `parts`, the QET and EPLAN imports through `import.apply`, a paste, a macro's insert, a replacement
-//! by a part the device uses already). A table import's new project takes the same rule as it is read
-//! ([`super::steps_on_open`]).
+//! (`fields.set` of `parts`, the QET and EPLAN imports through `import.apply`). A table import's new project takes the same rule as it is read ([`super::steps_on_open`]), and so do the devices a
+//! paste or a macro's insert brings in, before the invariants judge them ([`numbered_uses`] with a number given twice
+//! as well); `part.assign` refuses a replacement that would give a device a part as its own twice.
 //!
 //! - **Trigger.** A device of the transaction, new or changed.
 //! - **Effect.** [`numbered_uses`]: each use without a number whose copy an earlier use without a number holds takes

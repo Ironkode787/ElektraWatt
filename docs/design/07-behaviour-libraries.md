@@ -201,8 +201,10 @@ preview shows:
 8. **Accessories.** Nothing is written on the device: its accessories are derived (§2.5). Replacing a part drops the
    device's accessory choices that the new part does not name, in the same step.
 
-**Replacing a part** (FR-PRT-023) is `AssignPart` in mode `replace` over the devices it is about, one device or
-every device that uses the part, with what follows shown in the part dialog before the one Replace (§5.11).
+**Replacing a part** (FR-PRT-023) is `AssignPart` in mode `replace` over the devices it is about, one use named by
+its part and its number (the row of the Parts row, the part a placement realises), or in mode `replace_everywhere`
+over every device that uses the part, every use of it (Replace in this project…), with what follows shown in the
+part dialog before the one Replace (§5.11).
 **Every way of changing a device's part is this one change.** The dialog, a script's `part.assign` and a
 `fields.set` of a device's `parts` (the strip editor's Part cell, a table's paste) pass the same normalisers, so
 what follows does not depend on the way taken: the accessory choices that the new part does not name are dropped
@@ -211,14 +213,18 @@ what follows does not depend on the way taken: the accessory choices that the ne
 products** (FR-PRT-006) assign like parts; their components feed the component-mode BOM (FR-REP-005).
 
 The command is **`part.assign`** `{devices, part,
-copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default, Add part…: the part added to the device with a
+copies?, mode?, from?, added?, qty?, on_rail?}` with `mode` `append` (the default, Add part…: the part added to the device with a
 number, every entry of its template made an unplaced auxiliary function carrying it, none for a part without a template;
 a device without a main function, made without a symbol, takes it as its own where it has no part of its own yet, and
 as an added part with no function made where it has one, since no auxiliary function stands without a main), `replace_all` (the part becomes the
 devices' only use, their own; the added parts that leave take their functions along where neither is drawn nor wired,
-else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept;
-without `from` the device's own part, Choose part…: its own use swapped in its place, or one given to a device that
-has only added parts or none, its added parts kept), and `on_rail`, what
+else the step is refused), `replace` with `from` (one use, named whole: the use of `from` with the added-part number
+`added`, without `added` the device's own use of `from`, swapped with its quantity and its number kept, the device's
+other uses of `from` left as they are; a device without that use is refused in words; without `from` the device's
+own part, Choose part…: its own use swapped in its place, or one given to a device that has only added parts or
+none, its added parts kept) or `replace_everywhere` with `from` (every use of `from` swapped, each keeping its
+number); a replacement that would give a device a part as its own twice is refused in words (EW-INV-027: a use with
+a number may take the part the device holds as its own, `[P, P#1]`), and `on_rail`, what
 a placement on a rail does where the new part is wider: `push` (the default: the items after it make room) or
 `unplace` (the device leaves the rail and waits in Unplaced devices); it is Interactive below
 50 devices and `Bulk` from 50. It carries the library documents it needs in `copies` and never reads a library, so it
@@ -240,10 +246,10 @@ several functions of one FnDef: the generic relay and contactor template their c
 The drawing shows that a part belongs to a device and nobody knows which yet. The model's placeholder part serves:
 a part copy numbered `TBD` (`PLACEHOLDER_PART_NUMBER`, `Part::is_placeholder`; FR-CHK-034). No new member and no new
 record kind.
-- *Command.* `part.placeholder {devices, description, mode?, from?}` makes a project-local part copy numbered `TBD`
+- *Command.* `part.placeholder {devices, description, mode?, from?, added?}` makes a project-local part copy numbered `TBD`
   with the person's words as its description, no manufacturer (its reference names the project library and no item)
   and the kind `terminal` when every device is a terminal, else `device`, and gives it to the devices as
-  `part.assign` with that `mode` and `from` does, in one undo step. A project-local placeholder of the same kind and
+  `part.assign` with that `mode`, `from` and `added` does, in one undo step. A project-local placeholder of the same kind and
   description is reused, so four grey terminals given "Grey terminal" in one step or in four share one copy. An empty
   description is refused in words.
 - *Window.* In the part dialog (Properties ▸ Part ▸ Choose…, a strip's terminals without a part), Type not known yet…
@@ -258,7 +264,8 @@ record kind.
   decision the person recorded, not a gap) and as an error in release mode, an open item that blocks release
   (FR-CHK-034). EW-CORE-042 does not ask a placeholder for a manufacturer.
 - *Replaced in one step.* A real part chosen in the part dialog for a device that carries a placeholder replaces it on
-  every device that carries it (`part.assign` with mode `replace`, `from` the placeholder, over its devices); a script
+  every device that carries it, every use of it (`part.assign` with mode `replace_everywhere`, `from` the
+  placeholder, over its devices); a script
   sends that `part.assign`. The placeholder copy then has no user and stays in the project until it is purged.
 - *Copied.* A copy of pages and a paste carry the part use as they carry any: the devices of the copy name the same
   placeholder.

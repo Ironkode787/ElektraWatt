@@ -90,14 +90,48 @@ pub enum AssignMode {
     Append,
     /// Replaces every part use by the one part use.
     ReplaceAll,
-    /// Replaces each part use of the copy `from`.
+    /// Replaces one part use, named by its part and its number (a use of the Parts row, a placement's part).
     Replace {
+        /// The copy ID of the part to replace.
+        from: Uuid,
+        /// The use's added-part number; `None`: the device's own use of `from`.
+        added: Option<u16>,
+    },
+    /// Replaces every part use of the copy `from` (Replace in this project…, a placeholder replaced on every device).
+    ReplaceEverywhere {
         /// The copy ID of the part to replace.
         from: Uuid,
     },
     /// Gives each device its own part (Choose part…, `part.assign` mode `replace` without `from`): its own part use
     /// replaced in its place, or one given to a device without one; its added parts stay.
     Own,
+}
+
+impl AssignMode {
+    /// The part replaced, where the mode replaces a part: its copy ID.
+    pub fn replaced(&self) -> Option<Uuid> {
+        match self {
+            AssignMode::Replace { from, .. } | AssignMode::ReplaceEverywhere { from } => Some(*from),
+            _ => None,
+        }
+    }
+
+    /// `part.assign`'s mode, `from` and `added` of this mode.
+    pub(crate) fn params(self) -> (AssignModeParam, Option<Id<Part>>, Option<u16>) {
+        match self {
+            AssignMode::Append => (AssignModeParam::Append, None, None),
+            AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None, None),
+            AssignMode::Replace { from, added } => {
+                (AssignModeParam::Replace, Some(Id::from_uuid(from)), added)
+            }
+            AssignMode::ReplaceEverywhere { from } => (
+                AssignModeParam::ReplaceEverywhere,
+                Some(Id::from_uuid(from)),
+                None,
+            ),
+            AssignMode::Own => (AssignModeParam::Replace, None, None),
+        }
+    }
 }
 
 /// A CP mapping of one copy for [`Session::update_from_library`]: pairs `(old_idx, new_idx)`.
@@ -820,18 +854,14 @@ impl Session {
         {
             docs.extend(self.drawing_docs(&c.item, devices));
         }
-        let (mode, from) = match mode {
-            AssignMode::Append => (AssignModeParam::Append, None),
-            AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
-            AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(from))),
-            AssignMode::Own => (AssignModeParam::Replace, None),
-        };
+        let (mode, from, added) = mode.params();
         let cmd = AssignPart {
             devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
             part: copy,
             copies: docs.iter().map(to_value).collect(),
             mode,
             from,
+            added,
             qty: (qty != Dec3::ONE).then_some(qty),
             variant: None,
             on_rail: Default::default(),

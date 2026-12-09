@@ -305,6 +305,7 @@ fn add(device: Id<Device>, part: Id<Part>) -> AssignPart {
         copies: Vec::new(),
         mode: AssignModeParam::Append,
         from: None,
+        added: None,
         qty: None,
         variant: None,
         on_rail: OnRail::Push,
@@ -630,10 +631,13 @@ fn a_replacement_follows_its_own_group_only() {
     let mut e = engine(the_model());
     e.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
     let added_before = (get::<Function>(&e, FN_S2_NO), get::<Function>(&e, FN_S2_NC));
-    // Replace the block by MY-AUX-20: its NO stays (the same FnDef), its NC is wired at 61, which the new part lacks.
-    let r = e
-        .execute(&replace(DEV_K1, PART_AUX, PART_AUX20))
-        .expect("part.assign replace");
+    // Replace the block (added part 1) by MY-AUX-20: its NO stays (the same FnDef), its NC is wired at 61, which the new
+    // part lacks.
+    let block = AssignPart {
+        added: Some(1),
+        ..replace(DEV_K1, PART_AUX, PART_AUX20)
+    };
+    let r = e.execute(&block).expect("part.assign replace");
     checked(&e);
     assert_eq!(uses_of(&e, DEV_K1), vec![(PART_K, None), (PART_AUX20, Some(1))]);
     let coil = get::<Function>(&e, FN_K1_COIL).expect("the coil");
@@ -655,8 +659,7 @@ fn a_replacement_follows_its_own_group_only() {
         connections: vec![CON_S2],
     })
     .expect("connection.delete");
-    e.execute(&replace(DEV_K1, PART_AUX, PART_AUX20))
-        .expect("part.assign replace");
+    e.execute(&block).expect("part.assign replace");
     let nc = get::<Function>(&e, FN_S2_NC).expect("the contact");
     assert_eq!(
         (nc.def, nc.template_entry, nc.added),
@@ -1116,6 +1119,90 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
             other => panic!("{d:?}: {other:?}"),
         }
         assert_eq!(e.model().rev(), rev, "{d:?}: nothing written");
+    }
+}
+
+/// A use is named by its part and its number (FT-2540): on a device, one without a main function, a terminal of a strip
+/// and a cable that each hold their own part P, a part A as their own too and A again as added part 1, Replace part…
+/// on A's added row changes that use alone and it keeps its number; A's own row changes A alone; a use without a number
+/// never takes the part the device holds as its own (refused in words, nothing written), one with a number may
+/// (`[P, P#1]`); Replace in this project (`replace_everywhere`) swaps every use of the part, each keeping its number.
+#[test]
+fn a_replace_names_one_use_by_its_part_and_its_number_on_every_kind_of_device() {
+    let bare: Id<Device> = id(0x1d04);
+    // A part of one's own without a template, for the own rows.
+    let plain: Id<Part> = id(0x5a08);
+    let mut e = engine(model_from(
+        |records| records.push(Record::Device(device(bare, "U", 54))),
+        |lib| lib.push(LibDocument::Part(part(plain, "MY-PLAIN"))),
+    ));
+    let a = acc();
+    let replace_use = |d: Id<Device>, added: Option<u16>, to: Id<Part>| AssignPart {
+        added,
+        ..replace(d, a, to)
+    };
+    for (d, p) in [
+        (DEV_K1, PART_K),
+        (bare, PART_BOXP),
+        (DEV_T1, PART_BOXP),
+        (DEV_3W1, PART_BOXP),
+    ] {
+        e.execute(&set_uses(d, &[(p, None), (a, None), (a, Some(1))]))
+            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        e.execute(&replace_use(d, Some(1), p))
+            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        checked(&e);
+        assert_eq!(
+            uses_of(&e, d),
+            vec![(p, None), (a, None), (p, Some(1))],
+            "{d:?}: the added row alone, its number kept"
+        );
+
+        let rev = e.model().rev();
+        let refused = e.execute(&replace_use(d, None, p)).expect_err("two own P");
+        match refused {
+            CmdError::InvalidParams { path, text, .. } => {
+                assert_eq!((path.as_str(), text.key()), ("/devices/0", "refusal-assign-own-twice"));
+                assert!(
+                    text.to_string().contains("as its own part already"),
+                    "{text}"
+                );
+            }
+            other => panic!("{d:?}: {other:?}"),
+        }
+        assert_eq!(e.model().rev(), rev, "{d:?}: nothing written");
+
+        e.execute(&replace_use(d, None, plain))
+            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        assert_eq!(
+            uses_of(&e, d),
+            vec![(p, None), (plain, None), (p, Some(1))],
+            "{d:?}: the own row alone"
+        );
+        let missing = e
+            .execute(&AssignPart {
+                added: Some(7),
+                ..replace(d, p, plain)
+            })
+            .expect_err("no P#7");
+        assert!(
+            matches!(&missing, CmdError::InvalidParams { text, .. } if text.key() == "refusal-assign-added-unused"),
+            "{missing:?}"
+        );
+
+        e.execute(&set_uses(d, &[(p, None), (a, None), (a, Some(1))]))
+            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        e.execute(&AssignPart {
+            mode: AssignModeParam::ReplaceEverywhere,
+            ..replace(d, a, plain)
+        })
+        .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        checked(&e);
+        assert_eq!(
+            uses_of(&e, d),
+            vec![(p, None), (plain, None), (plain, Some(1))],
+            "{d:?}: every use of A, each keeping its number"
+        );
     }
 }
 

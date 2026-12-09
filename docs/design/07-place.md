@@ -612,7 +612,9 @@ same device and functions. **Remove part** on an added part's Part row in Proper
 refuses the step in words ("AUX-N's pins 1.1-1.2 are drawn at 101-C4. Delete that symbol first, then remove the part"),
 as every other way of taking an added part off does (`replace_all`, a typed Parts row). An added part's number is shown
 in Properties, never typed. On a symbol of an added part's function (a block's contact), **Replace part…** and the way
-to Parts act on that part. **Choose part…** is always the device's own part: on a device that has only added parts
+to Parts act on that part; Replace part… on a use's Part row, on such a symbol or on a block's placement replaces that use
+alone, named by its part and its number, which it keeps (`part.assign` `replace` with `from` and `added`; [07](07-behaviour-libraries.md)
+§3.3). **Choose part…** is always the device's own part: on a device that has only added parts
 (a switch drawn from its symbol, then given a block) it gives the device its own part beside them (`part.assign` mode
 `replace` without `from`), and its functions without a number follow it. Two identical blocks on one device are two
 added parts, and a placement names the one it realises by its number ([12](12-placement-pages.md) §2.3): a block that

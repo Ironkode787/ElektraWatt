@@ -552,6 +552,7 @@ fn assigning_another_bus_part_moves_the_lines_and_says_a_socket_gone() {
             copies: Vec::new(),
             mode: AssignModeParam::Replace,
             from: Some(HEAD),
+            added: None,
             qty: None,
             variant: None,
             on_rail: Default::default(),

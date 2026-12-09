@@ -305,7 +305,7 @@ fn audit_replace(
     let mut a = Audit::new("Replace part", case);
     let target = PartTarget::Devices {
         devices: devices.to_vec(),
-        mode: AssignMode::Replace { from },
+        mode: AssignMode::Replace { from, added: None },
     };
     let Some(plan) = s.replace_plan(&target, pick, unplace) else {
         // A choice that cannot be planned is one the command refuses.
@@ -1298,6 +1298,7 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
         devices: vec![device(&s, "-102F1")],
         mode: AssignMode::Replace {
             from: held(&s, "EW-GEN-MCB-1"),
+            added: None,
         },
     };
     let cmd = s
@@ -1957,7 +1958,7 @@ fn the_part_dialog_says_what_replacing_a_part_of_his_own_does() {
     let (from, to) = (held(&s, "OWN-MCB-1P"), held(&s, "OWN-MCB-3P"));
     let target = PartTarget::Devices {
         devices: vec![breaker],
-        mode: AssignMode::Replace { from },
+        mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
         .replace_plan(&target, &PartPick::Held(to), false)

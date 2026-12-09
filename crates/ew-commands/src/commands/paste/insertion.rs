@@ -928,6 +928,11 @@ impl Insertion<'_> {
                     if !self.keep_frozen {
                         d.tag.frozen = None;
                     }
+                    // Its part uses told apart as a project saved before is read (doc 12 §2.3): an older clipboard or
+                    // macro may list a copy twice without a number, or one number twice.
+                    if let Some(parts) = crate::normalise::part_numbers::numbered_uses(d, true) {
+                        d.parts = parts;
+                    }
                 }
                 // A copy is a new wire with the next free number of its page (doc 08 §5.3), unless it keeps its counter.
                 Record::Connection(c)
