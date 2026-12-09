@@ -428,20 +428,19 @@ impl Session {
             }
         };
         let (stamp_format, version) = format.stamp();
-        let record = (format != PlcFormat::Plcopen)
-            .then(|| RecordExchange {
-                config_project: cfg,
-                stations: stations.clone(),
-                format: stamp_format,
-                version,
-                file_sha256: sha256(&bytes),
-                date,
-                comment_lang: if format == PlcFormat::TiaXlsx {
-                    options.lang.clone()
-                } else {
-                    None
-                },
-            });
+        let record = (format != PlcFormat::Plcopen).then(|| RecordExchange {
+            config_project: cfg,
+            stations: stations.clone(),
+            format: stamp_format,
+            version,
+            file_sha256: sha256(&bytes),
+            date,
+            comment_lang: if format == PlcFormat::TiaXlsx {
+                options.lang.clone()
+            } else {
+                None
+            },
+        });
         Ok(PlcExport {
             bytes,
             file_name,
