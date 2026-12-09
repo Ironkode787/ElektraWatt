@@ -14,8 +14,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use ew_ids::Uuid;
-use ew_import_catalog::{Build, Member, RowRefusal, RowStatus};
-use ew_interop_api::CatalogSay;
+use ew_import_catalog::{Build, Built, Member, RowRefusal, RowStatus};
+use ew_interop_api::{CatalogSay, Datum, PartMember, Say};
 use ew_schema::{Kind, LibCopy, LibDocument, Manufacturer, Part};
 use serde_json::{Map, Value};
 
@@ -166,6 +166,9 @@ pub struct SetRow {
     pub changes: Vec<crate::FieldChange>,
     /// Whether the row names a Like part the row does not use: the part exists already.
     pub like_unused: bool,
+    /// The filled cells of the row that its part does not hold (a field its kind has not, a cell another column
+    /// wins over), each as the finding the import's report holds of the row ([`SetRow::left_out_said`] words them).
+    pub left_out: Vec<Say>,
 }
 
 impl PartsSet {
@@ -190,6 +193,14 @@ impl SetRow {
                 .iter()
                 .any(ew_derive::part_fields::Lack::is_warning)
         })
+    }
+
+    /// The cells the row leaves out ([`SetRow::left_out`]) in the words of `lang` (`en-GB` or `nl-NL`), one sentence each.
+    pub fn left_out_said(&self, lang: &str) -> Vec<String> {
+        self.left_out
+            .iter()
+            .map(|say| crate::import::said(say, lang))
+            .collect()
     }
 }
 
@@ -400,7 +411,9 @@ impl Session {
                     lives,
                 }));
             }
-            self.row_part(texts, held, &headers).map_err(refuse)
+            self.row_part(texts, held, &headers)
+                .map(|(part, left_out)| Built { part, left_out })
+                .map_err(refuse)
         };
         let build: &Build<'_> = &build;
         let held = |item| at.held.get(&item).cloned();
@@ -413,13 +426,13 @@ impl Session {
     }
 
     /// The part a table's row makes (module documentation): its texts typed into the sheet of the part it lays over;
-    /// its JSON form, or why not.
+    /// its JSON form with the filled cells it leaves out, or why not.
     fn row_part(
         &self,
         texts: &BTreeMap<Member, String>,
         held: Option<&LibCopy<Part>>,
         headers: &BTreeMap<Member, String>,
-    ) -> Result<Map<String, Value>, SetRefusal> {
+    ) -> Result<(Map<String, Value>, Vec<CatalogSay>), SetRefusal> {
         let q = self.query();
         let column = |m: &Member| headers.get(m).cloned().unwrap_or_else(|| m.name());
         let refused = |m: &Member, why: PartDraftError| SetRefusal::Field {
@@ -506,6 +519,25 @@ impl Session {
             self.set_draft_field(&mut sheet, "cable.csa", c)
                 .map_err(|e| refused(&Member::field(CABLE_CORES[1]), e))?;
         }
+        // A filled cell the part does not hold is said of the row, never dropped without a word: a field the row's
+        // kind has not, and a cell that another column of the row wins over. (An empty cell is no cell: a table made for
+        // several kinds of part has such cells by nature, and the reader keeps none.)
+        let mut left_out: Vec<CatalogSay> = Vec::new();
+        let no_field = |m: &Member, text: &str| CatalogSay::CellNoField {
+            column: Datum::from_file(column(m)),
+            value: Datum::from_file(text),
+            member: PartMember::of(m),
+        };
+        if !cable {
+            for f in CABLE_CORES {
+                let m = Member::field(f);
+                if let Some(text) = texts.get(&m) {
+                    left_out.push(no_field(&m, text));
+                }
+            }
+        }
+        // The field of the sheet each cell goes to, by the member that went there first.
+        let mut filled: BTreeMap<String, &Member> = BTreeMap::new();
         for (m, text) in texts {
             let field = match m {
                 Member::Field(f) if f == "kind" => continue,
@@ -516,11 +548,15 @@ impl Session {
                 Member::Field(f) if held.is_some() && (f == "manufacturer" || f == "part_number") => continue,
                 Member::Field(f) if SHARED_SIZES.contains(&f.as_str()) => match shared_size(f, &shape) {
                     Some(path) => path,
-                    None => continue,
+                    None => {
+                        left_out.push(no_field(m, text));
+                        continue;
+                    }
                 },
                 Member::Field(f) => {
                     // A field the row's kind has not is no value of its part.
                     if ew_derive::part_fields::field(f).is_some_and(|d| !d.has.holds(&shape)) {
+                        left_out.push(no_field(m, text));
                         continue;
                     }
                     f.clone()
@@ -528,6 +564,14 @@ impl Session {
                 Member::TechData(key) => format!("tech:{key}"),
                 Member::Description(_) | Member::FreeProp(_) | Member::Like => continue,
             };
+            if let Some(first) = filled.insert(field.clone(), m) {
+                left_out.push(CatalogSay::CellSameField {
+                    column: Datum::from_file(column(first)),
+                    value: Datum::from_file(&texts[first]),
+                    member: PartMember::of(first),
+                    other: Datum::from_file(column(m)),
+                });
+            }
             self.set_draft_field(&mut sheet, &field, text)
                 .map_err(|e| refused(m, e))?;
         }
@@ -592,7 +636,7 @@ impl Session {
             json["free_props"] = Value::Array(held_free);
         }
         match json {
-            Value::Object(o) => Ok(o),
+            Value::Object(o) => Ok((o, left_out)),
             _ => unreachable!("a part's JSON form is an object"),
         }
     }
@@ -825,6 +869,7 @@ impl Session {
                         .map(|p| crate::part_offers::kind_word(&p.kind))
                         .unwrap_or_default(),
                     like_unused: likes.iter().any(|n| *n == r.part_number.trim()),
+                    left_out: r.left_out.clone(),
                     status,
                     part,
                     changes,

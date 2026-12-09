@@ -368,7 +368,14 @@ lacks; Save writes the set into My parts (§3.1), and a project takes a part whe
 field that is one value (the identity, a size, how it mounts, a kind's own data, a named technical value) and, by a
 name he gives, any other technical value or free property. The window offers the fields by their words under their
 groups; a field that is the same datum in several kinds (Width, Height, Depth) is offered once and goes to the field
-of that word the row's kind has. A column no field keeps is not imported, and the mapping says so beside it. The
+of that word the row's kind has. A column no field keeps is not imported, and the mapping says so beside it. **A
+filled cell the row's part does not hold is said, never dropped.** A table made for several kinds of part has cells
+that are empty by nature, and an empty cell is no cell; a filled one whose field the row's kind has not (a PLC column
+on a part that is no PLC part, a depth on a wire, a cable's cores on a device) or that another column of the row
+fills as well comes in without it, and the row says so in What was read and in the import's report (EW-IMP-004, a
+warning): the column as the file names it, the value as typed, and why. Only the window's reader has this to say:
+it types the cells into a sheet; the command line's reader takes the plain members, which every kind has, and refuses
+a map that names another, and an EPLAN parts file has no cells. The
 session hands the importer its columns with each one's kind of value, so the importer holds no list of a part's
 members. What a table cannot say (a part's pins and what it is drawn as, its clamps per pin, its holes) is entered
 on the part's sheet, and the set's dot says which parts still lack it; or it is taken from a part like it: a column

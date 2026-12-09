@@ -203,6 +203,9 @@ pub struct RowOutcome {
     pub candidate: bool,
     /// What became of it.
     pub status: RowStatus,
+    /// The filled cells of the row that the host left out of the part ([`Built::left_out`]), as the report says them of
+    /// the row; empty for a part of a row the host did not build and for one that is not taken.
+    pub left_out: Vec<ew_interop_api::Say>,
 }
 
 impl RowOutcome {
@@ -927,12 +930,23 @@ pub fn parse_parts(
     parse_parts_built(input, map, master, target, None)
 }
 
+/// What the host built of a row.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Built {
+    /// The part's JSON form.
+    pub part: Map<String, Value>,
+    /// The filled cells of the row that the part does not hold, each as the message kind that says why (a field the
+    /// part's kind has not, a cell that another column of the row wins over): the report says them of the row, in the
+    /// order they are given.
+    pub left_out: Vec<CatalogSay>,
+}
+
 /// What builds a row's part where the host knows a part's fields (the window's Parts): from the row's texts by member
-/// and the part the target holds of the row's maker and number (the row's columns lay over it), the part's JSON form,
-/// or why not, as a message kind. It reads every member, [`Member::Like`] and the fields
+/// and the part the target holds of the row's maker and number (the row's columns lay over it), the part's JSON form
+/// with the cells it left out, or why not, as a message kind. It reads every member, [`Member::Like`] and the fields
 /// beyond [`Member::PLAIN`] too.
 pub type Build<'a> =
-    dyn Fn(&BTreeMap<Member, String>, Option<&LibCopy<Part>>) -> Result<Map<String, Value>, CatalogSay> + 'a;
+    dyn Fn(&BTreeMap<Member, String>, Option<&LibCopy<Part>>) -> Result<Built, CatalogSay> + 'a;
 
 /// [`parse_parts`] with the host's `build`: each row's part is built by it from the row's texts over the held part,
 /// instead of from the plain members alone; the maker, the number, the item ID and what the row is to the target (new,
@@ -1118,6 +1132,7 @@ impl<'a> Placer<'a> {
             item: None,
             candidate,
             status: RowStatus::Rejected(why),
+            left_out: Vec::new(),
         });
     }
 
@@ -1195,9 +1210,13 @@ impl<'a> Placer<'a> {
             }
             // A built part lays the row over the held part, whose identity (its facts, maker and number) it keeps.
             let held_first = built.and_then(|_| (target.existing)(item));
+            let mut left_out = Vec::new();
             let mut part = match built {
                 Some((texts, build)) => match build(texts, held_first.as_ref()) {
-                    Ok(p) => p,
+                    Ok(b) => {
+                        left_out = b.left_out;
+                        b.part
+                    }
                     Err(why) => {
                         self.reject(line, &name, split, RowRefusal::Host(why));
                         continue;
@@ -1255,6 +1274,7 @@ impl<'a> Placer<'a> {
                         item: Some(item),
                         candidate: split,
                         status: RowStatus::Duplicate { of_line: first },
+                        left_out: Vec::new(),
                     });
                 } else {
                     self.reject(line, &name, split, RowRefusal::Repeats { line: first });
@@ -1295,12 +1315,21 @@ impl<'a> Placer<'a> {
                 }
             };
             let item = doc.item_id.as_uuid();
+            // What the host left out of the row is said of the row once its part is taken.
+            let left_out: Vec<ew_interop_api::Say> = left_out.into_iter().map(Into::into).collect();
+            for say in &left_out {
+                self.report.push(
+                    ReportEntry::new(Code::DROPPED_BY_DESIGN, Severity::Warning, say.clone())
+                        .at(self.at(line, Some(&name))),
+                );
+            }
             self.rows.push(RowOutcome {
                 line,
                 part_number: name,
                 item: Some(item),
                 candidate: split,
                 status,
+                left_out,
             });
             self.parts.push(LibDocument::Part(doc));
         }

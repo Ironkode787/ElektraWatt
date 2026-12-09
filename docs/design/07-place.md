@@ -530,7 +530,8 @@ My parts since this project took it. See changes…"); nothing changes in the pr
   fields and Ready for. A row is laid over the part My parts holds of its maker and number; a row of a part he can read that is not his (a starter part, another library's, one only in this project) is the same where it repeats it, else refused with the way in (Make my own from it, Keep in my parts); only a row that names no part he can read is new. A changed row names the fields it changes. A new or changed row that lacks what a list or a check cannot do
   without (the readers that refuse the part or pass it by) comes in all the same, and What was read says so in the
   sheet's sentences; the column help names the values the lists need (a terminal's width, a ferrule's cross-sections,
-  a wire's size and colour). Its texts are read as
+  a wire's size and colour). A filled cell whose field the row's kind has not, or that another column of the row fills
+  as well, is left out of the part and What was read says which, with its column and its value. Its texts are read as
   the part's sheet reads them, so a text that does not read refuses its row in the sheet's words. Nothing is saved
   until **Save n to My parts**, which reads the file again against My parts as it is then and writes the new and the
   changed parts in one write; Discard drops the set. An EPLAN parts file's set also says how many of its parts the

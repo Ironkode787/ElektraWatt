@@ -407,6 +407,8 @@ import-catalog-column-unmapped = de kolom `{ $header }` is niet gekoppeld: de wa
 import-catalog-rows-beyond-header = { $count } rijen hebben waarden voorbij de laatste kop: ze worden niet geïmporteerd
 import-catalog-part-number-split = het artikelnummer `{ $number }` noemt { $count } artikelen: geïmporteerd als de kandidaten { $candidates }; controleren
 import-catalog-row-repeats = rij herhaalt regel { $line } (zelfde fabrikant en artikelnummer): overgeslagen
+import-catalog-cell-no-field = de kolom `{ $column }` ({ $member }): `{ $value }` is niet geïmporteerd, omdat een artikel van deze soort zo'n veld niet heeft
+import-catalog-cell-same-field = de kolom `{ $column }` ({ $member }): `{ $value }` is niet geïmporteerd, omdat de kolom `{ $other }` hetzelfde veld vult
 # A refused row in a report: the reason below in its frame; the window names the row its own way.
 import-refusal-row = rij geweigerd: { $why }
 import-catalog-reject-no-part-number = geen artikelnummer

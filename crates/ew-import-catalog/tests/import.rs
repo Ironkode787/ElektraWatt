@@ -998,3 +998,22 @@ fn a_part_with_a_doctype_is_refused() {
     let err = import_bytes("liste.xlsx", bad, &target()).unwrap_err();
     assert_eq!(err.say().to_string(), "refused-xlsx-doctype");
 }
+
+/// The plain reader has no sheet that knows a kind's fields, so it takes no cell it cannot place: a map that names a
+/// member beyond the plain ones is refused whole, and no cell of a table is dropped silently by a kind.
+#[test]
+fn the_plain_reader_refuses_a_member_it_cannot_place_and_leaves_no_cell_out() {
+    let input = ImportInput::new("t.csv", b"M;P;W\nSchneider;A1;40\n".to_vec()).unwrap();
+    let wide = ColumnMap::new(
+        None,
+        [("manufacturer", "M"), ("part_number", "P"), ("mech.width", "W")],
+    )
+    .unwrap();
+    match parse_parts(&input, &wide, &master(), &target()) {
+        Err(ImportError::Said { say, .. }) => assert_eq!(say.kind, "refused-map-member-needs-fields"),
+        other => panic!("{other:?}"),
+    }
+    // Every row of the supplier list, whatever its kind, is taken with all its mapped cells.
+    let import = import_bytes("list.csv", LIST.as_bytes().to_vec(), &target()).unwrap();
+    assert!(import.rows.iter().all(|r| r.left_out.is_empty()));
+}

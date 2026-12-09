@@ -553,6 +553,7 @@ parts-set-refused-line = Row { $p0 } is refused: { $p1 }
 parts-set-same-line = Row { $p0 }, { $p1 }, is the same as the part you have: nothing of it is written.
 parts-set-changed-line = Row { $p0 }, { $p1 }, changes: { $p2 }.
 parts-set-like-unused = Row { $p0 }, { $p1 }: Like is not used, the part exists.
+parts-set-left-out-line = Row { $p0 }, { $p1 }, leaves out cells of the file: { $p2 }.
 parts-set-starter = a starter part: Make my own from { $p0 }, then read the table again.
 parts-set-library = a part of { $p1 }: Make my own from { $p0 }, then read the table again.
 parts-set-here = only in this project: keep it in My parts first, then read the table again.

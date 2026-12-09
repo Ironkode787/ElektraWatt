@@ -1475,6 +1475,10 @@ says! {
         PartNumberSplit { number, count, candidates } = "catalog-part-number-split",
         /// A row repeats an earlier row with the same content.
         RowRepeats { line } = "catalog-row-repeats",
+        /// A filled cell of a row is not imported: the part of the row's kind has no such field.
+        CellNoField { column, value, member: PartMember } = "catalog-cell-no-field",
+        /// A filled cell of a row is not imported: another column of the row fills the same field and wins.
+        CellSameField { column, value, member: PartMember, other } = "catalog-cell-same-field",
         /// A row has no part number.
         RejectNoPartNumber = "catalog-reject-no-part-number",
         /// A row has no manufacturer.

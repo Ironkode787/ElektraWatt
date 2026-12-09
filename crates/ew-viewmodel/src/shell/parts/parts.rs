@@ -338,12 +338,29 @@ pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
         (Some(b), Some(l)) => Some(format!("{b} {l}")),
         (b, l) => b.or(l),
     };
+    // The cells of the file that its part does not hold, said rather than dropped.
+    let base = match (base, row_left_out_sentence(row, &line)) {
+        (Some(b), Some(l)) => Some(format!("{b} {l}")),
+        (b, l) => b.or(l),
+    };
     // A Like the row does not use, said rather than dropped.
     if !row.like_unused {
         return base;
     }
     let like = strings::format(key!("parts-set-like-unused"), &[&line, &row.number]);
     Some(base.map_or_else(|| like.clone(), |b| format!("{b} {like}")))
+}
+
+/// The filled cells of the file that a row's part does not hold (a field its kind has not, a cell another column wins
+/// over), each as the import's report says it; `None` where the row leaves out none.
+fn row_left_out_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
+    let said = row.left_out_said(strings::rule_language());
+    (!said.is_empty()).then(|| {
+        strings::format(
+            key!("parts-set-left-out-line"),
+            &[line, &row.number, &said.join("; ")],
+        )
+    })
 }
 
 /// What a new or a changed row's part lacks that a list or a check cannot do without (the declaration's readers that

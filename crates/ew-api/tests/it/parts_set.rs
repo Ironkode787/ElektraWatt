@@ -85,6 +85,8 @@ fn a_maker_s_table_brings_new_parts_one_the_same_and_one_refused_with_its_reason
     let set = s.table_set(&input, &map()).expect("the set");
     let (new, changed, same, refused) = set.counts();
     assert_eq!((new, changed, same, refused), (12, 0, 1, 1), "{:#?}", set.rows);
+    // A table made for several kinds has cells that are empty by nature: they are no cells, and nothing is said of them.
+    assert!(set.rows.iter().all(|r| r.left_out.is_empty()), "{:#?}", set.rows);
     let row = |number: &str| set.rows.iter().find(|r| r.number == number).expect(number);
     assert_eq!(row("CON-18-24").status, SetStatus::Same);
     let no_number = set
@@ -590,4 +592,195 @@ Example;Q-4;device;16 V
         "{:?}",
         words[2]
     );
+}
+
+/// The column a finding of an import names.
+fn column_of(say: &ew_api::import::Say) -> String {
+    match say.arg("column") {
+        Some(ew_schema::RunArg::Text(t)) => t.clone(),
+        other => panic!("{say}: {other:?}"),
+    }
+}
+
+/// A filled cell on a field the row's kind has not comes in with the row, and the row says it was left out: its column
+/// as the file names it, its value as typed and why, for every kind of part the import makes (a table made for several
+/// kinds has such cells empty by nature, and an empty cell is no cell). The kinds are walked, and for each the columns
+/// it lacks: the fields of the declaration that name their kinds, the sizes several kinds share where the kind has none
+/// and a cable's cores on a part that is no cable.
+#[test]
+fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_part() {
+    use ew_api::parts_set::{CABLE_CORES, SHARED_SIZES, field_columns};
+    use ew_api::part_fields::{Entry, Has, PART_FIELDS, field};
+    let tmp = ew_testdir::Tmp::new("parts-set-left-out");
+    let s = project(&tmp.0);
+    let mut said = 0;
+    for kind in ew_api::part_kinds() {
+        // A part of that kind as its sheet reads it.
+        let mut sheet = s.new_part_draft().expect("a new part");
+        s.set_draft_field(&mut sheet, "kind", &kind).expect("the kind");
+        let mut shape = sheet.read().clone();
+        shape.kind = serde_json::from_value(serde_json::json!(kind)).expect("a kind of part");
+        let has_size = |word: &str| {
+            PART_FIELDS.iter().any(|f| {
+                f.entry == Entry::Field
+                    && f.path.contains('.')
+                    && !f.path.contains('[')
+                    && f.path.rsplit('.').next() == Some(word)
+                    && f.has.holds(&shape)
+            })
+        };
+        // The columns the kind lacks, each with a value that would be right for a kind that has it.
+        let mut lacking: Vec<(&str, &str)> = Vec::new();
+        for column in field_columns() {
+            if column.starts_with("tech_data.") {
+                continue;
+            }
+            if SHARED_SIZES.contains(&column) {
+                if !has_size(column) {
+                    lacking.push((column, "10"));
+                }
+            } else if CABLE_CORES.contains(&column) {
+                if kind != "cable" {
+                    lacking.push((column, if column == CABLE_CORES[0] { "3" } else { "1.5" }));
+                }
+            } else if field(column).is_some_and(|f| matches!(f.has, Has::Kinds(kinds) if !kinds.contains(&shape.kind))) {
+                lacking.push((column, "abc"));
+            }
+        }
+        let header = |columns: &[(&str, &str)]| {
+            columns.iter().fold("Maker;Article;Kind".to_owned(), |h, (c, _)| format!("{h};{c}"))
+        };
+        let row = lacking
+            .iter()
+            .fold(format!("Example;P-{kind};{kind}"), |r, (_, v)| format!("{r};{v}"));
+        let table = format!("{}\n{row}\n", header(&lacking));
+        let input = ImportInput::new("t.csv", table.into_bytes()).expect("an input");
+        let map = ColumnMap::new(
+            None,
+            [("manufacturer", "Maker"), ("part_number", "Article"), ("kind", "Kind")]
+                .into_iter()
+                .chain(lacking.iter().map(|(c, _)| (*c, *c))),
+        )
+        .expect("the map");
+        let set = s.table_set(&input, &map).expect("the set");
+        assert_eq!(set.rows[0].status, SetStatus::New, "{kind}: {:?}", set.rows[0]);
+        let mut noted: Vec<String> = set.rows[0].left_out.iter().map(column_of).collect();
+        noted.sort();
+        let mut want: Vec<String> = lacking.iter().map(|(c, _)| (*c).to_owned()).collect();
+        want.sort();
+        assert_eq!(noted, want, "{kind}");
+        // The report holds each as the row's finding, a warning.
+        let report: Vec<_> = set
+            .import
+            .report
+            .entries
+            .iter()
+            .filter(|e| e.say.kind == "catalog-cell-no-field")
+            .collect();
+        assert_eq!(report.len(), want.len(), "{kind}");
+        assert!(report.iter().all(|e| e.severity == ew_api::import::Severity::Warning));
+        assert!(report.iter().all(|e| e.location.as_ref().is_some_and(|l| l.line == Some(set.rows[0].line))));
+        said += noted.len();
+    }
+    assert!(said > 0, "no kind of part lacked a column");
+}
+
+/// The cell says in words, in either language, what was left out and why.
+#[test]
+fn a_left_out_cell_is_worded_in_both_languages() {
+    let tmp = ew_testdir::Tmp::new("parts-set-left-out-words");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Cores\nExample;W-1;wire;7\nExample;W-2;wire;\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("cable.cores", "Cores"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let (en, nl) = (
+        set.rows[0].left_out_said("en-GB"),
+        set.rows[0].left_out_said("nl-NL"),
+    );
+    assert_eq!(en.len(), 1, "{en:?}");
+    for (words, why) in [(&en[0], "no such field"), (&nl[0], "zo'n veld niet")] {
+        assert!(words.contains("`Cores`") && words.contains("`7`") && words.contains(why), "{words}");
+    }
+    assert!(set.rows[1].left_out.is_empty(), "an empty cell is no cell");
+}
+
+/// Two columns of a row that fill one field of the sheet (a size by the word kinds share and the field of its own
+/// name): the later one wins, and the row says the earlier one's cell was left out and which column won.
+#[test]
+fn a_cell_another_column_wins_over_is_said_of_its_row() {
+    let tmp = ew_testdir::Tmp::new("parts-set-same-field");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Own;Shared\nExample;D-1;device;40;45\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("mech.width", "Own"),
+            ("width", "Shared"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let width = set.rows[0].part.clone().expect("a part").mech.expect("its size").width;
+    assert_eq!(width, Some(ew_units::Nm(45_000_000)));
+    let [said] = set.rows[0].left_out.as_slice() else {
+        panic!("{:?}", set.rows[0].left_out)
+    };
+    assert_eq!(said.kind, "catalog-cell-same-field");
+    assert_eq!(column_of(said), "Own");
+    assert!(
+        matches!(said.arg("other"), Some(ew_schema::RunArg::Text(t)) if t == "Shared"),
+        "{said}"
+    );
+}
+
+/// A row over a part of his own in My parts says what it leaves out as a new row does.
+#[test]
+fn a_row_over_a_part_of_his_own_says_the_cells_it_leaves_out() {
+    let tmp = ew_testdir::Tmp::new("parts-set-left-out-held");
+    let mut s = project(&tmp.0);
+    let mut sheet = s.new_part_draft().expect("a new part");
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "FT-2.5"),
+        ("kind", "terminal"),
+    ] {
+        s.set_draft_field(&mut sheet, f, v).expect(f);
+    }
+    s.new_part_in_my_parts(&sheet).expect("saved into My parts");
+    let table = "Maker;Article;Kind;Cores;Plate\nExample;FT-2.5;terminal;3;760\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("cable.cores", "Cores"),
+            ("sections.mounting_plate.width", "Plate"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    assert_ne!(
+        set.rows[0].status,
+        SetStatus::New,
+        "the row is over the part he holds"
+    );
+    let mut noted: Vec<String> = set.rows[0].left_out.iter().map(column_of).collect();
+    noted.sort();
+    assert_eq!(noted, ["Cores", "Plate"], "{:?}", set.rows[0].left_out);
 }
