@@ -472,12 +472,15 @@ fn a_number_given_twice_by_an_older_macro_is_told_apart() {
     let doc = &mut cmd.params["copies"][0];
     number_twice(doc);
     let read = LibDocument::from_value(doc.clone()).unwrap();
-    doc["sha256"] = json!(ew_schema::Sha256(
-        ew_format::library_copy_hash(&read).unwrap()
-    ));
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&read).unwrap()));
     commit(&mut s, &cmd);
     for tag in ["-106F1", "-106G1"] {
-        let d = s.query().devices().get(ew_ids::Id::from_uuid(device(&s, tag))).unwrap().clone();
+        let d = s
+            .query()
+            .devices()
+            .get(ew_ids::Id::from_uuid(device(&s, tag)))
+            .unwrap()
+            .clone();
         let numbers: Vec<Option<u16>> = d.parts.iter().map(|u| u.added).collect();
         assert_eq!(numbers, [None, Some(1), Some(2)], "{tag}");
     }

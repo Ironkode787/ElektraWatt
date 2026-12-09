@@ -17,6 +17,9 @@ use ew_schema::{CarrierRef, Connection, Device, LayoutSpace, Placement};
 use crate::part_offers::{PartPick, PartTarget};
 use crate::{AnyCommand, Session};
 
+/// A device's part use named whole: its part copy and its added-part number (none: the device's own use).
+pub type PartUseKey = (ew_ids::Uuid, Option<u16>);
+
 /// One value of the part that differs now and then: `data` (what tells parts of a kind apart,
 /// [`ew_derive::part_data_text`]), or the declared field `mech.width` or `mech.mount_kind`, each as the file spells it
 /// (the window words it).
@@ -190,13 +193,10 @@ impl Session {
         Some((i, d.parts[i].part.copy.as_uuid()))
     }
 
-    /// The device a placement places and the part use it stands for, by its part copy and its added-part number
+    /// The device a placement places and the part use it stands for ([`PartUseKey`])
     /// ([`ew_derive::layout::realisation`]; none for the device's own place without a part): what Replace part… acts on
     /// where a placement is selected on a layout page (doc 07 §5.11). `None` for an ID that is no placement.
-    pub fn placement_part(
-        &self,
-        placement: ew_ids::Uuid,
-    ) -> Option<(ew_ids::Uuid, Option<(ew_ids::Uuid, Option<u16>)>)> {
+    pub fn placement_part(&self, placement: ew_ids::Uuid) -> Option<(ew_ids::Uuid, Option<PartUseKey>)> {
         let q = self.query();
         let p = q.table::<Placement>().get(Id::from_uuid(placement))?;
         let device = q.devices().get(p.device)?;

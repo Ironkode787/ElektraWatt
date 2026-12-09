@@ -175,7 +175,10 @@ fn a_fixture_library_offers_an_update() {
         .assign_part(
             &[g1],
             &reference,
-            ew_api::AssignMode::Replace { from: held, added: None },
+            ew_api::AssignMode::Replace {
+                from: held,
+                added: None,
+            },
             ew_units::Dec3::ONE,
         )
         .unwrap();

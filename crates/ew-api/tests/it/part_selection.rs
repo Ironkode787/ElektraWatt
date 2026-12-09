@@ -391,7 +391,10 @@ fn choosing_commits_one_command() {
     let generic = offer(&offers, "EW-GEN-MCB-2").pick.clone();
     let replace = PartTarget::Devices {
         devices: vec![f55],
-        mode: AssignMode::Replace { from: mcb, added: None },
+        mode: AssignMode::Replace {
+            from: mcb,
+            added: None,
+        },
     };
     let cmd = s.part_pick_command(&replace, &generic).unwrap();
     assert_eq!(cmd.name, "part.assign");

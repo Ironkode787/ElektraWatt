@@ -1488,7 +1488,11 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     let cmd = replace(&s, Some(1), p);
     s.execute(&cmd).expect("the block replaced");
     assert_eq!(uses(&s), [(p, None), (a, None), (p, Some(1))]);
-    assert_eq!(stands(&s, block), (Some(p), Some(1)), "the block's placement follows");
+    assert_eq!(
+        stands(&s, block),
+        (Some(p), Some(1)),
+        "the block's placement follows"
+    );
     assert_eq!(stands(&s, own_a), (Some(a), None));
     assert_eq!(stands(&s, own_place), own);
     assert_eq!(
