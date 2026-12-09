@@ -104,7 +104,7 @@ pub use picker::{
     function_categories, symbol_name, trade_of,
 };
 pub(crate) use picker::{filter_tokens, part_texts, tokens_hit};
-pub use place::{ORIENT_NAMES, PlaceTarget, PlaceTool, inside_polygon, next_designation};
+pub use place::{PlaceTarget, PlaceTool, inside_polygon, next_designation};
 pub use rail_draw::{DrawCard, DrawDir, DrawPart, RailDrawTool};
 pub use structure_box::StructureBoxTool;
 pub use text::{BINDABLE, TextEditTool, TextTool};

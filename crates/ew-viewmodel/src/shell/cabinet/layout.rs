@@ -16,19 +16,19 @@ use ew_api::checks::{CheckMode, FindingState};
 use ew_api::commands::{
     Command as _, LockPlacement, MoveLayoutLabel, MovePlacement, PlaceMode, ResetLayoutLabels, ShiftThings,
 };
-use ew_api::output::{Fit, Id, PanelPlacement, PanelTables, SnapMode, Uuid, fits_rail};
+use ew_api::output::{Fit, Id, PanelPlacement, PanelTables, Quarter, SnapMode, Uuid, fits_rail};
 use ew_api::{AnyCommand, DynCommand};
 use ew_dl::EntityRef;
-use ew_units::{Nm, Pose3, Pt2, Quat9};
+use ew_units::{Nm, Pose3, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::shell::navigation::bump;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, place_mode, quarter_quat};
+use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, place_mode};
 use crate::tools::{
-    CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64,
+    CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64, nm_of,
     page_entity_kind,
 };
 use crate::{count_key, key};
@@ -960,7 +960,7 @@ impl ShellModel {
         };
         let grid = self.tools.layout_options.grid();
         let mode = self.tools.layout_options.mode;
-        let q = quarter_quat(row.pose.2);
+        let q = Quarter::new(row.pose.2).quat();
         let cmd = match row.carrier.and_then(|c| panel.carrier(c)) {
             Some(rail) => {
                 let (Some(axis), Some(length)) = (rail.axis, rail.length) else {
@@ -996,30 +996,40 @@ impl ShellModel {
                 } else {
                     SnapMode::Free
                 };
+                let Some(x) = nm_of(s_left + row.clip) else {
+                    return Outcome::refused(key!("reason-point-outside-drawing"));
+                };
                 MovePlacement {
                     placement: Id::from_uuid(row.id),
                     carrier: None,
-                    pose: layout_pose([clamp64(s_left + row.clip), 0, 0], q),
+                    pose: Pose3 {
+                        t: [x, Nm(0), Nm(0)],
+                        q,
+                    },
                     mode: Some(place_mode(mode)),
                     part: None,
                     added: None,
                 }
             }
-            None => MovePlacement {
-                placement: Id::from_uuid(row.id),
-                carrier: None,
-                pose: layout_pose(
-                    [
-                        clamp64(i128::from(row.pose.0) + i128::from(dx) * grid),
-                        clamp64(i128::from(row.pose.1) - i128::from(dy) * grid),
-                        0,
-                    ],
-                    q,
-                ),
-                mode: None,
-                part: None,
-                added: None,
-            },
+            None => {
+                let (Some(x), Some(y)) = (
+                    nm_of(i128::from(row.pose.0) + i128::from(dx) * grid),
+                    nm_of(i128::from(row.pose.1) - i128::from(dy) * grid),
+                ) else {
+                    return Outcome::refused(key!("reason-point-outside-drawing"));
+                };
+                MovePlacement {
+                    placement: Id::from_uuid(row.id),
+                    carrier: None,
+                    pose: Pose3 {
+                        t: [x, y, Nm(0)],
+                        q,
+                    },
+                    mode: None,
+                    part: None,
+                    added: None,
+                }
+            }
         };
         let said = strings::format(key!("toast-layout-moved"), &[&row.tag]);
         let before = self.revision();
@@ -1049,7 +1059,10 @@ impl ShellModel {
             (ToolKey::RotateCw, false) => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: layout_pose([row.pose.0, row.pose.1, 0], quarter_quat((row.pose.2 + 1) % 4)),
+                pose: Pose3 {
+                    t: [Nm(row.pose.0), Nm(row.pose.1), Nm(0)],
+                    q: Quarter::new(row.pose.2 + 1).quat(),
+                },
                 mode: None,
                 part: None,
                 added: None,
@@ -1057,10 +1070,10 @@ impl ShellModel {
             (ToolKey::MirrorX, true) => MovePlacement {
                 placement: Id::from_uuid(row.id),
                 carrier: None,
-                pose: layout_pose(
-                    [row.pose.0, 0, 0],
-                    quarter_quat(if row.pose.2 == 2 { 0 } else { 2 }),
-                ),
+                pose: Pose3 {
+                    t: [Nm(row.pose.0), Nm(0), Nm(0)],
+                    q: Quarter::new(if row.pose.2 == 2 { 0 } else { 2 }).quat(),
+                },
                 mode: Some(PlaceMode::Free),
                 part: None,
                 added: None,
@@ -1703,7 +1716,3 @@ fn blocked_text(panel: &PanelTables, by: Option<Uuid>) -> String {
     }
 }
 
-/// A placement's pose from its translation (nm) and the quaternion of a quarter turn ([`quarter_quat`]).
-fn layout_pose(t: [i64; 3], q: Quat9) -> Pose3 {
-    Pose3 { t: t.map(Nm), q }
-}

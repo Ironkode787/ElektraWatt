@@ -38,7 +38,7 @@ use ew_api::output::{
     Fit, Id, PanelAxis, PanelTables, Profile, Quarter, RailItem, SnapMode, Uuid, brackets, end_gap,
     fits_rail, min_gap, resolve, start_gap,
 };
-use ew_units::{Nm, Pose3, Pt2, Quat9, Rect};
+use ew_units::{Nm, Pose3, Pt2, Rect};
 
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool, ToolCx,
@@ -49,11 +49,6 @@ use crate::strings;
 
 /// Shift's step: the pointer's `s` rounded to 0.1 mm.
 const FINE_NM: i128 = 100_000;
-
-/// The stored quaternion of `k` quarter turns about the surface normal.
-pub fn quarter_quat(k: u8) -> Quat9 {
-    Quarter::new(k).quat()
-}
 
 /// The placing options of the tool options card (doc 16a §5.2, §6.20): the sticky mode and the grid step.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -90,7 +85,7 @@ impl LayoutOptions {
     }
 }
 
-/// A mode's word: `free`, `push`, `swap` (the commands' `mode` and the describe text's).
+/// A mode's word as the ghost and the describe text say it: `free`, `push`, `swap`.
 pub fn mode_word(mode: SnapMode) -> &'static str {
     match mode {
         SnapMode::Free => "free",
@@ -1072,7 +1067,7 @@ fn resolve_at(
                     PlaceOnParam::Carrier(Id::from_uuid(c.id)),
                     Pose3 {
                         t: [x, Nm(0), Nm(0)],
-                        q: quarter_quat(turn),
+                        q: Quarter::new(turn).quat(),
                     },
                     place_mode(mode),
                 )
@@ -1258,7 +1253,7 @@ fn resolve_at(
                     PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
                     Pose3 {
                         t: [x, y, Nm(0)],
-                        q: quarter_quat(turn),
+                        q: Quarter::new(turn).quat(),
                     },
                     PlaceMode::Free,
                 )

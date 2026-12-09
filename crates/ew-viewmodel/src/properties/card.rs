@@ -34,6 +34,15 @@ pub struct PendingEdit {
     pub label: String,
 }
 
+/// The command of a card that applies nothing (a gesture whose cells all refuse): no name and no members; its preview is a
+/// refusal, so it is never run.
+pub(crate) fn no_command() -> AnyCommand {
+    AnyCommand {
+        name: String::new(),
+        params: Value::Null,
+    }
+}
+
 impl PendingEdit {
     /// The `command` that a host action built, not an edit of a row: no row, kind, path, targets, base or typed text,
     /// read-only by its route.

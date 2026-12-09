@@ -9,7 +9,7 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, Command as _, DrawSlots, DrawValves, FixCommand, OccupancyParam, PlaceSymbol,
+    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, DrawValves, FixCommand, OccupancyParam, PlaceSymbol,
     SetValveOccupancy, ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
@@ -549,9 +549,17 @@ pub(in crate::shell) fn valve_copies(session: &ew_api::Session, module: Uuid, pa
 
 /// The plug of port `idx` of fluid function `function`: a `fluid.port.close` as `command.run` and `check.fix_all` take it.
 pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
+    let close = ClosePort {
+        function: Id::from_uuid(function),
+        idx,
+        closure: Some(ClosureParam {
+            kind: ClosureKindParam::Plug,
+            part: None,
+        }),
+    };
     FixCommand {
         cmd: ClosePort::NAME.to_owned(),
-        params: json!({ "function": function.to_string(), "idx": idx, "closure": { "kind": "plug" } }),
+        params: json!(close),
     }
 }
 

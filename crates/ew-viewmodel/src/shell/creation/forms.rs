@@ -901,7 +901,7 @@ impl ShellModel {
         self.activate_tool(Box::new(
             crate::tools::WireTool::new()
                 .with_kind(Some(crate::tools::WireKind::Fluid))
-                .with_line_kind(line_kind),
+                .with_line_kind(line_kind.1),
         ));
         // The first tube of a project without a default tube says where its size is set, once.
         if self.default_tube_mm().is_none() && !std::mem::replace(&mut self.tools.tube_size_said, true) {
@@ -927,7 +927,7 @@ impl ShellModel {
             self.activate_tool(Box::new(
                 crate::tools::WireTool::new()
                     .with_kind(Some(crate::tools::WireKind::Fluid))
-                    .with_line_kind(line_kind),
+                    .with_line_kind(line_kind.1),
             ));
         }
         Outcome::Done

@@ -66,10 +66,9 @@ use ew_api::output::{PageTables, SymbolShape, TableCp, TableEnd, TablePotential,
 use ew_api::{AnyCommand, next_in_series};
 use serde_json::{Value, json};
 
-use super::place::ORIENT_NAMES;
 use super::wire::WireTarget;
 use super::{
-    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput,
+    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput, orient2,
 };
 use crate::canvas::CanvasPage;
 use crate::key;
@@ -935,7 +934,7 @@ impl IpTool {
         let (name, direction) = self.resolve(cx, Some(pos));
         let page = cx.page.tables.page.to_string();
         let (shape, _, orient) = self.drawn(direction);
-        let (symbol, orient) = (shape.copy.to_string(), ORIENT_NAMES[usize::from(orient % 8)]);
+        let (symbol, orient) = (shape.copy.to_string(), orient2(orient));
         let (joined, mut params) = match self.drop_on(cx, pos) {
             DropOn::Refused(_) => return None,
             DropOn::Pin(pin) => {

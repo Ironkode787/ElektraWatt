@@ -48,13 +48,10 @@ use super::autoconnect::{
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput,
+    ToolCx, ToolKey, ToolOutput, orient2,
 };
 use crate::key;
 use crate::strings;
-
-/// The JSON spellings of the orientations A to H.
-pub const ORIENT_NAMES: [&str; 8] = ["r0", "r90", "r180", "r270", "m0", "m90", "m180", "m270"];
 
 /// What a placement creates (the armed target).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -636,7 +633,7 @@ impl PlaceTool {
             "page": cx.page.tables.page.to_string(),
             "symbol": self.shape.copy.to_string(),
             "pos": [pos.0, pos.1],
-            "orient": ORIENT_NAMES[usize::from(self.orient % 8)],
+            "orient": orient2(self.orient),
             "target": target,
         });
         // The proposals belong to the ghost's point: a terminal moved along its strip connects nothing by them.

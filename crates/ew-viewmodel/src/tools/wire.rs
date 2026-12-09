@@ -58,11 +58,11 @@ use ew_api::symbols::schema::{BusLine, ConnectionKind, FluidLine, LineKind};
 use ew_dl::EntityRef;
 use ew_units::Rect;
 use ew_units::arith::div_round_ties_toward_zero;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{
     Anchor, Button, CanvasEvent, MarkerKind, Mods, Overlay, OverlayItem, RouteInfo, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput, pt2, segment_dist2,
+    ToolCx, ToolKey, ToolOutput, orient2, pt2, segment_dist2,
 };
 use crate::canvas::mm3;
 use crate::key;
@@ -610,17 +610,6 @@ fn cp_endpoint((function, idx): CpKey) -> EndpointParam {
     }
 }
 
-/// The JSON of an endpoint parameter, for a command whose members are handed on as JSON ([`AnyCommand::named`]:
-/// those that carry a name a person typed, which the command itself refuses).
-pub(super) fn endpoint_json(a: &EndpointParam) -> Value {
-    match a {
-        EndpointParam::Cp { function, idx } => json!({"cp": {"function": function.to_string(), "idx": idx}}),
-        EndpointParam::Junction { junction } => json!({"junction": {"junction": junction.to_string()}}),
-        EndpointParam::OnConnection { connection, at } => {
-            json!({"on_connection": {"connection": connection.to_string(), "at": [at.x.0, at.y.0]}})
-        }
-    }
-}
 
 /// A free CP the route meets: where along the route and at which point of it.
 #[derive(Clone, Copy, Debug)]
@@ -973,8 +962,8 @@ pub struct WireTool {
     labels: (Option<String>, Option<String>),
     /// The connection kind of the page type; `None` for a wire (the default).
     kind: Option<WireKind>,
-    /// The line kind of a fluid line the tool draws (Draw ▸ Fluid line…) with its word; `None` a working line.
-    line_kind: Option<(&'static str, LineKind)>,
+    /// The line kind of a fluid line the tool draws (Draw ▸ Fluid line…); `None` a working line.
+    line_kind: Option<LineKind>,
     /// A click that left a free point right beside a connection point, and that point (function, index): the hint says
     /// so until the next wire starts.
     missed: Option<(Missed, (Uuid, u16))>,
@@ -1019,16 +1008,6 @@ impl WireKind {
         }
     }
 
-    /// The JSON of the kind, for a command whose members are handed on as JSON (`{"fluid": {}}`, a working line,
-    /// without a line kind word; `{"bus": {}}`).
-    fn value(self, line_kind: Option<&str>) -> Value {
-        match (self, line_kind) {
-            (WireKind::Fluid, Some(k)) => json!({"fluid": {"line_kind": k}}),
-            (WireKind::Fluid, None) => json!({"fluid": {}}),
-            (WireKind::Bus, _) => json!({"bus": {}}),
-            (WireKind::Overview, _) => Value::from("overview"),
-        }
-    }
 }
 
 impl Default for WireTool {
@@ -1072,9 +1051,9 @@ impl WireTool {
         self
     }
 
-    /// The tool drawing fluid lines of `line_kind`: a word of `strings::LINE_KINDS` with its kind
-    /// ([`crate::strings::line_kind_named`]).
-    pub fn with_line_kind(mut self, line_kind: (&'static str, LineKind)) -> WireTool {
+    /// The tool drawing fluid lines of `line_kind` (a word of `strings::LINE_KINDS` names it,
+    /// [`crate::strings::line_kind_named`]).
+    pub fn with_line_kind(mut self, line_kind: LineKind) -> WireTool {
         self.line_kind = Some(line_kind);
         self
     }
@@ -1083,7 +1062,7 @@ impl WireTool {
     fn connection_kind(&self) -> ConnectionKind {
         match self.kind {
             None => ConnectionKind::Wire,
-            Some(kind) => kind.connection_kind(self.line_kind.as_ref().map(|(_, kind)| kind)),
+            Some(kind) => kind.connection_kind(self.line_kind.as_ref()),
         }
     }
 
@@ -1541,19 +1520,19 @@ impl WireTool {
             return Err(key!("reason-ip-end-grid"));
         };
         let mut params = json!({
-            "a": endpoint_json(&a),
+            "a": a,
             "page": cx.page.tables.page.to_string(),
             "route": route.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
             "ip": {
                 "symbol": shape.copy.to_string(),
                 "pos": [pos.0, pos.1],
-                "orient": super::place::ORIENT_NAMES[usize::from(orient)],
+                "orient": orient2(orient),
                 "name": name,
                 "direction": direction,
             },
         });
-        if let Some(kind) = self.kind {
-            params["kind"] = kind.value(self.line_kind.as_ref().map(|(word, _)| *word));
+        if self.kind.is_some() {
+            params["kind"] = json!(self.connection_kind());
         }
         self.state = State::Armed { target: None };
         self.cache = None;

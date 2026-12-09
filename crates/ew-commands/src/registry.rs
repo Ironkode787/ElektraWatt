@@ -223,7 +223,14 @@ impl CommandRegistry {
 /// convenience for code outside an engine: it resolves through the built-in registry, which applies the size
 /// limits and validates the parameters against the command's JSON Schema, once per [`DynCommand::cost`] and
 /// once per [`DynCommand::run`] call.
-#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+///
+/// It has no default: a command is made from its struct (`AnyCommand::of`) or named by its type
+/// (`AnyCommand::named`), never from an empty name and members assigned after.
+///
+/// ```compile_fail
+/// let _ = ew_commands::AnyCommand::default();
+/// ```
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct AnyCommand {
     /// The command name or alias.
     pub name: String,
