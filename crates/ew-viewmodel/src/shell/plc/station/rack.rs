@@ -1088,24 +1088,11 @@ impl ShellModel {
         if let Some(c) = d.config {
             params["config_project"] = json!(c.to_string());
         }
-        // The tag typed in the form, frozen (it was read when it was typed).
-        if let Some(tag) = &d.tag {
-            match session.parse_field_input("device", "tag.frozen", tag) {
-                Ok(parsed) => params["tag"] = parsed.value,
-                // Said under the rack, the field open on the text as typed, as the tag's own rename says it.
-                Err(e) => {
-                    let why = match e {
-                        ew_api::output::InputError::Invalid(why) => {
-                            crate::shell::tools::rejected_words(&why.to_string(), Some(&why))
-                        }
-                        _ => strings::format(key!("rack-channel-bad"), &[tag]),
-                    };
-                    if let Some(tab) = self.station_tab_mut() {
-                        tab.rename = Some((Uuid::nil(), tag.clone()));
-                    }
-                    return self.rack_refuse(Some(StationCursor::Head), why);
-                }
-            }
+        // The tag typed in the form, frozen: the draft holds it only once it was read so (`rename_draft`).
+        if let Some(tag) = &d.tag
+            && let Ok(parsed) = session.parse_field_input("device", "tag.frozen", tag)
+        {
+            params["tag"] = parsed.value;
         }
         let add = AnyCommand::named::<AddStation>(params);
         let out = self.rack_commit(Some(StationCursor::Head), &add);
