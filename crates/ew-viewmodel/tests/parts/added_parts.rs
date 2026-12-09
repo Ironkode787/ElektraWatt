@@ -416,6 +416,8 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
             !c.offers[idx].stands && why.contains("has it as its own part already"),
             "{reference}: {why}"
         );
+        let (stands, said) = s.part_replace_words(idx).expect("why it cannot stand there").stands;
+        assert!(!stands && said.contains(&why), "{reference}: {said}");
         match s.dispatch("part.pick", &json!({"index": idx + 1})) {
             Outcome::Failed { message } => assert!(
                 message.contains("as its own part already") && !message.contains("item"),

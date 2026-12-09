@@ -187,6 +187,9 @@ pub struct ReplaceWords {
     /// The link that adds an offer of another kind to the device instead of replacing its part ("Add it to -Q1
     /// instead", doc 07 §5.11), in the dialog that replaces the part of one device.
     pub add_instead: Option<String>,
+    /// Whether the choice can be made, so that what follows is said; `false` for one the command refuses (a part the
+    /// device has as its own already), which says only why it cannot stand there.
+    pub follows: bool,
 }
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
@@ -459,12 +462,26 @@ struct Target {
 
 impl ShellModel {
     /// What choosing offer `i` (0-based) of the open part dialog would change, in words ([`ReplaceWords`]); `None` for a
-    /// dialog that chooses for no devices, or a choice that cannot be planned.
+    /// dialog that chooses for no devices, or a choice that cannot be planned; a choice the command refuses that the list
+    /// greys with its reason (a part the device has as its own already) says only that.
     pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
         let c = self.part_chooser()?;
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
-        let plan = session.replace_plan(&c.target, &offer.pick, c.unplace)?;
+        let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace) else {
+            let why = c.misfits.get(i).cloned().flatten().filter(|_| !offer.stands)?;
+            return Some(ReplaceWords {
+                stands: (false, strings::format(key!("part-replace-cannot"), &[&why])),
+                values: Vec::new(),
+                drawing: None,
+                layout: Vec::new(),
+                crowded: false,
+                wires: Vec::new(),
+                lists: Vec::new(),
+                add_instead: None,
+                follows: false,
+            });
+        };
         let tag = c.tag.clone().unwrap_or_default();
         // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
         let added = c
@@ -547,6 +564,7 @@ impl ShellModel {
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
             add_instead,
+            follows: true,
         })
     }
 

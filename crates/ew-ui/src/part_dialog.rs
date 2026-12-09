@@ -634,6 +634,10 @@ fn what_follows(
                     events.push(Event::Action("part.pick", json!({ "index": i + 1, "add": true })));
                 }
             }
+            // A choice the command refuses says only why.
+            if !w.follows {
+                return;
+            }
             let heading = |ui: &mut Ui, key: strings::Key<'static>| follows_heading(ui, strings::text(key));
             let line = |ui: &mut Ui, text: &str| follows_line(ui, text, false);
             if !w.values.is_empty() {
