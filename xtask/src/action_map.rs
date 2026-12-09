@@ -152,11 +152,52 @@ fn entries_of(file: &str, text: &str) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
-/// The method a handler closure calls first (`|s, p| s.act_new(p)` gives `act_new`); `None` for a closure that calls
-/// nothing.
+/// The method a handler closure calls: the first call of its expression (`|s, p| s.act_new(p)` gives `act_new`), or,
+/// where its body is a block, the first call of the last statement that makes one (`{ let next = s.page_index() + 1;
+/// s.walk(next) }` gives `walk`); `None` for a closure that calls nothing.
 fn handler_method(handler: &str) -> Option<&str> {
     // The body follows the closure's parameters.
-    let body = handler.splitn(3, '|').nth(2).unwrap_or(handler);
+    let body = handler.splitn(3, '|').nth(2).unwrap_or(handler).trim();
+    match body.strip_prefix('{').and_then(|b| b.strip_suffix('}')) {
+        Some(block) => statements(block).into_iter().rev().find_map(first_call),
+        None => first_call(body),
+    }
+}
+
+/// The statements of a block's inside: its text split at the semicolons outside brackets, strings and line comments.
+fn statements(block: &str) -> Vec<&str> {
+    let b = block.as_bytes();
+    let (mut out, mut depth, mut from, mut i) = (Vec::new(), 0usize, 0usize, 0usize);
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            b';' if depth == 0 => {
+                out.push(&block[from..i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&block[from.min(block.len())..]);
+    out.retain(|s| !s.trim().is_empty());
+    out
+}
+
+/// The first method or function `body` calls, not a constructor or a keyword.
+fn first_call(body: &str) -> Option<&str> {
     let b = body.as_bytes();
     let mut i = 0;
     while i < b.len() {
@@ -178,15 +219,44 @@ fn handler_method(handler: &str) -> Option<&str> {
     None
 }
 
+/// The types whose `impl` blocks hold the shell's methods (ADR-0035 amendment 5): the shell, its frame, the whole and an
+/// area's lens.
+const SHELL_TYPES: [&str; 4] = ["ShellModel", "Frame", "Whole", "Area"];
+
+/// Whether an `impl` line is a block of one of [`SHELL_TYPES`]: its self type (after `for` in a trait's), by name,
+/// with any parameters (`impl<S: AreaState> Area<S> {`, `impl Deref for Whole {`).
+fn is_shell_impl(line: &str) -> bool {
+    let mut rest = line.trim_start().strip_prefix("impl").unwrap_or("");
+    if rest.starts_with('<') {
+        // The impl's own parameters, to their matching `>`.
+        let mut depth = 0usize;
+        let end = rest.char_indices().find_map(|(i, c)| {
+            match c {
+                '<' => depth += 1,
+                '>' => depth -= 1,
+                _ => {}
+            }
+            (depth == 0).then_some(i)
+        });
+        rest = end.map_or("", |i| &rest[i + 1..]);
+    }
+    let self_type = rest.rsplit(" for ").next().unwrap_or(rest).trim_start();
+    let name: String = self_type
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    SHELL_TYPES.contains(&name.as_str())
+}
+
 /// Every `fn <name>` of the files: name to the files that define it. A handler's method is the shell's: where a name
-/// is defined in an `impl ShellModel` and elsewhere too, only the shell's places are kept.
+/// is defined in an `impl` of one of [`SHELL_TYPES`] and elsewhere too, only the shell's places are kept.
 fn definitions(files: &[(String, String)]) -> BTreeMap<String, Vec<String>> {
     let mut all: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
     for (file, text) in files {
         let mut in_shell = false;
         for line in text.lines() {
             if line.starts_with("impl") {
-                in_shell = line.contains("ShellModel");
+                in_shell = is_shell_impl(line);
             }
             let mut rest = line;
             while let Some(at) = rest.find("fn ") {
@@ -434,6 +504,44 @@ mod tests {
             ),
         ];
         assert_eq!(definitions(&files)["walk"], ["b.rs"]);
+    }
+
+    /// A method of the frame, the whole or an area's lens is the shell's as one of `impl ShellModel` is; a type whose
+    /// name only begins like one (`FrameTool`) is not.
+    #[test]
+    fn the_frame_the_whole_and_a_lens_are_the_shell() {
+        let file = |name: &str, text: &str| (name.to_owned(), text.to_owned());
+        let files = vec![
+            file(
+                "a.rs",
+                "impl FrameTool {\n    fn walk(&mut self) {}\n    fn later(&self) {}\n}\n",
+            ),
+            file("b.rs", "impl Frame {\n    pub(crate) fn walk(&mut self) {}\n}\n"),
+            file(
+                "c.rs",
+                "impl<S: AreaState> Area<S> {\n    pub(crate) fn later(&self) {}\n}\n",
+            ),
+            file(
+                "d.rs",
+                "impl Tool for FrameTool {\n    fn start(&mut self) {}\n}\n",
+            ),
+            file("e.rs", "impl Whole {\n    pub(crate) fn start(&mut self) {}\n}\n"),
+        ];
+        let defs = definitions(&files);
+        assert_eq!(defs["walk"], ["b.rs"]);
+        assert_eq!(defs["later"], ["c.rs"]);
+        assert_eq!(defs["start"], ["e.rs"]);
+    }
+
+    /// A handler whose body is a block names the call of its last statement that makes one, not the first call of the
+    /// block (which reads an argument for it).
+    #[test]
+    fn a_block_handler_names_its_last_call() {
+        let next = "|s, _| {\n    let next = s.page_index() + 1;\n    s.walk(next)\n}";
+        assert_eq!(handler_method(next), Some("walk"));
+        let then_done = "|s, p| {\n    s.act_mark(p); // the mark; then done\n    Outcome::Done\n}";
+        assert_eq!(handler_method(then_done), Some("act_mark"));
+        assert_eq!(handler_method("|s, _| s.walk(s.page_index() + 1)"), Some("walk"));
     }
 
     /// The map is made from the workspace's own table, texts and handlers: a change of the table's form that the
