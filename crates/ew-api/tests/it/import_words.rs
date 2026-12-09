@@ -211,7 +211,11 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
         "niet-ondersteunde invoer: het hoofdelement is `html`, niet `CAEXFile`: dit is geen AutomationML-bestand",
     );
     // An AutomationML file the XML reader refuses: its words, framed as the reader's (review pass 1).
-    let e = ew_caex::read_aml(b"<CAEXFile><a></b></CAEXFile>", &ew_api::import::Limits::default()).unwrap_err();
+    let e = ew_caex::read_aml(
+        b"<CAEXFile><a></b></CAEXFile>",
+        &ew_api::import::Limits::default(),
+    )
+    .unwrap_err();
     let (en, nl) = (
         ew_api::import::refusal_said(&e, "en-GB"),
         ew_api::import::refusal_said(&e, "nl-NL"),

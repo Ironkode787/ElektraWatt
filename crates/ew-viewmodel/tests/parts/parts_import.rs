@@ -454,8 +454,10 @@ fn a_row_the_reader_refuses_says_why_in_dutch() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         refused,
-        ["\"Rij 2 is geweigerd: de fabrikant `\u{2}Example` kan niet worden vastgelegd: de identificatie bevat een \
-          stuurteken\""]
+        [
+            "\"Rij 2 is geweigerd: de fabrikant `\u{2}Example` kan niet worden vastgelegd: de identificatie bevat een \
+          stuurteken\""
+        ]
     );
 }
 

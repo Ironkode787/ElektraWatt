@@ -869,7 +869,9 @@ fn a_file_that_is_no_exchange_file_is_refused() {
         (b"<!DOCTYPE x><CAEXFile SchemaVersion=\"2.15\"/>", "DOCTYPE"),
         (b"PK\x03\x04 not a workbook", "the file cannot be read"),
     ] {
-        let e = s.plc_import("plc.aml", bytes, &PlcOptions::default()).expect_err(want);
+        let e = s
+            .plc_import("plc.aml", bytes, &PlcOptions::default())
+            .expect_err(want);
         assert!(e.said_by_default().contains(want), "{e}");
     }
     let e = s

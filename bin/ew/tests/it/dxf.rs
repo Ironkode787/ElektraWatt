@@ -375,7 +375,9 @@ fn a_file_no_dxf_reader_reads_is_refused_as_a_symbol_source_with_its_reason() {
     let t = Tmp::new("ew-dxf-symbol-refused");
     let file = t.path("vendor.dxf");
     std::fs::write(&file, "no drawing at all\n").unwrap();
-    let out = t.ew(&args([&"import", &"dxf", &file, &"--as", &"symbol", &"--units", &"mm"]));
+    let out = t.ew(&args([
+        &"import", &"dxf", &file, &"--as", &"symbol", &"--units", &"mm",
+    ]));
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),

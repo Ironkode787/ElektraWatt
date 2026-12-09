@@ -274,7 +274,10 @@ fn a_refused_cell_is_quoted_as_typed() {
         .collect();
     assert_eq!(
         words,
-        ["`1,5,5 kg` is not a whole number", "`1,5,5 g` is not a whole number"]
+        [
+            "`1,5,5 kg` is not a whole number",
+            "`1,5,5 g` is not a whole number"
+        ]
     );
 }
 
