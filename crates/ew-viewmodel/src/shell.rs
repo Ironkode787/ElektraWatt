@@ -531,10 +531,8 @@ pub enum Dialog {
         /// The stations that take modules, with their tags.
         stations: Vec<(ew_api::output::Uuid, String)>,
     },
-    /// The PLC import's preview (doc 10 §4.4, §6): the changes, conflicts, removed and parked objects of an exchange
-    /// file against a configuration project, by tab, with the choices of its conflicts and parked objects; Apply or
-    /// Cancel.
-    PlcImport(Box<crate::shell::plc::plc_exchange::PlcImportCard>),
+    /// A dialog that plc alone opens.
+    Plc(plc::dialogs::PlcDialog),
     /// File ▸ Open .ewz…: Extract and open (into a new folder beside it), Open read-only, or Cancel.
     OpenEwz {
         /// The `.ewz` (never printed).

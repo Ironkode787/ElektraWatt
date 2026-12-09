@@ -55,8 +55,10 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
                 lines.push(format!("  label \"{line}\""));
             }
         }
-        // The PLC import's preview: its summary, the tab on show and its rows with their states and choices.
-        Dialog::PlcImport(card) => plc_import_dialog_lines(card, &spec, lines),
+        // A dialog of plc's: its own read.
+        Dialog::Plc(d) => model
+            .lens::<crate::shell::plc::State>()
+            .dialog_lines(d, &spec, lines),
         // The paragraphs; the collision dialog's rows with base, mine, theirs and the side chosen.
         Dialog::DiscardStation
         | Dialog::ConfirmUpgrade { .. }
@@ -264,35 +266,6 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
             Some(reason) => lines.push(format!("  button \"{}\" disabled: {reason}", b.label)),
             None => lines.push(format!("  button \"{}\"", b.label)),
         }
-    }
-}
-
-/// The lines of the PLC import's card.
-fn plc_import_dialog_lines(
-    card: &crate::shell::plc::plc_exchange::PlcImportCard,
-    spec: &crate::dialogs::DialogSpec,
-    lines: &mut Vec<String>,
-) {
-    for line in &spec.body {
-        lines.push(format!("  label \"{}\"", user(line)));
-    }
-    lines.push(format!("  tab {}", card.tab.word()));
-    for c in card.changes.iter().chain(&card.conflicts) {
-        let choice = card.choices.get(&c.id).map_or(c.default, String::as_str);
-        lines.push(format!(
-            "  change \"{}\" \"{}\" \"{}\" {} {choice}",
-            user(&c.text),
-            user(&c.ours),
-            user(&c.theirs),
-            c.state.word()
-        ));
-    }
-    for r in &card.removed {
-        lines.push(format!("  removed \"{}\"", user(r)));
-    }
-    for p in &card.parking {
-        let choice = card.choices.get(&p.id).map(String::as_str).unwrap_or("default");
-        lines.push(format!("  parked \"{}\" {choice}", user(&p.text)));
     }
 }
 

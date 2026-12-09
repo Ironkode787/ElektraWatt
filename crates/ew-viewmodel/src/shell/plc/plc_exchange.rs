@@ -5,7 +5,7 @@
 //!
 //! - **PLC exchange**: Export… is a form of format and version, stations and document date that writes the file whole
 //!   or not at all (`Session::plc_export`) and records it (`plc.record_exchange`); Import… reads an AML file or a TIA
-//!   tag workbook into `Dialog::PlcImport`, the preview by tab (changed, conflicts, removed, parking) with the choices
+//!   tag workbook into `PlcDialog::PlcImport`, the preview by tab (changed, conflicts, removed, parking) with the choices
 //!   of its conflicts and parked objects, and Apply commits `plc.apply_exchange` under them.
 //! - **Instrument list** (`plc.instrument_list`) and the **addressing preview** (`plc.preview`): a card in the Preview
 //!   tab, which Apply commits as one undo step.
@@ -19,6 +19,7 @@ use ew_api::commands::{
 use ew_api::import::Said;
 use serde_json::{Map, Value, json};
 
+use super::dialogs::PlcDialog;
 use crate::key;
 use crate::shell::creation::PLC_EXPORT;
 use crate::shell::forms::text_param;
@@ -164,7 +165,7 @@ pub struct ImportParked {
     pub creatable: bool,
 }
 
-/// The PLC import's preview (`Dialog::PlcImport`): the file, its tab on show, the plan in words, and the choices.
+/// The PLC import's preview (`PlcDialog::PlcImport`): the file, its tab on show, the plan in words, and the choices.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PlcImportCard {
     /// The file's name.
@@ -401,7 +402,7 @@ impl ShellModel {
         if card.changes.is_empty() && !card.conflicts.is_empty() {
             card.tab = ImportTab::Conflicts;
         }
-        self.open_dialog(crate::shell::Dialog::PlcImport(Box::new(card)))
+        self.open_dialog(crate::shell::Dialog::Plc(PlcDialog::PlcImport(Box::new(card))))
     }
 
     /// `plc.import_tab {tab}`: the tab the import's preview shows.
@@ -415,7 +416,7 @@ impl ShellModel {
             Err(e) => return e,
         };
         match &mut self.dialog {
-            Some(crate::shell::Dialog::PlcImport(card)) => {
+            Some(crate::shell::Dialog::Plc(PlcDialog::PlcImport(card))) => {
                 card.tab = tab;
                 Outcome::Done
             }
@@ -438,7 +439,7 @@ impl ShellModel {
             Err(e) => return e,
         };
         match &mut self.dialog {
-            Some(crate::shell::Dialog::PlcImport(card)) => {
+            Some(crate::shell::Dialog::Plc(PlcDialog::PlcImport(card))) => {
                 match choice {
                     Some(c) => card.choices.insert(id, c),
                     None => card.choices.remove(&id),
@@ -452,7 +453,7 @@ impl ShellModel {
     /// `plc.import_apply`: the import's `plc.apply_exchange` under its choices, one undo step; the preview closes and a
     /// toast says what changed.
     pub(crate) fn act_plc_import_apply(&mut self) -> Outcome {
-        let Some(crate::shell::Dialog::PlcImport(card)) = self.dialog.clone() else {
+        let Some(crate::shell::Dialog::Plc(PlcDialog::PlcImport(card))) = self.dialog.clone() else {
             return Outcome::refused(key!("reason-plc-import-closed"));
         };
         let mut apply = (*card.apply.0).clone();

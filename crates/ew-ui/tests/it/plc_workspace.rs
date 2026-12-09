@@ -12,6 +12,7 @@ use crate::support;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::{NavKind, NavRole};
+use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use serde_json::json;
 use support::{Scripted, Tmp, dispatch, harness, on_sample, settle, wait_for_page};
 
@@ -854,7 +855,7 @@ fn the_plc_exchange_exports_and_previews_an_import() {
     support::finish_jobs(&mut h);
     settle(&mut h);
     let card = match h.state().shell().dialog() {
-        Some(Dialog::PlcImport(card)) => card.clone(),
+        Some(Dialog::Plc(PlcDialog::PlcImport(card))) => card.clone(),
         other => panic!("{other:?}"),
     };
     assert!(card.conflicts.is_empty() && card.parking.is_empty(), "{card:?}");
@@ -864,7 +865,7 @@ fn the_plc_exchange_exports_and_previews_an_import() {
     h.get_by_label("Nothing in this tab.");
     h.get_by_label_contains("Removed (").click();
     settle(&mut h);
-    assert!(matches!(h.state().shell().dialog(), Some(Dialog::PlcImport(c)) if c.tab.word() == "removed"));
+    assert!(matches!(h.state().shell().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(c))) if c.tab.word() == "removed"));
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
     assert!(h.state().shell().dialog().is_none());
@@ -963,7 +964,7 @@ fn a_complete_imports_apply_removes_what_its_preview_listed() {
     std::fs::write(&file, foreign).expect("the file");
     let import = json!({"path": file.to_string_lossy(), "complete": true});
     let removed = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| match h.state().shell().dialog() {
-        Some(Dialog::PlcImport(card)) => card.removed.clone(),
+        Some(Dialog::Plc(PlcDialog::PlcImport(card))) => card.removed.clone(),
         other => panic!("{other:?}"),
     };
     dispatch(&mut h, "plc.import", import.clone());
@@ -1068,7 +1069,7 @@ fn a_conflict_shows_its_default_and_never_offers_what_cannot_be_taken() {
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
     assert!(
-        !matches!(h.state().shell().dialog(), Some(Dialog::PlcImport(_))),
+        !matches!(h.state().shell().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(_)))),
         "applied"
     );
     h.state_mut().shell_mut().shutdown();
@@ -1106,7 +1107,7 @@ fn the_import_preview_says_what_apply_refuses_and_takes_the_file_complete() {
     dispatch(&mut h, "plc.import", json!({"path": file.to_string_lossy()}));
     support::finish_jobs(&mut h);
     let card = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| match h.state().shell().dialog() {
-        Some(Dialog::PlcImport(card)) => (**card).clone(),
+        Some(Dialog::Plc(PlcDialog::PlcImport(card))) => (**card).clone(),
         other => panic!("{other:?}"),
     };
     let shown = card(&h);

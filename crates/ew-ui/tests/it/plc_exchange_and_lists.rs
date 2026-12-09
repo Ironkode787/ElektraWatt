@@ -8,6 +8,7 @@ use crate::support::Tmp;
 
 use egui::{Modifiers, PointerButton};
 use ew_ui::visual::{Driver, Input};
+use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::{Dialog, Outcome};
 use serde_json::json;
 
@@ -72,7 +73,7 @@ fn import_from_plc_software_previews_a_chosen_file_and_a_cancel_changes_nothing(
     d.input(&click(d.find("Import from PLC").expect("the button")));
     d.settle();
     assert!(
-        matches!(d.shell_mut().dialog(), Some(Dialog::PlcImport(_))),
+        matches!(d.shell_mut().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(_)))),
         "the chosen file's preview: {:?}",
         d.shell_mut().dialog()
     );

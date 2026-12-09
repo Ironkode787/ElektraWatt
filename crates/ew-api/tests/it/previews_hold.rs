@@ -24,7 +24,7 @@
 //!   My parts first; its plan is Update library's (`UpdatePlan`), run here on the project's side.
 //! - Fix all's count (the findings whose fix previews): it joins the fixes run one by one here into one
 //!   `check.fix_all`; its toast counts them.
-//! - The PLC import's preview (`Dialog::PlcImport`, `plc_import_card` in the shell): its tabs class the file's fields
+//! - The PLC import's preview (`PlcDialog::PlcImport`, `plc_import_card` in the shell): its tabs class the file's fields
 //!   against the last exchange (`PlcImport::plan`), three states that no difference holds, and its Apply commits the
 //!   plan's command afresh; `plc_exchange.rs` merges a returned file three ways and compares the result.
 

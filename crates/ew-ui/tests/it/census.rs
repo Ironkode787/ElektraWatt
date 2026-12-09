@@ -28,6 +28,7 @@ use ew_viewmodel::ew_api::{FormatStep, MigrationError, Migrations};
 use ew_viewmodel::first_run::FirstRunStep;
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use ew_viewmodel::wizard::Step;
 use ew_viewmodel::{key, strings};
@@ -368,7 +369,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ImportDrawing { .. } => DialogKind::ImportDrawing,
         Dialog::ImportEplan { .. } => DialogKind::ImportEplan,
         Dialog::DiscardStation => DialogKind::DiscardStation,
-        Dialog::PlcImport(_) => DialogKind::PlcImport,
+        Dialog::Plc(PlcDialog::PlcImport(_)) => DialogKind::PlcImport,
         Dialog::ChooseStation { .. } => DialogKind::ChooseStation,
         Dialog::ConfirmGitSetup { .. } => DialogKind::ConfirmGitSetup,
         Dialog::ImportQet { .. } => DialogKind::ImportQet,

@@ -34,10 +34,6 @@ pub struct Whole {
 /// The shell seen as area `S`'s: its own state, and the [`Whole`] by `Deref`.
 #[derive(RefCast)]
 #[repr(transparent)]
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) makes the first lens"
-)]
 pub(crate) struct Area<S> {
     shell: ShellModel,
     state: PhantomData<S>,

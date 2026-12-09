@@ -12,6 +12,7 @@
 use egui::{ScrollArea, TextEdit, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::{Dialog, FormDialog, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
@@ -287,7 +288,7 @@ pub fn show(
             | Dialog::ConfirmGitSetup { .. }
             | Dialog::DiscardStation
             | Dialog::ChooseStation { .. } => {}
-            Dialog::PlcImport(card) => crate::automation::plc_import(ui, card, events),
+            Dialog::Plc(PlcDialog::PlcImport(card)) => crate::automation::plc_import(ui, card, events),
             // The import card lists the kinds of findings under what they ask of the reader: a heading per group, then
             // one row per kind, the first few of each group.
             Dialog::ImportQet { groups, .. } => {

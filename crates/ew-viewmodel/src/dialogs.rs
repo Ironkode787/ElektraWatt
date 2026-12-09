@@ -51,7 +51,7 @@ pub struct DialogButton {
 }
 
 impl DialogButton {
-    fn new(key: Key<'_>, answer: DialogAnswer) -> DialogButton {
+    pub(crate) fn new(key: Key<'_>, answer: DialogAnswer) -> DialogButton {
         DialogButton {
             label: strings::text(key).to_owned(),
             answer,
@@ -146,12 +146,12 @@ fn close() -> DialogButton {
     DialogButton::new(key!("dialog-close"), DialogAnswer::Dismiss)
 }
 
-fn cancel() -> DialogButton {
+pub(crate) fn cancel() -> DialogButton {
     DialogButton::new(key!("dialog-cancel"), DialogAnswer::Dismiss)
 }
 
 /// A small dialog (440 px) with `title`, `body` and `primary` alone, which a dialog's other buttons extend.
-fn small(title: String, body: Vec<String>, primary: DialogButton) -> DialogSpec {
+pub(crate) fn small(title: String, body: Vec<String>, primary: DialogButton) -> DialogSpec {
     DialogSpec {
         title,
         body,
@@ -295,27 +295,8 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
                 cancel(),
             )
         },
-        // The PLC import's preview: its tabs are the dialog's own content; Apply (Enter) or Cancel.
-        Dialog::PlcImport(card) => DialogSpec {
-            secondary: vec![cancel()],
-            form: true,
-            ..small(
-                strings::format(key!("plc-import-title"), &[&card.file]),
-                vec![strings::format(
-                    key!("plc-import-summary"),
-                    &[
-                        &card.changes.len().to_string(),
-                        &card.conflicts.len().to_string(),
-                        &card.removed.len().to_string(),
-                        &card.parking.len().to_string(),
-                    ],
-                )],
-                DialogButton::new(
-                    key!("dialog-apply"),
-                    DialogAnswer::Action("plc.import_apply", json!({})),
-                ),
-            )
-        },
+        // A dialog of plc's: its own read.
+        Dialog::Plc(d) => model.lens::<crate::shell::plc::State>().dialog_spec(d),
         // Print… the Primary (Enter), Open in PDF viewer and Cancel; both print
         // buttons disabled, with the reason, until the set is built.
         Dialog::Print(_) => print_spec(model),

@@ -90,7 +90,7 @@ table above.
 | The part dialog's "what follows" (`Session::replace_plan`, `ReplacePlan`) | What moves on the layout and by how much, what leaves its rail, what the device is drawn as, the wires that take another size or colour, the parts list's rows, the values now and then | Session: a preview of the same command on a throwaway engine; the choice then commits the command afresh | Run |
 | Save of a part only in this project (`Session::part_edit_plan`, `PartEditPlan`) | The question as above where the change alters what is drawn or connected; after: "-102F1 uses it." | Session, as the part dialog's; the devices where the copy is used | Run |
 | The paste tool's label (`window::paste_counts`) | "3 symbols, 2 wires, 1 item" | Before its first preview: parameters (the fragment's records, `ParsedFragment::counts`); after it: preview. The pattern of the rule: a function of the `Preview`. | Run; the label before its first preview named |
-| The PLC import's preview (`Dialog::PlcImport`) | Tabs "Changed (5)", "Conflicts (2)", "Removed (1)", "Parking (3)", a row per field with both values and its choice | Parameters: the file merged against the last exchange (`PlcImport::plan`), worded when it opens; Apply commits afresh. Stays: three states. | Named, not run |
+| The PLC import's preview (`PlcDialog::PlcImport`) | Tabs "Changed (5)", "Conflicts (2)", "Removed (1)", "Parking (3)", a row per field with both values and its choice | Parameters: the file merged against the last exchange (`PlcImport::plan`), worded when it opens; Apply commits afresh. Stays: three states. | Named, not run |
 
 ## The shapes
 

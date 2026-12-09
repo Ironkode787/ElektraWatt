@@ -671,7 +671,7 @@ fn tab_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// A user text of the property grid's lines as the describe text quotes it: a double quote becomes a single one (the
 /// quoting stays unambiguous). A UUID in it is printed as its alias `@n` with the rest of the text.
-fn user(text: &str) -> String {
+pub(crate) fn user(text: &str) -> String {
     text.replace('"', "'")
 }
 

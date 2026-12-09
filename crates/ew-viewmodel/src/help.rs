@@ -956,7 +956,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ImportDrawing { .. } => "dialog-import-drawing",
         Dialog::ImportEplan { .. } => "dialog-import-eplan",
         Dialog::DiscardStation => "dialog-rack",
-        Dialog::PlcImport(_) => "dialog-plc-import",
+        Dialog::Plc(d) => d.help_topic(),
         Dialog::ConfirmGitSetup { .. } => "dialog-git-setup",
         Dialog::ChooseStation { .. } => "dialog-rack",
     }

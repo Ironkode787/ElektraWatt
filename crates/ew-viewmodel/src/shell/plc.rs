@@ -7,6 +7,8 @@
 pub mod station;
 // The PLC exchange's import and export, the instrument list and the addressing preview.
 pub mod plc_exchange;
+// The dialogs plc alone opens.
+pub mod dialogs;
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;
