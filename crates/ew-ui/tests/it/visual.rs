@@ -622,6 +622,42 @@ fn answer_open_names_the_file_of_the_next_open_dialog() {
     );
 }
 
+/// A session record's `pick` answers the file dialog the line before asked for with a file of the script's folder,
+/// or cancels it without one, and answers no later dialog.
+#[test]
+fn a_pick_answers_the_dialog_the_line_before_asked_for() {
+    let tmp = Tmp::new();
+    let scripts = tmp.0.join("scripts");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join("plant.qet"),
+        r#"<project version="0.100" title="Plant"><diagram title="Supply" folio="1" order="1" cols="17" colsize="60" rows="8" rowsize="80" height="640"/></project>"#,
+    )
+    .unwrap();
+    let import = |pick: Value| {
+        let mut d = Driver::in_folder(tmp.config(), None, tmp.0.clone()).unwrap();
+        d.set_script_dir(scripts.clone());
+        d.settle();
+        let _ = d.shell_mut().dispatch("file.import_qet", &json!({}));
+        d.input(&parse_input(&obj(pick)).unwrap());
+        assert!(d.shell_mut().wait_jobs().is_empty());
+        d.input(&Input::Wait { ms: 100 });
+        d
+    };
+    let mut d = import(json!({"input": "pick", "path": "plant.qet"}));
+    let card = format!("{:?}", d.shell_mut().dialog());
+    assert!(card.starts_with("Some(ImportQet"), "the import's card: {card}");
+    assert!(card.contains("plant.qet"), "of the picked file: {card}");
+    d.shell_mut().shutdown();
+    let mut d = import(json!({"input": "pick"}));
+    assert!(d.shell_mut().dialog().is_none(), "cancelled");
+    d.shell_mut().shutdown();
+    assert_eq!(
+        parse_input(&obj(json!({"input": "pick", "path": "a\u{7}"}))),
+        Err("`path` names the file, 1 to 260 characters without control characters".to_owned())
+    );
+}
+
 /// BV5 (Windows, where frames are painted): the caret does not blink, so a field with the focus paints the same
 /// frame before and after half a second.
 #[cfg(windows)]

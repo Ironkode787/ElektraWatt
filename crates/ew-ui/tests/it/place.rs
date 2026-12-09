@@ -261,11 +261,12 @@ fn two_quick_clicks_with_the_place_tool_place_once_and_refuse_the_stacked_twin()
     let (w, hh) = h.state().shell().canvas().unwrap().sheet();
     let at = (w * 3 / 4, hh * 3 / 4);
     let pos = screen(&h, at);
+    let _ = support::sent(&mut h);
     double_click(&mut h, pos);
-    let sent = h.state().dispatched();
-    assert!(!sent.contains(&"tool.finish"), "{sent:?}");
+    let sent = support::sent_ids(&mut h);
+    assert!(!sent.iter().any(|a| a == "tool.finish"), "{sent:?}");
     assert_eq!(
-        sent.iter().filter(|a| **a == "canvas.press").count(),
+        sent.iter().filter(|a| *a == "canvas.press").count(),
         2,
         "two plain presses: {sent:?}"
     );
@@ -311,11 +312,12 @@ fn a_double_click_with_the_wire_tool_is_its_finish() {
     assert!(h.state().shell().tool().finishes_on_double_click());
     let (w, hh) = h.state().shell().canvas().unwrap().sheet();
     let pos = screen(&h, (w * 3 / 4, hh * 3 / 4));
+    let _ = support::sent(&mut h);
     double_click(&mut h, pos);
-    let sent = h.state().dispatched();
-    assert!(sent.contains(&"tool.finish"), "{sent:?}");
+    let sent = support::sent_ids(&mut h);
+    assert!(sent.iter().any(|a| a == "tool.finish"), "{sent:?}");
     assert_eq!(
-        sent.iter().filter(|a| **a == "canvas.press").count(),
+        sent.iter().filter(|a| *a == "canvas.press").count(),
         1,
         "the second press is the finish: {sent:?}"
     );

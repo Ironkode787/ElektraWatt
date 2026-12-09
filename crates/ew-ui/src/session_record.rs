@@ -1,0 +1,722 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The session record (doc 16 §3.11): with `elektrawatt --record-session <file>` the window writes what the person does
+//! as a UI script that the visual runner replays to the same state, and the committed commands beside it as a command
+//! log. [`SessionRecord`] is the writer. The window hands it each input where its loop hands the input to the shell:
+//! `App::dispatch` for a dispatch (an action line), `App::apply` for a setter of `app/requests.rs` (an event line, or
+//! for the command search's run the lines of what it ran) and `App::answer_prompt` for a file dialog's answer (a pick
+//! input). [`event_line`] writes an event line and [`event_of_line`] reads it back, for the visual runner.
+
+use std::fs::File;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use ew_viewmodel::script;
+use ew_viewmodel::shell::{ConfirmAnswer, DispatchEntry, ShellModel};
+use serde_json::{Map, Value};
+
+use crate::app::{Event, Pick};
+
+/// The record of a session at the window: the script file, and the command log beside it.
+#[derive(Debug)]
+pub struct SessionRecord {
+    file: File,
+    /// The command log beside the script.
+    log: PathBuf,
+    /// The command log's text as last written.
+    logged: String,
+    /// The jobs running after the last input.
+    running: Vec<u64>,
+}
+
+impl SessionRecord {
+    /// Makes the record at `path` with its head (the header and the comments that say how to replay it and what it
+    /// does not hold), refused in words before the window opens: the record or its command log (`path` with the
+    /// extension `.ewcmd`) exists, or the file cannot be made. `version` is the program's.
+    ///
+    /// # Errors
+    ///
+    /// The refusal's text, as `elektrawatt` writes it on stderr.
+    pub fn create(path: &Path, version: &str) -> Result<SessionRecord, String> {
+        let log = path.with_extension("ewcmd");
+        if log == path {
+            return Err(format!(
+                "--record-session: {} is the name of its command log; give the record another extension",
+                path.display()
+            ));
+        }
+        for file in [path, log.as_path()] {
+            if file.exists() {
+                return Err(format!(
+                    "--record-session: {} exists already; a record never writes over a file",
+                    file.display()
+                ));
+            }
+        }
+        let cannot = |e: io::Error| format!("--record-session: {}: {e}", path.display());
+        let file = File::options()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(cannot)?;
+        let mut record = SessionRecord {
+            file,
+            log,
+            logged: String::new(),
+            running: Vec::new(),
+        };
+        let header = ordered(&[
+            ("$schema", Value::from(script::SCRIPT_SCHEMA)),
+            ("label", Value::from(format!("session of elektrawatt {version}"))),
+        ]);
+        record.write(&header).map_err(cannot)?;
+        record
+            .write(
+                "# Replay: elektrawatt --headless --visual --keep-going --script <this file>, in a folder that holds \
+                 the files it names.",
+            )
+            .map_err(cannot)?;
+        record
+            .write(
+                "# Not written: the time between inputs, the dock's drags and layout (the tile library's pointer \
+                 paths), the window's size, today's date, the platform's answers.",
+            )
+            .map_err(cannot)?;
+        Ok(record)
+    }
+
+    /// Appends `line` and flushes it, so a crash leaves the record up to the input that caused it.
+    fn write(&mut self, line: &str) -> io::Result<()> {
+        self.file.write_all(line.as_bytes())?;
+        self.file.write_all(b"\n")?;
+        self.file.flush()
+    }
+
+    /// Before an input reaches the shell: what the shell logged since the last input (a frame's own work) is no
+    /// input's and goes; a job the window saw end since then gets the wait line that makes a replay wait for it there
+    /// too, unless `line` runs frames itself (a pick); then `line`.
+    pub(crate) fn begin(&mut self, shell: &mut ShellModel, line: &str, runs_frames: bool) -> io::Result<()> {
+        let _ = shell.take_dispatch_log();
+        let running = running_jobs(shell);
+        if !runs_frames && self.running.iter().any(|n| !running.contains(n)) {
+            self.write(&ordered(&[
+                ("input", Value::from("wait")),
+                ("ms", Value::from(100)),
+            ]))?;
+        }
+        self.running = running;
+        self.write(line)
+    }
+
+    /// After the input: a comment with the outcome of each dispatch the input made itself (the log's outer entries),
+    /// naming the action where it is not `own`, the line's own; the command log again when it changed.
+    pub(crate) fn end(&mut self, shell: &mut ShellModel, own: Option<&str>) -> io::Result<()> {
+        for entry in shell.take_dispatch_log().iter().filter(|e| !e.nested) {
+            self.write(&outcome_comment(entry, own))?;
+        }
+        self.after(shell)
+    }
+
+    /// After a run of the command search: what it ran, as the lines a replay runs (its run is not replayable: its list
+    /// is ranked by this session's recent uses, which shortcuts add to unseen). `{"action":"tools.palette"}` when the
+    /// run `closed` the search, then each action it dispatched with its outcome.
+    pub(crate) fn ran(&mut self, shell: &mut ShellModel, closed: bool) -> io::Result<()> {
+        if closed {
+            self.write(&action_line("tools.palette", &Value::Object(Map::new())))?;
+        }
+        for entry in shell.take_dispatch_log().iter().filter(|e| !e.nested) {
+            self.write(&action_line(&entry.action, &entry.params))?;
+            self.write(&outcome_comment(entry, Some(&entry.action)))?;
+        }
+        self.after(shell)
+    }
+
+    /// The jobs running now, and the command log written again, all or nothing, when its text changed.
+    pub(crate) fn after(&mut self, shell: &ShellModel) -> io::Result<()> {
+        self.running = running_jobs(shell);
+        let text = script::record_log(shell);
+        if text == self.logged {
+            return Ok(());
+        }
+        let name = self
+            .log
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let part = ew_viewmodel::jobs::sibling_of(&self.log, &name);
+        let written = std::fs::write(&part, &text).and_then(|()| std::fs::rename(&part, &self.log));
+        if written.is_err() {
+            let _ = std::fs::remove_file(&part);
+        }
+        written?;
+        self.logged = text;
+        Ok(())
+    }
+}
+
+/// The numbers of the shell's running jobs.
+fn running_jobs(shell: &ShellModel) -> Vec<u64> {
+    shell
+        .jobs()
+        .entries()
+        .filter(|e| e.is_running())
+        .map(|e| e.number)
+        .collect()
+}
+
+/// The comment after a line: the outcome's word, a refusal's key, and the action where it is not `own`.
+fn outcome_comment(entry: &DispatchEntry, own: Option<&str>) -> String {
+    let mut comment = format!("# {}", entry.outcome);
+    if let Some(reason) = entry.reason {
+        comment.push(' ');
+        comment.push_str(reason);
+    }
+    if own != Some(entry.action.as_str()) {
+        comment.push_str(&format!(" ({})", entry.action));
+    }
+    comment
+}
+
+/// A JSON object of `members` in their order (the record reads `action`, `event` and `input` first).
+fn ordered(members: &[(&str, Value)]) -> String {
+    let inner: Vec<String> = members
+        .iter()
+        .map(|(name, value)| format!("{}:{value}", Value::from(*name)))
+        .collect();
+    format!("{{{}}}", inner.join(","))
+}
+
+/// The action line of a dispatch, its paths written as their last parts; parameters that are no object (the window's
+/// `null` for none) are left out, as a script reads none.
+pub(crate) fn action_line(action: &str, params: &Value) -> String {
+    let mut members = vec![("action", Value::from(action))];
+    if params.is_object() {
+        members.push(("params", without_folders(params)));
+    }
+    ordered(&members)
+}
+
+/// The pick input of a file dialog's answer: the file by its name, none when the dialog was cancelled or the system
+/// has none.
+pub(crate) fn pick_line(pick: &Pick) -> String {
+    match pick {
+        Pick::Path(path) => ordered(&[
+            ("input", Value::from("pick")),
+            ("path", Value::from(last_part(&path.to_string_lossy()))),
+        ]),
+        Pick::Cancelled | Pick::Unavailable => ordered(&[("input", Value::from("pick"))]),
+    }
+}
+
+/// `value` with every text that is an absolute path of the system written as its last part: a record names no
+/// folder of the machine it was made on.
+fn without_folders(value: &Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(last_part(text)),
+        Value::Array(items) => Value::Array(items.iter().map(without_folders).collect()),
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .map(|(name, v)| (name.clone(), without_folders(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `text`, or its last part when it is an absolute path (a drive's root has none: empty).
+fn last_part(text: &str) -> String {
+    let path = Path::new(text);
+    if !path.is_absolute() {
+        return text.to_owned();
+    }
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+}
+
+/// The word of an answer of the unsaved-changes dialog.
+fn answer_word(answer: ConfirmAnswer) -> &'static str {
+    match answer {
+        ConfirmAnswer::Save => "save",
+        ConfirmAnswer::Discard => "discard",
+        ConfirmAnswer::Cancel => "cancel",
+    }
+}
+
+/// The event line of a setter (doc 16 §3.11), its paths written as their last parts; `None` for an event no line of
+/// its own stands for: an action and Go to's Go (`App::dispatch` writes their action lines), the command search's run
+/// (the lines of what it ran), and the setters whose effect a later line carries or that are the platform's.
+pub(crate) fn event_line(event: &Event) -> Option<String> {
+    let kind = |name: &str| ("event", Value::from(name));
+    let line = match event {
+        Event::FormField(field, text) => ordered(&[
+            kind("form_field"),
+            ("field", Value::from(field.as_str())),
+            ("text", without_folders(&Value::from(text.as_str()))),
+        ]),
+        Event::FormTableCell(row, column, text) => {
+            let mut members = vec![kind("form_table_cell"), ("row", Value::from(*row))];
+            members.extend(column.map(|c| ("column", Value::from(c))));
+            members.push(("text", without_folders(&Value::from(text.as_str()))));
+            ordered(&members)
+        }
+        Event::FormTableAdd => ordered(&[kind("form_table_add")]),
+        Event::FormTableRemove(row) => ordered(&[kind("form_table_remove"), ("row", Value::from(*row))]),
+        Event::FormSubmit => ordered(&[kind("form_submit")]),
+        Event::Confirm(answer) => ordered(&[kind("confirm"), ("answer", Value::from(answer_word(*answer)))]),
+        Event::SymbolAsk(action, params) => ordered(&[
+            kind("symbol_ask"),
+            ("action", Value::from(*action)),
+            ("params", without_folders(params)),
+        ]),
+        Event::DismissBanner => ordered(&[kind("banner_dismiss")]),
+        Event::DismissToast(serial) => ordered(&[kind("toast_dismiss"), ("serial", Value::from(*serial))]),
+        Event::DisabledClick(action, params) => ordered(&[
+            kind("disabled_click"),
+            ("action", Value::from(*action)),
+            ("params", without_folders(params)),
+        ]),
+        Event::Action(..)
+        | Event::GotoGo(_)
+        | Event::PaletteRun
+        | Event::PaletteClick(_)
+        | Event::PaletteQuery(_)
+        | Event::PaletteMove(_)
+        | Event::PaletteField(..)
+        | Event::GotoText(_)
+        | Event::WorkspaceText(_)
+        | Event::JunctionRow(_)
+        | Event::OpenPrivacy => return None,
+    };
+    Some(line)
+}
+
+/// Reads an event line's object back into the event (the visual runner); the error names what is wrong.
+pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
+    let kind = o
+        .get("event")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "`event` names the event".to_owned())?;
+    let members: &[&str] = match kind {
+        "form_field" => &["field", "text"],
+        "form_table_cell" => &["row", "column", "text"],
+        "form_table_add" | "form_submit" | "banner_dismiss" => &[],
+        "form_table_remove" => &["row"],
+        "confirm" => &["answer"],
+        "symbol_ask" | "disabled_click" => &["action", "params"],
+        "toast_dismiss" => &["serial"],
+        other => return Err(format!("unknown event `{other}`")),
+    };
+    if let Some(extra) = o.keys().find(|k| *k != "event" && !members.contains(&k.as_str())) {
+        return Err(format!("unknown member `{extra}` of `{kind}`"));
+    }
+    let text = |name: &str| {
+        o.get(name)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| format!("`{name}` is a text"))
+    };
+    let number = |name: &str| {
+        o.get(name)
+            .and_then(Value::as_u64)
+            .ok_or_else(|| format!("`{name}` is a whole number"))
+    };
+    let index = |name: &str| number(name).and_then(|n| usize::try_from(n).map_err(|e| e.to_string()));
+    // The action as the registry names it (a script's action line is read the same way).
+    let action = || {
+        let name = text("action")?;
+        ew_viewmodel::actions::find(&name)
+            .map(|meta| meta.id)
+            .ok_or_else(|| format!("unknown action `{name}`"))
+    };
+    let params = || match o.get("params") {
+        None => Ok(Value::Object(Map::new())),
+        Some(p @ Value::Object(_)) => Ok(p.clone()),
+        Some(_) => Err("`params` is an object".to_owned()),
+    };
+    Ok(match kind {
+        "form_field" => Event::FormField(text("field")?, text("text")?),
+        "form_table_cell" => {
+            let column = match o.get("column") {
+                None => None,
+                Some(_) => Some(index("column")?),
+            };
+            Event::FormTableCell(index("row")?, column, text("text")?)
+        }
+        "form_table_add" => Event::FormTableAdd,
+        "form_table_remove" => Event::FormTableRemove(index("row")?),
+        "form_submit" => Event::FormSubmit,
+        "confirm" => Event::Confirm(match text("answer")?.as_str() {
+            "save" => ConfirmAnswer::Save,
+            "discard" => ConfirmAnswer::Discard,
+            "cancel" => ConfirmAnswer::Cancel,
+            _ => return Err("`answer` is save, discard or cancel".to_owned()),
+        }),
+        "symbol_ask" => Event::SymbolAsk(action()?, params()?),
+        "disabled_click" => Event::DisabledClick(action()?, params()?),
+        "banner_dismiss" => Event::DismissBanner,
+        _ => Event::DismissToast(number("serial")?),
+    })
+}
+
+/// Each kind of setter line, written where the window applies its frame's events ([`App::apply`]) and replayed with the
+/// visual runner to the same state; the record's refusals; a record that cannot be written. The whole loop (the file
+/// dialog's answer, a station drawn over two pages, the project's bytes) is `tests/it/session_record.rs`'s.
+///
+/// [`App::apply`]: crate::app::App
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+    use crate::app::{App, NoPlatform};
+    use crate::clock::Clock;
+    use crate::headless::{HeadlessArgs, ScriptSource};
+    use crate::visual::{self, Driver, Geometry};
+    use ew_testdir::Tmp;
+    use ew_viewmodel::script::state_json;
+    use ew_viewmodel::shell::{Mode, Outcome, ShellConfig};
+    use serde_json::json;
+
+    fn done(shell: &mut ShellModel, action: &str, params: Value) {
+        assert_eq!(
+            shell.dispatch(action, &params),
+            Outcome::Done,
+            "{action} {params}"
+        );
+    }
+
+    /// The copy `name` of the sample opened in `shell` at `folio`.
+    fn open(shell: &mut ShellModel, tmp: &Tmp, name: &str, folio: &str) {
+        let project = tmp.sample(name);
+        done(shell, "file.open", json!({ "dir": project }));
+        done(shell, "page.goto", json!({ "folio": folio }));
+    }
+
+    /// A window without frames on a copy of the sample at `folio`, on the visual runner's canvas (the state names it),
+    /// its session recorded from here on.
+    fn window(tmp: &Tmp, folio: &str) -> App {
+        let mut shell = ShellModel::new(
+            Mode::Gui,
+            ShellConfig::in_dir(&tmp.path("window-config"), "0.0.0-test"),
+        );
+        done(
+            &mut shell,
+            "settings.set",
+            json!({"key": "canvas_backend", "value": "cpu"}),
+        );
+        open(&mut shell, tmp, "window/s.ew", folio);
+        let mut app = App::new(shell, Box::new(NoPlatform), None, Clock::Frame);
+        let record =
+            SessionRecord::create(&tmp.path("window/session.ewui"), "0.0.0-test").expect("the record");
+        app.record_session(record);
+        app
+    }
+
+    /// The record of `app`'s session, replayed by the visual runner on another copy of the sample at `folio`: the
+    /// record's text, after every line of it ran (`code` 0; 1 when a line the window saw refused or fail is in it),
+    /// the window's state and the replay's.
+    fn replay(tmp: &Tmp, mut app: App, folio: &str, code: i32) -> (String, String, String) {
+        let window = state_json(app.shell());
+        app.shell_mut().shutdown();
+        let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+        let config = ShellConfig::in_dir(&tmp.path("replay-config"), "0.0.0-test");
+        let mut driver = Driver::in_folder(config, None, tmp.path("replay")).expect("the visual driver");
+        open(driver.shell_mut(), tmp, "replay/s.ew", folio);
+        let script = tmp.path("replay/session.ewui");
+        std::fs::write(&script, &text).unwrap();
+        let args = HeadlessArgs {
+            script: ScriptSource::File(script),
+            record: None,
+            config_dir: None,
+            keep_going: true,
+            visual: true,
+            frames: None,
+            no_frames: true,
+            geometry: Geometry::DEFAULT,
+        };
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(
+            visual::run_driver(&mut driver, &args, &mut io::empty(), &mut out, &mut err),
+            code,
+            "every line ran: {}\n{}\nthe record:\n{text}",
+            String::from_utf8_lossy(&err),
+            String::from_utf8_lossy(&out)
+        );
+        let replayed = state_json(driver.shell_mut());
+        driver.shell_mut().shutdown();
+        (text, window, replayed)
+    }
+
+    /// The record's lines after its head (the header and its two comments).
+    fn body(text: &str) -> Vec<&str> {
+        text.lines().skip(3).collect()
+    }
+
+    /// Copy pages…'s form, its table and a field filled and submitted: each setter its event line (a setter that
+    /// dispatches nothing has no outcome to write), the submit's dispatch its outcome; the replay copies the same page.
+    #[test]
+    fn a_form_filled_and_submitted_replays_as_its_event_lines() {
+        let tmp = Tmp::new("ew-ui-record");
+        // A page of its own: nothing on it that its copy's would join.
+        let mut app = window(&tmp, "101");
+        let pages = app.shell().page_count();
+        app.dispatch_from_window(
+            "page.new",
+            &json!({"folio": "150", "type": "multi_line", "title": "Spare 1"}),
+        );
+        app.dispatch_from_window("pages.copy", &json!({}));
+        for event in [
+            Event::FormTableAdd,
+            Event::FormTableRemove(1),
+            Event::FormTableCell(0, None, "Spare 1".to_owned()),
+            Event::FormTableCell(0, Some(0), "Spare 2".to_owned()),
+            Event::FormField("after".to_owned(), "150".to_owned()),
+            Event::FormSubmit,
+        ] {
+            app.apply(event);
+        }
+        assert!(
+            app.shell().dialog().is_none(),
+            "the form was taken: {:?}",
+            app.shell().dialog()
+        );
+        app.dispatch_from_window("preview.apply", &json!({}));
+        app.dispatch_from_window("file.save", &json!({}));
+        assert_eq!(app.shell().page_count(), pages + 2, "a page made and copied");
+        let (text, window, replayed) = replay(&tmp, app, "101", 0);
+        assert_eq!(
+            body(&text)[2..11],
+            [
+                r#"{"action":"pages.copy","params":{}}"#,
+                "# done",
+                r#"{"event":"form_table_add"}"#,
+                r#"{"event":"form_table_remove","row":1}"#,
+                r#"{"event":"form_table_cell","row":0,"text":"Spare 1"}"#,
+                r#"{"event":"form_table_cell","row":0,"column":0,"text":"Spare 2"}"#,
+                r#"{"event":"form_field","field":"after","text":"150"}"#,
+                r#"{"event":"form_submit"}"#,
+                "# done (pages.copy)",
+            ]
+        );
+        assert_eq!(replayed, window);
+    }
+
+    /// The unsaved-changes dialog answered Discard: the answer's line, the closing it lets through its outcome.
+    #[test]
+    fn an_answer_to_the_unsaved_changes_dialog_replays_as_its_line() {
+        let tmp = Tmp::new("ew-ui-record");
+        let mut app = window(&tmp, "101");
+        app.dispatch_from_window("select.set", &json!({"refs": ["tag:-101F1"]}));
+        app.dispatch_from_window(
+            "props.set",
+            &json!({"row": "device/function_text", "value": "Spare"}),
+        );
+        app.dispatch_from_window("file.close", &json!({}));
+        app.apply(Event::Confirm(ConfirmAnswer::Discard));
+        let (text, window, replayed) = replay(&tmp, app, "101", 0);
+        assert!(
+            text.contains("{\"event\":\"confirm\",\"answer\":\"discard\"}\n# done (file.close)\n"),
+            "{text}"
+        );
+        assert_eq!(replayed, window);
+        assert!(
+            window.contains(r#""project":null"#),
+            "the project closed: {window}"
+        );
+    }
+
+    /// The symbol editor's way to an action that drops its draft, with no draft in hand: the line, then the action's
+    /// outcome; the replay opens the same editor.
+    #[test]
+    fn a_symbol_editor_ask_replays_as_its_line() {
+        let tmp = Tmp::new("ew-ui-record");
+        let mut app = window(&tmp, "104");
+        app.apply(Event::SymbolAsk("parts.new_symbol", json!({})));
+        let (text, window, replayed) = replay(&tmp, app, "104", 0);
+        assert_eq!(
+            body(&text),
+            [
+                r#"{"event":"symbol_ask","action":"parts.new_symbol","params":{}}"#,
+                "# done (parts.new_symbol)"
+            ]
+        );
+        assert_eq!(replayed, window);
+        assert!(
+            window.contains("\"symbol_editor\""),
+            "the editor opened: {window}"
+        );
+    }
+
+    /// A banner, a toast and a disabled command's reason, each dismissed or asked for by its line.
+    #[test]
+    fn the_banner_and_toast_closes_and_a_disabled_click_replay_as_their_lines() {
+        let tmp = Tmp::new("ew-ui-record");
+        let mut app = window(&tmp, "101");
+        // A failure the window reports as a banner (the replay counts its line as not done).
+        app.dispatch_from_window("page.goto", &json!({"folio": "no such folio"}));
+        assert!(app.shell().banner().is_some(), "a banner");
+        app.apply(Event::DismissBanner);
+        app.dispatch_from_window("select.set", &json!({"refs": ["tag:-101F1", "tag:-102F1"]}));
+        app.dispatch_from_window(
+            "props.set",
+            &json!({"row": "device/function_text", "value": "Spare"}),
+        );
+        let serial = app
+            .shell()
+            .notifications()
+            .visible()
+            .first()
+            .map(|n| n.serial)
+            .expect("the edit's toast");
+        app.apply(Event::DismissToast(serial));
+        app.apply(Event::DisabledClick("edit.redo", json!({})));
+        app.dispatch_from_window("file.save", &json!({}));
+        let (text, window, replayed) = replay(&tmp, app, "101", 1);
+        for line in [
+            r#"{"event":"banner_dismiss"}"#.to_owned(),
+            format!(r#"{{"event":"toast_dismiss","serial":{serial}}}"#),
+            r#"{"event":"disabled_click","action":"edit.redo","params":{}}"#.to_owned(),
+        ] {
+            assert!(text.lines().any(|l| l == line), "{line} in {text}");
+        }
+        assert_eq!(replayed, window);
+    }
+
+    /// A run of the command search is written as what it ran: the search's closing and the action it chose, which a
+    /// replay runs without the search's ranking.
+    #[test]
+    fn a_run_of_the_command_search_replays_as_the_action_it_ran() {
+        let tmp = Tmp::new("ew-ui-record");
+        let mut app = window(&tmp, "104");
+        app.dispatch_from_window("tools.palette", &json!({}));
+        app.apply(Event::PaletteQuery("next page".to_owned()));
+        app.apply(Event::PaletteRun);
+        let (text, window, replayed) = replay(&tmp, app, "104", 0);
+        assert_eq!(
+            body(&text),
+            [
+                r#"{"action":"tools.palette","params":{}}"#,
+                "# done",
+                "# the command search runs its entry",
+                r#"{"action":"tools.palette","params":{}}"#,
+                r#"{"action":"page.next"}"#,
+                "# done",
+            ]
+        );
+        assert_eq!(replayed, window);
+    }
+
+    /// A line names no folder: a path is written as its last part, a file dialog's answer as the file's name, and an
+    /// event line reads back as the event it was written from.
+    #[test]
+    fn lines_name_no_folder_and_event_lines_read_back() {
+        let folder = std::env::temp_dir().join("plans");
+        let file = folder.join("s.ew");
+        assert_eq!(
+            action_line("file.open", &json!({"dir": file, "pages": ["101", folder]})),
+            r#"{"action":"file.open","params":{"dir":"s.ew","pages":["101","plans"]}}"#
+        );
+        assert_eq!(action_line("app.quit", &Value::Null), r#"{"action":"app.quit"}"#);
+        assert_eq!(
+            pick_line(&Pick::Path(file.clone())),
+            r#"{"input":"pick","path":"s.ew"}"#
+        );
+        assert_eq!(pick_line(&Pick::Cancelled), r#"{"input":"pick"}"#);
+        for event in [
+            Event::FormField("folder".to_owned(), file.to_string_lossy().into_owned()),
+            Event::FormTableCell(2, Some(1), "A".to_owned()),
+            Event::FormTableCell(0, None, "B".to_owned()),
+            Event::FormTableAdd,
+            Event::FormTableRemove(3),
+            Event::FormSubmit,
+            Event::Confirm(ConfirmAnswer::Save),
+            Event::SymbolAsk("parts.new_symbol", json!({"key": "x"})),
+            Event::DismissBanner,
+            Event::DismissToast(7),
+            Event::DisabledClick("edit.undo", json!({})),
+        ] {
+            let line = event_line(&event).expect("an event line");
+            assert!(!line.contains(&*folder.to_string_lossy()), "{line}");
+            let Ok(Value::Object(o)) = serde_json::from_str(&line) else {
+                panic!("{line} is an object");
+            };
+            let read = event_of_line(&o).unwrap_or_else(|e| panic!("{line}: {e}"));
+            assert_eq!(event_line(&read).as_deref(), Some(line.as_str()));
+        }
+        let wrong = |v: Value| event_of_line(v.as_object().unwrap()).unwrap_err();
+        assert_eq!(wrong(json!({"event": "drag"})), "unknown event `drag`");
+        assert_eq!(
+            wrong(json!({"event": "confirm", "answer": "maybe"})),
+            "`answer` is save, discard or cancel"
+        );
+        assert_eq!(
+            wrong(json!({"event": "symbol_ask", "action": "no.such"})),
+            "unknown action `no.such`"
+        );
+        assert_eq!(
+            wrong(json!({"event": "form_submit", "x": 1})),
+            "unknown member `x` of `form_submit`"
+        );
+    }
+
+    /// The record is refused in words before the window opens: over a file that exists (the record or its command
+    /// log), under the command log's own name, or where no file can be made.
+    #[test]
+    fn a_record_is_refused_where_it_would_write_over_a_file_or_cannot_be_made() {
+        let tmp = Tmp::new("ew-ui-record");
+        let refused = |path: &Path| SessionRecord::create(path, "0.0.0-test").unwrap_err();
+        let made = tmp.path("s.ewui");
+        let _record = SessionRecord::create(&made, "0.0.0-test").expect("the record");
+        assert_eq!(
+            refused(&made),
+            format!(
+                "--record-session: {} exists already; a record never writes over a file",
+                made.display()
+            )
+        );
+        std::fs::write(tmp.path("t.ewcmd"), "").unwrap();
+        assert_eq!(
+            refused(&tmp.path("t.ewui")),
+            format!(
+                "--record-session: {} exists already; a record never writes over a file",
+                tmp.path("t.ewcmd").display()
+            )
+        );
+        assert_eq!(
+            refused(&tmp.path("u.ewcmd")),
+            format!(
+                "--record-session: {} is the name of its command log; give the record another extension",
+                tmp.path("u.ewcmd").display()
+            )
+        );
+        let nowhere = tmp.path("no folder").join("s.ewui");
+        assert!(
+            refused(&nowhere).starts_with(&format!("--record-session: {}: ", nowhere.display())),
+            "{}",
+            refused(&nowhere)
+        );
+    }
+
+    /// A record that cannot be written stops with a banner and the window goes on: its command log cannot take the
+    /// place of the folder made at its name.
+    #[test]
+    fn a_record_that_cannot_be_written_stops_with_a_banner() {
+        let tmp = Tmp::new("ew-ui-record");
+        let path = tmp.path("s.ewui");
+        let record = SessionRecord::create(&path, "0.0.0-test").expect("the record");
+        std::fs::create_dir(path.with_extension("ewcmd")).unwrap();
+        let shell = ShellModel::new(Mode::Gui, ShellConfig::in_dir(&tmp.path("config"), "0.0.0-test"));
+        let mut app = App::new(shell, Box::new(NoPlatform), None, Clock::Frame);
+        app.record_session(record);
+        assert_eq!(
+            app.shell().banner(),
+            Some("The session record could not be written; it stops here and holds what came before.")
+        );
+        app.dispatch_from_window("help.about", &json!({}));
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap().lines().count(),
+            3,
+            "nothing after the head"
+        );
+        app.shell_mut().shutdown();
+    }
+}

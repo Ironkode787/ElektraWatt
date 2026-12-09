@@ -80,6 +80,8 @@ mod package;
 mod picker;
 pub mod properties;
 mod rework;
+// The session record of `--record-session` (doc 16 §3.11).
+pub mod session_record;
 mod splitter;
 mod start_page;
 mod station_view;

@@ -128,6 +128,7 @@ banner-findings = { $p0 ->
     }.
 banner-settings-bad = Het instellingenbestand kon niet worden gelezen; de standaardwaarden worden gebruikt en het oude bestand is bewaard als { $p0 }.
 banner-settings-write = De instellingen konden niet worden geschreven.
+banner-session-record-stopped = De opname van de sessie kon niet worden geschreven; ze stopt hier en bevat wat ervoor kwam.
 banner-dismiss = Sluiten
 toast-save-as-left-out = Opgeslagen als { $p0 } zonder { $p1 }, die beschadigd is.
 toast-save-as-left-out-many = Opgeslagen als { $p0 } zonder { $p1 }, die beschadigd zijn.

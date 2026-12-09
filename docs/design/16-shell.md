@@ -569,11 +569,13 @@ outcome after it, so a crash leaves the record up to the input that caused it, t
 written again, all or nothing (beside it, then renamed over it), after each input that changed it.
 
 **The lines.** The head is the header with the label `session of elektrawatt <version>`, then two comments: how to
-replay, and what is not written (below). Then a line per recorded input, each followed by a comment with the outcome's
-word and, for a refusal, its key (`# done`, `# refused reason-no-project`, `# failed`); never the worded sentence, which
-follows the language, and never a failure's message (`Outcome::Failed` keeps no kind). When the input's own dispatch has
-another name than its line (an event line, a file dialog's answer), the comment names it: `# done (file.open)`. The
-script parser skips a line that starts with `#`.
+replay, and what is not written (below). Then a line per recorded input, each followed by a comment for each dispatch
+the input made, with the outcome's word and, for a refusal, its key (`# done`, `# refused reason-no-project`,
+`# failed`); never the worded sentence, which follows the language, and never a failure's message (`Outcome::Failed`
+keeps no kind). A setter that dispatches nothing (a form's field) has no comment. When the dispatch has another name
+than its line (an event line, a file dialog's answer), the comment names it: `# done (file.open)`. The script parser
+skips a line that starts with `#`. A replay runs a line the window saw refused or failed again, and with `--keep-going`
+goes on and ends with exit code 1.
 
 | Input | Line |
 |---|---|
@@ -626,7 +628,9 @@ an action). Typed text is written as typed. The record is as safe to attach to a
 
 **What a replay does not reproduce.** The time between inputs (the replay runs on its own frame clock); the pointer's
 paths of the dock's drags and the layout they leave; the window's size and scale (the canvas's size is in the
-`view.canvas_resize` lines; give the replay `--window` and `--ppp` for pictures); today's date (a replay's is its own);
+`view.canvas_resize` lines; give the replay `--window` and `--ppp` for pictures); the window's settings (the visual
+runner runs on its own: English, the light theme, the comfortable density, the CPU canvas, scale 1, no minimum text
+size, reduced motion); today's date (a replay's is its own);
 the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
 guide, a print, a second window); the command search's text and highlight; and the identity of a record the session
 made: a new record's ID is the system's (ADR-0004), so a replay makes it under another ID and a later line that names

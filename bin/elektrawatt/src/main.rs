@@ -5,7 +5,9 @@
 //! The window itself is `ew-ui`'s, what it shows and does `ew-viewmodel`'s.
 //!
 //! ```text
-//! elektrawatt [--no-gpu] [<project-dir>]               the window; the project opens after the first frame
+//! elektrawatt [--no-gpu] [--record-session <file.ewui>] [<project-dir>]
+//!                                                      the window; the project opens after the first frame; the
+//!                                                      session written as a UI script (doc 16 §3.11)
 //! elektrawatt --headless --script <file|-> [--record <file.ewcmd>] [--config-dir <dir>] [--keep-going]
 //!                                                      the same actions from a UI script, no window, no GPU
 //! elektrawatt --smoke <project-dir>                    opens read-only, draws page 1 at 36 dpi, exits
@@ -40,6 +42,7 @@ use ew_render2d::gpu::{Flags, adapter_count};
 use ew_ui::app::{App, Pick, PickReply, Platform, PrintReply, setup, spawn_pick};
 use ew_ui::gpu::wgpu_configuration;
 use ew_ui::headless::{self, HeadlessArgs, ScriptSource};
+use ew_ui::session_record::SessionRecord;
 use ew_ui::visual::Geometry;
 use ew_ui::window_memory::{Display, FirstFrameStep};
 use ew_viewmodel::key;
@@ -58,8 +61,8 @@ const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/icons/app/elektrawat
 /// What the command line asks for.
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum Cli {
-    /// The window, with an optional project to open, and `--no-gpu`.
-    Gui(Option<PathBuf>, bool),
+    /// The window, with an optional project to open, `--no-gpu`, and the file of `--record-session`.
+    Gui(Option<PathBuf>, bool, Option<PathBuf>),
     /// The headless mode.
     Headless(HeadlessArgs),
     /// The smoke run.
@@ -70,7 +73,7 @@ enum Cli {
     Help,
 }
 
-const USAGE: &str = "usage: elektrawatt [--no-gpu] [<project-dir>]\n\
+const USAGE: &str = "usage: elektrawatt [--no-gpu] [--record-session <file.ewui>] [<project-dir>]\n\
        elektrawatt --headless --script <file|-> [--record <file.ewcmd>] [--config-dir <dir>] [--keep-going]\n\
                    [--visual [--frames <dir> | --no-frames] [--window <W>x<H>] [--ppp <n>]]\n\
        elektrawatt --smoke <project-dir>\n\
@@ -91,6 +94,7 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, String> {
     let mut smoke: Option<PathBuf> = None;
     let mut project: Option<PathBuf> = None;
     let mut no_gpu = false;
+    let mut record_session: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
         let text = arg.to_string_lossy().into_owned();
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
@@ -116,6 +120,7 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, String> {
             "--ppp" => ppp = Some(value("--ppp")?.to_string_lossy().into_owned()),
             "--smoke" => smoke = Some(PathBuf::from(value("--smoke")?)),
             "--no-gpu" => no_gpu = true,
+            "--record-session" => record_session = Some(PathBuf::from(value("--record-session")?)),
             flag if flag.starts_with("--") => return Err(format!("unknown option {flag}")),
             _ => {
                 if project.replace(PathBuf::from(&arg)).is_some() {
@@ -126,6 +131,11 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, String> {
     }
     if no_gpu && (headless || smoke.is_some()) {
         return Err("--no-gpu is for the window (the headless and smoke modes use no GPU)".to_owned());
+    }
+    if record_session.is_some() && (headless || smoke.is_some()) {
+        return Err(
+            "--record-session is for the window (a headless run keeps its commands with --record)".to_owned(),
+        );
     }
     // The visual driver is a headless mode; its frame options need it.
     if visual && !headless {
@@ -161,7 +171,7 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, String> {
         (false, None, _) if keep_going => Err("--keep-going needs --headless".to_owned()),
         (false, None, Some(dir)) if project.is_none() => Ok(Cli::Smoke(dir)),
         (false, None, Some(_)) => Err("--smoke takes one directory".to_owned()),
-        (false, None, None) => Ok(Cli::Gui(project, no_gpu)),
+        (false, None, None) => Ok(Cli::Gui(project, no_gpu, record_session)),
     }
 }
 
@@ -566,7 +576,19 @@ fn gui_failure(e: &eframe::Error, os: &str, adapters: impl FnOnce() -> usize) ->
     }
 }
 
-fn run_gui(initial: Option<PathBuf>, no_gpu: bool) -> i32 {
+fn run_gui(initial: Option<PathBuf>, no_gpu: bool, record_session: Option<PathBuf>) -> i32 {
+    // The session record is made before the window opens, so that a refusal is said where the command was typed.
+    let record = match record_session
+        .map(|path| SessionRecord::create(&path, VERSION))
+        .transpose()
+    {
+        Ok(record) => record,
+        Err(message) => {
+            attach_console();
+            eprintln!("error: {message}");
+            return 2;
+        }
+    };
     let config = shell_config(false);
     crash::set_dir(crash_dir(&config));
     let mut shell = ShellModel::new(Mode::Gui, config);
@@ -609,6 +631,9 @@ fn run_gui(initial: Option<PathBuf>, no_gpu: bool) -> i32 {
             // The canvas draws on eframe's device (one wgpu device, ADR-0014); without a render state it is the CPU
             // canvas.
             app.attach_gpu(cc.wgpu_render_state.clone(), flags);
+            if let Some(record) = record {
+                app.record_session(record);
+            }
             Ok(Box::new(ShellApp(app, false)))
         }),
     );
@@ -663,7 +688,7 @@ fn run(cli: Result<Cli, String>) -> i32 {
             println!("elektrawatt {VERSION}");
             0
         }
-        Ok(Cli::Gui(initial, no_gpu)) => run_gui(initial, no_gpu),
+        Ok(Cli::Gui(initial, no_gpu, record_session)) => run_gui(initial, no_gpu, record_session),
         Ok(Cli::Smoke(dir)) => {
             let config = shell_config(false);
             crash::set_dir(crash_dir(&config));
@@ -777,15 +802,47 @@ mod tests {
 
     #[test]
     fn no_arguments_is_the_window_and_no_gpu_is_a_flag_of_the_window_only() {
-        assert_eq!(parse(&[]), Ok(Cli::Gui(None, false)));
-        assert_eq!(parse(&["p.ew"]), Ok(Cli::Gui(Some(PathBuf::from("p.ew")), false)));
-        assert_eq!(parse(&["--no-gpu"]), Ok(Cli::Gui(None, true)));
+        assert_eq!(parse(&[]), Ok(Cli::Gui(None, false, None)));
+        assert_eq!(
+            parse(&["p.ew"]),
+            Ok(Cli::Gui(Some(PathBuf::from("p.ew")), false, None))
+        );
+        assert_eq!(parse(&["--no-gpu"]), Ok(Cli::Gui(None, true, None)));
         assert_eq!(
             parse(&["--no-gpu", "p.ew"]),
-            Ok(Cli::Gui(Some(PathBuf::from("p.ew")), true))
+            Ok(Cli::Gui(Some(PathBuf::from("p.ew")), true, None))
         );
         assert!(parse(&["--no-gpu", "--headless", "--script", "s"]).is_err());
         assert!(parse(&["--no-gpu", "--smoke", "p.ew"]).is_err());
+    }
+
+    /// `--record-session` names the window's record; without its file, and beside the headless or the smoke mode, it
+    /// is refused in words.
+    #[test]
+    fn record_session_is_a_flag_of_the_window_with_its_file() {
+        assert_eq!(
+            parse(&["--record-session", "s.ewui", "p.ew"]),
+            Ok(Cli::Gui(
+                Some(PathBuf::from("p.ew")),
+                false,
+                Some(PathBuf::from("s.ewui"))
+            ))
+        );
+        assert_eq!(
+            parse(&["--record-session"]),
+            Err("--record-session needs a value".to_owned())
+        );
+        let window_only = Err(
+            "--record-session is for the window (a headless run keeps its commands with --record)".to_owned(),
+        );
+        assert_eq!(
+            parse(&["--headless", "--script", "s", "--record-session", "r.ewui"]),
+            window_only
+        );
+        assert_eq!(
+            parse(&["--smoke", "p.ew", "--record-session", "r.ewui"]),
+            window_only
+        );
     }
 
     #[test]

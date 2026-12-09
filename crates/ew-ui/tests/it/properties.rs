@@ -631,6 +631,7 @@ fn a_finding_chip_opens_messages_filtered_to_the_record() {
         .expect("a finding chip");
     let r = chip.accesskit_node().raw_bounds().expect("bounds");
     let at = egui::pos2(((r.x0 + r.x1) / 2.0) as f32, ((r.y0 + r.y1) / 2.0) as f32);
+    let _ = support::sent(&mut h);
     h.event(egui::Event::PointerMoved(at));
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton {
@@ -642,10 +643,10 @@ fn a_finding_chip_opens_messages_filtered_to_the_record() {
     }
     settle(&mut h);
     settle(&mut h);
-    let calls = h.state().dispatched_calls();
+    let calls = support::sent(&mut h);
     assert!(
         calls.contains(&(
-            "navigator.filter",
+            "navigator.filter".to_owned(),
             json!({"kind": "messages", "text": header.title})
         )),
         "{calls:?}"

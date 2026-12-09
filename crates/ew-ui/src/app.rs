@@ -34,6 +34,7 @@ use crate::keys::{self, Binding};
 use crate::navigator::NavigatorPane;
 use crate::page_view::PageView;
 use crate::properties::PropertiesPane;
+use crate::session_record::{self, SessionRecord};
 use crate::{about, first_run, palette, start_page, status_bar, wizard};
 
 mod frame;
@@ -336,12 +337,9 @@ pub struct App {
     alt_down: bool,
     /// The actions only the window runs that this frame asked for ([`App::window_actions`]).
     window_actions: Vec<&'static str>,
-    /// The actions the frame dispatched, oldest first, at most [`DISPATCH_LOG`] (tests: CB2).
-    dispatch_log: std::collections::VecDeque<(&'static str, Value)>,
+    /// The session record of `--record-session` (doc 16 §3.11), while it writes.
+    record: Option<SessionRecord>,
 }
-
-/// How many dispatched actions [`App::dispatched`] keeps.
-const DISPATCH_LOG: usize = 256;
 
 /// Prepares an egui context for the shell: installs the bundled fonts, switches egui's own keyboard zoom off, so
 /// that Ctrl+Plus, Ctrl+Minus and Ctrl+0 reach the canvas and never the UI scale (which stays `view.ui_scale`), and
@@ -418,26 +416,36 @@ impl App {
             alt_alone: false,
             alt_down: false,
             window_actions: Vec::new(),
-            dispatch_log: std::collections::VecDeque::new(),
+            record: None,
         }
     }
 
-    /// The actions the frame dispatched, oldest first (the last 256; tests: CB2).
-    #[doc(hidden)]
-    pub fn dispatched(&self) -> Vec<&'static str> {
-        self.dispatch_log.iter().map(|(a, _)| *a).collect()
+    /// Records the session from now on into `record` (`--record-session`, doc 16 §3.11): the shell's dispatch log goes
+    /// on, and the command log beside the record is written.
+    pub fn record_session(&mut self, record: SessionRecord) {
+        self.shell.set_dispatch_log(true);
+        self.record = Some(record);
+        self.recording(|r, shell| r.after(shell));
+    }
+
+    /// Writes to the session record, if there is one; a write that fails stops the record with a banner, and the
+    /// window goes on.
+    fn recording(&mut self, write: impl FnOnce(&mut SessionRecord, &mut ShellModel) -> std::io::Result<()>) {
+        let Some(record) = self.record.as_mut() else {
+            return;
+        };
+        if write(record, &mut self.shell).is_err() {
+            self.record = None;
+            self.shell.set_dispatch_log(false);
+            self.shell
+                .show_banner(strings::text(key!("banner-session-record-stopped")));
+        }
     }
 
     /// Dispatches `action` as a gesture of the window does, its failure reported as a banner.
     #[doc(hidden)]
     pub fn dispatch_from_window(&mut self, action: &'static str, params: &Value) {
         self.dispatch(action, params);
-    }
-
-    /// The actions the frame dispatched with their parameters, oldest first (the last 256).
-    #[doc(hidden)]
-    pub fn dispatched_calls(&self) -> Vec<(&'static str, Value)> {
-        self.dispatch_log.iter().cloned().collect()
     }
 
     /// How many times the window regained the operating system's focus and requested its repaints (tests).
@@ -602,16 +610,18 @@ impl App {
             self.pasting = Some(action);
             return;
         }
-        if self.dispatch_log.len() == DISPATCH_LOG {
-            self.dispatch_log.pop_front();
-        }
-        self.dispatch_log.push_back((action, params.clone()));
         // A menu only the window draws: the window opens it, from a key, the palette or a script alike.
         if ew_viewmodel::actions::find(action).is_some_and(|a| a.window_only) {
             self.window_actions.push(action);
             return;
         }
+        // The session record's line goes first, so a crash leaves the record up to this input.
+        if self.record.is_some() {
+            let line = session_record::action_line(action, params);
+            self.recording(|r, shell| r.begin(shell, &line, false));
+        }
         self.run(Some(action), |shell| shell.dispatch(action, params));
+        self.recording(|r, shell| r.end(shell, Some(action)));
     }
 
     /// Runs `step` on the shell, which says its outcome where the person looks ([`ShellModel::run_said`]).

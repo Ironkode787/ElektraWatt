@@ -17,7 +17,7 @@ use ew_ui::app::App;
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
-use support::{Scripted, Tmp, harness_with, settle, wait_for_page};
+use support::{Scripted, Tmp, harness_with, sent, settle, wait_for_page};
 
 fn done(shell: &mut ShellModel, action: &str, params: Value) {
     assert_eq!(
@@ -228,8 +228,7 @@ fn every_key_dispatches_the_as_built_actions() {
     let mut h = strips(&tmp);
     let mut log = String::new();
     for (label, input) in gestures() {
-        let before = h.state().dispatched_calls().len();
-        assert!(before < 200, "the dispatch log keeps its last 256 entries");
+        let _ = sent(&mut h);
         match input {
             Input::Key(m, k) => {
                 h.key_press_modifiers(m, k);
@@ -254,13 +253,15 @@ fn every_key_dispatches_the_as_built_actions() {
             Input::Refocus => {
                 let shell = h.state_mut().shell_mut();
                 done(shell, "ui.focus", json!({"area": "navigator", "kind": "strips"}));
+                // The test's own dispatch is not the window's.
+                let _ = sent(&mut h);
                 settle(&mut h);
             }
         }
-        let calls = h.state().dispatched_calls();
+        let calls = sent(&mut h);
         writeln!(log, "{label}").unwrap();
         // The canvas's size report follows the layout, not the gesture: it is not the grid's.
-        for (action, params) in calls[before..].iter().filter(|(a, _)| *a != "view.canvas_resize") {
+        for (action, params) in calls.iter().filter(|(a, _)| a != "view.canvas_resize") {
             writeln!(log, "  {action} {params}").unwrap();
         }
     }

@@ -216,6 +216,23 @@ pub fn dispatch(harness: &mut Harness<'_, App>, action: &str, params: serde_json
     );
 }
 
+/// The actions dispatched since the last call, with their parameters, oldest first, from the shell's dispatch log
+/// (which the first call turns on, answering none); the dispatches made inside another's handler are left out.
+pub fn sent(harness: &mut Harness<'_, App>) -> Vec<(String, serde_json::Value)> {
+    let shell = harness.state_mut().shell_mut();
+    let log = shell.take_dispatch_log();
+    shell.set_dispatch_log(true);
+    log.into_iter()
+        .filter(|e| !e.nested)
+        .map(|e| (e.action, e.params))
+        .collect()
+}
+
+/// The action IDs of [`sent`].
+pub fn sent_ids(harness: &mut Harness<'_, App>) -> Vec<String> {
+    sent(harness).into_iter().map(|(action, _)| action).collect()
+}
+
 /// Findings for the tests of the Messages pane, which the sample has none of: its air supply -201X1 and silencers
 /// -201X2 and -201X3 moved to +FLD, their tubes leave +CAB with no bulkhead (three EW-FL-014 infos). The harness holds
 /// a writable copy; the selection is left empty.

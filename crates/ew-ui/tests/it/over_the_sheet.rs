@@ -106,8 +106,7 @@ fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
                 Some(*layer),
                 "{layer:?} stays under the pointer at {p:?}"
             );
-            let before = h.state().dispatched().len();
-            assert!(before < 256, "the dispatch log keeps the last 256");
+            let _ = support::sent(&mut h);
             for pressed in [true, false] {
                 h.event(egui::Event::PointerButton {
                     pos: *p,
@@ -117,12 +116,11 @@ fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
                 });
             }
             settle(&mut h);
-            let sent = h.state().dispatched();
+            let sent = support::sent_ids(&mut h);
             let now = h.ctx.memory(|m| (m.layer_id_at(*p), m.area_rect(layer.id)));
             assert!(
-                !sent[before..].contains(&"canvas.press"),
-                "a click at {p:?} on {layer:?} {rect:?} reached the sheet: {:?}; now {now:?}",
-                &sent[before..]
+                !sent.iter().any(|a| a == "canvas.press"),
+                "a click at {p:?} on {layer:?} {rect:?} reached the sheet: {sent:?}; now {now:?}"
             );
         }
     }

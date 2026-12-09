@@ -155,8 +155,10 @@ it is, for the reason given, until that reason goes:
 8. Of the shell's long functions `resolve_at`, `act_macros_save` and `station_boxes` stay whole: their steps
    would share fourteen or more locals.
 9. The window's events that call a setter of the shell stay events (the palette's typing, a form's fields, a
-   toast's Close and timeout): as actions each would add a line to every run's transcript, and none is an act a
-   script needs.
+   toast's Close and timeout): as actions each would add a line to every run's transcript. A session record
+   (2026-12-09, [16](../design/16-shell.md) §3.11) writes those a replay needs (a form's fields, its table and its
+   submit, a dialog's answer, a banner's and a toast's close, a click on a disabled command) as event lines of its
+   own, which the visual runner applies as the window applies the event; they stay events.
 10. The prelude of the persona brief on a timed circuit keeps its three embedded part copies: they are copies of
     the sample parts library, and an action that embeds a library part by its number would exist for that one
     prelude.

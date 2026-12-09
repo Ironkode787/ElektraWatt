@@ -7,7 +7,32 @@
 use super::*;
 
 impl App {
-    pub(super) fn apply(&mut self, event: Event) {
+    /// Applies one event of the frame (the visual runner's event line too). With a session record, the event's line
+    /// is written before it and its outcome after it (doc 16 §3.11); an action and Go to's Go are written by
+    /// [`App::dispatch`], and the command search's run as the lines of what it ran.
+    pub(crate) fn apply(&mut self, event: Event) {
+        if self.record.is_none() || matches!(event, Event::Action(..) | Event::GotoGo(_)) {
+            return self.apply_event(event);
+        }
+        let search = matches!(event, Event::PaletteRun | Event::PaletteClick(_));
+        let line = match session_record::event_line(&event) {
+            Some(line) => line,
+            // A crash inside the run leaves this comment as the record's last line.
+            None if search => "# the command search runs its entry".to_owned(),
+            None => return self.apply_event(event),
+        };
+        let open = self.shell.palette().is_some();
+        self.recording(|r, shell| r.begin(shell, &line, false));
+        self.apply_event(event);
+        if search {
+            let closed = open && self.shell.palette().is_none();
+            self.recording(|r, shell| r.ran(shell, closed));
+        } else {
+            self.recording(|r, shell| r.end(shell, None));
+        }
+    }
+
+    fn apply_event(&mut self, event: Event) {
         match event {
             Event::Action(action, params) => self.dispatch(action, &params),
             Event::PaletteRun => self.run(None, ShellModel::run_palette_selection),
@@ -89,8 +114,21 @@ impl App {
         }
     }
 
-    /// Dispatches the answer `pick` to the dialog of `request`.
+    /// Dispatches the answer `pick` to the dialog of `request`. With a session record, the pick input is written
+    /// before it and the outcome after it; the dispatch it makes is the pick's, not written again.
     fn answer_prompt(&mut self, ctx: &egui::Context, request: PromptRequest, pick: Pick) {
+        if self.record.is_none() {
+            return self.answer_pick(ctx, request, pick);
+        }
+        let line = session_record::pick_line(&pick);
+        self.recording(|r, shell| r.begin(shell, &line, true));
+        let record = self.record.take();
+        self.answer_pick(ctx, request, pick);
+        self.record = record;
+        self.recording(|r, shell| r.end(shell, None));
+    }
+
+    fn answer_pick(&mut self, ctx: &egui::Context, request: PromptRequest, pick: Pick) {
         let path = match pick {
             Pick::Path(path) => path,
             Pick::Cancelled => {

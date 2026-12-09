@@ -6,7 +6,8 @@
 //! lines, and paints a frame with the offscreen renderer when the script asks for one. Never a real window, never the
 //! desktop, never a screen capture.
 //!
-//! **Script.** The `ew.uiscript/1` header, then three kinds of line:
+//! **Script.** The `ew.uiscript/1` header, then three kinds of line, a fourth that a session record writes (below) and
+//! comment lines (`#`), which are read as blank lines:
 //!
 //! - an action line (`{"action":…,"params":…}`): dispatched on the shell as in the headless mode (the harness's
 //!   prelude and epilogue; the agent never sends one), one transcript line as `run_step` writes it. `view.zoom_to`'s
@@ -16,11 +17,15 @@
 //!   frames, then frames until the window settles; one transcript line `{"step","input","dispatched","state"}`, with
 //!   `"closed":true` once the application has closed; `{"input":"answer_open","path":"plan.qet"}` runs no frame and
 //!   makes the next open file dialog answer with that file, resolved against the script's folder (without
-//!   it an open dialog answers Cancelled);
+//!   it an open dialog answers Cancelled); `{"input":"pick","path":"plan.qet"}` answers the file dialog the line
+//!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled), and settles;
 //! - a frame line (`{"frame":"t0003.png"}`, optional `"settle":false` for a look, `"zoom":[x,y,w,h]`, and
 //!   `"paint":false` for a replay that settles as the run did but paints nothing): the
 //!   current frame painted to `<frames>/<file>`; one transcript line `{"frame","sha256"}` without a step number (a
-//!   look is not a step). Without `--frames` or with `--no-frames` nothing is painted and `sha256` is null.
+//!   look is not a step). Without `--frames` or with `--no-frames` nothing is painted and `sha256` is null;
+//! - an event line (`{"event":"form_field","field":"title","text":"Motor"}`): a setter's input of a session record
+//!   (doc 16 §3.11, [`crate::session_record`]), applied as the window applies its frame's event and without a frame,
+//!   as an action line runs; one transcript line `{"step","event","dispatched","state"}`.
 //!
 //! **A turn's time.** A settled frame line is the picture of a turn, which a person looks at before the next input:
 //! after it the clock moves on by [`LOOK_S`], the time a person takes to read the picture and act on it, so that what
@@ -245,10 +250,15 @@ struct VisualPlatform {
     base: PathBuf,
     /// The file the next open dialog answers with, once ([`Input::AnswerOpen`]).
     answer: Rc<RefCell<Option<PathBuf>>>,
+    /// The answer of the dialog a pick input stands for ([`Input::Pick`]), whatever its kind.
+    picked: Rc<RefCell<Option<Pick>>>,
 }
 
 impl Platform for VisualPlatform {
     fn pick(&mut self, prompt: Prompt, file_name: Option<String>) -> Pick {
+        if let Some(pick) = self.picked.take() {
+            return pick;
+        }
         if let Some(name) = file_name {
             return Pick::Path(self.base.join(name));
         }
@@ -384,6 +394,13 @@ pub enum Input {
     AnswerOpen {
         /// The file, as the script names it.
         path: String,
+    },
+    /// The file dialog the line before asked for, of any kind, answers with this file, resolved against the script's
+    /// folder, or is cancelled (`None`); frames then run until the window settles. A session record's answer of a
+    /// dialog (doc 16 §3.11).
+    Pick {
+        /// The file, as the script names it.
+        path: Option<String>,
     },
 }
 
@@ -531,8 +548,16 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
         "key" => &["chord", "repeat"],
         "hover" => &["x", "y"],
         "wait" => &["ms"],
-        "answer_open" => &["path"],
+        "answer_open" | "pick" => &["path"],
         other => return Err(format!("unknown input `{other}`")),
+    };
+    // A file the script names: 1 to 260 characters without control characters.
+    let file = || {
+        o.get("path")
+            .and_then(Value::as_str)
+            .filter(|p| !p.is_empty() && p.chars().count() <= 260 && !p.chars().any(char::is_control))
+            .map(str::to_owned)
+            .ok_or_else(|| "`path` names the file, 1 to 260 characters without control characters".to_owned())
     };
     if let Some(extra) = o.keys().find(|k| *k != "input" && !members.contains(&k.as_str())) {
         return Err(format!("unknown member `{extra}` of `{kind}`"));
@@ -601,18 +626,13 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
         "hover" => Input::Hover {
             at: point(o, "x", "y", g)?,
         },
-        "answer_open" => {
-            let path = o
-                .get("path")
-                .and_then(Value::as_str)
-                .filter(|p| !p.is_empty() && p.chars().count() <= 260 && !p.chars().any(char::is_control))
-                .ok_or_else(|| {
-                    "`path` names the file, 1 to 260 characters without control characters".to_owned()
-                })?;
-            Input::AnswerOpen {
-                path: path.to_owned(),
-            }
-        }
+        "answer_open" => Input::AnswerOpen { path: file()? },
+        "pick" => Input::Pick {
+            path: match o.get("path") {
+                None => None,
+                Some(_) => Some(file()?),
+            },
+        },
         _ => match o.get("ms").and_then(Value::as_u64) {
             Some(ms @ 100..=5000) => Input::Wait { ms: ms as u32 },
             _ => return Err("`ms` is 100 to 5000".to_owned()),
@@ -755,6 +775,8 @@ pub struct Driver {
     script_dir: PathBuf,
     /// The platform's answer to the next open dialog.
     answer: Rc<RefCell<Option<PathBuf>>>,
+    /// The platform's answer to the dialog a pick input stands for.
+    picked: Rc<RefCell<Option<Pick>>>,
 }
 
 /// The accessibility tree as the frames reported it: its root and every node by ID.
@@ -831,9 +853,11 @@ impl Driver {
         let ctx = egui::Context::default();
         crate::app::setup(&ctx);
         let answer = Rc::new(RefCell::new(None));
+        let picked = Rc::new(RefCell::new(None));
         let platform = VisualPlatform {
             base: base.clone(),
             answer: answer.clone(),
+            picked: picked.clone(),
         };
         Ok(Driver {
             app: Some(App::new(
@@ -862,6 +886,7 @@ impl Driver {
             geometry,
             script_dir: base,
             answer,
+            picked,
         })
     }
 
@@ -1178,6 +1203,13 @@ impl Driver {
             *self.answer.borrow_mut() = Some(self.script_dir.join(path));
             return;
         }
+        // A pick's answer is there before any frame of the input runs (the first input's settle answers it too).
+        if let Input::Pick { path } = input {
+            *self.picked.borrow_mut() = Some(match path {
+                Some(p) => Pick::Path(self.script_dir.join(p)),
+                None => Pick::Cancelled,
+            });
+        }
         // An input acts on what the last frame laid out: before the first input the window has been on screen.
         if self.frames == 0 {
             self.settle();
@@ -1252,6 +1284,12 @@ impl Driver {
                 for _ in 0..n {
                     self.frame(Vec::new());
                 }
+            }
+            // The next frame's start answers the dialog the line before asked for; the answer answers no later one.
+            Input::Pick { .. } => {
+                self.frame(Vec::new());
+                self.settle();
+                *self.picked.borrow_mut() = None;
             }
             Input::AnswerOpen { .. } => {}
         }
@@ -1481,16 +1519,17 @@ enum Line {
     Action(script::Step),
     Input(Value, Input),
     Frame(FrameRequest),
+    Event(Value, crate::app::Event),
 }
 
-/// Reads one line: input and frame lines here, the header and action lines by the script parser (whose line count
-/// covers every line).
+/// Reads one line: input, frame and event lines here, the header, action lines and comments by the script parser
+/// (whose line count covers every line).
 fn read_line(parser: &mut ScriptParser, raw: &str, number: usize, g: Geometry) -> Result<Line, ScriptError> {
     let malformed = |message: String| ScriptError::Malformed {
         line: number,
         message,
     };
-    if parser.header_seen() && !raw.trim().is_empty() {
+    if parser.header_seen() && !raw.trim().is_empty() && !script::is_comment(raw) {
         let value: Value = serde_json::from_str(raw).map_err(|e| malformed(format!("not JSON: {e}")))?;
         if let Value::Object(o) = &value {
             if o.contains_key("input") {
@@ -1501,6 +1540,11 @@ fn read_line(parser: &mut ScriptParser, raw: &str, number: usize, g: Geometry) -
             if o.contains_key("frame") {
                 parser.feed("")?;
                 return parse_frame_in(o, g).map(Line::Frame).map_err(malformed);
+            }
+            if o.contains_key("event") {
+                parser.feed("")?;
+                let event = crate::session_record::event_of_line(o).map_err(malformed)?;
+                return Ok(Line::Event(value, event));
             }
         }
     }
@@ -1539,13 +1583,27 @@ pub fn run_in_folder(
             .with_resources(config.resources);
     }
     let frames_dir = if args.no_frames { None } else { args.frames.clone() };
-    let mut driver = match Driver::with_geometry(config.clone(), frames_dir, base, args.geometry) {
+    let mut driver = match Driver::with_geometry(config, frames_dir, base, args.geometry) {
         Ok(d) => d,
         Err(message) => {
             let _ = writeln!(err, "error: {message}");
             return 2;
         }
     };
+    let code = run_driver(&mut driver, args, stdin, out, err);
+    driver.shell_mut().shutdown();
+    code
+}
+
+/// [`run_in_folder`] on a driver the caller made, which it shuts down itself (a test gives its shell a source of new
+/// IDs first and reads its state after the run).
+pub fn run_driver(
+    driver: &mut Driver,
+    args: &HeadlessArgs,
+    stdin: &mut dyn BufRead,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
     let mut sink = |line: &str| -> io::Result<()> {
         out.write_all(line.as_bytes())?;
         out.write_all(b"\n")?;
@@ -1578,7 +1636,7 @@ pub fn run_in_folder(
             Box::new(stdin.lines())
         }
     };
-    let ended = drive(&mut driver, lines, args.keep_going, &mut sink);
+    let ended = drive(driver, lines, args.keep_going, &mut sink);
     let code = match ended {
         Err(e) => {
             let _ = writeln!(err, "error: {e}");
@@ -1610,11 +1668,9 @@ pub fn run_in_folder(
         };
         if let Err(e) = std::fs::write(path, text) {
             let _ = writeln!(err, "error: {}: {e}", path.display());
-            driver.shell_mut().shutdown();
             return 2;
         }
     }
-    driver.shell_mut().shutdown();
     code
 }
 
@@ -1651,6 +1707,26 @@ impl script::StepExtension for Steps {
             return Some(ew_viewmodel::shell::Outcome::Done);
         }
         crate::headless::Snapshot.handle(shell, action, params)
+    }
+}
+
+/// The transcript line of an input or event line (`member`, its `value`) that ran as step `number`: what it
+/// dispatched and the state, or `"closed":true` with what it dispatched when it closed the application.
+fn step_line(driver: &mut Driver, number: usize, member: &str, value: &Value) -> String {
+    match driver.app.as_mut() {
+        Some(app) => {
+            let shell = app.shell_mut();
+            let dispatched = dispatched_json(shell);
+            let state = script::state_json(shell);
+            shell.alias_text(&format!(
+                "{{\"step\":{number},\"{member}\":{value},\"dispatched\":{dispatched},\"state\":{state}}}"
+            ))
+        }
+        None => {
+            // The line closed the application: what it dispatched is in the closed shell's log, which `close` kept.
+            let dispatched = driver.closing_log.take().unwrap_or(Value::Array(Vec::new()));
+            format!("{{\"step\":{number},\"{member}\":{value},\"dispatched\":{dispatched},\"closed\":true}}")
+        }
     }
 }
 
@@ -1709,25 +1785,23 @@ fn drive(
                     continue;
                 }
                 driver.input(&input);
-                let line = match driver.app.as_mut() {
-                    Some(app) => {
-                        let shell = app.shell_mut();
-                        let dispatched = dispatched_json(shell);
-                        let state = script::state_json(shell);
-                        shell.alias_text(&format!(
-                            "{{\"step\":{number},\"input\":{value},\"dispatched\":{dispatched},\"state\":{state}}}"
-                        ))
-                    }
-                    None => {
-                        // The input closed the application: what it dispatched is in the closed shell's log, which
-                        // `close` kept.
-                        let dispatched = driver.closing_log.take().unwrap_or(Value::Array(Vec::new()));
-                        format!(
-                            "{{\"step\":{number},\"input\":{value},\"dispatched\":{dispatched},\"closed\":true}}"
-                        )
-                    }
+                sink(&step_line(driver, number, "input", &value))?;
+            }
+            Line::Event(value, event) => {
+                number += 1;
+                let Some(app) = driver.app.as_mut() else {
+                    sink(&format!(
+                        "{{\"step\":{number},\"event\":{value},\"dispatched\":[],\"closed\":true}}"
+                    ))?;
+                    continue;
                 };
-                sink(&line)?;
+                app.apply(event);
+                // The model changed under the window, as after an action line.
+                driver.last_delay = None;
+                if driver.shell_mut().should_quit() {
+                    driver.close();
+                }
+                sink(&step_line(driver, number, "event", &value))?;
             }
             Line::Frame(request) => {
                 let sha = match driver.frame_line(&request) {

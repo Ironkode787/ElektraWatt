@@ -452,6 +452,9 @@ No test asserts a time. There is no continuous integration until 1.0: `check` is
 `cargo xtask outline` and `where` answer where a thing is by span;
 `cargo xtask gen-maps` writes the crate and action maps into `target/map/`, uncommitted.
 `cargo xtask blind replay <run> --until <frame>` puts a builder at the frame where a persona run was stuck.
+`elektrawatt --record-session <file>` is the way from a finding at the window to a test: the window writes the
+person's session as a UI script, and the visual runner replays it to the same state through the window's own loop
+([16](16-shell.md) §3.11); the record, cut to the inputs that matter, is the failing test.
 
 ---
 

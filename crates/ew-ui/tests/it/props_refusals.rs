@@ -187,8 +187,7 @@ fn escape_in_an_editor_holding_an_error_cancels_the_edit() {
     star_with_keys(&mut h, 200.284, 161.143);
     assert_eq!(row_error(&h), Some((STAR.to_owned(), TARGET.to_owned())));
     let rev = h.state().shell().revision();
-    let sent = h.state().dispatched().len();
-    assert!(sent < 200, "the dispatch log keeps what Escape sends: {sent}");
+    let _ = support::sent(&mut h);
     h.key_press(Key::Escape);
     settle(&mut h);
     settle(&mut h);
@@ -196,16 +195,11 @@ fn escape_in_an_editor_holding_an_error_cancels_the_edit() {
     assert!(shell.properties().edit().is_none(), "the editor closed");
     assert_eq!(row_error(&h), None);
     assert_eq!(shell.revision(), rev, "the value is unchanged");
-    let after: Vec<&str> = h.state().dispatched()[sent..].to_vec();
-    assert!(after.contains(&"props.cancel"), "{after:?}");
-    assert!(
-        !after.contains(&"props.commit"),
-        "no commit after Escape: {after:?}"
-    );
-    assert!(
-        !after.contains(&"ui.dismiss"),
-        "Escape is the editor's: {after:?}"
-    );
+    let after = support::sent_ids(&mut h);
+    let has = |action: &str| after.iter().any(|a| a == action);
+    assert!(has("props.cancel"), "{after:?}");
+    assert!(!has("props.commit"), "no commit after Escape: {after:?}");
+    assert!(!has("ui.dismiss"), "Escape is the editor's: {after:?}");
     h.state_mut().shell_mut().shutdown();
 }
 

@@ -84,6 +84,7 @@ fn the_tabs_and_the_draw_row_dispatch_their_actions() {
         "Draw is the tab on show"
     );
     let model = command_bar_of(h.state().shell(), Tab::Draw);
+    let _ = support::sent(&mut h);
     let mut clicked = 0;
     for group in &model.groups {
         for b in &group.buttons {
@@ -108,7 +109,7 @@ fn the_tabs_and_the_draw_row_dispatch_their_actions() {
             // New symbol opens Parts on a drawing in place of the page and its docks; Back without it returns to them.
             if b.id == "parts.new_symbol" {
                 h.run_ok();
-                assert_eq!(h.state().dispatched().last().copied(), Some(b.id));
+                assert_eq!(support::sent_ids(&mut h).last().map(String::as_str), Some(b.id));
                 let _ = h.state_mut().shell_mut().dispatch("parts.back", &json!({}));
                 settle(&mut h);
                 clicked += 1;
@@ -116,13 +117,13 @@ fn the_tabs_and_the_draw_row_dispatch_their_actions() {
             }
             settle(&mut h);
             // A card the action opens (Arrange and route's preview) takes room from the canvas, which is resized after it.
-            let dispatched = h.state().dispatched();
+            let dispatched = support::sent_ids(&mut h);
             assert_eq!(
                 dispatched
                     .iter()
                     .rev()
-                    .find(|a| **a != "view.canvas_resize")
-                    .copied(),
+                    .find(|a| *a != "view.canvas_resize")
+                    .map(String::as_str),
                 Some(b.id),
                 "the button {:?} dispatches its action",
                 b.bar_label
