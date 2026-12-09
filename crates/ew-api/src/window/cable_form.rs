@@ -518,10 +518,14 @@ impl Session {
         // The cores the type does not name: one left with a wire is refused in words, the others go, as a cable part's
         // cores replace a cable's (`part.assign`).
         let mut gone: Vec<TargetRef> = Vec::new();
-        for c in existing.iter().filter(|c| !cores.iter().any(|t| t.core == c.core.as_str())) {
+        for c in existing
+            .iter()
+            .filter(|c| !cores.iter().any(|t| t.core == c.core.as_str()))
+        {
             let by_row = rows.iter().any(|(_, core)| core == c.core.as_str());
             let elsewhere = q.connections().iter().any(|(id, w)| {
-                matches!(w.kind, ConnectionKind::Core(x) if x == c.id) && !rows.iter().any(|(r, _)| *r == id.as_uuid())
+                matches!(w.kind, ConnectionKind::Core(x) if x == c.id)
+                    && !rows.iter().any(|(r, _)| *r == id.as_uuid())
             });
             if by_row || elsewhere {
                 let all: Vec<&str> = cores.iter().map(|t| t.core.as_str()).collect();

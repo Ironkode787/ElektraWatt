@@ -1590,11 +1590,20 @@ fn a_cables_cores_follow_its_own_part_and_never_an_added_one() {
         added: None,
     };
     pick(&mut s, own_row, five).expect("its own part replaced");
-    let given = (s.query().parts().get(five).expect("EW-GEN-CBL-17").item.sections.cable_cores).clone();
+    let given = (s
+        .query()
+        .parts()
+        .get(five)
+        .expect("EW-GEN-CBL-17")
+        .item
+        .sections
+        .cable_cores)
+        .clone();
     let now = cores(&s);
     assert_ne!(now, before);
     assert!(
-        now.iter().all(|(core, csa)| given.iter().any(|g| g.core.as_str() == core && g.csa == *csa)),
+        now.iter()
+            .all(|(core, csa)| given.iter().any(|g| g.core.as_str() == core && g.csa == *csa)),
         "its own part's cores: {now:?}"
     );
 }

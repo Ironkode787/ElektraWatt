@@ -401,7 +401,10 @@ fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
         .map(|(_, c)| c.core.to_string())
         .collect();
     assert_eq!(held.len(), cores.len(), "{held:?}");
-    assert!(held.iter().all(|h| cores.iter().any(|c| c.core == *h)), "{held:?}");
+    assert!(
+        held.iter().all(|h| cores.iter().any(|c| c.core == *h)),
+        "{held:?}"
+    );
     // A wire the form left without a core (a PE on a type without green-yellow) leaves the cable.
     let mut wired = s.cable_wires(cable);
     let mut given: Vec<_> = rows.into_iter().filter(|(_, core)| !core.is_empty()).collect();
