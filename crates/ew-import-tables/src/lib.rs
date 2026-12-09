@@ -86,6 +86,8 @@ pub use parts::{PARTS_FILE, PartsTables, SiblingTables, parse_parts_tables};
 /// The foreign colour notations and their IEC 60757 codes (doc 14 §4.12; the property grid's colour
 /// suggestions).
 pub use table::COLOUR_ALIASES;
+/// How a cross-section is written (`1.5`, `AWG20`, `250 kcmil`): one rule for a table's cell and the window's fields.
+pub use table::CsaWritten;
 
 /// The importer ID, also `ImportLineage.importer` and the first component of the lineage namespace name
 /// (`csv␟fixed␟golden`, doc 14 §2.3).

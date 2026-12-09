@@ -797,9 +797,8 @@ pub struct CableMark {
     pub cores: Vec<(Id<Connection>, String)>,
 }
 
-/// The size of `cable` in writing: its cores (shields left out), `G` with a green-yellow core else `X`, and their
-/// cross-section in mm² when they share one (`3G1.5`, `4X0.75`, `5G` for mixed or unknown cross-sections); empty for a
-/// cable without cores.
+/// The size of `cable` in writing: its cores (shields left out) as [`cores_text`](crate::cores_text) words them
+/// (`3G1.5`, `2X AWG20`, `5G` for mixed or unknown cross-sections); empty for a cable without cores.
 pub fn cable_size_text(q: &Q, cable: Id<Device>) -> String {
     let conductors = q.conductors();
     let cores: Vec<_> = q

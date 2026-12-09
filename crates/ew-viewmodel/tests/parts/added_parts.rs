@@ -330,6 +330,13 @@ fn parts_json(s: &mut ShellModel, reference: &str) -> serde_json::Value {
 
 /// Replace part… on the Part row of use `index` of the device `reference`, picking part `number`.
 fn replace_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &str) -> Outcome {
+    let idx = offer_on_row(s, reference, index, number);
+    s.dispatch("part.pick", &json!({"index": idx + 1}))
+}
+
+/// Replace part… on the Part row of use `index` of the device `reference`, the dialog searching for part `number`: its
+/// offer's index (0-based).
+fn offer_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &str) -> usize {
     done(s, "select.set", json!({"refs": [reference]}));
     let key = {
         let sheet = s.properties().sheet().expect("a sheet");
@@ -345,14 +352,13 @@ fn replace_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &st
     done(s, "props.row_menu", json!({}));
     done(s, "props.choose", json!({"index": item}));
     done(s, "part.search", json!({"text": number, "fits": false}));
-    let idx = offer(s, number);
-    s.dispatch("part.pick", &json!({"index": idx + 1}))
+    offer(s, number)
 }
 
 /// Replace part… on a row names its use by part and number (FT-2540): a device, a terminal and a cable, each given its
 /// own part P, a block of one's own A as its own part too and A again as added part 1. Replace part… on the added row
-/// with P changes that use alone, which keeps its number; on A's own row P is refused in words, the device holding P as
-/// its own already, and nothing changes.
+/// with P changes that use alone, which keeps its number; on A's own row the dialog shows P as one that cannot stand
+/// there, the device holding P as its own already, and picked it is refused in words, nothing changed.
 #[test]
 fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
     let tmp = Tmp::new("added-replace-row");
@@ -399,9 +405,20 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
             ],
             "{reference}"
         );
-        match replace_on_row(&mut s, &reference, 1, p) {
+        // On A's own row the dialog offers P as one that cannot stand there, with the reason; picked all the same, it
+        // is refused naming the device and the part, never a parameter's item.
+        let idx = offer_on_row(&mut s, &reference, 1, p);
+        let Some(Dialog::PartChoose(c)) = s.dialog() else {
+            panic!("{reference}: the part dialog");
+        };
+        let why = c.misfits[idx].clone().unwrap_or_default();
+        assert!(
+            !c.offers[idx].stands && why.contains("has it as its own part already"),
+            "{reference}: {why}"
+        );
+        match s.dispatch("part.pick", &json!({"index": idx + 1})) {
             Outcome::Failed { message } => assert!(
-                message.contains("as its own part already"),
+                message.contains("as its own part already") && !message.contains("item"),
                 "{reference}: {message}"
             ),
             other => panic!("{reference}: P twice as its own: {other:?}"),

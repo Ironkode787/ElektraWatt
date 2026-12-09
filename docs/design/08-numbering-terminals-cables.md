@@ -207,7 +207,14 @@ cross-section, so the wires print the core's values (level 6 of §4.1), not thei
 the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
 the project's colour table are kept, never left out, and the form's list of parts offers such a part with its size in
 its unit (`3G AWG18`). A project whose colour profile does not take a foreign code refuses such a core in words under
-the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. The tag proposed is the
+the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording
+wherever it is written (the form's type, its list of parts, the cable's mark on the page, the part dialog's Data
+column, the part editor's preview): the cores' count, `G` or `X`, and the cross-section they share, in mm² as a bare
+number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`; `5G` for mixed ones). The form reads back
+each: a written type's cross-section is read as Properties reads one (`1,5`, `AWG 20`, `250 kcmil`), and a cable's
+own type, unchanged, is its own cores with every value kept (a foreign colour, a shield, mixed cross-sections), so
+Apply on the form as it opens changes nothing. A table's cross-section cell is read by the same rule (doc 14 §8.4).
+The tag proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,

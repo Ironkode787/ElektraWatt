@@ -452,6 +452,7 @@ error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”),
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty
 part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
 part-misfit-pe = no protective conductor for its PE wire
+part-misfit-own-twice = { $p0 } has it as its own part already; a device has a part as its own once
 
 # The navigators' group rows (output::navigators): the bus navigator's nets and ports, the PLC navigator's modules without a station and racks, the sections, the fluid groups.
 nav-bus-logical = Logical nets

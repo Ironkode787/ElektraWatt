@@ -341,7 +341,7 @@ impl Command for AssignPart {
             extra: ew_schema::Extra::new(),
         };
         let mut notices = Vec::new();
-        for (i, d) in self.devices.iter().enumerate() {
+        for d in &self.devices {
             match self.mode {
                 // A device without a main function (made without a symbol) and without a part of its own takes the
                 // part as its own; one with a part of its own takes it as an added part, with no function, as no
@@ -386,14 +386,14 @@ impl Command for AssignPart {
                         },
                     }
                     // A device holds a part as its own once (EW-INV-027): a use without a number does not take the
-                    // part another use without a number holds.
+                    // part another use without a number holds. The refusal names the device and the part, no
+                    // parameter: the window says it as it stands.
                     let own = parts
                         .iter()
                         .filter(|u| u.added.is_none() && u.part.copy == self.part);
                     if own.count() > 1 {
-                        return Err(CmdError::invalid_params(
+                        return Err(CmdError::rejected(
                             name,
-                            format!("/devices/{i}"),
                             text!(
                                 "refusal-assign-own-twice",
                                 crate::words::device(tx, *d),

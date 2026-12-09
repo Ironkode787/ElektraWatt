@@ -282,6 +282,67 @@ fn project_properties_expose_editable_notice_and_company_name() {
     );
 }
 
+/// The Cable form reads back every type its one wording (`ew_derive::cores_text`) writes (FT-2544): a written type in
+/// mm², AWG or kcmil, with a green-yellow core or without, gives cores that word as the text typed; a cable's own type
+/// is its own cores, an AWG cross-section, a foreign colour and a shield kept, and Apply on the form as it opens
+/// changes nothing.
+#[test]
+fn the_cable_form_reads_back_the_type_it_writes() {
+    let (project, mut records, lib) = common::sample_records();
+    let cable = records
+        .iter()
+        .find_map(|r| match r {
+            Record::Conductor(c) => Some(c.cable),
+            _ => None,
+        })
+        .expect("a cable in the sample");
+    // The cable's cores in AWG 20, the first of them a foreign colour, and a shield.
+    let foreign: ew_schema::ColourSpec = serde_json::from_value(json!([{"foreign": "BR"}])).unwrap();
+    let mut first = true;
+    for r in &mut records {
+        if let Record::Conductor(c) = r
+            && c.cable == cable
+        {
+            c.csa = Some(ew_schema::Csa::Awg(20));
+            if std::mem::take(&mut first) {
+                c.colour = Some(foreign.clone());
+            }
+        }
+    }
+    let shield: ew_schema::Conductor = serde_json::from_value(json!({
+        "id": Uuid::from_u128(0x5_1E1D).to_string(),
+        "cable": cable.to_string(),
+        "core": "SH",
+        "shield": true
+    }))
+    .unwrap();
+    records.push(Record::Conductor(shield));
+    let s = common::session_of(project, records, lib);
+    let words = |cores: &[ew_api::window::TypeCore]| {
+        let cores: Vec<_> = cores.iter().filter(|c| !c.shield).collect();
+        ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
+    };
+    for typed in ["3G1.5", "4X0.75", "7G2.5", "2X AWG20", "3G AWG2/0", "4G 250 kcmil"] {
+        let (cores, part) = s.cable_type(None, typed).expect(typed);
+        assert_eq!((words(&cores), part), (typed.to_owned(), None));
+    }
+    // The cable as the form opens it: its type in AWG, read back as its own cores.
+    let cable = cable.as_uuid();
+    let wires: Vec<Uuid> = s.cable_wires(cable).into_iter().map(|(w, _)| w).collect();
+    let form = s.cable_form(&wires);
+    assert!(form.type_text.ends_with(" AWG20"), "{}", form.type_text);
+    assert_eq!(form.type_text, s.cable_type_text(cable));
+    let (cores, _) = s.cable_type(Some(cable), &form.type_text).expect("its own type");
+    assert_eq!(words(&cores), form.type_text);
+    assert!(cores.iter().any(|c| c.colour.as_ref() == Some(&foreign)), "{cores:?}");
+    assert!(cores.iter().any(|c| c.shield && c.core == "SH"), "{cores:?}");
+    assert_eq!(form.rows, s.cable_wires(cable), "every wire keeps its core");
+    let commands = s
+        .cable_apply(Some(cable), None, &form.type_text, &form.rows)
+        .expect("the form as it opens applies");
+    assert!(commands.is_empty(), "nothing changes");
+}
+
 #[test]
 fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     let (project, records, mut lib) = common::sample_records();
@@ -323,7 +384,7 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     lib.push(shielded_part);
     let s = common::session_of(project, records, lib);
 
-    let (cores, resolved_part) = s.cable_type("SHIELD-2X2X0.5").expect("cable_type");
+    let (cores, resolved_part) = s.cable_type(None, "SHIELD-2X2X0.5").expect("cable_type");
     assert_eq!(resolved_part, Some(part_uuid));
     assert_eq!(
         cores.iter().filter(|c| !c.shield).count(),

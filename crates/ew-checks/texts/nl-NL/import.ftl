@@ -107,6 +107,7 @@ import-tables-cell-not-uint = { -dropped } kolom `{ $column }`: `{ $value }` is 
 import-tables-cell-out-of-range = { -dropped } kolom `{ $column }`: `{ $value }` ligt buiten het bereik
 import-tables-cell-not-int = { -dropped } kolom `{ $column }`: `{ $value }` is geen geheel getal
 import-tables-cell-not-dec = { -dropped } kolom `{ $column }`: `{ $value }` is geen decimaal getal: { $number_why }
+import-tables-cell-not-gauge = { -dropped } kolom `{ $column }`: `{ $value }` is geen AWG-maat (AWG40 tot AWG4/0)
 import-tables-cell-not-bool = { -dropped } kolom `{ $column }`: `{ $value }` is niet true of false
 import-tables-cell-not-date = { -dropped } kolom `{ $column }`: `{ $value }` is geen datum (JJJJ-MM-DD)
 import-tables-cell-list-malformed = { -dropped } kolom `{ $column }`: onjuiste lijst `{ $value }`

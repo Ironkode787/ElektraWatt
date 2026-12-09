@@ -170,23 +170,25 @@ pub fn part_data_text(part: &Part) -> String {
     String::new()
 }
 
-/// Cores in writing: their count, `G` with a green-yellow core else `X`, and their cross-section in mm² when they share
-/// one (`3G1.5`, `4X0.75`, `5G` for mixed or unknown cross-sections).
-pub(crate) fn cores_text<'a>(
+/// Cores in writing, the one wording of a cable's type (the Cable form's type, the cable list, a cable's mark, the part
+/// dialog's Data column): their count, `G` with a green-yellow core else `X`, and the cross-section they share, in mm²
+/// as a bare number and in another unit after a space (`3G1.5`, `4X0.75`, `2X AWG20`, `3G 250 kcmil`; `5G` for mixed or
+/// unknown cross-sections). The Cable form reads back each with a cross-section.
+pub fn cores_text<'a>(
     cores: impl ExactSizeIterator<Item = (Option<&'a ew_schema::ColourSpec>, Option<&'a ew_schema::Csa>)>,
 ) -> String {
     let count = cores.len();
     let mut pe = false;
-    let mut csas = std::collections::BTreeSet::new();
+    let mut csas: Vec<Option<&ew_schema::Csa>> = Vec::new();
     for (colour, csa) in cores {
         pe |= colour.map(crate::text::colour_text).as_deref() == Some("GNYE");
-        csas.insert(match csa {
-            Some(ew_schema::Csa::Mm2(d)) => Some(d.to_string()),
-            _ => None,
-        });
+        if !csas.contains(&csa) {
+            csas.push(csa);
+        }
     }
-    let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-        [Some(one)] => one.clone(),
+    let csa = match csas.as_slice() {
+        [Some(one @ ew_schema::Csa::Mm2(_))] => crate::text::csa_text(one).unwrap_or_default(),
+        [Some(one)] => crate::text::csa_text(one).map(|t| format!(" {t}")).unwrap_or_default(),
         _ => String::new(),
     };
     format!("{count}{}{csa}", if pe { "G" } else { "X" })

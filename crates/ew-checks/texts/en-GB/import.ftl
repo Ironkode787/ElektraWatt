@@ -106,6 +106,7 @@ import-tables-cell-not-uint = { -dropped } column `{ $column }`: `{ $value }` is
 import-tables-cell-out-of-range = { -dropped } column `{ $column }`: `{ $value }` is out of range
 import-tables-cell-not-int = { -dropped } column `{ $column }`: `{ $value }` is not an integer
 import-tables-cell-not-dec = { -dropped } column `{ $column }`: `{ $value }` is not a decimal: { $number_why }
+import-tables-cell-not-gauge = { -dropped } column `{ $column }`: `{ $value }` is not an AWG size (AWG40 to AWG4/0)
 import-tables-cell-not-bool = { -dropped } column `{ $column }`: `{ $value }` is not true or false
 import-tables-cell-not-date = { -dropped } column `{ $column }`: `{ $value }` is not a date (YYYY-MM-DD)
 import-tables-cell-list-malformed = { -dropped } column `{ $column }`: malformed list `{ $value }`

@@ -875,6 +875,8 @@ says! {
         CellNotInt { column, value } = "tables-cell-not-int",
         /// A cell is no decimal (`number_why` says what is wrong with it).
         CellNotDec { column, value, number_why: NumberWhy } = "tables-cell-not-dec",
+        /// A cross-section cell names an AWG gauge that is none (`AWG 50`).
+        CellNotGauge { column, value } = "tables-cell-not-gauge",
         /// A cell is neither `true` nor `false`.
         CellNotBool { column, value } = "tables-cell-not-bool",
         /// A cell is no calendar date `YYYY-MM-DD`.

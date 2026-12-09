@@ -231,45 +231,19 @@ fn parse_dec3(text: &str, typed: &str, wrap: &dyn Fn(String) -> Value) -> Result
         })
 }
 
-/// A cross-section as Properties shows it, or with a space before the gauge: `0.75`, `0.75 mm²`, `AWG18`, `AWG 18`,
+/// A cross-section as Properties shows it, or with a space before the gauge, in any case
+/// ([`ew_import_tables::CsaWritten`], the rule a table's cell is read by): `0.75`, `0.75 mm²`, `AWG18`, `AWG 18`,
 /// `18 AWG`, `AWG2/0`, `250 kcmil`.
-fn parse_csa(text: &str) -> Result<Value, InputError> {
-    let t = text.trim();
+pub(crate) fn parse_csa(text: &str) -> Result<Value, InputError> {
+    use ew_import_tables::CsaWritten;
     // A refusal quotes the text as typed.
-    let awg = |n: &str| -> Result<Value, InputError> {
-        let n = n.trim();
-        let value = if let Some(zeros) = n.strip_suffix("/0") {
-            let k: i64 = zeros
-                .parse()
-                .map_err(|_| invalid(text!("refusal-input-awg", t)))?;
-            if !(1..=4).contains(&k) {
-                return Err(invalid(text!("refusal-input-awg", t)));
-            }
-            1 - k
-        } else {
-            let k: i64 = n.parse().map_err(|_| invalid(text!("refusal-input-awg", t)))?;
-            if !(1..=40).contains(&k) {
-                return Err(invalid(text!("refusal-input-awg", t)));
-            }
-            k
-        };
-        Ok(serde_json::json!({ "awg": value }))
-    };
-    let lower = t.to_ascii_lowercase();
-    if let Some(rest) = lower.strip_prefix("awg") {
-        return awg(rest);
+    let t = text.trim();
+    match CsaWritten::read(t) {
+        CsaWritten::Awg(Some(n)) => Ok(serde_json::json!({ "awg": n })),
+        CsaWritten::Awg(None) => Err(invalid(text!("refusal-input-awg", t))),
+        CsaWritten::Kcmil(n) => parse_dec3(n, t, &|d| serde_json::json!({ "kcmil": d })),
+        CsaWritten::Mm2(n) => parse_dec3(n, t, &Value::String),
     }
-    if let Some(rest) = lower.strip_suffix("awg") {
-        return awg(rest);
-    }
-    if let Some(rest) = lower.strip_suffix("kcmil") {
-        return parse_dec3(rest, t, &|d| serde_json::json!({ "kcmil": d }));
-    }
-    let number = t
-        .strip_suffix("mm²")
-        .or_else(|| t.strip_suffix("mm2"))
-        .unwrap_or(t);
-    parse_dec3(number, t, &Value::String)
 }
 
 /// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.

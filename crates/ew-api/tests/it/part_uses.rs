@@ -1502,10 +1502,29 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     );
     assert!(sound(&s, device, "the block replaced").is_empty());
 
+    // The part dialog foresees the refusal: on A's own row P cannot stand, in words; on A's added row, and another
+    // part on the own row, can.
+    let own_twice = |added: Option<u16>, to: Id<Part>| {
+        let target = PartTarget::Devices {
+            devices: vec![device.as_uuid()],
+            mode: AssignMode::Replace {
+                from: a.as_uuid(),
+                added,
+            },
+        };
+        (s.own_twice_text(&target, &PartPick::Held(to.as_uuid()))).map(|t| t.to_string())
+    };
+    assert_eq!(
+        own_twice(None, p).as_deref(),
+        Some("-102F1 has it as its own part already; a device has a part as its own once")
+    );
+    assert_eq!(own_twice(Some(1), p), None);
+    assert_eq!(own_twice(None, other), None);
+    // The command's refusal names the device by its tag and the part, as it stands.
     let steps = s.history().entries().len();
     let cmd = replace(&s, None, p);
     match s.execute(&cmd) {
-        Err(CmdError::InvalidParams { text, .. }) => assert_eq!(
+        Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.to_string(),
             "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own once: choose another \
              part, or replace one of its added parts instead"

@@ -4,7 +4,9 @@
 //! The Cable form below the shell: the selected wires as a cable's cores, in one step.
 //!
 //! - **The type** is what a person writes: `3G1.5` (three cores, the last green-yellow), `4x0.75` (no green-yellow),
-//!   `2 x 1,5 mm²`, or a cable part's number ([`Session::layout_part_offers`]). A written type's cores follow the
+//!   `2 x 1,5 mm²`, `2X AWG20`, `4G 250 kcmil` (the cross-section read as Properties reads one), or a cable part's
+//!   number ([`Session::layout_part_offers`]). The form shows a cable's type in the one wording of
+//!   [`ew_derive::cores_text`], and reads it back as the cable's own cores. A written type's cores follow the
 //!   harmonised colours of HD 308 S2 up to five cores (`2x`: BN BU; `3x`: BN BK GY; `4x`: BU BN BK GY; `2G`: BN
 //!   GNYE; `3G`: BN BU GNYE; `4G`: BN BK GY GNYE; `5G`: BN BK GY BU GNYE), and are numbered black cores beyond, the
 //!   green-yellow last; each core takes the written cross-section. A part's cores are the part's, as New cable…
@@ -92,29 +94,27 @@ pub struct CableRefused {
 }
 
 /// The written type `text` (module documentation): its core count, whether it has a green-yellow core and its
-/// cross-section; `None` when it is not a type.
-fn written_type(text: &str) -> Option<(usize, bool, Dec3)> {
-    let t: String = text
-        .trim()
-        .to_lowercase()
-        .replace('×', "x")
-        .replace(',', ".")
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    let t = t
-        .strip_suffix("mm²")
-        .or_else(|| t.strip_suffix("mm2"))
-        .unwrap_or(&t);
+/// cross-section, read as Properties reads one (`1,5`, `1.5 mm²`, `AWG20`, `250 kcmil`); `None` when it is not a type.
+/// It reads back every type [`ew_derive::cores_text`] writes with a cross-section (`3G1.5`, `2X AWG20`).
+fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
+    let t = text.trim();
     let digits = t.chars().take_while(char::is_ascii_digit).count();
     let count: usize = t.get(..digits)?.parse().ok()?;
-    let pe = match t.get(digits..=digits)? {
-        "g" => true,
-        "x" => false,
+    let rest = t[digits..].trim_start();
+    let sign = rest.chars().next()?;
+    let pe = match sign.to_ascii_lowercase() {
+        'g' => true,
+        'x' | '×' => false,
         _ => return None,
     };
-    let csa: Dec3 = t.get(digits + 1..)?.parse().ok()?;
-    ((1..=99).contains(&count) && csa > Dec3(0) && (count > 1 || !pe)).then_some((count, pe, csa))
+    let value = crate::output::parse_csa(&rest[sign.len_utf8()..]).ok()?;
+    let csa: Csa = serde_json::from_value(value).ok()?;
+    let some = match &csa {
+        Csa::Mm2(d) | Csa::Kcmil(d) => *d > Dec3(0),
+        Csa::Awg(_) => true,
+        Csa::Unknown(_) => false,
+    };
+    ((1..=99).contains(&count) && some && (count > 1 || !pe)).then_some((count, pe, csa))
 }
 
 /// The colour of a core named by its IEC 60757 colour code (`GNYE` is green and yellow).
@@ -127,7 +127,7 @@ fn colour_of(code: &str) -> Option<ColourSpec> {
 }
 
 /// The cores of a written type (module documentation).
-pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> {
+pub(crate) fn written_cores(count: usize, pe: bool, csa: Csa) -> Vec<TypeCore> {
     let coloured: &[&str] = match (count, pe) {
         (2, false) => &["BN", "BU"],
         (3, false) => &["BN", "BK", "GY"],
@@ -146,7 +146,7 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> 
         .map(|c| TypeCore {
             core: (*c).to_owned(),
             colour: colour_of(c),
-            csa: Some(Csa::Mm2(csa)),
+            csa: Some(csa.clone()),
             shield: false,
             pair: None,
         })
@@ -155,8 +155,8 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> 
 
 /// `count` numbered black cores, the last green-yellow with a protective conductor (`pe`), each of cross-section
 /// `csa`: a control cable's cores, and a written type's beyond five.
-pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> {
-    let csa = Some(Csa::Mm2(csa));
+pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Csa) -> Vec<TypeCore> {
+    let csa = Some(csa);
     let numbered = count.saturating_sub(usize::from(pe));
     let mut cores: Vec<TypeCore> = (1..=numbered)
         .map(|n| TypeCore {
@@ -179,14 +179,6 @@ pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore>
     cores
 }
 
-/// The file spelling of a cross-section in mm² (`1.5`); `None` for another unit.
-fn mm2(csa: &Csa) -> Option<String> {
-    match csa {
-        Csa::Mm2(d) => Some(d.to_string()),
-        _ => None,
-    }
-}
-
 impl Session {
     /// The page the connection `wire` is drawn on, if any.
     pub fn wire_page(&self, wire: Uuid) -> Option<Uuid> {
@@ -207,9 +199,26 @@ impl Session {
         q.conductors().get(core).map(|c| c.cable.as_uuid())
     }
 
-    /// The cores of the cable type `text` (module documentation), with the part's copy ID when `text` names a cable
-    /// part; `None` when it is neither a written type nor a cable part's number.
-    pub fn cable_type(&self, text: &str) -> Option<(Vec<TypeCore>, Option<Uuid>)> {
+    /// The cores of the cable type `text` (module documentation) for the cable `cable` (none: a new one), with the
+    /// part's copy ID when `text` names a cable part; `None` when it is neither a written type nor a cable part's
+    /// number. The cable's own type as the form shows it ([`Session::cable_type_text`]) is its own cores, each value
+    /// kept (a foreign colour, a shield, numbered cores, mixed cross-sections).
+    pub fn cable_type(&self, cable: Option<Uuid>, text: &str) -> Option<(Vec<TypeCore>, Option<Uuid>)> {
+        if let Some(cable) = cable
+            && !text.trim().is_empty()
+            && text.trim() == self.cable_type_text(cable)
+        {
+            let cores = (self.conductors_of(cable).into_iter())
+                .map(|c| TypeCore {
+                    core: c.core.as_str().to_owned(),
+                    colour: c.colour,
+                    csa: c.csa,
+                    shield: c.shield,
+                    pair: c.pair,
+                })
+                .collect();
+            return Some((cores, None));
+        }
         if let Some((count, pe, csa)) = written_type(text) {
             return Some((written_cores(count, pe, csa), None));
         }
@@ -276,13 +285,13 @@ impl Session {
     /// each wire whose potential says PE, and one of another colour for each other wire (a green-yellow core is never
     /// given to another wire, so a 3G cable takes two wires that are no PE); the closest core count first, then
     /// the cross-section of the size `proposed`, then unshielded, then by number. Each is its number and its words,
-    /// `number · 3G1.5 · BN BU GNYE` (`3G AWG18` for another unit).
+    /// `number · 3G1.5 · BN BU GNYE`, the type as [`ew_derive::cores_text`] words it (`3G AWG18` for another unit).
     pub fn cable_parts_for(&self, wires: &[Uuid], proposed: &str) -> Vec<(String, String)> {
         let pe_wires = wires
             .iter()
             .filter(|w| self.wires_say_pe(std::slice::from_ref(*w)))
             .count();
-        let want = written_type(proposed).map(|t| t.2.to_string());
+        let want = written_type(proposed).and_then(|t| ew_derive::text::csa_text(&t.2));
         let mut fit: Vec<(usize, bool, bool, String, String)> = Vec::new();
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
@@ -292,7 +301,6 @@ impl Session {
             let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
             let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
             let green_yellow_cores = cores.iter().filter(|c| c.colour.as_ref() == Some(&gnye)).count();
-            let green_yellow = green_yellow_cores > 0;
             // A cross-section in mm², AWG or kcmil is a word (`1.5`, `AWG18`); a core without one has none.
             let csas: BTreeSet<Option<String>> = cores
                 .iter()
@@ -304,23 +312,14 @@ impl Session {
                 continue;
             }
             let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-                [Some(one)] => one.clone(),
-                _ => String::new(),
+                [Some(one)] => Some(one.clone()),
+                _ => None,
             };
-            // `3G1.5`, and `3G AWG18` for another unit.
-            let gap = if csa.is_empty() || cores.iter().all(|c| matches!(c.csa, Some(Csa::Mm2(_)))) {
-                ""
-            } else {
-                " "
-            };
-            let size = format!(
-                "{}{}{gap}{csa}",
-                cores.len(),
-                if green_yellow { "G" } else { "X" }
-            );
+            // The type as the cable will read it (`3G1.5`, `3G AWG18`).
+            let size = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
             let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
             let words = format!("{number} \u{b7} {size} \u{b7} {}", names.join(" "));
-            let off = want.as_ref() != Some(&csa);
+            let off = want.is_none() || want != csa;
             fit.push((cores.len() - wires.len(), off, shielded, number, words));
         }
         fit.sort();
@@ -369,8 +368,8 @@ impl Session {
     }
 
     /// The Cable form of the wires `wires` (module documentation). Without a cable among them the type proposed is
-    /// `<n>X<cross-section>` with the first wire's effective cross-section in mm² (1.5 when it has none), or
-    /// `<n>G<cross-section>` when the potential of one of the wires says PE.
+    /// `<n>X<cross-section>` with the first wire's effective cross-section in its unit (`2X1.5`, `2X AWG18`; 1.5 mm²
+    /// when it has none), or `<n>G<cross-section>` when the potential of one of the wires says PE.
     pub fn cable_form(&self, wires: &[Uuid]) -> CableForm {
         let q = self.query();
         let cable = wires.iter().find_map(|w| self.cable_of_wire(*w));
@@ -386,14 +385,16 @@ impl Session {
                     .and_then(|w| {
                         q.get::<ew_derive::ConnWireProps>(Id::from_uuid(*w))
                             .first()
-                            .and_then(|(_, e)| e.csa.as_ref().and_then(|p| mm2(&p.value)))
+                            .and_then(|(_, e)| e.csa.as_ref().map(|p| p.value.clone()))
                     })
-                    .unwrap_or_else(|| "1.5".to_owned());
+                    .filter(|c| !matches!(c, Csa::Unknown(_)))
+                    .unwrap_or(Csa::Mm2(Dec3(1_500)));
                 // With a protective conductor among the wires the type has its green-yellow core (`3G2.5`), or the
                 // PE wire would get no core.
                 let pe = self.wires_say_pe(wires);
-                let sign = if pe { "G" } else { "X" };
-                (String::new(), format!("{}{sign}{csa}", wires.len()), Vec::new())
+                let cores = written_cores(wires.len(), pe, csa);
+                let text = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
+                (String::new(), text, Vec::new())
             }
         };
         for w in wires {
@@ -401,7 +402,9 @@ impl Session {
                 rows.push((*w, String::new()));
             }
         }
-        let cores = self.cable_type(&type_text).map(|(c, _)| c).unwrap_or_default();
+        let cores = (self.cable_type(cable, &type_text))
+            .map(|(c, _)| c)
+            .unwrap_or_default();
         let length = cable
             .and_then(|c| q.devices().get(Id::from_uuid(c)).cloned())
             .and_then(|d| match d.aspects.cable.as_ref().map(|c| &c.length) {
@@ -454,7 +457,7 @@ impl Session {
         rows: &[(Uuid, String)],
     ) -> Result<Vec<Box<dyn DynCommand>>, CableRefused> {
         let refused = |key: &'static str, args: Vec<String>| CableRefused { key, args };
-        let Some((cores, part)) = self.cable_type(type_text) else {
+        let Some((cores, part)) = self.cable_type(cable, type_text) else {
             return Err(refused(
                 key!("error-cable-type"),
                 vec![type_text.trim().to_owned()],
@@ -659,18 +662,16 @@ mod tests {
         assert_eq!(cores("2g1.5"), ["BN", "GNYE"]);
         assert_eq!(cores("4x0.75"), ["BU", "BN", "BK", "GY"]);
         assert_eq!(cores("7G1.5"), ["1", "2", "3", "4", "5", "6", "GNYE"]);
-        assert_eq!(
-            written_type("3G1.5").map(|t| t.2.to_string()),
-            Some("1.5".to_owned())
-        );
-        for not in ["", "G1.5", "3G", "3Y1.5", "0x1.5", "1G1.5", "3x0"] {
+        assert_eq!(written_type("3G1.5").map(|t| t.2), Some(Csa::Mm2(Dec3(1_500))));
+        assert_eq!(written_type("2x awg 20").map(|t| t.2), Some(Csa::Awg(20)));
+        for not in ["", "G1.5", "3G", "3Y1.5", "0x1.5", "1G1.5", "3x0", "2X AWG50"] {
             assert_eq!(written_type(not), None, "{not}");
         }
     }
 
     #[test]
     fn rows_keep_their_core_and_new_ones_take_the_next_free() {
-        let t: Vec<TypeCore> = written_cores(3, true, Dec3(1_500));
+        let t: Vec<TypeCore> = written_cores(3, true, Csa::Mm2(Dec3(1_500)));
         let (a, b, c) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let rows = vec![(a, "BU".to_owned()), (b, String::new()), (c, String::new())];
         assert_eq!(
@@ -687,7 +688,7 @@ mod tests {
         let (a, b, c) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let empty = |ws: &[Uuid]| ws.iter().map(|w| (*w, String::new())).collect::<Vec<_>>();
         let cores = |rows: Vec<(Uuid, String)>| rows.into_iter().map(|r| r.1).collect::<Vec<_>>();
-        let three = written_cores(3, true, Dec3(1_500));
+        let three = written_cores(3, true, Csa::Mm2(Dec3(1_500)));
         assert_eq!(
             cores(assign_cores(
                 &three,
@@ -696,7 +697,7 @@ mod tests {
             )),
             ["BU", "GNYE", "BN"]
         );
-        let two = written_cores(2, false, Dec3(1_500));
+        let two = written_cores(2, false, Csa::Mm2(Dec3(1_500)));
         assert_eq!(
             cores(assign_cores(&two, &empty(&[a, b]), &[None, Some(N)])),
             ["BN", "BU"]
@@ -706,7 +707,7 @@ mod tests {
             ["BU", "BN"]
         );
         // A wire of no known type never takes the green-yellow core.
-        let pe = written_cores(2, true, Dec3(1_500));
+        let pe = written_cores(2, true, Csa::Mm2(Dec3(1_500)));
         assert_eq!(
             cores(assign_cores(&pe, &empty(&[a, b]), &[None, None])),
             ["BN", ""]

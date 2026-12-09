@@ -538,9 +538,18 @@ impl<'t> Rd<'t> {
         out
     }
 
-    /// A cross-section in mm².
+    /// A cross-section as [`CsaWritten`] reads it (`1.5`, `AWG20`, `250 kcmil`), its number a canonical `Dec3`.
     pub(crate) fn csa(&mut self, col: &str) -> Option<Csa> {
-        self.dec3(col).map(Csa::Mm2)
+        let v = self.text(col);
+        self.parse(col, v, |col, s| match CsaWritten::read(s) {
+            CsaWritten::Mm2(n) => parse_dec3(col, n).map(Csa::Mm2),
+            CsaWritten::Kcmil(n) => parse_dec3(col, n).map(Csa::Kcmil),
+            CsaWritten::Awg(Some(n)) => Ok(Csa::Awg(n)),
+            CsaWritten::Awg(None) => Err(TablesSay::CellNotGauge {
+                column: ew_interop_api::Datum::from_file(col),
+                value: ew_interop_api::Datum::from_file(s),
+            }),
+        })
     }
 
     /// Technical data (doc 03 §7, U-32): `;`-separated `<key>=<value>` items whose value is a quantity
@@ -646,6 +655,48 @@ pub(crate) fn parse_mm(col: &str, s: &str) -> Result<Nm, TablesSay> {
             column: ew_interop_api::Datum::from_file(col),
             value: ew_interop_api::Datum::from_file(s),
         })
+}
+
+/// A cross-section as it is written, in any case, with or without a space before the gauge (doc 08 §4.6): `0.75`,
+/// `0.75 mm²`, `AWG18`, `AWG 18`, `18 AWG`, `AWG2/0`, `250 kcmil`. A table's cell, Properties' field and the Cable
+/// form's type read it with this one rule; each reads the number by its own rule for decimals.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CsaWritten<'a> {
+    /// Square millimetres: the number's text.
+    Mm2(&'a str),
+    /// Thousands of circular mils: the number's text.
+    Kcmil(&'a str),
+    /// An AWG gauge as the format stores it (1/0 is 0, 2/0 is −1, down to 4/0); `None` for a gauge that is none
+    /// (`AWG 50`, `AWG x`).
+    Awg(Option<i8>),
+}
+
+impl<'a> CsaWritten<'a> {
+    /// The cross-section written `text` (the type's documentation); a text without a unit is square millimetres.
+    pub fn read(text: &'a str) -> CsaWritten<'a> {
+        let t = text.trim();
+        let gauge = |n: &str| {
+            let n = n.trim();
+            match n.strip_suffix("/0") {
+                Some(zeros) => zeros.parse::<i8>().ok().filter(|k| (1..=4).contains(k)).map(|k| 1 - k),
+                None => n.parse::<i8>().ok().filter(|k| (1..=40).contains(k)),
+            }
+        };
+        // The units are ASCII, so a prefix or suffix found in the lower-case text cuts the text at the same place.
+        let lower = t.to_ascii_lowercase();
+        if lower.starts_with("awg") {
+            return CsaWritten::Awg(gauge(&t[3..]));
+        }
+        if lower.ends_with("awg") {
+            return CsaWritten::Awg(gauge(&t[..t.len() - 3]));
+        }
+        if lower.ends_with("kcmil") {
+            return CsaWritten::Kcmil(t[..t.len() - 5].trim());
+        }
+        let number = (lower.strip_suffix("mm²").or_else(|| lower.strip_suffix("mm2")))
+            .map_or(t, |rest| &t[..rest.len()]);
+        CsaWritten::Mm2(number.trim())
+    }
 }
 
 /// The foreign colour notations of doc 14 §4.12 and the IEC 60757 codes they stand for (`BR` for `BN`, D-17).
@@ -879,6 +930,41 @@ mod tests {
             .map(|r| (r.key(), r.get("name").unwrap(), r.line()))
             .collect();
         assert_eq!(rows, [("B", "b", 3), ("C", "d\"d", 5)]);
+    }
+
+    /// A cross-section cell reads as the window's fields read one (FT-2544): mm², AWG and kcmil, a gauge that is none
+    /// refused in words.
+    #[test]
+    fn a_cross_section_cell_reads_every_unit_the_window_takes() {
+        let mut findings = Findings::default();
+        let t = table_of(
+            "key,name\nA,1.5\nB,1.5 mm²\nC,AWG20\nD,18 AWG\nE,AWG2/0\nF,250 kcmil\nG,AWG 50\n",
+            &mut findings,
+        );
+        let read: Vec<Result<Csa, TablesSay>> = t
+            .rows()
+            .map(|r| {
+                let mut rd = r.reader();
+                let csa = rd.csa("name");
+                rd.finish().map(|()| csa.unwrap())
+            })
+            .collect();
+        let gauge = TablesSay::CellNotGauge {
+            column: ew_interop_api::Datum::from_file("name"),
+            value: ew_interop_api::Datum::from_file("AWG 50"),
+        };
+        assert_eq!(
+            read,
+            [
+                Ok(Csa::Mm2(Dec3(1_500))),
+                Ok(Csa::Mm2(Dec3(1_500))),
+                Ok(Csa::Awg(20)),
+                Ok(Csa::Awg(18)),
+                Ok(Csa::Awg(-1)),
+                Ok(Csa::Kcmil(Dec3(250_000))),
+                Err(gauge),
+            ]
+        );
     }
 
     fn colour(s: &str, mode: ImportMode) -> Result<ColourSpec, TablesSay> {

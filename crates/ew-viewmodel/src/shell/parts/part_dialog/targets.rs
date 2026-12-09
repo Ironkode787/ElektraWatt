@@ -294,7 +294,7 @@ impl ShellModel {
                 _ => None,
             };
             // What does not fit the devices says why, and for how many (doc 07 §4.3, `PartOffer::misfit`); a cable's
-            // part that does not fit it cannot stand there.
+            // part that does not fit it, and a part a device would hold as its own twice, cannot stand there.
             let mut rows: Vec<(bool, Option<String>, PartOffer)> = std::mem::take(&mut c.offers)
                 .into_iter()
                 .map(|mut o| {
@@ -303,6 +303,11 @@ impl ShellModel {
                         .map(|r| {
                             let args: Vec<&str> = r.args.iter().map(String::as_str).collect();
                             strings::format(Key::run_time(r.key), &args)
+                        })
+                        // A part the device has as its own already cannot be its own a second time.
+                        .or_else(|| {
+                            let why = project.session.own_twice_text(&c.target, &o.pick)?;
+                            Some(crate::shell::text_words(&why))
                         });
                     o.stands &= cable_why.is_none();
                     let why = cable_why.or_else(|| {

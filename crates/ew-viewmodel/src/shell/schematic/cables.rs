@@ -321,7 +321,7 @@ pub(in crate::shell) fn retype(
         .fields
         .iter()
         .find(|f| f.name == "type")
-        .and_then(|f| session.cable_type(&f.value))
+        .and_then(|f| session.cable_type(wires.iter().find_map(|w| session.cable_of_wire(*w)), &f.value))
     else {
         return;
     };
@@ -490,7 +490,7 @@ impl ShellModel {
             None => {
                 let cores = project
                     .session
-                    .cable_type(&type_text)
+                    .cable_type(cable, &type_text)
                     .map(|(c, _)| c)
                     .unwrap_or_default();
                 project.session.assign_cores(&cores, &rows)
@@ -533,7 +533,7 @@ impl ShellModel {
         if cable.is_none() {
             let cores = project
                 .session
-                .cable_type(&type_text)
+                .cable_type(None, &type_text)
                 .map(|(c, _)| c)
                 .unwrap_or_default();
             let words: Vec<(String, String)> = rows

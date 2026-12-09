@@ -433,6 +433,7 @@ error-cable-section-core = Ader { $p0 } heeft een eigen naam nodig (“{ $p1 }�
 error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode; typ er een zoals BK, BN of GNYE, of laat het leeg
 part-misfit-cores = { $p0 } aders, te weinig voor zijn { $p1 } draden
 part-misfit-pe = geen beschermingsleiding voor zijn PE-draad
+part-misfit-own-twice = { $p0 } heeft het al als eigen artikel; een apparaat heeft een artikel maar één keer als eigen artikel
 
 # The navigators' group rows (output::navigators): the bus navigator's nets and ports, the PLC navigator's modules without a station and racks, the sections, the fluid groups.
 nav-bus-logical = Logische netten

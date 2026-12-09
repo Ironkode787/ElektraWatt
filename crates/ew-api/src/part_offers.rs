@@ -974,6 +974,38 @@ impl Session {
         text!("misfit-of", m.count.to_string(), m.of.to_string(), tag, reason)
     }
 
+    /// Why choosing the held part `pick` for `target` would give a device that part as its own twice, which
+    /// `part.assign` refuses (EW-INV-027, doc 12 §2.3): "-102F1 has it as its own part already"; `None` where it does
+    /// not, for a mode that gives no own part (an added part's row, Add part…) and for a part the project does not hold.
+    pub fn own_twice_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        let (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) = (target, pick) else {
+            return None;
+        };
+        let from = match mode {
+            AssignMode::Replace { from, added: None } | AssignMode::ReplaceEverywhere { from } => Some(*from),
+            AssignMode::Own => None,
+            _ => return None,
+        };
+        let q = self.query();
+        let devs = q.devices();
+        let twice = devices.iter().find(|d| {
+            let Some(dev) = devs.get(Id::from_uuid(**d)) else {
+                return false;
+            };
+            let own = dev.parts.iter().filter(|u| u.added.is_none());
+            // The uses without a number that hold the part after the change: the one replaced, and those holding it.
+            let count = match from {
+                Some(from) => own
+                    .filter(|u| u.part.copy.as_uuid() == from || u.part.copy.as_uuid() == *copy)
+                    .count(),
+                // Choose part…: the first use without a number replaced, else one given.
+                None => 1 + own.skip(1).filter(|u| u.part.copy.as_uuid() == *copy).count(),
+            };
+            count > 1
+        })?;
+        Some(text!("part-misfit-own-twice", ew_derive::short_tag(&q, Id::from_uuid(*twice))))
+    }
+
     /// The sentence that says why an offer does not fit `device` ([`OfferMisfit::misfit`], doc 07 §4.3): "It has no pin 4;
     /// -101F1:4 is wired", "Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is 2.5 mm²".
     pub fn misfit_text(&self, device: Uuid, misfit: &ew_derive::Misfit) -> crate::Text {

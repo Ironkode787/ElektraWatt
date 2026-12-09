@@ -183,7 +183,7 @@ impl CableRows {
             return Vec::new();
         };
         match marking {
-            "numbers" => crate::window::numbered_cores(n, self.pe, csa),
+            "numbers" => crate::window::numbered_cores(n, self.pe, ew_schema::Csa::Mm2(csa)),
             "own" => self
                 .table
                 .iter()
@@ -195,7 +195,7 @@ impl CableRows {
                     pair: None,
                 })
                 .collect(),
-            _ => crate::window::written_cores(n, self.pe, csa),
+            _ => crate::window::written_cores(n, self.pe, ew_schema::Csa::Mm2(csa)),
         }
     }
 
@@ -238,22 +238,16 @@ impl CableRows {
         }
     }
 
-    /// The cable as it will read (`3G1.5 · BN BU GNYE`): the cores and the cross-section (`G` with a green-yellow
-    /// core, `X` without), then the cores' designations; `None` while the count or the cross-section does not parse.
+    /// The cable as it will read (`3G1.5 · BN BU GNYE`): the type as [`ew_derive::cores_text`] words it, then the
+    /// cores' designations; `None` while the count or the cross-section does not parse.
     pub fn preview(&self) -> Option<String> {
-        let size = self.size().map(|s| s.to_string()).unwrap_or_default();
         let cores = self.cores_of(&self.marking);
         if cores.is_empty() {
             return None;
         }
-        let green_yellow = cores.iter().any(TypeCore::green_yellow);
+        let size = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
         let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
-        Some(format!(
-            "{}{}{size} \u{b7} {}",
-            cores.len(),
-            if green_yellow { "G" } else { "X" },
-            names.join(" ")
-        ))
+        Some(format!("{size} \u{b7} {}", names.join(" ")))
     }
 }
 

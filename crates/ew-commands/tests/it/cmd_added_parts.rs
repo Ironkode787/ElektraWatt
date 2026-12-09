@@ -1160,12 +1160,10 @@ fn a_replace_names_one_use_by_its_part_and_its_number_on_every_kind_of_device() 
 
         let rev = e.model().rev();
         let refused = e.execute(&replace_use(d, None, p)).expect_err("two own P");
+        // Refused as it stands, naming the device and the part, never a parameter by its position.
         match refused {
-            CmdError::InvalidParams { path, text, .. } => {
-                assert_eq!(
-                    (path.as_str(), text.key()),
-                    ("/devices/0", "refusal-assign-own-twice")
-                );
+            CmdError::Rejected { text, .. } => {
+                assert_eq!(text.key(), "refusal-assign-own-twice");
                 assert!(text.to_string().contains("as its own part already"), "{text}");
             }
             other => panic!("{d:?}: {other:?}"),
