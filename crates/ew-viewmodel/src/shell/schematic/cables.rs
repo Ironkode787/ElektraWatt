@@ -370,7 +370,7 @@ fn coreless(cores: &[ew_api::window::TypeCore], rows: &[(String, String)]) -> Op
     let free_green_yellow = cores
         .iter()
         .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
-        .any(|c| c.colour.iter().map(String::as_str).eq(["GN", "YE"]));
+        .any(ew_api::window::TypeCore::green_yellow);
     Some(if free_green_yellow {
         strings::format(key!("error-cable-wire-no-core-pe"), &[wire])
     } else {

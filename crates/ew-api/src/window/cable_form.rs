@@ -8,7 +8,7 @@
 //!   harmonised colours of HD 308 S2 up to five cores (`2x`: BN BU; `3x`: BN BK GY; `4x`: BU BN BK GY; `2G`: BN
 //!   GNYE; `3G`: BN BU GNYE; `4G`: BN BK GY GNYE; `5G`: BN BK GY BU GNYE), and are numbered black cores beyond, the
 //!   green-yellow last; each core takes the written cross-section. A part's cores are the part's, as New cable…
-//!   makes them.
+//!   makes them, a cross-section in AWG or kcmil and a colour code outside the project's colour table kept.
 //! - **The rows** are the wires with the core each gets ([`Session::cable_form`]): the cores of the cable one of the
 //!   wires already belongs to, then the other wires; a wire keeps its core. A new one takes a core by what its
 //!   potential says it is ([`Session::assign_cores`]: its type, or without one a name that is a type's own word, `N`,
@@ -34,20 +34,36 @@ use serde_json::{Value, json};
 use crate::output::Uuid;
 use crate::{AnyCommand, DynCommand, Session};
 
-/// One core of a cable type: its identification, its colour codes and its cross-section (the file spelling of a
-/// `Csa`, `1.5`).
+/// One core of a cable type: its identification, its colour and its cross-section, as a cable part stores them (an AWG
+/// cross-section and a foreign colour code kept).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TypeCore {
     /// The core's identification (`BN`, `1`).
     pub core: String,
-    /// Its colour codes (one or two); empty when the type gives none.
-    pub colour: Vec<String>,
+    /// Its colour, when the type gives one.
+    pub colour: Option<ColourSpec>,
     /// Its cross-section, when the type gives one.
-    pub csa: Option<String>,
+    pub csa: Option<Csa>,
     /// Whether this conductor is a cable shield.
     pub shield: bool,
     /// Optional twisted-pair index.
     pub pair: Option<u8>,
+}
+
+impl TypeCore {
+    /// Whether the core is the single colour `code`.
+    fn is(&self, code: IecColour) -> bool {
+        self.colour == Some(ColourSpec::one(ColourCode::Iec(code)))
+    }
+
+    /// Whether the core is green-yellow, the protective conductor's colour.
+    pub fn green_yellow(&self) -> bool {
+        self.colour
+            == Some(ColourSpec::two(
+                ColourCode::Iec(IecColour::Gn),
+                ColourCode::Iec(IecColour::Ye),
+            ))
+    }
 }
 
 /// What the Cable form shows for a selection ([`Session::cable_form`]).
@@ -101,12 +117,12 @@ fn written_type(text: &str) -> Option<(usize, bool, Dec3)> {
     ((1..=99).contains(&count) && csa > Dec3(0) && (count > 1 || !pe)).then_some((count, pe, csa))
 }
 
-/// The colour codes of a core named by its colour (`GNYE` is green and yellow).
-fn colour_of(code: &str) -> Vec<String> {
-    if code == "GNYE" {
-        vec!["GN".to_owned(), "YE".to_owned()]
-    } else {
-        vec![code.to_owned()]
+/// The colour of a core named by its IEC 60757 colour code (`GNYE` is green and yellow).
+fn colour_of(code: &str) -> Option<ColourSpec> {
+    let iec = |c: &str| c.parse::<IecColour>().ok().map(ColourCode::Iec);
+    match code {
+        "GNYE" => Some(ColourSpec::two(iec("GN")?, iec("YE")?)),
+        _ => iec(code).map(ColourSpec::one),
     }
 }
 
@@ -130,7 +146,7 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> 
         .map(|c| TypeCore {
             core: (*c).to_owned(),
             colour: colour_of(c),
-            csa: Some(csa.to_string()),
+            csa: Some(Csa::Mm2(csa)),
             shield: false,
             pair: None,
         })
@@ -140,12 +156,12 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> 
 /// `count` numbered black cores, the last green-yellow with a protective conductor (`pe`), each of cross-section
 /// `csa`: a control cable's cores, and a written type's beyond five.
 pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> {
-    let csa = Some(csa.to_string());
+    let csa = Some(Csa::Mm2(csa));
     let numbered = count.saturating_sub(usize::from(pe));
     let mut cores: Vec<TypeCore> = (1..=numbered)
         .map(|n| TypeCore {
             core: n.to_string(),
-            colour: vec!["BK".to_owned()],
+            colour: colour_of("BK"),
             csa: csa.clone(),
             shield: false,
             pair: None,
@@ -205,22 +221,11 @@ impl Session {
         let cores = super::cable_edit::cable_command(offer)
             .conductors
             .into_iter()
+            // The part's cores as it stores them: a cross-section in AWG or kcmil and a foreign colour code too.
             .map(|c| TypeCore {
                 core: c.core.as_str().to_owned(),
-                colour: c
-                    .colour
-                    .iter()
-                    .flat_map(ColourSpec::codes)
-                    .filter_map(|code| match serde_json::to_value(code) {
-                        Ok(Value::String(word)) => Some(word),
-                        _ => None,
-                    })
-                    .collect(),
-                // A cross-section in AWG or kcmil and a foreign colour code are left out, as the form always left them.
-                csa: match c.csa {
-                    Some(Csa::Mm2(d)) => Some(d.to_string()),
-                    _ => None,
-                },
+                colour: c.colour,
+                csa: c.csa,
                 shield: c.shield,
                 pair: c.pair,
             })
@@ -472,8 +477,8 @@ impl Session {
         };
         let spec = |c: &TypeCore| {
             let mut s = json!({ "core": c.core, "wires": wires_of(&c.core) });
-            if !c.colour.is_empty() {
-                s["colour"] = json!(c.colour);
+            if let Some(colour) = &c.colour {
+                s["colour"] = json!(colour);
             }
             if let Some(csa) = &c.csa {
                 s["csa"] = json!(csa);
@@ -516,11 +521,13 @@ impl Session {
             let Some(t) = cores.iter().find(|t| t.core == c.core.as_str()) else {
                 continue;
             };
-            if t.csa.is_some() && t.csa != c.csa.as_ref().and_then(mm2) {
+            if t.csa.is_some() && t.csa != c.csa {
                 edits.push(edit(KindName::Conductor, c.id.cast(), "csa", json!(t.csa)));
             }
-            if c.colour.is_none() && !t.colour.is_empty() {
-                edits.push(edit(KindName::Conductor, c.id.cast(), "colour", json!(t.colour)));
+            if c.colour.is_none()
+                && let Some(colour) = &t.colour
+            {
+                edits.push(edit(KindName::Conductor, c.id.cast(), "colour", json!(colour)));
             }
         }
         // The wires that change core or leave the cable.
@@ -583,8 +590,6 @@ fn assign_cores(
     rows: &[(Uuid, String)],
     said: &[Option<PotentialType>],
 ) -> Vec<(Uuid, String)> {
-    let is = |t: &TypeCore, codes: &[&str]| t.colour.iter().map(String::as_str).eq(codes.iter().copied());
-    let green_yellow = |t: &TypeCore| is(t, &["GN", "YE"]);
     let mut out: Vec<(Uuid, String)> = rows.to_vec();
     let mut taken: BTreeSet<String> = rows
         .iter()
@@ -600,8 +605,12 @@ fn assign_cores(
         out[i].1 = String::new();
         let said = said.get(i).cloned().flatten();
         let own = match said {
-            Some(PotentialType::N) => cores.iter().find(|t| is(t, &["BU"]) && !taken.contains(&t.core)),
-            Some(PotentialType::Pe) => cores.iter().find(|t| green_yellow(t) && !taken.contains(&t.core)),
+            Some(PotentialType::N) => cores
+                .iter()
+                .find(|t| t.is(IecColour::Bu) && !taken.contains(&t.core)),
+            Some(PotentialType::Pe) => cores
+                .iter()
+                .find(|t| t.green_yellow() && !taken.contains(&t.core)),
             _ => None,
         };
         match own {
@@ -617,7 +626,7 @@ fn assign_cores(
     for i in others {
         if let Some(t) = cores
             .iter()
-            .find(|t| !t.shield && !green_yellow(t) && !taken.contains(&t.core))
+            .find(|t| !t.shield && !t.green_yellow() && !taken.contains(&t.core))
         {
             taken.insert(t.core.clone());
             out[i].1 = t.core.clone();

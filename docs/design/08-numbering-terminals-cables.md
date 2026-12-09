@@ -203,7 +203,9 @@ one of the wires already belongs to), its type as a person writes it (`3G1.5`: t
 `4x0.75`: no green-yellow; or a cable part's number) and the wires with the core each gets, which can be changed. A
 written type gives HD 308 S2's harmonised colours up to five cores (`2x` BN BU, `3x` BN BK GY, `4x` BU BN BK GY, `3G`
 BN BU GNYE, `4G` BN BK GY GNYE, `5G` BN BK GY BU GNYE) and numbered black cores beyond, each core with the written
-cross-section, so the wires print the core's values (level 6 of §4.1), not their potential's. The tag proposed is the
+cross-section, so the wires print the core's values (level 6 of §4.1), not their potential's. A part's number gives
+the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
+the project's colour table are kept, never left out. The tag proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,

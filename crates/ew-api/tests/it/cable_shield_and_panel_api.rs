@@ -313,8 +313,8 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
         "sections": {
             "cable": {"outer_diameter": 7_500_000},
             "cable_cores": [
-                {"core": "1", "colour": ["WH"], "csa": {"mm2": "0.5"}, "pair": 1},
-                {"core": "2", "colour": ["BN"], "csa": {"mm2": "0.5"}, "pair": 1},
+                {"core": "1", "colour": ["WH"], "csa": {"awg": 20}, "pair": 1},
+                {"core": "2", "colour": [{"foreign": "BR"}], "csa": {"awg": 20}, "pair": 1},
                 {"core": "SHIELD", "shield": true}
             ]
         }
@@ -336,6 +336,12 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     );
     assert_eq!(cores[0].pair, Some(1));
     assert_eq!(cores[1].pair, Some(1));
+    // An AWG cross-section and a colour outside the project's colour table are kept as the part stores them (FT-2544).
+    assert_eq!(cores[0].csa, Some(ew_schema::Csa::Awg(20)));
+    assert_eq!(
+        serde_json::to_value(&cores[1].colour).unwrap(),
+        json!([{"foreign": "BR"}])
+    );
 
     let wire = s.query().connections().ids().next().unwrap().as_uuid();
     let cmds = s
@@ -356,6 +362,18 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
             .iter()
             .any(|c| c["core"] == "SHIELD" && c["shield"] == true),
         "expected SHIELD conductor preserved on cable.create: {conductors:#?}"
+    );
+    assert!(
+        conductors
+            .iter()
+            .any(|c| c["core"] == "1" && c["csa"] == json!({"awg": 20}) && c["colour"] == json!(["WH"])),
+        "the AWG cross-section on cable.create: {conductors:#?}"
+    );
+    assert!(
+        conductors
+            .iter()
+            .any(|c| c["core"] == "2" && c["colour"] == json!([{"foreign": "BR"}])),
+        "the foreign colour on cable.create: {conductors:#?}"
     );
 }
 

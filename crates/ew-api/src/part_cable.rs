@@ -16,7 +16,7 @@
 //! Choosing a bus fills the cores as the bus has them ([`bus_cores`]: PROFIBUS A green and B red with a shield, an
 //! Ethernet cable's four or eight cores by pair, …) in the own marking; a bus cable's cores need no cross-section.
 
-use ew_schema::{BusSection, CableCore};
+use ew_schema::{BusSection, CableCore, ColourSpec};
 use ew_units::Dec3;
 use serde_json::{Value, json};
 
@@ -190,7 +190,7 @@ impl CableRows {
                 .map(|(core, colour)| TypeCore {
                     core: core.trim().to_owned(),
                     colour: own_colour(colour),
-                    csa: size.map(|s| s.to_string()),
+                    csa: size.map(ew_schema::Csa::Mm2),
                     shield: false,
                     pair: None,
                 })
@@ -218,7 +218,15 @@ impl CableRows {
         // A row added takes a core the table does not name yet: the proposal's, else the next free number.
         let mut free = proposed
             .into_iter()
-            .map(|c| (c.core, c.colour.concat()))
+            .map(|c| {
+                (
+                    c.core,
+                    c.colour
+                        .as_ref()
+                        .map(ew_derive::text::colour_text)
+                        .unwrap_or_default(),
+                )
+            })
             .chain((1..=MAX_CORES).map(|k| (k.to_string(), String::new())));
         while self.table.len() < n {
             let Some(row) =
@@ -238,7 +246,7 @@ impl CableRows {
         if cores.is_empty() {
             return None;
         }
-        let green_yellow = cores.iter().any(|c| c.colour == ["GN", "YE"]);
+        let green_yellow = cores.iter().any(TypeCore::green_yellow);
         let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
         Some(format!(
             "{}{}{size} \u{b7} {}",
@@ -249,22 +257,23 @@ impl CableRows {
     }
 }
 
-/// An own colour as its codes: the typed text in capitals, two codes joined by `+`, `/` or nothing (`GNYE`); empty
-/// for none.
-fn own_colour(text: &str) -> Vec<String> {
+/// An own colour as its codes: the typed text in capitals, two codes joined by `+`, `/` or nothing (`GNYE`); `None`
+/// for none and for text that is no colour code.
+fn own_colour(text: &str) -> Option<ColourSpec> {
     let t: String = text
         .trim()
         .to_uppercase()
         .chars()
         .filter(|c| !matches!(c, '+' | '/' | ' ' | '-'))
         .collect();
-    if t.is_empty() {
+    let codes = if t.is_empty() {
         Vec::new()
     } else if t.len() == 4 && t.is_ascii() {
         vec![t[..2].to_owned(), t[2..].to_owned()]
     } else {
         vec![t]
-    }
+    };
+    serde_json::from_value(json!(codes)).ok()
 }
 
 /// `cable.<member>`, `cable.core.<row>` or `cable.colour.<row>` as (member, row).
@@ -314,8 +323,8 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
             _ => None,
         })
         .collect();
-    let codes = |c: &CableCore| -> Vec<String> {
-        serde_json::to_value(&c.colour)
+    let codes = |c: Option<&ColourSpec>| -> Vec<String> {
+        serde_json::to_value(c)
             .ok()
             .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
             .unwrap_or_default()
@@ -327,11 +336,11 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
             plain.len().to_string()
         },
         csa: csas.first().cloned().unwrap_or_default(),
-        pe: plain.iter().any(|c| codes(c) == ["GN", "YE"]),
+        pe: plain.iter().any(|c| codes(c.colour.as_ref()) == ["GN", "YE"]),
         marking: "own".to_owned(),
         table: plain
             .iter()
-            .map(|c| (c.core.as_str().to_owned(), codes(c).concat()))
+            .map(|c| (c.core.as_str().to_owned(), codes(c.colour.as_ref()).concat()))
             .collect(),
         shield: cores.iter().any(|c| c.shield),
         bus,
@@ -339,13 +348,16 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
     };
     let held: Vec<(String, Vec<String>)> = plain
         .iter()
-        .map(|c| (c.core.as_str().to_owned(), codes(c)))
+        .map(|c| (c.core.as_str().to_owned(), codes(c.colour.as_ref())))
         .collect();
     let same_size = csas.len() == plain.len() && csas.iter().all(|c| Some(c) == csas.first());
     if same_size
         && let Some(m) = ["hd308", "numbers"].into_iter().find(|m| {
-            let made: Vec<(String, Vec<String>)> =
-                rows.cores_of(m).into_iter().map(|c| (c.core, c.colour)).collect();
+            let made: Vec<(String, Vec<String>)> = rows
+                .cores_of(m)
+                .into_iter()
+                .map(|c| (c.core, codes(c.colour.as_ref())))
+                .collect();
             made == held
         })
     {
@@ -478,15 +490,13 @@ impl Session {
                 // An own colour in the project's codes (a profile's colour name is its code).
                 let colour = if own {
                     let typed = rows.table.get(i).map_or("", |r| r.1.as_str());
-                    self.typed_colours(typed)
-                        .ok()
-                        .and_then(|mut t| t.pop())
-                        .unwrap_or_default()
+                    let codes = self.typed_colours(typed).ok().and_then(|mut t| t.pop());
+                    codes.filter(|c| !c.is_empty()).map(|c| json!(c))
                 } else {
-                    c.colour
+                    c.colour.map(|c| json!(c))
                 };
-                if !colour.is_empty() {
-                    v["colour"] = json!(colour);
+                if let Some(colour) = colour {
+                    v["colour"] = colour;
                 }
                 if let Some(csa) = c.csa {
                     v["csa"] = json!(csa);
