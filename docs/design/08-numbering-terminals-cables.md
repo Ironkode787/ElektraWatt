@@ -206,7 +206,8 @@ BN BU GNYE, `4G` BN BK GY GNYE, `5G` BN BK GY BU GNYE) and numbered black cores 
 cross-section, so the wires print the core's values (level 6 of §4.1), not their potential's. A part's number gives
 the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
 the project's colour table are kept, never left out, and the form's list of parts offers such a part with its size in
-its unit (`3G AWG18`). The tag proposed is the
+its unit (`3G AWG18`). A project whose colour profile does not take a foreign code refuses such a core in words under
+the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. The tag proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
