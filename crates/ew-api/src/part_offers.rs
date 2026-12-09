@@ -1003,7 +1003,10 @@ impl Session {
             };
             count > 1
         })?;
-        Some(text!("part-misfit-own-twice", ew_derive::short_tag(&q, Id::from_uuid(*twice))))
+        Some(text!(
+            "part-misfit-own-twice",
+            ew_derive::short_tag(&q, Id::from_uuid(*twice))
+        ))
     }
 
     /// The sentence that says why an offer does not fit `device` ([`OfferMisfit::misfit`], doc 07 §4.3): "It has no pin 4;

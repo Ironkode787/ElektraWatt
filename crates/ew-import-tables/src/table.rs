@@ -678,7 +678,11 @@ impl<'a> CsaWritten<'a> {
         let gauge = |n: &str| {
             let n = n.trim();
             match n.strip_suffix("/0") {
-                Some(zeros) => zeros.parse::<i8>().ok().filter(|k| (1..=4).contains(k)).map(|k| 1 - k),
+                Some(zeros) => zeros
+                    .parse::<i8>()
+                    .ok()
+                    .filter(|k| (1..=4).contains(k))
+                    .map(|k| 1 - k),
                 None => n.parse::<i8>().ok().filter(|k| (1..=40).contains(k)),
             }
         };

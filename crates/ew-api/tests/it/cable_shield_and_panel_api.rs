@@ -322,7 +322,14 @@ fn the_cable_form_reads_back_the_type_it_writes() {
         let cores: Vec<_> = cores.iter().filter(|c| !c.shield).collect();
         ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
     };
-    for typed in ["3G1.5", "4X0.75", "7G2.5", "2X AWG20", "3G AWG2/0", "4G 250 kcmil"] {
+    for typed in [
+        "3G1.5",
+        "4X0.75",
+        "7G2.5",
+        "2X AWG20",
+        "3G AWG2/0",
+        "4G 250 kcmil",
+    ] {
         let (cores, part) = s.cable_type(None, typed).expect(typed);
         assert_eq!((words(&cores), part), (typed.to_owned(), None));
     }
@@ -334,7 +341,10 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     assert_eq!(form.type_text, s.cable_type_text(cable));
     let (cores, _) = s.cable_type(Some(cable), &form.type_text).expect("its own type");
     assert_eq!(words(&cores), form.type_text);
-    assert!(cores.iter().any(|c| c.colour.as_ref() == Some(&foreign)), "{cores:?}");
+    assert!(
+        cores.iter().any(|c| c.colour.as_ref() == Some(&foreign)),
+        "{cores:?}"
+    );
     assert!(cores.iter().any(|c| c.shield && c.core == "SH"), "{cores:?}");
     assert_eq!(form.rows, s.cable_wires(cable), "every wire keeps its core");
     let commands = s

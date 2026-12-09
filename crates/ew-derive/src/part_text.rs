@@ -188,7 +188,9 @@ pub fn cores_text<'a>(
     }
     let csa = match csas.as_slice() {
         [Some(one @ ew_schema::Csa::Mm2(_))] => crate::text::csa_text(one).unwrap_or_default(),
-        [Some(one)] => crate::text::csa_text(one).map(|t| format!(" {t}")).unwrap_or_default(),
+        [Some(one)] => crate::text::csa_text(one)
+            .map(|t| format!(" {t}"))
+            .unwrap_or_default(),
         _ => String::new(),
     };
     format!("{count}{}{csa}", if pe { "G" } else { "X" })
