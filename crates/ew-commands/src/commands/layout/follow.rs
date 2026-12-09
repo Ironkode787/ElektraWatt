@@ -29,12 +29,12 @@ fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
     let mut out = vec![None; was.len()];
     let mut taken = vec![false; now.len()];
     for step in steps {
-        for i in 0..was.len() {
-            if out[i].is_some() {
+        for (i, to) in out.iter_mut().enumerate() {
+            if to.is_some() {
                 continue;
             }
             if let Some(j) = (0..now.len()).find(|j| !taken[*j] && step(i, *j)) {
-                out[i] = Some(j);
+                *to = Some(j);
                 taken[j] = true;
             }
         }

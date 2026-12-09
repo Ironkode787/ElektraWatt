@@ -444,10 +444,7 @@ fn part_uses_apart(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(),
             continue;
         };
         let mut seen = BTreeSet::new();
-        let twice = d
-            .parts
-            .iter()
-            .find(|u| !seen.insert(u.added.ok_or(u.part.copy)));
+        let twice = d.parts.iter().find(|u| !seen.insert(u.added.ok_or(u.part.copy)));
         if let Some(u) = twice {
             let what = match u.added {
                 Some(n) => format!("two part uses with the added-part number {n}"),
