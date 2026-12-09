@@ -341,7 +341,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Frame {
     // -----------------------------------------------------------------------------------------------------------
     // The bulk card
 
@@ -361,7 +361,9 @@ impl ShellModel {
         };
         self.preview_host_card_as(cmd, reason, origin)
     }
+}
 
+impl ShellModel {
     /// A value of the company standard set in its own form (Colour profile, Wire cross-sections, Numbering): committed
     /// at once when its whole effect is that value (the project record alone, no tag, cross-reference text or wire
     /// number changes), as a Properties row is; else its card, which names what else changes.
@@ -383,7 +385,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// [`ShellModel::preview_host_card`] with the card's origin (the part card).
     pub(super) fn preview_host_card_as(
         &mut self,
@@ -429,7 +433,9 @@ impl ShellModel {
         });
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// Apply on a bulk card: a fresh card commits one transaction; a stale one previews the same parameters again and
     /// shows a fresh card (a second Apply), as the reorder card does.
     pub(super) fn apply_bulk_card(&mut self, card: Card) -> Outcome {
@@ -638,7 +644,9 @@ impl ShellModel {
         let out = self.renumber_pages(&section, start, p);
         self.form_done(ACTION, out)
     }
+}
 
+impl Frame {
     /// The `page.renumber` of [`ShellModel::act_pages_renumber`] once its start is known.
     fn renumber_pages(&mut self, section: &str, start: u32, p: &Map<String, Value>) -> Outcome {
         let step = match uint_param(p, "step") {
@@ -671,7 +679,9 @@ impl ShellModel {
             keep_gaps,
         })
     }
+}
 
+impl ShellModel {
     /// `devices.renumber {scope?, scheme?, include_frozen?, only_nonconforming?}` (Tools, Renumber devices…):
     /// `numbering.renumber` of the project, the current page or the selected devices, opening the `bulk` card. Without
     /// `scheme` the window opens the dialog (Scope, Scheme, Include frozen tags, Only non-conforming tags); headless the
@@ -747,7 +757,9 @@ impl ShellModel {
         let out = self.renumber_devices(&scope, &scheme, p);
         self.form_done(ACTION, out)
     }
+}
 
+impl Frame {
     /// The `numbering.renumber` of [`ShellModel::act_devices_renumber`] once its scheme is known.
     fn renumber_devices(&mut self, scope: &str, scheme: &str, p: &Map<String, Value>) -> Outcome {
         let Ok(scheme) = serde_json::from_value::<NumberingScheme>(Value::String(scheme.to_owned())) else {
@@ -789,7 +801,9 @@ impl ShellModel {
             },
         })
     }
+}
 
+impl ShellModel {
     /// `wires.renumber {scope?, include_frozen?}` (Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…, doc 08 §5.4):
     /// `numbering.renumber_wires` in its card at once, no dialog: on the selected wires where wires are selected, else on
     /// the page on show. The card's scope and tick run it again with the one they change (an open card keeps the

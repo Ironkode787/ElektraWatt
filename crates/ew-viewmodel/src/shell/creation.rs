@@ -627,7 +627,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// Counts what moves when the question's page takes the grid `word` (`page.set_grid`'s preview), for its foot.
     pub(super) fn refresh_grid_fit(&mut self, word: &str) {
         let Some(page) = self.tools.grid_fit.as_ref().map(|g| g.page) else {

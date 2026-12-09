@@ -1594,7 +1594,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-link")),
         }
     }
+}
 
+impl Frame {
     /// The submission of the tool and grid commands: the GUI in the window, the script's command log headless.
     pub(super) fn tool_submit(&self) -> Submit {
         Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file))
@@ -1676,7 +1678,9 @@ impl ShellModel {
             self.tools.overlay = overlay;
         }
     }
+}
 
+impl ShellModel {
     /// `Commit(cmd)` of the tool host: [`ShellModel::commit`] with the tool's kept preview of `cmd` when it is
     /// fresh, else `cmd` executed. A read-only project refuses before anything runs.
     pub(super) fn run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {

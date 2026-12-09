@@ -63,7 +63,9 @@ impl ShellModel {
             copies,
         })
     }
+}
 
+impl Frame {
     /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
     /// [`ShellModel::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
     /// leaves selected texts and boxes on the page (`stays`, the line that says so), or `always`, the preview card that
@@ -123,7 +125,9 @@ impl ShellModel {
         let origin = CardOrigin::Bulk { rows, lead };
         Some(self.preview_host_card_as(cmd, reason, origin))
     }
+}
 
+impl ShellModel {
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
     /// symbols of the page shown onto the schematic page of folio `page` where they stand (`new`: a new page where a made
     /// page of this one's kind goes, its folio as New page proposes it, [`ShellModel::new_page_folio`]), one undo step.

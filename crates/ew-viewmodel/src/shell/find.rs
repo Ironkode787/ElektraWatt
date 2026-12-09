@@ -263,7 +263,9 @@ impl ShellModel {
         }
         outcome
     }
+}
 
+impl Frame {
     /// `find.replace_all` (Ctrl+Enter in the pane, Edit ▸ Replace all): the results' `fields.set_many`, previewed,
     /// always through the card. Stale results, or results of another query, are searched again first.
     pub(crate) fn act_find_replace_all(&mut self) -> Outcome {

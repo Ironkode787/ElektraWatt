@@ -342,7 +342,9 @@ impl ShellModel {
         }
         outcome
     }
+}
 
+impl Frame {
     /// `navigator.delete {kind?}`: one `edit.delete` of the acted rows' records, on the host card.
     pub(crate) fn act_navigator_delete(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
@@ -381,7 +383,9 @@ impl ShellModel {
         };
         self.preview_host_card(&DeleteSelection { targets }, key!("reason-nav-delete"))
     }
+}
 
+impl ShellModel {
     /// `navigator.rename {kind?, text?, cancel?}`: opens the cursor row's label editor, commits `text` to the
     /// row's route, or (`cancel`) closes the editor.
     pub(crate) fn act_navigator_rename(&mut self, p: &Map<String, Value>) -> Outcome {
