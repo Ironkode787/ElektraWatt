@@ -752,10 +752,10 @@ is not built for them). What the person did while one ran can meet another thing
   available. So the newest toast in a replay's state can be that one where the window's was another, and a close of
   the print's toast (`"toast":"print"`) closes the replay's or says `lacks`. Cancel on the print's row of the Jobs pane
   is written `{"action":"jobs.cancel","params":{"job":"print"}}`: it does nothing in the replay, and the transcript
-  says `{"lacks":{"job":"print"},…}`. A Cancel that names no job (the command: the newest running job) cancelled the
-  print in the window; in the replay it is `done` on the newest export that runs there, whose wait line then shows
-  "Export cancelled; no file written." where the window wrote the file, or it is `refused`
-  (`reason-no-running-job`) where no export runs.
+  says `{"lacks":{"job":"print"},…}`. The window never writes a Cancel that names no job: the Jobs pane's Cancel names
+  its row's, and `jobs.cancel` has no menu entry, key or place in the command search. Such a line, written or edited
+  by hand, cancels the newest job that runs: in a replay an export, never the print, whose wait line then takes its end
+  as cancelled, no file written; with no export running it is `refused` (`reason-no-running-job`).
 
 **The dispatch log.** `ShellModel`'s dispatch log (`set_dispatch_log`, `take_dispatch_log`), on for the visual runner
 and for a session record and off otherwise, keeps for every dispatch the action, its parameters, the outcome's word, a
