@@ -39,9 +39,10 @@ pub enum ArgClass {
 /// a library's own text ([`ReaderSaid`]), a nested [`Say`], a member of a column map or a word of the program (a value of
 /// a [`Word`] type). A bare `String` is none of them, so it cannot be an argument.
 ///
-/// No type can tell prose from data, so none claims to: text enters an argument by two named constructors only, the
-/// text exactly as the source file has it ([`Datum::from_file`]) and the text a library said ([`ReaderSaid::of`]), and a
-/// reader of a diff sees the claim at the call site. A sentence of the program does not become an argument by a
+/// No type can tell prose from data, so none claims to: text enters an argument by three named constructors only, the
+/// text exactly as the source file has it ([`Datum::from_file`]), a value the importer made itself
+/// ([`Datum::from_importer`]) and the text a library said ([`ReaderSaid::of`]), and a reader of a diff sees the claim
+/// at the call site. A sentence of the program does not become an argument by a
 /// conversion, and an importer cannot hand one over in place of a refusal it nests (a [`Say`], which the program words)
 /// nor English text in place of a word:
 ///
@@ -66,8 +67,9 @@ pub trait ArgType {
 }
 
 /// Text taken from the source file (a name, a value as typed, a path inside the archive): what a person wrote, which no
-/// language changes. It enters an argument by [`Datum::from_file`] and by nothing else, so that a reader of a diff sees at
-/// the call site the claim that the text is the file's and not the program's.
+/// language changes; or a value the importer made itself (a number it computed, a letter it gives). It enters an
+/// argument by [`Datum::from_file`] or [`Datum::from_importer`] and by nothing else, so that a reader of a diff sees at
+/// the call site the claim whose value it is.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FromSource(String);
 
@@ -86,6 +88,13 @@ impl Datum {
     /// the program wrote is passed here.
     pub fn from_file(text: impl AsRef<str>) -> Datum {
         Datum::Text(FromSource(text.as_ref().to_owned()))
+    }
+
+    /// A value the importer made itself, not text of the file: a number it computed (how far it moved a point, a
+    /// scaling factor; a text formats it by `DECIMAL`), the letter it gives where the file has none. Shown as it is,
+    /// as a value of the file is; no word or sentence of the program is passed here.
+    pub fn from_importer(value: impl std::fmt::Display) -> Datum {
+        Datum::Text(FromSource(value.to_string()))
     }
 }
 

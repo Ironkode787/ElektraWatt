@@ -1469,7 +1469,7 @@ pub fn map(inp: &Inputs<'_>, used: &mut BTreeSet<String>, findings: &mut Finding
         let loc = mx.findings.loc(Some(&folio), None, None);
         let say = QetSay::ElementsUnlabelled {
             count: n.into(),
-            letter: ew_interop_api::Datum::from_file(FALLBACK_LETTER),
+            letter: ew_interop_api::Datum::from_importer(FALLBACK_LETTER),
         };
         mx.findings.push(UNLABELED, Severity::Info, loc, say);
     }

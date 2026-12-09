@@ -242,12 +242,12 @@ pub fn symbols(
                 match factor {
                     Some(factor) => DxfSay::PinsSnappedScalable {
                         block: ew_interop_api::Datum::from_file(name),
-                        moved: ew_interop_api::Datum::from_file(moved),
-                        factor: ew_interop_api::Datum::from_file(factor),
+                        moved: ew_interop_api::Datum::from_importer(moved),
+                        factor: ew_interop_api::Datum::from_importer(factor),
                     },
                     None => DxfSay::PinsSnapped {
                         block: ew_interop_api::Datum::from_file(name),
-                        moved: ew_interop_api::Datum::from_file(moved),
+                        moved: ew_interop_api::Datum::from_importer(moved),
                     },
                 },
             ));

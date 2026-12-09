@@ -309,8 +309,9 @@ own `record-<kind>-name`); a nested refusal (a `Say`: an element definition a pr
 own); a member of a column map (`PartMember`, made from the importer's member type, `ReportMember`, from its table's
 name: the one text of that member, `ew_derive::part_fields::member_text`, which the mapping form shows too); or the text
 a library said of an error it met (`ReaderSaid`). **No type can tell prose from data, so none claims to:** text enters an
-argument by two named constructors only, the text exactly as the source file has it (`Datum::from_file`) and the text a
-library said (`ReaderSaid::of`); nothing else is text, and a reader of a diff sees the claim at the call site. An error
+argument by three named constructors only, the text exactly as the source file has it (`Datum::from_file`), a value
+the importer made itself (`Datum::from_importer`: a number it computed, a letter it gives) and the text a library said
+(`ReaderSaid::of`); nothing else is text, and a reader of a diff sees the claim at the call site. An error
 type of this workspace (a decimal, a date, a colour, an image's asset rules, a row of the symbol map, a refused DWG) is
 never quoted: each of its reasons is a word of the program or a kind of its own, matched exhaustively where the error
 type is exhaustive (the asset rules), by a word for the reason it cannot say otherwise where it is not (`IdentWhy`,
