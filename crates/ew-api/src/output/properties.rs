@@ -986,6 +986,43 @@ fn added_numbers_read_only(built: &mut [Built]) {
     }
 }
 
+/// The Parts row of one device names each part use as every text names it to a person (`ew_derive::layout::use_name`,
+/// as the Unplaced devices rows do), so that two uses of one part read apart ("A9F78116 · added part 1 × 1"), in the
+/// window's language; its text is their English.
+fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
+    let [device] = targets else {
+        return;
+    };
+    let Some(device) = q
+        .devices()
+        .get(Id::from_uuid(*device))
+        .filter(|d| !d.parts.is_empty())
+    else {
+        return;
+    };
+    let Some(b) = built.iter_mut().find(|b| b.row.path == "parts") else {
+        return;
+    };
+    let RowValue::One { text, .. } = &mut b.row.value else {
+        return;
+    };
+    let between = |s: &str| crate::Text::bare(crate::TextArg::Plain(s.to_owned()));
+    let uses: Vec<crate::TextArg> = (device.parts.iter())
+        .map(|u| {
+            let name = ew_derive::layout::use_name(q, device, &u.part, u.added);
+            let qty = crate::TextArg::Plain(u.qty.to_string());
+            crate::TextArg::List(ew_l10n::List::new(
+                vec![crate::TextArg::Text(name), qty],
+                between(" × "),
+                between(" × "),
+            ))
+        })
+        .collect();
+    let word = crate::Text::bare(ew_l10n::List::new(uses, between(", "), between(", ")));
+    *text = word.to_string();
+    b.row.words = vec![word];
+}
+
 /// A configuration project's address profile is a choice of the profiles at hand (the built-ins and
 /// the project's copies) by their references, which `plc.set_profile` pins through
 /// [`Session::layout_edit`].

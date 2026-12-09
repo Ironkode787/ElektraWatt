@@ -24,6 +24,18 @@ fn uses(s: &Session, device: Id<Device>) -> Uses {
         .collect()
 }
 
+/// The text of `device`'s Parts row in Properties (its English, which the command line prints).
+fn parts_row(s: &Session, device: Id<Device>) -> String {
+    let sheet = s.property_sheet(&[device.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+        .find(|r| r.key == "device/parts")
+        .expect("the Parts row");
+    match &row.value {
+        ew_api::output::RowValue::One { text, .. } => text.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
 /// The placement `p`'s added-part number.
 fn added(s: &Session, p: Id<Placement>) -> Option<u16> {
     s.query().table::<Placement>().get(p).expect("the placement").added
@@ -321,6 +333,11 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
         );
     }
     assert_eq!(uses(&s, device), [own, (part, Some(1)), (part, Some(2))]);
+    assert!(
+        parts_row(&s, device).ends_with(", OWN-AUX-11 · added part 1 × 1, OWN-AUX-11 · added part 2 × 1"),
+        "the Parts row reads the two apart: {}",
+        parts_row(&s, device)
+    );
     common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
     common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
     assert_eq!(
