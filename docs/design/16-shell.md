@@ -650,6 +650,9 @@ thing by such a count named another thing in the replay, or none, from there on.
 | A row or a column of a form's table | Its index | The form is named, and only its lines change its rows |
 
 A hand-written script may still give a job or a notification by its number: a number goes to the action as written.
+The Jobs pane keeps the last 20 jobs and the log the last 100 notifications, the oldest finished first to go, and a
+replay that ran a print or showed a notification at another line keeps others at that edge: a line that names a thing
+by a far place (`pdf 19`) can find it gone there and lacks it, never another thing.
 
 **The replay's clock.** Nothing of a record's replay happens by the runner's own time: the runner reads the header's
 `"clock":"lines"` and runs the window on its lines' clock (`Clock::Lines`), whose frames change no state. A script
