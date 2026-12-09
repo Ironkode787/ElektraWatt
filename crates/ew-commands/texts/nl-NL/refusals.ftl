@@ -1044,10 +1044,10 @@ refusal-supply-frequency = de frequentie van de voeding is 0 voor gelijkspanning
 refusal-supply-current = de voorbeveiliging en de kortsluitstroom moeten boven 0 liggen, zoals 63 A of 10 kA
 # terminal.add, terminal.insert, terminal.move and conductor.add.
 refusal-terminal-add-none = geef ten minste één klem om toe te voegen
-refusal-terminal-insert-splits-group = invoegen vóór klem { $p0 } zou brugroep { $p1 } splitsen (klemmen { $p2 }); voeg in vóór klem { $p3 } of na klem { $p4 }, of verwijder eerst de brug van de groep daar
+refusal-terminal-insert-splits-group = invoegen vóór klem { $p0 } zou bruggroep { $p1 } splitsen (klemmen { $p2 }); voeg in vóór klem { $p3 } of na klem { $p4 }, of verwijder eerst de brug van de groep daar
 refusal-terminal-move-remedy-outside = zet de klemmen vóór klem { $p0 } of na klem { $p1 }, of verwijder eerst de brug van de groep daar
 refusal-terminal-move-remedy-remove = haal klem { $p0 } eerst uit de groep (verwijder zijn bruggen), of verplaats de hele groep
-refusal-terminal-move-splits-group = de verplaatsing zou brugroep { $p0 } splitsen (klemmen { $p1 }); { $p2 }
+refusal-terminal-move-splits-group = de verplaatsing zou bruggroep { $p0 } splitsen (klemmen { $p1 }); { $p2 }
 refusal-conductor-not-cable = het apparaat is geen kabel; kies een apparaat met het aspect kabel
 refusal-cable-delete-not-cable = { $p0 } is geen kabel; alleen een kabelapparaat kan hier worden verwijderd
 refusal-conductor-add-none = geef ten minste één ader om toe te voegen
