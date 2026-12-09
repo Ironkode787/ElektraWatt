@@ -28,6 +28,7 @@ use crate::history::Location;
 use crate::key;
 use crate::navigator::{NavMode, NavRow, NavSort, PageNavigator, RowKind};
 use crate::shell::Frame;
+use crate::shell::whole::run_handler;
 use crate::strings;
 use crate::strings::Key;
 
@@ -1681,7 +1682,7 @@ impl ShellModel {
                 return Outcome::Done;
             }
             let step = Map::from_iter([("step".to_owned(), Value::from(dx + dy))]);
-            return self.act_plc_rack_select(&step);
+            return run_handler!(self, "plc.rack_select", &step);
         }
         let g = or_return!(self.group_param(p));
         match self.canvas_mut(g) {

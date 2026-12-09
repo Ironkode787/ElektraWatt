@@ -25,6 +25,7 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::notifications::{Note, Offer};
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -256,10 +257,11 @@ impl ShellModel {
                 let rack = self.rack_offer(station);
                 self.notify_offer(strings::format(key!("toast-station-on-bus-page"), &[&tag]), rack);
             } else if !existing && !open {
-                let _ = self.act_plc_rack_editor(&Map::from_iter([(
-                    "station".to_owned(),
-                    Value::String(station.to_string()),
-                )]));
+                let _ = run_handler!(
+                    self,
+                    "plc.rack_editor",
+                    &Map::from_iter([("station".to_owned(), Value::String(station.to_string()))])
+                );
             }
             return;
         }

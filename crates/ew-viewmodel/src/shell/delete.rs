@@ -20,6 +20,7 @@ use serde_json::{Map, Value, json};
 use super::{Outcome, ShellModel};
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::whole::run_handler;
 use crate::tools::{CanvasEvent, EntityKind, ResultNote, selection_kinds, transform};
 
 /// The wires on the page tables `t` drawn to a connection point of the representations `reps` (whose drawing symbol
@@ -108,7 +109,7 @@ impl ShellModel {
         // In a station's view Delete takes the card under the cursor out of its slot (a valve off its position).
         if self.station_tab().is_some() {
             let empty = Map::from_iter([("op".to_owned(), Value::String("empty".to_owned()))]);
-            return self.act_plc_rack_slot(&empty);
+            return run_handler!(self, "plc.rack_slot", &empty);
         }
         self.cancel_pending_move();
         // A device or a function selected by reference (`select.set` with `tag:…`) is deleted as

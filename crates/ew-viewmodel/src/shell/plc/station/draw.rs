@@ -21,6 +21,7 @@ use crate::area::StationTab;
 use crate::key;
 use crate::shell::creation::PUT_STATION;
 use crate::shell::forms::text_param;
+use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -804,10 +805,11 @@ impl ShellModel {
             // undo step; a page named takes them all, in a row in slot order.
             Ok(Some("draw")) if matches!(string_param(p, "folio"), Ok(None)) => self.draw_own_pages(station),
             Ok(Some("draw")) => self.draw_from_rack(station, None, p),
-            Ok(Some("overview")) => self.act_fluid_generate_overview(&Map::from_iter([(
-                "station".to_owned(),
-                Value::String(station.to_string()),
-            )])),
+            Ok(Some("overview")) => run_handler!(
+                self,
+                "fluid.generate_overview",
+                &Map::from_iter([("station".to_owned(), Value::String(station.to_string()))])
+            ),
             Ok(Some("bus")) => {
                 // The bus page named, else the only one; with none one is made, asking nothing; with several the
                 // window asks which (the button ended in "make one with New page first").
@@ -940,10 +942,11 @@ impl ShellModel {
         }
         match step {
             "bus" => self.put_station_here(device),
-            "fluid" => self.act_fluid_draw_terminal(&Map::from_iter([(
-                "terminal".to_owned(),
-                Value::String(device.to_string()),
-            )])),
+            "fluid" => run_handler!(
+                self,
+                "fluid.draw_terminal",
+                &Map::from_iter([("terminal".to_owned(), Value::String(device.to_string()))])
+            ),
             _ => self.arm_station_box(device),
         }
     }

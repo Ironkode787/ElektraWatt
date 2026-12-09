@@ -14,6 +14,7 @@ use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::navigation::bump;
 use crate::shell::tools::Kept;
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -295,7 +296,7 @@ impl ShellModel {
                 };
                 params.insert("config".to_owned(), Value::String(config.to_string()));
             }
-            return self.act_plc_add_to_plc(&params);
+            return run_handler!(self, "plc.add_to_plc", &params);
         }
         // A layout row's choice or toggle is its text.
         if matches!(row.route, crate::properties::EditRoute::Command { .. }) {

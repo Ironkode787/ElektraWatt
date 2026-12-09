@@ -759,10 +759,6 @@ pub fn find(id: &ActionId) -> Option<&'static ActionMeta> {
 
 /// Whether a row of the table is `id`, read when it compiles: `run_handler!` asserts it, so a misspelt id does not
 /// compile.
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) writes the first run_handler!"
-)]
 pub(crate) const fn has_action(id: &str) -> bool {
     let id = id.as_bytes();
     let mut s = 0;

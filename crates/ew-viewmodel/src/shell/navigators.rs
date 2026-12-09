@@ -40,6 +40,7 @@ use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::run_handler;
 use crate::strings;
 use crate::tools::{OverlayItem, PreviewState, SelectionChange};
 
@@ -1869,10 +1870,11 @@ impl ShellModel {
             && self.project_session().is_some_and(|s| !s.network_switch(station))
         {
             self.set_cursor(kind, &key);
-            return self.act_plc_rack_editor(&Map::from_iter([(
-                "station".to_owned(),
-                Value::String(station.to_string()),
-            )]));
+            return run_handler!(
+                self,
+                "plc.rack_editor",
+                &Map::from_iter([("station".to_owned(), Value::String(station.to_string()))])
+            );
         }
         // Enter on an Unplaced devices row arms the layout place tool (Device) or gland place tool (Cable) on the
         // focused panel page.

@@ -23,6 +23,7 @@ use super::part_dialog::{BusPart, PartChooser, card_fields, draft_refusal, match
 use crate::key;
 use crate::properties::PartCard;
 use crate::shell::Frame;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, FormDialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 use ew_api::commands::DeletePartCopy;
@@ -2267,7 +2268,7 @@ impl ShellModel {
                     .is_some_and(|t| t.cursor == Some(crate::area::StationCursor::Head));
                 if from_head && self.station_draft().is_some_and(|d| d.head.is_none()) {
                     let head = Map::from_iter([("head".to_owned(), Value::String(number))]);
-                    let _ = self.act_plc_rack_set(&head);
+                    let _ = run_handler!(self, "plc.rack_set", &head);
                 }
                 Outcome::Done
             }

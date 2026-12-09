@@ -97,13 +97,7 @@ impl Whole {
     pub(crate) fn dispatch(&mut self, action: &ActionId, params: &Value) -> Outcome {
         self.shell.dispatch(action, params)
     }
-}
 
-#[expect(
-    dead_code,
-    reason = "no area is converted yet: plc's package (WP-19) calls them first"
-)]
-impl Whole {
     /// Runs the handler of action `action` alone, as a direct call of it did: no gate, no log entry, no closing step,
     /// no alias resolution and no question for a missing parameter. Reached only through [`run_handler!`], which
     /// refuses at compile time an id that no row of the table has.
@@ -113,7 +107,13 @@ impl Whole {
             None => failed(key!("error-unknown-action"), &[action]),
         }
     }
+}
 
+#[expect(
+    dead_code,
+    reason = "no area is converted yet: plc's package (WP-19) calls them first"
+)]
+impl Whole {
     /// The shell seen as area `S`'s, to read. (Not `area`: the frame's `area` is the canvas area.)
     pub(crate) fn lens<S: AreaState>(&self) -> &Area<S> {
         Area::ref_cast(&self.shell)
@@ -157,10 +157,6 @@ impl<S: AreaState> Area<S> {
 
 /// `run_handler!(self, "<action id>", &params)`: the handler of the action alone ([`Whole::run_handler`], decision
 /// 2). An id that no row of the action table has does not compile.
-#[expect(
-    unused_macros,
-    reason = "no area is converted yet: plc's package (WP-19) calls it first"
-)]
 macro_rules! run_handler {
     ($whole:expr, $id:literal, $params:expr) => {{
         const _: () = assert!(
@@ -170,10 +166,6 @@ macro_rules! run_handler {
         $whole.run_handler($id, $params)
     }};
 }
-#[expect(
-    unused_imports,
-    reason = "no area is converted yet: plc's package (WP-19) calls it first"
-)]
 pub(crate) use run_handler;
 
 impl Deref for ShellModel {

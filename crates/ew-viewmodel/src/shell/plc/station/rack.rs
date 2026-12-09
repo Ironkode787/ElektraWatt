@@ -30,6 +30,7 @@ use crate::area::{StationDraft, StationKind};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::move_page::PageMove;
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use ew_api::AnyCommand;
@@ -1203,7 +1204,7 @@ impl ShellModel {
         // row's change is; the Enter in the view takes it at once (Properties and the Preview each offered an
         // Apply for it, and the line that asked for one stayed after it).
         if out == Outcome::Done && self.property_grid.card().is_some() {
-            out = self.act_preview_apply();
+            out = run_handler!(self, "preview.apply", &Map::new());
         }
         if out == Outcome::Done {
             if let Some(tab) = self.station_tab_mut() {
