@@ -33,6 +33,7 @@ mod mints;
 mod raw_read;
 mod reexports;
 mod repo;
+mod shell_areas;
 mod symbols;
 mod translations;
 mod ui_strings;
@@ -403,6 +404,16 @@ const RULES: &[(&str, &str, Rule)] = &[
             Ok(match &ws.policy.command_names {
                 Some(policy) => command_names::check(&ws.files, policy),
                 None => vec!["ci/dep-rules.toml has no [command_names] section".to_owned()],
+            })
+        },
+    ),
+    (
+        "shell-areas",
+        "a finished area of the shell that reaches past its lens, or a crossing the shell hides (ci/dep-rules.toml)",
+        |_, ws| {
+            Ok(match &ws.policy.shell_areas {
+                Some(policy) => shell_areas::check(&ws.files, policy),
+                None => vec!["ci/dep-rules.toml has no [shell_areas] section".to_owned()],
             })
         },
     ),

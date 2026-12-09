@@ -739,7 +739,7 @@ impl Parsed {
 
     /// The end (exclusive) of the item that starts at `start`: through its matching `}` or its `;`, at a
     /// top-level `,` for a field or arm, or before an unmatched closing delimiter.
-    fn item_end(&self, start: usize) -> usize {
+    pub(crate) fn item_end(&self, start: usize) -> usize {
         let n = self.toks.len();
         let first = self.skip_attrs(start);
         let item_mode = self.starts_item(first);

@@ -265,6 +265,13 @@ path = "crates/ew-derive/src/q.rs"
 function = "typeface_bytes"
 reason = "Q::typeface_bytes, the font file of the project's typeface (doc 09 §4.8): recorded as a read of the project row and of the asset store (DepKey::Assets), as Q::logo_asset is; its file arrives with project.typeface.set, which changes that row"
 
+# The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9; the module doc of
+# xtask/src/shell_areas.rs): a finished area of the shell reaches it through its lens alone, and nothing else reaches the
+# area past its face. `finished` lists the areas converted to their lens, by folder; when the ninth is in, the list goes.
+[shell_areas]
+src = "crates/ew-viewmodel/src"
+finished = ["plc"]
+
 # The command-names rule of `cargo xtask rules` (architecture C3 step 6; the module doc of xtask/src/command_names.rs):
 # in the non-test source of `scope` a command is made from its struct (`AnyCommand::of(&C { … })`) or, for a person's
 # text as its members, named by its type (`AnyCommand::named::<C>(…)`); an `AnyCommand { … }` written by hand, a

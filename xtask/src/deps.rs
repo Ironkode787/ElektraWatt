@@ -57,6 +57,9 @@ pub struct Policy {
     /// Where a command is made by hand or named as text (the command-names rule of `cargo xtask rules`).
     #[serde(default)]
     pub command_names: Option<crate::command_names::Policy>,
+    /// The shell's finished areas (the shell-areas rule of `cargo xtask rules`).
+    #[serde(default)]
+    pub shell_areas: Option<crate::shell_areas::Policy>,
 }
 
 /// One tier of the order of the crates.
