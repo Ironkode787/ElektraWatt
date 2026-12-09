@@ -643,7 +643,7 @@ fn a_copy_offers_the_nodes_its_pages_stand_in_and_refuses_another() {
         Err(CmdError::InvalidParams { path, text, .. }) => {
             assert_eq!(path, "/structure/0");
             assert_eq!(text.key(), "refusal-page-copy-node-not-named");
-            let words = text.to_string();
+            let words = text.english();
             assert!(
                 words.contains("=PUMP2") && words.contains("=PUMP1, +CAB1"),
                 "{words}"

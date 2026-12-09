@@ -199,7 +199,7 @@ fn reimport_entry(code: &str, row: &ReimportRow, file: &str) -> ew_schema::RunEn
         args: Default::default(),
         location: Some(ew_schema::RunLocation {
             file: file.to_owned(),
-            item: Some(row.record.to_string()),
+            item: Some(row.record.english()),
             ..Default::default()
         }),
         targets: vec![ew_schema::RunTarget {

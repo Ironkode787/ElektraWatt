@@ -361,7 +361,14 @@ fn fl10_the_first_working_line_links_the_valve() {
             .collect::<Vec<_>>()
     };
     let r = s.execute(&draw(1, 0)).unwrap();
-    assert_eq!(r.outcome.notices, ["-201K1-Q1 now drives -201M1"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect::<Vec<_>>(),
+        ["-201K1-Q1 now drives -201M1"]
+    );
     assert_eq!(links(&s), [actuator]);
     assert!(slot_texts(&s, valve).iter().any(|t| t == "CL-1"));
     let r = s.execute(&draw(3, 1)).unwrap();

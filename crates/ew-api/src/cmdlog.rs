@@ -316,7 +316,7 @@ impl Session {
                 .map_or(cmd.name.as_str(), |e| e.meta().name);
             let params = self
                 .resolve_refs(&cmd.params)
-                .map_err(|t| (t.to_string(), Some(t)))
+                .map_err(|t| (t.english(), Some(t)))
                 .and_then(|p| self.tag_forms(name, p).map_err(|m| (m, None)))
                 .map_err(|(message, text)| CmdLogError::Reference {
                     line: *line,
@@ -618,7 +618,7 @@ impl Session {
     /// The channel `<module tag>#<number>` or `<module tag>:<designation>` names.
     fn channel_by_name(&self, q: &Q, text: &str) -> Result<Id<Channel>, String> {
         let module_of = |tag: &str| -> Result<Id<Device>, String> {
-            let id: Id<Device> = self.tag_target(tag, text).map_err(|t| t.to_string())?.cast();
+            let id: Id<Device> = self.tag_target(tag, text).map_err(|t| t.english())?.cast();
             if q.devices()
                 .get(id)
                 .is_some_and(|d| d.aspects.plc_module.is_some())
@@ -680,7 +680,7 @@ impl Session {
     fn function_by_name(&self, q: &Q, text: &str, designation: Option<&str>) -> Result<Id<Function>, String> {
         let (device, tag, slot): (Id<Device>, &str, Option<&str>) = match self.tag_target(text, text) {
             Ok(id) => (id.cast(), text, None),
-            Err(whole) => match (whole.to_string(), text.rsplit_once(':')) {
+            Err(whole) => match (whole.english(), text.rsplit_once(':')) {
                 (whole, Some((tag, slot))) if !tag.is_empty() && !slot.is_empty() => (
                     self.tag_target(tag, text).map_err(|_| whole)?.cast(),
                     tag,

@@ -2016,7 +2016,7 @@ pub fn process_tag_parts(scheme: &regex::Regex, tag: &str) -> Option<Vec<(String
 /// A channel kind in English as the PLC lists and the navigator print it (`DO`, `AI`, `multi-function`): the English
 /// of [`crate::text::channel_kind`].
 pub fn channel_kind_word(k: &ChannelKind) -> String {
-    crate::text::channel_kind(k).to_string()
+    crate::text::channel_kind(k).english()
 }
 
 /// The device a device drives (`DeviceLink{Drives}` from it; the smallest link ID when there are several).

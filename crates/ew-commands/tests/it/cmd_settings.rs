@@ -35,7 +35,7 @@ fn commit(e: &mut Engine, cmd: &SetProjectSettings) {
 
 fn invalid(e: &mut Engine, cmd: &SetProjectSettings) -> (String, String) {
     match e.preview(cmd).unwrap_err() {
-        CmdError::InvalidParams { path, text, .. } => (path, text.to_string()),
+        CmdError::InvalidParams { path, text, .. } => (path, text.english()),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
 }

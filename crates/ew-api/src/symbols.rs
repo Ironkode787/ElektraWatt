@@ -948,7 +948,7 @@ impl SymbolDraft {
         doc["grid"] = json!(grid);
         let mut out = self.clone();
         out.symbol =
-            serde_json::from_value(doc).map_err(|e| Error::Input(crate::serde_error_text(&e).to_string()))?;
+            serde_json::from_value(doc).map_err(|e| Error::Input(crate::serde_error_text(&e).english()))?;
         let suffix = if grid == units::Grid::QET_10PX {
             ew_schema::starter::QET10_EDITION.to_owned()
         } else {

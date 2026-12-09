@@ -73,7 +73,7 @@ fn place_cpu(s: &mut Session) -> (Uuid, Vec<String>) {
         .expect("a new device");
     (
         device,
-        r.outcome.notices.iter().map(ToString::to_string).collect(),
+        r.outcome.notices.iter().map(ew_api::Text::english).collect(),
     )
 }
 
@@ -167,7 +167,7 @@ fn the_dp_port_symbol_on_the_generic_cpu_gets_its_port() {
             .outcome()
             .notices
             .iter()
-            .any(|n| n.to_string().contains("bus port")),
+            .any(|n| n.english().contains("bus port")),
         "{:?}",
         preview.outcome().notices
     );

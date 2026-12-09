@@ -140,9 +140,9 @@ fn the_sample_s_copies_without_libraries() {
     let detail = s.library_copy_detail(&copy.key).expect("a copy row's detail");
     assert_eq!(detail.name, "Title block QET A4");
     // The kind's name, which the window words in its language with a capital ("Form", "Formulier").
-    assert_eq!(detail.kind.to_string(), "form");
+    assert_eq!(detail.kind.english(), "form");
     assert_eq!(detail.key, "ew.titleblock.qet-a4");
-    assert_eq!(detail.state.to_string(), "Only in this project");
+    assert_eq!(detail.state.english(), "Only in this project");
     assert!(!detail.version.is_empty());
     assert_eq!(
         s.library_copy_detail(&system.key),
@@ -293,7 +293,7 @@ fn the_macros_navigator_lists_a_saved_macro_and_its_detail() {
     let detail = s.macro_detail(&m.key).expect("the detail");
     assert_eq!(detail.name, "PSU 24 V DC");
     assert_eq!(detail.description, "Power supply with its input breaker");
-    assert_eq!(detail.library, "Mine");
+    assert_eq!(detail.library.english(), "Mine");
     assert_eq!(detail.thumbnail, None);
     assert_eq!(detail.devices.len(), 2, "{:?}", detail.devices);
     assert!(

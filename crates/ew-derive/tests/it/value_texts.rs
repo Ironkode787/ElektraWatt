@@ -49,7 +49,7 @@ fn a_shipped_profile_names_its_colours_by_the_colour_words() {
                 continue;
             };
             let rule = ew_derive::text::profile_colour_words(Some(&profile), &colour, " / ")
-                .map(|t| t.to_string())
+                .map(|t| t.english())
                 .unwrap_or_default();
             if !words(name).is_superset(&words(&rule)) {
                 wrong.push(format!("{}: {name:?}, the words say {rule:?}", path.display()));
@@ -65,15 +65,15 @@ fn a_shipped_profile_names_its_colours_by_the_colour_words() {
 fn a_newer_potential_type_prints_other() {
     use ew_schema::PotentialType;
     assert_eq!(
-        ew_derive::text::potential_type(&PotentialType::Unknown(serde_json::json!("x"))).to_string(),
+        ew_derive::text::potential_type(&PotentialType::Unknown(serde_json::json!("x"))).english(),
         "other"
     );
     assert_eq!(
-        ew_derive::text::potential_type(&PotentialType::Undefined).to_string(),
+        ew_derive::text::potential_type(&PotentialType::Undefined).english(),
         "undefined"
     );
     assert_eq!(
-        ew_derive::text::potential_type(&PotentialType::LPlus).to_string(),
+        ew_derive::text::potential_type(&PotentialType::LPlus).english(),
         "L+"
     );
 }
@@ -102,7 +102,7 @@ fn a_channel_without_an_address_is_worded_in_the_readers_language() {
     assert_eq!(ml.get(&tag("en-GB")), Some("no address"));
     assert_eq!(ml.get(&tag("nl-NL")), Some("geen adres"));
     assert_eq!(
-        ew_derive::channel_address_words(Some(&ew_derive::ChannelAddr::Tbd)).to_string(),
+        ew_derive::channel_address_words(Some(&ew_derive::ChannelAddr::Tbd)).english(),
         "TBD"
     );
 }
@@ -112,17 +112,14 @@ fn a_channel_without_an_address_is_worded_in_the_readers_language() {
 #[test]
 fn a_record_kind_is_worded_by_one_table() {
     use ew_schema::Kind;
-    let words = |k: Kind| ew_derive::text::record(k).to_string();
+    let words = |k: Kind| ew_derive::text::record(k).english();
     assert_eq!(words(Kind::Representation), "a symbol");
     assert_eq!(words(Kind::Connection), "a connection");
     assert_eq!(words(Kind::Enclosure), "an enclosure");
     assert_eq!(words(Kind::Comment), "a comment");
     assert_eq!(words(Kind::NetDef), "a net definition");
     let [a, one, many] = ew_derive::text::record_words_named("frobnicator");
-    assert_eq!(
-        [a, one, many].map(|t| t.to_string()),
-        ["an item", "item", "items"]
-    );
+    assert_eq!([a, one, many].map(|t| t.english()), ["an item", "item", "items"]);
 }
 
 /// A kind has three forms in the one table: with its article for a sentence, its name, the bare noun, for a cell or a

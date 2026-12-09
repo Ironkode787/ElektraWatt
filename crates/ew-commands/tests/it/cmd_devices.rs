@@ -450,10 +450,9 @@ fn place_hints_reject_bad_cps_and_connections_and_drop_missing_targets() {
     let r = e.execute(&cmd).unwrap();
     // The notice names the gone record in words, never by its ID.
     assert!(
-        r.outcome
-            .notices
-            .iter()
-            .any(|n| n == "autoconnect hint 1 dropped: the junction it connects to no longer exists"),
+        r.outcome.notices.iter().any(
+            |n| n.english() == "autoconnect hint 1 dropped: the junction it connects to no longer exists"
+        ),
         "{:?}",
         r.outcome.notices
     );
@@ -633,7 +632,7 @@ fn place_on_a_shared_run_is_refused_in_words() {
     let mut e = engine(model);
     let r = e.execute(&place(PAGE_102, pt(0, 0), new_device("F")));
     assert!(
-        matches!(&r, Err(ew_commands::CmdError::Rejected { text, .. }) if text.to_string().contains("two wires run here")),
+        matches!(&r, Err(ew_commands::CmdError::Rejected { text, .. }) if text.english().contains("two wires run here")),
         "{r:?}"
     );
     assert_eq!((&*row(&e, one), &*row(&e, two)), (&a, &b), "nothing changed");
@@ -1609,7 +1608,7 @@ fn a_device_placed_on_a_bond_s_wire_leaves_the_bond_without_a_wire() {
         r.outcome
             .notices
             .iter()
-            .any(|n| n.to_string().ends_with("choose its conductor again")),
+            .any(|n| n.english().ends_with("choose its conductor again")),
         "{:?}",
         r.outcome.notices
     );

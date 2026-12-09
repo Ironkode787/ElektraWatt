@@ -350,7 +350,7 @@ impl Command for PlaceAssembly {
         let members: Vec<Member> = unplaced.into_iter().map(|d| member(tx, &q, d)).collect();
         let names: BTreeMap<Id<Placement>, String> = members
             .iter()
-            .map(|m| (m.id, tag(tx, m.device.id).to_string()))
+            .map(|m| (m.id, tag(tx, m.device.id).english()))
             .collect();
         let base = rail_items(&q, rail);
         let mut mem = base.clone();

@@ -121,7 +121,7 @@ fn waive_checks_its_parameters_and_refuses_a_second_waiver_of_one_finding() {
         // The waiver by its rule, never by its ID or the finding's fingerprint.
         CmdError::Rejected { text, .. } => {
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "a waiver of EW-CORE-041 covers this finding already"
             );
         }
@@ -133,7 +133,7 @@ fn waive_checks_its_parameters_and_refuses_a_second_waiver_of_one_finding() {
     match e.execute(&waive(again)).unwrap_err() {
         CmdError::Rejected { text, .. } => {
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "a waiver of EW-CORE-041 for -102G1 covers this finding already"
             );
         }

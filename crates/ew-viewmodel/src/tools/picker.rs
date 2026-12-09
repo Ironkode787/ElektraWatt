@@ -964,7 +964,7 @@ impl Picker {
 /// has fewer than two entries, `ew.fn.blackbox`), the key's last segment as words (`Blackbox`, through
 /// `strings::choice_words`).
 fn function_words(kind_text: &ew_api::Text, fndef_key: &str) -> String {
-    if *kind_text != *fndef_key {
+    if kind_text.english() != fndef_key {
         // The kind in the window's language.
         return crate::strings::render(kind_text);
     }

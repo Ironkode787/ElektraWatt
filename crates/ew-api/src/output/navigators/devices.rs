@@ -56,7 +56,7 @@ pub(super) fn devices_table(q: &Q, b: &mut Builder) {
         let cells = report_cells(q, &set, i, &["kind"]);
         let part = part_col
             .and_then(|c| cells.get(c))
-            .map(ToString::to_string)
+            .map(crate::Text::english)
             .unwrap_or_default();
         rows.insert(id, DeviceRow { cells, part });
     }

@@ -38,9 +38,9 @@ fn without_f1_placement() -> Session {
 #[test]
 fn the_carriers_are_labelled_with_their_rail_data() {
     let t = tables();
-    let labels: Vec<String> = t.carriers.iter().map(|c| c.label.to_string()).collect();
+    let labels: Vec<String> = t.carriers.iter().map(|c| c.label.english()).collect();
     assert_eq!(labels, ["Rail 1", "Rail 2", "Duct 1"]);
-    assert_eq!(t.carriers[0].sentence.to_string(), "rail 1");
+    assert_eq!(t.carriers[0].sentence.english(), "rail 1");
     assert_eq!(t.carriers[0].kind, "rail");
     assert_eq!(t.carriers[2].kind, "duct");
     // The sample's strips take the end brackets their terminals' parts declare, two each where a strip stands alone:
@@ -54,15 +54,25 @@ fn the_carriers_are_labelled_with_their_rail_data() {
         let mut spans: Vec<(i128, i128)> = rail.items.iter().map(|i| (i.s0, i.s1)).collect();
         spans.extend(rail.brackets.iter().copied());
         spans.sort();
-        assert_eq!(spans.first().map(|i| i.0), Some(30_000_000), "{}", rail.label);
+        assert_eq!(
+            spans.first().map(|i| i.0),
+            Some(30_000_000),
+            "{}",
+            rail.label.english()
+        );
         assert!(
             spans.windows(2).all(|w| w[0].1 == w[1].0),
             "{}: {spans:?}",
-            rail.label
+            rail.label.english()
         );
         let start = spans.first().map_or(0, |i| i.0);
         let end = spans.last().map_or(0, |i| i.1);
-        assert_eq!(rail.free_length, Some(RAIL - (end - start)), "{}", rail.label);
+        assert_eq!(
+            rail.free_length,
+            Some(RAIL - (end - start)),
+            "{}",
+            rail.label.english()
+        );
     }
     // A duct has no rail data.
     assert_eq!(t.carriers[2].axis, None);
@@ -79,12 +89,7 @@ fn an_unplaced_device_comes_with_its_size_and_mount_kind() {
         panic!("one unplaced device: {:?}", t.unplaced)
     };
     assert_eq!(
-        (
-            f1.label.as_str(),
-            f1.strip,
-            f1.assembly,
-            f1.mount_label.to_string()
-        ),
+        (f1.label.as_str(), f1.strip, f1.assembly, f1.mount_label.english()),
         ("-102F1", false, false, "TS 35×7.5".to_owned())
     );
     assert_eq!(f1.device, s.resolve_reference("tag:-102F1").expect("-102F1"));
@@ -226,7 +231,7 @@ fn the_unplaced_size_is_the_projects_in_the_window_and_has_a_point_in_the_export
     }
     let s = common::session_of(project, records, lib);
     let size = |cells: &[String]| cells[2].clone();
-    let shown = s.navigator_texts(NavKind::Unplaced).render(ToString::to_string);
+    let shown = s.navigator_texts(NavKind::Unplaced).render(ew_api::Text::english);
     let row = |t: &ew_api::output::NavTable| {
         t.nodes
             .iter()

@@ -65,7 +65,7 @@
 //! its language. Code names a key with `text!`, checked when the code is built:
 //!
 //! ```
-//! assert_eq!(ew_commands::text!("refusal-words-page", "101").to_string(), "page 101");
+//! assert_eq!(ew_commands::text!("refusal-words-page", "101").english(), "page 101");
 //! ```
 //!
 //! A key the files lack fails the build, in `text!` as in `key!`:
@@ -135,14 +135,14 @@ mod tests {
     #[test]
     fn a_text_writes_its_arguments_in_english() {
         let t = text!("refusal-words-page", "101");
-        assert_eq!(t.to_string(), "page 101");
+        assert_eq!(t.english(), "page 101");
         let t = text!(
             "refusal-connection-start-on-other-page",
             text!("refusal-words-page", "2"),
             text!("refusal-words-page", "3")
         );
         assert_eq!(
-            t.to_string(),
+            t.english(),
             "the wire's start is drawn on page 2, not on page 3; start the wire on page 3"
         );
         assert!(TEXTS.windows(2).all(|w| w[0].0 < w[1].0), "sorted, no key twice");

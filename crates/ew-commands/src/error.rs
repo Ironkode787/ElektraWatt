@@ -176,10 +176,10 @@ impl fmt::Display for CmdError {
         match self {
             CmdError::UnknownCommand { name } => write!(f, "unknown command `{name}`"),
             CmdError::InvalidParams { command, path, text } => {
-                write!(f, "{command}: invalid parameters at `{path}`: {text}")
+                write!(f, "{command}: invalid parameters at `{path}`: {}", text.english())
             }
             CmdError::NotFound { key } => write!(f, "no record {}:{}", key.0, key.1),
-            CmdError::Rejected { source, text, .. } => write!(f, "{source}: {text}"),
+            CmdError::Rejected { source, text, .. } => write!(f, "{source}: {}", text.english()),
             CmdError::Exposure {
                 command,
                 exposure,
@@ -706,7 +706,7 @@ mod tests {
             E::Base64,
         ];
         for e in &errors {
-            assert_eq!(asset_error_text(e).to_string(), e.to_string());
+            assert_eq!(asset_error_text(e).english(), e.to_string());
         }
     }
 
@@ -737,7 +737,7 @@ mod tests {
                 match CmdError::from(m) {
                     CmdError::Model(m, text) => {
                         assert_eq!(m.to_string(), printed);
-                        (printed, text.map(|t| t.to_string()))
+                        (printed, text.map(|t| t.english()))
                     }
                     other => panic!("{other:?}"),
                 }
@@ -777,7 +777,7 @@ mod tests {
             CmdError::Model(m, text) => {
                 assert_eq!(m.to_string(), printed);
                 assert_eq!(
-                    text.map(|t| t.to_string()).as_deref(),
+                    text.map(|t| t.english()).as_deref(),
                     Some(
                         "this would break the rule that a device is at most one of a terminal, a strip and a cable (a device)"
                     )
@@ -826,18 +826,18 @@ mod tests {
             let t = serde_error_text(&e);
             // serde's own English, a whole number in words where serde names its Rust type.
             assert_eq!(
-                t.to_string(),
+                t.english(),
                 e.to_string().replace("expected u32", "expected a whole number")
             );
             keys.push(t.key());
         }
         let e = serde_json::from_str::<S>("{\"n\": 1, \"n\": 2}").unwrap_err();
-        assert_eq!(serde_error_text(&e).to_string(), e.to_string());
+        assert_eq!(serde_error_text(&e).english(), e.to_string());
         assert_eq!(serde_error_text(&e).key(), "refusal-serde-at");
         // A struct serde names by its Rust type is the object it reads from.
         let e = serde_json::from_value::<S>(serde_json::json!(12)).unwrap_err();
         assert_eq!(
-            serde_error_text(&e).to_string(),
+            serde_error_text(&e).english(),
             "invalid type: integer `12`, expected a map"
         );
         assert_eq!(
@@ -915,20 +915,20 @@ mod tests {
             S::CompanyCodeIsIec("RD".into()),
         ];
         for e in &schema {
-            assert_eq!(schema_error_text(e).to_string(), e.to_string());
+            assert_eq!(schema_error_text(e).english(), e.to_string());
         }
         // A type's own message reads as the reader's words, never bare (review pass 4).
         let custom = <serde_json::Error as serde::de::Error>::custom("a decimal has at most three places");
         let said = serde_error_text(&custom);
         assert_eq!(said.key(), "refusal-serde-said");
         assert_eq!(
-            said.to_string(),
+            said.english(),
             "the reader says: a decimal has at most three places"
         );
         // Text that is not JSON is named by its place: serde_json's reason is never passed on.
         let e = ew_schema::parse_value("abc").unwrap_err();
         assert_eq!(
-            schema_error_text(&e).to_string(),
+            schema_error_text(&e).english(),
             "not valid JSON at line 1 column 1"
         );
         use ew_mltext::TextError as T;
@@ -943,7 +943,7 @@ mod tests {
             T::NoLanguages,
             T::UnsortedLanguages,
         ] {
-            assert_eq!(ident_error_text(&e).to_string(), e.to_string());
+            assert_eq!(ident_error_text(&e).english(), e.to_string());
         }
         use ew_derive::layout::PathError as P;
         for e in [
@@ -952,7 +952,7 @@ mod tests {
             P::ZeroLength(0),
             P::Diagonal(2),
         ] {
-            assert_eq!(path_error_text(&e).to_string(), e.to_string());
+            assert_eq!(path_error_text(&e).english(), e.to_string());
         }
     }
 
@@ -965,12 +965,12 @@ mod tests {
             for area in [ew_plcaddr::Area::I, ew_plcaddr::Area::Q] {
                 let e = ew_derive::parse_plc_address(at_hand, profile, area, typed).unwrap_err();
                 assert_eq!(
-                    plc_text_refusal(at_hand, profile, typed, (false, area)).to_string(),
+                    plc_text_refusal(at_hand, profile, typed, (false, area)).english(),
                     e
                 );
                 let e = ew_derive::parse_plc_start(at_hand, profile, area, typed).unwrap_err();
                 assert_eq!(
-                    plc_text_refusal(at_hand, profile, typed, (true, area)).to_string(),
+                    plc_text_refusal(at_hand, profile, typed, (true, area)).english(),
                     e
                 );
             }

@@ -185,7 +185,7 @@ fn a_list_that_chooses_no_columns_prints_what_it_printed() {
         .find(|c| c.key == "order_number")
         .and_then(|c| c.note.as_ref())
         .expect("what the order number holds")
-        .to_string();
+        .english();
     assert!(note.contains("Identity"), "{note}");
     // The sample's own order list prints its columns, and the project opens with it.
     let order = s.block_look(block("order_list"), "en-GB").unwrap();

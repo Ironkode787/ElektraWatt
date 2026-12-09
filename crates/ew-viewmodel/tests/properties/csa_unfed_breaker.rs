@@ -58,7 +58,7 @@ fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     let none = page_vias(&mut shell)
         .into_iter()
-        .find(|v| v.to_string().ends_with("no protective device upstream sizes it"))
+        .find(|v| v.english().ends_with("no protective device upstream sizes it"))
         .expect("a mains wire before the first protective device");
     assert_eq!(
         ew_viewmodel::properties::chip_word(&Provenance::Derived { via: none }),
@@ -76,7 +76,7 @@ fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     let unfed = page_vias(&mut shell)
         .into_iter()
         .find(|v| {
-            v.to_string()
+            v.english()
                 .ends_with("no supply found upstream, so no protective device sizes it")
         })
         .expect("a wire behind the breaker that does not end on it");
@@ -93,9 +93,9 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut shell, "select.set", json!({"refs": [W29]}));
     assert!(
-        !csa_via(&shell).to_string().contains("no supply"),
+        !csa_via(&shell).english().contains("no supply"),
         "fed: {}",
-        csa_via(&shell)
+        csa_via(&shell).english()
     );
     // The breaker's feed taken away: the wires at its input.
     let feed: Vec<String> = tables(&shell)
@@ -110,9 +110,10 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
     done(&mut shell, "select.set", json!({"refs": [W29]}));
     let via = csa_via(&shell);
     assert!(
-        via.to_string()
+        via.english()
             .ends_with("no supply found upstream of -102F1, so its rating is not used"),
-        "{via}"
+        "{via}",
+        via = via.english()
     );
     // The row's chip says it where it shows, the whole text on hover.
     assert_eq!(
@@ -133,9 +134,10 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
         .1;
     match &row.provenance {
         Provenance::Overridden { note } => assert!(
-            note.to_string()
+            note.english()
                 .ends_with("no supply found upstream of -102F1, so its rating is not used"),
-            "{note}"
+            "{note}",
+            note = note.english()
         ),
         other => panic!("{other:?}"),
     }

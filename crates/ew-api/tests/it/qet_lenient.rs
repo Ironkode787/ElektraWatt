@@ -908,7 +908,7 @@ fn a_label_kept_as_a_frozen_tag_offers_unfreeze() {
     let f = finding(&s);
     let device = f.targets[0].id.to_string();
     let fix = f.fix.expect("a quick fix");
-    assert_eq!(fix.label, "Unfreeze the tag");
+    assert_eq!(fix.label.english(), "Unfreeze the tag");
     assert_eq!(fix.command, "fields.set");
     assert_eq!(
         fix.params,

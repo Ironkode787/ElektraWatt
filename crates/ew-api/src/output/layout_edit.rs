@@ -91,7 +91,7 @@ pub enum LayoutEditError {
 impl std::fmt::Display for LayoutEditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LayoutEditError::Refused(t) => write!(f, "{t}"),
+            LayoutEditError::Refused(t) => write!(f, "{}", t.english()),
             LayoutEditError::Command(e) => write!(f, "{e}"),
         }
     }
@@ -299,7 +299,7 @@ fn carrier_label(q: &Q, c: &Carrier) -> String {
     carrier_labels(q, c.surface)
         .into_iter()
         .find(|(id, _)| *id == c.id)
-        .map(|(_, l)| ew_derive::text::carrier_label(l).to_string())
+        .map(|(_, l)| ew_derive::text::carrier_label(l).english())
         .unwrap_or_default()
 }
 
@@ -317,7 +317,7 @@ pub(crate) fn surface_name(q: &Q, s: &MountingSurface) -> String {
     surface_words(q)
         .into_iter()
         .find(|(id, _)| *id == s.id)
-        .map_or_else(String::new, |(_, w)| w.to_string())
+        .map_or_else(String::new, |(_, w)| w.english())
 }
 
 /// The words of every mounting surface of the project, in table order: its face after its cabinet's tag
@@ -398,7 +398,7 @@ pub(crate) fn surface_words(q: &Q) -> Vec<(Id<MountingSurface>, crate::Text)> {
         })
         .collect();
     let mut english: Vec<(Id<MountingSurface>, String)> =
-        words.iter().map(|(id, w)| (*id, w.to_string())).collect();
+        words.iter().map(|(id, w)| (*id, w.english())).collect();
     if !has_alike(&english) {
         return words;
     }
@@ -1311,7 +1311,7 @@ impl Session {
                         let by_id = as_id.and_then(|u| surfaces.iter().find(|(id, _)| id.as_uuid() == u));
                         let by_words: Vec<&(Id<MountingSurface>, crate::Text)> = surfaces
                             .iter()
-                            .filter(|(_, n)| n.to_string().eq_ignore_ascii_case(text))
+                            .filter(|(_, n)| n.english().eq_ignore_ascii_case(text))
                             .collect();
                         let id = match (by_id, by_words.as_slice()) {
                             (Some((id, _)), _) | (None, [(id, _)]) => *id,

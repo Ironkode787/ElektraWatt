@@ -116,7 +116,7 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
         let words = |id| {
             session
                 .connection_words(&folio, id)
-                .map(|t| t.to_string())
+                .map(|t| t.english())
                 .unwrap_or_default()
         };
         let mut page = page_result(&folio, &plan, words);
@@ -222,7 +222,7 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
         )
     };
     for w in &card.without {
-        let why = w.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default();
+        let why = w.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
         text.push_str(&format!(
             "  No way for {}: {why}.
 ",
@@ -234,7 +234,7 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
         // In English, as the command line prints, by the text's own catalogue.
         let words = words
             .home()
-            .map_or_else(|| words.to_string(), |c| c.text_for(&words, None));
+            .map_or_else(|| words.english(), |c| c.text_for(&words, None));
         text.push_str(&format!("{words}.\n"));
     }
     let mut saved = false;

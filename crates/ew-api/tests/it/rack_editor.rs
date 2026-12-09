@@ -203,7 +203,12 @@ fn the_overview_breaks_onto_a_new_page_where_the_band_is_full() {
         s.commit(preview).expect("the overview")
     };
     let receipt = run(&mut s);
-    let notices: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let notices: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     assert!(notices.iter().any(|n| n.contains("(new page)")), "{notices:?}");
     for n in &notices {
         let members = n.split(": ").nth(1).map_or(0, |m| m.split(", ").count());
@@ -216,7 +221,7 @@ fn the_overview_breaks_onto_a_new_page_where_the_band_is_full() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("(new page)"))
+            .any(|n| n.english().contains("(new page)"))
     );
     assert_eq!(pages(&s), before + 2, "a refresh adds no page");
 }

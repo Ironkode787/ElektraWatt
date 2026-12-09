@@ -119,7 +119,7 @@ pub(super) fn import_table_text(import: &ew_api::output::TableImport, apply: boo
         let reason = cell
             .reason
             .as_ref()
-            .map_or_else(String::new, |r| format!(" ({r})"));
+            .map_or_else(String::new, |r| format!(" ({r})", r = r.english()));
         let _ = writeln!(
             out,
             "{}, {}: {base}project \"{}\", file \"{}\": {}{reason}",
@@ -178,7 +178,7 @@ pub(super) fn import_table_json(import: &ew_api::output::TableImport, applied: b
                 ew: cell.ew.clone(),
                 file: cell.file.clone(),
                 outcome: cell.outcome.word().to_owned(),
-                reason: cell.reason.as_ref().map(ToString::to_string),
+                reason: cell.reason.as_ref().map(ew_api::Text::english),
             })
             .collect(),
         findings: import
@@ -863,7 +863,7 @@ pub(super) fn run_reimport_qet(
             C::Removed => "removed in the source",
             C::EwChanged | C::Unchanged => continue,
         };
-        outln!(io, "{class}: {}", row.record);
+        outln!(io, "{class}: {}", row.record.english());
         for m in &row.members {
             outln!(
                 io,

@@ -359,7 +359,11 @@ fn every_refusal_has_its_pointer() {
     );
     // The unchanged item is refused as a whole.
     match e.preview(&edit(local.id, item(), None)).map(|_| ()).unwrap_err() {
-        CmdError::Rejected { text, .. } => assert!(text.to_string().contains("unchanged"), "{text}"),
+        CmdError::Rejected { text, .. } => assert!(
+            text.english().contains("unchanged"),
+            "{text}",
+            text = text.english()
+        ),
         other => panic!("{other:?}"),
     }
     // A manufacturer the project lacks is accepted when `copies` carries it.
@@ -441,7 +445,11 @@ fn fields_set_embeds_its_copies() {
     match e.execute(&other).unwrap_err() {
         CmdError::InvalidParams { path, text, .. } => {
             assert_eq!(path, "/copies/0");
-            assert!(text.to_string().contains("update from library"), "{text}");
+            assert!(
+                text.english().contains("update from library"),
+                "{text}",
+                text = text.english()
+            );
         }
         err => panic!("{err:?}"),
     }

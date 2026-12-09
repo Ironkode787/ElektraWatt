@@ -983,7 +983,7 @@ fn structure_navigator_shows_attachments_empty_nodes_and_aspect_toggle() {
     assert!(t.nodes.iter().any(|n| n.key.contains("unassigned:location")));
     // Secondary aspects hidden by default, shown when show_all_aspects=true.
     assert!(!t.nodes.iter().any(|n| n.key == "aspect:document_kind"));
-    let full = s.structure_navigator_texts(true).render(ToString::to_string);
+    let full = s.structure_navigator_texts(true).render(ew_api::Text::english);
     assert!(full.nodes.iter().any(|n| n.key == "aspect:document_kind"));
 
     // Page property sheet shows inherited section structure with SourceLink to section.

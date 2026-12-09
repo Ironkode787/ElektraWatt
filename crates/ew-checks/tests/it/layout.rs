@@ -424,7 +424,7 @@ fn the_quick_fix_realises_the_primary_part() {
     let found = findings_of(&m, "EW-LAY-003");
     assert_eq!(found.len(), 1, "{found:#?}");
     let fix = found[0].fix.as_ref().expect("the quick fix");
-    assert_eq!(fix.label, "Realise the primary part");
+    assert_eq!(fix.label.english(), "Realise the primary part");
     assert_eq!(fix.command, "layout.move");
     assert_eq!(
         fix.params,

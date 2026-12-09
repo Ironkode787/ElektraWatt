@@ -929,6 +929,15 @@ pub fn command_title(name: &str) -> &str {
     lookup(&command_key(name)).unwrap_or(name)
 }
 
+/// The title of the command `name` ([`command_title`]) as an argument of a text, worded where the text is: its words by
+/// key (`command-<name>`), the name itself for a command without one.
+pub fn command_title_arg(name: &str) -> ew_api::TextArg {
+    match static_key(&command_key(name)) {
+        Some(key) => keyed(key, Vec::new()).into(),
+        None => ew_api::TextArg::Plain(name.to_owned()),
+    }
+}
+
 /// The text of `key`; `?` for a key without a text (a missing text is a bug a test catches).
 pub fn text(key: Key<'_>) -> &'static str {
     lookup(key.as_str()).unwrap_or("?")
@@ -1001,6 +1010,15 @@ pub fn field_name_text(kind: &str, path: &str) -> ew_api::Text {
         )),
         (Some(key), None) => keyed(key, Vec::new()),
         (None, _) => ew_api::Text::bare("?"),
+    }
+}
+
+/// [`field_label`] as a text, worded where it is drawn: the field's own words by key, else its member humanised (a key
+/// of an open set, which no language changes).
+pub fn field_label_text(kind: &str, path: &str) -> ew_api::Text {
+    match field_label_key(kind, path) {
+        Some(_) => field_name_text(kind, path),
+        None => ew_api::Text::bare(field_label(kind, path)),
     }
 }
 

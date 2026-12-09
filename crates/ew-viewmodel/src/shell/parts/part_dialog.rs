@@ -1559,10 +1559,10 @@ fn value_words(session: Option<&ew_api::Session>, v: &Value) -> ew_api::TextArg 
     }
 }
 
-/// A member of a part as the part card names it: its declared word, by key, else its field label as the grid makes it from
-/// the member's path (a member no field declares: its own words, which a language switch does not change).
+/// A member of a part as the part card names it: its declared word, else its field label as the grid makes it, by key,
+/// worded where the card is drawn.
 fn member_text(member: &str) -> ew_api::Text {
-    declared_text(member).unwrap_or_else(|| ew_api::Text::bare(strings::field_label("part", member)))
+    declared_text(member).unwrap_or_else(|| strings::field_label_text("part", member))
 }
 
 /// The designations of a CP pattern, joined by commas; empty for none.

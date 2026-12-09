@@ -186,7 +186,11 @@ fn a_placeholder_without_words_is_refused() {
     match err {
         ew_api::CmdError::InvalidParams { path, text, .. } => {
             assert_eq!(path, "/description");
-            assert!(text.to_string().contains("what the part is"), "{text}");
+            assert!(
+                text.english().contains("what the part is"),
+                "{text}",
+                text = text.english()
+            );
         }
         other => panic!("a parameter refusal: {other}"),
     }

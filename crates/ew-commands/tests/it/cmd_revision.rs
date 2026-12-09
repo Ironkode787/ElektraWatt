@@ -145,8 +145,8 @@ fn create_is_undoable() {
 fn create_refusals_name_revisions_and_pages_in_words() {
     let (mut e, _, _) = with_history();
     let reason = |err: CmdError| match err {
-        CmdError::Rejected { text, .. } => text.to_string(),
-        CmdError::InvalidParams { text, .. } => text.to_string(),
+        CmdError::Rejected { text, .. } => text.english(),
+        CmdError::InvalidParams { text, .. } => text.english(),
         other => panic!("{other:?}"),
     };
     assert_eq!(
@@ -304,7 +304,7 @@ fn a_released_revision_is_not_editable() {
     // with what the user can do
     match &err {
         CmdError::InvalidParams { text, .. } => assert_eq!(
-            text.to_string(),
+            text.english(),
             "revision V1.0 is not open; a released or withdrawn revision is immutable: make the change in the open \
              revision"
         ),
@@ -494,7 +494,7 @@ fn open_revision(e: &Engine) -> Option<std::sync::Arc<Revision>> {
 /// `(rule, finding)` of a `Prevented` error.
 fn prevented(err: CmdError) -> (String, String) {
     match err {
-        CmdError::Prevented { rule, text, .. } => (rule, text.to_string()),
+        CmdError::Prevented { rule, text, .. } => (rule, text.english()),
         other => panic!("expected Prevented, got {other:?}"),
     }
 }
@@ -699,7 +699,7 @@ fn the_automatic_revision_chains_a_taken_id_and_skips_a_newer_format() {
         outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("no revision was opened")),
+            .any(|n| n.english().contains("no revision was opened")),
         "{:?}",
         outcome.notices
     );
@@ -722,7 +722,7 @@ fn the_roles_are_not_set_by_fields_set() {
                 .unwrap_err();
             match err {
                 CmdError::InvalidParams { path: at, text, .. } => {
-                    let message = text.to_string();
+                    let message = text.english();
                     assert_eq!(at, "/path");
                     assert_eq!(
                         message,

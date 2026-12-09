@@ -171,7 +171,7 @@ impl ShellModel {
             }
             (Err(InputError::Invalid(why)), _) => {
                 // The reason in the window's language.
-                let message = crate::shell::tools::rejected_words(&why.to_string(), Some(&why));
+                let message = crate::shell::tools::rejected_words("", Some(&why));
                 self.error_under_row(key.to_owned(), message.clone());
                 return Outcome::Failed { message };
             }

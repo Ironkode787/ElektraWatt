@@ -133,7 +133,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                             .chain(
                                 ew_api::unreadable_profiles(&reg, l.id)
                                     .iter()
-                                    .map(ToString::to_string),
+                                    .map(ew_api::Text::english),
                             )
                             .collect(),
                     })
@@ -166,7 +166,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                     for f in l.findings.iter().cloned().chain(
                         ew_api::unreadable_profiles(&reg, l.id)
                             .iter()
-                            .map(ToString::to_string),
+                            .map(ew_api::Text::english),
                     ) {
                         outln!(io, "  {f}");
                     }

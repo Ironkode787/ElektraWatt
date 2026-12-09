@@ -791,7 +791,7 @@ mod tests {
     /// among a field's or a column's values lists them as a file holds them (review pass 4).
     #[test]
     fn a_refusal_quotes_the_text_as_typed_and_names_its_bounds_in_words() {
-        let why = |ty: FieldType, text: &str| parse(ty, text).unwrap_err().why(text).to_string();
+        let why = |ty: FieldType, text: &str| parse(ty, text).unwrap_err().why(text).english();
         let pink = why(FieldType::Colour, "pink");
         assert!(pink.starts_with("`pink` is not a colour code"), "{pink}");
         assert_eq!(
@@ -823,11 +823,11 @@ mod tests {
         };
         let e = parse(state, "gebruikt").unwrap_err();
         assert_eq!(
-            e.why("gebruikt"),
+            e.why("gebruikt").english(),
             "`gebruikt` is not one of this field's values: `used`, `spare`"
         );
         assert_eq!(
-            e.why_in_column("gebruikt"),
+            e.why_in_column("gebruikt").english(),
             "`gebruikt` is not one of this column's values: `used`, `spare`"
         );
         let dutch = |t: crate::Text| crate::catalogue().text_or_english(&t, "nl-NL");
@@ -891,7 +891,7 @@ mod tests {
         assert_eq!(parse(FieldType::Nm, "1.5M").unwrap(), 1_500_000_000);
         assert!(parse(FieldType::Nm, "m").is_err());
         assert_eq!(
-            parse(FieldType::Nm, "0.0000001").map_err(|e| e.why("0.0000001").to_string()),
+            parse(FieldType::Nm, "0.0000001").map_err(|e| e.why("0.0000001").english()),
             Err(
                 "`0.0000001` is not a length: type millimetres (at most 6 decimals), or the length with its unit, such \
                  as 2 m or 35 cm"
@@ -918,7 +918,7 @@ mod tests {
         let Err(InputError::Invalid(m)) = parse(FieldType::Colour, "BR") else {
             panic!()
         };
-        let m = m.to_string();
+        let m = m.english();
         assert!(m.contains("BN brown"), "{m}");
         assert_eq!(
             format_field_value(&FieldType::Colour, &serde_json::json!(["GN", "YE"])),

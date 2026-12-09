@@ -735,7 +735,7 @@ fn ew_core_013_renumbers_the_newer_after_a_merge() {
         "`+CAB-102F2` wordt afgedrukt door 2 apparaten"
     );
     let fix = f.fix.clone().expect("renumber the newer");
-    assert_eq!(fix.label, "Renumber the newer");
+    assert_eq!(fix.label.english(), "Renumber the newer");
     assert_eq!(
         (fix.command.as_str(), fix.params.clone()),
         (

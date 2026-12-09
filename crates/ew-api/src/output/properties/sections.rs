@@ -347,9 +347,9 @@ impl SectionCx<'_, '_> {
                         // (the shell's: "Party 5"); a name another item holds too is followed by that ("Sample Designer
                         // (Party 5)"), so that no two items of one list read alike.
                         if let (Some(name), Some(heading)) = (name, out.get_mut(first)) {
-                            let words = name.to_string();
+                            let words = name.english();
                             let shared = names.iter().enumerate().any(|(j, other)| {
-                                j != i && other.as_ref().is_some_and(|o| o.to_string() == words)
+                                j != i && other.as_ref().is_some_and(|o| o.english() == words)
                             });
                             heading.row.label = if shared {
                                 RowLabel(super::Form::Shared(crate::Text::bare(name.clone())))
@@ -684,7 +684,7 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
         .position(|b| workshop(b) && b.row.path.as_str() > PATH)
         .or_else(|| built.iter().rposition(workshop).map(|i| i + 1));
     let held = q.project().settings.workshop.label_profile.is_some();
-    let text = crate::labels::LabelProfile::of(q).summary().to_string();
+    let text = crate::labels::LabelProfile::of(q).summary().english();
     let mut row = derived(DerivedRow {
         kind: "project",
         name: "label_file",

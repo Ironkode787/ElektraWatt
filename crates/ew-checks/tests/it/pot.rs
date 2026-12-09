@@ -879,7 +879,7 @@ fn pot001_offers_the_0v_pe_bond_on_the_wire_at_the_pe_side() {
              take that wire away."
         );
         let fix = f[0].fix.as_ref().expect("the bond fix");
-        assert_eq!(fix.label, "Declare 0 V–PE bond (PELV)");
+        assert_eq!(fix.label.english(), "Declare 0 V–PE bond (PELV)");
         assert_eq!(fix.command, "bond.create");
         // W1 and W27 split 0 V from PE (W30 leaves a PE CP on each side); W27 has an end on the PE-role CP, so it
         // comes first.

@@ -34,7 +34,7 @@ fn run(s: &mut Session, cmd: &AnyCommand) -> Result<(), CmdError> {
 /// The refusal of `cmd` in words.
 fn refusal(s: &mut Session, cmd: &AnyCommand) -> String {
     match run(s, cmd) {
-        Err(CmdError::InvalidParams { text, .. }) => text.to_string(),
+        Err(CmdError::InvalidParams { text, .. }) => text.english(),
         other => panic!("{}: {other:?}", cmd.params),
     }
 }
@@ -175,7 +175,7 @@ fn a_changed_fixing_resets_the_holes_moved_on_its_rails_and_says_so() {
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     assert!(
         notices

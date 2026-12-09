@@ -679,12 +679,12 @@ fn user(text: &str) -> String {
 fn provenance_words(p: &Provenance) -> String {
     match p {
         Provenance::Authored => "authored".to_owned(),
-        Provenance::Inherited { from } => format!("inherited \"{}\"", user(&from.to_string())),
-        Provenance::Derived { via } => format!("derived \"{}\"", user(&via.to_string())),
-        Provenance::Overridden { note } => format!("overridden \"{}\"", user(&note.to_string())),
-        Provenance::Frozen { note } => format!("frozen \"{}\"", user(&note.to_string())),
-        Provenance::Library { item } => format!("library \"{}\"", user(&item.to_string())),
-        Provenance::Generated { block } => format!("generated \"{}\"", user(&block.to_string())),
+        Provenance::Inherited { from } => format!("inherited \"{}\"", user(&strings::render(from))),
+        Provenance::Derived { via } => format!("derived \"{}\"", user(&strings::render(via))),
+        Provenance::Overridden { note } => format!("overridden \"{}\"", user(&strings::render(note))),
+        Provenance::Frozen { note } => format!("frozen \"{}\"", user(&strings::render(note))),
+        Provenance::Library { item } => format!("library \"{}\"", user(&strings::render(item))),
+        Provenance::Generated { block } => format!("generated \"{}\"", user(&strings::render(block))),
         Provenance::Varies { .. } => String::new(),
     }
 }
@@ -1125,7 +1125,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     "  cell {} \"{}\" \"{}\"",
                     i + 1,
                     user(&c.row_label),
-                    user(&strings::render(&c.column_label))
+                    user(&c.column_words())
                 );
                 match (&c.value, c.reason()) {
                     (_, Some(reason)) => lines.push(format!("{head} invalid \"{}\"", user(&reason))),

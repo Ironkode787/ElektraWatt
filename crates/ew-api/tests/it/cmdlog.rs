@@ -307,7 +307,7 @@ fn an_id_reference_resolves_for_a_medium() {
         .expect("the medium");
     assert_eq!(
         s.resolve_reference(&format!("id:{medium}"))
-            .map_err(|e| e.to_string()),
+            .map_err(|e| e.english()),
         Ok(medium.as_uuid())
     );
 }

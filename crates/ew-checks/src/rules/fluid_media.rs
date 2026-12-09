@@ -33,7 +33,7 @@ use ew_l10n::TextArg;
 /// in the reader's language.
 fn tube_text(r: &TubeRow) -> (String, TextArg) {
     let name = TextArg::Ml(r.name());
-    (name.to_string(), name)
+    (name.english(), name)
 }
 
 /// Whether a CP of a function carries a closure.
@@ -137,7 +137,7 @@ impl Rule for TwoMedia {
                 .map(|cp| cp_label(q, cp))
                 .unwrap_or_else(|| "a fluid net".to_owned());
             let mut media: Vec<TextArg> = direct.iter().map(|k| TextArg::Ml(k.text(q))).collect();
-            media.sort_by_cached_key(|m| natural_key(&m.to_string()));
+            media.sort_by_cached_key(|m| natural_key(&m.english()));
             out.push(
                 Finding::new(&TWO_MEDIA, targets, "media", at.clone())
                     .arg("at", at)

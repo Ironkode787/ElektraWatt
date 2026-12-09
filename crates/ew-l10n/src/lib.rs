@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A text for a person by key (architecture §18): a [`Text`] is a key of the text files of the crate that says it and
-//! its arguments; the command line and `ew-api` print its English, the window renders the key in its language, an
-//! argument that is itself a [`Text`] in its language too.
+//! its arguments; the command line and `ew-api` say its English by [`Text::english`], the window renders the key in its
+//! language, an argument that is itself a [`Text`] in its language too.
 //!
 //! A crate that says something keeps its words in `texts/<language>/<area>.ftl`. Its `build.rs` calls
 //! [`build::generate`], which writes the crate's key table from its en-GB files, and its `lib.rs` invokes
 //! `ew_l10n::texts!(crate)` ([`texts!`]) before its modules, which gives the crate `text!` (a [`Text`]) and `key!` (a key
 //! as it is), checked when the code is built: a key the table lacks, or a wrong number of arguments, fails the build.
 //! The table holds each one-line text that takes only positional arguments (`{ $p0 }`, `{ $p1 }`, …) as its English
-//! with the arguments written `{0}`, `{1}`, …, which a [`Text`] keeps for [`fmt::Display`].
+//! with the arguments written `{0}`, `{1}`, …, which a [`Text`] keeps for [`Text::english`].
 //!
 //! The words in a language are rendered at the edge by the one renderer over Fluent, [`render`].
 
@@ -19,7 +19,7 @@ use std::fmt;
 pub mod build;
 pub mod render;
 
-/// A text by key, with its arguments: [`fmt::Display`] writes it in English.
+/// A text by key, with its arguments: [`Text::english`] says it in English; a window words it in its language.
 #[derive(Clone)]
 pub struct Text {
     key: &'static str,
@@ -148,8 +148,17 @@ impl Text {
     }
 }
 
-impl fmt::Display for Text {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Text {
+    /// The text in English, as its key's source says it with its arguments in English too: what the command line says
+    /// and a log keeps. A window words a text in its reader's language ([`render`]), never by this; a `Text` has no
+    /// `Display`, so that no `{}` says it in English by mistake.
+    pub fn english(&self) -> String {
+        let mut out = String::new();
+        let _ = self.write_english(&mut out);
+        out
+    }
+
+    fn write_english(&self, f: &mut dyn fmt::Write) -> fmt::Result {
         let mut rest = self.english;
         while let Some(open) = rest.find('{') {
             f.write_str(&rest[..open])?;
@@ -159,7 +168,7 @@ impl fmt::Display for Text {
                 Some(tail) if digits > 0 => {
                     let i: usize = after[..digits].parse().unwrap_or(usize::MAX);
                     match self.args.get(i) {
-                        Some(arg) => write!(f, "{arg}")?,
+                        Some(arg) => arg.write_english(f)?,
                         None => f.write_str("?")?,
                     }
                     rest = tail;
@@ -193,31 +202,18 @@ impl PartialEq for Text {
 
 impl Eq for Text {}
 
-/// A text equals the English it prints (the command line's words, [`fmt::Display`]).
-impl PartialEq<str> for Text {
-    fn eq(&self, other: &str) -> bool {
-        let english = self.to_string();
-        english.as_str() == other
+impl TextArg {
+    /// The argument in English, as [`Text::english`] says it.
+    pub fn english(&self) -> String {
+        let mut out = String::new();
+        let _ = self.write_english(&mut out);
+        out
     }
-}
 
-impl PartialEq<&str> for Text {
-    fn eq(&self, other: &&str) -> bool {
-        <Text as PartialEq<str>>::eq(self, other)
-    }
-}
-
-impl PartialEq<String> for Text {
-    fn eq(&self, other: &String) -> bool {
-        <Text as PartialEq<str>>::eq(self, other.as_str())
-    }
-}
-
-impl fmt::Display for TextArg {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn write_english(&self, f: &mut dyn fmt::Write) -> fmt::Result {
         match self {
             TextArg::Plain(s) => f.write_str(s),
-            TextArg::Text(t) => write!(f, "{t}"),
+            TextArg::Text(t) => t.write_english(f),
             TextArg::Number(n) => write!(f, "{n}"),
             TextArg::Ml(m) => f.write_str(&in_language(m, "en-GB")),
             TextArg::List(list) => {
@@ -225,10 +221,10 @@ impl fmt::Display for TextArg {
                 for (i, item) in list.items.iter().enumerate() {
                     match i {
                         0 => {}
-                        i if i + 1 == n => write!(f, "{}", list.last)?,
-                        _ => write!(f, "{}", list.between)?,
+                        i if i + 1 == n => list.last.write_english(f)?,
+                        _ => list.between.write_english(f)?,
                     }
-                    write!(f, "{item}")?;
+                    item.write_english(f)?;
                 }
                 Ok(())
             }
@@ -461,10 +457,10 @@ mod tests {
     fn a_hand_built_text_writes_a_question_mark_for_what_is_missing() {
         let short = text("start-on-other-page", vec!["page 2".into()]);
         assert_eq!(
-            short.to_string(),
+            short.english(),
             "the wire's start is drawn on page 2, not on ?; start the wire on ?"
         );
-        assert_eq!(text("no-such-key", vec![]).to_string(), "?");
+        assert_eq!(text("no-such-key", vec![]).english(), "?");
         assert_eq!(english_in(TABLE, "no-such-key"), None);
         assert_eq!(arity("a {0} b {2} {1}"), 3);
         assert_eq!(arity("no arguments"), 0);

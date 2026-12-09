@@ -289,7 +289,12 @@ fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() 
         .part_pick_command(&target, &PartPick::Held(held(&s, "EW-GEN-MCB-3")))
         .expect("part.assign");
     let receipt = s.execute(&cmd).expect("the part is replaced");
-    let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let said: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     let (def, symbols, ends) = drawn(&s);
     assert_eq!(def, "ew.fn.mcb-3p", "the function follows the part: {said:?}");
     assert!(
@@ -387,7 +392,12 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
         })
         .expect("the part is given");
     assert_eq!(drawn(&s), before, "drawn as before");
-    let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let said: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     assert!(
         said.iter()
             .any(|n| n.starts_with("-102F1 is still drawn as before: no symbol of the project draws")),

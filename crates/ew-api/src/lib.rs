@@ -73,7 +73,7 @@
 //! ```
 //! assert_eq!(ew_api::key!("table-no-record"), "table-no-record");
 //! let refused = ew_api::text!("refusal-update-copies-save", "the disk is full");
-//! assert_eq!(refused.to_string(), "the update could not be written: the disk is full");
+//! assert_eq!(refused.english(), "the update could not be written: the disk is full");
 //! ```
 //!
 //! A key the files lack fails the build:

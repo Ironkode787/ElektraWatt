@@ -187,7 +187,7 @@ fn valve_add_checks_positions_and_undo_removes_the_valve() {
     let f: Id<Function> = created(&r, Kind::Function)[0];
     // The module and the holder in words.
     let reason = |r: Result<_, CmdError>| match r {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a rejection, got {other:?}"),
     };
     assert_eq!(
@@ -235,7 +235,7 @@ fn device_link_creates_and_validates() {
     match e.execute(&link(DEV_102F2, DEV_101F1)) {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "device -102F2 already links to -101F1 with this kind"
             );
         }
@@ -271,7 +271,7 @@ fn config_project_create_validates_name_profile_and_cpu() {
     match e.execute(&config_project("PLC1", "siemens-tia-intl@2027.1", None)) {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "configuration project PLC1 exists already; names are unique"
             );
         }
@@ -515,7 +515,11 @@ fn rebinding_a_held_cp_names_the_unbound_channel_in_the_notice() {
     // The channel in words (its number), no record ID, no
     // requirement ID.
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["channel 1 of the same module was bound to this connection point and is now unbound"]
     );
     e.undo(&ew_commands::Origin::Gui).expect("undo");
@@ -589,7 +593,11 @@ fn a_part_change_adds_channels_keeps_surplus_and_keeps_authored_data() {
     // N1's and N3's PLC notices drop their UUIDs and requirement IDs and read as N2's do
     let list: Vec<String> = (4..16).map(|n| format!("channel {n} (unbound)")).collect();
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         [format!(
             "module -102F2 keeps 12 surplus channels beyond its part's 4: {}; Set PLC module part removes them after \
              its preview",

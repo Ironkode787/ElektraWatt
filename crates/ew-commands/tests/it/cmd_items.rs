@@ -150,7 +150,7 @@ fn refused_value(e: &mut Engine, kind: KindName, target: AnyId, path: &str, valu
     match e.execute(&set_fields(kind, target, path, value)).unwrap_err() {
         CmdError::InvalidParams { command, path, text } => {
             assert_eq!((command.as_str(), path.as_str()), ("fields.set", "/value"));
-            text.to_string()
+            text.english()
         }
         other => panic!("expected InvalidParams, got {other:?}"),
     }
@@ -376,7 +376,7 @@ fn item_place_image_rejections() {
     let CmdError::InvalidParams { path, text, .. } = &err else {
         panic!("{err:?}")
     };
-    let message = &text.to_string();
+    let message = &text.english();
     assert_eq!(path, "/kind/image/asset");
     assert_eq!(
         message,
@@ -502,7 +502,7 @@ fn item_place_data_rejections() {
         let CmdError::InvalidParams { path, text, .. } = &err else {
             panic!("{err:?}")
         };
-        let message = &text.to_string();
+        let message = &text.english();
         assert_eq!(path, "/kind/image");
         assert_eq!(
             message,
@@ -516,7 +516,7 @@ fn item_place_data_rejections() {
     let CmdError::InvalidParams { path, text, .. } = &err else {
         panic!("{err:?}")
     };
-    let message = &text.to_string();
+    let message = &text.english();
     assert_eq!(path, "/kind/image/data");
     // The very text the company logo's refusal has for these bytes.
     let logo = e
@@ -531,7 +531,7 @@ fn item_place_data_rejections() {
     let CmdError::InvalidParams { text: logo_text, .. } = &logo else {
         panic!("{logo:?}")
     };
-    let logo_message = &logo_text.to_string();
+    let logo_message = &logo_text.english();
     assert_eq!(message, logo_message);
     assert!(message.contains("script"), "{message}");
     assert!(e.model().asset(&hostile_hash).is_none(), "nothing stored");
@@ -543,7 +543,7 @@ fn item_place_data_rejections() {
         let CmdError::InvalidParams { path, text, .. } = &err else {
             panic!("{err:?}")
         };
-        let message = &text.to_string();
+        let message = &text.english();
         assert_eq!(path, "/kind/image/data");
         assert!(message.contains(needle), "{message}");
     }
@@ -973,7 +973,7 @@ fn rep_move_refuses_an_unknown_variant() {
     let CmdError::Rejected { text, .. } = err else {
         panic!("{err:?}");
     };
-    let reason = text.to_string();
+    let reason = text.english();
     // A refusal text is words, with no JSON pointer, UUID, requirement ID or nanometres ... and
     // ends with what the user can do
     assert_eq!(

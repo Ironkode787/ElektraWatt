@@ -127,7 +127,7 @@ pub(super) fn run_plc_export(word: &str, a: &PlcExportCli, io: &mut Io<'_>) -> i
     }
     session.close();
     for w in &export.warnings {
-        io.warning(w.to_string());
+        io.warning(w.english());
     }
     let [stations, modules, channels, tags] = export.counts;
     let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -190,7 +190,7 @@ fn import_text(
             "{}: {}: {} {} → {}{default}{refused}  [{}]",
             c.state.word(),
             c.subject,
-            field_text(&c.object, &c.field),
+            field_text(&c.object, &c.field).english(),
             side(&c.ours),
             side(&c.theirs),
             c.id
@@ -200,7 +200,7 @@ fn import_text(
         let _ = writeln!(
             out,
             "parked: {} {} ({}){}  [{}]",
-            object_text(&p.object),
+            object_text(&p.object).english(),
             p.name,
             if p.ambiguous {
                 "several objects of the project match it"
@@ -219,7 +219,7 @@ fn import_text(
         let _ = writeln!(
             out,
             "removed: {} {name} is no longer in the file",
-            object_text(object)
+            object_text(object).english()
         );
     }
     let _ = writeln!(
@@ -402,7 +402,7 @@ pub(super) fn run_instrument_list(a: &InstrumentListArgs, io: &mut Io<'_>) -> i3
     }
     session.close();
     for n in &notices {
-        outln!(io, "{n}");
+        outln!(io, "{n}", n = n.english());
     }
     outln!(
         io,
@@ -510,10 +510,19 @@ pub(super) fn run_plc_status(a: &PlcStatusArgs, io: &mut Io<'_>) -> i32 {
         for (object, name, fields) in &status.drift {
             let words = object_text(object);
             if fields.is_empty() {
-                outln!(io, "changed since: {words} {name} (added or gone)");
+                outln!(
+                    io,
+                    "changed since: {words} {name} (added or gone)",
+                    words = words.english()
+                );
             } else {
-                let fields: Vec<String> = fields.iter().map(|f| field_text(object, f).to_string()).collect();
-                outln!(io, "changed since: {words} {name}: {}", fields.join(", "));
+                let fields: Vec<String> = fields.iter().map(|f| field_text(object, f).english()).collect();
+                outln!(
+                    io,
+                    "changed since: {words} {name}: {}",
+                    fields.join(", "),
+                    words = words.english()
+                );
             }
         }
     }

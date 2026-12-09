@@ -206,7 +206,7 @@ fn commit(s: &mut Session, cmd: &AnyCommand) {
 
 fn invalid_path(e: CmdError) -> (String, String) {
     match e {
-        CmdError::InvalidParams { path, text, .. } => (path, text.to_string()),
+        CmdError::InvalidParams { path, text, .. } => (path, text.english()),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
 }
@@ -546,7 +546,7 @@ fn an_update_embeds_the_new_versions_missing_closure_or_is_refused() {
     bare.params.as_object_mut().unwrap().remove("embed");
     match s.preview(&bare).unwrap_err() {
         CmdError::Rejected { text, .. } => assert_eq!(
-            text.to_string(),
+            text.english(),
             "no library holds what the new versions name: a manufacturer, named by EW-GEN-PSU-1 at version 1.1.0; make \
              it in Parts (New part… or New symbol), then try again"
         ),
@@ -623,7 +623,7 @@ fn a_symbol_update_is_minor_with_a_moved_anchor_and_refused_without_a_connected_
     let CmdError::Rejected { text, .. } = &e else {
         panic!("{e:?}")
     };
-    let reason = &text.to_string();
+    let reason = &text.english();
     // The attached records in words, a wire by its number, never by its ID; whole: the six outgoing marks of 101
     // (1L1, 1L2, 1L3, PE, 0V and 24V), each with its wire.
     // Each pin by its interruption point's name and printed designation, never by a raw member.
@@ -664,7 +664,7 @@ fn a_declared_patch_that_removes_a_cp_is_major() {
         &LibDocument::from_value(new).unwrap(),
     );
     assert_eq!(diff.class, ChangeClass::Major);
-    let reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
+    let reasons: Vec<String> = diff.major_reasons.iter().map(ew_api::Text::english).collect();
     assert_eq!(reasons, ["CP 6 (-2) disappears"]);
 }
 
@@ -799,7 +799,7 @@ fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     assert_eq!(notices.len(), 2, "{notices:?}");
     for said in [
@@ -829,7 +829,7 @@ fn the_update_plan_names_each_pin_change_once_by_its_name() {
     let plan = s.update_from_documents(&[doc], &[]).unwrap();
     let copy = &plan.copies[0];
     assert!(copy.title.starts_with("EW-GEN-PSU-1"), "{}", copy.title);
-    let lines: Vec<String> = copy.summary.iter().map(ToString::to_string).collect();
+    let lines: Vec<String> = copy.summary.iter().map(ew_api::Text::english).collect();
     assert!(lines.iter().any(|l| l == "Pin + is named +1"), "{lines:?}");
     assert!(
         lines
@@ -941,7 +941,7 @@ fn an_update_that_loses_or_reorders_pins_refuses_a_renamed_one() {
         let CmdError::Rejected { text, .. } = &e else {
             panic!("{e:?}")
         };
-        let reason = text.to_string();
+        let reason = text.english();
         assert!(reason.contains("-101G1:+: wire 101."), "{reason}");
     }
 }
@@ -1271,7 +1271,7 @@ fn a_damaged_copy_is_named_by_its_installed_part() {
     let damaged = s.damaged_copy().expect("a damaged copy");
     // The copy and the record that names it in words, whole; a record names it, so a Save As is refused.
     assert_eq!(
-        damaged.words.to_string(),
+        damaged.words.english(),
         "the library copy of part EW-GEN-PSU-1 named by -101G1"
     );
     assert!(!damaged.left_out);

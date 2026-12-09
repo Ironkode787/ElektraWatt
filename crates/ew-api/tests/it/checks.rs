@@ -254,7 +254,7 @@ fn the_0v_pe_bond_fix_declares_the_bond_on_its_wire_and_undo_restores_the_findin
         .fix
         .clone()
         .unwrap_or_else(|| panic!("the bond fix: {:#?}", conflict[0]));
-    assert_eq!(fix.label, "Declare 0 V–PE bond (PELV)");
+    assert_eq!(fix.label.english(), "Declare 0 V–PE bond (PELV)");
     assert_eq!(fix.command, "bond.create");
     assert_eq!(fix.params["kind"], "pelv_0v_pe");
     assert_eq!(fix.params["via"], via, "{}", fix.params);
@@ -306,7 +306,7 @@ fn the_unconnected_pins_fix_marks_it_unused() {
     assert!(n >= 1, "{before:#?}");
     let fix = before.iter().find_map(|f| f.fix.clone()).expect("a fix");
     assert_eq!(
-        (fix.label.to_string().as_str(), fix.command.as_str()),
+        (fix.label.english().as_str(), fix.command.as_str()),
         ("Mark not used", "fields.set")
     );
     s.execute(&AnyCommand {

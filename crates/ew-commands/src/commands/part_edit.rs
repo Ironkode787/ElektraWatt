@@ -451,7 +451,7 @@ mod tests {
             panic!("a bad technical value is refused")
         };
         assert_eq!(
-            text.to_string(),
+            text.english(),
             "not a technical value: invalid type: integer `5`, expected a map"
         );
         match text.args() {

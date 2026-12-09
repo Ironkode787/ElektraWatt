@@ -366,7 +366,7 @@ pub fn import_part_outline(
     bytes: &[u8],
     unit: Option<Unit>,
 ) -> Result<PartOutline, String> {
-    let lines = read_outline(name, bytes, unit).map_err(|t| t.to_string())?;
+    let lines = read_outline(name, bytes, unit).map_err(|t| t.english())?;
     let mut tiers = crate::library::LibraryTiers::for_user(vec![], vec![])
         .ok_or("No user library directory is configured.")?;
     tiers.company.push(library.to_path_buf());

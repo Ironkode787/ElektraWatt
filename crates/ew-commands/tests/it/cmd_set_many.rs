@@ -264,7 +264,7 @@ fn a_counter_collision_is_refused_as_fields_set_refuses_it() {
     match (&oracle, &got) {
         (Err(CmdError::Rejected { text: a, .. }), Err(CmdError::Rejected { text: b, .. })) => {
             assert_eq!(a, b);
-            assert!(a.to_string().contains("next free counter"), "{a}");
+            assert!(a.english().contains("next free counter"), "{a}", a = a.english());
         }
         (Ok(()), Ok(())) => {}
         _ => panic!("fields.set gave {oracle:?}, fields.set_many {got:?}"),

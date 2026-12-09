@@ -2047,7 +2047,7 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::Phy
         end(i)
             .map(|c| crate::cp_label(q, c))
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| text!("way-end-open").to_string())
+            .unwrap_or_else(|| text!("way-end-open").english())
     };
     let device = |i: usize| {
         end(i)
@@ -2059,14 +2059,14 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::Phy
     if way.way.is_empty() {
         return text!("way-line-direct", pin(0), pin(1));
     }
-    let mut parts: Vec<String> = vec![text!("way-line-from", pin(0)).to_string()];
+    let mut parts: Vec<String> = vec![text!("way-line-from", pin(0)).english()];
     let last = way.way.len() - 1;
     for (i, step) in way.way.iter().enumerate() {
         match step {
             ew_schema::WayStep::Duct(d) => {
                 let duct = crate::layout::carrier_label(q, d.carrier)
                     .map_or_else(|| text!("way-duct-gone"), carrier_in_sentence);
-                parts.push(text!("way-line-into", duct).to_string());
+                parts.push(text!("way-line-into", duct).english());
                 let at_end = crate::layout::DuctLine::of(q, d.carrier)
                     .is_some_and(|l| d.to.0 == 0 || i128::from(d.to.0) == l.len);
                 parts.push(
@@ -2075,15 +2075,15 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::Phy
                     } else {
                         text!("way-line-along")
                     }
-                    .to_string(),
+                    .english(),
                 );
             }
-            ew_schema::WayStep::Door(_) if i == 0 => parts.push(text!("way-line-hinge").to_string()),
-            ew_schema::WayStep::Door(_) => parts.push(text!("way-line-hinge-to", device(1)).to_string()),
+            ew_schema::WayStep::Door(_) if i == 0 => parts.push(text!("way-line-hinge").english()),
+            ew_schema::WayStep::Door(_) => parts.push(text!("way-line-hinge-to", device(1)).english()),
             ew_schema::WayStep::Unknown(_) => {}
         }
         if i == last && !matches!(step, ew_schema::WayStep::Door(_)) {
-            parts.push(text!("way-line-to", pin(1)).to_string());
+            parts.push(text!("way-line-to", pin(1)).english());
         }
     }
     text!("way-line", parts.join(", "))
@@ -2096,9 +2096,9 @@ pub fn way_words(q: &crate::Q, way: &[ew_schema::WayStep]) -> String {
     for step in way {
         let part = match step {
             ew_schema::WayStep::Duct(d) => {
-                crate::layout::carrier_label(q, d.carrier).map(|l| carrier_label(l).to_string())
+                crate::layout::carrier_label(q, d.carrier).map(|l| carrier_label(l).english())
             }
-            ew_schema::WayStep::Door(_) => Some(text!("way-door").to_string()),
+            ew_schema::WayStep::Door(_) => Some(text!("way-door").english()),
             ew_schema::WayStep::Unknown(_) => None,
         };
         if let Some(p) = part
@@ -2108,7 +2108,7 @@ pub fn way_words(q: &crate::Q, way: &[ew_schema::WayStep]) -> String {
         }
     }
     if parts.is_empty() {
-        text!("way-direct").to_string()
+        text!("way-direct").english()
     } else {
         parts.join(", ")
     }

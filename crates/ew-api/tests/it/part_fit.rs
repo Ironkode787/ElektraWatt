@@ -55,7 +55,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     let Some(m @ Misfit::Function { .. }) = part_fit(&q, id, &contactor, false) else {
         panic!("another kind")
     };
-    let text = s.misfit_text(device, &m).to_string();
+    let text = s.misfit_text(device, &m).english();
     assert_eq!(text, "A part of another kind: A1A2 coil, not 1P MCB");
     // Clamps that take 0.1 to 0.2 mm² only: a wire on the first wired pin is larger.
     let mut small = own.clone();
@@ -70,7 +70,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     let Some(m @ Misfit::ClampTooSmall { .. }) = part_fit(&q, id, &small, true) else {
         panic!("a clamp too small")
     };
-    let text = s.misfit_text(device, &m).to_string();
+    let text = s.misfit_text(device, &m).english();
     assert!(
         text.starts_with("Its clamp ") && text.contains(" takes 0.1 to 0.2 mm²; wire "),
         "{text}"
@@ -83,7 +83,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     let Some(m @ Misfit::MissingPin { .. }) = part_fit(&q, id, &renamed, true) else {
         panic!("a pin it lacks")
     };
-    let text = s.misfit_text(device, &m).to_string();
+    let text = s.misfit_text(device, &m).english();
     assert!(
         text.starts_with("It has no pin ") && text.contains("; -102F1:"),
         "{text}"
@@ -114,7 +114,7 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         .expect("the one-pole breaker");
     let m = offer.misfit.as_ref().expect("it does not fit -101F1");
     assert_eq!((m.device, m.count, m.of), (two, 1, 2));
-    let text = s.offer_misfit_text(m).to_string();
+    let text = s.offer_misfit_text(m).english();
     assert!(
         text.starts_with("Does not fit 1 of 2; -101F1: It has no pin "),
         "{text}"

@@ -43,7 +43,7 @@ fn click_mm(shell: &mut ShellModel, u: f64, v: f64) {
 fn carrier<'a>(t: &'a PanelTables, label: &str) -> &'a PanelCarrier {
     t.carriers
         .iter()
-        .find(|c| c.label == label)
+        .find(|c| c.label.english() == label)
         .unwrap_or_else(|| panic!("no carrier {label}"))
 }
 

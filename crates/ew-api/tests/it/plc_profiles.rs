@@ -115,7 +115,7 @@ fn line(cfg: Uuid, profile: &str) -> CmdLog {
 /// The message of a refused command (an invalid parameter).
 fn refusal(e: &CmdError) -> String {
     match e {
-        CmdError::InvalidParams { text, .. } => text.to_string().clone(),
+        CmdError::InvalidParams { text, .. } => text.english().clone(),
         other => panic!("not an invalid parameter: {other:?}"),
     }
 }
@@ -150,7 +150,7 @@ fn a_library_profile_is_chosen_without_a_code_change_and_stays_with_the_project(
     assert_eq!(
         ew_api::unreadable_profiles(s.libraries(), lib)
             .iter()
-            .map(ToString::to_string)
+            .map(ew_api::Text::english)
             .collect::<Vec<_>>(),
         ["the address profile fixture-hex@1 cannot be read: only base 10 is rendered"]
     );

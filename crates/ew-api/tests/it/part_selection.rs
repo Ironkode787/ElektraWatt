@@ -503,7 +503,7 @@ fn another_part_is_planned_before_it_is_chosen() {
         .find(|v| v.field == "mech.width")
         .expect("the width");
     assert_eq!((width.now.as_str(), width.then.as_str()), ("18 mm", "54 mm"));
-    let layout: Vec<String> = plan.layout.iter().map(ToString::to_string).collect();
+    let layout: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
     assert!(
         layout.iter().any(|l| l.contains("-102Q1") && l.contains("36 mm")),
         "{layout:?}"
@@ -518,7 +518,7 @@ fn another_part_is_planned_before_it_is_chosen() {
         .iter()
         .chain(come)
         .chain(changed)
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     assert!(all.iter().any(|l| l.contains("EW-GEN-MCB-1")), "{all:?}");
     assert!(
@@ -526,7 +526,7 @@ fn another_part_is_planned_before_it_is_chosen() {
         "only the two parts' rows: {all:?}"
     );
     let off = s.replace_plan(&target, &pick, true).expect("a plan");
-    let layout: Vec<String> = off.layout.iter().map(ToString::to_string).collect();
+    let layout: Vec<String> = off.layout.iter().map(ew_api::Text::english).collect();
     assert!(
         !off.crowded && layout.iter().all(|l| l.contains("-102F1")),
         "{layout:?}"
@@ -568,7 +568,7 @@ fn field_error(e: PartDraftError) -> (String, &'static str, Vec<String>) {
         PartDraftError::Field(m) => (
             m.field,
             m.text.key(),
-            m.text.args().iter().map(ToString::to_string).collect(),
+            m.text.args().iter().map(ew_api::TextArg::english).collect(),
         ),
         other => panic!("expected a field message, got {other:?}"),
     }
@@ -662,7 +662,7 @@ fn an_edit_in_place_is_previewed() {
     assert!(
         plan.bom_changed
             .iter()
-            .all(|r| r.to_string().contains("→ MCB 1P+N C4") && !r.to_string().contains(",data")),
+            .all(|r| r.english().contains("→ MCB 1P+N C4") && !r.english().contains(",data")),
         "{:?}",
         plan.bom_changed
     );

@@ -199,10 +199,10 @@ impl Session {
                 .filter_map(|g| {
                     q.functions()
                         .get(g)
-                        .map(|g| super::navigators::function_kind_text(&q, g).to_string())
+                        .map(|g| super::navigators::function_kind_text(&q, g).english())
                 })
                 .collect(),
-            this: super::navigators::function_kind_text(&q, function).to_string(),
+            this: super::navigators::function_kind_text(&q, function).english(),
         })
     }
 
@@ -231,7 +231,7 @@ impl Session {
         let slot = self.unplaced_slots(target, fndef).into_iter().find_map(|(s, _)| {
             q.functions()
                 .get(Id::from_uuid(s))
-                .map(|s| super::navigators::function_kind_text(&q, s).to_string())
+                .map(|s| super::navigators::function_kind_text(&q, s).english())
         });
         // Typing a tag proposes a contact's join only: a symbol of another kind takes a device's tag in this row for
         // what it means there (a valve's solenoid, a taken tag refused), and joins by J or `rep.join_device`.

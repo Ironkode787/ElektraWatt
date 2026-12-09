@@ -232,7 +232,7 @@ fn bus_notices(r: &Receipt) -> Vec<String> {
     r.outcome
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_l10n::Text::english)
         .filter(|n| n.contains("bus port"))
         .collect()
 }

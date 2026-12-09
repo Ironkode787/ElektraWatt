@@ -72,7 +72,7 @@ fn the_frame_column_names_each_frame_as_the_form_row_does() {
         .iter()
         .position(|c| c.key == "frame")
         .expect("the Frame column");
-    let names: Vec<String> = s.frame_forms().iter().map(|(_, n)| n.to_string()).collect();
+    let names: Vec<String> = s.frame_forms().iter().map(|(_, n)| n.english()).collect();
     for n in t.nodes.iter().filter(|n| n.table_row) {
         assert!(
             names.contains(&n.cells[frame]),

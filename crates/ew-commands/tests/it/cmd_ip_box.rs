@@ -38,7 +38,7 @@ fn has<T: Entity<Marker = T>>(e: &Engine, id: Id<T>) -> bool {
 #[track_caller]
 fn rejection<T: Debug>(r: Result<T, CmdError>) -> String {
     match r {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a rejection, got {other:?}"),
     }
 }
@@ -49,8 +49,9 @@ fn rejected_with<T: Debug>(r: Result<T, CmdError>, needle: &str) {
     match r {
         Err(CmdError::Rejected { text, .. }) => {
             assert!(
-                text.to_string().contains(needle),
-                "text.to_string() `{text}` lacks `{needle}`"
+                text.english().contains(needle),
+                "text.to_string() `{text}` lacks `{needle}`",
+                text = text.english()
             );
         }
         other => panic!("expected a rejection mentioning `{needle}`, got {other:?}"),
@@ -599,7 +600,7 @@ fn arrange_ips_rejections_write_nothing() {
     // The whole text, the function named by its device's tag.
     match e.execute(&arrange(&[IP_A, FN_102F2], false)) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             "-102F2 is not an interruption point; arrange interruption points only"
         ),
         other => panic!("expected a rejection, got {other:?}"),
@@ -913,7 +914,11 @@ fn reshape_to_a_triangle_moves_the_cp_of_the_vanished_edge_to_the_nearest_edge_w
     assert_eq!(cp_of(&spec, 8).pos, pt(0, 0));
     assert_eq!(cp_of(&spec, 8).dir, Dir4::Up);
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         vec!["connection point 8 moved to edge 0: its edge 3 no longer exists".to_owned()]
     );
 }
@@ -1088,12 +1093,21 @@ fn fields_set_refuses_ip_members_on_other_functions_and_bad_values() {
     // The refusal names the function by its device's tag, never by its ID.
     match e.execute(&set_ip(FN_T3, "name", serde_json::json!("L-9"))) {
         Err(CmdError::InvalidParams { text, .. }) => {
-            assert!(!text.to_string().contains(&FN_T3.to_string()), "{text}");
-            assert!(!text.to_string().contains('@'), "{text}");
-            assert!(text.to_string().starts_with('-'), "a tag first: {text}");
             assert!(
-                text.to_string().contains(" is not an interruption point;"),
-                "{text}"
+                !text.english().contains(&FN_T3.to_string()),
+                "{text}",
+                text = text.english()
+            );
+            assert!(!text.english().contains('@'), "{text}", text = text.english());
+            assert!(
+                text.english().starts_with('-'),
+                "a tag first: {text}",
+                text = text.english()
+            );
+            assert!(
+                text.english().contains(" is not an interruption point;"),
+                "{text}",
+                text = text.english()
             );
         }
         other => panic!("expected InvalidParams, got {other:?}"),

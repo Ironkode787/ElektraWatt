@@ -1504,7 +1504,7 @@ fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
         .expect("902's panel tables")
         .carriers
         .iter()
-        .find(|c| c.label == "Rail 1")
+        .find(|c| c.label.english() == "Rail 1")
         .expect("Rail 1")
         .id;
     // Rail 1's second fixing hole (235 mm along its 470 mm) moved by 5 mm.
@@ -1577,7 +1577,7 @@ fn a_card_left_without_apply_says_nothing_was_changed() {
         .expect("902's panel tables")
         .carriers
         .iter()
-        .find(|c| c.label == "Rail 1")
+        .find(|c| c.label.english() == "Rail 1")
         .expect("Rail 1")
         .id;
     done(

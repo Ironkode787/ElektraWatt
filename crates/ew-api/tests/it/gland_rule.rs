@@ -124,7 +124,10 @@ fn a_cable_s_gland_rows_say_how_in_texts() {
         match &row.provenance {
             ew_api::output::Provenance::Derived { via } => (
                 via.key(),
-                via.args().iter().map(ToString::to_string).collect::<Vec<_>>(),
+                via.args()
+                    .iter()
+                    .map(ew_api::TextArg::english)
+                    .collect::<Vec<_>>(),
             ),
             other => panic!("{key}: {other:?}"),
         }

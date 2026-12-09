@@ -318,13 +318,13 @@ mod tests {
     /// A part without a number is named in words, never `part ` and nothing.
     #[test]
     fn a_part_without_a_number_is_named_in_words() {
-        assert_eq!(part_text("CPU-DP"), "part CPU-DP");
-        assert_eq!(part_text(""), "a part without a number");
-        assert_eq!(part_text(" "), "a part without a number");
+        assert_eq!(part_text("CPU-DP").english(), "part CPU-DP");
+        assert_eq!(part_text("").english(), "a part without a number");
+        assert_eq!(part_text(" ").english(), "a part without a number");
         assert_eq!(
             format!(
                 "bus port DP of {} is of a newer format and was not applied",
-                part_text("")
+                part_text("").english()
             ),
             "bus port DP of a part without a number is of a newer format and was not applied"
         );

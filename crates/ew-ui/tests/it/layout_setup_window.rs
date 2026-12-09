@@ -473,7 +473,7 @@ fn rail_1s_properties_show_its_free_length() {
         .unwrap()
         .carriers
         .iter()
-        .find(|c| c.label == "Rail 1")
+        .find(|c| c.label.english() == "Rail 1")
         .map(|c| (c.id, c.free_length.expect("a rail's free length")))
         .unwrap();
     dispatch(&mut h, "select.set", json!({ "ids": [r1.to_string()] }));

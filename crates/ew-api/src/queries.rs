@@ -659,7 +659,7 @@ impl Cx<'_> {
 
     /// The record the key names, checked to be of a kind `accept` takes.
     fn record(&self, key: &str) -> Result<(Uuid, Rec), String> {
-        let uuid = self.session.resolve_reference(key).map_err(|t| t.to_string())?;
+        let uuid = self.session.resolve_reference(key).map_err(|t| t.english())?;
         Ok((uuid, rec(&self.q, uuid)))
     }
 
@@ -794,9 +794,9 @@ fn rec_words(q: &Q, uuid: Uuid, rec: Rec) -> String {
     };
     match (kind, Session::record_words(q, uuid)) {
         (Some(k), Some(t)) if !t.is_empty() && t != k.name() => {
-            format!("{} {t}", ew_derive::text::record_name(k))
+            format!("{} {t}", ew_derive::text::record_name(k).english())
         }
-        (Some(k), _) => ew_derive::text::record_name(k).to_string(),
+        (Some(k), _) => ew_derive::text::record_name(k).english(),
         (None, _) => "a record".to_owned(),
     }
 }
@@ -862,13 +862,17 @@ fn id_words(q: &Q, kind: Kind, id: AnyId) -> String {
         _ => None,
     };
     if let Some(w) = words {
-        return format!("{} {w}", ew_derive::text::record_name(kind));
+        return format!("{} {w}", ew_derive::text::record_name(kind).english());
     }
     match Session::record_words(q, uuid) {
         Some(t) if !t.is_empty() && t != kind.name() => {
-            format!("{} {t}", ew_derive::text::record_name(kind))
+            format!("{} {t}", ew_derive::text::record_name(kind).english())
         }
-        _ => format!("{} {}", ew_derive::text::record_name(kind), uuid.hyphenated()),
+        _ => format!(
+            "{} {}",
+            ew_derive::text::record_name(kind).english(),
+            uuid.hyphenated()
+        ),
     }
 }
 
@@ -913,7 +917,7 @@ fn input_words(q: &Q, input: &MemoInput) -> String {
             }
             DepKey::Assets => "asset store".to_owned(),
             DepKey::Row((kind, id)) => id_words(q, *kind, *id),
-            DepKey::Table(kind) => format!("every {}", ew_derive::text::record_name(*kind)),
+            DepKey::Table(kind) => format!("every {}", ew_derive::text::record_name(*kind).english()),
             DepKey::IndexKey(name, IxKey::Id(id)) => {
                 let target = match rec(q, id.as_uuid()) {
                     Rec::Other(None) => format!("record {}", id.as_uuid().hyphenated()),
@@ -932,7 +936,7 @@ fn input_words(q: &Q, input: &MemoInput) -> String {
             DepKey::Reserved => "revisions".to_owned(),
         },
         MemoInput::Page(page) => format!("rows drawn on {}", id_words(q, Kind::Page, page.cast())),
-        MemoInput::Shard(kind, n) => format!("{} shard {n}", ew_derive::text::record_name(*kind)),
+        MemoInput::Shard(kind, n) => format!("{} shard {n}", ew_derive::text::record_name(*kind).english()),
         MemoInput::IndexShard(name, n) => format!("index {} shard {n}", camel_words(&format!("{name:?}"))),
         MemoInput::Part(part) => format!("part {}", camel_words(&format!("{part:?}"))),
     }
@@ -984,9 +988,9 @@ fn ids_to_words(q: &Q, text: &str) -> String {
 /// The provenance's text: a derived row's `via`, a frozen or overridden row's note.
 fn provenance_text(p: &Provenance) -> Option<String> {
     match p {
-        Provenance::Derived { via } => Some(via.to_string()),
-        Provenance::Frozen { note } | Provenance::Overridden { note } => Some(note.to_string()),
-        Provenance::Inherited { from } => Some(format!("inherited from {from}")),
+        Provenance::Derived { via } => Some(via.english()),
+        Provenance::Frozen { note } | Provenance::Overridden { note } => Some(note.english()),
+        Provenance::Inherited { from } => Some(format!("inherited from {}", from.english())),
         _ => None,
     }
 }

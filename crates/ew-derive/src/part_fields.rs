@@ -951,7 +951,7 @@ mod tests {
             Entry::Column(list) => format!("a column of {list}"),
             Entry::Form(form) => format!("{form:?}").to_lowercase(),
             Entry::Shown => "shown".to_owned(),
-            Entry::Stored(why) => format!("not asked: {}", word(why)),
+            Entry::Stored(why) => format!("not asked: {}", word(why).english()),
         };
         let groups: Vec<Value> = groups
             .into_iter()
@@ -965,22 +965,22 @@ mod tests {
                             .iter()
                             .map(|r| {
                                 serde_json::json!({
-                                    "feature": word(r.feature.word()).to_string(),
+                                    "feature": word(r.feature.word()).english(),
                                     "without": format!("{:?}", r.without).to_lowercase(),
-                                    "says": sentence(r.says, TextArg::Text(word(f.word))).to_string(),
+                                    "says": sentence(r.says, TextArg::Text(word(f.word))).english(),
                                 })
                             })
                             .collect();
                         serde_json::json!({
                             "path": f.path,
-                            "word": word(f.word).to_string(),
+                            "word": word(f.word).english(),
                             "entry": entry(f.entry),
                             "above_zero": f.limit == Limit::AboveZero,
                             "readers": readers,
                         })
                     })
                     .collect();
-                serde_json::json!({"group": word(g.word()).to_string(), "fields": fields})
+                serde_json::json!({"group": word(g.word()).english(), "fields": fields})
             })
             .collect();
         let text = serde_json::to_string_pretty(&serde_json::json!({ "groups": groups })).expect("JSON");
@@ -1003,7 +1003,7 @@ mod tests {
         let paths: Vec<&str> = cabinet[0].fields.iter().map(|f| f.path).collect();
         assert_eq!(paths, ["sections.enclosure.width", "sections.enclosure.height"]);
         assert_eq!(
-            cabinet[0].text().to_string(),
+            cabinet[0].text().english(),
             "Without width and height the cabinet's outline, its doors and its walls have no size on the layout."
         );
     }

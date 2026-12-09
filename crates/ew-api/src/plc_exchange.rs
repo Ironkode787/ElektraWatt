@@ -246,7 +246,7 @@ impl PlcImport {
                     object: c.object.name().to_owned(),
                     subject: c.subject.clone(),
                     field: c.field.clone(),
-                    label: field_text(&c.object, &c.field).to_string(),
+                    label: field_text(&c.object, &c.field).english(),
                     base: c.base.clone(),
                     ours: c.ours.clone(),
                     theirs: c.theirs.clone(),

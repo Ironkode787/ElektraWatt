@@ -178,7 +178,11 @@ pub(super) fn run_update_copies(a: &UpdateCopiesArgs, io: &mut Io<'_>) -> i32 {
     let done = match done {
         Ok(done) => done,
         Err(refusal) => {
-            io.error(format_args!("{}: {refusal}", dir.display()));
+            io.error(format_args!(
+                "{}: {refusal}",
+                dir.display(),
+                refusal = refusal.english()
+            ));
             return if refusal.key() == "refusal-update-copies-save" {
                 2
             } else {
@@ -187,12 +191,13 @@ pub(super) fn run_update_copies(a: &UpdateCopiesArgs, io: &mut Io<'_>) -> i32 {
         }
     };
     for copy in &done.updated {
-        outln!(io, "updated {copy} from its library");
+        outln!(io, "updated {copy} from its library", copy = copy.english());
     }
     for copy in &done.not_updated {
         errln!(
             io,
-            "not updated, as no library on this computer holds a readable version: {copy}"
+            "not updated, as no library on this computer holds a readable version: {copy}",
+            copy = copy.english()
         );
     }
     // The project again: writable when the integrity check passes.

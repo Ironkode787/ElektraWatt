@@ -128,7 +128,7 @@ fn a_piece_with_some_of_its_pins_named_is_refused_at_save_by_its_number() {
             m.text
                 .args()
                 .iter()
-                .map(ToString::to_string)
+                .map(ew_api::TextArg::english)
                 .collect::<Vec<_>>()
                 .as_slice()
         ),

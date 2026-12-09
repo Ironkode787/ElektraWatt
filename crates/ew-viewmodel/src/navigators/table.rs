@@ -84,11 +84,18 @@ pub fn cell_text_of(text: &CellText) -> String {
 pub trait GestureCellText {
     /// The reason a blocking cell is invalid (`None` for an ambiguous one and an applicable one).
     fn reason(&self) -> Option<String>;
+
+    /// The cell's column heading in the window's language.
+    fn column_words(&self) -> String;
 }
 
 impl GestureCellText for GestureCell {
     fn reason(&self) -> Option<String> {
         self.reason_text().as_ref().map(cell_text_of)
+    }
+
+    fn column_words(&self) -> String {
+        strings::render(&self.column_label)
     }
 }
 

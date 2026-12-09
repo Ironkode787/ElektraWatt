@@ -224,8 +224,10 @@ impl fmt::Display for FragmentError {
                 f,
                 "copied from a newer ElektraWatt, which writes a newer format ({version})"
             ),
-            FragmentError::TooLarge(what) => write!(f, "the fragment is too large: {what}"),
-            FragmentError::Invalid { line, message } => write!(f, "fragment line {line}: {message}"),
+            FragmentError::TooLarge(what) => write!(f, "the fragment is too large: {}", what.english()),
+            FragmentError::Invalid { line, message } => {
+                write!(f, "fragment line {line}: {}", message.english())
+            }
         }
     }
 }

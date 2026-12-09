@@ -101,13 +101,15 @@ impl MacroInsert {
 }
 
 /// The conflicts of a macro card in words, the refusals first: a prevent rule's finding as a command's refusal by that
-/// rule is worded ([`prevented_words`](crate::shell::tools::prevented_words)).
+/// rule is worded ([`rejected_words`](crate::shell::tools::rejected_words)).
 fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
     let mut refused = Vec::new();
     let mut other = Vec::new();
     for c in conflicts {
         match c {
-            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::prevented_words(text)),
+            MacroConflict::Refused { text, .. } => {
+                refused.push(crate::shell::tools::rejected_words("", Some(text)))
+            }
             MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
             MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
                 crate::count_key!("macro-conflict-pairs"),

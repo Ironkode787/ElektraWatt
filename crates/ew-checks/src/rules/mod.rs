@@ -55,7 +55,7 @@ pub struct Named(TextArg);
 impl Named {
     /// The name in English, rendered from its words (to sort by, as the canonical order does).
     pub fn english(&self) -> String {
-        self.0.to_string()
+        self.0.english()
     }
 
     /// The order of names: their English in natural order, then by bytes.
@@ -68,7 +68,7 @@ impl Named {
 /// English, as [`Named::english`].
 impl fmt::Display for Named {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
+        f.write_str(&self.english())
     }
 }
 

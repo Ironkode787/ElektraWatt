@@ -49,7 +49,7 @@ fn set_up(tmp: &Tmp, s: &mut ShellModel) -> String {
         .find(|p| p.tag == "-103F1")
         .and_then(|p| p.carrier)
         .and_then(|c| t.carrier(c))
-        .map(|c| c.label.to_string())
+        .map(|c| c.label.english())
         .expect("-103F1 on a rail");
     for tag in ["-102F1", "-103F1"] {
         let p = t.placements.iter().find(|p| p.tag == tag).expect(tag).id;

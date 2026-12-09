@@ -32,7 +32,7 @@ pub(super) fn parts_table(q: &Q, b: &mut Builder) {
             "" => text!("nav-none"),
             maker => plain(maker),
         };
-        let maker = label.to_string();
+        let maker = label.english();
         let mnode = match makers.get(&maker) {
             Some(n) => *n,
             None => {

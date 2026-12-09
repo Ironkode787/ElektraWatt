@@ -848,12 +848,12 @@ fn a_save_that_meets_another_version_names_the_part() {
         panic!("refused")
     };
     assert_eq!(m.text.key(), "error-part-other-version-held", "{m:?}");
-    assert_eq!(m.text.args()[0].to_string(), "Example EP-1", "{m:?}");
+    assert_eq!(m.text.args()[0].english(), "Example EP-1", "{m:?}");
     assert!(
         !m.text
             .args()
             .iter()
-            .map(ToString::to_string)
+            .map(ew_api::TextArg::english)
             .any(|a| a.parse::<Uuid>().is_ok() || a.contains('-') && a.len() > 30),
         "{m:?}"
     );
@@ -883,7 +883,7 @@ fn keep_where_my_parts_cannot_be_made_says_where_and_why() {
         panic!("refused")
     };
     assert_eq!(m.text.key(), "error-part-keep-not-made", "{m:?}");
-    assert!(m.text.args()[0].to_string().contains("blocked"), "{m:?}");
+    assert!(m.text.args()[0].english().contains("blocked"), "{m:?}");
 }
 
 /// FT-2370: a refused Save when the target library is missing from the registry's list names the library instead of
@@ -911,7 +911,7 @@ fn unwritable_unnamed_library_names_itself_on_save() {
         panic!("expected write error");
     };
     assert_eq!(m.text.key(), "error-part-library", "{m:?}");
-    assert_eq!(m.text.args()[0].to_string(), "My parts", "{m:?}");
+    assert_eq!(m.text.args()[0].english(), "My parts", "{m:?}");
 }
 
 /// The part the project holds numbered `number`.

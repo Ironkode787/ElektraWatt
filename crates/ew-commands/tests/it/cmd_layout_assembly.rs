@@ -263,7 +263,7 @@ fn rail_cmd(surface: Id<MountingSurface>, y: i64, length: i64) -> AddCarrier {
 
 fn invalid(r: Result<ew_commands::Receipt, CmdError>) -> (String, String) {
     match r {
-        Err(CmdError::InvalidParams { path, text, .. }) => (path, text.to_string()),
+        Err(CmdError::InvalidParams { path, text, .. }) => (path, text.english()),
         other => panic!("expected invalid parameters, got {other:?}"),
     }
 }
@@ -567,7 +567,11 @@ fn auto_fill_next_fits_and_reports() {
     assert_eq!(r.outcome.primary, Some((Kind::Carrier, f.rail1.cast())));
     assert_eq!(clips(&f.e, &[k(1), k(3)]), vec![39, 57]);
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         vec![
             "-?X5: TS 32 does not fit a TS 35×7.5 rail".to_owned(),
             "-?E55: screw-mounted, not on a rail".to_owned(),
@@ -615,7 +619,14 @@ fn auto_fill_refusals() {
         f.e.execute(&fill(f.rail3, Some(vec![k(1), k(2)]), FillOrder::Dt))
             .unwrap();
     assert_eq!(clip10(&f.e, k(1)), 390);
-    assert_eq!(r.outcome.notices, vec!["-?K2: no room left on rail 3".to_owned()]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        vec!["-?K2: no room left on rail 3".to_owned()]
+    );
     assert_eq!(
         reason(f.e.execute(&fill(f.rail1, Some(vec![DEV_X5, k(1)]), FillOrder::Dt))),
         "Nothing was placed on rail 1: -?X5: TS 32 does not fit a TS 35×7.5 rail; -?K1: already placed"
@@ -679,7 +690,7 @@ fn auto_fill_lists_the_unplaced_that_fit() {
         r.outcome
             .notices
             .iter()
-            .all(|n| n.to_string().ends_with(": no room left on rail 1")),
+            .all(|n| n.english().ends_with(": no room left on rail 1")),
         "only rail capacity: {:?}",
         r.outcome.notices
     );

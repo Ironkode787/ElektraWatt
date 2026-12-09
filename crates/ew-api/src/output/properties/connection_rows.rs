@@ -1011,7 +1011,7 @@ mod tests {
     fn a_rule_says_unverified_from_its_own_flag() {
         for r in &ew_derive::TREATMENT_RULES {
             for (class, clamp) in [(false, false), (true, false), (false, true), (true, true)] {
-                let words = rule_words(r.row, class, clamp).to_string();
+                let words = rule_words(r.row, class, clamp).english();
                 assert_eq!(
                     words.contains("(unverified)"),
                     !r.verified,
@@ -1022,6 +1022,6 @@ mod tests {
             }
         }
         // A row the table does not have is not confirmed.
-        assert_eq!(rule_words(u8::MAX, false, false), "rule (unverified)");
+        assert_eq!(rule_words(u8::MAX, false, false).english(), "rule (unverified)");
     }
 }

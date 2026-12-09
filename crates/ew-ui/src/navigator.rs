@@ -1580,7 +1580,9 @@ fn table_card(ui: &mut Ui, shell: &ShellModel, kind: NavKind, events: &mut Vec<E
                 let what = c.reason().unwrap_or_default();
                 ui.label(format!(
                     "{} · {} · {} · {what}",
-                    c.row_label, c.column_label, c.text
+                    c.row_label,
+                    c.column_words(),
+                    c.text
                 ));
                 if let ew_viewmodel::navigators::table::CellValue::Ambiguous(readings) = &c.value {
                     for (k, (text, _)) in readings.iter().enumerate() {

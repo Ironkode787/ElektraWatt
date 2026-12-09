@@ -79,7 +79,10 @@ fn bulk(s: &mut Session, cmd: &dyn ew_api::DynCommand) -> ew_api::Receipt {
 }
 
 fn device(s: &Session, tag: &str) -> Id<Device> {
-    Id::from_uuid(s.resolve_reference(tag).unwrap_or_else(|e| panic!("{tag}: {e}")))
+    Id::from_uuid(
+        s.resolve_reference(tag)
+            .unwrap_or_else(|e| panic!("{tag}: {e}", e = e.english())),
+    )
 }
 
 fn cfg(q: &Q) -> Id<PlcConfigProject> {
@@ -278,7 +281,7 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         table
             .warnings
             .iter()
-            .any(|w| w.to_string().contains("No import has set the module starts yet")),
+            .any(|w| w.english().contains("No import has set the module starts yet")),
         "{:?}",
         table.warnings
     );
@@ -390,7 +393,7 @@ fn a_file_that_comes_back_merges_three_ways() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("CL_V_01A") && n.to_string().contains("taken from the file")),
+            .any(|n| n.english().contains("CL_V_01A") && n.english().contains("taken from the file")),
         "{:?}",
         receipt.outcome.notices
     );
@@ -474,15 +477,19 @@ fn an_exchange_notice_names_its_field_and_state_by_their_keys() {
         .outcome
         .notices
         .iter()
-        .find(|n| n.key() == "notice-plc-exchange-change" && n.to_string().contains("CL_V_01A"))
+        .find(|n| n.key() == "notice-plc-exchange-change" && n.english().contains("CL_V_01A"))
         .expect("the renamed symbol's notice");
     let key = |arg: &ew_api::TextArg| match arg {
         ew_api::TextArg::Text(t) => t.key(),
-        other => panic!("words written as they are: {other}"),
+        other => panic!("words written as they are: {other}", other = other.english()),
     };
     assert_eq!(key(&notice.args()[1]), "plc-field-tag-name");
     assert_eq!(key(&notice.args()[3]), "plc-import-state-apply");
-    assert!(notice.to_string().contains(": symbol "), "{notice}");
+    assert!(
+        notice.english().contains(": symbol "),
+        "{notice}",
+        notice = notice.english()
+    );
 }
 
 /// FR-PLC-056: a file whose IDs the PLC software replaced still matches every object by its IEC designation and
@@ -802,7 +809,12 @@ fn an_instrument_list_reserves_spare_channels() {
         .expect("the list is read");
     let devices = s.query().devices().len();
     let receipt = bulk(&mut s, &command);
-    let notices: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let notices: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     assert_eq!(
         notices.iter().filter(|n| n.contains("reserved")).count(),
         6,
@@ -844,7 +856,7 @@ fn an_instrument_list_reserves_spare_channels() {
                 .find(|(k, _)| *k == "tag")
                 .unwrap()
                 .1
-                .to_string()
+                .english()
         })
         .collect();
     assert_eq!(tags, ["CV-L-01".to_owned(), "CV-V-46".to_owned()].into());

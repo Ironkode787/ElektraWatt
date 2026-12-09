@@ -59,7 +59,7 @@ pub(super) fn finding_line(f: &ew_api::checks::Finding) -> String {
         f.severity,
         f.rule,
         f.code,
-        f.subject,
+        f.subject.english(),
         f.message()
     )
 }
@@ -208,7 +208,7 @@ pub(super) fn approve_revision(
         let waived = gate.report.findings.iter().find(|f| {
             matches!(&f.state, ew_api::checks::FindingState::Waived { waiver } if *waiver == w.to_string())
         });
-        let what = waived.map_or_else(String::new, |f| format!(": {} {}", f.rule, f.subject));
+        let what = waived.map_or_else(String::new, |f| format!(": {} {}", f.rule, f.subject.english()));
         summary.push_str(&format!("  safety waiver {w}{what}\n"));
     }
     let acknowledge = if gate.safety_waivers.is_empty() {

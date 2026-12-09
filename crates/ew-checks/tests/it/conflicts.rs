@@ -172,7 +172,7 @@ fn ew_core_013_groups_a_tag_two_devices_share_after_a_merge() {
             .named()
             .iter()
             .find(|(n, _)| *n == name)
-            .map(|(_, v)| v.to_string())
+            .map(|(_, v)| v.english())
     };
     assert_eq!(
         (arg("keeper").as_deref(), arg("others").as_deref()),
@@ -188,7 +188,7 @@ fn ew_core_013_groups_a_tag_two_devices_share_after_a_merge() {
             .named()
             .iter()
             .find(|(n, _)| *n == name)
-            .map(|(_, v)| v.to_string())
+            .map(|(_, v)| v.english())
     };
     assert_eq!(arg("keeper").as_deref(), Some("frozen"));
     // The fix renumbers the other, the older.

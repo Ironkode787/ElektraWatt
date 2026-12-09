@@ -1246,9 +1246,9 @@ mod tests {
             Ok(BTreeMap::from([(0, 1), (1, 0)]))
         );
         let (k, side, why) = explicit_map(&[[0, 1], [2, 1]], &old, &new).unwrap_err();
-        assert_eq!((k, side), (1, 1), "{why}");
+        assert_eq!((k, side), (1, 1), "{}", why.english());
         let (k, side, why) = explicit_map(&[[0, 1], [0, 2]], &old, &new).unwrap_err();
-        assert_eq!((k, side), (1, 0), "{why}");
+        assert_eq!((k, side), (1, 0), "{}", why.english());
         assert_eq!(explicit_map(&[[3, 0]], &old, &new).unwrap_err().0, 0);
         assert_eq!(explicit_map(&[[0, 3]], &old, &new).unwrap_err().1, 1);
     }

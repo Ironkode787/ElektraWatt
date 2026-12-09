@@ -23,7 +23,10 @@ fn run(s: &mut Session, name: &str, params: Value) {
 }
 
 fn device(s: &Session, tag: &str) -> Id<Device> {
-    Id::from_uuid(s.resolve_reference(tag).unwrap_or_else(|e| panic!("{tag}: {e}")))
+    Id::from_uuid(
+        s.resolve_reference(tag)
+            .unwrap_or_else(|e| panic!("{tag}: {e}", e = e.english())),
+    )
 }
 
 /// Replays command-log text as origin `cmdlog:ft721`; the number of lines that committed.
@@ -529,7 +532,7 @@ fn readdress_and_convert_manual_to_auto() {
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     assert_eq!(notices.len(), 8, "{notices:?}");
     assert!(
@@ -553,7 +556,12 @@ fn readdress_and_convert_manual_to_auto() {
         json!({"modules": [u5.to_string(), u6.to_string()]}),
     );
     assert_eq!(
-        receipt.outcome.notices,
+        receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect::<Vec<_>>(),
         ["module -104A1-A2 keeps its manual output start Q10 (automatic: Q1)"]
     );
     let q = s.query();
@@ -638,7 +646,12 @@ fn converting_a_start_that_would_move_another_module_keeps_it() {
     );
     assert_eq!(all_texts(&s.query()), before, "nothing prints differently");
     assert_eq!(
-        receipt.outcome.notices,
+        receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect::<Vec<_>>(),
         [
             "module -201K1 keeps its manual output start Q1: as an automatic start it would move the addresses of other \
           modules"

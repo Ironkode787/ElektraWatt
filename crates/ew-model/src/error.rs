@@ -119,7 +119,7 @@ impl fmt::Display for ModelError {
                 KeyFmt(referrer)
             ),
             ModelError::Invariant { id, message, .. } => write!(f, "{id}: {message}"),
-            ModelError::Prevented { rule, text, .. } => write!(f, "{rule}: {text}"),
+            ModelError::Prevented { rule, text, .. } => write!(f, "{rule}: {}", text.english()),
             ModelError::DuplicateRecord { key } => write!(f, "duplicate record {}", KeyFmt(key)),
             ModelError::DuplicateUnknownRecord { kind, id } => write!(f, "duplicate record {kind}:{id}"),
             ModelError::NotFound { key } => write!(f, "no record {}", KeyFmt(key)),

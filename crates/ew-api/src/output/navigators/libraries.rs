@@ -92,7 +92,7 @@ pub(crate) fn copy_state(s: &CopyState) -> (&'static str, crate::Text) {
 /// A library item kind as a cell or a label shows it: its name with a capital (`Part`, `Function definition`,
 /// `PLC profile`), in English ([`ew_derive::text::record_name`]).
 fn kind_cell(kind: Kind) -> String {
-    let name = ew_derive::text::record_name(kind).to_string();
+    let name = ew_derive::text::record_name(kind).english();
     let mut chars = name.chars();
     chars
         .next()
@@ -251,7 +251,7 @@ pub(crate) fn frame_forms(q: &Q) -> Vec<(Uuid, crate::Text)> {
         .filter(|(_, c)| !matches!(c.item.kind, FormKind::TitleBlock | FormKind::Label))
         .filter_map(|(id, _)| {
             let name = form_text(q, id)?;
-            let english = name.to_string();
+            let english = name.english();
             Some((id.as_uuid(), name, english))
         })
         .collect();
@@ -312,11 +312,11 @@ pub(crate) fn copy_name(q: &Q, kind: Kind, copy: Uuid) -> Option<String> {
         Kind::Fndef => q.fndefs().get(Id::from_uuid(copy)).and_then(|c| {
             let (a, b, d) = &c.item.category;
             fndef_kind(&c.item)
-                .map(|t| t.to_string())
+                .map(|t| t.english())
                 .or_else(|| key(c, |i| &i.meta))
                 .or_else(|| Some(format!("{a}.{b}.{d}")))
         }),
-        Kind::Form => form_text(q, Id::from_uuid(copy)).map(|t| t.to_string()),
+        Kind::Form => form_text(q, Id::from_uuid(copy)).map(|t| t.english()),
         Kind::Manufacturer => q
             .manufacturers()
             .get(Id::from_uuid(copy))
@@ -640,7 +640,7 @@ impl Session {
         let corner = g.at(20).unwrap_or_default();
         let at = crate::InsertAt {
             page: blank,
-            at: (detail.kind == "Window").then(|| ew_units::Pt2::new(corner, corner)),
+            at: (detail.kind == macro_kind(&MacroKind::Window).1).then(|| ew_units::Pt2::new(corner, corner)),
             orient: ew_units::Orient2::R0,
         };
         let instance = ew_ids::v5::macro_thumbnail_instance_id(detail.copy);
@@ -650,7 +650,7 @@ impl Session {
         let resolved = engine.resolve(&cmd).ok()?;
         let preview = engine.preview(resolved.as_ref()).ok()?;
         let q = self.query_over(preview.candidate());
-        let window = detail.kind == "Window";
+        let window = detail.kind == macro_kind(&MacroKind::Window).1;
         let order = q.get::<ew_derive::PageOrder>(());
         let label = order
             .entries

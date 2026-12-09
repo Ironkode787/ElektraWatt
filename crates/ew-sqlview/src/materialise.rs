@@ -456,7 +456,7 @@ fn source_words(q: &Q, s: &PropSource) -> String {
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),
         PropSource::BuiltIn { profile } => ew_derive::text!("prop-source-built-in", profile.as_str()),
     }
-    .to_string()
+    .english()
 }
 
 /// The columns of one wire end.
@@ -702,7 +702,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 q.get::<PotentialAttrsOf>(p)
                     .ptype
                     .as_ref()
-                    .map(|a| ew_derive::text::potential_type(&a.value).to_string())
+                    .map(|a| ew_derive::text::potential_type(&a.value).english())
             });
             let state = match &dev.state {
                 DeviceState::Spare => "spare",
@@ -995,7 +995,7 @@ pub(crate) fn potentials(s: &Source<'_>) -> Vec<Row> {
                     attrs
                         .ptype
                         .as_ref()
-                        .map(|t| ew_derive::text::potential_type(&t.value).to_string()),
+                        .map(|t| ew_derive::text::potential_type(&t.value).english()),
                 )
                 .set("voltage", attrs.voltage.as_ref().map(|v| v.value.to_string()))
                 .set(
@@ -1012,7 +1012,7 @@ pub(crate) fn potentials(s: &Source<'_>) -> Vec<Row> {
                     attrs
                         .circuit_class
                         .as_ref()
-                        .map(|c| ew_derive::text::circuit_class(&c.value).to_string()),
+                        .map(|c| ew_derive::text::circuit_class(&c.value).english()),
                 )
                 .set("colour", colour.map(|c| ew_derive::colour_text(&c.value)))
                 .set("colour_iec", colour.and_then(|c| colour_iec(&c.value)))

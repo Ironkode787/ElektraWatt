@@ -26,7 +26,7 @@ fn notices_of_swap(s: &mut ew_api::Session, copy: &str, doc: Value) -> Vec<Strin
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     s.commit(preview).expect("the swap commits");
     notices
@@ -70,7 +70,7 @@ fn a_rating_typed_on_the_device_names_the_wires_it_resizes() {
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     let resized: Vec<&String> = notices
         .iter()
@@ -107,7 +107,7 @@ fn a_library_update_of_the_breakers_rating_names_the_wires_it_resizes() {
         .outcome()
         .notices
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     assert!(
         notices

@@ -31,8 +31,8 @@ fn commit(e: &mut Engine, name: &str, params: Value) {
 
 fn refused(e: &mut Engine, cmd: &dyn DynCommand) -> (String, String) {
     match e.preview(cmd).unwrap_err() {
-        CmdError::InvalidParams { path, text, .. } => (path, text.to_string()),
-        CmdError::Rejected { text, .. } => (String::new(), text.to_string()),
+        CmdError::InvalidParams { path, text, .. } => (path, text.english()),
+        CmdError::Rejected { text, .. } => (String::new(), text.english()),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }

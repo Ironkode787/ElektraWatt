@@ -43,8 +43,8 @@ fn wire_row(s: &Session, number: &str, name: &str) -> Option<(String, String)> {
                 _ => String::new(),
             };
             let chip = match &r.provenance {
-                ew_api::output::Provenance::Derived { via } => via.to_string(),
-                ew_api::output::Provenance::Overridden { note } => note.to_string(),
+                ew_api::output::Provenance::Derived { via } => via.english(),
+                ew_api::output::Provenance::Overridden { note } => note.english(),
                 _ => String::new(),
             };
             (text, chip)
@@ -85,7 +85,11 @@ fn routes_card_on_902_and_its_apply() {
     let stud = row(&card.typed, "103.8").expect("103.8 keeps its typed length");
     assert_eq!(stud.typed, Some(ew_units::Nm::from_mm(800)));
     assert!(stud.length.is_some(), "Route gives it a way: {stud:?}");
-    let duct = card.ducts.iter().find(|d| d.label == "Duct 1").expect("duct 1");
+    let duct = card
+        .ducts
+        .iter()
+        .find(|d| d.label.english() == "Duct 1")
+        .expect("duct 1");
     assert!(duct.size == "40×60" && !duct.over && duct.limit == 60, "{duct:?}");
     assert!(card.ways.iter().any(|way| way.wire == wire(&s, &w.number)));
     assert!(
@@ -155,11 +159,7 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
         .find(|w| w.number == "103.8")
         .expect("103.8 keeps its typed length");
     assert_eq!((row.typed, row.length), (Some(ew_units::Nm::from_mm(800)), None));
-    let why = row
-        .reason
-        .as_ref()
-        .map(|(_, t)| t.to_string())
-        .unwrap_or_default();
+    let why = row.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
     assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
     assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
 }
@@ -207,7 +207,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
             .and_then(|r| r.link.clone())
     };
     let show = link(&s, w, "connection/derived.way").expect("Show on 902");
-    assert_eq!(show.label.to_string(), "Show on 902");
+    assert_eq!(show.label.english(), "Show on 902");
     assert_eq!(
         show.actions,
         [
@@ -249,7 +249,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     assert!(fill.contains("% where fullest · the limit is 60 %"), "{fill}");
     assert!(fill.ends_with("with default diameters (unverified)"), "{fill}");
     let select = link(&s, duct, "carrier/derived.wires").expect("Select them");
-    assert_eq!(select.label.to_string(), "Select them");
+    assert_eq!(select.label.english(), "Select them");
     assert!(
         matches!(&select.actions[..], [("select.set", p)] if p["ids"].as_array().is_some_and(|ids| ids.contains(&json!(w)))),
         "{select:?}"
@@ -270,7 +270,7 @@ fn route_and_the_shops_numbers_refuse_in_words() {
     let mut s = common::sample_with_field_wires(true);
     let space = s.cabinet_of_folio("902").unwrap();
     let refusal = |r: Result<(), CmdError>| match r {
-        Err(CmdError::InvalidParams { text, .. }) => text.to_string(),
+        Err(CmdError::InvalidParams { text, .. }) => text.english(),
         other => panic!("{other:?}"),
     };
     let gone = refusal(run(&mut s, "layout.route", json!({"space": Uuid::from_u128(7)})));
@@ -475,7 +475,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
         "{ways:?}"
     );
     assert_eq!(
-        ways.link.map(|l| (l.label.to_string(), l.actions)),
+        ways.link.map(|l| (l.label.english(), l.actions)),
         Some(("Route".to_owned(), vec![("layout.route", Value::Null)]))
     );
     assert_eq!(
@@ -784,9 +784,8 @@ fn routes_card_names_an_unfinished_wire_without_a_way() {
         let mut s = common::session_of(project, records, lib);
         s.cabinet_route("902", false).unwrap().expect("a plan").0
     };
-    let words = |w: &ew_api::cabinet_route::CardWire| {
-        w.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default()
-    };
+    let words =
+        |w: &ew_api::cabinet_route::CardWire| w.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
     let card = card_of(&|r| match r {
         Record::Device(d) if d.id == f1 => {
             d.structure.location = Some(Slot::None);
@@ -1018,7 +1017,7 @@ fn a_wire_selected_with_its_every_stretch_reads_as_that_wire() {
         length
             .note
             .as_ref()
-            .map(ToString::to_string)
+            .map(ew_api::Text::english)
             .is_some_and(|n| n.starts_with("Routed: ") && n.contains("door loop")),
         "{:?}",
         length.note
@@ -1034,7 +1033,7 @@ fn a_wire_selected_with_its_every_stretch_reads_as_that_wire() {
     assert!(
         way.note
             .as_ref()
-            .map(ToString::to_string)
+            .map(ew_api::Text::english)
             .is_some_and(|n| n.starts_with("From -104E1:X2, across the hinge onto the plate, into duct 1")),
         "{:?}",
         way.note
@@ -1082,7 +1081,7 @@ fn a_way_whose_pin_is_gone_names_the_pin_the_wire_ends_at() {
         .flat_map(|sec| &sec.rows)
         .find(|row| row.key == "connection/derived.way")
         .and_then(|row| row.note.as_ref())
-        .map(ToString::to_string);
+        .map(ew_api::Text::english);
     assert!(
         note.as_deref()
             .is_some_and(|n| n.starts_with("From -104E1:X2, across the hinge onto the plate")),

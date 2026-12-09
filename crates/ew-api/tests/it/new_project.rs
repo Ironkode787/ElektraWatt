@@ -252,7 +252,7 @@ fn a_copy_of_a_routed_project_reads_its_ways() {
         q.get::<ew_derive::WireRecordSet>(())
             .iter()
             .map(|r| {
-                let from = ew_derive::text::wire_length_source(&r.length).to_string();
+                let from = ew_derive::text::wire_length_source(&r.length).english();
                 (r.number.clone().unwrap_or_default(), r.length.value(), from)
             })
             .collect()

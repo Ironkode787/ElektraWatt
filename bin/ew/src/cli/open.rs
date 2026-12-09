@@ -219,7 +219,7 @@ pub(super) fn open_editing_from(
                     "{}: the project opens read-only: {} is damaged; update the copy from its library first; \
                      nothing was written",
                     dir.display(),
-                    damaged.words
+                    damaged.words.english()
                 )),
                 _ => read_only_refusal(dir, reason),
             };
@@ -264,7 +264,7 @@ pub(super) fn read_only_words(reason: &ew_api::ReadOnlyReason) -> String {
         R::NotWritable(message) => format!("the project folder cannot be written ({})", printable(message)),
         R::Integrity => "it has integrity findings; `ew check` lists them".to_owned(),
         R::Format(why) => format!("it was {why}"),
-        R::LockLost(_) => ew_api::text!("saveerr-lock-lost").to_string(),
+        R::LockLost(_) => ew_api::text!("saveerr-lock-lost").english(),
     }
 }
 

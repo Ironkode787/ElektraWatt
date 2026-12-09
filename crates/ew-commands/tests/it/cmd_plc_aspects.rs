@@ -106,11 +106,11 @@ fn set(kind: KindName, target: ew_schema::AnyId, path: &str, value: Value) -> Se
 }
 
 fn notices(r: &Receipt) -> Vec<String> {
-    r.outcome.notices.iter().map(ToString::to_string).collect()
+    r.outcome.notices.iter().map(ew_l10n::Text::english).collect()
 }
 
 fn has_notice(r: &Receipt, needle: &str) -> bool {
-    r.outcome.notices.iter().any(|n| n.to_string().contains(needle))
+    r.outcome.notices.iter().any(|n| n.english().contains(needle))
 }
 
 fn channels_of(e: &Engine, module: Id<Device>) -> Vec<std::sync::Arc<Channel>> {
@@ -127,7 +127,7 @@ fn channels_of(e: &Engine, module: Id<Device>) -> Vec<std::sync::Arc<Channel>> {
 
 fn invalid(r: Result<Receipt, CmdError>) -> (String, String) {
     match r {
-        Err(CmdError::InvalidParams { path, text, .. }) => (path, text.to_string()),
+        Err(CmdError::InvalidParams { path, text, .. }) => (path, text.english()),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
 }

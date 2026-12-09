@@ -220,7 +220,12 @@ fn the_paste_names_the_wires_it_removes_on_the_old_page() {
         "edit.paste",
         json!({"page": p101.to_string(), "at": at, "fragment": fragment}),
     );
-    let notices: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let notices: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     let said = format!("{left} wires on page 102 that ended at the moved devices are removed");
     assert!(notices.contains(&said), "{notices:?}");
 }

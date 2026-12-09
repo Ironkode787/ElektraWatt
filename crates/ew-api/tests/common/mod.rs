@@ -697,12 +697,12 @@ pub fn chip(p: &ew_api::output::Provenance) -> (&'static str, String) {
     use ew_api::output::Provenance as P;
     match p {
         P::Authored => ("authored", String::new()),
-        P::Inherited { from } => ("inherited", from.to_string()),
-        P::Derived { via } => ("derived", via.to_string()),
-        P::Overridden { note } => ("overridden", note.to_string()),
-        P::Frozen { note } => ("frozen", note.to_string()),
-        P::Library { item } => ("library", item.to_string()),
-        P::Generated { block } => ("generated", block.to_string()),
+        P::Inherited { from } => ("inherited", from.english()),
+        P::Derived { via } => ("derived", via.english()),
+        P::Overridden { note } => ("overridden", note.english()),
+        P::Frozen { note } => ("frozen", note.english()),
+        P::Library { item } => ("library", item.english()),
+        P::Generated { block } => ("generated", block.english()),
         P::Varies { count } => ("varies", count.to_string()),
     }
 }

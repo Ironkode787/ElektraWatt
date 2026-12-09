@@ -294,7 +294,9 @@ fn columns_and_rows_share_the_drawing_area_and_a_block_does_not_grow_over_drawin
         params: json!({"frame": new_id.to_string(), "title_block_height": block.0 + 165_000_000, "forks": forks}),
     });
     match r {
-        Err(CmdError::Rejected { text, .. }) => assert!(text.to_string().contains("101"), "{text}"),
+        Err(CmdError::Rejected { text, .. }) => {
+            assert!(text.english().contains("101"), "{text}", text = text.english())
+        }
         other => panic!("expected the refusal naming page 101, got {other:?}"),
     }
 }
@@ -384,7 +386,7 @@ fn a_lower_title_block_scales_its_texts_and_keeps_its_cells_2_mm_high() {
     match r {
         Err(CmdError::InvalidParams { path, text, .. }) => {
             assert_eq!(path, "/title_block_height");
-            assert!(text.to_string().contains("2 mm"), "{text}");
+            assert!(text.english().contains("2 mm"), "{text}", text = text.english());
         }
         other => panic!("expected a refusal of the height, got {other:?}"),
     }

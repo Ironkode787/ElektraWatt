@@ -297,7 +297,7 @@ impl ShellModel {
                 return Err(failed(key!("error-potential-voltage"), &[text]));
             }
             Err(InputError::Invalid(why)) => {
-                let why = crate::shell::tools::rejected_words(&why.to_string(), Some(&why));
+                let why = crate::shell::tools::rejected_words("", Some(&why));
                 let title = strings::text(key!("command-potential-define"));
                 return Err(Outcome::Failed {
                     message: strings::format(key!("error-command-field"), &[title, &field, &why]),

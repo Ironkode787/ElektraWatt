@@ -199,7 +199,7 @@ fn delete_part_refuses_a_part_another_part_names_as_its_accessory() {
         params: json!({ "copy": copy.to_string() }),
     };
     let refused = match run(&mut s, &delete(plate)).unwrap_err() {
-        ew_api::CmdError::Model(_, Some(words)) => words.to_string(),
+        ew_api::CmdError::Model(_, Some(words)) => words.english(),
         other => panic!("refused in words: {other}"),
     };
     assert_eq!(

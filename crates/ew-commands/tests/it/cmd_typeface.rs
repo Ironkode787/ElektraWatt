@@ -31,7 +31,7 @@ fn commit(e: &mut Engine, cmd: &dyn DynCommand) {
 /// The pointer and the words of a refusal.
 fn refused(e: &mut Engine, cmd: &dyn DynCommand) -> (String, String) {
     match e.preview(cmd).unwrap_err() {
-        CmdError::InvalidParams { path, text, .. } => (path, text.to_string()),
+        CmdError::InvalidParams { path, text, .. } => (path, text.english()),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
 }

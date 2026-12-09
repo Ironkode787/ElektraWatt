@@ -372,12 +372,16 @@ fn audit_replace(
             other => format!("{other:?}"),
         };
         let (Some((was, ..)), Some((now, length, end))) = (rail_before, on_rail(s, first_device)) else {
-            a.says(format!("{t}: the device stays on its rail"), false, "");
+            a.says(
+                format!("{t}: the device stays on its rail", t = t.english()),
+                false,
+                "",
+            );
             continue;
         };
         let wider = now.width() - was.width();
         a.says(
-            format!("{t}: wider by {} mm", arg(1)),
+            format!("{t}: wider by {} mm", arg(1), t = t.english()),
             arg(1) == ew_derive::mm_exact(wider),
             ew_derive::mm_exact(wider),
         );
@@ -385,7 +389,7 @@ fn audit_replace(
             // What the rail had free after it is what the push took before the last items passed the rail's end.
             let free = ew_derive::mm_exact((wider - (end - length)).max(0));
             a.says(
-                format!("{t}: its last items stand past the rail's end"),
+                format!("{t}: its last items stand past the rail's end", t = t.english()),
                 end > length && arg(3) == free,
                 (end - length, free),
             );
@@ -394,7 +398,11 @@ fn audit_replace(
             let stays = (before.places.iter())
                 .filter(|(_, (tag, _, _))| *tag == locked)
                 .all(|(id, place)| after.places.get(id) == Some(place));
-            a.says(format!("{t}: the locked item stays"), stays, &locked);
+            a.says(
+                format!("{t}: the locked item stays", t = t.english()),
+                stays,
+                &locked,
+            );
         }
     }
     // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011),
@@ -459,7 +467,7 @@ fn audit_replace(
     let notices: String = plan
         .wires
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect::<Vec<_>>()
         .join(" | ");
     for n in &restyled {
@@ -1314,7 +1322,7 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
     assert!(plan.drawn.iter().any(|(_, c)| c.anew), "{:?}", plan.drawn);
     let lines: Vec<String> = (plan.copies.iter())
         .flat_map(|c| &c.summary)
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect();
     for l in &lines {
         let same = l
@@ -1760,7 +1768,7 @@ fn audit_fixes(fresh: &dyn Fn() -> Session, setup: &str) -> Vec<Audit> {
     let mut out = Vec::new();
     for f in findings {
         let fix = f.fix.clone().expect("a fix");
-        let case = format!("{setup}, {} {}", f.rule, fix.label);
+        let case = format!("{setup}, {} {}", f.rule, fix.label.english());
         let mut s = fresh();
         let cmd = AnyCommand {
             name: fix.command.clone(),
@@ -1769,7 +1777,7 @@ fn audit_fixes(fresh: &dyn Fn() -> Session, setup: &str) -> Vec<Audit> {
         if let Err(ew_api::CmdError::UnknownCommand { .. }) = s.preview(&cmd) {
             let mut a = Audit::new("Fix", &case);
             a.cannot(
-                &format!("{} {}", fix.command, fix.label),
+                &format!("{} {}", fix.command, fix.label.english()),
                 "it opens a place of the window and changes nothing",
             );
             out.push(a);
@@ -2079,7 +2087,7 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
         .collect();
     for (what, _, then) in &plan.sizes {
         a.says(
-            format!("{what} becomes {then}"),
+            format!("{what} becomes {then}", what = what.english()),
             sizes.iter().any(|s| s == then),
             &sizes,
         );
@@ -2087,7 +2095,7 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
     a.cannot(
         &format!(
             "the datum corner ({:?}) and the plate kept ({})",
-            plan.datum.as_ref().map(ToString::to_string),
+            plan.datum.as_ref().map(ew_api::Text::english),
             plan.plate_kept
         ),
         "enclosure_set_part.rs measures every place from its datum before and after",

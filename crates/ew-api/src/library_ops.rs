@@ -72,7 +72,7 @@ impl std::fmt::Display for ApiError {
             }
             ApiError::Cmd(e) => write!(f, "{e}"),
             ApiError::Strip(crate::output::StripEditError::Refused(key)) => f.write_str(key),
-            ApiError::Strip(crate::output::StripEditError::Invalid(m)) => write!(f, "{m}"),
+            ApiError::Strip(crate::output::StripEditError::Invalid(m)) => write!(f, "{}", m.english()),
             ApiError::Strip(crate::output::StripEditError::Command(e)) => write!(f, "{e}"),
             ApiError::Strip(crate::output::StripEditError::Ambiguous(c)) => {
                 write!(f, "{} parts fit; choose one", c.len())
@@ -1148,7 +1148,7 @@ impl Session {
             }
             devices.extend(d);
             reps.extend(rp);
-            let major_reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
+            let major_reasons: Vec<String> = diff.major_reasons.iter().map(crate::Text::english).collect();
             let summary = self.copy_changes(q, &held_doc, &lib, &diff.fields, &diff.major_reasons);
             plan_copies.push(CopyUpdate {
                 kind,

@@ -260,7 +260,7 @@ fn a_hint_whose_target_vanished_is_dropped_and_reported() {
     let r = e.execute(&cmd).expect("the command still succeeds");
     assert_eq!(r.outcome.notices.len(), 1, "{:?}", r.outcome.notices);
     assert!(
-        r.outcome.notices[0].to_string().contains("hint 1"),
+        r.outcome.notices[0].english().contains("hint 1"),
         "{:?}",
         r.outcome.notices
     );
@@ -369,7 +369,7 @@ fn a_prevent_rule_rejection_carries_its_rule_id() {
     match &err {
         CmdError::Prevented { rule, text, .. } => {
             assert_eq!(rule, "EW-TEST-001");
-            assert_eq!(text.to_string(), "no candidate passes");
+            assert_eq!(text.english(), "no candidate passes");
         }
         other => panic!("expected Prevented, got {other:?}"),
     }

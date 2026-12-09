@@ -770,13 +770,13 @@ fn what_the_lists_lack_of_the_stock_is_said() {
     let plan = s.package_plan(&ask());
     let member = |m: PackageMember| plan.members.iter().find(|p| p.member == m).expect("the member");
     let lacks_of =
-        |m: PackageMember| -> Vec<String> { member(m).lacks.iter().map(|l| l.text.to_string()).collect() };
+        |m: PackageMember| -> Vec<String> { member(m).lacks.iter().map(|l| l.text.english()).collect() };
     let wires = lacks_of(PackageMember::List("wire_list"));
     let part_of = |said: &str| {
         member(PackageMember::List("wire_list"))
             .lacks
             .iter()
-            .find(|l| l.text == said)
+            .find(|l| l.text.english() == said)
             .map(|l| l.part)
     };
     assert_eq!(

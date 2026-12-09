@@ -1299,7 +1299,7 @@ pub(super) fn bus_symbol_row(q: &Q, device: Id<Device>) -> Option<Built> {
         ty: FieldType::Text,
         value: RowValue::One {
             json: serde_json::json!({"part": number, "own": own}),
-            text: word.to_string(),
+            text: word.english(),
         },
         provenance: Provenance::Derived {
             via: text!("via-part"),

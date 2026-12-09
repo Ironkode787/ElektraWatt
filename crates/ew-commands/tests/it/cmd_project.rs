@@ -37,14 +37,14 @@ fn commit(e: &mut Engine, cmd: &dyn DynCommand) {
 
 fn invalid(e: &mut Engine, cmd: &dyn DynCommand) -> (String, String) {
     match e.preview(cmd).unwrap_err() {
-        CmdError::InvalidParams { path, text, .. } => (path, text.to_string()),
+        CmdError::InvalidParams { path, text, .. } => (path, text.english()),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
 }
 
 fn rejected(e: &mut Engine, cmd: &dyn DynCommand) -> String {
     match e.preview(cmd).unwrap_err() {
-        CmdError::Rejected { text, .. } => text.to_string(),
+        CmdError::Rejected { text, .. } => text.english(),
         other => panic!("expected Rejected, got {other:?}"),
     }
 }
@@ -254,7 +254,7 @@ fn company_set_stores_the_logo_as_an_asset_and_undoes() {
         ))
         .unwrap();
     assert_eq!(p.outcome().notices.len(), 1);
-    assert!(p.outcome().notices[0].to_string().contains("rasterised"));
+    assert!(p.outcome().notices[0].english().contains("rasterised"));
     e.commit(p).unwrap();
     assert_eq!(
         ew_schema::company_logo(&e.model().project().extra, |_| None).map(|r| (r.format, r.size)),
@@ -589,7 +589,7 @@ fn checks_set_takes_shipped_schemes_only_and_only_from_a_human() {
     let CmdError::InvalidParams { path, text, .. } = err else {
         panic!("{err:?}");
     };
-    let message = text.to_string();
+    let message = text.english();
     assert_eq!(path, "/release_scheme");
     let schemes: Vec<&str> = ew_checks::SCHEMES.iter().map(|s| s.name).collect();
     assert!(message.contains(&schemes.join(", ")), "{message}");
@@ -733,7 +733,11 @@ fn assets_purge_is_a_transparent_non_undoable_marker() {
         .unwrap();
     assert_eq!(p.op_count(), 0);
     assert_eq!(
-        p.outcome().notices,
+        p.outcome()
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         [format!("removes the asset file of {listed}")]
     );
     e.commit(p).unwrap();

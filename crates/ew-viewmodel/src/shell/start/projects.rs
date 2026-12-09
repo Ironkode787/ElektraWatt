@@ -1027,7 +1027,7 @@ impl ShellModel {
             // The record's words in the window's language.
             let record = match &row.record {
                 ew_api::TextArg::Text(t) => crate::shell::tools::rejected_words("", Some(t)),
-                other => other.to_string(),
+                other => strings::render(&ew_api::Text::bare(other.clone())),
             };
             rows.push(strings::format(key, &[&record]));
             for m in &row.members {

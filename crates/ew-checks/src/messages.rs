@@ -117,7 +117,7 @@ pub fn render(f: &Finding, lang: &str) -> String {
     format(f, lang)
         .or_else(|| format(f, DEFAULT_LANGUAGE))
         .or_else(|| bundle_with(DEFAULT_LANGUAGE, f.decimal_comma)?.text(&f.text, OnError::Keep))
-        .unwrap_or_else(|| f.text.to_string())
+        .unwrap_or_else(|| f.text.english())
 }
 
 /// A text of the rule messages in `lang` (a prevent rule's finding, which the window shows when the rule refuses an
@@ -126,7 +126,7 @@ pub fn text(t: &ew_l10n::Text, lang: &str) -> String {
     let lookup = |tag: &str| bundle(tag)?.text(t, OnError::Miss);
     lookup(lang)
         .or_else(|| lookup(DEFAULT_LANGUAGE))
-        .unwrap_or_else(|| t.to_string())
+        .unwrap_or_else(|| t.english())
 }
 
 /// One attribute of a rule's message in `lang`, falling back to en-GB; `None` when en-GB lacks it too.
@@ -153,7 +153,7 @@ pub fn fix_label(fix: &crate::finding::QuickFix, lang: &str) -> String {
     let lookup = |tag: &str| bundle(tag)?.text(&fix.label, OnError::Miss);
     lookup(lang)
         .or_else(|| lookup(DEFAULT_LANGUAGE))
-        .unwrap_or_else(|| fix.label.to_string())
+        .unwrap_or_else(|| fix.label.english())
 }
 
 /// The label of the offer a finding from a part's missing datum makes (Edit part…, [`Finding::part_lack`]) in `lang`,
@@ -165,7 +165,7 @@ pub fn lack_label(lang: &str) -> String {
     let lookup = |tag: &str| bundle(tag)?.text(&label, OnError::Miss);
     lookup(lang)
         .or_else(|| lookup(DEFAULT_LANGUAGE))
-        .unwrap_or_else(|| label.to_string())
+        .unwrap_or_else(|| label.english())
 }
 
 /// A rule's title in `lang` (`.title`), falling back to en-GB.

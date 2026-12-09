@@ -62,9 +62,9 @@ fn byte_length_bound() {
     let v = rejected(&over);
     assert_eq!(v.path, "");
     assert!(
-        v.text.to_string().contains(&MAX_PARAM_BYTES.to_string()),
+        v.text.english().contains(&MAX_PARAM_BYTES.to_string()),
         "{}",
-        v.text
+        v.text.english()
     );
 }
 
@@ -76,9 +76,9 @@ fn nesting_bound() {
     let v = rejected(&over);
     assert_eq!(v.path, "/0".repeat(MAX_PARAM_DEPTH));
     assert!(
-        v.text.to_string().contains(&MAX_PARAM_DEPTH.to_string()),
+        v.text.english().contains(&MAX_PARAM_DEPTH.to_string()),
         "{}",
-        v.text
+        v.text.english()
     );
     // Objects count as well.
     let mut obj = json!({});
@@ -98,9 +98,9 @@ fn array_item_bound() {
     let v = rejected(&json!({ "a": over }));
     assert_eq!(v.path, "/a");
     assert!(
-        v.text.to_string().contains(&MAX_PARAM_ITEMS.to_string()),
+        v.text.english().contains(&MAX_PARAM_ITEMS.to_string()),
         "{}",
-        v.text
+        v.text.english()
     );
 }
 
@@ -111,9 +111,9 @@ fn string_bound() {
     let v = rejected(&json!({ "s": "x".repeat(MAX_PARAM_STRING + 1) }));
     assert_eq!(v.path, "/s");
     assert!(
-        v.text.to_string().contains(&MAX_PARAM_STRING.to_string()),
+        v.text.english().contains(&MAX_PARAM_STRING.to_string()),
         "{}",
-        v.text
+        v.text.english()
     );
     // The bound counts UTF-8 bytes, not characters.
     let wide = "é".repeat(MAX_PARAM_STRING / 2 + 1);
@@ -129,9 +129,9 @@ fn object_keys_count_as_strings() {
     over.insert("k".repeat(MAX_PARAM_STRING + 1), json!(1));
     let v = rejected(&Value::Object(over));
     assert!(
-        v.text.to_string().contains(&MAX_PARAM_STRING.to_string()),
+        v.text.english().contains(&MAX_PARAM_STRING.to_string()),
         "{}",
-        v.text
+        v.text.english()
     );
 }
 
@@ -145,7 +145,7 @@ fn a_ten_megabyte_string_is_rejected_at_its_member() {
     let result = CommandRegistry::builtin().resolve(&cmd);
     match result {
         Err(CmdError::InvalidParams { command, path, text }) => {
-            let message = text.to_string();
+            let message = text.english();
             assert_eq!(command, "fields.set");
             assert_eq!(path, "/value");
             assert!(message.contains("10485760"), "{message}");
@@ -190,7 +190,7 @@ fn messages_render_at_most_256_chars_of_the_instance() {
     let Err(CmdError::InvalidParams { text, .. }) = CommandRegistry::builtin().resolve(&cmd) else {
         panic!("must be rejected");
     };
-    let message = text.to_string();
+    let message = text.english();
     // The refusal names the kinds it takes and quotes at most 256 characters of the string.
     let quoted = message.chars().filter(|c| *c == 'z').count();
     assert!(

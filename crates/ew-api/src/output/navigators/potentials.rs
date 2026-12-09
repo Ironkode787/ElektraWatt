@@ -323,7 +323,7 @@ mod tests {
         let l3_nodes: Vec<_> = b
             .nodes
             .iter()
-            .filter(|n| n.role == NavRole::Potential && n.label == "L3")
+            .filter(|n| n.role == NavRole::Potential && n.label.english() == "L3")
             .collect();
         assert_eq!(l3_nodes.len(), 2, "expected two isolated L3 rows: {:?}", b.nodes);
         let metas: Vec<String> = l3_nodes
@@ -332,7 +332,7 @@ mod tests {
                 n.meta
                     .as_ref()
                     .expect("duplicate potential has distinguishing meta")
-                    .to_string()
+                    .english()
             })
             .collect();
         let g1_l3 = ew_derive::cp_text(&q, CpRef::new(Id::from_uuid(Uuid::from_u128(41)), 0));
@@ -349,7 +349,7 @@ mod tests {
         let v24 = b
             .nodes
             .iter()
-            .find(|n| n.role == NavRole::Potential && n.label == "24V")
+            .find(|n| n.role == NavRole::Potential && n.label.english() == "24V")
             .expect("24V row");
         assert!(
             v24.meta.is_none(),

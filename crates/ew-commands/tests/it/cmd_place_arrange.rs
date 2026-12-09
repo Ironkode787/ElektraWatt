@@ -37,8 +37,9 @@ fn rejected_with<T: Debug>(r: Result<T, CmdError>, needle: &str) {
     match r {
         Err(CmdError::Rejected { text, .. }) => {
             assert!(
-                text.to_string().contains(needle),
-                "text.to_string() `{text}` lacks `{needle}`"
+                text.english().contains(needle),
+                "text.to_string() `{text}` lacks `{needle}`",
+                text = text.english()
             );
         }
         other => panic!("expected a rejection mentioning `{needle}`, got {other:?}"),
@@ -49,7 +50,7 @@ fn rejected_with<T: Debug>(r: Result<T, CmdError>, needle: &str) {
 #[track_caller]
 fn rejection<T: Debug>(r: Result<T, CmdError>) -> String {
     match r {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a rejection, got {other:?}"),
     }
 }
@@ -1005,7 +1006,11 @@ fn move_hints_make_their_wires_and_refuse_a_cp_in_words() {
         })))
         .expect("rep.move");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["autoconnect hint 2 dropped: the junction it connects to no longer exists"]
     );
     let model = e.model();
@@ -1176,7 +1181,7 @@ fn the_same_move_as_one_nm_delta_is_refused() {
     let delta = delta_cmd(reps.clone(), p(one_step, Nm(0)), None);
     match e.execute(&delta) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             "the position at x 13.2, y 15.9 mm on page 102 is not on the drawing grid; move it onto the grid"
         ),
         other => panic!("expected a rejection, got {other:?}"),
@@ -1247,7 +1252,7 @@ fn move_by_steps_rejections() {
         Err(CmdError::Rejected { text, .. }) => {
             // The symbol by its device's tag, never its ID; the point in mm on its page
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "the symbol of -102F2 at x 0, y 0 mm on page 102 is not on the drawing grid, so it cannot be \
                  moved by grid steps; move it onto the grid first"
             );
@@ -1261,7 +1266,7 @@ fn move_by_steps_rejections() {
     // A move out of the drawable range, in words (no JSON pointer, ending with what to do).
     match e.execute(&steps_cmd(vec![REP_102F2], [i64::MAX / 2, 0])) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             "the move takes the symbol of -102F2 outside the drawable range; move it fewer grid steps"
         ),
         other => panic!("expected a rejection, got {other:?}"),
@@ -1498,7 +1503,7 @@ fn exchange_to_another_fndef_maps_by_designation() {
     assert_eq!(slots, vec![0]);
     assert_eq!(r.outcome.notices.len(), 1, "{:?}", r.outcome.notices);
     assert!(
-        r.outcome.notices[0].to_string().contains("text slot 2"),
+        r.outcome.notices[0].english().contains("text slot 2"),
         "{:?}",
         r.outcome.notices
     );
@@ -1598,7 +1603,7 @@ fn exchange_refuses_a_connected_function_cp_that_the_new_symbol_does_not_draw() 
         r.outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("function CP 1 is no longer drawn")),
+            .any(|n| n.english().contains("function CP 1 is no longer drawn")),
         "{:?}",
         r.outcome.notices
     );
@@ -2269,7 +2274,7 @@ fn held_copies_are_skipped_and_another_hash_is_refused_by_item() {
     let rev = e.model().rev();
     match e.execute(&cmd) {
         Err(CmdError::InvalidParams { path, text, .. }) => {
-            let reason = text.to_string();
+            let reason = text.english();
             assert_eq!(path, "/copies/1");
             // The held item by its part number, never its ID.
             assert_eq!(

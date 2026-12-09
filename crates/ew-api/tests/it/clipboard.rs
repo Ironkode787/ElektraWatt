@@ -386,7 +386,7 @@ fn a_fragment_refusal_keeps_its_english_through_its_key() {
     .map(|t| parse_fragment(t).unwrap_err())
     .collect();
     for e in &errors {
-        assert_eq!(e.text().to_string(), e.to_string());
+        assert_eq!(e.text().english(), e.to_string());
     }
 }
 
@@ -616,7 +616,7 @@ fn every_rejection_at_its_pointer() {
         CmdError::InvalidParams { path, text, .. } => {
             assert_eq!(path, "/fragment/records/3");
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 "a record of kind section is not pasted (only devices, functions, representations, connections, \
                  junctions, potential definitions, page items and structure boxes)"
             );
@@ -682,7 +682,7 @@ fn a_child_whose_parent_is_not_copied() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "-Q2 was a child of a device that was not copied"),
+            .any(|n| n.english() == "-Q2 was a child of a device that was not copied"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -903,7 +903,7 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "structure +FLD is not in this project: inherits the page"),
+            .any(|n| n.english() == "structure +FLD is not in this project: inherits the page"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1260,7 +1260,7 @@ fn cb_items_an_unknown_page_item_is_skipped_on_copy_and_on_paste() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "a page item of a kind this version does not know was left out"),
+            .any(|n| n.english() == "a page item of a kind this version does not know was left out"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1326,7 +1326,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "structure +UP is not in this project: inherits the page"),
+            .any(|n| n.english() == "structure +UP is not in this project: inherits the page"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1335,7 +1335,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("external") && n.to_string().contains("cleared")),
+            .any(|n| n.english().contains("external") && n.english().contains("cleared")),
         "{:?}",
         receipt.outcome.notices
     );

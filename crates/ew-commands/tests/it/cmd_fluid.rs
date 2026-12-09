@@ -95,7 +95,7 @@ fn fluid() -> ConnectionKind {
 
 fn refusal(e: &mut Engine, cmd: &Connect) -> String {
     match e.execute(cmd) {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
@@ -308,7 +308,7 @@ fn child(e: &Engine, position: u32) -> Option<std::sync::Arc<Device>> {
 fn occupancy_refusals_name_the_module_and_the_position() {
     let mut e = engine(module_model());
     let mut on = |cmd: SetValveOccupancy| match e.execute(&cmd) {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     };
     let mut not_module = occupy(1, OccupancyParam::Empty);
@@ -326,7 +326,7 @@ fn occupancy_refusals_name_the_module_and_the_position() {
     e.execute(&occupy(2, valve(ValveStateParam::Used, Some(PART_VALVE))))
         .expect("a valve");
     let name = match e.execute(&occupy(2, valve(ValveStateParam::Used, Some(PART_OTHER)))) {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     };
     assert_eq!(
@@ -354,13 +354,27 @@ fn occupancy_makes_and_changes_valves_and_plates() {
     let r = e
         .execute(&occupy(3, OccupancyParam::Blank { part: None }))
         .expect("a blank");
-    assert_eq!(r.outcome.notices, ["removed -?U91-Q3 from position 3 of -?U91"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["removed -?U91-Q3 from position 3 of -?U91"]
+    );
     assert!(row::<Device>(&e, v.id).is_none());
     let plate = child(&e, 3).expect("a plate at 3");
     assert_eq!(plate.kind, Some(DeviceKind::BlankingPlate));
     assert!(plate.parts.is_empty());
     let r = e.execute(&occupy(3, OccupancyParam::Empty)).expect("empty");
-    assert_eq!(r.outcome.notices, ["removed -?U91-Q3 from position 3 of -?U91"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["removed -?U91-Q3 from position 3 of -?U91"]
+    );
     assert!(child(&e, 3).is_none());
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(child(&e, 3).map(|d| d.id), Some(plate.id));
@@ -480,7 +494,7 @@ fn closing_a_fluid_port_sets_its_closure_and_opening_drops_it() {
 
 fn refusal_of(e: &mut Engine, cmd: &dyn ew_commands::DynCommand) -> String {
     match e.execute(cmd) {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
@@ -582,7 +596,14 @@ fn a_working_line_to_one_cylinder_links_the_valve_once() {
     let r = e
         .execute(&draw(cp_param(FN_VALVE, 1), cp_param(FN_CYL_A, 0), fluid()))
         .expect("F1");
-    assert_eq!(r.outcome.notices, ["-?Q61 now drives -?Q62"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["-?Q61 now drives -?Q62"]
+    );
     assert_eq!(drives_links(&e), [(VALVE, CYL_A)]);
     let r = e
         .execute(&draw(cp_param(FN_VALVE, 3), cp_param(FN_CYL_A, 1), fluid()))
@@ -607,7 +628,11 @@ fn a_working_line_to_two_cylinders_links_nothing() {
         .expect("a line");
     assert!(drives_links(&e).is_empty());
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["the working-port lines of -?Q61 reach -?Q62 and -?Q63; link the driven device by hand"]
     );
 }

@@ -102,7 +102,7 @@ fn carrier(shell: &ShellModel, label: &str) -> Uuid {
     panel(shell)
         .carriers
         .iter()
-        .find(|c| c.label == label)
+        .find(|c| c.label.english() == label)
         .unwrap_or_else(|| panic!("no carrier {label}"))
         .id
 }
@@ -594,7 +594,7 @@ fn refused_drops_and_a_plate_placement() {
         .find(|c| !rails.contains(&c.id))
         .expect("the TS 32 rail")
         .label
-        .to_string();
+        .english();
     let rail = ts32.to_lowercase();
     let revision = shell.revision();
     let f55 = unplaced(&shell, "-102F1");

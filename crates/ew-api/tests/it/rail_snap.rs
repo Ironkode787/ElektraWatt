@@ -70,7 +70,7 @@ fn run(s: &mut Session, name: &str, params: Value) -> Result<Option<Value>, CmdE
 
 fn refusal(r: Result<Option<Value>, CmdError>) -> String {
     match r {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
@@ -211,7 +211,7 @@ fn carrier_labels_are_numbered_by_kind() {
     let q: Q = s.query();
     let labels: Vec<(Id<Carrier>, String)> = carrier_labels(&q, tables.surface_id)
         .into_iter()
-        .map(|(c, l)| (c, ew_derive::text::carrier_label(l).to_string()))
+        .map(|(c, l)| (c, ew_derive::text::carrier_label(l).english()))
         .collect();
     let expected: Vec<(Id<Carrier>, String)> = tables
         .carriers
@@ -226,8 +226,8 @@ fn carrier_labels_are_numbered_by_kind() {
     };
     assert_eq!(
         (
-            ew_derive::text::carrier_label(one).to_string(),
-            ew_derive::text::carrier_in_sentence(one).to_string()
+            ew_derive::text::carrier_label(one).english(),
+            ew_derive::text::carrier_in_sentence(one).english()
         ),
         ("Rail 1".into(), "rail 1".into())
     );

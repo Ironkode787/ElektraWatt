@@ -742,7 +742,7 @@ impl Session {
         potential: &str,
         class: Option<&ew_schema::CircuitClass>,
     ) -> String {
-        prop_via(q, source, potential, class).to_string()
+        prop_via(q, source, potential, class).english()
     }
 
     /// A value of type `ty` as a row of the property grid words it (a record by its title, a length in millimetres).
@@ -960,7 +960,7 @@ fn part_function_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<
             functions
                 .get(Id::from_uuid(*id))
                 .and_then(|f| super::navigators::part_function_text(q, f))
-                .map(|t| Value::String(t.to_string()))
+                .map(|t| Value::String(t.english()))
         })
         .collect();
     if texts.iter().all(Option::is_none) {
@@ -1024,7 +1024,7 @@ fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
             ))
         })
         .collect();
-    *text = (uses.iter().map(ToString::to_string))
+    *text = (uses.iter().map(crate::Text::english))
         .collect::<Vec<_>>()
         .join(PropRow::BETWEEN_WORDS);
     b.row.words = uses;
@@ -1372,7 +1372,7 @@ fn mark_location(q: &Q, item: Id<ew_schema::PageItem>) -> Option<String> {
 /// record kinds' words (`ew_derive::text::record_words_named`).
 pub(crate) fn kind_plural(kind: &str) -> String {
     let [_, _, names] = ew_derive::text::record_words_named(kind);
-    names.to_string()
+    names.english()
 }
 
 #[cfg(test)]

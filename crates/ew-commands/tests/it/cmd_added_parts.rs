@@ -355,7 +355,7 @@ fn uses_of(e: &Engine, d: Id<Device>) -> Vec<(Id<Part>, Option<u16>)> {
 
 fn notices(r: &ew_commands::Receipt) -> String {
     (r.outcome.notices.iter())
-        .map(ToString::to_string)
+        .map(ew_l10n::Text::english)
         .collect::<Vec<_>>()
         .join(" | ")
 }
@@ -363,7 +363,7 @@ fn notices(r: &ew_commands::Receipt) -> String {
 #[track_caller]
 fn refused_with<T: std::fmt::Debug>(r: Result<T, CmdError>, needle: &str) {
     let text = match r {
-        Err(CmdError::InvalidParams { text, .. }) => text.to_string(),
+        Err(CmdError::InvalidParams { text, .. }) => text.english(),
         other => reason(other),
     };
     assert!(text.contains(needle), "`{text}` lacks `{needle}`");
@@ -1110,7 +1110,7 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
         )) {
             Err(CmdError::Model(ew_model::ModelError::Invariant { id, .. }, Some(text))) => {
                 assert_eq!(id, ew_model::PART_USES_APART);
-                let words = text.to_string();
+                let words = text.english();
                 assert!(
                     words.contains("each added part of a device has a number of its own"),
                     "{words}"
@@ -1164,7 +1164,11 @@ fn a_replace_names_one_use_by_its_part_and_its_number_on_every_kind_of_device() 
         match refused {
             CmdError::Rejected { text, .. } => {
                 assert_eq!(text.key(), "refusal-assign-own-twice");
-                assert!(text.to_string().contains("as its own part already"), "{text}");
+                assert!(
+                    text.english().contains("as its own part already"),
+                    "{text}",
+                    text = text.english()
+                );
             }
             other => panic!("{d:?}: {other:?}"),
         }

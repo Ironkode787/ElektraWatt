@@ -202,8 +202,12 @@ fn wires(e: &Engine, from: Id<Function>, to: Id<Function>) -> BTreeSet<(Id<Conne
 fn invalid_at<T: Debug>(r: Result<T, CmdError>, at: &str, needle: &str) {
     match r {
         Err(CmdError::InvalidParams { path, text, .. }) => {
-            assert_eq!(path, at, "{text}");
-            assert!(text.to_string().contains(needle), "`{text}` lacks `{needle}`");
+            assert_eq!(path, at, "{text}", text = text.english());
+            assert!(
+                text.english().contains(needle),
+                "`{text}` lacks `{needle}`",
+                text = text.english()
+            );
         }
         other => panic!("expected InvalidParams at {at}, got {other:?}"),
     }
@@ -282,7 +286,7 @@ fn free_other_functions_go_with_the_join() {
         r.outcome
             .notices
             .iter()
-            .any(|n| n.to_string().contains("unplaced functions")),
+            .any(|n| n.english().contains("unplaced functions")),
         "{:?}",
         r.outcome.notices
     );
@@ -417,7 +421,11 @@ fn a_join_names_what_the_source_carries_with_it() {
         .expect("fields.set process_tag");
     let r = e.execute(&join(REP_K2, DEV_K1)).expect("rep.join_device");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         vec!["the joined device's function text and process tag were dropped with it".to_owned()]
     );
 
@@ -440,7 +448,11 @@ fn a_join_names_what_the_source_carries_with_it() {
     }));
     let r = e.execute(&join(REP_K2, DEV_K3)).expect("rep.join_device (slot)");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         vec![
             "the joined device's kind was dropped with it".to_owned(),
             "the old function's unknown members were dropped with it".to_owned(),

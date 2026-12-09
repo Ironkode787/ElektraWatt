@@ -133,7 +133,12 @@ impl Blocks {
             "fields.set",
             json!({"kind": "device", "targets": [id_json(self.device)], "path": "parts", "value": uses}),
         );
-        receipt.outcome.notices.iter().map(ToString::to_string).collect()
+        receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect()
     }
 
     /// The printed number of the part added twice.
@@ -473,7 +478,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     };
     assert_eq!(text, "EW-GEN-MCB-4 \u{b7} 7");
     let fix = found.fix.clone().expect("its quick fix");
-    assert_eq!(fix.label, "Realise the primary part");
+    assert_eq!(fix.label.english(), "Realise the primary part");
     assert_eq!(fix.params["part"], json!(own_part.to_string()));
     assert_eq!(fix.params.get("added"), None, "the own part has no number");
     s = blocks.s;
@@ -838,7 +843,12 @@ fn the_own_part_changed_or_cleared_keeps_its_placement_and_never_takes_a_block()
             "fields.set",
             json!({"kind": "device", "targets": [id_json(b.device)], "path": "parts", "value": uses}),
         );
-        let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+        let said: Vec<String> = receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect();
         assert!(
             !said.iter().any(|s| s.contains("out of the cabinet layout")),
             "nothing left the layout: {said:?}"
@@ -998,7 +1008,12 @@ fn further_uses_without_a_number_follow_by_their_part() {
             "fields.set",
             json!({"kind": "device", "targets": [id_json(device)], "path": "parts", "value": uses}),
         );
-        receipt.outcome.notices.iter().map(ToString::to_string).collect()
+        receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect()
     };
     set(&mut s, &[mcb1, mcb4]);
     let mut b = Blocks {
@@ -1089,7 +1104,12 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
             "part.assign",
             json!({"devices": [id_json(b.device)], "part": id_json(mcb1), "mode": "replace_all"}),
         );
-        let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+        let said: Vec<String> = receipt
+            .outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect();
         for n in [n1, n2] {
             let gone = format!(
                 "added part {n} is taken off -102F1, and its placement out of the cabinet layout with it"
@@ -1512,7 +1532,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
                 added,
             },
         };
-        (s.own_twice_text(&target, &PartPick::Held(to.as_uuid()))).map(|t| t.to_string())
+        (s.own_twice_text(&target, &PartPick::Held(to.as_uuid()))).map(|t| t.english())
     };
     assert_eq!(
         own_twice(None, p).as_deref(),
@@ -1525,7 +1545,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     let cmd = replace(&s, None, p);
     match s.execute(&cmd) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own only once: choose another \
              part, or replace one of its added parts instead"
         ),

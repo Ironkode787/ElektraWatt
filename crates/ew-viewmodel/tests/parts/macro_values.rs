@@ -174,7 +174,7 @@ fn a_typed_value_wins_over_the_value_set_and_the_default() {
         ("tag_counter", "")
     );
     done(&mut shell, "macros.value_set", json!({"name": "a"}));
-    assert_eq!(card(&shell).fields[0].placeholder, "PSU-A");
+    assert_eq!(card(&shell).fields[0].placeholder.english(), "PSU-A");
     done(
         &mut shell,
         "macros.value",

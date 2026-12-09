@@ -135,20 +135,20 @@ fn the_catalogue_of_folio_102_keeps_the_grid_family_and_maps_the_letters() {
         for (i, f) in p.functions.iter().enumerate() {
             assert_eq!(usize::from(f.index), i);
             // The picker's words for the entry, never its FnDef key where the FnDef has a category.
-            assert!(!f.kind_text.to_string().is_empty());
+            assert!(!f.kind_text.english().is_empty());
             if f.fndef_key == "ew.fn.contact-no" {
                 assert!(
-                    f.kind_text.to_string().starts_with("NO contact "),
+                    f.kind_text.english().starts_with("NO contact "),
                     "{}",
-                    f.kind_text
+                    f.kind_text.english()
                 );
             }
             // A change-over contact is spelled out, never "CO".
             if f.fndef_key == "ew.fn.contact-co" {
                 assert!(
-                    f.kind_text.to_string().starts_with("Changeover contact "),
+                    f.kind_text.english().starts_with("Changeover contact "),
                     "{}",
-                    f.kind_text
+                    f.kind_text.english()
                 );
             }
             if let Some(key) = &f.symbol {
@@ -170,10 +170,10 @@ fn the_catalogue_of_folio_102_keeps_the_grid_family_and_maps_the_letters() {
         .iter()
         .find(|p| p.part_number == "EW-GEN-CON-1")
         .expect("the generic contactor");
-    assert_eq!(con.functions[1].kind_text, "NO contact 1-2");
+    assert_eq!(con.functions[1].kind_text.english(), "NO contact 1-2");
     // A coil's category entry that repeats its CPs (`A1A2`) is dropped.
     assert_eq!(con.functions[0].fndef_key, "ew.fn.coil");
-    assert_eq!(con.functions[0].kind_text, "Coil A1-A2");
+    assert_eq!(con.functions[0].kind_text.english(), "Coil A1-A2");
     // The picker leads with the part's description in words.
     assert!(!con.description.is_empty(), "the generic contactor's description");
     assert_ne!(con.description, con.part_number);
@@ -186,7 +186,7 @@ fn the_catalogue_of_folio_102_keeps_the_grid_family_and_maps_the_letters() {
     assert!(
         rly.functions
             .iter()
-            .any(|f| f.kind_text.to_string().starts_with("Changeover contact ")),
+            .any(|f| f.kind_text.english().starts_with("Changeover contact ")),
         "{:?}",
         rly.functions.iter().map(|f| &f.kind_text).collect::<Vec<_>>()
     );

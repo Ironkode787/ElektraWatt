@@ -101,7 +101,7 @@ fn the_macros_navigator_shows_the_psu_macro_and_its_detail() {
     let d = shell.macro_detail().expect("the detail of the cursor row");
     assert_eq!(d.name, "PSU 24 V DC");
     assert_eq!(d.version, "1.0.0");
-    assert_eq!(d.library, "Mine");
+    assert_eq!(d.library.english(), "Mine");
     assert!(d.thumbnail.is_none(), "no stored thumbnail asset");
     // The main switch, the breaker and the power supply of folio 101, besides the strip's terminals.
     for tag in ["-Q1", "-F1", "-G1"] {
@@ -542,7 +542,7 @@ fn update_refuses_without_an_update_and_badges_are_words() {
     let detail = shell.library_copy_detail().expect("the copy's detail");
     assert_eq!(detail.name, "Title block QET A4");
     assert_eq!(detail.key, "ew.titleblock.qet-a4");
-    assert_eq!(detail.state.to_string(), "Only in this project");
+    assert_eq!(detail.state.english(), "Only in this project");
     let row = shell
         .shown_rows(NavKind::Libraries)
         .into_iter()
@@ -1008,7 +1008,7 @@ fn save_as_macro_takes_kind_insertion_point_and_marked_pages() {
         json!({"name": "Power supply page", "library": "Mine", "kind": "page", "confirm": true}),
     );
     let d = detail_of(&mut shell, "Power supply page");
-    assert_eq!(d.kind, "Page");
+    assert_eq!(d.kind.english(), "Page");
     // The detail carries the macro's key, which the window shows after the kind.
     assert_eq!(d.key, "power-supply-page");
     assert!(d.devices.iter().any(|x| x.starts_with("-G")), "{:?}", d.devices);
@@ -1018,5 +1018,5 @@ fn save_as_macro_takes_kind_insertion_point_and_marked_pages() {
         "macros.save",
         json!({"name": "Two pages", "library": "Mine", "kind": "page", "pages": ["101", "103"], "confirm": true}),
     );
-    assert_eq!(detail_of(&mut shell, "Two pages").kind, "Page");
+    assert_eq!(detail_of(&mut shell, "Two pages").kind.english(), "Page");
 }

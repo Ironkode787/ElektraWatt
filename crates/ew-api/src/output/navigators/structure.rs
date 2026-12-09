@@ -201,7 +201,7 @@ impl Cx<'_> {
         let Some(texts) = self.node_cells.get(&id) else {
             return;
         };
-        let designation = texts.first().map(ToString::to_string).unwrap_or_default();
+        let designation = texts.first().map(crate::Text::english).unwrap_or_default();
         let desc = text_in(&node.description, self.lang.as_ref());
         let label = if desc.trim().is_empty() {
             plain(designation.clone())

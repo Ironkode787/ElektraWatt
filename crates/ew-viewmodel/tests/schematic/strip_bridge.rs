@@ -473,7 +473,7 @@ fn terminals_a_group_joins_through_another_are_refused_naming_it() {
     let rev = s.revision();
     match s.dispatch("strip.bridge", &json!({})) {
         ew_viewmodel::shell::Outcome::Refused { reason } => assert_eq!(
-            reason.to_string(),
+            reason.english(),
             "Bridge BR1 joins -X1021:2 and -X1021:4 already; select terminals it does not join"
         ),
         other => panic!("{other:?}"),

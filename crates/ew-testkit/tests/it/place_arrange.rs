@@ -339,7 +339,7 @@ fn rep_move_by_steps_lands_on_the_grid_where_one_nm_delta_cannot() {
     ) {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
-                text.to_string(),
+                text.english(),
                 format!(
                     "the position at x {:.1}, y {:.1} mm on page 101 is not on the drawing grid; move it onto the grid",
                     mm(Nm(off.x.0 + one_step.0)),
@@ -531,9 +531,9 @@ fn exchange_symbol_on_a_lamp_keeps_its_connections_and_follows_the_new_cps() {
     ) {
         Err(CmdError::Rejected { text, .. }) => {
             assert!(
-                text.to_string()
-                    .contains("function CP 1 is connected on this page"),
-                "{text}"
+                text.english().contains("function CP 1 is connected on this page"),
+                "{text}",
+                text = text.english()
             );
         }
         other => panic!("the exchange must be refused, got {other:?}"),

@@ -358,7 +358,7 @@ fn draw_many_refuses_no_entry_and_a_bad_entry_whole() {
     });
     assert!(
         matches!(&r, Err(CmdError::Rejected { source, text, .. })
-            if source == "connection.draw_many" && text.to_string().starts_with("entry 1: ")),
+            if source == "connection.draw_many" && text.english().starts_with("entry 1: ")),
         "{r:?}"
     );
     assert_eq!(lines(e.model()), before);
@@ -380,7 +380,7 @@ fn draw_many_cost_and_entry_limit() {
     let r = e.preview(&many(10_001));
     assert!(
         matches!(&r, Err(CmdError::InvalidParams { path, text, .. })
-            if path == "/connections" && text.to_string().contains("10001 connections are more than the 10000")),
+            if path == "/connections" && text.english().contains("10001 connections are more than the 10000")),
         "{r:?}"
     );
     assert_eq!(lines(e.model()), before);
@@ -951,7 +951,7 @@ fn define_potential_twice_at_one_point_is_refused_naming_the_first() {
     let before = lines(e.model());
     match e.execute(&define(cp_param(FN_102G1, 4), "L2")) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             "this point already defines the potential L1; change that definition instead"
         ),
         other => panic!("expected a rejection, got {other:?}"),
@@ -1436,9 +1436,9 @@ fn bond_on_w(e: &mut Engine) -> Id<Bond> {
 }
 
 /// Whether a notice of `notices` says that a bond lost its wire.
-fn says_bond_lost_its_wire(notices: &[impl std::fmt::Display]) -> bool {
+fn says_bond_lost_its_wire(notices: &[ew_l10n::Text]) -> bool {
     notices.iter().any(|n| {
-        let n = n.to_string();
+        let n = n.english();
         n.contains("no longer has its wire") && n.ends_with("choose its conductor again")
     })
 }

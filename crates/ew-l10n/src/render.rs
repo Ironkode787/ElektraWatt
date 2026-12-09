@@ -199,7 +199,7 @@ impl Language {
     ) -> Option<String> {
         let text = |t: &Text| match (own(t).or_else(|| self.text_with(t, on_error, own)), on_error) {
             (Some(s), _) => Some(s),
-            (None, OnError::Keep) => Some(t.to_string()),
+            (None, OnError::Keep) => Some(t.english()),
             (None, OnError::Miss) => None,
         };
         match arg {
@@ -343,7 +343,7 @@ impl Catalogue {
         let lookup = |tag: &str| self.in_language(t, tag, OnError::Miss, Catalogue::text_or_english);
         lookup(tag)
             .or_else(|| lookup(DEFAULT_LANGUAGE))
-            .unwrap_or_else(|| t.to_string())
+            .unwrap_or_else(|| t.english())
     }
 
     /// [`Catalogue::text_or_english`] in the language a page, a list or a print prints for `lang` ([`language_for`]
@@ -359,7 +359,7 @@ impl Catalogue {
             return home.text_kept(t, tag);
         }
         self.in_language(t, tag, OnError::Keep, Catalogue::text_kept)
-            .unwrap_or_else(|| t.to_string())
+            .unwrap_or_else(|| t.english())
     }
 
     /// `t` in every language of the catalogue, each by [`Catalogue::text_or_english`]: a word of the program as a row
@@ -502,7 +502,7 @@ mod tests {
             nl.text(&text, OnError::Miss).as_deref(),
             Some("apparaat heeft -K1, apparaat en -K3 op de 3e plaats")
         );
-        assert_eq!(TextArg::List(items).to_string(), "-K1, device and -K3");
+        assert_eq!(TextArg::List(items).english(), "-K1, device and -K3");
         let missing = text.with("who", word("no-such-word"));
         assert_eq!(nl.text(&missing, OnError::Miss), None);
         assert!(

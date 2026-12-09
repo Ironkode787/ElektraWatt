@@ -399,7 +399,7 @@ pub(super) fn undrawn_notices(session: &ew_api::Session) -> Vec<String> {
     session
         .undrawn_image_notices()
         .iter()
-        .map(ToString::to_string)
+        .map(ew_api::Text::english)
         .collect()
 }
 

@@ -628,10 +628,7 @@ fn values_bind_fields_and_a_false_group_is_dropped() {
         match e {
             ew_api::ApiError::Cmd(ew_api::CmdError::InvalidParams { path, text, .. }) => {
                 assert_eq!(path, "/value_set");
-                assert_eq!(
-                    text.to_string(),
-                    format!("no value set `{name}`: the macro has a")
-                );
+                assert_eq!(text.english(), format!("no value set `{name}`: the macro has a"));
             }
             other => panic!("expected a refusal at /value_set, got {other:?}"),
         }
@@ -933,7 +930,7 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
             .outcome()
             .notices
             .iter()
-            .map(ToString::to_string)
+            .map(ew_api::Text::english)
             .collect();
         second.s.commit(preview).unwrap();
         let q = second.s.query();

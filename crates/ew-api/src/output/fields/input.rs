@@ -626,7 +626,7 @@ fn parse_form(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputError> {
     let forms = cx.frame_forms();
     match forms
         .iter()
-        .find(|(id, name)| name.to_string().eq_ignore_ascii_case(t) || id == t)
+        .find(|(id, name)| name.english().eq_ignore_ascii_case(t) || id == t)
     {
         Some((id, _)) => Ok(ParsedInput {
             value: Value::String(id.clone()),
@@ -894,7 +894,7 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             .frame_forms()
             .into_iter()
             .map(|(id, name)| FieldChoice {
-                text: name.to_string(),
+                text: name.english(),
                 value: Value::String(id),
                 note: None,
             })

@@ -675,7 +675,7 @@ impl Session {
     /// Its words are English and its measured numbers are written with a point whatever the project sets: the command
     /// line prints it and the round-trip export writes it and reads it back.
     pub fn navigator_table(&self, kind: NavKind) -> NavTable {
-        self.texts_of(kind, true).render(ToString::to_string)
+        self.texts_of(kind, true).render(crate::Text::english)
     }
 
     /// [`Session::navigator_table`] before its words are rendered: every heading, label and cell a [`crate::Text`],
@@ -1168,19 +1168,25 @@ mod tests {
             let cps: Vec<String> = cps.iter().map(|s| (*s).to_owned()).collect();
             kind_text(&def(key), &cps).expect(key)
         };
-        assert_eq!(text("ew.fn.graphic", &[]), "Decoration");
-        assert_eq!(text("ew.fn.ip", &["1"]), "Interruption point 1");
-        assert_eq!(text("ew.fn.blackbox", &["13", "14", "24VDC"]), "Black box");
+        assert_eq!(text("ew.fn.graphic", &[]).english(), "Decoration");
+        assert_eq!(text("ew.fn.ip", &["1"]).english(), "Interruption point 1");
         assert_eq!(
-            text("ew.fn.dp-connector", &["A1", "B1", "A2", "B2"]),
+            text("ew.fn.blackbox", &["13", "14", "24VDC"]).english(),
+            "Black box"
+        );
+        assert_eq!(
+            text("ew.fn.dp-connector", &["A1", "B1", "A2", "B2"]).english(),
             "PROFIBUS connector A1-B1-A2-B2"
         );
-        assert_eq!(text("ew.fn.mcb-1p", &["1", "2"]), "1P MCB 1-2");
+        assert_eq!(text("ew.fn.mcb-1p", &["1", "2"]).english(), "1P MCB 1-2");
         // The contacts and coils are unchanged.
-        assert_eq!(text("ew.fn.contact-no", &["13", "14"]), "NO contact 13-14");
-        assert_eq!(text("ew.fn.coil", &["A1", "A2"]), "Coil A1-A2");
         assert_eq!(
-            text("ew.fn.contact-co", &["11", "12", "14"]),
+            text("ew.fn.contact-no", &["13", "14"]).english(),
+            "NO contact 13-14"
+        );
+        assert_eq!(text("ew.fn.coil", &["A1", "A2"]).english(), "Coil A1-A2");
+        assert_eq!(
+            text("ew.fn.contact-co", &["11", "12", "14"]).english(),
             "Changeover contact 11-12-14",
             "sentence case"
         );

@@ -459,7 +459,7 @@ mod tests {
             let TextArg::Text(t) = record(&tx, (kind, id)) else {
                 panic!("{kind} is keyed");
             };
-            assert_eq!(t.to_string(), words);
+            assert_eq!(t.english(), words);
             assert_eq!(t.key(), format!("record-{}", kind.name().replace('_', "-")));
         }
     }

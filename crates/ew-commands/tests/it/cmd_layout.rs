@@ -696,7 +696,7 @@ fn a_placement_never_outlives_its_device() {
 fn taken_along(notices: &[ew_l10n::Text]) -> usize {
     (notices.iter())
         .filter(|n| {
-            n.to_string()
+            n.english()
                 .ends_with("and its placement out of the cabinet layout with it")
         })
         .count()

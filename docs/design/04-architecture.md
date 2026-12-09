@@ -485,7 +485,9 @@ One path, from the place a thing is found to the words on a screen or a page.
    The command line is an edge that speaks one language. Its own sentences are English, written where they are
    printed, and one printer spells the prefix of an error, a warning and a notice. What it prints of the
    layers below reaches it as a `Text` and is rendered in English. It has no text files: an entry in a second
-   language that no program prints is carried unused.
+   language that no program prints is carried unused. The English of a `Text` is `Text::english()`, a method that
+   says what it gives: a `Text` has no `Display` and equals no string, so no window, card or list can print its
+   English by a `{}`, a `to_string()` or a `==`; the compiler refuses it, and a window words a `Text` by the renderer.
 
 3. **A seam carries a `Text`, never a `String`:** a command's error, a finding, a session error's refusal, an
    action's outcome, an enable check's reason, the sentences of a notification, a cell's word and a column's

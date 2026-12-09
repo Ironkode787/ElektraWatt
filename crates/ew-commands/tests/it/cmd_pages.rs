@@ -528,7 +528,7 @@ fn reorder_error(r: Result<Receipt, CmdError>) -> (String, String) {
     match r {
         Err(CmdError::InvalidParams { command, path, text }) => {
             assert_eq!(command, "page.reorder");
-            (path, text.to_string())
+            (path, text.english())
         }
         other => panic!("expected InvalidParams, got {other:?}"),
     }
@@ -542,7 +542,14 @@ fn reorder_moves_a_page_before_another_and_swaps_the_keys() {
     assert_eq!(folio_of(&e, PAGE_102), (Some(SEC1), 102, None));
     assert_eq!(folio_of(&e, p106), (Some(SEC1), 103, None));
     assert_eq!(folio_of(&e, p103), (Some(SEC1), 106, None));
-    assert_eq!(r.outcome.notices, ["106 → 103", "103 → 106"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["106 → 103", "103 → 106"]
+    );
 }
 
 #[test]
@@ -551,7 +558,14 @@ fn reorder_to_the_section_end() {
     let r = bulk(&mut e, &reorder(&[PAGE_101], None, Some(SEC1))).unwrap();
     assert_eq!(folio_of(&e, PAGE_102), (Some(SEC1), 101, None));
     assert_eq!(folio_of(&e, PAGE_101), (Some(SEC1), 102, None));
-    assert_eq!(r.outcome.notices, ["102 → 101", "101 → 102"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["102 → 101", "101 → 102"]
+    );
 }
 
 #[test]
@@ -571,7 +585,14 @@ fn reorder_moves_labelled_keys_as_whole_keys() {
     assert_eq!(folio_of(&e, p6), (Some(sec), 5, None));
     assert_eq!(folio_of(&e, p5), (Some(sec), 5, Some("5.1".into())));
     assert_eq!(folio_of(&e, p51), (Some(sec), 6, None));
-    assert_eq!(r.outcome.notices, ["6 → 5", "5 → 5.1", "5.1 → 6"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["6 → 5", "5 → 5.1", "5.1 → 6"]
+    );
 }
 
 #[test]
@@ -594,7 +615,14 @@ fn reorder_front_matter() {
     let r = bulk(&mut e, &reorder(&[a], None, None)).unwrap();
     assert_eq!(folio_of(&e, b), (None, 10, None));
     assert_eq!(folio_of(&e, a), (None, 11, None));
-    assert_eq!(r.outcome.notices, ["11 → 10", "10 → 11"]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        ["11 → 10", "10 → 11"]
+    );
     // A page of a section is not front matter.
     let (path, message) = reorder_error(bulk(&mut e, &reorder(&[PAGE_101], None, None)));
     assert_eq!(path, "/pages/0");

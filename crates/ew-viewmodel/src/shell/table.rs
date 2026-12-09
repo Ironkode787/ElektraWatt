@@ -97,15 +97,10 @@ fn column_text(kind: NavKind, column: &ew_api::output::NavColumn) -> ew_api::Tex
         .map_or_else(|| ew_api::Text::bare(column.label.as_str()), |c| c.label)
 }
 
-/// A command's error as the text a cell keeps: a refusal's own keyed text, else its words as they read now.
+/// A command's error as the text a cell keeps: the error as a text made of keys, worded where the card is drawn by the
+/// one path of a command's error ([`command_error_text`](super::tools::command_error_text)).
 fn error_text(e: &ew_api::CmdError) -> ew_api::Text {
-    match e {
-        ew_api::CmdError::Rejected { text, .. } => strings::keyed(
-            key!("error-command"),
-            vec![ew_api::TextArg::Text((**text).clone())],
-        ),
-        other => ew_api::Text::bare(super::tools::command_error_message(other, &Value::Null)),
-    }
+    super::tools::command_error_text(e, &Value::Null)
 }
 
 /// A list-of-text parameter: `Ok(None)` when absent.
@@ -1768,5 +1763,51 @@ pub(crate) fn marker_value(text: &str) -> Value {
         "" => Value::Null,
         "—" | "-" => Value::String("none".to_owned()),
         t => serde_json::json!({ "text": t }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A table cell's reason made of a command's error, whatever its reason, is a text of keys worded where the card is
+    /// drawn, by the one path a toast words the error by: kept in English, it reads in Dutch after the switch, as the
+    /// error words itself then.
+    #[test]
+    fn a_cells_command_error_is_worded_where_the_card_is_drawn() {
+        let errors = [
+            ew_api::CmdError::NeedsPreview {
+                command: "part.assign".into(),
+            },
+            ew_api::CmdError::History {
+                reason: "nothing to undo".into(),
+                block: ew_api::HistoryBlock::NothingToUndo,
+            },
+            ew_api::CmdError::History {
+                reason: "a checkpoint".into(),
+                block: ew_api::HistoryBlock::Checkpoint {
+                    label: "revision.release".into(),
+                },
+            },
+            ew_api::CmdError::invalid_params(
+                "ip.arrange",
+                "/ips/2",
+                strings::keyed(key!("props-gone"), Vec::new()),
+            ),
+        ];
+        let kept: Vec<ew_api::Text> = errors.iter().map(error_text).collect();
+        let words = |t: &ew_api::Text| crate::shell::tools::rejected_words("", Some(t));
+        let english: Vec<String> = kept.iter().map(words).collect();
+        assert!(strings::set_locale("nl"));
+        let dutch: Vec<String> = kept.iter().map(words).collect();
+        let toasts: Vec<String> = errors
+            .iter()
+            .map(|e| crate::shell::tools::command_error_message(e, &Value::Null))
+            .collect();
+        assert!(strings::set_locale("en"));
+        assert_eq!(dutch, toasts, "worded as the toast words the error now");
+        for (en, nl) in english.iter().zip(&dutch) {
+            assert_ne!(en, nl, "a reason a cell kept in English");
+        }
     }
 }

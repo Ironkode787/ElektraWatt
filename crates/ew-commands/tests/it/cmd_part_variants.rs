@@ -94,7 +94,7 @@ fn a_variant_is_written_and_an_unknown_one_refused_in_words() {
     match e.execute(&assign(T_A, AssignModeParam::ReplaceAll, None, Some("RD"))) {
         Err(CmdError::InvalidParams { path, text, .. }) => {
             assert_eq!(path, "/variant");
-            assert_eq!(text.to_string(), "T-A has no variant RD");
+            assert_eq!(text.english(), "T-A has no variant RD");
         }
         other => panic!("refused: {other:?}"),
     }

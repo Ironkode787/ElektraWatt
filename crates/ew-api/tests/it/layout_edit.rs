@@ -705,7 +705,7 @@ fn two_uc1_plates_read_by_their_full_designations_and_the_choice_sets_the_one_ch
     let choices: Vec<(Uuid, String)> = s
         .surface_choices()
         .into_iter()
-        .map(|(id, w)| (id, w.to_string()))
+        .map(|(id, w)| (id, w.english()))
         .collect();
     // The plates, then +CAB's door and bottom (the sample's pages 904 and 905 show them).
     let door = choices[2].0;
@@ -787,7 +787,7 @@ fn two_surfaces_of_one_enclosure_read_with_their_ordinals() {
     let choices: Vec<(Uuid, String)> = s
         .surface_choices()
         .into_iter()
-        .map(|(id, w)| (id, w.to_string()))
+        .map(|(id, w)| (id, w.english()))
         .collect();
     assert_eq!(
         choices[..2],
@@ -1386,7 +1386,7 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
     // A hole by its number, a gland by its cable, each with its face and page under it.
     let header = |id| {
         let (title, line) = s.property_sheet(&[id]).header.thing.expect("its words");
-        (title.to_string(), line.to_string())
+        (title.english(), line.english())
     };
     assert!(header(stud).0.starts_with("Hole H"), "{:?}", header(stud));
     assert_eq!(header(gland).0, "Cable gland of -101W1");
@@ -1528,7 +1528,7 @@ fn a_glands_sheet_names_its_gland_part_as_its_cables_does() {
             .unwrap_or_else(|| panic!("no row {key}"))
     };
     let said = |r: &PropRow| match &r.provenance {
-        ew_api::output::Provenance::Derived { via } => Some(via.to_string()),
+        ew_api::output::Provenance::Derived { via } => Some(via.english()),
         _ => None,
     };
     let (on_gland, on_cable) = (

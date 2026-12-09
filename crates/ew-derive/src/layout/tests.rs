@@ -374,12 +374,12 @@ fn a_cabinet_s_faces_take_their_sizes_and_places_from_the_part() {
 fn a_door_is_named_by_its_place_among_the_doors() {
     use crate::text::surface_word;
     use ew_schema::SurfaceKind as K;
-    assert_eq!(surface_word(&K::Door, Some(0), 1).to_string(), "Door");
-    assert_eq!(surface_word(&K::Door, Some(0), 2).to_string(), "Left door");
-    assert_eq!(surface_word(&K::Door, Some(1), 2).to_string(), "Right door");
-    assert_eq!(surface_word(&K::Door, Some(2), 3).to_string(), "Door 3");
+    assert_eq!(surface_word(&K::Door, Some(0), 1).english(), "Door");
+    assert_eq!(surface_word(&K::Door, Some(0), 2).english(), "Left door");
+    assert_eq!(surface_word(&K::Door, Some(1), 2).english(), "Right door");
+    assert_eq!(surface_word(&K::Door, Some(2), 3).english(), "Door 3");
     assert_eq!(
-        crate::text::surface_caption(&K::Bottom, None, 1).to_string(),
+        crate::text::surface_caption(&K::Bottom, None, 1).english(),
         "Bottom, seen from below; the door's edge at the top"
     );
 }

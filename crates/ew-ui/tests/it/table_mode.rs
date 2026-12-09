@@ -104,6 +104,67 @@ fn copy_and_paste_events_run_the_table_actions() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// What the table card draws for its blocked cell, "row · column · text · reason": the labels of the frame that hold the
+/// dot between the words and name the Strip column in either language.
+fn table_card_lines(h: &Harness<'static, App>) -> Vec<String> {
+    h.root()
+        .children_recursive()
+        .filter_map(|n| {
+            let n = n.accesskit_node();
+            n.label().or_else(|| n.value())
+        })
+        .filter(|l| l.contains(" · ") && (l.contains("Strip") || l.contains("Klemmenstrook")))
+        .collect()
+}
+
+/// In the window, not in the text interface: the table card's line for a cell that cannot be set names the cell's
+/// column in the language the window has. A card opened in English reads Dutch after `view.language`, and one opened in
+/// Dutch reads Dutch from the start and English after the switch back (the column is a keyed text, worded where the card
+/// is drawn).
+#[test]
+fn the_table_cards_line_reads_in_the_windows_language() {
+    let tmp = Tmp::new();
+    let mut h = window(&tmp);
+    strips_table(&mut h);
+    // The card opened in English.
+    h.event(egui::Event::Paste("X".into()));
+    settle(&mut h);
+    assert_eq!(h.state().shell().table_gesture().map(|g| g.blocking()), Some(1));
+    let english = table_card_lines(&h);
+    assert!(
+        english.iter().any(|l| l.contains(" · Strip · ")),
+        "the card's line in English: {english:?}"
+    );
+    // The same card after the switch: its column heading in Dutch, none of the English left.
+    support::dispatch(&mut h, "view.language", json!({"value": "nl"}));
+    settle(&mut h);
+    let dutch = table_card_lines(&h);
+    assert!(
+        dutch.iter().any(|l| l.contains(" · Klemmenstrook · ")),
+        "the open card follows the switch: {dutch:?}"
+    );
+    assert!(dutch.iter().all(|l| !l.contains(" · Strip · ")), "{dutch:?}");
+    // The card dropped and opened again in Dutch: Dutch from the start; back in English, English.
+    h.get_by_label("Weglaten").click();
+    settle(&mut h);
+    assert!(h.state().shell().table_gesture().is_none());
+    h.event(egui::Event::Paste("X".into()));
+    settle(&mut h);
+    let fresh = table_card_lines(&h);
+    assert!(
+        fresh.iter().any(|l| l.contains(" · Klemmenstrook · ")),
+        "a card opened in Dutch: {fresh:?}"
+    );
+    support::dispatch(&mut h, "view.language", json!({"value": "en"}));
+    settle(&mut h);
+    let back = table_card_lines(&h);
+    assert!(
+        back.iter().any(|l| l.contains(" · Strip · ")),
+        "back in English: {back:?}"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// The navigator group draws no tab bar; every navigator is one named rail button away
 /// (a click shows it in the group), Ctrl+`<n>` picks the n-th entry, and the Project entry's segmented control switches
 /// between Pages and Devices.

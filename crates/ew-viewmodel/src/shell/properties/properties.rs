@@ -527,7 +527,7 @@ impl ShellModel {
         for section in &mut sheet.sections {
             let kinds: Vec<(String, String)> = (section.targets.iter())
                 .filter_map(|id| p.session.part_function_words(*id))
-                .map(|t| (t.to_string(), strings::render(&t)))
+                .map(|t| (t.english(), strings::render(&t)))
                 .collect();
             let words = |t: &mut String| {
                 if let Some((_, w)) = kinds.iter().find(|(english, _)| english == t) {

@@ -133,7 +133,7 @@ fn a_typed_number_is_a_counter_a_number_of_its_own_or_refused() {
     let held = format!("102.{}", counter(&e, b));
     match set(&mut e, json!({ "frozen": held })) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
+            text.english(),
             format!(
                 "{held} is the number of another wire; type 102.{}, the next free number of its page, or leave \
                  the field empty",

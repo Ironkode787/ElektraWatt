@@ -168,7 +168,7 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
     for path in ["author", "checker"] {
         let node = revision.iter().find(|f| f.path == path).unwrap();
         assert!(
-            matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) if why.to_string().contains("four-eyes")),
+            matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) if why.english().contains("four-eyes")),
             "{path}: {:?}",
             node.route
         );
@@ -324,7 +324,7 @@ fn a_representation_reaches_three_sections_with_derived_rows() {
     let tag = row(&sheet, "device/derived.tag");
     assert_eq!(one(tag), "-101F1");
     assert!(
-        matches!(&tag.provenance, Provenance::Derived { via } if via.to_string().starts_with("numbering scheme '")),
+        matches!(&tag.provenance, Provenance::Derived { via } if via.english().starts_with("numbering scheme '")),
         "{:?}",
         tag.provenance
     );
@@ -747,7 +747,7 @@ fn editors_parse_and_format_on_the_sample() {
     let Err(InputError::Invalid(m)) = s.parse_field_input("connection", "overrides.colour", "BR") else {
         panic!("BR is not a code");
     };
-    let m = m.to_string();
+    let m = m.english();
     assert!(m.contains("BN brown"), "{m}");
     // A lone `0` is never followed by a thousands group; `1,500` may be one.
     let csa = |t: &str| {
@@ -840,10 +840,10 @@ fn the_command_meta_and_the_reference_resolver() {
         ew_api::Cost::Bulk
     );
     assert!(s.command_meta("no.such").is_none());
-    let err = s.resolve_reference("tag:-999Z9").unwrap_err().to_string();
+    let err = s.resolve_reference("tag:-999Z9").unwrap_err().english();
     assert!(err.contains("no device prints this tag"), "{err}");
     assert!(s.resolve_reference("folio:101").is_ok());
-    let err = s.resolve_reference("bogus").unwrap_err().to_string();
+    let err = s.resolve_reference("bogus").unwrap_err().english();
     assert!(err.contains("a reference is a tag"), "{err}");
 }
 
@@ -860,7 +860,7 @@ fn a_bare_tag_is_a_reference() {
         s.resolve_reference("-X1031:U").unwrap(),
         s.resolve_reference("tag:-X1031:U").unwrap()
     );
-    let err = s.resolve_reference("-999Z9").unwrap_err().to_string();
+    let err = s.resolve_reference("-999Z9").unwrap_err().english();
     assert!(err.contains("no device prints this tag"), "{err}");
     // Two devices frozen to the same text print the same tag: refused, and the sentence names the candidates.
     let mut s = s;
@@ -873,7 +873,7 @@ fn a_bare_tag_is_a_reference() {
         };
         s.execute(&cmd).unwrap();
     }
-    let err = s.resolve_reference("-K9").unwrap_err().to_string();
+    let err = s.resolve_reference("-K9").unwrap_err().english();
     assert!(
         err.starts_with("`-K9` is ambiguous: 2 devices print this tag ("),
         "{err}"
@@ -902,7 +902,7 @@ fn page_item_and_structure_box_members_read_their_reasons() {
             .clone()
     };
     let why = |route: &EditRoute| match route {
-        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => why.to_string(),
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => why.english(),
         other => panic!("not narrowed: {other:?}"),
     };
     for path in [
@@ -999,7 +999,7 @@ fn page_items_and_structure_boxes_have_property_sheets() {
     }
     let narrowed = |sheet: &PropertySheet, key: &str, expected: &str| match &row(sheet, key).route {
         EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => {
-            assert_eq!(why.to_string(), expected, "{key}")
+            assert_eq!(why.english(), expected, "{key}")
         }
         other => panic!("{key} not narrowed: {other:?}"),
     };

@@ -154,7 +154,7 @@ fn bind(channel: Id<Channel>, endpoint: Option<(Id<Function>, u16)>) -> BindChan
 }
 
 fn has_notice(r: &Receipt, needle: &str) -> bool {
-    r.outcome.notices.iter().any(|n| n.to_string().contains(needle))
+    r.outcome.notices.iter().any(|n| n.english().contains(needle))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -272,7 +272,11 @@ fn a_preview_of_a_binding_is_re_run_after_another_channel_took_the_cp() {
     let r = e.commit(preview).expect("commit");
     // N1's and N3's PLC notices drop their UUIDs and requirement IDs and read as N2's do
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["channel 2 of the same module was bound to this connection point and is now unbound"]
     );
     assert_eq!(binding(&e, 1), Some(Endpoint::Cp(f, 0)));
@@ -410,7 +414,11 @@ fn n_fl_1_makes_the_valve_and_coil_functions_from_the_part() {
         .execute(&replace_part(v, VALVE_BI, VALVE))
         .expect("the single-solenoid part again");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["solenoid 12 of -102F2-Q2 went with the old part; channel 3 of -102F2 is unbound"]
     );
     assert_eq!(functions_of(&e, v).len(), 2);
@@ -566,7 +574,11 @@ fn emptying_a_valve_position_names_its_fluid_lines_and_the_unbound_channel() {
         })
         .expect("empty");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         [
             "removed -102F2-Q2 from position 2 of -102F2 with 2 fluid lines",
             "channel 2 of -102F2 is unbound: its coil went with -102F2-Q2"
@@ -605,12 +617,27 @@ fn n_fl_1_replaces_the_valve_function_of_another_valve_type_in_place() {
     let notice =
         "-102F2-Q1 has the valve function of its new part; exchange the symbol to draw the new valve type";
     let preview = e.preview(&replace_part(v, VALVE, OTHER)).expect("the preview");
-    assert_eq!(preview.outcome().notices, [notice]);
+    assert_eq!(
+        preview
+            .outcome()
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        [notice]
+    );
     assert_eq!(functions_of(&e, v), before, "a preview commits nothing");
     let r = e
         .execute(&replace_part(v, VALVE, OTHER))
         .expect("another valve type");
-    assert_eq!(r.outcome.notices, [notice]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        [notice]
+    );
     assert_eq!(functions_of(&e, v).len(), 2);
     let other_def: Id<ew_schema::FnDef> = ew_ids::v5::lib_copy_id(LIBRARY_VALVE, OTHER_VALVE);
 
@@ -733,7 +760,7 @@ fn n_fl_1_carries_lines_closures_and_media_to_the_new_valve_and_names_what_goes(
     let r = e
         .execute(&replace_part(v, OLD, NEW))
         .expect("the new valve type, without a panic");
-    let mut notices: Vec<String> = r.outcome.notices.iter().map(ToString::to_string).collect();
+    let mut notices: Vec<String> = r.outcome.notices.iter().map(ew_l10n::Text::english).collect();
     notices.sort();
     assert_eq!(
         notices,
@@ -896,7 +923,11 @@ fn reports_missing_held_and_unexpandable_pins() {
     assert_eq!(binding(&e, 2), None, "no CP is named Out5");
     assert_eq!(binding(&e, 3), None, "no CP is named Out6");
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         [
             "channel 1 of -102F2 stays unbound: another channel binds its pin Out4",
             "channel 2 of -102F2 stays unbound: no CP of its main function is named Out5",
@@ -970,7 +1001,14 @@ fn applies_the_new_kind_to_existing_channels() {
             format!("channel {n} of module -102F2 changes from do to di after its part; it stays {stays}")
         })
         .collect();
-    assert_eq!(r.outcome.notices, want);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        want
+    );
     e.undo(&ew_commands::Origin::Gui).expect("undo");
     assert_eq!(row(&e, channel_id(DEV_102F2, 3)).kind, ChannelKind::Do);
 }
@@ -1065,7 +1103,15 @@ fn a_part_change_removes_surplus_channels_only_through_the_preview() {
             format!("channel {n} of module -102F2 is removed: beyond its part's 4 channels; it was {was}, no symbol")
         })
         .collect();
-    assert_eq!(preview.outcome().notices, want);
+    assert_eq!(
+        preview
+            .outcome()
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
+        want
+    );
     assert_eq!(
         e.model().table::<Channel>().iter().count(),
         8,
@@ -1122,7 +1168,11 @@ fn surplus_left_by_fields_set_is_removed_by_the_bulk_command_without_parts() {
         "fields.set removes nothing"
     );
     assert_eq!(
-        r.outcome.notices,
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         [
             "module -102F2 keeps 4 surplus channels beyond its part's 4: channel 4 (unbound), channel 5 (unbound), \
              channel 6 (unbound), channel 7 (unbound); Set PLC module part removes them after its preview"

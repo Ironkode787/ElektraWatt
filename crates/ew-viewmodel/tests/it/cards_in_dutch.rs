@@ -38,7 +38,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
         // Each cell's column heading and the reason it cannot be set are keyed texts the card keeps.
         CardOrigin::Table { gesture } => {
             for cell in &gesture.cells {
-                out.push(strings::render(&cell.column_label));
+                out.push(cell.column_words());
                 out.extend(cell.reason());
             }
         }

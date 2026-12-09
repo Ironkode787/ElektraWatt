@@ -1211,7 +1211,7 @@ pub(super) fn phrase_row(
 ) -> PropRow {
     let english = phrases
         .iter()
-        .map(ToString::to_string)
+        .map(crate::Text::english)
         .collect::<Vec<_>>()
         .join(PropRow::BETWEEN_WORDS);
     let mut row = text_row(kind, name, label, english, provenance, None);
@@ -1322,7 +1322,7 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
     let current = view
         .as_ref()
         .and_then(|v| surfaces.iter().find(|(id, _)| *id == v.surface))
-        .map(|(id, n)| (id.as_uuid().to_string(), n.to_string()));
+        .map(|(id, n)| (id.as_uuid().to_string(), n.english()));
     let mut rows = Vec::new();
     let mut surface = choice_row(
         k,
@@ -1439,7 +1439,7 @@ pub(super) fn surfaces_in_order(q: &Q) -> Vec<(Id<MountingSurface>, crate::Text)
     out.sort_by(|a, b| {
         ew_mltext::natural_cmp(&a.0.0, &b.0.0)
             .then((a.0.1, a.0.2).cmp(&(b.0.1, b.0.2)))
-            .then_with(|| ew_mltext::natural_cmp(&a.2.to_string(), &b.2.to_string()))
+            .then_with(|| ew_mltext::natural_cmp(&a.2.english(), &b.2.english()))
             .then(a.1.cmp(&b.1))
     });
     out.into_iter().map(|(_, id, w)| (id, w)).collect()

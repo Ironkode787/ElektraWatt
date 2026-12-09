@@ -406,7 +406,12 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
         let PartDraftError::Field(m) = why.as_ref() else {
             panic!("{size}: {why:?}");
         };
-        assert_eq!(m.text.key(), "refusal-input-ambiguous", "{size}: {}", m.text);
+        assert_eq!(
+            m.text.key(),
+            "refusal-input-ambiguous",
+            "{size}: {}",
+            m.text.english()
+        );
         let mut sheet = s.new_part_draft().expect("a new part");
         s.set_draft_field(&mut sheet, "kind", "cable").expect("a cable");
         match s.set_draft_field(&mut sheet, "cable.csa", size) {

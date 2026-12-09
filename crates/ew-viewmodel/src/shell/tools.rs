@@ -2132,24 +2132,23 @@ pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {
 /// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview
 /// of a command shows ([`PreviewRefusal::words`]).
 pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
+    rejected_words("", Some(&command_error_text(e, params)))
+}
+
+/// A command error with `params` as a text made of keys, worded where it is drawn ([`rejected_words`]): the one path of
+/// a command's error, which a toast, a card and a table cell all word. An invalid parameter names its command and its
+/// field; any other reason is [`reason_text`].
+pub(crate) fn command_error_text(e: &CmdError, params: &Value) -> ew_api::Text {
     match e {
-        // The reason in the window's language.
-        CmdError::InvalidParams { command, path, text } => strings::format(
+        CmdError::InvalidParams { command, path, text } => strings::keyed(
             key!("error-command-field"),
-            &[
-                strings::command_title(command),
-                &param_words(params, path),
-                &rejected_words("", Some(&**text)),
+            vec![
+                strings::command_title_arg(command),
+                param_text(params, path).into(),
+                ew_api::TextArg::Text((**text).clone()),
             ],
         ),
-        // A refusal shows its reason, never the error's Display form ("<source>: <reason>"), and
-        // in the window's language
-        CmdError::Rejected { text, .. } => {
-            strings::format(key!("error-command"), &[&rejected_words("", Some(&**text))])
-        }
-        // Every other reason through its own key in the window's language,
-        // never the error's Display form (which names the exposure class and the origin, `cmdlog:script.uiscript`).
-        other => command_error_words(other),
+        other => reason_text(other),
     }
 }
 
@@ -2271,9 +2270,13 @@ pub(crate) fn rejected_words(reason: &str, text: Option<&ew_api::Text>) -> Strin
 }
 
 /// The shell's words for a text whose argument it names in its own terms: a JSON Pointer (`refusal-words-pointer`) as
-/// its member in words, as an invalid parameter names it, and a part kind (`refusal-words-part-kind`) by its choice's
-/// words; `None` for any other text.
+/// its member in words, as an invalid parameter names it, a part kind (`refusal-words-part-kind`) by its choice's
+/// words, and a message of the check catalogue (a prevent rule's refusal) by the rule's message rendered from its
+/// arguments, as the findings word it; `None` for any other text.
 fn own_words(t: &ew_api::Text) -> Option<String> {
+    if ew_api::checks::has_key(t.key()) {
+        return Some(ew_api::checks::messages::text(t, strings::rule_language()));
+    }
     match (t.key(), t.args()) {
         ("refusal-words-pointer", [ew_api::TextArg::Plain(pointer)]) => {
             Some(param_words(&Value::Null, pointer))
@@ -2318,7 +2321,7 @@ impl crate::preview::PreviewNotice {
             }
             let side = |a: &ew_api::TextArg| match a {
                 ew_api::TextArg::Text(x) => rejected_words("", Some(x)),
-                other => other.to_string(),
+                other => crate::strings::render(&ew_api::Text::bare(other.clone())),
             };
             match t.args() {
                 [before, after] => Some(format!("{}{MARK}{}", side(before), side(after))),
@@ -2331,27 +2334,13 @@ impl crate::preview::PreviewNotice {
     }
 }
 
-/// A prevent rule's refusal in the window's language, as a sentence without the rule's code (the code belongs in the
-/// findings list and the help): a finding of the commands' own by its key, a finding of the check catalogue by the
-/// rule's message rendered from its arguments, else the finding as it prints.
-pub(crate) fn prevented_words(text: &ew_api::Text) -> String {
-    // A rule message of the check catalogue.
-    if ew_api::checks::has_key(text.key()) {
-        ew_api::checks::messages::text(text, strings::rule_language())
-    } else {
-        rejected_words("", Some(text))
-    }
-}
-
 /// A command error that is neither an invalid parameter nor a command's refusal in the window's language, as
-/// [`command_error_text`] words it: the property grid's and Find's refusals read it.
+/// [`reason_text`] words it: the property grid's and Find's refusals read it.
 pub(crate) fn command_error_words(e: &CmdError) -> String {
-    let (key, args) = command_error_text(e);
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    strings::format(key, &args)
+    rejected_words("", Some(&reason_text(e)))
 }
 
-/// The keys [`command_error_text`] renders a command error by, one per reason: a test checks each has its
+/// The keys [`reason_text`] renders a command error by, one per reason: a test checks each has its
 /// text in both languages with the same arguments.
 /// Whether two rectangles overlap or touch (a shared edge or corner counts).
 fn touch(a: Rect, b: Rect) -> bool {
@@ -2374,13 +2363,14 @@ const COMMAND_ERROR_KEYS: &[&str] = &[
     "reason-nothing-to-redo",
 ];
 
-/// The key and the arguments of a command error that is neither an invalid parameter nor a command's refusal:
-/// the command by its title, a history or internal error with its text, a prevent rule or a model
-/// error in its words without its rule code. The match names every reason, so a new one does not build until it has its key.
-fn command_error_text(e: &CmdError) -> (Key<'static>, Vec<String>) {
-    let title = |c: &str| strings::command_title(c).to_owned();
+/// A command error that is neither an invalid parameter nor a command's refusal, as a text made of keys: the command by
+/// its title, a history or internal error with its text, a prevent rule or a model error with its own text. The match
+/// names every reason, so a new one does not build until it has its key.
+fn reason_text(e: &CmdError) -> ew_api::Text {
+    use ew_api::TextArg::{Plain, Text};
+    let keyed = strings::keyed;
     match e {
-        CmdError::UnknownCommand { name } => (key!("error-command-unknown"), vec![name.clone()]),
+        CmdError::UnknownCommand { name } => keyed(key!("error-command-unknown"), vec![Plain(name.clone())]),
         // A step on something deleted meanwhile names it by what it is: never "an item the command names".
         CmdError::NotFound { key } => {
             let thing = match key.0.name() {
@@ -2391,80 +2381,95 @@ fn command_error_text(e: &CmdError) -> (Key<'static>, Vec<String>) {
                 "part" => key!("error-gone-part"),
                 _ => key!("error-gone-item"),
             };
-            (
+            keyed(
                 key!("error-command-not-found"),
-                vec![strings::text(thing).to_owned()],
+                vec![Text(keyed(thing, Vec::new()))],
             )
         }
         CmdError::Exposure {
             command, exposure, ..
-        } => match exposure {
-            ew_api::Exposure::Import => (key!("error-command-import-only"), vec![title(command)]),
-            ew_api::Exposure::Internal => (key!("error-command-internal-only"), vec![title(command)]),
-            ew_api::Exposure::HumanOnly | ew_api::Exposure::Edit => {
-                (key!("error-command-human-only"), vec![title(command)])
-            }
-        },
-        CmdError::NeedsPreview { command } => (key!("error-command-needs-preview"), vec![title(command)]),
-        // A prevent rule's and the model's own words, without their rule code, which the IP tool and the card read,
-        // in the window's language.
-        CmdError::Prevented { text, .. } => (key!("error-command"), vec![prevented_words(text)]),
-        CmdError::Model(m, text) => (
+        } => {
+            let key = match exposure {
+                ew_api::Exposure::Import => key!("error-command-import-only"),
+                ew_api::Exposure::Internal => key!("error-command-internal-only"),
+                ew_api::Exposure::HumanOnly | ew_api::Exposure::Edit => key!("error-command-human-only"),
+            };
+            keyed(key, vec![strings::command_title_arg(command)])
+        }
+        CmdError::NeedsPreview { command } => keyed(
+            key!("error-command-needs-preview"),
+            vec![strings::command_title_arg(command)],
+        ),
+        // A prevent rule's and the model's own words, without their rule code, which the IP tool and the card read;
+        // `own_words` words a rule's message by the check catalogue.
+        CmdError::Prevented { text, .. } => keyed(key!("error-command"), vec![Text((**text).clone())]),
+        CmdError::Model(m, text) => keyed(
             key!("error-command"),
             vec![
                 text.as_deref()
-                    .map_or_else(|| m.to_string(), |t| rejected_words("", Some(t))),
+                    .map_or_else(|| Plain(m.to_string()), |t| Text(t.clone())),
             ],
         ),
         CmdError::History { block, .. } => match block {
-            ew_api::HistoryBlock::NothingToUndo => (key!("reason-nothing-to-undo"), Vec::new()),
-            ew_api::HistoryBlock::NothingToRedo => (key!("reason-nothing-to-redo"), Vec::new()),
-            ew_api::HistoryBlock::Checkpoint { label } => (
+            ew_api::HistoryBlock::NothingToUndo => keyed(key!("reason-nothing-to-undo"), Vec::new()),
+            ew_api::HistoryBlock::NothingToRedo => keyed(key!("reason-nothing-to-redo"), Vec::new()),
+            ew_api::HistoryBlock::Checkpoint { label } => keyed(
                 key!("error-command-history"),
-                vec![strings::format(
+                vec![Text(keyed(
                     key!("error-history-checkpoint"),
-                    &[&title(label)],
-                )],
+                    vec![strings::command_title_arg(label)],
+                ))],
             ),
-            ew_api::HistoryBlock::Changed { label } => (
+            ew_api::HistoryBlock::Changed { label } => keyed(
                 key!("error-command-history"),
-                vec![strings::format(key!("error-history-changed"), &[&title(label)])],
+                vec![Text(keyed(
+                    key!("error-history-changed"),
+                    vec![strings::command_title_arg(label)],
+                ))],
             ),
         },
-        CmdError::Internal { reason } => (key!("error-command-internal"), vec![reason.clone()]),
+        CmdError::Internal { reason } => keyed(key!("error-command-internal"), vec![Plain(reason.clone())]),
         CmdError::InvalidParams { text, .. } | CmdError::Rejected { text, .. } => {
-            (key!("error-command"), vec![rejected_words("", Some(&**text))])
+            keyed(key!("error-command"), vec![Text((**text).clone())])
         }
     }
 }
 
-/// The words of the parameter at the JSON Pointer `path` of a command's `params`: for a command that sets a field
-/// of a record kind (`kind` and `path` members, as `fields.set`), its `/value` and `/path` are that field's label
+/// The words of the parameter at the JSON Pointer `path` of a command's `params`, in the window's language
+/// ([`param_text`]).
+pub(crate) fn param_words(params: &Value, path: &str) -> String {
+    strings::render(&param_text(params, path))
+}
+
+/// The parameter at the JSON Pointer `path` of a command's `params` as a text made of keys: for a command that sets a
+/// field of a record kind (`kind` and `path` members, as `fields.set`), its `/value` and `/path` are that field's label
 /// in the property grid's words; any other parameter is its last member humanised as field labels are, with a list
 /// position kept (`/ips/2` is "Interruption points, item 3").
-pub(crate) fn param_words(params: &Value, path: &str) -> String {
+pub(crate) fn param_text(params: &Value, path: &str) -> ew_api::Text {
     if matches!(path, "/value" | "/path")
         && let (Some(kind), Some(field)) = (
             params.get("kind").and_then(Value::as_str),
             params.get("path").and_then(Value::as_str),
         )
     {
-        return strings::field_label(kind, field);
+        return strings::field_label_text(kind, field);
     }
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     let Some(at) = segments.iter().rposition(|s| s.parse::<usize>().is_err()) else {
-        return strings::text(key!("error-param-whole")).to_owned();
+        return strings::keyed(key!("error-param-whole"), Vec::new());
     };
-    // The words of the UI language.
     let base = match segments[at] {
-        "ips" => strings::text(key!("param-ips")).to_owned(),
-        "cps" => strings::text(key!("param-cps")).to_owned(),
-        "reps" => strings::text(key!("param-reps")).to_owned(),
-        "rep" => strings::text(key!("param-rep")).to_owned(),
-        other => strings::field_label("", other),
+        "ips" => strings::keyed(key!("param-ips"), Vec::new()),
+        "cps" => strings::keyed(key!("param-cps"), Vec::new()),
+        "reps" => strings::keyed(key!("param-reps"), Vec::new()),
+        "rep" => strings::keyed(key!("param-rep"), Vec::new()),
+        other => strings::field_label_text("", other),
     };
     match segments.get(at + 1).and_then(|s| s.parse::<usize>().ok()) {
-        Some(i) => strings::format(key!("error-param-item"), &[&base, &(i + 1).to_string()]),
+        Some(i) => strings::keyed(
+            key!("error-param-item"),
+            vec![base.into(), ew_api::TextArg::Plain((i + 1).to_string())],
+        ),
         None => base,
     }
 }
@@ -2472,6 +2477,18 @@ pub(crate) fn param_words(params: &Value, path: &str) -> String {
 #[cfg(test)]
 mod ft779 {
     use super::*;
+
+    /// The arguments of `reason_text(e)` in the window's language.
+    fn reason_args(e: &CmdError) -> Vec<String> {
+        reason_text(e)
+            .args()
+            .iter()
+            .map(|a| match a {
+                ew_api::TextArg::Text(t) => rejected_words("", Some(t)),
+                other => strings::render(&ew_api::Text::bare(other.clone())),
+            })
+            .collect()
+    }
 
     fn message(o: Outcome) -> String {
         match o {
@@ -2535,7 +2552,7 @@ mod ft779 {
             e.to_string(),
             "fields.set: invalid parameters at `/path`: function -Q1 has no bus port; set `bus_port` first"
         );
-        let reason = || command_error_text(&e).1;
+        let reason = || reason_args(&e);
         assert_eq!(
             reason(),
             vec!["function -Q1 has no bus port; set `bus_port` first".to_owned()]
@@ -2587,7 +2604,7 @@ mod ft779 {
             "fields.set: invalid parameters at `/value`: invalid type: string \"x\", expected a whole number"
         );
         assert!(strings::set_locale("nl"));
-        let nl = command_error_text(&e).1;
+        let nl = reason_args(&e);
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
@@ -2691,8 +2708,8 @@ mod ft779 {
             CmdError::Internal { reason: "r".into() },
         ];
         for e in &errors {
-            let (key, _) = command_error_text(e);
-            assert!(COMMAND_ERROR_KEYS.contains(&key.as_str()), "{key:?}");
+            let key = reason_text(e).key();
+            assert!(COMMAND_ERROR_KEYS.contains(&key), "{key:?}");
         }
     }
 

@@ -782,7 +782,7 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
                     .home()
                     .and_then(|home| home.language(tag))
                     .is_some_and(|l| !t.is_bare() && l.has_message(t.key()));
-                (!has).then(|| format!("{tag}: `{}` ({t})", t.key()))
+                (!has).then(|| format!("{tag}: `{}` ({t})", t.key(), t = t.english()))
             })
         })
         .collect();

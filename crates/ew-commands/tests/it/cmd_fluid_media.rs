@@ -79,7 +79,7 @@ fn bulk(e: &mut Engine, cmd: &dyn ew_commands::DynCommand) -> Result<ew_commands
 
 fn refusal(r: Result<ew_commands::Receipt, CmdError>) -> String {
     match r {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
+        Err(CmdError::Rejected { text, .. }) => text.english(),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
@@ -145,7 +145,11 @@ fn a_medium_is_made_changed_and_deleted_with_its_definitions() {
         })
         .expect("deleted");
     assert_eq!(
-        gone.outcome.notices,
+        gone.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["deleted medium air 4 bar with 1 definition points"]
     );
     assert!(

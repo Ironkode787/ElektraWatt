@@ -183,7 +183,7 @@ pub(super) fn connections_table(q: &Q, b: &mut Builder) {
             } else {
                 plain(w.potential.clone())
             };
-            let name = label.to_string();
+            let name = label.english();
             match groups.get(&name) {
                 Some(g) => *g,
                 None => {

@@ -743,7 +743,7 @@ impl Session {
         self.offer_part(pick)
             .map(|p| {
                 (p.function_template.iter())
-                    .filter_map(|t| self.template_text(&q, &p, t).map(|t| t.to_string()))
+                    .filter_map(|t| self.template_text(&q, &p, t).map(|t| t.english()))
                     .collect()
             })
             .unwrap_or_default()

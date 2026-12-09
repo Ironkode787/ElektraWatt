@@ -219,7 +219,8 @@ fn the_question_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its
     };
     assert!(
         card.fields.iter().any(|(m, a, b)| {
-            ew_viewmodel::strings::render(m) == "Interface X1" && a == "8 ports" && b == "6 ports"
+            let w = ew_viewmodel::strings::render;
+            w(m) == "Interface X1" && w(a) == "8 ports" && w(b) == "6 ports"
         }),
         "{:?}",
         card.fields
@@ -227,7 +228,10 @@ fn the_question_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its
     let all: Vec<String> = card
         .fields
         .iter()
-        .map(|(m, a, b)| format!("{} {a} {b}", ew_viewmodel::strings::render(m)))
+        .map(|(m, a, b)| {
+            let w = ew_viewmodel::strings::render;
+            format!("{} {} {}", w(m), w(a), w(b))
+        })
         .chain(said(&card.changed))
         .chain(said(&card.removed))
         .chain(said(&card.added))
