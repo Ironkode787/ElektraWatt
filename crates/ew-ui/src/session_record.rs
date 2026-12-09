@@ -6,12 +6,16 @@
 //! log. [`SessionRecord`] is the writer. The window hands it each input where its loop hands the input to the shell:
 //! `App::dispatch` for a dispatch (an action line), `App::apply` for a setter of `app/requests.rs` (an event line, or
 //! for the command search's run the lines of what it ran) and `App::answer_prompt` for a file dialog's answer (a pick
-//! input). [`event_line`] writes an event line and [`event_of_line`] reads it back, for the visual runner.
+//! input). [`event_line`] writes an event line and [`event_of_line`] reads it back, for the visual runner. The new
+//! record IDs the sessions minted come from the shell's tape ([`SessionRecord::tape`]): an ids line after the line that
+//! minted them, which [`ids_of_line`] reads back.
 
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use ew_viewmodel::ew_api::IdTape;
+use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::script;
 use ew_viewmodel::shell::{ConfirmAnswer, DispatchEntry, ShellModel};
 use serde_json::{Map, Value};
@@ -28,6 +32,10 @@ pub struct SessionRecord {
     logged: String,
     /// The jobs running after the last input.
     running: Vec<u64>,
+    /// The new IDs of the sessions the shell makes while it records.
+    tape: IdTape,
+    /// The IDs minted since the last line that wrote them and not yet written.
+    minted: Vec<Uuid>,
 }
 
 impl SessionRecord {
@@ -65,6 +73,8 @@ impl SessionRecord {
             log,
             logged: String::new(),
             running: Vec::new(),
+            tape: IdTape::new(),
+            minted: Vec::new(),
         };
         let header = ordered(&[
             ("$schema", Value::from(script::SCRIPT_SCHEMA)),
@@ -79,8 +89,9 @@ impl SessionRecord {
             .map_err(cannot)?;
         record
             .write(
-                "# Not written: the time between inputs, the dock's drags and layout (the tile library's pointer \
-                 paths), the window's size, today's date, the platform's answers.",
+                "# Not written: the time between inputs (an ids line's IDs hold the millisecond each new record was \
+                 made at), the dock's drags and layout (the tile library's pointer paths), the window's size, today's \
+                 date, the platform's answers.",
             )
             .map_err(cannot)?;
         Ok(record)
@@ -93,12 +104,20 @@ impl SessionRecord {
         self.file.flush()
     }
 
+    /// The tape the shell's sessions mint their new IDs on while the window records ([`ShellModel::set_id_tape`]).
+    pub(crate) fn tape(&self) -> &IdTape {
+        &self.tape
+    }
+
     /// Before an input reaches the shell: what the shell logged since the last input (a frame's own work) is no
     /// input's and goes; a job the window saw end since then gets the wait line that makes a replay wait for it there
-    /// too, unless `line` runs frames itself (a pick); then `line`.
+    /// too, unless `line` runs frames itself (a pick); then `line`. The IDs the frames minted since the last input
+    /// follow the wait line, or the pick's line whose frames mint them in a replay; with neither, they follow the
+    /// line before.
     pub(crate) fn begin(&mut self, shell: &mut ShellModel, line: &str, runs_frames: bool) -> io::Result<()> {
         let _ = shell.take_dispatch_log();
         let running = running_jobs(shell);
+        self.minted.extend(self.tape.take_minted());
         if !runs_frames && self.running.iter().any(|n| !running.contains(n)) {
             self.write(&ordered(&[
                 ("input", Value::from("wait")),
@@ -106,12 +125,18 @@ impl SessionRecord {
             ]))?;
         }
         self.running = running;
+        if !runs_frames {
+            self.write_ids()?;
+        }
         self.write(line)
     }
 
-    /// After the input: a comment with the outcome of each dispatch the input made itself (the log's outer entries),
-    /// naming the action where it is not `own`, the line's own; the command log again when it changed.
+    /// After the input: the IDs it minted, then a comment with the outcome of each dispatch the input made itself (the
+    /// log's outer entries), naming the action where it is not `own`, the line's own; the command log again when it
+    /// changed.
     pub(crate) fn end(&mut self, shell: &mut ShellModel, own: Option<&str>) -> io::Result<()> {
+        self.minted.extend(self.tape.take_minted());
+        self.write_ids()?;
         for entry in shell.take_dispatch_log().iter().filter(|e| !e.nested) {
             self.write(&outcome_comment(entry, own))?;
         }
@@ -120,16 +145,40 @@ impl SessionRecord {
 
     /// After a run of the command search: what it ran, as the lines a replay runs (its run is not replayable: its list
     /// is ranked by this session's recent uses, which shortcuts add to unseen). `{"action":"tools.palette"}` when the
-    /// run `closed` the search, then each action it dispatched with its outcome.
+    /// run `closed` the search, then each action it dispatched with its outcome; the IDs the run minted after the last.
     pub(crate) fn ran(&mut self, shell: &mut ShellModel, closed: bool) -> io::Result<()> {
         if closed {
             self.write(&action_line("tools.palette", &Value::Object(Map::new())))?;
         }
-        for entry in shell.take_dispatch_log().iter().filter(|e| !e.nested) {
+        self.minted.extend(self.tape.take_minted());
+        let entries: Vec<DispatchEntry> = shell
+            .take_dispatch_log()
+            .into_iter()
+            .filter(|e| !e.nested)
+            .collect();
+        for (n, entry) in entries.iter().enumerate() {
             self.write(&action_line(&entry.action, &entry.params))?;
+            if n + 1 == entries.len() {
+                self.write_ids()?;
+            }
             self.write(&outcome_comment(entry, Some(&entry.action)))?;
         }
+        self.write_ids()?;
         self.after(shell)
+    }
+
+    /// The ids line of the IDs minted and not yet written: the canonical UUIDs in the order the sessions minted them,
+    /// all on one line. None when there are none.
+    fn write_ids(&mut self) -> io::Result<()> {
+        if self.minted.is_empty() {
+            return Ok(());
+        }
+        let ids: Vec<Value> = self
+            .minted
+            .drain(..)
+            .map(|id| Value::from(id.to_string()))
+            .collect();
+        self.write(&ordered(&[("ids", Value::Array(ids))]))
     }
 
     /// The jobs running now, and the command log written again, all or nothing, when its text changed.
@@ -357,6 +406,27 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         "banner_dismiss" => Event::DismissBanner,
         _ => Event::DismissToast(number("serial")?),
     })
+}
+
+/// Reads an ids line's object back into its IDs, each a new record's (UUIDv7), for the visual runner; the error names
+/// what is wrong.
+pub(crate) fn ids_of_line(o: &Map<String, Value>) -> Result<Vec<Uuid>, String> {
+    if let Some(extra) = o.keys().find(|k| *k != "ids") {
+        return Err(format!("unknown member `{extra}` of an ids line"));
+    }
+    let Some(Value::Array(items)) = o.get("ids") else {
+        return Err("`ids` is a list of IDs".to_owned());
+    };
+    items
+        .iter()
+        .map(|item| {
+            let text = item.as_str().ok_or_else(|| "`ids` is a list of IDs".to_owned())?;
+            match Uuid::try_parse(text) {
+                Ok(id) if id.get_version_num() == 7 => Ok(id),
+                _ => Err(format!("`{text}` is not the ID of a new record")),
+            }
+        })
+        .collect()
 }
 
 /// Each kind of setter line, written where the window applies its frame's events ([`App::apply`]) and replayed with the

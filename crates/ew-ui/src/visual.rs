@@ -6,7 +6,7 @@
 //! lines, and paints a frame with the offscreen renderer when the script asks for one. Never a real window, never the
 //! desktop, never a screen capture.
 //!
-//! **Script.** The `ew.uiscript/1` header, then three kinds of line, a fourth that a session record writes (below) and
+//! **Script.** The `ew.uiscript/1` header, then three kinds of line, two more that a session record writes (below) and
 //! comment lines (`#`), which are read as blank lines:
 //!
 //! - an action line (`{"action":…,"params":…}`): dispatched on the shell as in the headless mode (the harness's
@@ -25,7 +25,13 @@
 //!   look is not a step). Without `--frames` or with `--no-frames` nothing is painted and `sha256` is null;
 //! - an event line (`{"event":"form_field","field":"title","text":"Motor"}`): a setter's input of a session record
 //!   (doc 16 §3.11, [`crate::session_record`]), applied as the window applies its frame's event and without a frame,
-//!   as an action line runs; one transcript line `{"step","event","dispatched","state"}`.
+//!   as an action line runs; one transcript line `{"step","event","dispatched","state"}`;
+//! - an ids line (`{"ids":["019b…",…]}`): the new record IDs the line before minted in the recorded session, in order
+//!   (comment lines between are skipped). The runner gives them to the shell's sessions before it runs that line, so
+//!   that the line mints the same IDs, and mints from the system once they run out. In a script read from a file that
+//!   holds an ids line, the first line that minted more IDs than its ids lines hold, or fewer, gets one transcript
+//!   line after its own: `{"ids":"ran out","line":12,"minted":1}` or `{"ids":"left over","line":12,"left":2}` (`line`
+//!   is the line's number in the script). From stdin the runner never reads ahead: an ids line there is left over.
 //!
 //! **A turn's time.** A settled frame line is the picture of a turn, which a person looks at before the next input:
 //! after it the clock moves on by [`LOOK_S`], the time a person takes to read the picture and act on it, so that what
@@ -55,6 +61,7 @@ use std::rc::Rc;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, ViewportId};
 use ew_render_cpu::{RgbaImage, encode_png};
 use ew_render2d::gpu::HeadlessDevice;
+use ew_viewmodel::ew_api::IdTape;
 use ew_viewmodel::key;
 use ew_viewmodel::script::{self, ScriptError, ScriptParser};
 use ew_viewmodel::shell::{Mode, Prompt, ShellConfig, ShellModel};
@@ -777,6 +784,8 @@ pub struct Driver {
     answer: Rc<RefCell<Option<PathBuf>>>,
     /// The platform's answer to the dialog a pick input stands for.
     picked: Rc<RefCell<Option<Pick>>>,
+    /// The new IDs of the sessions the shell makes: a record's ids lines are given to it (doc 16 §3.11).
+    ids: IdTape,
 }
 
 /// The accessibility tree as the frames reported it: its root and every node by ID.
@@ -834,6 +843,8 @@ impl Driver {
         // its shell submits from the script's origin, so every `HumanOnly` confirm (a release, an approval, a purge)
         // is refused while the dialogs still open, fill and frame.
         let mut shell = ShellModel::new_scripted(config.clone());
+        let ids = IdTape::new();
+        shell.set_id_tape(Some(ids.clone()));
         // The fixed rendering inputs, before the log is on: they are the driver's, not an input's.
         for (key, value) in [
             ("language", "en"),
@@ -887,6 +898,7 @@ impl Driver {
             script_dir: base,
             answer,
             picked,
+            ids,
         })
     }
 
@@ -1520,9 +1532,15 @@ enum Line {
     Input(Value, Input),
     Frame(FrameRequest),
     Event(Value, crate::app::Event),
+    Ids(Vec<ew_viewmodel::ew_api::output::Uuid>),
 }
 
-/// Reads one line: input, frame and event lines here, the header, action lines and comments by the script parser
+/// Whether `raw` is an ids line of a session record (doc 16 §3.11).
+fn is_ids_line(raw: &str) -> bool {
+    serde_json::from_str::<Map<String, Value>>(raw).is_ok_and(|o| o.contains_key("ids"))
+}
+
+/// Reads one line: input, frame, event and ids lines here, the header, action lines and comments by the script parser
 /// (whose line count covers every line).
 fn read_line(parser: &mut ScriptParser, raw: &str, number: usize, g: Geometry) -> Result<Line, ScriptError> {
     let malformed = |message: String| ScriptError::Malformed {
@@ -1545,6 +1563,12 @@ fn read_line(parser: &mut ScriptParser, raw: &str, number: usize, g: Geometry) -
                 parser.feed("")?;
                 let event = crate::session_record::event_of_line(o).map_err(malformed)?;
                 return Ok(Line::Event(value, event));
+            }
+            if o.contains_key("ids") {
+                parser.feed("")?;
+                return crate::session_record::ids_of_line(o)
+                    .map(Line::Ids)
+                    .map_err(malformed);
             }
         }
     }
@@ -1609,6 +1633,14 @@ pub fn run_driver(
         out.write_all(b"\n")?;
         out.flush()
     };
+    // A file is read ahead for the IDs of a line (the ids lines after it), stdin never: its writer may wait for the
+    // line's transcript before it writes the next.
+    let mut ids = IdsWatch {
+        tape: driver.ids.clone(),
+        ahead: false,
+        holds: false,
+        told: false,
+    };
     let lines: Box<dyn Iterator<Item = io::Result<String>>> = match &args.script {
         ScriptSource::File(path) => match std::fs::read_to_string(path) {
             Ok(text) => {
@@ -1619,6 +1651,8 @@ pub fn run_driver(
                 if let Some(dir) = path.parent() {
                     driver.set_script_dir(dir.to_path_buf());
                 }
+                ids.ahead = true;
+                ids.holds = text.lines().any(is_ids_line);
                 Box::new(
                     text.lines()
                         .map(|l| Ok(l.to_owned()))
@@ -1636,7 +1670,7 @@ pub fn run_driver(
             Box::new(stdin.lines())
         }
     };
-    let ended = drive(driver, lines, args.keep_going, &mut sink);
+    let ended = drive(driver, lines, args.keep_going, &mut ids, &mut sink);
     let code = match ended {
         Err(e) => {
             let _ = writeln!(err, "error: {e}");
@@ -1730,11 +1764,52 @@ fn step_line(driver: &mut Driver, number: usize, member: &str, value: &Value) ->
     }
 }
 
+/// What a run tells of the new IDs a session record holds (doc 16 §3.11): once, at the first line that minted more
+/// than its ids lines hold or fewer.
+struct IdsWatch {
+    tape: IdTape,
+    /// Whether the script is read ahead for a line's ids lines (a file, not stdin).
+    ahead: bool,
+    /// Whether the script holds an ids line (a record): a script without one mints from the system and says nothing.
+    holds: bool,
+    /// Whether the run has told it.
+    told: bool,
+}
+
+impl IdsWatch {
+    /// After the line at `line` of the script ran: its IDs settled, and told when they ran out or were left over.
+    fn settle(&mut self, line: usize, sink: &mut dyn FnMut(&str) -> io::Result<()>) -> io::Result<()> {
+        let (left, minted) = self.tape.settle();
+        if !self.holds || (left == 0 && minted == 0) {
+            return Ok(());
+        }
+        if minted > 0 {
+            self.tell(
+                &format!("{{\"ids\":\"ran out\",\"line\":{line},\"minted\":{minted}}}"),
+                sink,
+            )
+        } else {
+            self.tell(
+                &format!("{{\"ids\":\"left over\",\"line\":{line},\"left\":{left}}}"),
+                sink,
+            )
+        }
+    }
+
+    fn tell(&mut self, note: &str, sink: &mut dyn FnMut(&str) -> io::Result<()>) -> io::Result<()> {
+        if std::mem::replace(&mut self.told, true) {
+            return Ok(());
+        }
+        sink(note)
+    }
+}
+
 /// The script loop: the transcript's lines to `sink`; the exit code, or the usage error that ended the run.
 fn drive(
     driver: &mut Driver,
     lines: Box<dyn Iterator<Item = io::Result<String>> + '_>,
     keep_going: bool,
+    ids: &mut IdsWatch,
     sink: &mut dyn FnMut(&str) -> io::Result<()>,
 ) -> io::Result<Result<i32, ScriptError>> {
     let version = driver.config.app_version.clone();
@@ -1746,14 +1821,41 @@ fn drive(
     };
     let mut number = 0usize;
     let mut not_done = 0usize;
-    for (i, raw) in lines.enumerate() {
+    // What was minted before the script is none of its lines'.
+    let _ = ids.tape.settle();
+    let mut lines = lines.enumerate().peekable();
+    while let Some((i, raw)) = lines.next() {
         let raw = raw?;
         let line = match read_line(&mut parser, &raw, i + 1, driver.geometry) {
             Ok(l) => l,
             Err(e) => return Ok(Err(e)),
         };
+        // A line's IDs: the ids lines after it, comment and blank lines between them read here.
+        if ids.ahead && matches!(line, Line::Action(_) | Line::Input(..) | Line::Event(..)) {
+            while let Some((j, Ok(next))) = lines.peek() {
+                let j = *j;
+                if !(next.trim().is_empty() || script::is_comment(next) || is_ids_line(next)) {
+                    break;
+                }
+                let Some((_, Ok(next))) = lines.next() else { break };
+                match read_line(&mut parser, &next, j + 1, driver.geometry) {
+                    Ok(Line::Ids(given)) => ids.tape.give(given),
+                    Ok(_) => {}
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
+        }
         match line {
             Line::Blank => {}
+            Line::Ids(left) => {
+                // Read in the main loop, an ids line follows no line it can be given to.
+                ids.holds = true;
+                let (line, left) = (i + 1, left.len());
+                ids.tell(
+                    &format!("{{\"ids\":\"left over\",\"line\":{line},\"left\":{left}}}"),
+                    sink,
+                )?;
+            }
             Line::Action(step) => {
                 number += 1;
                 let shell = driver.shell_mut();
@@ -1764,6 +1866,7 @@ fn drive(
                 // was the window's answer to its own input, not to this line).
                 driver.last_delay = None;
                 sink(&result.line)?;
+                ids.settle(i + 1, sink)?;
                 if !result.ok {
                     if !keep_going {
                         return Ok(Ok(1));
@@ -1777,31 +1880,32 @@ fn drive(
             }
             Line::Input(value, input) => {
                 number += 1;
-                let was_closed = driver.closed();
-                if was_closed {
+                if driver.closed() {
                     sink(&format!(
                         "{{\"step\":{number},\"input\":{value},\"dispatched\":[],\"closed\":true}}"
                     ))?;
-                    continue;
+                } else {
+                    driver.input(&input);
+                    sink(&step_line(driver, number, "input", &value))?;
                 }
-                driver.input(&input);
-                sink(&step_line(driver, number, "input", &value))?;
+                ids.settle(i + 1, sink)?;
             }
             Line::Event(value, event) => {
                 number += 1;
-                let Some(app) = driver.app.as_mut() else {
+                if let Some(app) = driver.app.as_mut() {
+                    app.apply(event);
+                    // The model changed under the window, as after an action line.
+                    driver.last_delay = None;
+                    if driver.shell_mut().should_quit() {
+                        driver.close();
+                    }
+                    sink(&step_line(driver, number, "event", &value))?;
+                } else {
                     sink(&format!(
                         "{{\"step\":{number},\"event\":{value},\"dispatched\":[],\"closed\":true}}"
                     ))?;
-                    continue;
-                };
-                app.apply(event);
-                // The model changed under the window, as after an action line.
-                driver.last_delay = None;
-                if driver.shell_mut().should_quit() {
-                    driver.close();
                 }
-                sink(&step_line(driver, number, "event", &value))?;
+                ids.settle(i + 1, sink)?;
             }
             Line::Frame(request) => {
                 let sha = match driver.frame_line(&request) {

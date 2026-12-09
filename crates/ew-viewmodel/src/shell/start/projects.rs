@@ -670,7 +670,13 @@ impl ShellModel {
             }
         };
         let imported = match batch {
-            Ok(batch) => imported_of(batch, ew_api::SessionOptions::default()),
+            Ok(batch) => imported_of(
+                batch,
+                ew_api::SessionOptions {
+                    ids: self.new_ids(),
+                    ..ew_api::SessionOptions::default()
+                },
+            ),
             Err(e) => {
                 let message = refusal_text(&name, &e);
                 self.banner = Some(message.clone());
@@ -1434,11 +1440,21 @@ impl ShellModel {
         })
     }
 
+    /// The source of new IDs of a session the shell makes: a test's, else the system's (`None`), on a session record's
+    /// tape when there is one (doc 16 §3.11).
+    fn new_ids(&self) -> Option<Box<dyn ew_api::IdSource + Send>> {
+        let own = self.id_source.map(|make| make());
+        match &self.id_tape {
+            Some(tape) => Some(tape.source(own)),
+            None => own,
+        }
+    }
+
     pub(in crate::shell) fn session_options(&self) -> SessionOptions {
         let libraries = self.configured_libraries();
         SessionOptions {
             origin: Origin::Gui,
-            ids: self.id_source.map(|make| make()),
+            ids: self.new_ids(),
             libraries,
             // A new project's created date.
             today: self.today_date(),

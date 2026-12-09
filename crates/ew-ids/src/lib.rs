@@ -11,6 +11,7 @@
 //!   never identity.
 //! - [`V7Generator`] mints **UUIDv7** for authored records by RFC 9562 §6.2 method 3: sub-millisecond
 //!   clock bits in `rand_a`, 62 fresh random bits in `rand_b`, never a counter ([`v7`] module).
+//! - [`IdTape`] keeps the UUIDv7 a recorded session minted and gives its replay the same ones back (doc 16 §3.11).
 //! - The [`v5`] module computes the **UUIDv5** identities of ADR-0004: connection points, generated report
 //!   pages, imported records, template functions, PLC channels, embedded library copies and committed
 //!   routes.
@@ -55,9 +56,11 @@
 #![deny(missing_docs)]
 
 mod id;
+mod tape;
 pub mod v5;
 pub mod v7;
 
 pub use id::{Id, ParseIdError};
+pub use tape::IdTape;
 pub use uuid::Uuid;
 pub use v7::{EntropyError, IdSource, SystemSource, UnixTime, V7Generator};

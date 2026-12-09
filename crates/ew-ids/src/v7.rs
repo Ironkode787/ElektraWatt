@@ -175,7 +175,7 @@ pub(crate) const fn rand_a(sub_ms_nanos: u32) -> u16 {
 }
 
 /// Builds the UUID of the layout above from a time and 8 random bytes (of which 62 bits are used).
-fn assemble(t: UnixTime, random: [u8; 8]) -> Uuid {
+pub(crate) fn assemble(t: UnixTime, random: [u8; 8]) -> Uuid {
     let ms = t.millis.to_be_bytes(); // the low 48 bits are bytes 2..8
     let a = rand_a(t.sub_ms_nanos).to_be_bytes();
     let bytes = [

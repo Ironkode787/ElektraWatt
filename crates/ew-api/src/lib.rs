@@ -354,6 +354,8 @@ pub use ew_commands::{
 };
 /// The ID source a session can be given (`ew-ids`).
 pub use ew_ids::IdSource;
+/// The tape of a session record's new IDs, whose source a session can be given (`ew-ids`).
+pub use ew_ids::IdTape;
 /// The types of [`IdSource`]'s methods, so that a test can supply its own source of new IDs
 /// ([`SessionOptions::ids`]).
 pub use ew_ids::{EntropyError, UnixTime};

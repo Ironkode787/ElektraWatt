@@ -421,9 +421,11 @@ impl App {
     }
 
     /// Records the session from now on into `record` (`--record-session`, doc 16 §3.11): the shell's dispatch log goes
-    /// on, and the command log beside the record is written.
+    /// on, the sessions it makes from now on mint their new IDs on the record's tape, and the command log beside the
+    /// record is written.
     pub fn record_session(&mut self, record: SessionRecord) {
         self.shell.set_dispatch_log(true);
+        self.shell.set_id_tape(Some(record.tape().clone()));
         self.record = Some(record);
         self.recording(|r, shell| r.after(shell));
     }
@@ -437,6 +439,7 @@ impl App {
         if write(record, &mut self.shell).is_err() {
             self.record = None;
             self.shell.set_dispatch_log(false);
+            self.shell.set_id_tape(None);
             self.shell
                 .show_banner(strings::text(key!("banner-session-record-stopped")));
         }

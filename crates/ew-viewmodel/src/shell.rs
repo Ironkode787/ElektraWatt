@@ -819,6 +819,8 @@ pub struct ShellModel {
     /// The source of new record IDs for the sessions the shell opens or creates: `None` (the system clock and OS
     /// entropy) except in a test that replays one script under different IDs (a debug build's).
     id_source: Option<fn() -> Box<dyn IdSource + Send>>,
+    /// The tape of a session record's new IDs (doc 16 §3.11): the window's while it records, the visual runner's.
+    id_tape: Option<ew_api::IdTape>,
     /// Today's date (`YYYY-MM-DD`) as the window last read it before an action; `None` headless. The shell never reads
     /// a clock: a form that offers a date (the PLC export's) starts with this one.
     today: Option<String>,
@@ -1328,6 +1330,7 @@ impl ShellModel {
             clip: crate::clipboard::ClipboardState::default(),
             aliases: std::cell::RefCell::new(crate::alias::AliasTable::new()),
             id_source: None,
+            id_tape: None,
             today: None,
             jobs: crate::jobs::JobsState::default(),
             start: start::State::default(),
@@ -1874,6 +1877,13 @@ impl ShellModel {
     #[cfg(debug_assertions)]
     pub fn set_id_source_for_tests(&mut self, make: Option<IdSourceFactory>) {
         self.id_source = make;
+    }
+
+    /// The tape of a session record's new IDs (doc 16 §3.11) for every session the shell opens or creates from now
+    /// on: the window's record keeps what they mint, the visual runner gives them the IDs a record holds. `None`: no
+    /// tape.
+    pub fn set_id_tape(&mut self, tape: Option<ew_api::IdTape>) {
+        self.id_tape = tape;
     }
 
     /// The open project's current snapshot (a debug build only): the flow compares the model's

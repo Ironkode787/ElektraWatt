@@ -601,7 +601,7 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 | `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","row":0}` |
 | `FormSubmit` | `submit_form` | `{"event":"form_submit"}` |
 | `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss"}` |
-| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's |
+| `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. The replay's own clock runs only in the frames of its wait and pick lines (an action or an event line runs none), a few frames each with its reduced motion, so it does not take a toast away before the window did unless such lines settled for 8 seconds within the toast's 8 seconds at the window |
 | `DisabledClick` | `explain_disabled` | `{"event":"disabled_click","action":…,"params":…}` |
 | `JunctionRow` | `set_junction_row` | Not written: Alt+Up and Alt+Down send `junction.member` with the rows. A replay's junction popup focuses its first row |
 | `OpenPrivacy` | the platform's `open_url` | Not written: the platform's; it changes nothing of the shell while the file opens |
@@ -614,7 +614,26 @@ reads), F1's context (`set_help_under`; `help.documentation` carries the topic),
 window's geometry (`set_window`), the canvas's backend, the shortcut uses of the command search's ranking, the disk
 polls and the New project dialog's folders read again. A job's end, which the window takes in a frame of its own
 (`poll_jobs`), is written as `{"input":"wait","ms":100}` before the first input after it, so the replay waits for the
-job there too.
+job there too (without it, a second export right after the first would be refused in the replay, the first still
+running there).
+
+**The new records' IDs.** The window names what a person made by its ID (a selection, most edits), so a replay makes
+each record under the ID the session gave it. While the window records, every session the shell makes mints its new IDs
+on the record's tape (`ew_ids::IdTape`): from the system, as without a record (ADR-0004), and kept in the order minted.
+After the line that minted them comes an ids line with all of that line's IDs: `{"ids":["019b…","019b…"]}`; the IDs a
+job's end minted in a frame of its own follow its wait line, and those of a command search's run follow the last action
+it ran. The visual runner gives a line's ids lines (comment lines between are skipped) to the tape of its own sessions
+before it runs the line; each mint then takes the next given ID whole, its time and its random bits, so the
+replay's record has the window's ID. A line that mints more IDs than its ids lines hold mints the rest from the
+system, one that mints fewer leaves the rest, and the run goes on; the first such line, in a script read from a file
+that holds an ids line, gets one transcript line after its own: `{"ids":"ran out","line":12,"minted":1}` or
+`{"ids":"left over","line":12,"left":2}`, `line` the line's number in the script. A script without ids lines, as a
+hand-written one, mints from the system and says nothing of it; from stdin the runner reads no line ahead, so an ids
+line there is left over. The tape is put in at the one place the shell chooses a new session's source of IDs
+(`new_ids`, for every session it opens, creates or imports), set by `App::record_session` for the window and by the
+visual runner's driver for a replay; the engine does not know of it. A UUIDv7's leading 48 bits are the time it was
+minted, so the ids lines hold the session's times to the millisecond: when each new record was made. They are written
+only with `--record-session`, as the rest of the record.
 
 **What is never written.** A path the person did not choose as the record's own: every text of a line that is an
 absolute path of the system is written as its last part (`C:\…\Rookkast 7.ew` as `Rookkast 7.ew`), and a file dialog's
@@ -628,14 +647,13 @@ an action). Typed text is written as typed. The record is as safe to attach to a
 
 **What a replay does not reproduce.** The time between inputs (the replay runs on its own frame clock); the pointer's
 paths of the dock's drags and the layout they leave; the window's size and scale (the canvas's size is in the
-`view.canvas_resize` lines; give the replay `--window` and `--ppp` for pictures); the window's settings (the visual
-runner runs on its own: English, the light theme, the comfortable density, the CPU canvas, scale 1, no minimum text
-size, reduced motion); today's date (a replay's is its own);
+`view.canvas_resize` lines, but a wait or a pick line runs frames in the replay's own window, which size the canvas
+again, so the page's zoom after one is the replay's; give the replay `--window` and `--ppp` for pictures); the window's
+settings (the visual runner runs on its own: English, the light theme, the comfortable density, the CPU canvas, scale
+1, no minimum text size, reduced motion); today's date (a replay's is its own);
 the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
-guide, a print, a second window); the command search's text and highlight; and the identity of a record the session
-made: a new record's ID is the system's (ADR-0004), so a replay makes it under another ID and a later line that names
-it by ID fails there (a line that names it by tag, folio, pin or position does not). The record says what the person
-did and in what order; it is not a recording of the screen.
+guide, a print, a second window); and the command search's text and highlight. The record says what the person did and
+in what order; it is not a recording of the screen.
 
 **The dispatch log.** `ShellModel`'s dispatch log (`set_dispatch_log`, `take_dispatch_log`), on for the visual runner
 and for a session record and off otherwise, keeps for every dispatch the action, its parameters, the outcome's word, a
