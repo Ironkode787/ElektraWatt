@@ -181,7 +181,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
                 "kind": {"image": {"asset": hash, "rect": [[0, 0], [2_000_000, 1_000_000]]}}}}),
         ),
         Outcome::Failed {
-            message: "Item plaatsen: Bestand: ongeldige invoer: de png-afbeelding is 65536 × 32768 pixels, meer dan \
+            message: "Item plaatsen: Bestand: de png-afbeelding is 65536 × 32768 pixels, meer dan \
                       een tekening kan tonen (ten hoogste 16777216 pixels en 65535 per zijde); verklein haar en voeg \
                       haar opnieuw toe"
                 .to_owned()

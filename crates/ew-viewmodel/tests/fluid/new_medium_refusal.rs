@@ -35,7 +35,7 @@ fn a_medium_code_that_does_not_read_is_refused_as_the_command_refuses_it() {
     assert!(strings::set_locale("en"));
     assert_eq!(
         nl,
-        "Medium bewerken: Code: ongeldige invoer: de tekst is niet in Unicode-normalisatievorm C"
+        "Medium bewerken: Code: de tekst is niet in Unicode-normalisatievorm C"
     );
     assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }

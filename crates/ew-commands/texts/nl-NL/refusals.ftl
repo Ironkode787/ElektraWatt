@@ -83,7 +83,7 @@ refusal-words-page-kind-model-view = een pagina met een modelaanzicht
 refusal-words-page-kind-external-document = een pagina met een extern document
 refusal-words-page-kind-report = een rapportpagina
 # The parameters of any command: a record not in the project, one listed twice, none given, the schema's detail.
-refusal-params-detail = ongeldige invoer: { $p0 }
+refusal-params-detail = { $p0 }
 # The size limits of a parameter document: its bytes, a string, an object key, an array, its nesting.
 refusal-limit-document = het document is langer dan de grens van { $p0 } bytes
 refusal-limit-string = de tekst is { $p0 } bytes lang; de grens is { $p1 } bytes

@@ -336,7 +336,7 @@ fn a_templates_notice_that_does_not_read_is_refused_as_the_command_refuses_it() 
     );
     assert!(
         nl.starts_with(
-            "De kaders van een bedrijfsstandaard gebruiken: Mededeling: ongeldige invoer: ongeldig type: het gehele getal `42`"
+            "De kaders van een bedrijfsstandaard gebruiken: Mededeling: ongeldig type: het gehele getal `42`"
         ),
         "{nl}"
     );

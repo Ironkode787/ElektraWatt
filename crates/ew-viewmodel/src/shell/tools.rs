@@ -2575,7 +2575,7 @@ mod ft779 {
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
-            vec!["ongeldige invoer: ongeldig type: de tekst \"x\", verwacht: een geheel getal".to_owned()]
+            vec!["ongeldig type: de tekst \"x\", verwacht: een geheel getal".to_owned()]
         );
     }
 

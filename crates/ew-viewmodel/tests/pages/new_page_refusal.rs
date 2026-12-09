@@ -37,7 +37,7 @@ fn a_new_page_with_a_title_that_is_not_normalised_is_refused_under_the_fields() 
     };
     assert_eq!(
         nl,
-        "Pagina maken: Titel: ongeldige invoer: de tekst is niet in Unicode-normalisatievorm C"
+        "Pagina maken: Titel: de tekst is niet in Unicode-normalisatievorm C"
     );
     assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }
