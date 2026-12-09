@@ -214,29 +214,30 @@ fn the_question_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its
         Some(Dialog::SavePart(p)) => *p,
         other => panic!("Save asks first: {other:?}"),
     };
+    let said = |texts: &[ew_viewmodel::ew_api::Text]| -> Vec<String> {
+        texts.iter().map(ew_viewmodel::strings::render).collect()
+    };
     assert!(
-        card.fields.contains(&(
-            "Interface X1".to_owned(),
-            "8 ports".to_owned(),
-            "6 ports".to_owned()
-        )),
+        card.fields.iter().any(|(m, a, b)| {
+            ew_viewmodel::strings::render(m) == "Interface X1" && a == "8 ports" && b == "6 ports"
+        }),
         "{:?}",
         card.fields
     );
     let all: Vec<String> = card
         .fields
         .iter()
-        .map(|(m, a, b)| format!("{m} {a} {b}"))
-        .chain(card.changed.clone())
-        .chain(card.removed.clone())
-        .chain(card.added.clone())
+        .map(|(m, a, b)| format!("{} {a} {b}", ew_viewmodel::strings::render(m)))
+        .chain(said(&card.changed))
+        .chain(said(&card.removed))
+        .chain(said(&card.added))
         .collect();
     assert!(
         all.iter().all(|t| !t.contains('{') && !t.contains(",1,")),
         "no JSON and no CSV: {all:?}"
     );
     assert!(
-        card.changed
+        said(&card.changed)
             .iter()
             .any(|c| c.contains("8 ports → Managed switch 6 ports")),
         "the parts list row's changed column: {card:?}"

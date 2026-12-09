@@ -79,7 +79,7 @@ fn libraries_update_preview_includes_diff_summary_and_device_tags() {
         .preview_pane()
         .notices()
         .iter()
-        .map(|n| n.words.clone())
+        .map(|n| n.words())
         .collect();
     assert!(
         !notices.is_empty(),

@@ -60,13 +60,11 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
         "{:?}",
         card.route
     );
+    let lead = ew_viewmodel::strings::render(&card.lead);
     assert!(
-        card.lead.starts_with("Route: cabinet +CAB. ")
-            && card
-                .lead
-                .contains(" of wires this cabinet no longer lays are removed. "),
-        "{}",
-        card.lead
+        lead.starts_with("Route: cabinet +CAB. ")
+            && lead.contains(" of wires this cabinet no longer lays are removed. "),
+        "{lead}"
     );
     let before = shell.revision();
     done(&mut shell, "preview.apply", json!({}));
@@ -215,13 +213,12 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     // Route plans the wires whose ways no longer hold: the card, the canvas's ways and the duct's chip.
     done(&mut shell, "layout.route", json!({}));
     let card = cabinet_card(&shell).expect("the cabinet's card");
-    assert!(card.lead.starts_with("Route: cabinet +CAB. "), "{}", card.lead);
+    let lead = ew_viewmodel::strings::render(&card.lead);
+    assert!(lead.starts_with("Route: cabinet +CAB. "), "{lead}");
     // The sample's field devices are wired by cables: the lead names no wire made on site.
     assert!(
-        card.lead
-            .ends_with(" a way through the ducts. Nothing has changed yet."),
-        "{}",
-        card.lead
+        lead.ends_with(" a way through the ducts. Nothing has changed yet."),
+        "{lead}"
     );
     assert!(
         card.columns()

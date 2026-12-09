@@ -236,7 +236,7 @@ impl ShellModel {
             CardOrigin::Arrange(a) => strings::format(
                 key!("toast-arrange-applied"),
                 &[
-                    &a.page,
+                    &strings::render(&crate::shell::wiring::route_folio(&a.folio)),
                     &strings::format_count(count_key!("arrange-moved"), a.moved),
                     &strings::format_count(count_key!("arrange-routed"), a.routed),
                 ],
@@ -253,94 +253,108 @@ impl ShellModel {
 }
 
 /// The words of a move by `d` ticks: "6 steps right, 31 steps up".
-fn move_words(d: ew_api::drafting::Pt) -> String {
+fn move_words(d: ew_api::drafting::Pt) -> ew_api::Text {
     let step = ew_api::drafting::consts::TICKS_PER_STEP;
     let (x, y) = (i64::from(d.x / step), i64::from(d.y / step));
-    let mut parts = Vec::new();
+    let mut parts: Vec<ew_api::TextArg> = Vec::new();
     let n = |v: i64| usize::try_from(v.unsigned_abs()).unwrap_or(usize::MAX);
+    let count = |key, v| ew_api::TextArg::Text(strings::counted(key, n(v), Vec::new()));
     if x > 0 {
-        parts.push(strings::format_count(count_key!("arrange-right"), n(x)));
+        parts.push(count(count_key!("arrange-right"), x));
     } else if x < 0 {
-        parts.push(strings::format_count(count_key!("arrange-left"), n(x)));
+        parts.push(count(count_key!("arrange-left"), x));
     }
     if y < 0 {
-        parts.push(strings::format_count(count_key!("arrange-up"), n(y)));
+        parts.push(count(count_key!("arrange-up"), y));
     } else if y > 0 {
-        parts.push(strings::format_count(count_key!("arrange-down"), n(y)));
+        parts.push(count(count_key!("arrange-down"), y));
     }
-    parts.join(", ")
+    ew_api::Text::bare(strings::joined(parts, ", "))
 }
 
 /// The words of a symbol left against a rule (doc 06a §4.7): what was in the way of its place on `side` of its host's
 /// pin, `name` naming a symbol by its ID.
-fn left_words(side: Side, why: InTheWay, name: impl Fn(Uuid) -> String) -> String {
-    let place = strings::text(match side {
-        Side::Up => key!("arrange-place-up"),
-        Side::Down => key!("arrange-place-down"),
-        Side::Left => key!("arrange-place-left"),
-        Side::Right => key!("arrange-place-right"),
-    });
+fn left_words(side: Side, why: InTheWay, name: impl Fn(Uuid) -> ew_api::Text) -> ew_api::Text {
+    let place: ew_api::TextArg = strings::keyed(
+        match side {
+            Side::Up => key!("arrange-place-up"),
+            Side::Down => key!("arrange-place-down"),
+            Side::Left => key!("arrange-place-left"),
+            Side::Right => key!("arrange-place-right"),
+        },
+        Vec::new(),
+    )
+    .into();
+    let with = |key, other: Option<Uuid>| {
+        let mut args = vec![place.clone()];
+        args.extend(other.map(|p| ew_api::TextArg::Text(name(p))));
+        strings::keyed(key, args)
+    };
     match why {
-        InTheWay::Room => strings::format(key!("arrange-in-way-room"), &[place]),
-        InTheWay::Part(p) => strings::format(key!("arrange-in-way-part"), &[place, &name(p.0)]),
-        InTheWay::Edge => strings::format(key!("arrange-in-way-edge"), &[place]),
-        InTheWay::Text(Some(p)) => strings::format(key!("arrange-in-way-text-of"), &[place, &name(p.0)]),
-        InTheWay::Text(None) => strings::format(key!("arrange-in-way-text"), &[place]),
-        InTheWay::Wire => strings::format(key!("arrange-in-way-wire"), &[place]),
-        InTheWay::Texts => strings::format(key!("arrange-in-way-texts"), &[place]),
-        InTheWay::Crossings => strings::format(key!("arrange-in-way-crossings"), &[place]),
-        InTheWay::NoGain => strings::format(key!("arrange-in-way-no-gain"), &[place]),
+        InTheWay::Room => with(key!("arrange-in-way-room"), None),
+        InTheWay::Part(p) => with(key!("arrange-in-way-part"), Some(p.0)),
+        InTheWay::Edge => with(key!("arrange-in-way-edge"), None),
+        InTheWay::Text(Some(p)) => with(key!("arrange-in-way-text-of"), Some(p.0)),
+        InTheWay::Text(None) => with(key!("arrange-in-way-text"), None),
+        InTheWay::Wire => with(key!("arrange-in-way-wire"), None),
+        InTheWay::Texts => with(key!("arrange-in-way-texts"), None),
+        InTheWay::Crossings => with(key!("arrange-in-way-crossings"), None),
+        InTheWay::NoGain => with(key!("arrange-in-way-no-gain"), None),
     }
+}
+
+/// A symbol by its tag, else "a symbol", as a text where a name stands: its tag as it is, the fallback by key.
+fn symbol_name(session: &ew_api::Session, id: Uuid) -> ew_api::Text {
+    session
+        .symbol_name(id)
+        .map_or_else(|| strings::keyed(key!("arrange-a-symbol"), Vec::new()), ew_api::Text::bare)
 }
 
 /// What stands in the way of a plan that changes nothing (doc 06a §4.9), one sentence each: the symbols left against a
 /// rule, the strips of terminals that did not open to their card's channels, the wires without a way (with what is in it,
 /// where the router found that), and the faults the page keeps; empty for a page that is in order.
 fn in_the_way(session: &ew_api::Session, folio: &str, plan: &RoutePlan) -> Vec<String> {
-    let name = |id: Uuid| {
-        session
-            .symbol_name(id)
-            .unwrap_or_else(|| strings::text(key!("arrange-a-symbol")).to_owned())
-    };
-    let mut out: Vec<String> = plan
+    let name = |id: Uuid| symbol_name(session, id);
+    let arg = |id: Uuid| ew_api::TextArg::Text(name(id));
+    let mut out: Vec<ew_api::Text> = plan
         .left
         .iter()
         .map(|(id, side, why)| {
-            strings::format(
+            strings::keyed(
                 key!("arrange-blocked-symbol"),
-                &[&name(id.0), &left_words(*side, *why, name)],
+                vec![arg(id.0), left_words(*side, *why, name).into()],
             )
         })
         .collect();
     // The strips of terminals that did not open to their card's channels, with what held each (doc 06a §4.4).
     for (first, why) in &plan.held {
-        let strip = name(first.0);
+        let strip = arg(first.0);
         out.push(match why {
-            StripHeld::Order => strings::format(key!("arrange-held-order"), &[&strip]),
-            StripHeld::Room => strings::format(key!("arrange-held-room"), &[&strip]),
-            StripHeld::Part(p) => strings::format(key!("arrange-held-part"), &[&strip, &name(p.0)]),
-            StripHeld::Sheet => strings::format(key!("arrange-held-sheet"), &[&strip]),
-            StripHeld::Worse => strings::format(key!("arrange-held-worse"), &[&strip]),
+            StripHeld::Order => strings::keyed(key!("arrange-held-order"), vec![strip]),
+            StripHeld::Room => strings::keyed(key!("arrange-held-room"), vec![strip]),
+            StripHeld::Part(p) => strings::keyed(key!("arrange-held-part"), vec![strip, arg(p.0)]),
+            StripHeld::Sheet => strings::keyed(key!("arrange-held-sheet"), vec![strip]),
+            StripHeld::Worse => strings::keyed(key!("arrange-held-worse"), vec![strip]),
         });
     }
     out.extend(crate::shell::wiring::route_rows(session, folio, plan));
     for w in &plan.plan.after.findings.unrouted {
         if !plan.plan.unrouted.iter().any(|(x, _)| x == w) {
-            let wire = session
-                .connection_words(folio, w.0)
-                .map(|t| crate::shell::tools::rejected_words("", Some(&t)))
-                .unwrap_or_default();
-            out.push(strings::format(key!("arrange-blocked-unrouted"), &[&wire]));
+            out.push(strings::keyed(
+                key!("arrange-blocked-unrouted"),
+                vec![crate::shell::wiring::connection_arg(session, folio, w.0)],
+            ));
         }
     }
     let faults = plan.plan.after.faults;
     if faults > 0 {
-        out.push(strings::format_count(
+        out.push(strings::counted(
             count_key!("arrange-blocked-faults"),
             faults,
+            Vec::new(),
         ));
     }
-    out
+    out.iter().map(strings::render).collect()
 }
 
 /// The card of `plan` on page `folio` (module documentation).
@@ -352,20 +366,16 @@ fn arrange_card(
     unticked: &[Uuid],
     listed: &[ArrangeRow],
 ) -> ArrangeCard {
-    let name = |id: Uuid| {
-        session
-            .symbol_name(id)
-            .unwrap_or_else(|| strings::text(key!("arrange-a-symbol")).to_owned())
-    };
+    let name = |id: Uuid| symbol_name(session, id);
     let wire = |id: Uuid| {
         session
             .connection_words(folio, id)
-            .map(|t| crate::shell::tools::rejected_words("", Some(&t)))
-            .unwrap_or_default()
+            .unwrap_or_else(|| ew_api::Text::bare(""))
     };
     let area = session.page_draft(folio).map(|d| d.area).unwrap_or_default();
     let far = |d: ew_api::drafting::Pt| ew_api::drafting::far_move(area, d);
-    // The symbols that move, the far ones first, then those unticked.
+    // The symbols that move, the far ones first, then those unticked, each group in the order of the names as they read
+    // when the card opens.
     let mut parts: Vec<(bool, String, ArrangeRow)> = plan
         .moves
         .iter()
@@ -377,7 +387,7 @@ fn arrange_card(
                 ticked: true,
                 kept: false,
             };
-            (!far(*d), row.name.clone(), row)
+            (!far(*d), strings::render(&row.name), row)
         })
         .collect();
     parts.sort_by(|a, b| {
@@ -389,7 +399,7 @@ fn arrange_card(
     for r in listed.iter().filter(|r| unticked.contains(&r.id)) {
         parts.push(ArrangeRow {
             ticked: false,
-            words: strings::text(key!("arrange-unticked")).to_owned(),
+            words: strings::keyed(key!("arrange-unticked"), Vec::new()),
             ..r.clone()
         });
     }
@@ -401,7 +411,7 @@ fn arrange_card(
         .map(|w| ArrangeRow {
             id: w.0,
             name: wire(w.0),
-            words: strings::text(key!("arrange-his")).to_owned(),
+            words: strings::keyed(key!("arrange-his"), Vec::new()),
             ticked: true,
             kept: false,
         })
@@ -415,7 +425,7 @@ fn arrange_card(
             wires.push(ArrangeRow {
                 id: *id,
                 name: wire(*id),
-                words: strings::text(key!("arrange-his-unticked")).to_owned(),
+                words: strings::keyed(key!("arrange-his-unticked"), Vec::new()),
                 ticked: false,
                 kept: false,
             });
@@ -432,7 +442,7 @@ fn arrange_card(
             left.push(ArrangeRow {
                 id: r.id,
                 name: name(r.id),
-                words: strings::text(key!("arrange-kept")).to_owned(),
+                words: strings::keyed(key!("arrange-kept"), Vec::new()),
                 ticked: false,
                 kept: true,
             });
@@ -465,40 +475,48 @@ fn arrange_card(
                 .collect()
         })
         .unwrap_or_default();
-    let page = strings::format(key!("route-folio"), &[folio]);
+    let text = |t: ew_api::Text| ew_api::TextArg::Text(t);
     let moved = plan.moves.len();
     let across = plan.moves.iter().filter(|(_, d)| far(*d)).count();
-    let mut symbols = strings::format_count(count_key!("arrange-symbols"), moved);
+    let mut symbols = strings::counted(count_key!("arrange-symbols"), moved, Vec::new());
     if across > 0 {
-        symbols = strings::format(key!("arrange-across"), &[&symbols, &across.to_string()]);
+        symbols = strings::keyed(
+            key!("arrange-across"),
+            vec![text(symbols), across.to_string().into()],
+        );
     }
     let routed = plan.plan.routes.iter().filter(|(_, r)| !r.is_empty()).count();
-    let mut routes = strings::format_count(count_key!("arrange-wires"), routed);
+    let mut routes = strings::counted(count_key!("arrange-wires"), routed, Vec::new());
     // The wires the person drew that get a new route, counted in the lead.
     let yours = plan.plan.his.len();
     if yours > 0 {
-        routes = strings::format(key!("arrange-yours"), &[&routes, &yours.to_string()]);
+        routes = strings::keyed(
+            key!("arrange-yours"),
+            vec![text(routes), yours.to_string().into()],
+        );
     }
-    let lead = strings::format(key!("arrange-lead"), &[&page, &symbols, &routes]);
+    let lead = strings::keyed(
+        key!("arrange-lead"),
+        vec![text(crate::shell::wiring::route_folio(folio)), text(symbols), text(routes)],
+    );
     let figures = |q: &ew_api::drafting::Quality| {
-        strings::format(
+        text(strings::keyed(
             key!("arrange-figures"),
-            &[
-                &strings::format_count(count_key!("arrange-crossings"), q.counts.crossings),
-                &strings::format_count(count_key!("arrange-bends"), q.counts.bends),
-                &strings::format_count(count_key!("arrange-straight"), q.counts.straight),
-                &strings::format_count(count_key!("arrange-through"), q.counts.across_texts),
-                &strings::format_count(count_key!("arrange-faults"), q.faults),
+            vec![
+                text(strings::counted(count_key!("arrange-crossings"), q.counts.crossings, Vec::new())),
+                text(strings::counted(count_key!("arrange-bends"), q.counts.bends, Vec::new())),
+                text(strings::counted(count_key!("arrange-straight"), q.counts.straight, Vec::new())),
+                text(strings::counted(count_key!("arrange-through"), q.counts.across_texts, Vec::new())),
+                text(strings::counted(count_key!("arrange-faults"), q.faults, Vec::new())),
             ],
-        )
+        ))
     };
     ArrangeCard {
         folio: folio.to_owned(),
-        page,
         scope,
         lead,
-        now: strings::format(key!("arrange-now"), &[&figures(&plan.plan.before)]),
-        then: strings::format(key!("arrange-then"), &[&figures(&plan.plan.after)]),
+        now: strings::keyed(key!("arrange-now"), vec![figures(&plan.plan.before)]),
+        then: strings::keyed(key!("arrange-then"), vec![figures(&plan.plan.after)]),
         parts,
         wires,
         left,

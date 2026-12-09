@@ -228,73 +228,71 @@ impl ShellModel {
         let mut rows = Vec::new();
         // Where copies keep a node their new section does not give, the node named by its aspect's own word.
         for k in &plan.kept {
-            let aspect = strings::format(key!("structure-aspect"), &[k.aspect.as_str()]);
+            let aspect = strings::keyed(key!("structure-aspect"), vec![k.aspect.as_str().into()]);
+            let mut args = vec![k.node.as_str().into(), k.section.as_str().into()];
             rows.push(match &k.given {
-                Some(given) => strings::format_counted(
-                    crate::count_key!("page-copy-kept"),
-                    k.copies,
-                    &[&k.node, &k.section, given, &aspect],
-                ),
-                None => strings::format_counted(
-                    crate::count_key!("page-copy-kept-no-node"),
-                    k.copies,
-                    &[&k.node, &k.section, &aspect],
-                ),
+                Some(given) => {
+                    args.extend([given.as_str().into(), aspect.into()]);
+                    strings::counted(crate::count_key!("page-copy-kept"), k.copies, args)
+                }
+                None => {
+                    args.push(aspect.into());
+                    strings::counted(crate::count_key!("page-copy-kept-no-node"), k.copies, args)
+                }
             });
         }
+        // A list of names a row holds, joined by commas as it is: a name is no sentence.
+        let names = |names: &[String]| vec![names.join(", ").into()];
         if !plan.drawn_elsewhere.is_empty() {
-            rows.push(strings::format(
+            rows.push(strings::keyed(
                 key!("page-copy-drawn-elsewhere"),
-                &[&plan.drawn_elsewhere.join(", ")],
+                names(&plan.drawn_elsewhere),
             ));
         }
         if !plan.cleared_frozen.is_empty() {
-            rows.push(strings::format(
+            rows.push(strings::keyed(
                 key!("page-copy-frozen-cleared"),
-                &[&plan.cleared_frozen.join(", ")],
+                names(&plan.cleared_frozen),
             ));
         }
         if !plan.continued.is_empty() {
-            rows.push(strings::format(
-                key!("page-copy-continued"),
-                &[&plan.continued.join(", ")],
-            ));
+            rows.push(strings::keyed(key!("page-copy-continued"), names(&plan.continued)));
         }
         if plan.texts_named > 0 {
-            rows.push(strings::format_count(
+            rows.push(strings::counted(
                 crate::count_key!("page-copy-texts"),
                 plan.texts_named,
+                Vec::new(),
             ));
         }
         if !plan.titles.is_empty() {
-            let titles: Vec<String> = plan
+            let titles = plan
                 .titles
                 .iter()
-                .map(|(old, new)| strings::format(key!("page-copy-title-renamed"), &[old, new]))
+                .map(|(old, new)| {
+                    strings::keyed(key!("page-copy-title-renamed"), vec![old.into(), new.into()]).into()
+                })
                 .collect();
-            rows.push(strings::format(key!("page-copy-titles"), &[&titles.join("; ")]));
+            rows.push(strings::keyed(
+                key!("page-copy-titles"),
+                vec![strings::joined(titles, "; ")],
+            ));
         }
         if !plan.bus_devices.is_empty() {
-            rows.push(strings::format(
-                key!("page-copy-bus"),
-                &[&plan.bus_devices.join(", ")],
-            ));
+            rows.push(strings::keyed(key!("page-copy-bus"), names(&plan.bus_devices)));
         }
         if !plan.texts_left.is_empty() {
-            rows.push(strings::format(
-                key!("page-copy-texts-left"),
-                &[&plan.texts_left.join(", ")],
-            ));
+            rows.push(strings::keyed(key!("page-copy-texts-left"), names(&plan.texts_left)));
         }
         let folios: Vec<String> = pages
             .iter()
             .filter_map(|id| self.page_rows().iter().find(|r| r.id == *id))
             .map(|r| r.folio.clone())
             .collect();
-        let lead = strings::format_counted(
+        let lead = strings::counted(
             crate::count_key!("page-copy-lead"),
             folios.len(),
-            &[&folios.join(", ")],
+            vec![folios.join(", ").into()],
         );
         // The sections the copy makes for its folios are among the command's notices, which the card shows.
         copy_refused(self.preview_host_card_as(

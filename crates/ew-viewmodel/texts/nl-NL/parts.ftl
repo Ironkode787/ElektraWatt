@@ -106,6 +106,7 @@ part-choose-empty = Geen artikel komt overeen met “{ $p0 }”
 part-choose-nothing = Geen artikel om te kiezen; wijzig de zoekopdracht.
 part-edit-fork-note = Opslaan maakt een projectkopie van dit artikel; de bibliotheek wordt niet gewijzigd
 part-card-field = { $p0 }: { $p1 } → { $p2 }
+part-card-field-of = { $p0 } · { $p1 }
 part-save-lead = { $p0 ->
     [one] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft { $p1 } naar Mijn artikelen; Annuleren schrijft niets.
    *[other] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft deze { $p0 } artikelen naar Mijn artikelen; Annuleren schrijft niets: { $p1 }.

@@ -707,10 +707,10 @@ impl ShellModel {
                     }
                     _ => (0, Vec::new()),
                 };
-                let lead = strings::format_counted(
+                let lead = strings::counted(
                     crate::count_key!("preview-move-layout-lead"),
                     total_devices,
-                    &[&space_label, &target_label],
+                    vec![space_label.as_str().into(), target_label.as_str().into()],
                 );
                 card.origin = crate::properties::CardOrigin::Bulk {
                     rows,
@@ -743,8 +743,9 @@ fn move_layout_preview_details(
     let relocated = session.preview_relocated_devices(preview);
     let q = session.query();
 
-    let notice =
-        |label: &str, items: Vec<String>| crate::preview::PreviewNotice::list(label.to_owned(), items);
+    let notice = |label: crate::strings::Key<'static>, items: Vec<String>| {
+        crate::preview::PreviewNotice::list(strings::keyed(label, Vec::new()), items)
+    };
     let mut rows = Vec::new();
 
     let section_entities: std::collections::BTreeMap<Uuid, &str> = entities
@@ -769,7 +770,7 @@ fn move_layout_preview_details(
         sections.sort_by_key(|(n, _)| *n);
         let list: Vec<String> = sections.into_iter().map(|(_, t)| t).collect();
         if !list.is_empty() {
-            rows.push(notice(strings::text(key!("preview-move-layout-sections")), list));
+            rows.push(notice(key!("preview-move-layout-sections"), list));
         }
     }
 
@@ -785,7 +786,7 @@ fn move_layout_preview_details(
             .map(|r| r.folio.clone())
             .collect();
         if !folios.is_empty() {
-            rows.push(notice(strings::text(key!("preview-move-layout-pages")), folios));
+            rows.push(notice(key!("preview-move-layout-pages"), folios));
         }
     }
 
@@ -805,25 +806,24 @@ fn move_layout_preview_details(
                 .find(|r| r.id == b.page.as_uuid())
                 .map(|r| r.folio.as_str())
                 .unwrap_or("");
+            // A box that has neither a label nor a page to name it by is not listed: the entity's own fallback is its
+            // kind's identifier, which no person reads.
             let desc = match (folio.is_empty(), label.is_empty() || *label == "structure_box") {
                 (false, false) => format!("{folio} ({label})"),
                 (false, true) => folio.to_owned(),
                 (true, false) => (*label).to_owned(),
-                (true, true) => "structure_box".to_owned(),
+                (true, true) => continue,
             };
             boxes.push(desc);
         }
         if !boxes.is_empty() {
-            rows.push(notice(strings::text(key!("preview-move-layout-boxes")), boxes));
+            rows.push(notice(key!("preview-move-layout-boxes"), boxes));
         }
     }
 
     let count = relocated.len();
     if !relocated.is_empty() {
-        rows.push(notice(
-            strings::text(key!("preview-move-layout-devices")),
-            relocated,
-        ));
+        rows.push(notice(key!("preview-move-layout-devices"), relocated));
     }
 
     (count, rows)

@@ -222,10 +222,12 @@ fn the_psu_block_saves_and_its_insertion_lists_the_conflicts() {
     let cmd = insert(&s, &saved.reference, INSTANCE);
     assert_eq!(cmd.name, "macro.insert");
     let conflicts = s.macro_conflicts(&cmd).unwrap();
-    let refused: Vec<&str> = conflicts
+    let refused: Vec<String> = conflicts
         .iter()
         .filter_map(|c| match c {
-            MacroConflict::Refused { rule, message } if rule == "EW-CORE-052" => Some(message.as_str()),
+            MacroConflict::Refused { rule, text } if rule == "EW-CORE-052" => {
+                Some(ew_api::checks::messages::text(text, "en-GB"))
+            }
             _ => None,
         })
         .collect();

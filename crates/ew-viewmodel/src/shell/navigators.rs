@@ -2176,7 +2176,7 @@ impl ShellModel {
             Err(e) => return super::tools::command_failed(&e, &command.params),
         };
         let derived = project.session.derived_diff(&preview);
-        let notices = super::tools::notices_words(&preview.outcome().notices);
+        let notices = preview.outcome().notices.clone();
         let edit = PendingEdit {
             kind: "page".to_owned(),
             ..PendingEdit::for_command(command.clone())

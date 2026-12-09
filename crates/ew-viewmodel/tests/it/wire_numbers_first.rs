@@ -208,7 +208,7 @@ fn the_wire_number_rows_menu_opens_the_card_that_names_the_wires_ends() {
     assert_eq!(listed.len(), 1, "{listed:?}");
     assert_eq!(listed[0].before, before);
     assert!(
-        [format!("from {x} to {y}"), format!("from {y} to {x}")].contains(&listed[0].ends),
+        [format!("from {x} to {y}"), format!("from {y} to {x}")].contains(&listed[0].ends_words()),
         "{listed:?}"
     );
 }

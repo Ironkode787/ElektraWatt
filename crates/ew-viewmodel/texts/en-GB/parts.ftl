@@ -112,6 +112,8 @@ part-edit-fork-note = Saving creates a project copy of this part; the library is
 # What a part's change changes, in the Preview tab and in Save's question: the field diff, the devices and the parts
 # list rows.
 part-card-field = { $p0 }: { $p1 } → { $p2 }
+# A member's word of one of several parts that change together: the part's number, then the member.
+part-card-field-of = { $p0 } · { $p1 }
 # The lead of Save's question for his own parts that this project holds: nothing is saved before Save and change.
 part-save-lead = { $p0 ->
     [one] Nothing is saved yet: Save and change writes { $p1 } to My parts; Cancel writes nothing.

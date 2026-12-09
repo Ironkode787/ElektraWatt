@@ -283,11 +283,16 @@ impl OpenSheet {
 
     /// The heading: the part number, or New part.
     pub fn title(&self) -> String {
+        strings::render(&self.title_text())
+    }
+
+    /// [`OpenPart::title`] by key where it is words, the part's number as it is where it is a name.
+    pub fn title_text(&self) -> ew_api::Text {
         let number = self.sheet.text("part_number").trim();
         if number.is_empty() || (self.sheet.new && number == "-") {
-            strings::text(key!("parts-new-title")).to_owned()
+            strings::keyed(key!("parts-new-title"), Vec::new())
         } else {
-            number.to_owned()
+            ew_api::Text::bare(number)
         }
     }
 
@@ -2087,8 +2092,8 @@ impl ShellModel {
         let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::Done;
         };
-        let (title, sheet) = (open.title(), open.sheet.clone());
-        let said = strings::format(key!("parts-saved-mine"), &[&title]);
+        let (title, sheet) = (open.title_text(), open.sheet.clone());
+        let said = strings::format(key!("parts-saved-mine"), &[&strings::render(&title)]);
         match self.save_own(&[sheet], (&title, said), confirm) {
             Ok(out) => out,
             Err((_, e)) => self.save_refused(e),
@@ -2104,7 +2109,7 @@ impl ShellModel {
         let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::Done;
         };
-        let title = open.title();
+        let (title, title_text) = (open.title(), open.title_text());
         let plan = match session.part_edit_plan(&open.sheet) {
             Ok(plan) => plan,
             Err(e) => return self.save_refused(e),
@@ -2112,14 +2117,14 @@ impl ShellModel {
         // A correction the project refuses asks whatever `confirm` says: the question says why, and nothing is done.
         if plan.asks_first() && (!confirm || plan.refused.is_some()) {
             let card = PartCard {
-                blocked: plan.refused.as_ref().map(super::parts_many::blocked_words),
-                title,
+                blocked: plan.refused.clone(),
+                title: title_text,
                 fields: card_fields(Some(session), &plan.fields),
                 devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
                 pins: self.pin_lines(plan.pins.iter().map(|(d, c)| (d.as_uuid(), c))),
-                removed: plan.bom_removed.iter().map(strings::render).collect(),
-                added: plan.bom_added.iter().map(strings::render).collect(),
-                changed: plan.bom_changed.iter().map(strings::render).collect(),
+                removed: plan.bom_removed.clone(),
+                added: plan.bom_added.clone(),
+                changed: plan.bom_changed.clone(),
                 lost: plan.lost.clone(),
                 drawn: self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept),
                 boxes: [

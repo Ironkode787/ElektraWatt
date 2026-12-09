@@ -772,7 +772,7 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
             FollowLine::plain(
                 (card.pins.iter())
                     .find(|(tag, _)| tag == d)
-                    .map_or_else(|| d.clone(), |(_, line)| line.clone()),
+                    .map_or_else(|| d.clone(), |(_, line)| strings::render(line)),
             )
         })
         .collect();
@@ -782,8 +782,8 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
         pages.push(FollowLine::plain(strings::text(key!("save-part-connected"))));
     }
     // A drawing that changes is marked, as the part dialog marks it.
-    pages.extend(card.drawn.iter().cloned().map(FollowLine::marked));
-    pages.extend(card.boxes.iter().cloned().map(FollowLine::plain));
+    pages.extend(card.drawn.iter().map(|t| FollowLine::marked(strings::render(t))));
+    pages.extend(card.boxes.iter().map(|t| FollowLine::plain(strings::render(t))));
     if !card.lost.is_empty() {
         pages.push(FollowLine::marked(strings::format(
             key!("part-card-lost"),
@@ -791,7 +791,9 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
         )));
     }
     let mut part: Vec<String> = (card.fields.iter())
-        .map(|(member, old, new)| strings::format(key!("part-card-field"), &[member, old, new]))
+        .map(|(member, old, new)| {
+            strings::format(key!("part-card-field"), &[&strings::render(member), old, new])
+        })
         .collect();
     if !card.kept.is_empty() {
         part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
@@ -803,15 +805,15 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
     let lists: Vec<String> = [
         card.removed
             .iter()
-            .map(|r| strings::format(key!("part-card-removed"), &[r]))
+            .map(|r| strings::format(key!("part-card-removed"), &[&strings::render(r)]))
             .collect::<Vec<_>>(),
         card.added
             .iter()
-            .map(|r| strings::format(key!("part-card-added"), &[r]))
+            .map(|r| strings::format(key!("part-card-added"), &[&strings::render(r)]))
             .collect(),
         card.changed
             .iter()
-            .map(|r| strings::format(key!("part-card-changed"), &[r]))
+            .map(|r| strings::format(key!("part-card-changed"), &[&strings::render(r)]))
             .collect(),
     ]
     .concat();
@@ -871,11 +873,11 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
 fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     let devices = devices_named(card);
     DialogSpec {
-        title: strings::format(key!("save-part-title"), &[&card.title, &devices]),
+        title: strings::format(key!("save-part-title"), &[&strings::render(&card.title), &devices]),
         body: vec![save_part_lead(card)],
         primary: DialogButton {
             // Greyed where the project refuses the change: its words stand over the buttons in the error colour.
-            disabled: card.blocked.clone(),
+            disabled: card.blocked_words(),
             ..DialogButton::new(
                 key!("save-part-yes"),
                 DialogAnswer::Action("parts.save", json!({ "confirm": true })),

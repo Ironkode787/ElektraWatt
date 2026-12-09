@@ -238,7 +238,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     assert!(!lead.text.contains("EW-CORE-052"), "{lead:?}");
     assert!(lead.text.contains(&m.conflicts.len().to_string()), "{lead:?}");
     assert_eq!(lead.rule.as_deref(), Some("EW-CORE-052"));
-    assert!(m.conflicts.iter().all(|c| *c != lead.text), "{:?}", m.conflicts);
+    assert!(m.conflict_lines().iter().all(|c| *c != lead.text), "{:?}", m.conflicts);
     let summary = ew_viewmodel::script::card_summary(&shell).expect("the card's line");
     assert!(summary.starts_with(&lead.text), "{summary}");
     // The transcript's `pending` line names the rule and ends with the conflicts.
@@ -252,7 +252,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     // Folio 101's points are sources: each copy is a second source of its name.
     for name in ["1L1", "0V"] {
         assert!(
-            m.conflicts
+            m.conflict_lines()
                 .iter()
                 .any(|c| c.contains(name) && c.contains("2 source points")),
             "{name}: {:?}",

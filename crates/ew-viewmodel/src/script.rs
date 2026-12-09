@@ -950,7 +950,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         let conflicts = if m.conflicts.is_empty() {
             strings::text(key!("macro-no-conflicts")).to_owned()
         } else {
-            m.conflicts.join("; ")
+            m.conflict_lines().join("; ")
         };
         return Some(format!("{head} · {conflicts}"));
     }

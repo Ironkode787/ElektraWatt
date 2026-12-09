@@ -1258,14 +1258,15 @@ pub fn find_line(card: &Card) -> String {
     )
 }
 
-/// A reorder card's summary line (`card-reorder`): its moves (`notices`), then its tags and cross-reference texts each
-/// counted with its own singular, a count of none left out.
-pub fn reorder_line(card: &Card, notices: &[String]) -> String {
+/// A reorder card's summary line (`card-reorder`): its moves (`notices`, worded here), then its tags and
+/// cross-reference texts each counted with its own singular, a count of none left out.
+pub fn reorder_line(card: &Card, notices: &[ew_api::Text]) -> String {
+    let moves = crate::shell::tools::notices_words(notices).join(", ");
     let counts = change_counts(card, None);
     if counts.is_empty() {
-        return notices.join(", ");
+        return moves;
     }
-    strings::format(key!("card-reorder"), &[&notices.join(", "), &counts])
+    strings::format(key!("card-reorder"), &[&moves, &counts])
 }
 
 /// A quick fix card's summary line: its changes, tags and cross-reference texts each counted with its own singular,

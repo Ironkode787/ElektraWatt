@@ -79,8 +79,9 @@ pub enum CardOrigin {
     /// The Pages navigator's reorder (`pages.reorder`): the card in the Pages pane, with the preview's folio
     /// changes `"<old> → <new>"` in position order.
     Reorder {
-        /// The notices of `page.reorder`'s preview.
-        notices: Vec<String>,
+        /// The notices of `page.reorder`'s preview, by key: [`reorder_line`](crate::properties::reorder_line) words them
+        /// where the card is drawn.
+        notices: Vec<ew_api::Text>,
     },
     /// A finding's quick fix (`messages.fix`): the card in the Messages pane, always previewed.
     QuickFix {
@@ -95,8 +96,9 @@ pub enum CardOrigin {
     Bulk {
         /// What the command leaves as it stands, or what it changes, one notice each.
         rows: Vec<crate::preview::PreviewNotice>,
-        /// What the command does, which the summary leads with, then what its count of items is made of.
-        lead: Option<String>,
+        /// What the command does, which the summary leads with, then what its count of items is made of; a keyed text,
+        /// worded where the summary is drawn ([`ShellModel::preview_summary`](crate::shell::ShellModel::preview_summary)).
+        lead: Option<ew_api::Text>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
     /// `table.resolve` and `table.drop` rebuild the command and a stale card retargets its rows.
@@ -130,12 +132,12 @@ pub enum CardOrigin {
     /// Route (`layout.route`) over routes a person drew: the card in the Preview tab with the plan's
     /// lead line and one row per connection left unrouted; Apply commits the plan's `layout.apply`.
     Route {
-        /// "Route 3 wires on folio 101: 2 routed, 1 not routed."
-        lead: String,
+        /// "Route: folio 101. 5 wires get a new route, 2 of them drawn by you and broken. Nothing has changed yet."
+        lead: ew_api::Text,
         /// One row per connection left unrouted, with its reason.
-        rows: Vec<String>,
-        /// The page in words (`folio 101`), for the toast.
-        page: String,
+        rows: Vec<ew_api::Text>,
+        /// The page's folio (`101`), which the toast names the page by.
+        folio: String,
         /// How many wires the plan routes.
         routed: usize,
         /// The routes the plan lays, by connection, as points in page nm: what the canvas draws as the card's ghost,
@@ -151,10 +153,10 @@ pub enum CardOrigin {
     /// Page ▸ Copy pages… (`page.copy`, doc 06 §3.6): the card in the Preview tab with its lead line and what the copy
     /// leaves out or continues, one line each in the tab's notices; Apply commits the one `page.copy`.
     PageCopy {
-        /// "Copy 3 pages."
-        lead: String,
+        /// "Copy 3 pages: 101, 102, 103"
+        lead: ew_api::Text,
         /// The devices drawn also on pages not copied, the frozen tags cleared, the names whose points continue.
-        rows: Vec<String>,
+        rows: Vec<ew_api::Text>,
         /// The bus devices of the copy, whose copies need a bus line and an address of their own (the toast after Apply
         /// says so too).
         bus: Vec<String>,
@@ -174,9 +176,10 @@ pub struct WiresCard {
     /// Whether the numbers typed by hand are renumbered too.
     pub include_frozen: bool,
     /// The lines over the lists, one notice each.
-    pub lines: Vec<String>,
-    /// "3 of 11 numbers change, 8 stay · with them 3 rows of the wire list and 6 wire markers".
-    pub lead: String,
+    pub lines: Vec<ew_api::Text>,
+    /// "3 of 11 numbers change, 8 stay · with them 3 rows of the wire list and 6 wire markers"; `None` while the plan's
+    /// counts are not read.
+    pub lead: Option<ew_api::Text>,
 }
 
 impl WiresCard {
@@ -231,17 +234,15 @@ impl WiresCard {
 pub struct ArrangeCard {
     /// The folio of the page it arranges.
     pub folio: String,
-    /// The page in words (`folio 102`), for the toast.
-    pub page: String,
     /// The selection it arranges (symbols and wires by ID); empty: the page.
     pub scope: Vec<ew_api::output::Uuid>,
     /// "Arrange and route: folio 102. 14 symbols move, 3 of them across the sheet; 9 wires are routed. Nothing has
     /// changed yet."
-    pub lead: String,
+    pub lead: ew_api::Text,
     /// The page's figures now, in words.
-    pub now: String,
+    pub now: ew_api::Text,
     /// The page's figures as the plan would leave it, in words.
-    pub then: String,
+    pub then: ew_api::Text,
     /// The symbols that move (the far moves first), then those unticked.
     pub parts: Vec<ArrangeRow>,
     /// The wires drawn by the person that get a new route, then those unticked.
@@ -249,7 +250,7 @@ pub struct ArrangeCard {
     /// What is left as it is: the symbols kept in place and those without room.
     pub left: Vec<ArrangeRow>,
     /// One sentence per wire left without a way, with what is in it, and per net wired against its symbols' order.
-    pub ways: Vec<String>,
+    pub ways: Vec<ew_api::Text>,
     /// Each moved symbol's body where it stands and where it goes, in page nm.
     pub shifts: Vec<([i64; 4], [i64; 4])>,
     /// How many symbols move.
@@ -263,10 +264,10 @@ pub struct ArrangeCard {
 pub struct ArrangeRow {
     /// The symbol or wire.
     pub id: ew_api::output::Uuid,
-    /// Its name: a symbol's tag, a wire by its ends.
-    pub name: String,
-    /// What happens to it, in words ("6 steps right, 31 steps up", "kept in place").
-    pub words: String,
+    /// Its name: a symbol's tag, a wire by its ends in words.
+    pub name: ew_api::Text,
+    /// What happens to it ("6 steps right, 31 steps up", "kept in place").
+    pub words: ew_api::Text,
     /// Whether the row is ticked (a row of what is left as it is is never).
     pub ticked: bool,
     /// A symbol kept in place: the row shows the pin.
@@ -414,27 +415,29 @@ impl PasteChoice {
 /// What a part card shows.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PartCard {
-    /// The editor's title (`Edit part 5SY4204-7 (Siemens)`).
-    pub title: String,
-    /// The members that change: (member, old text, new text).
-    pub fields: Vec<(String, String, String)>,
+    /// The card's title: the part's number (`5SY4204-7`), what a Save of several parts counts, or the cabinet a card
+    /// changes. A name is [`Text::bare`](ew_api::Text::bare).
+    pub title: ew_api::Text,
+    /// The members that change: (the member's word, the value before, the value after), the values as the sheet shows
+    /// them.
+    pub fields: Vec<(ew_api::Text, String, String)>,
     /// The tags of the devices that use the copy.
     pub devices: Vec<String>,
     /// Each device whose pins take other names on its pages, by its tag, with its line: the pins, the wires on them
     /// that stay connected and the pages its cross-references follow on.
-    pub pins: Vec<(String, String)>,
+    pub pins: Vec<(String, ew_api::Text)>,
     /// The component BOM's rows that go.
-    pub removed: Vec<String>,
+    pub removed: Vec<ew_api::Text>,
     /// The component BOM's rows that come.
-    pub added: Vec<String>,
+    pub added: Vec<ew_api::Text>,
     /// The component BOM's rows that change: each one's columns that differ.
-    pub changed: Vec<String>,
+    pub changed: Vec<ew_api::Text>,
     /// The sockets a bus line ends at that the change takes away (`-3K2:P8`).
     pub lost: Vec<String>,
     /// The devices the change draws otherwise, each in words, then why one is still drawn as before.
-    pub drawn: Vec<String>,
+    pub drawn: Vec<ew_api::Text>,
     /// The drawn boxes and bus symbols the change draws anew, each in words ("-201A3 on page 105").
-    pub boxes: Vec<String>,
+    pub boxes: Vec<ew_api::Text>,
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
     pub kept: Vec<String>,
@@ -447,8 +450,8 @@ pub struct PartCard {
     pub held: Vec<String>,
     /// Why the project refuses the change, in words that name the device, the pin and the wire (a pin that goes
     /// while a wire is on it): Save's question says it in the error colour and its button stands greyed; nothing is
-    /// written (doc 07 §5.4).
-    pub blocked: Option<String>,
+    /// written (doc 07 §5.4). The session's error as it is, which [`PartCard::blocked_words`] words where it is shown.
+    pub blocked: Option<ew_api::CmdError>,
 }
 
 /// What a macro card inserts and the conflicts it lists.
@@ -470,8 +473,9 @@ pub struct MacroInsert {
     pub value_sets: Vec<String>,
     /// The variables' ad-hoc value fields, in the macro's order.
     pub fields: Vec<MacroField>,
-    /// The conflicts in words, the refusals first (`Session::macro_conflicts`).
-    pub conflicts: Vec<String>,
+    /// The conflicts as the session lists them, the refusals first (`Session::macro_conflicts`);
+    /// [`MacroInsert::conflict_lines`] words them where they are drawn.
+    pub conflicts: Vec<ew_api::MacroConflict>,
 }
 
 /// One variable's ad-hoc value field on a macro card: a typed value is a literal of `macro.insert`, which wins

@@ -117,13 +117,13 @@ fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
             |ui| {
                 ui.set_min_height(t.size_row);
                 ui.add_space(t.space_4 + if n.under { t.space_5 } else { 0.0 });
-                let row: Row = match &n.change {
+                let row: Row = match n.change() {
                     Some((a, b)) => vec![
-                        (a.clone(), t.text_secondary),
+                        (a, t.text_secondary),
                         (" → ".to_owned(), t.text_tertiary),
-                        (b.clone(), t.text_primary),
+                        (b, t.text_primary),
                     ],
-                    None if n.items.is_empty() => vec![(n.words.clone(), t.text_primary)],
+                    None if n.items.is_empty() => vec![(n.words(), t.text_primary)],
                     None => {
                         list_notice(ui, &t, id.with(("open", i)), n);
                         return;
@@ -143,10 +143,11 @@ fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
 fn list_notice(ui: &mut Ui, t: &Tokens, id: egui::Id, n: &PreviewNotice) {
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     let font = theme::font(&t.type_small);
+    let said = n.words();
     let words = |shown: usize| {
         strings::format(
             key!("preview-notice-list"),
-            &[&n.words, &ew_viewmodel::preview::shortened(&n.items, shown)],
+            &[&said, &ew_viewmodel::preview::shortened(&n.items, shown)],
         )
     };
     let text = if open {
@@ -235,8 +236,9 @@ fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 5] {
         .iter()
         .map(|w| {
             let mut r = arrow(&w.before, &w.after);
-            if !w.ends.is_empty() {
-                r.push((format!("  {}", w.ends), t.text_tertiary));
+            let ends = w.ends_words();
+            if !ends.is_empty() {
+                r.push((format!("  {ends}"), t.text_tertiary));
             }
             r
         })
@@ -270,7 +272,7 @@ fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     for (member, old, new) in &p.fields {
         line(
             ui,
-            &strings::format(key!("part-card-field"), &[member, old, new]),
+            &strings::format(key!("part-card-field"), &[&strings::render(member), old, new]),
             t.text_primary,
         );
     }
@@ -284,21 +286,21 @@ fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     for r in &p.removed {
         line(
             ui,
-            &strings::format(key!("part-card-removed"), &[r]),
+            &strings::format(key!("part-card-removed"), &[&strings::render(r)]),
             t.text_secondary,
         );
     }
     for r in &p.added {
         line(
             ui,
-            &strings::format(key!("part-card-added"), &[r]),
+            &strings::format(key!("part-card-added"), &[&strings::render(r)]),
             t.text_secondary,
         );
     }
     for r in &p.changed {
         line(
             ui,
-            &strings::format(key!("part-card-changed"), &[r]),
+            &strings::format(key!("part-card-changed"), &[&strings::render(r)]),
             t.text_secondary,
         );
     }
@@ -320,7 +322,7 @@ fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     }
     // A box drawn anew is said in the primary colour: the page changes where the person may not look.
     for b in p.drawn.iter().chain(&p.boxes) {
-        line(ui, b, t.text_primary);
+        line(ui, &strings::render(b), t.text_primary);
     }
     if p.fork {
         line(ui, strings::text(key!("part-edit-fork-note")), t.text_secondary);
@@ -512,8 +514,8 @@ fn arrange_block(ui: &mut Ui, a: &ew_viewmodel::properties::ArrangeCard, events:
             .wrap(),
         );
     };
-    small(ui, &a.now, t.text_secondary);
-    small(ui, &a.then, t.text_primary);
+    small(ui, &strings::render(&a.now), t.text_secondary);
+    small(ui, &strings::render(&a.then), t.text_primary);
     let heading = |ui: &mut Ui, key: ew_viewmodel::strings::Key<'static>| {
         ui.add_space(t.space_2);
         small(ui, strings::text(key), t.text_tertiary);
@@ -545,10 +547,13 @@ fn arrange_block(ui: &mut Ui, a: &ew_viewmodel::properties::ArrangeCard, events:
         for r in rows {
             ui.horizontal(|ui| {
                 let mut on = r.ticked;
-                if ui.checkbox(&mut on, RichText::new(&r.name).strong()).changed() {
+                if ui
+                    .checkbox(&mut on, RichText::new(strings::render(&r.name)).strong())
+                    .changed()
+                {
                     events.push(Event::Action("layout.arrange_tick", json!({ "row": row })));
                 }
-                small(ui, &r.words, t.text_secondary);
+                small(ui, &strings::render(&r.words), t.text_secondary);
             });
             row += 1;
         }
@@ -567,12 +572,12 @@ fn arrange_block(ui: &mut Ui, a: &ew_viewmodel::properties::ArrangeCard, events:
                         1.0,
                     ));
                 }
-                small(ui, &r.name, t.text_primary);
-                small(ui, &r.words, t.text_secondary);
+                small(ui, &strings::render(&r.name), t.text_primary);
+                small(ui, &strings::render(&r.words), t.text_secondary);
             });
         }
         for w in &a.ways {
-            small(ui, w, t.text_secondary);
+            small(ui, &strings::render(w), t.text_secondary);
         }
     }
     ui.add_space(t.space_2);
@@ -611,7 +616,8 @@ fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &
         });
     }
     macro_values(ui, m, events);
-    if m.conflicts.is_empty() {
+    let conflicts = m.conflict_lines();
+    if conflicts.is_empty() {
         components::live_line(ui, strings::text(key!("macro-no-conflicts")), false);
         return;
     }
@@ -620,10 +626,10 @@ fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &
         ui,
         id,
         strings::text(key!("macro-conflicts")),
-        Some(m.conflicts.len()),
+        Some(conflicts.len()),
         true,
     ) {
-        for c in &m.conflicts {
+        for c in &conflicts {
             let response =
                 ui.add(egui::Label::new(crate::components::styled(c, &t.type_small, t.text_primary)).wrap());
             let text = c.clone();
@@ -1022,7 +1028,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 if let CardOrigin::Route { rows, .. } = &card.origin {
                     for row in rows {
                         inset(ui, &mut |ui| {
-                            ui.label(crate::components::small_secondary(&t, row));
+                            ui.label(crate::components::small_secondary(&t, strings::render(row)));
                         });
                     }
                     ui.add_space(t.space_2);

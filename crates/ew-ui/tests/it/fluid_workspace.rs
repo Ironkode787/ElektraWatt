@@ -445,13 +445,13 @@ fn overview_pages(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<(String
         .preview_pane()
         .notices()
         .iter()
-        .filter_map(|n| n.words.strip_prefix("page "))
-        .filter_map(|n| n.split_once(": "))
-        .map(|(folio, members)| {
-            (
+        .map(|n| n.words())
+        .filter_map(|n| {
+            let (folio, members) = n.strip_prefix("page ")?.split_once(": ")?;
+            Some((
                 folio.split(' ').next().unwrap_or_default().to_owned(),
                 members.split(", ").map(str::to_owned).collect(),
-            )
+            ))
         })
         .collect()
 }

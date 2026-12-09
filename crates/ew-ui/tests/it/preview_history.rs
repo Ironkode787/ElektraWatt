@@ -493,7 +493,7 @@ fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
         .preview_pane()
         .notices()
         .iter()
-        .find(|n| n.words == "Devices moved")
+        .find(|n| n.words() == "Devices moved")
         .expect("the devices the move takes along")
         .clone();
     let row = |h: &Harness<'_, App>| {

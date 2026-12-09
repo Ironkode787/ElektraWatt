@@ -108,28 +108,30 @@ impl ShellModel {
     /// prints it for a bulk or table card, which has no inline card of its own.
     pub fn preview_summary(&self) -> Option<String> {
         let card = self.props.card()?;
-        // A route card's summary is its plan's lead, and so is an Arrange and route card's.
+        // A route card's summary is its plan's lead, and so is an Arrange and route card's; the lead is worded here, where
+        // it is drawn.
         if let crate::properties::CardOrigin::Route { lead, .. } = &card.origin {
-            return Some(lead.clone());
+            return Some(strings::render(lead));
         }
         if let crate::properties::CardOrigin::Arrange(a) = &card.origin {
-            return Some(a.lead.clone());
+            return Some(strings::render(&a.lead));
         }
         if let crate::properties::CardOrigin::Cabinet(c) = &card.origin {
-            return Some(c.lead.clone());
+            return Some(strings::render(&c.lead));
         }
         if let crate::properties::CardOrigin::PageCopy { lead, .. } = &card.origin {
-            return Some(lead.clone());
+            return Some(strings::render(lead));
         }
         if let crate::properties::CardOrigin::Wires(w) = &card.origin {
-            return Some(w.lead.clone());
+            return Some(w.lead.as_ref().map(strings::render).unwrap_or_default());
         }
         // A card with a lead (Move to page's) says what it does, then what its count of items is made of. Move layout's
         // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
         // it sets) would contradict: its lead stands alone, its lines below it.
         if let crate::properties::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
+            let lead = strings::render(lead);
             if card.preview.name == MoveLayoutSpace::NAME {
-                return Some(lead.clone());
+                return Some(lead);
             }
             let made_of = crate::preview::records_made_of(self.preview.entities());
             return Some(format!("{lead} \u{b7} {made_of}"));
@@ -210,13 +212,15 @@ impl ShellModel {
         self.preview.notices = match &card.origin {
             CardOrigin::PageCopy { rows, .. } => rows
                 .iter()
-                .map(|words| crate::preview::PreviewNotice::line(words.clone()))
+                .cloned()
+                .map(crate::preview::PreviewNotice::line)
                 .collect(),
             CardOrigin::Bulk { rows, .. } => rows.clone(),
             CardOrigin::Wires(w) => w
                 .lines
                 .iter()
-                .map(|words| crate::preview::PreviewNotice::line(words.clone()))
+                .cloned()
+                .map(crate::preview::PreviewNotice::line)
                 .collect(),
             _ => Vec::new(),
         };
@@ -308,9 +312,7 @@ impl ShellModel {
             .map(|(w, ends)| WireChange {
                 before: w.before.clone(),
                 after: w.after.clone(),
-                ends: ends
-                    .map(|[a, b]| strings::format(key!("preview-wire-ends"), &[&a, &b]))
-                    .unwrap_or_default(),
+                ends,
             })
             .collect();
         // In the order of the new numbers (doc 08 §5.4).
@@ -827,10 +829,10 @@ impl ShellModel {
         };
         let mut lines = Vec::new();
         if let Some(label) = self.released_labels().last() {
-            lines.push(strings::format(key!("wires-renumber-released"), &[label]));
+            lines.push(strings::keyed(key!("wires-renumber-released"), vec![label.into()]));
         }
         if self.wire_numbering_per_potential() {
-            lines.push(strings::text(key!("wires-renumber-per-potential")).to_owned());
+            lines.push(strings::keyed(key!("wires-renumber-per-potential"), Vec::new()));
         }
         let card = crate::properties::WiresCard {
             scope,
@@ -838,7 +840,7 @@ impl ShellModel {
             page,
             include_frozen,
             lines,
-            lead: String::new(),
+            lead: None,
         };
         let out = self.preview_host_card_as(&command, key!("reason-bulk"), CardOrigin::Wires(Box::new(card)));
         // The lead counts what the plan changes: the numbers, the rows of the wire list and the wire markers.
@@ -846,16 +848,16 @@ impl ShellModel {
             let preview = c.preview.result.as_ref().ok()?;
             let (in_scope, changed, markers) =
                 self.project.as_ref()?.session.renumber_wires_counts(preview)?;
-            Some(strings::format_counts(
+            Some(strings::counts(
                 count_key!("wires-renumber-lead"),
                 &[changed, in_scope, in_scope.saturating_sub(changed), markers],
-                &[],
+                Vec::new(),
             ))
         });
         if let (Some(lead), Some(CardOrigin::Wires(w))) =
             (lead, self.props.card.as_mut().map(|c| &mut c.origin))
         {
-            w.lead = lead;
+            w.lead = Some(lead);
         }
         out
     }

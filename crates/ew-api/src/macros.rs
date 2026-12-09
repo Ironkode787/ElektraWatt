@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use crate::window::clipboard::{named_nodes, node_path};
 use crate::window::{CopyError, parse_fragment};
-use crate::{AnyCommand, Session, library};
+use crate::{AnyCommand, Session, Text, library};
 
 /// What a macro is saved from.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -140,8 +140,9 @@ pub enum MacroConflict {
     Refused {
         /// The rule ID.
         rule: String,
-        /// The finding.
-        message: String,
+        /// The finding by key, as `CmdError::Prevented` carries it: the window renders it in its language, the command
+        /// line in English.
+        text: Text,
     },
     /// A new device prints a tag another device prints.
     Tag(String),
@@ -161,7 +162,9 @@ pub enum MacroConflict {
 impl std::fmt::Display for MacroConflict {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            MacroConflict::Refused { rule, message } => write!(f, "{rule}: {message}"),
+            MacroConflict::Refused { rule, text } => {
+                write!(f, "{rule}: {}", crate::checks::messages::text(text, "en-GB"))
+            }
             MacroConflict::Tag(t) => write!(f, "tag {t} is used twice"),
             MacroConflict::Pairs { name, with } => {
                 write!(f, "interruption point {name} pairs with {with} existing point(s)")
@@ -804,13 +807,14 @@ impl Session {
             .iter()
             .map(|c| (c.key.0, c.key.1))
             .collect();
-        let refused: BTreeSet<(String, String)> = crate::checks::prevent(
+        // Each finding by its rule and its English message, which order and join the equal ones, with its text by key.
+        let refused: BTreeMap<(String, String), Text> = crate::checks::prevent(
             &Q::new(&self.world().model),
             &Q::new(preview.candidate()),
             &touched,
         )
         .into_iter()
-        .map(|f| (f.rule.to_owned(), f.message()))
+        .map(|f| ((f.rule.to_owned(), f.message()), f.text))
         .collect();
         let new_devices: BTreeSet<Id<Device>> = after
             .devices()
@@ -821,7 +825,7 @@ impl Session {
         let tag = |q: &Q, d: Id<Device>| q.get::<DeviceTag>(d).as_ref().as_ref().map(|t| t.full.clone());
         let mut out: Vec<MacroConflict> = refused
             .into_iter()
-            .map(|(rule, message)| MacroConflict::Refused { rule, message })
+            .map(|((rule, _), text)| MacroConflict::Refused { rule, text })
             .collect();
         // tags
         let mut tags: BTreeMap<String, usize> = BTreeMap::new();

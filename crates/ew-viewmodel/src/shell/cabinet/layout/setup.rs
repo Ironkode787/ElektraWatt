@@ -676,23 +676,27 @@ impl ShellModel {
         plan: ew_api::output::EnclosurePartPlan,
     ) -> Outcome {
         self.dialog = None;
-        let mut lines: Vec<String> = plan.outside.iter().map(strings::render).collect();
+        let mut lines: Vec<ew_api::Text> = plan.outside.clone();
         lines.push(match &plan.datum {
-            Some(corner) => strings::format(key!("enclosure-part-kept-from"), &[&strings::render(corner)]),
-            None => strings::text(key!("enclosure-part-kept-datum")).to_owned(),
+            Some(corner) => strings::keyed(
+                key!("enclosure-part-kept-from"),
+                vec![ew_api::TextArg::Text(corner.clone())],
+            ),
+            None => strings::keyed(key!("enclosure-part-kept-datum"), Vec::new()),
         });
         if plan.plate_kept {
-            lines.push(strings::format(
+            lines.push(strings::keyed(
                 key!("enclosure-part-plate-kept"),
-                &[&plan.number],
+                vec![plan.number.as_str().into()],
             ));
         }
         let card = crate::properties::PartCard {
             blocked: None,
-            title: strings::format(key!("enclosure-part-card-title"), &[&plan.tag, &plan.number]),
-            fields: (plan.sizes.iter())
-                .map(|(w, old, new)| (strings::render(w), old.clone(), new.clone()))
-                .collect(),
+            title: strings::keyed(
+                key!("enclosure-part-card-title"),
+                vec![plan.tag.as_str().into(), plan.number.as_str().into()],
+            ),
+            fields: plan.sizes.clone(),
             devices: vec![plan.tag.clone()],
             pins: Vec::new(),
             removed: Vec::new(),

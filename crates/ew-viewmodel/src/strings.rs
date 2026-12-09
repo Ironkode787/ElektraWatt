@@ -946,8 +946,16 @@ pub fn keyed(key: Key<'static>, args: Vec<ew_api::TextArg>) -> ew_api::Text {
 /// The text of a counted key `key` (`count_key!`) with the count `n` as its number `{ $p0 }`, whose selector gives the
 /// words for one and for any other count, and `args` as `{ $p1 }`, `{ $p2 }`, … (as [`format_counted`] has them).
 pub fn counted(key: CountKey, n: usize, args: Vec<ew_api::TextArg>) -> ew_api::Text {
-    let count = ew_api::TextArg::Number(i64::try_from(n).unwrap_or(i64::MAX));
-    let all = std::iter::once(count).chain(args).collect();
+    counts(key, &[n], args)
+}
+
+/// [`counted`] with several counts, `{ $p0 }` onward, each a number a selector chooses by, then `args`: the text of
+/// [`format_counts`].
+pub fn counts(key: CountKey, counts: &[usize], args: Vec<ew_api::TextArg>) -> ew_api::Text {
+    let numbers = counts
+        .iter()
+        .map(|n| ew_api::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)));
+    let all = numbers.chain(args).collect();
     ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, all)
 }
 
@@ -1110,6 +1118,21 @@ pub fn and_list(items: &[String]) -> String {
         [one] => one.clone(),
         [rest @ .., last] => format!("{} {} {last}", rest.join(", "), text(key!("list-and"))),
     }
+}
+
+/// `a, b and c` as an argument of a text, worded where the text is ([`and_list`] for a text that is made at once).
+pub fn and_list_arg(items: &[String]) -> ew_api::TextArg {
+    ew_api::TextArg::List(ew_l10n::List::new(
+        items.iter().map(ew_api::TextArg::from).collect(),
+        keyed(key!("list-joined-comma"), Vec::new()),
+        keyed(key!("list-joined-and"), Vec::new()),
+    ))
+}
+
+/// `items` joined by `separator`, the same in every language (`; `), as an argument of a text.
+pub fn joined(items: Vec<ew_api::TextArg>, separator: &str) -> ew_api::TextArg {
+    let between = ew_api::Text::bare(separator);
+    ew_api::TextArg::List(ew_l10n::List::new(items, between.clone(), between))
 }
 
 /// The time from epoch milliseconds `last_ms` to `now_ms` in words: `just now` under a minute (also for a

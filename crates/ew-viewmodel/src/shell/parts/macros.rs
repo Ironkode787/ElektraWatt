@@ -92,13 +92,22 @@ fn var_type(path: &str, ty: &ew_api::output::FieldType) -> &'static str {
     }
 }
 
-/// The conflicts of a macro card in words, the refusals first (the rule's own text).
+impl MacroInsert {
+    /// The conflicts in the window's language, the refusals first: worded where they are drawn, so an open card follows
+    /// a language switch.
+    pub fn conflict_lines(&self) -> Vec<String> {
+        conflict_words(&self.conflicts)
+    }
+}
+
+/// The conflicts of a macro card in words, the refusals first: a prevent rule's finding as a command's refusal by that
+/// rule is worded ([`prevented_words`](crate::shell::tools::prevented_words)).
 fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
     let mut refused = Vec::new();
     let mut other = Vec::new();
     for c in conflicts {
         match c {
-            MacroConflict::Refused { message, .. } => refused.push(message.clone()),
+            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::prevented_words(text)),
             MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
             MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
                 crate::count_key!("macro-conflict-pairs"),
@@ -687,17 +696,9 @@ impl ShellModel {
             .insert_macro(&reference, &place, &values, instance)
         {
             Ok(c) => c,
-            Err(e) => {
-                return Outcome::Failed {
-                    message: e.to_string(),
-                };
-            }
+            Err(e) => return super::part_dialog::api_refusal(e),
         };
-        let conflicts = project
-            .session
-            .macro_conflicts(&cmd)
-            .map(|c| conflict_words(&c))
-            .unwrap_or_default();
+        let conflicts = project.session.macro_conflicts(&cmd).unwrap_or_default();
         bump(calls, |c| c.preview_with += 1);
         let raw = project.session.preview_with(&cmd, submit);
         // A typed value the command does not take: its reason under the field, without the variable's name the field
@@ -838,24 +839,20 @@ impl ShellModel {
         };
         let plan = match project.session.update_from_library(&copies, &[]) {
             Ok(plan) => plan,
-            Err(e) => {
-                return Outcome::Failed {
-                    message: e.to_string(),
-                };
-            }
+            Err(e) => return super::part_dialog::api_refusal(e),
         };
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
         }
         // One list per copy: its name, then each thing that changes in it under the name.
-        let notice = |words: String, under: bool| crate::preview::PreviewNotice {
+        let notice = |words: ew_api::Text, under: bool| crate::preview::PreviewNotice {
             under,
             ..crate::preview::PreviewNotice::line(words)
         };
         let mut rows = Vec::new();
         for copy in plan.copies.iter().filter(|c| !c.summary.is_empty()) {
-            rows.push(notice(copy.title.clone(), false));
-            rows.extend(copy.summary.iter().map(|t| notice(strings::render(t), true)));
+            rows.push(notice(ew_api::Text::bare(copy.title.as_str()), false));
+            rows.extend(copy.summary.iter().map(|t| notice(t.clone(), true)));
         }
         // The devices it draws otherwise: anew, or still as before and why.
         rows.extend(
@@ -865,7 +862,10 @@ impl ShellModel {
         );
         if !plan.device_tags.is_empty() {
             rows.push(notice(
-                strings::format(key!("preview-library-devices"), &[&plan.device_tags.join(", ")]),
+                strings::keyed(
+                    key!("preview-library-devices"),
+                    vec![plan.device_tags.join(", ").into()],
+                ),
                 false,
             ));
         }
@@ -1355,7 +1355,7 @@ mod tests {
             },
             MacroConflict::Refused {
                 rule: "EW-CORE-052".into(),
-                message: "a second source".into(),
+                text: ew_api::Text::bare("a second source"),
             },
             MacroConflict::Pairs {
                 name: "N-1".into(),

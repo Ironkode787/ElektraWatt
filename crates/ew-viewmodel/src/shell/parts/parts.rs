@@ -325,6 +325,9 @@ fn set_refusal_words(why: &SetRefusal) -> String {
 /// will hold.
 pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, String)> {
     super::part_dialog::card_fields(None, &row.changes)
+        .into_iter()
+        .map(|(member, old, new)| (strings::render(&member), old, new))
+        .collect()
 }
 
 /// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its

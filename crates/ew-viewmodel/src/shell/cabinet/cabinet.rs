@@ -23,7 +23,7 @@ pub struct CabinetCard {
     /// The panel page's folio.
     pub folio: String,
     /// "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed yet."
-    pub lead: String,
+    pub lead: ew_api::Text,
     /// The row picked to show its way alone.
     pub picked: Option<Uuid>,
 }
@@ -233,17 +233,17 @@ impl ShellModel {
             return self.cabinet_route_card(folio, true);
         }
         let lead = if lays == 0 && route.gone > 0 {
-            strings::format_counted(
+            strings::counted(
                 count_key!("cabinet-route-lead-gone"),
                 route.gone,
-                &[&route.cabinet],
+                vec![route.cabinet.as_str().into()],
             )
         } else {
             // One text: the wires that get a way, and a clause for those made on site where there are any.
-            strings::format_counts(
+            strings::counts(
                 count_key!("cabinet-route-lead"),
                 &[lays, route.site.len()],
-                &[&route.cabinet],
+                vec![route.cabinet.as_str().into()],
             )
         };
         let command = route.command.clone();

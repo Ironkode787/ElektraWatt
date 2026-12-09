@@ -899,7 +899,7 @@ impl ShellModel {
                 (true, n) => strings::format_count(crate::count_key!("toast-route-kept"), n),
             };
             let text = std::iter::once(lead)
-                .chain(rows)
+                .chain(rows.iter().map(strings::render))
                 .chain(hint)
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -922,11 +922,14 @@ impl ShellModel {
         };
         let names = wire_names(session, &folio, &changed);
         if !plan.plan.his.is_empty() {
-            let page = strings::format(key!("route-folio"), &[&folio]);
             let his = plan.plan.his.len().to_string();
-            let lead = strings::format(
+            let lead = strings::keyed(
                 key!("route-preview-lead"),
-                &[&page, &changed.len().to_string(), &his],
+                vec![
+                    route_folio(&folio).into(),
+                    changed.len().to_string().into(),
+                    his.into(),
+                ],
             );
             let ghost = route_ghost(&params);
             return self.preview_host_card_as(
@@ -935,7 +938,7 @@ impl ShellModel {
                 crate::properties::CardOrigin::Route {
                     lead,
                     rows,
-                    page,
+                    folio,
                     routed: changed.len(),
                     ghost,
                 },
@@ -956,7 +959,7 @@ impl ShellModel {
             n => Some(strings::format_count(crate::count_key!("route-kept"), n)),
         };
         let text = std::iter::once(lead)
-            .chain(rows)
+            .chain(rows.iter().map(strings::render))
             .chain(kept)
             .chain(hint)
             .collect::<Vec<_>>()
@@ -987,8 +990,11 @@ impl ShellModel {
         };
         let rows = route_rows(session, &folio, &plan);
         let routed = plan.changed().len();
-        let page = strings::format(key!("route-folio"), &[&folio]);
-        let lead = strings::format_counted(crate::count_key!("route-preview-lead-his"), routed, &[&page]);
+        let lead = strings::counted(
+            crate::count_key!("route-preview-lead-his"),
+            routed,
+            vec![route_folio(&folio).into()],
+        );
         let ghost = route_ghost(&params);
         self.preview_host_card_as(
             &params,
@@ -996,7 +1002,7 @@ impl ShellModel {
             crate::properties::CardOrigin::Route {
                 lead,
                 rows,
-                page,
+                folio,
                 routed,
                 ghost,
             },
@@ -1166,9 +1172,11 @@ impl ShellModel {
     /// many wires it routed.
     pub(super) fn apply_route_card(&mut self, card: crate::properties::Card) -> Outcome {
         let toast = match &card.origin {
-            crate::properties::CardOrigin::Route { page, routed, .. } => {
-                strings::format_counted(crate::count_key!("toast-route-applied"), *routed, &[page])
-            }
+            crate::properties::CardOrigin::Route { folio, routed, .. } => strings::format_counted(
+                crate::count_key!("toast-route-applied"),
+                *routed,
+                &[&strings::render(&route_folio(folio))],
+            ),
             _ => String::new(),
         };
         let fresh = self.revision() == Some(card.preview.base_rev) && card.preview.result.is_ok();
@@ -1209,14 +1217,9 @@ pub(super) fn route_rows(
     session: &ew_api::Session,
     folio: &str,
     plan: &ew_api::routing::RoutePlan,
-) -> Vec<String> {
+) -> Vec<ew_api::Text> {
     use ew_api::drafting::Reason;
-    let words = |id: ew_api::output::Uuid| {
-        session
-            .connection_words(folio, id)
-            .map(|t| super::tools::rejected_words("", Some(&t)))
-            .unwrap_or_default()
-    };
+    let wire = |id: ew_api::output::Uuid| connection_arg(session, folio, id);
     let p = &plan.plan;
     p.unrouted
         .iter()
@@ -1227,16 +1230,35 @@ pub(super) fn route_rows(
                 Reason::Points => key!("route-reason-points"),
                 Reason::FourArms => key!("route-reason-four-way"),
             };
-            strings::format(key, &[&words(id.0)])
+            strings::keyed(key, vec![wire(id.0)])
         })
         .chain(
             p.his
                 .iter()
-                .map(|id| strings::format(key!("route-his"), &[&words(id.0)])),
+                .map(|id| strings::keyed(key!("route-his"), vec![wire(id.0)])),
         )
         .chain(p.notes.iter().filter_map(|net| {
             let first = net.first()?;
-            Some(strings::format(key!("route-against-order"), &[&words(first.0)]))
+            Some(strings::keyed(key!("route-against-order"), vec![wire(first.0)]))
         }))
         .collect()
+}
+
+/// The page `folio` as a card's lead and its toast name it ("folio 101").
+pub(super) fn route_folio(folio: &str) -> ew_api::Text {
+    strings::keyed(key!("route-folio"), vec![folio.into()])
+}
+
+/// A wire of page `folio` by its ends in words, as an argument of a text: the session's own text of it, so that it is
+/// worded where the text is.
+pub(super) fn connection_arg(
+    session: &ew_api::Session,
+    folio: &str,
+    id: ew_api::output::Uuid,
+) -> ew_api::TextArg {
+    ew_api::TextArg::Text(
+        session
+            .connection_words(folio, id)
+            .unwrap_or_else(|| ew_api::Text::bare("")),
+    )
 }

@@ -2276,43 +2276,50 @@ fn own_words(t: &ew_api::Text) -> Option<String> {
     }
 }
 
-/// A command's notices in the window's language as the Preview pane shows them: each with the words before and after
-/// the arrow of its change (`notice-change`, marked while it renders), where it says one.
+/// A command's notices (`Outcome::notices`, what it dropped or adjusted instead of refusing) as the Preview pane shows
+/// them, in their order: each a keyed text, worded where it is drawn ([`crate::preview::PreviewNotice::words`]).
 pub(crate) fn preview_notices(notices: &[ew_api::Text]) -> Vec<crate::preview::PreviewNotice> {
-    const MARK: char = '\u{1f}';
-    let marked = |t: &ew_api::Text| -> Option<String> {
-        if t.key() != "notice-change" {
-            return own_words(t);
-        }
-        let side = |a: &ew_api::TextArg| match a {
-            ew_api::TextArg::Text(x) => rejected_words("", Some(x)),
-            other => other.to_string(),
-        };
-        match t.args() {
-            [before, after] => Some(format!("{}{MARK}{}", side(before), side(after))),
-            _ => None,
-        }
-    };
     notices
         .iter()
-        .map(|t| crate::preview::PreviewNotice {
-            words: rejected_words(&t.to_string(), Some(t)),
-            change: strings::render_with(t, &marked)
-                .split_once(MARK)
-                .map(|(a, b)| (a.to_owned(), b.to_owned())),
-            under: false,
-            items: Vec::new(),
-        })
+        .cloned()
+        .map(crate::preview::PreviewNotice::line)
         .collect()
 }
 
-/// A command's notices (`Outcome::notices`, what it dropped or adjusted instead of refusing) in the window's
-/// language, in their order.
+/// A command's notices (`Outcome::notices`) in the window's language, in their order.
 pub(crate) fn notices_words(notices: &[ew_api::Text]) -> Vec<String> {
-    notices
-        .iter()
-        .map(|t| rejected_words(&t.to_string(), Some(t)))
-        .collect()
+    notices.iter().map(|t| rejected_words("", Some(t))).collect()
+}
+
+/// The words of a notice of the Preview pane, beside the shell's other words of a command's text.
+impl crate::preview::PreviewNotice {
+    /// The notice in the window's language, with the shell's own words for what a command names in its own terms
+    /// ([`rejected_words`]).
+    pub fn words(&self) -> String {
+        rejected_words("", Some(&self.words))
+    }
+
+    /// The words before the arrow of the change the notice says (`notice-change`, a channel's new address, a page's new
+    /// folio) and after it, which the pane draws apart; `None` for a notice that says none.
+    pub fn change(&self) -> Option<(String, String)> {
+        const MARK: char = '\u{1f}';
+        let marked = |t: &ew_api::Text| -> Option<String> {
+            if t.key() != "notice-change" {
+                return own_words(t);
+            }
+            let side = |a: &ew_api::TextArg| match a {
+                ew_api::TextArg::Text(x) => rejected_words("", Some(x)),
+                other => other.to_string(),
+            };
+            match t.args() {
+                [before, after] => Some(format!("{}{MARK}{}", side(before), side(after))),
+                _ => None,
+            }
+        };
+        strings::render_with(&self.words, &marked)
+            .split_once(MARK)
+            .map(|(a, b)| (a.to_owned(), b.to_owned()))
+    }
 }
 
 /// A prevent rule's refusal in the window's language, as a sentence without the rule's code (the code belongs in the

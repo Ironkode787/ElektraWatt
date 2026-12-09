@@ -1008,20 +1008,20 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 // The reorder card names its origin and its folio changes.
                 if let crate::properties::CardOrigin::Reorder { notices } = &card.origin {
                     line.push_str(" reorder");
-                    for n in notices {
-                        line.push_str(&format!(" \"{}\"", user(n)));
+                    for n in crate::shell::tools::notices_words(notices) {
+                        line.push_str(&format!(" \"{}\"", user(&n)));
                     }
                 }
                 // The route card names its origin, its lead and its unrouted rows.
                 if let crate::properties::CardOrigin::Route { lead, rows, .. } = &card.origin {
-                    line.push_str(&format!(" route \"{}\"", user(lead)));
+                    line.push_str(&format!(" route \"{}\"", user(&strings::render(lead))));
                     for r in rows {
-                        line.push_str(&format!(" \"{}\"", user(r)));
+                        line.push_str(&format!(" \"{}\"", user(&strings::render(r))));
                     }
                 }
                 // A cabinet's Route card names its origin, its lead and its rows by group.
                 if let crate::properties::CardOrigin::Cabinet(c) = &card.origin {
-                    line.push_str(&format!(" cabinet \"{}\"", user(&c.lead)));
+                    line.push_str(&format!(" cabinet \"{}\"", user(&strings::render(&c.lead))));
                     for g in c.columns().groups() {
                         if !g.heading.is_empty() {
                             line.push_str(&format!(" \"{}\"", user(&g.heading)));
@@ -1036,21 +1036,30 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 }
                 // The Arrange and route card names its origin, its lead, its figures and its rows.
                 if let crate::properties::CardOrigin::Arrange(a) = &card.origin {
+                    let said = |t: &ew_api::Text| strings::render(t);
                     line.push_str(&format!(
                         " arrange \"{}\" \"{}\" \"{}\"",
-                        user(&a.lead),
-                        user(&a.now),
-                        user(&a.then)
+                        user(&said(&a.lead)),
+                        user(&said(&a.now)),
+                        user(&said(&a.then))
                     ));
                     for r in a.parts.iter().chain(&a.wires) {
                         let tick = if r.ticked { "[x]" } else { "[ ]" };
-                        line.push_str(&format!(" {tick} \"{}\" \"{}\"", user(&r.name), user(&r.words)));
+                        line.push_str(&format!(
+                            " {tick} \"{}\" \"{}\"",
+                            user(&said(&r.name)),
+                            user(&said(&r.words))
+                        ));
                     }
                     for r in &a.left {
-                        line.push_str(&format!(" left \"{}\" \"{}\"", user(&r.name), user(&r.words)));
+                        line.push_str(&format!(
+                            " left \"{}\" \"{}\"",
+                            user(&said(&r.name)),
+                            user(&said(&r.words))
+                        ));
                     }
                     for w in &a.ways {
-                        line.push_str(&format!(" \"{}\"", user(w)));
+                        line.push_str(&format!(" \"{}\"", user(&said(w))));
                     }
                 }
                 // The quick-fix card names its origin and the finding's rule.
@@ -1071,7 +1080,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     for (member, old, new) in &p.fields {
                         lines.push(format!(
                             "  field \"{}\" \"{}\" \"{}\"",
-                            user(member),
+                            user(&strings::render(member)),
                             user(old),
                             user(new)
                         ));
@@ -1080,13 +1089,13 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                         lines.push(format!("  device \"{}\"", user(d)));
                     }
                     for r in &p.removed {
-                        lines.push(format!("  removed \"{}\"", user(r)));
+                        lines.push(format!("  removed \"{}\"", user(&strings::render(r))));
                     }
                     for r in &p.added {
-                        lines.push(format!("  added \"{}\"", user(r)));
+                        lines.push(format!("  added \"{}\"", user(&strings::render(r))));
                     }
                     for r in &p.changed {
-                        lines.push(format!("  changed \"{}\"", user(r)));
+                        lines.push(format!("  changed \"{}\"", user(&strings::render(r))));
                     }
                     for r in &p.lost {
                         lines.push(format!("  lost \"{}\"", user(r)));
@@ -1095,7 +1104,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                         lines.push(format!("  kept \"{}\"", user(r)));
                     }
                     for r in p.drawn.iter().chain(&p.boxes) {
-                        lines.push(format!("  box \"{}\"", user(r)));
+                        lines.push(format!("  box \"{}\"", user(&strings::render(r))));
                     }
                     if p.fork {
                         lines.push(format!(

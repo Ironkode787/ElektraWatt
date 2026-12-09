@@ -69,18 +69,18 @@ impl ShellModel {
     pub(super) fn move_card(
         &mut self,
         page_move: PageMove<'_>,
-        stays: Option<String>,
+        stays: Option<ew_api::Text>,
         always: bool,
     ) -> Option<Outcome> {
         // What moves where: the card's summary leads with it and says what its count of items is made of.
-        let (cmd, lead): (&dyn DynCommand, String) = match page_move {
+        let (cmd, lead): (&dyn DynCommand, Option<ew_api::Text>) = match page_move {
             PageMove::ToNewPage(new) => (
                 new,
-                strings::format_counted(
+                Some(strings::counted(
                     crate::count_key!("preview-move-lead-new"),
                     new.reps.len(),
-                    &[&new.number.map(|n| n.to_string()).unwrap_or_default()],
-                ),
+                    vec![new.number.map(|n| n.to_string()).unwrap_or_default().into()],
+                )),
             ),
             PageMove::ToPage(to) => {
                 let lead = to.page.map(|page| {
@@ -90,9 +90,13 @@ impl ShellModel {
                         .find(|r| r.id == page.as_uuid())
                         .map(|r| r.folio.clone())
                         .unwrap_or_default();
-                    strings::format_counted(crate::count_key!("preview-move-lead"), to.reps.len(), &[&folio])
+                    strings::counted(
+                        crate::count_key!("preview-move-lead"),
+                        to.reps.len(),
+                        vec![folio.into()],
+                    )
                 });
-                (to, lead.unwrap_or_default())
+                (to, lead)
             }
         };
         let notices = self
@@ -113,10 +117,7 @@ impl ShellModel {
             .into_iter()
             .map(crate::preview::PreviewNotice::line)
             .collect();
-        let origin = CardOrigin::Bulk {
-            rows,
-            lead: Some(lead).filter(|l| !l.is_empty()),
-        };
+        let origin = CardOrigin::Bulk { rows, lead };
         Some(self.preview_host_card_as(cmd, reason, origin))
     }
 
@@ -148,8 +149,13 @@ impl ShellModel {
             .iter()
             .filter(|(_, k)| matches!(k, EntityKind::Item | EntityKind::StructureBox))
             .count();
-        let stays = (left > 0)
-            .then(|| strings::format_counted(crate::count_key!("preview-move-stays"), left, &[&page.folio]));
+        let stays = (left > 0).then(|| {
+            strings::counted(
+                crate::count_key!("preview-move-stays"),
+                left,
+                vec![page.folio.as_str().into()],
+            )
+        });
         let (number, new_section) = if folio == "new" {
             self.new_page_folio(here)
         } else {

@@ -196,13 +196,20 @@ pub struct ReplaceWords {
 /// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
 /// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
 /// update card say it.
-fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> String {
+fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> ew_api::Text {
     let key = if d.anew {
         key!("part-replace-drawing-anew")
     } else {
         key!("part-replace-drawing-stays")
     };
-    strings::format(key, &[tag, &strings::render(&d.now), &strings::render(&d.then)])
+    strings::keyed(
+        key,
+        vec![
+            tag.into(),
+            ew_api::TextArg::Text(d.now.clone()),
+            ew_api::TextArg::Text(d.then.clone()),
+        ],
+    )
 }
 
 /// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
@@ -265,6 +272,11 @@ pub fn field_label(field: &str) -> String {
 /// The word of the declared field `field` (a table's cell by its column: `accessories[0].qty` is
 /// `accessories[].qty`), from the declaration of a part's fields.
 pub(crate) fn declared_word(field: &str) -> Option<String> {
+    declared_text(field).map(|t| strings::render(&t))
+}
+
+/// [`declared_word`] by key, worded where it is drawn.
+fn declared_text(field: &str) -> Option<ew_api::Text> {
     let mut generic = String::with_capacity(field.len());
     let mut rest = field;
     while let Some((head, tail)) = rest.split_once('[') {
@@ -274,7 +286,7 @@ pub(crate) fn declared_word(field: &str) -> Option<String> {
     }
     generic.push_str(rest);
     let f = ew_api::part_fields::field(&generic)?;
-    Some(strings::text(Key::run_time(f.word)).to_owned())
+    Some(strings::keyed(Key::run_time(f.word), Vec::new()))
 }
 
 /// The label of the sheet's identity field `field`: its declared word.
@@ -551,7 +563,7 @@ impl ShellModel {
         Some(ReplaceWords {
             stands,
             values,
-            drawing: plan.drawn.as_ref().map(|d| drawing_words(&tag, d)),
+            drawing: plan.drawn.as_ref().map(|d| strings::render(&drawing_words(&tag, d))),
             // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
             layout: (plan.layout.iter())
                 .map(|t| crate::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
@@ -616,10 +628,10 @@ impl ShellModel {
         &self,
         drawn: impl IntoIterator<Item = (Uuid, &'a ew_api::part_replace::DrawnChange)>,
         kept: &[ew_api::Text],
-    ) -> Vec<String> {
+    ) -> Vec<ew_api::Text> {
         (drawn.into_iter())
             .map(|(d, c)| drawing_words(&self.tag_of(d), c))
-            .chain(kept.iter().map(strings::render))
+            .chain(kept.iter().cloned())
             .collect()
     }
 
@@ -629,43 +641,51 @@ impl ShellModel {
     pub(crate) fn pin_lines<'a>(
         &self,
         pins: impl IntoIterator<Item = (Uuid, &'a ew_api::PinChange)>,
-    ) -> Vec<(String, String)> {
+    ) -> Vec<(String, ew_api::Text)> {
         (pins.into_iter())
             .map(|(d, c)| {
                 let tag = self.tag_of(d);
-                let renamed: Vec<String> = (c.renamed.iter())
-                    .map(|(was, is)| strings::format(key!("save-part-renamed"), &[was, is]))
+                let renamed: Vec<ew_api::TextArg> = (c.renamed.iter())
+                    .map(|(was, is)| {
+                        strings::keyed(key!("save-part-renamed"), vec![was.into(), is.into()]).into()
+                    })
                     .collect();
-                let mut line = vec![strings::format_counted(
+                let mut line = vec![ew_api::TextArg::Text(strings::counted(
                     crate::count_key!("save-part-pins"),
                     c.folios.len(),
-                    &[&tag, &strings::and_list(&c.folios), &renamed.join(", ")],
-                )];
+                    vec![
+                        tag.as_str().into(),
+                        strings::and_list_arg(&c.folios),
+                        strings::joined(renamed, ", "),
+                    ],
+                ))];
                 // Every wire on them counted; those with a number named.
                 let all = c.wires.len() + c.unnumbered;
-                let numbers = strings::and_list(&c.wires);
                 if all > 0 {
                     let key = match (c.wires.len(), c.unnumbered) {
                         (_, 0) => crate::count_key!("save-part-pins-wires"),
                         (0, _) => crate::count_key!("save-part-pins-wires-unnumbered"),
                         _ => crate::count_key!("save-part-pins-wires-some"),
                     };
-                    line.push(strings::format_counted(key, all, &[&numbers]));
+                    line.push(strings::counted(key, all, vec![strings::and_list_arg(&c.wires)]).into());
                 }
                 if !c.xrefs.is_empty() {
-                    line.push(strings::format_counted(
-                        crate::count_key!("save-part-pins-xrefs"),
-                        c.xrefs.len(),
-                        &[&strings::and_list(&c.xrefs)],
-                    ));
+                    line.push(
+                        strings::counted(
+                            crate::count_key!("save-part-pins-xrefs"),
+                            c.xrefs.len(),
+                            vec![strings::and_list_arg(&c.xrefs)],
+                        )
+                        .into(),
+                    );
                 }
-                (tag, line.join("; "))
+                (tag, ew_api::Text::bare(strings::joined(line, "; ")))
             })
             .collect()
     }
 
     /// The boxes a part's change draws anew, each in words ("Drawn anew: -201A3 on page 105, …").
-    pub(crate) fn box_words(&self, boxes: &[ew_api::RedrawnBox]) -> Vec<String> {
+    pub(crate) fn box_words(&self, boxes: &[ew_api::RedrawnBox]) -> Vec<ew_api::Text> {
         boxes
             .iter()
             .map(|b| {
@@ -674,31 +694,37 @@ impl ShellModel {
                 } else {
                     key!("part-card-box")
                 };
-                strings::format(key, &[&self.tag_of(b.device.as_uuid()), &b.folio])
+                strings::keyed(
+                    key,
+                    vec![self.tag_of(b.device.as_uuid()).into(), b.folio.as_str().into()],
+                )
             })
             .collect()
     }
 
     /// The bus symbols a part's change draws anew, each in words ("Drawn anew: -105A1 on page 105, its bus symbol with X1
     /// P3 added"): a line for the sockets it gains, one for those it loses, one when they only stand elsewhere.
-    pub(crate) fn symbol_words(&self, symbols: &[ew_api::RedrawnSymbol]) -> Vec<String> {
+    pub(crate) fn symbol_words(&self, symbols: &[ew_api::RedrawnSymbol]) -> Vec<ew_api::Text> {
         let mut out = Vec::new();
         for s in symbols {
-            let (tag, folio) = (self.tag_of(s.device.as_uuid()), &s.folio);
+            let (tag, folio) = (self.tag_of(s.device.as_uuid()), s.folio.as_str());
             if !s.added.is_empty() {
-                out.push(strings::format(
+                out.push(strings::keyed(
                     key!("part-card-symbol-added"),
-                    &[&tag, folio, &s.added.join(", ")],
+                    vec![tag.as_str().into(), folio.into(), s.added.join(", ").into()],
                 ));
             }
             if !s.removed.is_empty() {
-                out.push(strings::format(
+                out.push(strings::keyed(
                     key!("part-card-symbol-removed"),
-                    &[&tag, folio, &s.removed.join(", ")],
+                    vec![tag.as_str().into(), folio.into(), s.removed.join(", ").into()],
                 ));
             }
             if s.added.is_empty() && s.removed.is_empty() {
-                out.push(strings::format(key!("part-card-symbol"), &[&tag, folio]));
+                out.push(strings::keyed(
+                    key!("part-card-symbol"),
+                    vec![tag.as_str().into(), folio.into()],
+                ));
             }
         }
         out
@@ -706,19 +732,19 @@ impl ShellModel {
 
     /// The parts' own bus symbols a change leaves out of step, each in words ("HS-2's own bus symbol does not draw X1
     /// P3: draw it there, or use the program's symbol again"): the program never redraws them.
-    pub(crate) fn own_symbol_words(&self, gaps: &[ew_api::OwnSymbolGap]) -> Vec<String> {
+    pub(crate) fn own_symbol_words(&self, gaps: &[ew_api::OwnSymbolGap]) -> Vec<ew_api::Text> {
         let mut out = Vec::new();
         for g in gaps {
             if !g.missing.is_empty() {
-                out.push(strings::format(
+                out.push(strings::keyed(
                     key!("part-card-own-symbol-lacks"),
-                    &[&g.part, &g.missing.join(", ")],
+                    vec![g.part.as_str().into(), g.missing.join(", ").into()],
                 ));
             }
             if !g.extra.is_empty() {
-                out.push(strings::format(
+                out.push(strings::keyed(
                     key!("part-card-own-symbol-extra"),
-                    &[&g.part, &g.extra.join(", ")],
+                    vec![g.part.as_str().into(), g.extra.join(", ").into()],
                 ));
             }
         }
@@ -1198,8 +1224,9 @@ impl ShellModel {
                 .session
                 .replace_plan(&pick_target, &offer.pick, c.unplace)
                 .and_then(|plan| {
-                    plan.drawn
-                        .map(|d| drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
+                    plan.drawn.map(|d| {
+                        strings::render(&drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
+                    })
                 })
         };
         // What was done: the devices and the part they have now (doc 07 §5.11); an added part says so in the command's
@@ -1335,7 +1362,7 @@ impl ShellModel {
 pub(in crate::shell) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
-) -> Vec<(String, String, String)> {
+) -> Vec<(ew_api::Text, String, String)> {
     let text = |v: &Option<Value>| v.as_ref().map(|v| value_words(session, v)).unwrap_or_default();
     let pins = fields.iter().any(|f| f.member == "cp_pattern");
     fields
@@ -1344,7 +1371,7 @@ pub(in crate::shell) fn card_fields(
         .flat_map(|f| {
             if f.member == "cp_pattern" {
                 return vec![(
-                    strings::text(key!("part-field-cps")).to_owned(),
+                    strings::keyed(key!("part-field-cps"), Vec::new()),
                     designations(f.old.as_ref()),
                     designations(f.new.as_ref()),
                 )];
@@ -1354,7 +1381,7 @@ pub(in crate::shell) fn card_fields(
                 rows.extend(section_changes(f.old.as_ref(), f.new.as_ref()));
             }
             if rows.is_empty() {
-                rows.push((member_label(&f.member), text(&f.old), text(&f.new)));
+                rows.push((member_text(&f.member), text(&f.old), text(&f.new)));
             }
             rows
         })
@@ -1370,7 +1397,7 @@ fn declared_changes(
     member: &str,
     old: Option<&Value>,
     new: Option<&Value>,
-) -> Vec<(String, String, String)> {
+) -> Vec<(ew_api::Text, String, String)> {
     use ew_api::part_fields::PART_FIELDS;
     let wrap = |v: Option<&Value>| {
         let mut m = serde_json::Map::new();
@@ -1422,7 +1449,7 @@ fn declared_changes(
             };
             let (x, y) = (rows(&a), rows(&b));
             if x != y {
-                out.push((strings::text(Key::run_time(f.word)).to_owned(), x, y));
+                out.push((strings::keyed(Key::run_time(f.word), Vec::new()), x, y));
             }
             continue;
         }
@@ -1433,7 +1460,7 @@ fn declared_changes(
                     .unwrap_or_default()
             };
             out.push((
-                strings::text(Key::run_time(f.word)).to_owned(),
+                strings::keyed(Key::run_time(f.word), Vec::new()),
                 words(x),
                 words(y),
             ));
@@ -1497,7 +1524,14 @@ fn value_words(session: Option<&ew_api::Session>, v: &Value) -> String {
     }
 }
 
-/// A member of a part as the part card names it: its declared word, else its field label.
+/// A member of a part as the part card names it: its declared word, by key, else its field label as the grid makes it from
+/// the member's path (a member no field declares: its own words, which a language switch does not change).
+fn member_text(member: &str) -> ew_api::Text {
+    declared_text(member)
+        .unwrap_or_else(|| ew_api::Text::bare(strings::field_label("part", member)))
+}
+
+/// A member of a part as a value names it: its declared word, else its field label.
 fn member_label(member: &str) -> String {
     declared_word(member).unwrap_or_else(|| strings::field_label("part", member))
 }
@@ -1583,7 +1617,7 @@ fn interface_words(p: &Value) -> String {
 /// of it changes, else its bus, role and count); per field of the PLC section Parts shows ("Channels: 8 →
 /// 16", "Pin pattern: {n+1} → X2:{n+1}"), the I/O ranges and bit map that follow the channels left out; anything else
 /// as one line "Other part data".
-fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, String, String)> {
+fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Text, String, String)> {
     let mut out = Vec::new();
     let empty = Value::Null;
     let (old, new) = (old.unwrap_or(&empty), new.unwrap_or(&empty));
@@ -1619,7 +1653,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, Str
             Some(p) => interface_words(p),
         };
         out.push((
-            strings::format(key!("part-change-interface"), &[&label]),
+            strings::keyed(key!("part-change-interface"), vec![label.as_str().into()]),
             words(x),
             words(y),
         ));
@@ -1644,7 +1678,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, Str
                 "/role" | "/channels/kind" | "/more_channels/0/kind" => strings::choice_text(&scalar(v)),
                 _ => scalar(v),
             };
-            out.push((strings::text(key).to_owned(), words(x), words(y)));
+            out.push((strings::keyed(key, Vec::new()), words(x), words(y)));
         }
     }
     // The supply pins of every group, as the form lists them.
@@ -1662,7 +1696,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, Str
             list.join(", ")
         };
         if pins(p) != pins(q) {
-            out.push((strings::text(key).to_owned(), pins(p), pins(q)));
+            out.push((strings::keyed(key, Vec::new()), pins(p), pins(q)));
         }
     }
     let slots = |v: &Value| -> Vec<u64> {
@@ -1673,7 +1707,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, Str
     };
     if slots(p) != slots(q) {
         out.push((
-            strings::text(key!("part-plc-slots")).to_owned(),
+            strings::keyed(key!("part-plc-slots"), Vec::new()),
             runs(&slots(p)),
             runs(&slots(q)),
         ));
@@ -1701,7 +1735,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(String, Str
     };
     if rest(old) != rest(new) {
         out.push((
-            strings::text(key!("part-change-other")).to_owned(),
+            strings::keyed(key!("part-change-other"), Vec::new()),
             String::new(),
             strings::text(key!("part-change-other-changed")).to_owned(),
         ));

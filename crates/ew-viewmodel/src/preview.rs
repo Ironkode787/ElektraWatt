@@ -160,25 +160,35 @@ pub struct XrefChange {
     pub after: String,
 }
 
-/// One wire whose printed number a card changes: the number before and after, and the wire's two ends in words.
+/// One wire whose printed number a card changes: the number before and after, and the wire's two ends.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct WireChange {
     /// The number before.
     pub before: String,
     /// The number after.
     pub after: String,
-    /// "from -102F1:2 to -102K1:A1"; empty where the card's model has no such wire.
-    pub ends: String,
+    /// The wire's two ends, each as the card's model names it (`-102F1:2`, `-102K1:A1`); `None` where the card's model has
+    /// no such wire. [`WireChange::ends_words`] says them.
+    pub ends: Option<[String; 2]>,
 }
 
-/// A notice of the Preview pane: its words, and for one that says a change from one value to another (a channel's
-/// new address, a page's new folio), its words before the change's arrow and after it, which the pane draws apart.
+impl WireChange {
+    /// The wire's two ends in the window's language, "from -102F1:2 to -102K1:A1"; empty where there are none.
+    pub fn ends_words(&self) -> String {
+        self.ends.as_ref().map_or_else(String::new, |[a, b]| {
+            strings::format(key!("preview-wire-ends"), &[a, b])
+        })
+    }
+}
+
+/// A notice of the Preview pane: its words by key, worded where the pane draws them ([`PreviewNotice::words`]), so an
+/// open card follows a language switch; for one that says a change from one value to another (a channel's new address,
+/// a page's new folio), its words before the change's arrow and after it ([`PreviewNotice::change`]), which the pane
+/// draws apart.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PreviewNotice {
-    /// The words; for a notice of a list, what the list holds ("Devices").
-    pub words: String,
-    /// The words before the arrow and after it.
-    pub change: Option<(String, String)>,
+    /// The words by key; for a notice of a list, what the list holds ("Devices").
+    pub(crate) words: ew_api::Text,
     /// Whether it stands under the notice before it, which heads it (an updated part's changes under its name): the pane
     /// indents it.
     pub under: bool,
@@ -189,17 +199,16 @@ pub struct PreviewNotice {
 
 impl PreviewNotice {
     /// A notice of words alone.
-    pub(crate) fn line(words: String) -> PreviewNotice {
+    pub(crate) fn line(words: ew_api::Text) -> PreviewNotice {
         PreviewNotice {
             words,
-            change: None,
             under: false,
             items: Vec::new(),
         }
     }
 
     /// A notice that names a list: what the list holds, and its items.
-    pub(crate) fn list(words: String, items: Vec<String>) -> PreviewNotice {
+    pub(crate) fn list(words: ew_api::Text, items: Vec<String>) -> PreviewNotice {
         PreviewNotice {
             items,
             ..PreviewNotice::line(words)
@@ -209,11 +218,11 @@ impl PreviewNotice {
     /// The notice in full: its words, and the whole list after them.
     pub fn text(&self) -> String {
         if self.items.is_empty() {
-            self.words.clone()
+            self.words()
         } else {
             strings::format(
                 key!("preview-notice-list"),
-                &[&self.words, &self.items.join(", ")],
+                &[&self.words(), &self.items.join(", ")],
             )
         }
     }

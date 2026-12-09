@@ -270,7 +270,7 @@ impl ShellModel {
             };
         }
         let sheets: Vec<PartSheet> = many.sheets.iter().map(|(s, _)| s.clone()).collect();
-        let title = strings::format_count(crate::count_key!("parts-many-title"), sheets.len());
+        let title = strings::counted(crate::count_key!("parts-many-title"), sheets.len(), Vec::new());
         let said = strings::format_count(crate::count_key!("parts-many-saved"), sheets.len());
         match self.save_own(&sheets, (&title, said), confirm) {
             Ok(out) => out,
@@ -303,7 +303,7 @@ impl ShellModel {
     pub(in crate::shell) fn save_own(
         &mut self,
         sheets: &[PartSheet],
-        (title, said): (&str, String),
+        (title, said): (&ew_api::Text, String),
         confirm: bool,
     ) -> Result<Outcome, (usize, PartDraftError)> {
         let (Some(session), _) = self.parts_session_mut() else {
@@ -339,13 +339,14 @@ impl ShellModel {
                 .flat_map(|p| &p.devices)
                 .map(|d| self.tag_of(d.as_uuid()))
                 .collect();
+            let title = strings::render(title);
             let said = match (sheets.len(), save.plan.is_some()) {
-                (1, true) if devices.is_empty() => strings::format(key!("parts-saved-mine-unused"), &[title]),
+                (1, true) if devices.is_empty() => strings::format(key!("parts-saved-mine-unused"), &[&title]),
                 (1, true) => strings::render(&strings::counted(
                     crate::count_key!("parts-saved-mine-project"),
                     devices.len(),
                     vec![
-                        ew_api::TextArg::Plain(title.to_owned()),
+                        ew_api::TextArg::Plain(title),
                         ew_api::TextArg::Plain(devices.join(", ")),
                     ],
                 )),
@@ -360,7 +361,8 @@ impl ShellModel {
             Outcome::Failed { message } => message.clone(),
             Outcome::Done => String::new(),
         };
-        let names: Vec<&str> = std::iter::once(title)
+        let title = strings::render(title);
+        let names: Vec<&str> = std::iter::once(title.as_str())
             .chain(save.with.iter().map(String::as_str))
             .collect();
         let message = strings::format(key!("parts-saved-project-refused"), &[&names.join(", "), &why]);
@@ -372,7 +374,7 @@ impl ShellModel {
     fn own_save_card(
         &self,
         sheets: &[PartSheet],
-        title: &str,
+        title: &ew_api::Text,
         plan: &ew_api::UpdatePlan,
         with: &[String],
     ) -> PartCard {
@@ -389,20 +391,24 @@ impl ShellModel {
                 card_fields(session, &c.fields)
                     .into_iter()
                     .map(move |(word, old, new)| match &number {
-                        Some(n) => (format!("{n} \u{b7} {word}"), old, new),
+                        Some(n) => (
+                            strings::keyed(key!("part-card-field-of"), vec![n.as_str().into(), word.into()]),
+                            old,
+                            new,
+                        ),
                         None => (word, old, new),
                     })
             })
             .collect();
         PartCard {
-            blocked: plan.refused.as_ref().map(blocked_words),
-            title: title.to_owned(),
+            blocked: plan.refused.clone(),
+            title: title.clone(),
             fields,
             devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
             pins: self.pin_lines(plan.pins.iter().map(|(d, c)| (d.as_uuid(), c))),
-            removed: plan.bom_removed.iter().map(strings::render).collect(),
-            added: plan.bom_added.iter().map(strings::render).collect(),
-            changed: plan.bom_changed.iter().map(strings::render).collect(),
+            removed: plan.bom_removed.clone(),
+            added: plan.bom_added.clone(),
+            changed: plan.bom_changed.clone(),
             drawn: self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept),
             boxes: [
                 self.box_words(&plan.boxes),
@@ -434,7 +440,7 @@ impl ShellModel {
     /// ([`PartCard::blocked`]) is said in the dialog in the error colour, its button greyed, and refused in the same
     /// words to a script and to a `confirm`ed Save.
     pub(in crate::shell) fn ask_save(&mut self, card: PartCard, confirm: bool) -> Outcome {
-        let blocked = card.blocked.clone();
+        let blocked = card.blocked_words();
         if let (true, Some(why)) = (confirm, &blocked) {
             return Outcome::Failed { message: why.clone() };
         }
@@ -614,12 +620,16 @@ impl ShellModel {
     }
 }
 
-/// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words, a
-/// sentence that starts with a capital.
-pub(in crate::shell) fn blocked_words(e: &ew_api::CmdError) -> String {
-    let words = crate::shell::tools::command_error_words(e);
-    let mut chars = words.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+impl PartCard {
+    /// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words in
+    /// the window's language, a sentence that starts with a capital; `None` where the project takes the change.
+    pub fn blocked_words(&self) -> Option<String> {
+        self.blocked.as_ref().map(|e| {
+            let words = crate::shell::tools::command_error_words(e);
+            let mut chars = words.chars();
+            chars
+                .next()
+                .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+        })
+    }
 }
