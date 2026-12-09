@@ -26,6 +26,7 @@ use super::{Outcome, ShellModel, failed};
 use crate::key;
 use crate::layout::PaneKind;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::undo_history::{HistoryContext, HistoryPane};
 
 /// An integer parameter (`step`): `Ok(None)` when absent.
@@ -148,7 +149,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `view.bottom_dock {on?}` (doc 16a §5.7, Ctrl+J; a toggle without `on`): closing closes every bottom pane
     /// through its own action and remembers them; opening reopens the remembered panes, or Messages.
     pub(crate) fn act_bottom_dock(&mut self, p: &Map<String, Value>) -> Outcome {

@@ -18,6 +18,7 @@ use crate::palette::{
     FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, form_plan, order, rank, score, split_prefix,
 };
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 
@@ -727,7 +728,9 @@ impl ShellModel {
             FormPlan::Direct => None,
         }
     }
+}
 
+impl Whole {
     /// Enter in the palette's parameter form.
     fn run_palette_form(&mut self, form: PaletteForm) -> Outcome {
         let params = match form.params() {

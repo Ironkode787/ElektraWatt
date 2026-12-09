@@ -17,6 +17,7 @@ use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
 use super::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -541,7 +542,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Enter in the creation dialog (or its Create button): the dialog's action with its non-empty fields as parameters
     /// (and its table's rows). A refusal stays in the dialog, its reason shown in the form;
     /// success closes it.
@@ -573,7 +574,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl ShellModel {
     /// A required parameter is missing: in the window the dialog opens (or says what is missing), headless the step
     /// fails.
     pub(super) fn form_missing(

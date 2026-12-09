@@ -16,7 +16,7 @@ use ew_api::ew_jobs::{Job, JobCtl, JobEnd, JobError, JobOptions};
 
 use super::said::Banner;
 use super::whole::Whole;
-use super::{Outcome, ShellModel, failed};
+use super::{Outcome, failed};
 use crate::jobs::JobKind;
 use crate::key;
 use crate::shell::Frame;
@@ -48,7 +48,7 @@ impl std::fmt::Debug for ReadJob {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Runs `read` (the file `name` read and parsed off the window's thread) as a job of the Jobs pane; its end runs
     /// the [`Finish`] it hands back (see the module documentation). A script and a headless run wait for it.
     pub(crate) fn start_read(
@@ -144,7 +144,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The end of a read: its entry leaves the Jobs pane; a cancel or a panic is said in words; else the rest of the
     /// import runs, unless another project was opened or the project closed meanwhile, which is said too.
     fn finish_read(&mut self, end: JobEnd<Finish>, pending: AfterRead) -> Outcome {

@@ -39,6 +39,7 @@ use crate::key;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::SheetSection;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -1573,7 +1574,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Follows the focused canvas's link to `dest` (the first in reading order).
     fn follow_dest(&mut self, dest: Destination) -> Outcome {
         // An Order number cell opens Parts at the part's Order number, where it is typed (doc 13 §3.7).
