@@ -602,7 +602,7 @@ part-fields-between = {", "}
 part-fields-and = {" and "}
 
 ## Ready for (doc 07 §5.7): a feature that lacks nothing, and one that reads nothing of this part
-part-ready-given = It has { $p0 }.
+part-ready-given = Filled in: { $p0 }.
 part-ready-nothing = Nothing it reads is missing.
 part-not-here-kind = It reads nothing of this kind of part.
 part-not-here-mounted = It does not stand in the cabinet by itself: this does not apply.

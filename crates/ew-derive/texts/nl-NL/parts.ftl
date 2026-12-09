@@ -598,7 +598,7 @@ part-fields-between = {", "}
 part-fields-and = {" en "}
 
 ## Klaar voor (doc 07 §5.7): een functie die niets mist, en een die niets van dit artikel leest
-part-ready-given = Het heeft { $p0 }.
+part-ready-given = Ingevuld: { $p0 }.
 part-ready-nothing = Niets wat het leest, ontbreekt.
 part-not-here-kind = Het leest niets van deze soort artikel.
 part-not-here-mounted = Het staat niet op zichzelf in de kast: dit geldt niet.
