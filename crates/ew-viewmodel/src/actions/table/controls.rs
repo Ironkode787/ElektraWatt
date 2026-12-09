@@ -174,7 +174,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // The New project dialog's fields, its Browse… and its Another project….
     with_params(
-        "name?:text, folder?:path, start?:uint, pages?:bool",
+        "name?:text, folder?:path, start?:uint, pages?:bool, wire_numbers?:bool",
         hidden(act(
             "new_project.set",
             View,
