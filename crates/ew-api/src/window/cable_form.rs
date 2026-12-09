@@ -10,7 +10,8 @@
 //!   harmonised colours of HD 308 S2 up to five cores (`2x`: BN BU; `3x`: BN BK GY; `4x`: BU BN BK GY; `2G`: BN
 //!   GNYE; `3G`: BN BU GNYE; `4G`: BN BK GY GNYE; `5G`: BN BK GY BU GNYE), and are numbered black cores beyond, the
 //!   green-yellow last; each core takes the written cross-section. A part's cores are the part's, as New cable…
-//!   makes them, a cross-section in AWG or kcmil and a colour code outside the project's colour table kept.
+//!   makes them, a cross-section in AWG or kcmil and a colour code outside the project's colour table kept; Apply
+//!   refuses a code the colour profile does not know (a foreign `BR`) in words, as the engine does anywhere.
 //! - **The rows** are the wires with the core each gets ([`Session::cable_form`]): the cores of the cable one of the
 //!   wires already belongs to, then the other wires; a wire keeps its core. A new one takes a core by what its
 //!   potential says it is ([`Session::assign_cores`]: its type, or without one a name that is a type's own word, `N`,

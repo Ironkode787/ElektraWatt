@@ -1516,7 +1516,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     };
     assert_eq!(
         own_twice(None, p).as_deref(),
-        Some("-102F1 has it as its own part already; a device has a part as its own once")
+        Some("-102F1 has it as its own part already; a device has a part as its own only once")
     );
     assert_eq!(own_twice(Some(1), p), None);
     assert_eq!(own_twice(None, other), None);
@@ -1526,7 +1526,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     match s.execute(&cmd) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.to_string(),
-            "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own once: choose another \
+            "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own only once: choose another \
              part, or replace one of its added parts instead"
         ),
         other => panic!("two own P: {other:?}"),

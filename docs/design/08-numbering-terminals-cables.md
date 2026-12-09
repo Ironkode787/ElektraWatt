@@ -217,7 +217,7 @@ Apply on the form as it opens changes nothing. A table's cross-section cell, and
 editor and in a parts table, are read by the same rule (doc 14 §8.4). A new type for an existing cable replaces its
 cores as a cable part's do (`part.assign`): the wires take the type's cores, the type's cores no wire takes are
 added, and the cable's cores the type does not name go, so the cable reads as its type; a wire left on such a core
-is refused in words ("Core 1 still has a wire, and 2x AWG2/0 has no such core: …"), never kept silently. A cable's
+is refused in words ("Core 1 still has a wire, but 2x AWG2/0 has no such core: …"), never kept silently. A cable's
 cores follow its own part alone: an added part, or one replaced on its added row, leaves them as they are. The tag
 proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'

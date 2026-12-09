@@ -385,7 +385,7 @@ error-cores-too-few = { $p0 } has { $p1 } free cores for { $p2 } wires: select f
 error-cable-type = "{ $p0 }" is not a cable type. Write it as 3G1.5 or 4x0.75, or give a cable part's number.
 error-cable-core-unknown = The cable has no core { $p0 }: its cores are { $p1 }.
 error-cable-core-twice = Core { $p0 } is given to two wires: give each wire its own core.
-error-cable-core-not-in-type = Core { $p0 } still has a wire, and { $p1 } has no such core: give that wire one of its cores ({ $p2 }) or none.
+error-cable-core-not-in-type = Core { $p0 } still has a wire, but { $p1 } has no such core: give that wire one of the type's cores ({ $p2 }) or none.
 symbol-input-limit = The symbol file exceeds the supported size or item limit.
 symbol-input-version = This symbol authoring format is not supported.
 symbol-invalid-key = Use a key with letters, numbers, dots, hyphens or underscores: { $p0 }.
@@ -453,7 +453,7 @@ error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”),
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty
 part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
 part-misfit-pe = no protective conductor for its PE wire
-part-misfit-own-twice = { $p0 } has it as its own part already; a device has a part as its own once
+part-misfit-own-twice = { $p0 } has it as its own part already; a device has a part as its own only once
 
 # The navigators' group rows (output::navigators): the bus navigator's nets and ports, the PLC navigator's modules without a station and racks, the sections, the fluid groups.
 nav-bus-logical = Logical nets
