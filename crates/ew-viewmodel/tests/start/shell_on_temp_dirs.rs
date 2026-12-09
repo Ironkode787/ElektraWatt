@@ -193,7 +193,7 @@ fn without_a_sample_the_action_is_refused_and_the_tutorials_page_still_opens() {
     match run(&mut shell, "file.open_sample", json!({})) {
         Outcome::Refused { reason } => assert_eq!(
             ew_viewmodel::strings::render(&reason),
-            "The sample project is not installed."
+            "The sample project is not installed; install ElektraWatt again to restore it."
         ),
         other => panic!("{other:?}"),
     }
