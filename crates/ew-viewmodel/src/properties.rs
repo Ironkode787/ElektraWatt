@@ -1968,7 +1968,7 @@ pub fn chip_word(p: &Provenance) -> &'static str {
             strings::text(key!("chip-word-cable"))
         }
         Provenance::Derived { via }
-            if ["via-project-default", "prop-source-project"].contains(&via.key())
+            if via.key() == "via-project-default"
                 || first_phrase(via).key() == "prop-via-built-in" =>
         {
             strings::text(key!("chip-word-default"))

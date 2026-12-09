@@ -547,7 +547,6 @@ the level and the defining entity (FR-CON-017, FR-CON-025, D-08). This is the ch
 
 | Level | Source | Can set | Example |
 |---|---|---|---|
-| 1 | Project default (`ProjectSettings.wire_default`) | all | used only by Undefined potentials |
 | 2 | Profile rule: colour row × size row, plus the PE-class rule, the bond rule and the protecting device's rating (§4.2) | colour, csa, wire part (1.0), insulation | W29: 0.75 mm², DBU |
 | 3 | `PotentialDef.props` | any | — |
 | 4 | `NetDef{scope: Signal}` (1.0, FR-CON-016) | any, including shielded and twisted | — |
@@ -573,7 +572,7 @@ the level and the defining entity (FR-CON-017, FR-CON-025, D-08). This is the ch
 $ ew query wire_props W29 --explain
 csa     0.75 mm²  level 2  size profile "0.75/1.5" row control      (24VDC-1: L+, 24 V DC → class Control)
 colour  DBU       level 2  colour profile "DBU/WH 24 V" row "24 VDC / Positive" (L+, DC, 0–120 V)
-part    —         level 1  project default (wire parts per profile from 1.0, FR-CON-033)
+part    —         not set  (wire parts per profile from 1.0, FR-CON-033)
 ```
 
 ### 4.2 Profile rules
@@ -639,9 +638,9 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     function and of its device or strip, `end_rating`), so it is never proposed below the line conductors it goes with
     (EW-POT-006 sizes a PE wire equal to them up to 16 mm²; above, this proposal is larger than EW-POT-006 asks). A bond
     wire keeps its rule.
-  - *What wins.* The rating only raises the size the size profile's row, the project default or the built-in default
-    gives (a wire whose class's size carries the rating keeps it); a potential definition's cross-section, a cable
-    core's and the wire's own override win over it. So it is a proposal the person changes in Properties, whose chip
+  - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose
+    class's size carries the rating keeps it); a potential definition's cross-section, a cable core's and the wire's
+    own override win over it. So it is a proposal the person changes in Properties, whose chip
     names its source: "potential 24V/102F1:2 · protected by -102F1, rated 16 A · IEC 60204-1:2016 Table 6, method B2,
     PVC-insulated copper, 40 °C"; its link goes to the protecting device's Parts row.
   - *What a draughtsman is told.* The protecting device is found by the flow from a supply, so where no rating sizes
@@ -667,7 +666,7 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
   the conductor's colour and cross-section; a core's conductor wins over the wire's override for
   these two, so a wire made a core takes them at once however it got there, Properties names the cable and core as
   their source and offers no override: they are changed at the cable), else its potential's definition (level 3), else the profile rows of
-  its potential's type, AC/DC, voltage and class (level 2), else the project default (level 1), else the built-in
+  its potential's type, AC/DC, voltage and class (level 2), else the built-in
   default of the class (level 0). A new wire carries no value of its own, so it follows its potential's type until a
   person sets one.
 - **PE class rule.** A PE wire takes the highest circuit class at its two ends, ranked Mains > Control > Analogue >
@@ -715,7 +714,7 @@ IEC 60445 profile maps that M like L−. Both entries are therefore marked (veri
 column and honour the circuit class (L BK, N BU, PE GNYE, FE PK, DC BU, AC control L RD), and sizes are Mains
 1.5 mm² and Control, Analogue and Bus 0.75 mm²; a potential of unknown voltage or AC/DC never matches a selector that
 constrains them. Two colour rows of equal specificity that disagree are a profile load error. The levels
-are override > conductor > potential definition > colour and size rows > project default > built-in default; net
+are override > conductor > potential definition > colour and size rows > built-in default; net
 definitions (levels 4 and 5) have no record in this format.
 
 Size profiles for the standards ship as data with `verified = false` until they have been checked against licensed

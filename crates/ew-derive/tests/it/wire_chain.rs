@@ -271,7 +271,6 @@ fn unrelated_project_edit_reexecutes_no_wire_props() {
         "wire_profiles",
         "profile_row_for",
         "end_class",
-        "wire_default_props",
     ] {
         assert_eq!(stats.family(family).re_executions, 0, "{family}: {stats:?}");
     }
@@ -360,7 +359,6 @@ fn wire_props_reads_no_project_row() {
     for family in [
         "wire_profiles",
         "profile_row_for",
-        "wire_default_props",
         "end_class",
     ] {
         assert!(
@@ -373,34 +371,15 @@ fn wire_props_reads_no_project_row() {
 }
 
 #[test]
-fn a_profile_default_and_rows_are_read_as_parts() {
+fn the_profile_rows_are_read_as_parts() {
     let model = fixture().build();
     let store = MemoStore::new(&model);
     let ps = potentials(&store.query());
-    let before = read_all(&store.query(), &ps);
-
-    // A project default that sets a member no level above it sets: every wire changes, so every potential
-    // re-executes.
-    let (after, keys) = edited(&model, |p| {
-        p.settings
-            .extra
-            .insert("wire_default".into(), json!({"insulation": "H07V-K"}));
-    });
-    store.advance(&after, &keys);
-    let got = read_all(&store.query(), &ps);
-    assert_eq!(got, read_all(&Q::new(&after), &ps), "memoised equals cold");
-    assert_ne!(got, before);
-    let stats = store.commit_stats();
-    assert_eq!(stats.family("wire_props_of").re_executions, ps.len() as u64);
-    // The profile rows do not depend on the default.
-    assert_eq!(
-        stats.family("profile_row_for").re_executions,
-        stats.family("profile_row_for").cut_offs
-    );
+    read_all(&store.query(), &ps);
 
     // A second colour row of the same selector and another colour changes no row of any potential (the first of two
     // equal rows wins): the profile rows cut off and no potential re-executes.
-    let (after2, keys2) = edited(&after, |p| {
+    let (after2, keys2) = edited(&model, |p| {
         let rows = p
             .settings
             .extra

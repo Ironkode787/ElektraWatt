@@ -411,11 +411,11 @@ pub const WIRE: View = View {
         ),
         t(
             "csa_source",
-            "where the cross-section comes from: cdp, core, rule, bond, potential, project, built-in",
+            "where the cross-section comes from: cdp, core, rule, bond, potential, built-in",
         ),
         t(
             "colour_source",
-            "where the colour comes from: cdp, core, rule, potential, project, built-in",
+            "where the colour comes from: cdp, core, rule, potential, built-in",
         ),
         t("prov_csa", "the provenance of the cross-section in words"),
         t("prov_colour", "the provenance of the colour in words"),

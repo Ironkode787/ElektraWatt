@@ -22,7 +22,7 @@ use ew_derive::{
     DevicesByStructure, DrawnPageOrder, EndClass, EndScope, FlowBfs, FunctionLinksOf, Member, PageIds,
     PageLocalNets, PageOrder, PageRef, PagelessLinks, PhysicalWiresOf, PotentialAttrsOf, PotentialId,
     PotentialNameOf, PotentialPartition, ProfileKey, ProfileRowFor, Q, Query, RailBondsQ, RailTerminalOf,
-    RailTerminals, SettingsMember, StitchGraphQ, TitleBlockValues, TocRows, WireDefaultProps, WireNumbers,
+    RailTerminals, SettingsMember, StitchGraphQ, TitleBlockValues, TocRows, WireNumbers,
     WireProfilesQ, WirePropsOf, XrefTextOf,
 };
 use ew_derive::{IpFunctions, IpInfoOf, IpPairingQ};
@@ -255,7 +255,6 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<ew_derive::StripBridges>(memo, cold, keys.devices.iter().copied(), o);
     check::<TitleBlockValues>(memo, cold, keys.page_refs.iter().copied(), o);
     check::<TocRows>(memo, cold, [()], o);
-    check::<WireDefaultProps>(memo, cold, [()], o);
     check::<WireNumbers>(memo, cold, [()], o);
     check::<WireProfilesQ>(memo, cold, [()], o);
     check::<WirePropsOf>(memo, cold, keys.potentials.iter().copied(), o);

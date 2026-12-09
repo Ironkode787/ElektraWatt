@@ -115,7 +115,6 @@ prop-source-potential = potential definition
 prop-source-colour-profile = colour profile { $p0 }
 prop-source-rating = protected by { $p0 }, rated { $p1 } A · { $p2 }
 prop-source-size-profile = size profile { $p0 }
-prop-source-project = project default
 prop-source-built-in = built-in default of derivation profile { $p0 }
 prop-via-core = from cable { $p0 }, core { $p1 }
 prop-via-potential = potential definition { $p0 }

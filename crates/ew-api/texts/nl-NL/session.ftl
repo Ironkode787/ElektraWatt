@@ -1203,7 +1203,6 @@ narrowed-marker-wires = de draden van een markering wijzigen door de markering t
 narrowed-panel-view = het aanzicht van een paneelpagina wijzigt in de eigen Eigenschappen van de pagina, onder Plaataanzicht
 narrowed-own-page = blijft op zijn pagina; verwijder het en plaats het op de andere pagina
 narrowed-released = vrijgegeven in { $p0 }; wijzigingen gaan naar de open revisie
-narrowed-file-only = het projectbestand bevat het; het venster heeft er nog geen instelling voor
 human-only-step = zijn eigen bevestigde stap
 clearance-none = geen
 clearance-sides = links { $p0 }, rechts { $p1 }, boven { $p2 }, onder { $p3 }, vóór { $p4 } mm
@@ -1375,7 +1374,6 @@ member-qet-section = QET-doorsnede
 member-eplan-part = EPLAN-artikel
 member-eplan-structure = EPLAN-structuur
 field-word-logo = Bedrijfslogo
-field-project-settings-wire-default = Standaard draadeigenschappen
 field-word-params = Parameters
 
 ## A PLC exchange the project or the file does not allow

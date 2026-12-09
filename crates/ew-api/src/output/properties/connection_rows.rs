@@ -860,7 +860,6 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
             row: CABLE_SOURCE_ROW.to_owned(),
         },
         PropSource::SizeRow { .. } => project("size_profile"),
-        PropSource::ProjectDefault => project("wire_default"),
         PropSource::BuiltIn { .. } => project(profile),
     }
 }
@@ -998,7 +997,6 @@ pub(super) fn prop_via(
             profile_name(q, "size_profile", profile, src.as_deref()),
             ew_derive::text::circuit_class(class.unwrap_or(row_class))
         ),
-        PropSource::ProjectDefault => ew_derive::text!("prop-source-project"),
         PropSource::BuiltIn { .. } => ew_derive::text!("prop-via-built-in"),
         PropSource::Override(_) => ew_derive::text!("prop-via-override"),
     }

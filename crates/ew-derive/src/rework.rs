@@ -1101,7 +1101,6 @@ fn followed_from(
         ),
         PropSource::ColourRow { .. }
         | PropSource::SizeRow { .. }
-        | PropSource::ProjectDefault
         | PropSource::BuiltIn { .. } => FollowedFrom::Rules,
     })
 }

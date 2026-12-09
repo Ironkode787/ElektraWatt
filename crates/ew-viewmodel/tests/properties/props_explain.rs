@@ -344,7 +344,7 @@ fn a_program_member_is_one_at_any_depth() {
     for path in [
         "parties[3]",
         "own.[my.field]",
-        "settings.wire_default",
+        "settings.size_profile",
         "[plugin.note]",
     ] {
         assert!(!program_member(path), "{path}");

@@ -328,7 +328,6 @@ cell-source-core = ader
 cell-source-bond = potentiaalverbinding
 cell-source-rule = regel
 cell-source-potential = potentiaal
-cell-source-project = project
 cell-source-built-in = ingebouwd
 cell-source-pair = { $p0 }/{ $p1 }
 

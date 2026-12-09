@@ -39,7 +39,7 @@ use crate::tx::TxBuilder;
 /// would only note as malformed (or, for `numbering`, a scheme it would not apply) is refused instead.
 /// `text_styles` is the typed member `ProjectSettings.text_styles`, checked by `ew_schema::check_text_styles`.
 /// Every other member is refused: the identifier set (a previewed renumber of its own, FR-NUM-014), the
-/// typed `ip_pairing` and `formatting`, `frames`, `wire_default` and members of newer formats.
+/// typed `ip_pairing` and `formatting`, `frames` and members of newer formats.
 pub const SETTABLE_SETTINGS: &[Member] = &[
     Member::Numbering,
     Member::ColourProfile,

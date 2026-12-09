@@ -302,9 +302,9 @@ pub(crate) const FIXED_SETTINGS: [&str; 5] = [
 ];
 
 /// The project settings members the program writes into `ProjectSettings.extra` (the drawing settings, the frame
-/// defaults) or reads from it (`wire_default`, which nothing sets), which are rows when the project holds them: the schema
-/// does not list them, so the catalogue does, and they are fields with their words like any other.
-pub(crate) const WRITTEN_SETTINGS: [&str; 3] = ["drawing", "frames", "wire_default"];
+/// defaults), which are rows when the project holds them: the schema does not list them, so the catalogue does, and
+/// they are fields with their words like any other.
+pub(crate) const WRITTEN_SETTINGS: [&str; 2] = ["drawing", "frames"];
 
 /// The outgoing identifiers of FR-UI-044 rule 2 (§6.1.3), with a potential's name and a structure node's code.
 const IDENTIFIERS: &[(&str, &str)] = &[
@@ -340,15 +340,9 @@ const VIEW: Why = || text!("narrowed-panel-view");
 /// Why a page item or a structure box does not move across pages.
 const PAGE: Why = || text!("narrowed-own-page");
 
-/// Why the project's default for wires is read-only: the project file holds it, and no setting of the window changes it
-/// yet.
-const FILE_ONLY: Why = || text!("narrowed-file-only");
-
-/// The narrowing table: paths the grid shows read-only for a reason of their own, settable paths and a member that only
-/// the project file holds. `below` matches the path and its members and list items; without it only the path itself
+/// The narrowing table: paths the grid shows read-only for a reason of their own and settable paths. `below` matches the path and its members and list items; without it only the path itself
 /// matches (its settable members keep their `fields.set` route).
 const NARROWED: &[(&str, &str, bool, Why)] = &[
-    ("project", "settings.wire_default", true, FILE_ONLY),
     ("revision", "author", true, SIGN_OFF),
     ("revision", "checker", true, SIGN_OFF),
     ("page_item", "kind", false, KIND),

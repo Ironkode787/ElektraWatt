@@ -30,7 +30,7 @@
 //! - `star_ip_group_with_three_targets_is_a_hub`: one source and three targets are three wires (doc 08 §3.8).
 //! - `chain_mode_pairs_in_order`: chain pairing (1,2), (3,4) in sort-key order.
 //! - `potential_def_props_are_level_3`: `PotentialDef.props` is level 3 with its provenance.
-//! - `project_default_is_level_1`: `wire_default` is level 1, the built-ins level 0.
+//! - `without_profiles_the_built_ins_are_level_0`: without profiles the built-in size is level 0.
 //! - `malformed_colour_profile_is_noted`: a malformed `colour_profile` is noted and the built-in colour applies.
 //! - `nested_junction_chain_fr_con_041`: a chain junction entering a chain junction: src -> d1 -> d2 -> d3.
 //! - `a_wire_record_has_its_typed_length_its_cable_or_none`: `wire_record_set`'s length (doc 13 §3.3).
@@ -1261,17 +1261,8 @@ fn potential_def_props_are_level_3() {
 }
 
 #[test]
-fn project_default_is_level_1() {
-    let mut fx = pair_fixture();
-    fx.project_set("settings", json!({"wire_default": {"csa": "1"}}));
-    let e = single_wire_props(&fx.build());
-    let csa = e.csa.expect("a cross-section");
-    assert_eq!(csa.value, Csa::Mm2(Dec3(1_000)));
-    assert_eq!(csa.source, PropSource::ProjectDefault);
-    assert_eq!(csa.level(), 1);
-    // The default sets no colour: the built-in one applies.
-    assert_eq!(e.colour.expect("a colour").level(), 0);
-    // Without the default and without profiles: the built-in size (Control, 0.75).
+fn without_profiles_the_built_ins_are_level_0() {
+    // Without profiles: the built-in size (Control, 0.75).
     let e = single_wire_props(&pair_fixture().build());
     let csa = e.csa.expect("a cross-section");
     assert_eq!(csa.value, Csa::Mm2(Dec3(750)));

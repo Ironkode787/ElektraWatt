@@ -528,7 +528,6 @@ pub static PROJECT: Face = Face {
         Line::topic("standards", At::Row("project/settings.process_tag_scheme")),
         Line::topic("standards", At::Row("project/settings.checks")),
         Line::topic("standards", At::Row("project/settings.fluid")),
-        Line::topic("standards", At::Row("project/settings.wire_default")),
         Line::summary("supply", At::Only("project/control_voltage")),
         Line::summary("supply", At::Only("project/rated_consumption")),
         Line::summary("supply", At::Row("project/supply.u_nom")),

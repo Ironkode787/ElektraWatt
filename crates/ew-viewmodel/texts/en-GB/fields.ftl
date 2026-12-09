@@ -1092,7 +1092,6 @@ field-help-word-country = The country of the party's address: a title block or c
 field-help-project-parties-item-personal-data = Whether the party is a person whose data must be protected.
 field-help-project-settings = The project's settings: numbering, profiles, formats and checks.
 field-help-project-settings-frames = The frame every drawn page prints on while it names none of its own: the project's default, and one for each page type that has its own; a section divider takes its type's. The lists, the generated table of contents among them, print on Frame of the lists under Drawing and never on these: the Table of contents entry frames a contents page drawn by hand.
-field-help-project-settings-wire-default = The project's default for its wires' properties, such as the cross-section, which a wire takes where nothing nearer gives one. The project file holds it, and no setting of the window changes it yet.
 field-help-project-settings-colour-profile = The colour profile: which wire colour each kind of potential gets. Change it in the wizard.
 field-help-project-settings-size-profile = The size profile: which cross-section each circuit class gets. Change it in the wizard.
 field-help-project-settings-numbering = How device tags and wire numbers are made.

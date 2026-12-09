@@ -28,8 +28,6 @@ pub enum Member {
     ColourProfile,
     /// `size_profile` (provisional, `extra`).
     SizeProfile,
-    /// `wire_default` (provisional, `extra`).
-    WireDefault,
     /// `numbering` (provisional, `extra`).
     Numbering,
     /// `frames` (provisional, `extra`).
@@ -53,7 +51,6 @@ impl Member {
             Member::IpPairing => "ip_pairing",
             Member::ColourProfile => "colour_profile",
             Member::SizeProfile => "size_profile",
-            Member::WireDefault => "wire_default",
             Member::Numbering => "numbering",
             Member::Frames => "frames",
             Member::XrefFormat => "xref_format",
@@ -65,11 +62,10 @@ impl Member {
     }
 
     /// Every member, in declaration order.
-    pub const ALL: [Member; 11] = [
+    pub const ALL: [Member; 10] = [
         Member::IpPairing,
         Member::ColourProfile,
         Member::SizeProfile,
-        Member::WireDefault,
         Member::Numbering,
         Member::Frames,
         Member::XrefFormat,
@@ -100,7 +96,7 @@ impl Member {
 /// - `colour_profile` and `size_profile`: their `rows` there (a profile without them would be read as empty);
 ///   every colour code an IEC 60757 code or a company code that the profile's `codes` declare on an IEC 60757 base;
 ///   every cross-section a positive number (mm², AWG or kcmil);
-/// - `wire_default` and `ip_pairing`: their shapes;
+/// - `ip_pairing`: its shape;
 /// - `text_styles`: [`ew_schema::check_text_styles`] (identifier keys, sizes of 0.5 … 50 mm, known weights);
 /// - `process_tag_scheme`: a text that compiles as a regular expression ([`crate::plc::process_tag_scheme`]).
 /// - `fluid`: its shape (`ew_schema::FluidSettings`); the tube values are checked by the command (FI-05).
@@ -136,7 +132,7 @@ pub fn check_member(member: Member, value: &Value) -> Result<(), SettingsIssue> 
             Ok(())
         }
         Member::XrefFormat => crate::xref::check_format_member(value),
-        Member::ColourProfile | Member::SizeProfile | Member::WireDefault => {
+        Member::ColourProfile | Member::SizeProfile => {
             crate::wire_profile::check_member(member, value)
         }
         Member::IpPairing => serde_json::from_value::<IpPairing>(value.clone())

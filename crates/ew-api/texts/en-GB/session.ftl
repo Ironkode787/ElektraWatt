@@ -1228,7 +1228,6 @@ narrowed-marker-wires = a marker's wires are changed by deleting the marker and 
 narrowed-panel-view = a panel page's view is changed in the page's own Properties, under Surface view
 narrowed-own-page = stays on its page; delete it and place it on the other page
 narrowed-released = released in { $p0 }; edits go to the open revision
-narrowed-file-only = the project file holds it; no setting of the window changes it yet
 human-only-step = its own confirmed step
 clearance-none = none
 clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in front { $p4 } mm
@@ -1401,7 +1400,6 @@ member-qet-section = QET cross-section
 member-eplan-part = EPLAN part
 member-eplan-structure = EPLAN structure
 field-word-logo = Company logo
-field-project-settings-wire-default = Wire default
 field-word-params = Parameters
 
 ## A PLC exchange the project or the file does not allow

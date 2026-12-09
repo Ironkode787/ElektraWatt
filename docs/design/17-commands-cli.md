@@ -182,8 +182,8 @@ derivation would not apply never reaches the model. It refuses:
 - colour codes that are neither IEC 60757 nor company codes declared on an IEC 60757 base;
 - cross-sections that are not positive mm², AWG or kcmil;
 - any other member name, with `InvalidParams` at `/member` listing the settable members. The identifier set has its
-  own previewed renumber (FR-NUM-014); `ip_pairing`, `formatting`, `wire_default`, `derivation_profile` and
-  newer members are refused; `formatting` is set with the languages (§2.3; [03](03-domain-model.md) §5.1).
+  own previewed renumber (FR-NUM-014); `ip_pairing`, `formatting`, `derivation_profile` and newer
+  members are refused; `formatting` is set with the languages (§2.3; [03](03-domain-model.md) §5.1).
 
 The command is `Cost::Bulk`: the preview shows `Session::derived_diff` (changed tags and cross-reference texts; adds wire properties, BOM and TOC rows and a covered-kinds flag). It is undoable as one step.
 Only the project record changes; topology stays identical. The journal records it as the top-level `settings` member

@@ -15,7 +15,6 @@
 //! | 5, 4 | `NetDef` (1.0; no record in this format) | — |
 //! | 3 | `PotentialDef.props`, first definition in ID order that sets the member | `PotentialDef` |
 //! | 2 | profile rule: colour row × size row, PE-class and bond rules | `ColourRow`, `SizeRow` |
-//! | 1 | project default `ProjectSettings.extra["wire_default"]` | `ProjectDefault` |
 //! | 0 | the built-in defaults of the derivation profile, when the project has no profile | `BuiltIn` |
 //!
 //! [`pick`] is the precedence engine: the first level, from the top, that has a value. One exception: a cable's
@@ -38,7 +37,7 @@ use crate::profile;
 use crate::query::{Policy, Query};
 use crate::settings;
 use crate::wire_profile::{
-    Attrs, ProfileKey, ProfileRow, ProfileRowFor, WireDefaultProps, attrs_of, builtin_colour_for,
+    Attrs, ProfileKey, ProfileRow, ProfileRowFor, attrs_of, builtin_colour_for,
     builtin_csa, csa_raised, own_class,
 };
 use crate::wires::{EndKind, OverrideSources, PhysicalWire, PhysicalWiresOf, WireEnd};
@@ -90,8 +89,6 @@ pub enum PropSource {
         /// The rule that chose the class.
         rule: SizeRule,
     },
-    /// Level 1: the project default.
-    ProjectDefault,
     /// Level 0: the built-in defaults of the derivation profile `profile` (its version).
     BuiltIn {
         /// The derivation profile version.
@@ -107,7 +104,6 @@ impl PropSource {
             PropSource::Conductor(_) => 6,
             PropSource::PotentialDef(_) => 3,
             PropSource::ColourRow { .. } | PropSource::SizeRow { .. } => 2,
-            PropSource::ProjectDefault => 1,
             PropSource::BuiltIn { .. } => 0,
         }
     }
@@ -140,7 +136,7 @@ impl<T> Prov<T> {
 /// ```
 /// use ew_derive::{Prov, PropSource, pick};
 ///
-/// let csa = pick([None, Some(Prov::new(15, PropSource::ProjectDefault))]);
+/// let csa = pick([None, Some(Prov::new(15, PropSource::BuiltIn { profile: "1".into() }))]);
 /// assert_eq!(csa.map(|p| p.value), Some(15));
 /// ```
 pub fn pick<T>(levels: impl IntoIterator<Item = Option<Prov<T>>>) -> Option<Prov<T>> {
@@ -198,16 +194,15 @@ pub struct WirePropsMap {
 ///   a device or a strip is the memo [`EndClass`], so a strip is read once whatever the number of wires
 ///   that end on it.
 /// - **Profiles.** The profile is read only through queries: [`ProfileRowFor`] (class, colour row and size
-///   row of an attribute set), [`WireDefaultProps`] (level 1) and, for the level-0 version string, the
-///   pinned-profile settings member. A colour-profile edit re-executes the potentials
+///   row of an attribute set) and, for the level-0 version string, the pinned-profile settings member. A colour-profile edit re-executes the potentials
 ///   whose row changed and no others; the project row itself is read by no wire-property query.
 /// - **Class.** [`EffectiveProps::class`] is the class the size rule resolved for the wire, set whenever
 ///   the wire has a potential, whichever level then supplied the cross-section.
-/// - **Cores.** The profile never recolours a core; a core without a conductor colour takes the level-1
-///   or built-in colour. Its cross-section comes from the conductor first, then the rules. A shield takes its
+/// - **Cores.** The profile never recolours a core; a core without a conductor colour takes the built-in
+///   colour. Its cross-section comes from the conductor first, then the rules. A shield takes its
 ///   cross-section and its colour from its conductor (or an override) only: none where the cable's part states none.
 /// - **No row.** A colour row that no potential attribute matches, or a class without a size row, leaves
-///   level 2 unset and the value falls to level 1 or the built-in default.
+///   level 2 unset and the value falls to the built-in default.
 #[derive(Debug)]
 pub struct WirePropsOf;
 
@@ -221,7 +216,6 @@ impl Query for WirePropsOf {
         let physical = q.get::<PhysicalWiresOf>(*key);
         let ctx = Ctx {
             q,
-            default: q.get_value_part::<WireDefaultProps>(()),
             version: profile::resolve(&settings::profile_key(q)).0.version.clone(),
         };
         let mut map = WirePropsMap::default();
@@ -247,7 +241,6 @@ impl Query for WirePropsOf {
 pub fn wire_props_below_overrides(q: &Q, key: PotentialId, wire: &PhysicalWire) -> EffectiveProps {
     let ctx = Ctx {
         q,
-        default: q.get_value_part::<WireDefaultProps>(()),
         version: profile::resolve(&settings::profile_key(q)).0.version.clone(),
     };
     let mut bare = wire.clone();
@@ -494,7 +487,6 @@ pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
 /// The reads shared by the wires of one query.
 struct Ctx<'a> {
     q: &'a Q,
-    default: Arc<WireProps>,
     version: String,
 }
 
@@ -552,22 +544,6 @@ struct Level {
     function: Option<Prov<Ident>>,
     shielded: Option<Prov<bool>>,
     twisted: Option<Prov<bool>>,
-}
-
-impl Level {
-    /// The members of a [`WireProps`] value (levels 3 and 1), all with `source`.
-    fn of_props(p: &WireProps, source: &PropSource) -> Level {
-        let src = || source.clone();
-        Level {
-            csa: set(&p.csa, src),
-            colour: set(&p.colour, src),
-            wire_part: set(&p.wire_part, src),
-            insulation: set(&p.insulation, src),
-            function: set(&p.function, src),
-            shielded: flag(p.flags.shielded, src),
-            twisted: flag(p.flags.twisted, src),
-        }
-    }
 }
 
 impl Ctx<'_> {
@@ -736,9 +712,6 @@ impl Ctx<'_> {
             )
         });
 
-        // Level 1: the project default.
-        let l1 = Level::of_props(&self.default, &PropSource::ProjectDefault);
-
         // Level 0: the built-ins of the derivation profile.
         let built_in = || PropSource::BuiltIn {
             profile: self.version.clone(),
@@ -748,7 +721,7 @@ impl Ctx<'_> {
         // Below level 3, a wire whose protecting device is rated above what that size carries by the current table
         // (a PE wire: the highest rating at its ends; no bond wire) takes the table's least size that carries it; a
         // size below the table stays (doc 08 §4.2).
-        let below = pick([csa2, l1.csa, csa0]);
+        let below = pick([csa2, csa0]);
         let size = match &below {
             Some(Prov {
                 value: Csa::Mm2(size),
@@ -778,24 +751,24 @@ impl Ctx<'_> {
         } else {
             (
                 pick([l6_csa, l7.csa, l3.csa, below]),
-                pick([l6_colour, l7.colour, l3.colour, colour2, l1.colour, colour0]),
+                pick([l6_colour, l7.colour, l3.colour, colour2, colour0]),
             )
         };
         EffectiveProps {
             csa,
             colour,
-            wire_part: pick([l7.wire_part, l3.wire_part, l1.wire_part]),
-            insulation: pick([l7.insulation, l3.insulation, l1.insulation]),
-            function: pick([l7.function, l3.function, l1.function]),
-            shielded: pick([l7.shielded, l3.shielded, l1.shielded]),
-            twisted: pick([l7.twisted, l3.twisted, l1.twisted]),
+            wire_part: pick([l7.wire_part, l3.wire_part]),
+            insulation: pick([l7.insulation, l3.insulation]),
+            function: pick([l7.function, l3.function]),
+            shielded: pick([l7.shielded, l3.shielded]),
+            twisted: pick([l7.twisted, l3.twisted]),
             class: Some(class),
         }
     }
 }
 
 /// The part a wire is cut from (doc 07 §2.5 "The parts a wire consumes"): the one its chain names (`props.wire_part`:
-/// the wire, its potential's definition, the project default), else the first wire part of the workshop stock
+/// the wire, its potential's definition), else the first wire part of the workshop stock
 /// (`ProjectSettings.workshop.stock`, in its order) whose wire section gives the wire's cross-section in mm² and its
 /// colour, else none. The wire's size and colour come from its rules, never from its part.
 pub fn wire_part_of(q: &Q, props: &EffectiveProps) -> Option<PartRef> {
@@ -847,10 +820,9 @@ mod tests {
                 profile: "p".into(),
                 row: 0,
             },
-            PropSource::ProjectDefault,
             PropSource::BuiltIn { profile: "v".into() },
         ];
-        assert_eq!(levels.clone().map(|s| s.level()), [2, 1, 0]);
+        assert_eq!(levels.clone().map(|s| s.level()), [2, 0]);
         let top = pick([
             None,
             Some(Prov::new(1, levels[0].clone())),

@@ -425,7 +425,6 @@ fn source_name(s: &PropSource) -> &'static str {
         } => "bond",
         PropSource::ColourRow { .. } | PropSource::SizeRow { .. } => "rule",
         PropSource::PotentialDef(_) => "potential",
-        PropSource::ProjectDefault => "project",
         PropSource::BuiltIn { .. } => "built-in",
     }
 }
@@ -455,7 +454,6 @@ fn source_words(q: &Q, s: &PropSource) -> String {
             ew_derive::current_table_basis()
         ),
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),
-        PropSource::ProjectDefault => ew_derive::text!("prop-source-project"),
         PropSource::BuiltIn { profile } => ew_derive::text!("prop-source-built-in", profile.as_str()),
     }
     .to_string()

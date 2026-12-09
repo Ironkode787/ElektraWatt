@@ -329,7 +329,6 @@ cell-source-core = core
 cell-source-bond = bond
 cell-source-rule = rule
 cell-source-potential = potential
-cell-source-project = project
 cell-source-built-in = built-in
 cell-source-pair = { $p0 }/{ $p1 }
 

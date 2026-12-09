@@ -196,14 +196,15 @@ entity) exposed in the property grid and `ew query --explain` (FR-CON-017, FR-CO
 
 ```mermaid
 flowchart LR
-  D["1 Project default"] --> R["2 Profile rule<br/>type x voltage x class"] --> P["3 Potential<br/>PotentialDef.props"] --> S["4 Signal<br/>NetDef scope Signal"] --> N["5 Net<br/>NetDef scope Net"] --> C["6 Connection<br/>core, bridge part, tube"] --> X["7 Connection definition point<br/>Connection.overrides"]
+  R["2 Profile rule<br/>type x voltage x class"] --> P["3 Potential<br/>PotentialDef.props"] --> S["4 Signal<br/>NetDef scope Signal"] --> N["5 Net<br/>NetDef scope Net"] --> C["6 Connection<br/>core, bridge part, tube"] --> X["7 Connection definition point<br/>Connection.overrides"]
 ```
 
 Levels 2 to 5 are evaluated once per potential (`wire_props_of(potential)`, arch §6.3). Level 6 is the connection's
 intrinsic data: a core takes colour and cross-section from its `Conductor`, a bridge from its part. Level 7 is the
 explicit override, rendered as a wire annotation. This extends arch §6.4's chain ("connection override (CDP) > net
-definition > potential definition > profile rule > project default") with the signal and intrinsic levels; it does
-not reorder it.
+definition > potential definition > profile rule") with the signal and intrinsic levels; it does not reorder it. A
+value no level sets is the built-in default of the wire's class (level 0); a project has no default of its own for
+every wire.
 
 | Wire | Potential (type, voltage) | Effective value | Provenance |
 |---|---|---|---|

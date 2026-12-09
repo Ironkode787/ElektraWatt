@@ -3,7 +3,7 @@
 
 //! The colour and size profile shims of the wire-property chain (doc 03 §5.1, doc 08 §4.2).
 //!
-//! Until `ew-schema` types `ProjectSettings.colour_profile`, `.size_profile` and `.wire_default`,
+//! Until `ew-schema` types `ProjectSettings.colour_profile` and `.size_profile`,
 //! they are read from `ProjectSettings.extra` with the JSON shapes of doc 03 §5.1 (record spellings:
 //! `l_plus`, `dc`; `Dec3` and `Csa` as strings; `ColourSpec` as an array). A member that is present but does
 //! not parse is treated as absent (`project.settings.set` refuses one); without a colour or size profile the
@@ -26,7 +26,7 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use ew_schema::{AcDc, CircuitClass, ColourCode, ColourSpec, Csa, IecColour, PotentialType, WireProps};
+use ew_schema::{AcDc, CircuitClass, ColourCode, ColourSpec, Csa, IecColour, PotentialType};
 use ew_units::Dec3;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -235,15 +235,13 @@ impl SizeProfile {
     }
 }
 
-/// The three provisional settings members, parsed: the value of [`WireProfilesQ`].
+/// The two provisional settings members, parsed: the value of [`WireProfilesQ`].
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct WireProfiles {
     /// The colour profile, if present and well-formed.
     pub(crate) colour: Option<ColourProfile>,
     /// The size profile, if present and well-formed.
     pub(crate) size: Option<SizeProfile>,
-    /// The project default (level 1); empty when absent or malformed.
-    pub(crate) default: WireProps,
 }
 
 /// Reads one member: `None` when absent or malformed (`project.settings.set` refuses a malformed one, through
@@ -252,8 +250,7 @@ fn read<T: DeserializeOwned>(value: Option<&Value>) -> Option<T> {
     serde_json::from_value::<T>(value?.clone()).ok()
 }
 
-/// Checks one provisional member (`colour_profile`, `size_profile`, else `wire_default`) with the parser
-/// [`load_members`] uses.
+/// Checks one provisional member (`colour_profile`, `size_profile`) with the parser [`load_members`] uses.
 pub(crate) fn check_member(member: crate::Member, value: &Value) -> Result<(), crate::SettingsIssue> {
     use crate::SettingsIssue as I;
     fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, crate::SettingsIssue> {
@@ -291,7 +288,7 @@ pub(crate) fn check_member(member: crate::Member, value: &Value) -> Result<(), c
             }
             Ok(())
         }
-        _ => parse::<WireProps>(value).map(drop),
+        _ => Err(I::NoChecker(member)),
     }
 }
 
@@ -356,28 +353,23 @@ fn check_colour_codes(value: &Value) -> Result<(), crate::SettingsIssue> {
     Ok(())
 }
 
-/// Parses `colour_profile`, `size_profile` and `wire_default` (the members of `ProjectSettings.extra`; `None`
-/// when absent or malformed, and the built-in defaults of the derivation profile apply).
-pub(crate) fn load_members(
-    colour: Option<&Value>,
-    size: Option<&Value>,
-    default: Option<&Value>,
-) -> WireProfiles {
+/// Parses `colour_profile` and `size_profile` (the members of `ProjectSettings.extra`; `None` when absent or
+/// malformed, and the built-in defaults of the derivation profile apply).
+pub(crate) fn load_members(colour: Option<&Value>, size: Option<&Value>) -> WireProfiles {
     WireProfiles {
         colour: read::<ColourProfileRaw>(colour).map(ColourProfile),
         size: read::<SizeProfileRaw>(size).map(SizeProfile),
-        default: read::<WireProps>(default).unwrap_or_default(),
     }
 }
 
 // -------------------------------------------------------------------------------------------------------------
 // The queries over the profiles (ARCH §6.4, ADR-0002 amendment 4 "Query shapes")
 
-/// `wire_profiles()`: the three provisional settings members, parsed. Reads the members through
+/// `wire_profiles()`: the two provisional settings members, parsed. Reads the members through
 /// `settings::member` only (never the project row). Policy Memo.
 ///
-/// Readers that need one potential's rows read [`ProfileRowFor`] and the project default [`WireDefaultProps`],
-/// so that an edit of one colour row reaches the potentials that select it and no others.
+/// Readers that need one potential's rows read [`ProfileRowFor`], so that an edit of one colour row reaches the
+/// potentials that select it and no others.
 #[derive(Debug)]
 pub struct WireProfilesQ;
 
@@ -390,28 +382,7 @@ impl Query for WireProfilesQ {
     fn run(q: &Q, _: &()) -> Arc<WireProfiles> {
         let colour = settings::member(q, Member::ColourProfile);
         let size = settings::member(q, Member::SizeProfile);
-        let default = settings::member(q, Member::WireDefault);
-        Arc::new(load_members(
-            (*colour).as_ref(),
-            (*size).as_ref(),
-            (*default).as_ref(),
-        ))
-    }
-}
-
-/// `wire_default_props()`: the project default of the wire-property chain (level 1,
-/// `ProjectSettings.extra["wire_default"]`). Policy Memo.
-#[derive(Debug)]
-pub struct WireDefaultProps;
-
-impl Query for WireDefaultProps {
-    type Key = ();
-    type Value = WireProps;
-    const FAMILY: &'static str = "wire_default_props";
-    const POLICY: Policy = Policy::Memo;
-
-    fn run(q: &Q, _: &()) -> Arc<WireProps> {
-        Arc::new(q.get::<WireProfilesQ>(()).default.clone())
+        Arc::new(load_members((*colour).as_ref(), (*size).as_ref()))
     }
 }
 
@@ -974,7 +945,7 @@ mod tests {
     }
 
     fn load_colour(rows: Value) -> WireProfiles {
-        load_members(Some(&json!({"key": "p", "rows": rows})), None, None)
+        load_members(Some(&json!({"key": "p", "rows": rows})), None)
     }
 
     fn winning_row(rows: Value, ptype: PotentialType) -> Option<usize> {

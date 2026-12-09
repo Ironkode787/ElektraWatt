@@ -324,7 +324,6 @@ pub(super) fn source_text(rec: &WireRecord) -> Cell {
         } => text!("cell-source-bond"),
         PropSource::ColourRow { .. } | PropSource::SizeRow { .. } => text!("cell-source-rule"),
         PropSource::PotentialDef(_) => text!("cell-source-potential"),
-        PropSource::ProjectDefault => text!("cell-source-project"),
         PropSource::BuiltIn { .. } => text!("cell-source-built-in"),
     };
     let size = rec.csa.as_ref().map(|p| name(&p.source));

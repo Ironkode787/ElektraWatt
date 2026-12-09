@@ -111,7 +111,6 @@ prop-source-potential = potentiaaldefinitie
 prop-source-colour-profile = kleurprofiel { $p0 }
 prop-source-rating = beveiligd door { $p0 }, { $p1 } A · { $p2 }
 prop-source-size-profile = maatprofiel { $p0 }
-prop-source-project = projectstandaard
 prop-source-built-in = ingebouwde standaard van afleidingsprofiel { $p0 }
 prop-via-core = van kabel { $p0 }, ader { $p1 }
 prop-via-potential = potentiaaldefinitie { $p0 }

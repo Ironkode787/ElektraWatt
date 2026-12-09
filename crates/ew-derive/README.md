@@ -75,7 +75,7 @@ where the documents leave the data open:
 
 | Shim | Reads | Replaced by |
 |---|---|---|
-| Colour and size profiles, wire default | `ProjectSettings.extra["colour_profile"]`, `["size_profile"]`, `["wire_default"]` in the doc 03 §5.1 shapes; absent members fall back to the built-in defaults of the derivation profile (provenance `BuiltIn`) | the typed `ProjectSettings` members (doc 03 §5.1) |
+| Colour and size profiles | `ProjectSettings.extra["colour_profile"]`, `["size_profile"]` in the doc 03 §5.1 shapes; absent members fall back to the built-in defaults of the derivation profile (provenance `BuiltIn`) | the typed `ProjectSettings` members (doc 03 §5.1) |
 
 ## Cross-references
 

@@ -1083,7 +1083,6 @@ field-help-word-country = Het land van het adres van de partij: een titelblok of
 field-help-project-parties-item-personal-data = Of de partij een persoon is wiens gegevens beschermd moeten worden.
 field-help-project-settings = De instellingen van het project: nummering, profielen, formaten en controles.
 field-help-project-settings-frames = Het kader waarop elke getekende pagina wordt afgedrukt zolang zij geen eigen kader noemt: de standaard van het project, en één voor elke paginasoort die een eigen kader heeft; een sectiescheiding neemt dat van haar soort. De lijsten, ook de gegenereerde inhoudsopgave, worden afgedrukt op Kader van de lijsten onder Tekening en nooit op deze: het kader voor Inhoudsopgave geldt voor een inhoudsopgave die met de hand getekend is.
-field-help-project-settings-wire-default = De standaard van het project voor de eigenschappen van zijn draden, zoals de doorsnede, die een draad krijgt waar niets dichterbij er een geeft. Het projectbestand bevat die, en het venster heeft er nog geen instelling voor.
 field-help-project-settings-colour-profile = Het kleurprofiel: welke aderkleur elk soort potentiaal krijgt. Wijzig het in de wizard.
 field-help-project-settings-size-profile = Het maatprofiel: welke doorsnede elke stroomkringklasse krijgt. Wijzig het in de wizard.
 field-help-project-settings-numbering = Hoe apparaatkenmerken en draadnummers gemaakt worden.
