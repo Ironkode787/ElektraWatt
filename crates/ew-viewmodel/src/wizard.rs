@@ -704,7 +704,7 @@ impl Refusal {
             Refusal::Reason(key) => strings::text(*key).to_owned(),
             Refusal::Logo(why) => strings::format(
                 key!("wizard-error-logo-refused"),
-                &[&crate::shell::tools::rejected_words("", Some(why))],
+                &[&crate::shell::tools::rejected_words(why)],
             ),
         }
     }
@@ -1949,11 +1949,9 @@ pub(crate) fn run_commands(
                 ew_api::CmdLogError::Refused { error, .. } | ew_api::CmdLogError::Failed { error, .. } => {
                     crate::shell::tools::command_error_words(error)
                 }
-                ew_api::CmdLogError::Reference {
-                    message,
-                    text: Some(t),
-                    ..
-                } => crate::shell::tools::rejected_words(message, Some(&**t)),
+                ew_api::CmdLogError::Reference { text: Some(t), .. } => {
+                    crate::shell::tools::rejected_words(t)
+                }
                 other => other.to_string(),
             };
             strings::format(key!("wizard-error-command"), &[cmd, &why])

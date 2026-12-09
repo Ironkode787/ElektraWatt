@@ -91,7 +91,7 @@ fn folio_number(folio: &str) -> Option<u32> {
 
 /// The text of a purge refusal in the window's language: its keyed text, which names no path.
 fn purge_reason(e: &PurgeError) -> String {
-    super::tools::rejected_words("", Some(&ew_api::purge_refusal(e)))
+    super::tools::rejected_words(&ew_api::purge_refusal(e))
 }
 
 impl ShellModel {

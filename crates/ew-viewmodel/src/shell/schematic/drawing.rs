@@ -392,8 +392,7 @@ impl ShellModel {
             Ok(r) => r,
             // The gate's refusal in the window's language.
             Err(e) => {
-                let why =
-                    crate::shell::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
+                let why = crate::shell::tools::rejected_words(&ew_api::asset_error_text(&e));
                 return failed(key!("error-image-refused"), &[&name, &why]);
             }
         };
@@ -448,8 +447,7 @@ impl ShellModel {
         if let Err(e) = ew_api::pixel_limit(reference.format, reference.size) {
             // In the window's language, as `image.file`'s refusal; the image by where it shows (the company logo,
             // the first folio of a page that shows it), never by its hash: the project keeps no file name.
-            let why =
-                crate::shell::tools::rejected_words(&e.to_string(), Some(&ew_api::asset_error_text(&e)));
+            let why = crate::shell::tools::rejected_words(&ew_api::asset_error_text(&e));
             let shown = project
                 .session
                 .undrawn_images()

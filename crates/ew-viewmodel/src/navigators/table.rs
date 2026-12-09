@@ -76,7 +76,7 @@ pub fn cell_text_of(text: &CellText) -> String {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             strings::format(Key::run_time(key), &args)
         }
-        CellText::Text(text) => crate::shell::tools::rejected_words("", Some(text)),
+        CellText::Text(text) => crate::shell::tools::rejected_words(text),
     }
 }
 

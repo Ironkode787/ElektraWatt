@@ -2145,7 +2145,7 @@ impl ShellModel {
                         Ok(id) => command.section = Some(Id::from_uuid(id)),
                         Err(why) => {
                             return Outcome::Failed {
-                                message: super::tools::rejected_words("", Some(&why)),
+                                message: super::tools::rejected_words(&why),
                             };
                         }
                     }

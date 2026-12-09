@@ -107,9 +107,7 @@ fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
     let mut other = Vec::new();
     for c in conflicts {
         match c {
-            MacroConflict::Refused { text, .. } => {
-                refused.push(crate::shell::tools::rejected_words("", Some(text)))
-            }
+            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::rejected_words(text)),
             MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
             MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
                 crate::count_key!("macro-conflict-pairs"),

@@ -491,7 +491,7 @@ impl ShellModel {
             Ok(parsed) => parsed.value,
             Err(InputError::Invalid(why)) => {
                 return Outcome::Failed {
-                    message: super::tools::rejected_words("", Some(&why)),
+                    message: super::tools::rejected_words(&why),
                 };
             }
             Err(InputError::UnknownPart(typed)) => return failed(key!("error-no-part"), &[&typed]),

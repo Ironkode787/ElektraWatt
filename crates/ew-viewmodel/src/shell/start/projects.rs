@@ -1026,7 +1026,7 @@ impl ShellModel {
             };
             // The record's words in the window's language.
             let record = match &row.record {
-                ew_api::TextArg::Text(t) => crate::shell::tools::rejected_words("", Some(t)),
+                ew_api::TextArg::Text(t) => crate::shell::tools::rejected_words(t),
                 other => strings::render(&ew_api::Text::bare(other.clone())),
             };
             rows.push(strings::format(key, &[&record]));
@@ -1349,7 +1349,7 @@ impl ShellModel {
             .session
             .undrawn_image_notices()
             .iter()
-            .map(|t| Banner::keyed(t.key(), tools::rejected_words("", Some(t))))
+            .map(|t| Banner::keyed(t.key(), tools::rejected_words(t)))
             .collect()
     }
 
@@ -1598,7 +1598,7 @@ impl ShellModel {
                 (Some(device), None) => Banner::of(key!("error-save-as-damaged-copy-unnamed"), &[device]),
                 (None, _) => Banner::of(
                     key!("error-save-as-damaged-copy-record"),
-                    &[&tools::rejected_words("", Some(&d.words))],
+                    &[&tools::rejected_words(&d.words)],
                 ),
             });
         }
@@ -1629,7 +1629,7 @@ impl ShellModel {
                         }
                         None => strings::format(
                             key!("toast-save-as-left-out"),
-                            &[&dir_name(&dir), &tools::rejected_words("", Some(&d.words))],
+                            &[&dir_name(&dir), &tools::rejected_words(&d.words)],
                         ),
                     };
                     self.notify_toned(text, crate::notifications::NoteTone::Warning);
@@ -1653,7 +1653,7 @@ impl ShellModel {
             Err(refusal) => {
                 return self.fail_banner(Banner::of(
                     key!("error-update-damaged"),
-                    &[&tools::rejected_words("", Some(&refusal))],
+                    &[&tools::rejected_words(&refusal)],
                 ));
             }
         };
@@ -1668,8 +1668,8 @@ impl ShellModel {
                 strings::format(
                     key!("toast-damaged-copies-not-updated"),
                     &[
-                        &tools::rejected_words("", updated.as_ref()),
-                        &tools::rejected_words("", Some(&left)),
+                        &updated.as_ref().map(tools::rejected_words).unwrap_or_default(),
+                        &tools::rejected_words(&left),
                     ],
                 ),
                 crate::notifications::NoteTone::Warning,
@@ -1677,7 +1677,7 @@ impl ShellModel {
             (Some(updated), None) => self.notify_toned(
                 strings::format(
                     key!("toast-damaged-copies-updated"),
-                    &[&tools::rejected_words("", Some(&updated))],
+                    &[&tools::rejected_words(&updated)],
                 ),
                 crate::notifications::NoteTone::Success,
             ),

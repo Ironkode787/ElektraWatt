@@ -151,10 +151,7 @@ impl ShellModel {
                 Err(why) => match to_make {
                     Some((n, made)) if n.to_string() == section.trim() => params["new_section"] = json!(made),
                     _ => {
-                        return self.form_failed(
-                            PAGE_NEW.action,
-                            crate::shell::tools::rejected_words("", Some(&why)),
-                        );
+                        return self.form_failed(PAGE_NEW.action, crate::shell::tools::rejected_words(&why));
                     }
                 },
             }

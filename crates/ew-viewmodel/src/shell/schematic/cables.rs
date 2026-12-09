@@ -399,10 +399,7 @@ impl ShellModel {
             .wire_page(wire)
             .and_then(|p| self.page_rows().iter().find(|r| r.id == p))
             .and_then(|r| project.session.connection_words(&r.folio, wire))
-            .map_or_else(
-                || wire.to_string(),
-                |t| crate::shell::tools::rejected_words("", Some(&t)),
-            )
+            .map_or_else(|| wire.to_string(), |t| crate::shell::tools::rejected_words(&t))
     }
 
     /// `cable.from_wires {tag?, type?, cores?}` (Draw ▸ Connect ▸ Cable…): the selected wires as the cores of

@@ -1200,7 +1200,7 @@ fn wire_names(session: &ew_api::Session, folio: &str, ids: &[ew_api::output::Uui
         }) => number,
         _ => session
             .connection_words(folio, *id)
-            .map(|t| super::tools::rejected_words("", Some(&t)))
+            .map(|t| super::tools::rejected_words(&t))
             .unwrap_or_default(),
     };
     let mut names: Vec<String> = ids.iter().take(NAMED).map(name).collect();

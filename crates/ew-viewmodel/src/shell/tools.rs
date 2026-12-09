@@ -2132,7 +2132,7 @@ pub(super) fn kept_of(cmd: &dyn DynCommand) -> Result<AnyCommand, CmdError> {
 /// A command error with `params` in the window's language: what [`command_failed`] says, and what a refused preview
 /// of a command shows ([`PreviewRefusal::words`]).
 pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
-    rejected_words("", Some(&command_error_text(e, params)))
+    rejected_words(&command_error_text(e, params))
 }
 
 /// A command error with `params` as a text made of keys, worded where it is drawn ([`rejected_words`]): the one path of
@@ -2244,7 +2244,7 @@ fn on_records_sentence(e: &CmdError, on: Option<&ew_api::Text>) -> String {
     match e {
         // The reason in the window's language.
         CmdError::InvalidParams { text, .. } => {
-            let message = rejected_words("", Some(&**text));
+            let message = rejected_words(text);
             match on {
                 Some(record) => {
                     strings::format(key!("props-refused-on"), &[&strings::render(record), &message])
@@ -2252,7 +2252,7 @@ fn on_records_sentence(e: &CmdError, on: Option<&ew_api::Text>) -> String {
                 None => message,
             }
         }
-        CmdError::Rejected { text, .. } => rejected_words("", Some(&**text)),
+        CmdError::Rejected { text, .. } => rejected_words(text),
         CmdError::NotFound { .. } => strings::text(key!("props-gone")).to_owned(),
         // A prevent rule, a model or history error in the window's language.
         other => command_error_words(other),
@@ -2260,13 +2260,9 @@ fn on_records_sentence(e: &CmdError, on: Option<&ew_api::Text>) -> String {
 }
 
 /// A command's own refusal in the window's language: its keyed text through the one renderer
-/// ([`strings::render_with`]), with the shell's words for the keys it names in its own terms ([`own_words`]); a
-/// refusal without a key (one of the API's own) as its English `reason`.
-pub(crate) fn rejected_words(reason: &str, text: Option<&ew_api::Text>) -> String {
-    text.map_or_else(
-        || reason.to_owned(),
-        |t| own_words(t).unwrap_or_else(|| strings::render_with(t, &own_words)),
-    )
+/// ([`strings::render_with`]), with the shell's words for the keys it names in its own terms ([`own_words`]).
+pub(crate) fn rejected_words(text: &ew_api::Text) -> String {
+    own_words(text).unwrap_or_else(|| strings::render_with(text, &own_words))
 }
 
 /// The shell's words for a text whose argument it names in its own terms: a JSON Pointer (`refusal-words-pointer`) as
@@ -2300,7 +2296,7 @@ pub(crate) fn preview_notices(notices: &[ew_api::Text]) -> Vec<crate::preview::P
 
 /// A command's notices (`Outcome::notices`) in the window's language, in their order.
 pub(crate) fn notices_words(notices: &[ew_api::Text]) -> Vec<String> {
-    notices.iter().map(|t| rejected_words("", Some(t))).collect()
+    notices.iter().map(rejected_words).collect()
 }
 
 /// The words of a notice of the Preview pane, beside the shell's other words of a command's text.
@@ -2309,7 +2305,7 @@ impl crate::preview::PreviewNotice {
     /// ([`rejected_words`]), as the row of its own the pane draws it on: starting with a capital
     /// ([`strings::sentence_start`]), as a command's notice is lower-case to stand after a title.
     pub fn words(&self) -> String {
-        strings::sentence_start(&rejected_words("", Some(&self.words))).into_owned()
+        strings::sentence_start(&rejected_words(&self.words)).into_owned()
     }
 
     /// The words before the arrow of the change the notice says (`notice-change`, a channel's new address, a page's new
@@ -2322,7 +2318,7 @@ impl crate::preview::PreviewNotice {
                 return own_words(t);
             }
             let side = |a: &ew_api::TextArg| match a {
-                ew_api::TextArg::Text(x) => rejected_words("", Some(x)),
+                ew_api::TextArg::Text(x) => rejected_words(x),
                 other => crate::strings::render(&ew_api::Text::bare(other.clone())),
             };
             match t.args() {
@@ -2339,7 +2335,7 @@ impl crate::preview::PreviewNotice {
 /// A command error that is neither an invalid parameter nor a command's refusal in the window's language, as
 /// [`reason_text`] words it: the property grid's and Find's refusals read it.
 pub(crate) fn command_error_words(e: &CmdError) -> String {
-    rejected_words("", Some(&reason_text(e)))
+    rejected_words(&reason_text(e))
 }
 
 /// The keys [`reason_text`] renders a command error by, one per reason: a test checks each has its
@@ -2486,7 +2482,7 @@ mod ft779 {
             .args()
             .iter()
             .map(|a| match a {
-                ew_api::TextArg::Text(t) => rejected_words("", Some(t)),
+                ew_api::TextArg::Text(t) => rejected_words(t),
                 other => strings::render(&ew_api::Text::bare(other.clone())),
             })
             .collect()

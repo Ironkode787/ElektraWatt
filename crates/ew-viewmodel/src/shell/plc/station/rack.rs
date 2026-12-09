@@ -1259,7 +1259,7 @@ impl ShellModel {
             match session.parse_field_input("device", "tag.frozen", &tag) {
                 Ok(_) => {}
                 Err(ew_api::output::InputError::Invalid(why)) => {
-                    return refuse(self, crate::shell::tools::rejected_words("", Some(&why)));
+                    return refuse(self, crate::shell::tools::rejected_words(&why));
                 }
                 Err(_) => return refuse(self, strings::format(key!("rack-channel-bad"), &[&tag])),
             }
@@ -1324,7 +1324,7 @@ impl ShellModel {
         let value = match parsed {
             Ok(parsed) => parsed.value,
             Err(ew_api::output::InputError::Invalid(why)) => {
-                return refuse(self, crate::shell::tools::rejected_words("", Some(&why)));
+                return refuse(self, crate::shell::tools::rejected_words(&why));
             }
             Err(_) => return refuse(self, strings::format(key!("rack-rename-plc-bad"), &[&name])),
         };
@@ -1488,7 +1488,7 @@ impl ShellModel {
         let leaf = match parsed {
             Ok(parsed) => parsed.value,
             Err(ew_api::output::InputError::Invalid(why)) => {
-                return Err(crate::shell::tools::rejected_words("", Some(&why)));
+                return Err(crate::shell::tools::rejected_words(&why));
             }
             Err(_) => return Err(strings::format(key!("rack-channel-bad"), &[text.trim()])),
         };

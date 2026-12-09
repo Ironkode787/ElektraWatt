@@ -122,7 +122,7 @@ pub fn copy_refusal(e: ew_api::window::CopyError) -> Key<'static> {
 
 /// A fragment's error in the window's language.
 pub fn fragment_words(e: &ew_api::window::FragmentError) -> String {
-    crate::shell::tools::rejected_words(&e.to_string(), Some(&e.text()))
+    crate::shell::tools::rejected_words(&e.text())
 }
 
 #[cfg(test)]

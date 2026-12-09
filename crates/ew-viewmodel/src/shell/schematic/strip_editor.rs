@@ -36,7 +36,7 @@ pub(in crate::shell) fn strip_refusal(e: StripEditError) -> Outcome {
             reason: Key::run_time(reason_key).into(),
         },
         StripEditError::Invalid(message) => Outcome::Failed {
-            message: crate::shell::tools::rejected_words("", Some(&message)),
+            message: crate::shell::tools::rejected_words(&message),
         },
         StripEditError::Command(e) => crate::shell::tools::command_failed(&e, &Value::Null),
         StripEditError::Ambiguous(choices) => failed(
@@ -469,7 +469,7 @@ impl ShellModel {
             }
             Err(StripEditError::Invalid(message)) => {
                 return Some(Outcome::Failed {
-                    message: crate::shell::tools::rejected_words("", Some(&message)),
+                    message: crate::shell::tools::rejected_words(&message),
                 });
             }
             Err(StripEditError::Command(e)) => {
@@ -657,7 +657,7 @@ impl ShellModel {
             }
             Err(StripEditError::Invalid(message)) => {
                 return Outcome::Failed {
-                    message: crate::shell::tools::rejected_words("", Some(&message)),
+                    message: crate::shell::tools::rejected_words(&message),
                 };
             }
             Err(StripEditError::Command(e)) => return crate::shell::tools::command_failed(&e, &Value::Null),

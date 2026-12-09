@@ -250,7 +250,7 @@ impl ShellModel {
                 reason: Key::run_time(reason_key).into(),
             }),
             Err(StripEditError::Invalid(message)) => Err(Outcome::Failed {
-                message: super::tools::rejected_words("", Some(&message)),
+                message: super::tools::rejected_words(&message),
             }),
             Err(StripEditError::Command(e)) => Err(super::tools::command_failed(&e, &Value::Null)),
             Err(StripEditError::Ambiguous(choices)) => Err(failed(
@@ -1116,7 +1116,7 @@ impl ShellModel {
                 key!("error-table-read-only"),
                 &[
                     &view.table.columns[col].label,
-                    &super::tools::rejected_words("", Some(&reason)),
+                    &super::tools::rejected_words(&reason),
                 ],
             );
         }
@@ -1210,7 +1210,7 @@ impl ShellModel {
             && first.route.is_none()
             && self.cell_route(&view, row, col).is_ok()
         {
-            let message = super::tools::rejected_words("", Some(message));
+            let message = super::tools::rejected_words(message);
             if let Some(m) = self.mode_mut(kind) {
                 m.error = Some(message.clone());
             }
@@ -1294,11 +1294,11 @@ impl ShellModel {
                     key!("error-table-read-only"),
                     &[
                         &view.table.columns[col].label,
-                        &super::tools::rejected_words("", Some(&reason)),
+                        &super::tools::rejected_words(&reason),
                     ],
                 ),
                 Ok(_) => Outcome::Failed {
-                    message: super::tools::rejected_words("", Some(message)),
+                    message: super::tools::rejected_words(message),
                 },
             };
         }
@@ -1795,7 +1795,7 @@ mod tests {
             ),
         ];
         let kept: Vec<ew_api::Text> = errors.iter().map(error_text).collect();
-        let words = |t: &ew_api::Text| crate::shell::tools::rejected_words("", Some(t));
+        let words = |t: &ew_api::Text| crate::shell::tools::rejected_words(t);
         let english: Vec<String> = kept.iter().map(words).collect();
         assert!(strings::set_locale("nl"));
         let dutch: Vec<String> = kept.iter().map(words).collect();

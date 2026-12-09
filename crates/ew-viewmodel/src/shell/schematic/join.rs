@@ -125,7 +125,7 @@ impl ShellModel {
             Err(_) => project
                 .session
                 .resolve_reference(text.trim())
-                .map_err(|why| crate::shell::tools::rejected_words("", Some(&why)))?,
+                .map_err(|why| crate::shell::tools::rejected_words(&why))?,
         };
         if project.session.device_tag(id).is_none() {
             return Err(strings::format(key!("error-join-not-device"), &[text]));

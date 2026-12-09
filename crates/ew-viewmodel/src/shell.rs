@@ -991,12 +991,12 @@ fn damaged_banner(damaged: &ew_api::DamagedCopy) -> said::Banner {
             Some(all) => said::Banner::of(key!("banner-damaged-copies-left-out"), &[&all]),
             None => said::Banner::of(
                 key!("banner-damaged-copy-left-out"),
-                &[&tools::rejected_words("", Some(words))],
+                &[&tools::rejected_words(words)],
             ),
         },
         ew_api::DamagedCopy { words, .. } => said::Banner::of(
             key!("banner-damaged-copy-record"),
-            &[&tools::rejected_words("", Some(words))],
+            &[&tools::rejected_words(words)],
         ),
     }
 }
@@ -1017,12 +1017,12 @@ fn damaged_banner_no_library(damaged: &ew_api::DamagedCopy) -> said::Banner {
             Some(all) => said::Banner::of(key!("banner-damaged-copies-left-out-no-library"), &[&all]),
             None => said::Banner::of(
                 key!("banner-damaged-copy-left-out-no-library"),
-                &[&tools::rejected_words("", Some(words))],
+                &[&tools::rejected_words(words)],
             ),
         },
         ew_api::DamagedCopy { words, .. } => said::Banner::of(
             key!("banner-damaged-copy-record-no-library"),
-            &[&tools::rejected_words("", Some(words))],
+            &[&tools::rejected_words(words)],
         ),
     }
 }
@@ -1033,7 +1033,7 @@ fn left_out_copies(words: &[ew_api::Text]) -> Option<String> {
         return None;
     }
     let joined = ew_api::comma_joined(words.to_vec())?;
-    Some(tools::rejected_words("", Some(&joined)))
+    Some(tools::rejected_words(&joined))
 }
 
 fn open_error_key(e: &OpenError) -> Key<'static> {
@@ -1219,7 +1219,7 @@ mod dispatch_log_tests {
 
 /// A text of `ew-api` (a key with its arguments) in the window's language, as a refusal is worded.
 pub fn text_words(text: &ew_api::Text) -> String {
-    tools::rejected_words("", Some(text))
+    tools::rejected_words(text)
 }
 
 /// Whether `EW_CONFIG_DIR` is set.
@@ -2359,14 +2359,9 @@ impl ShellModel {
                 self.command_refused(&error, tools::command_failed(&error, &params))
             }
             // An unresolved reference by its reason in the window's language.
-            Err(CmdLogError::Reference {
-                message,
-                text: Some(why),
-                ..
-            }) => failed(
-                key!("error-command"),
-                &[&tools::rejected_words(&message, Some(&*why))],
-            ),
+            Err(CmdLogError::Reference { text: Some(why), .. }) => {
+                failed(key!("error-command"), &[&tools::rejected_words(&why)])
+            }
             Err(e) => failed(key!("error-command"), &[&e.to_string()]),
         };
         if committed && outcome == Outcome::Done {

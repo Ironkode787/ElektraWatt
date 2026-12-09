@@ -1725,7 +1725,7 @@ impl ShellModel {
             .session
             .resolve_reference(&format!("tag:{tag}"))
             .map_err(|why| Outcome::Failed {
-                message: super::tools::rejected_words("", Some(&why)),
+                message: super::tools::rejected_words(&why),
             })?;
         let Some(c) = self.canvas_of(g) else {
             return Err(Outcome::refused(key!("reason-no-page")));

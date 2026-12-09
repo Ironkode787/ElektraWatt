@@ -129,7 +129,7 @@ fn tag_edit_of(shown: &str, letter: &str, counter: &str, typed: &str) -> Option<
 /// The sentence of a strip edit's refusal (the Group row's error line).
 fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> String {
     match result {
-        Err(ew_api::output::StripEditError::Invalid(m)) => crate::shell::tools::rejected_words("", Some(m)),
+        Err(ew_api::output::StripEditError::Invalid(m)) => crate::shell::tools::rejected_words(m),
         Err(ew_api::output::StripEditError::Refused(k)) => strings::text(Key::run_time(k)).to_owned(),
         Err(ew_api::output::StripEditError::Ambiguous(c)) => {
             c.iter().map(|x| x.text.as_str()).collect::<Vec<_>>().join("; ")
@@ -788,7 +788,7 @@ impl ShellModel {
                         Ok(u) => items.push(EntityRef(u)),
                         Err(why) => {
                             return Outcome::Failed {
-                                message: crate::shell::tools::rejected_words("", Some(&why)),
+                                message: crate::shell::tools::rejected_words(&why),
                             };
                         }
                     }
@@ -810,7 +810,7 @@ impl ShellModel {
                         Ok(u) => items.push(EntityRef(u)),
                         Err(why) => {
                             return Outcome::Failed {
-                                message: crate::shell::tools::rejected_words("", Some(&why)),
+                                message: crate::shell::tools::rejected_words(&why),
                             };
                         }
                     }
