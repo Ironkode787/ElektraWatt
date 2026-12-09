@@ -496,3 +496,22 @@ fn a_legend_list_holds_no_first_folio_and_no_section() {
     assert_eq!(stored(&older), (None, None), "dropped on open");
     assert_eq!(printed(&older), before);
 }
+
+/// A legend list is named as a person names it (`ew export report --block`): by its layout page's folio, which it
+/// holds as its first folio, and by its pages' folios.
+#[test]
+fn a_legend_list_is_named_by_its_layout_pages_folio() {
+    let s = common::sample();
+    let q = s.query();
+    let Some(PageRef::Drawn(layout)) = q.get::<PageOrder>(()).by_folio("902").map(|e| e.page) else {
+        panic!("the sample's panel page 902");
+    };
+    let block = (q.report_blocks().iter())
+        .find(|(_, b)| b.layout_page == Some(layout))
+        .map(|(id, _)| id)
+        .expect("its legend list");
+    for name in ["902", "902.1"] {
+        let found = ew_api::output::find_block(&q, name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(found.0, block, "{name}");
+    }
+}

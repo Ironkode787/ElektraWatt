@@ -15,7 +15,7 @@ use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::{
     Carrier, CarrierKind, Device, Enclosure, LayoutSpace, LibCopy, MountingSurface, Page, PageItemKind,
-    PageType, Part, PartRef, Placement, ReportBlock, StructureNode, SurfaceKind,
+    PageType, Part, PartRef, Placement, ReportBlock, Section, StructureNode, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -100,6 +100,18 @@ pub fn legend_layout_page(q: &Q, block: &ReportBlock) -> Option<Id<Page>> {
             *p,
         )
     })
+}
+
+/// The first folio and the section a report block's pages stand at (doc 09 §2.2): a legend list's are those of the
+/// layout page it follows ([`legend_layout_page`]), whose sub-pages its pages are (it holds none of its own); another
+/// block's are its own. A legend list whose layout page is gone has neither.
+pub fn block_folio(q: &Q, block: &ReportBlock) -> (Option<u32>, Option<Id<Section>>) {
+    if block.layout_page.is_none() {
+        return (block.first_folio, block.section);
+    }
+    legend_layout_page(q, block)
+        .and_then(|p| q.pages().get(p))
+        .map_or((None, None), |p| (Some(p.folio.number), p.folio.section))
 }
 
 // ---------------------------------------------------------------------------------------------------------

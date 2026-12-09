@@ -11,8 +11,8 @@
 //! `ew export wires` is `expected/csv/wires.csv` byte for byte. Without `--block` the block is the project's
 //! page-oriented block of the kind with the lowest first folio (ties by ID), the rule of `ew export cables|bom`.
 //!
-//! **Naming a block** ([`find_block`]): its ID (any UUID spelling), else its first folio (`908`), else the printed
-//! folio of one of its pages (a legend list's `902.1`). **Terminals**: the
+//! **Naming a block** ([`find_block`]): its ID (any UUID spelling), else its first folio (`908`; a legend list's is
+//! its layout page's, `902`), else the printed folio of one of its pages (a legend list's `902.1`). **Terminals**: the
 //! rows of each terminal-diagram block are split by strip (a data row's first row-ID component is its strip; a heading
 //! row goes with the strip of the next data row); with `--strip <tag>` the output is that strip's rows alone,
 //! without it every strip of the blocks in block order, each strip's rows after a
@@ -34,6 +34,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use ew_derive::layout::block_folio;
 use ew_derive::{BomMode, DeviceTag, PageOrder, PageRef, Q, short_tag};
 use ew_export::PdfDate;
 use ew_ids::Id;
@@ -207,8 +208,8 @@ pub fn block_kind(b: &ReportBlock) -> &'static str {
     }
 }
 
-/// The report block `name` names: its ID (any UUID spelling), else its first folio, else the printed folio of one of
-/// its pages (`902.1`).
+/// The report block `name` names: its ID (any UUID spelling), else its first folio (a legend list's is its layout
+/// page's, `902`: [`ew_derive::layout::block_folio`]), else the printed folio of one of its pages (`902.1`).
 ///
 /// # Errors
 ///
@@ -223,7 +224,7 @@ pub fn find_block(q: &Q, name: &str) -> Result<(Id<ReportBlock>, Arc<ReportBlock
     }
     let matching: Vec<(Id<ReportBlock>, Arc<ReportBlock>)> = blocks
         .iter()
-        .filter(|(_, b)| b.first_folio.is_some_and(|n| n.to_string() == name))
+        .filter(|(_, b)| block_folio(q, b).0.is_some_and(|n| n.to_string() == name))
         .map(|(id, b)| (id, Arc::clone(b)))
         .collect();
     // A block whose pages follow another page (a legend list's 902.1, doc 12 §5.4) is named by a printed folio.
@@ -252,7 +253,7 @@ fn blocks_of_kind(q: &Q, kind: &str) -> Vec<(Id<ReportBlock>, Arc<ReportBlock>)>
         .filter(|(_, b)| b.embedded.is_none() && block_kind(b) == kind)
         .map(|(id, b)| (id, Arc::clone(b)))
         .collect();
-    found.sort_by_key(|(id, b)| (b.first_folio.unwrap_or(u32::MAX), *id));
+    found.sort_by_key(|(id, b)| (block_folio(q, b).0.unwrap_or(u32::MAX), *id));
     found
 }
 

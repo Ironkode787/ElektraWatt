@@ -93,9 +93,9 @@ pub use holes::{
     rail_fixing_default,
 };
 pub use legend::{
-    CarrierLabel, CarrierLabelKind, CarrierOrder, LegendItem, LegendRow, cabinet_name, carrier_label,
-    carrier_labels, carrier_length, carrier_order, carriers_in_order, layout_legend, legend_layout_page,
-    location_text, metres_of_nm, page_surface, surface_pages,
+    CarrierLabel, CarrierLabelKind, CarrierOrder, LegendItem, LegendRow, block_folio, cabinet_name,
+    carrier_label, carrier_labels, carrier_length, carrier_order, carriers_in_order, layout_legend,
+    legend_layout_page, location_text, metres_of_nm, page_surface, surface_pages,
 };
 pub use mounting::{
     DevicePlace, DuctAssembly, Mounted, OnSurface, OnSurfaceGland, OnWhat, PlateInEnclosure, RailAssembly,
