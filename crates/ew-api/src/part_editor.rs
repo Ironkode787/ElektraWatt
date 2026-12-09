@@ -857,6 +857,8 @@ pub(crate) fn said(field: &str, text: crate::Text) -> DraftMessage {
 pub(crate) enum TechRefusal {
     /// The value is given in this unit and the text is no value in it.
     NotIn(&'static str),
+    /// The text is a number in the unit, too large for any value.
+    OutOfRange,
     /// Why the text reads as neither a number with its unit nor a word.
     Unread(crate::Text),
 }
@@ -867,6 +869,7 @@ impl TechRefusal {
         let field = format!("tech:{key}");
         match self {
             TechRefusal::NotIn(unit) => message(&field, key!("error-part-tech-unit"), &[t, unit]),
+            TechRefusal::OutOfRange => said(&field, text!("refusal-input-out-of-range", t.to_owned())),
             TechRefusal::Unread(why) => said(&field, why),
         }
     }
@@ -875,6 +878,7 @@ impl TechRefusal {
     pub(crate) fn text(self, t: &str) -> crate::Text {
         match self {
             TechRefusal::NotIn(unit) => text!("error-part-tech-unit", t.to_owned(), unit),
+            TechRefusal::OutOfRange => text!("refusal-input-out-of-range", t.to_owned()),
             TechRefusal::Unread(why) => text!("refusal-tech-value", t.to_owned(), why),
         }
     }
@@ -1357,7 +1361,7 @@ impl Session {
     pub(crate) fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, TechRefusal> {
         let t = t.trim();
         match crate::part_rows::unit_of(&format!("tech:{key}")) {
-            Some(unit) => self.tech_in_unit(unit, t).ok_or(TechRefusal::NotIn(unit)),
+            Some(unit) => self.tech_in_unit(unit, t),
             None => self.read_tech_value(t).map_err(TechRefusal::Unread),
         }
     }
@@ -1378,8 +1382,9 @@ impl Session {
 
     /// A technical value given in `unit` (`W`): its number, with the unit after it or without, and k, M or m before the
     /// unit (7.5 kW is 7500 W, 500 mA is 0.5 A); another unit, or a number the unit cannot hold to the thousandth, is
-    /// refused (`None`; [`TechRefusal::NotIn`] words it).
-    fn tech_in_unit(&self, unit: &str, t: &str) -> Option<TechVal> {
+    /// no value in the unit ([`TechRefusal::NotIn`]), a number too large for any value out of range.
+    fn tech_in_unit(&self, unit: &'static str, t: &str) -> Result<TechVal, TechRefusal> {
+        let not_in = || TechRefusal::NotIn(unit);
         let number = t.strip_suffix(unit).unwrap_or(t).trim_end();
         let (number, scale) = match number.char_indices().last() {
             Some((i, 'k')) => (&number[..i], 1_000_i64),
@@ -1389,24 +1394,29 @@ impl Session {
         };
         let number = number.trim();
         if !number.starts_with(|c: char| c.is_ascii_digit()) {
-            return None;
+            return Err(not_in());
         }
-        let parsed = self.parse_quantity_text(&format!("{number} {unit}")).ok()?;
-        let mut q: ew_schema::Quantity = serde_json::from_value(parsed).ok()?;
+        if ew_units::Dec3::parse_lenient(number) == Err(ew_units::UnitsError::DecimalOverflow) {
+            return Err(TechRefusal::OutOfRange);
+        }
+        let parsed = self
+            .parse_quantity_text(&format!("{number} {unit}"))
+            .map_err(|_| not_in())?;
+        let mut q: ew_schema::Quantity = serde_json::from_value(parsed).map_err(|_| not_in())?;
         if q.unit.symbol() != unit {
-            return None;
+            return Err(not_in());
         }
         q.value.0 = match scale {
-            s if s > 0 => q.value.0.checked_mul(s)?,
+            s if s > 0 => q.value.0.checked_mul(s).ok_or(TechRefusal::OutOfRange)?,
             s => {
                 let d = -s;
                 if q.value.0 % d != 0 {
-                    return None;
+                    return Err(not_in());
                 }
                 q.value.0 / d
             }
         };
-        Some(TechVal::Quantity(q))
+        Ok(TechVal::Quantity(q))
     }
 
     /// The draft's part item and the manufacturer documents it needs; the first message of a field that does not

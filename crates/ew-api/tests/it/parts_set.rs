@@ -534,3 +534,60 @@ fn save_refuses_a_set_my_parts_changed_under() {
     let now = s.library_part_draft(lib, item).expect("its sheet");
     assert_eq!(now.text("mech.width"), "7");
 }
+
+/// A number in a technical value's own unit that is too large for any value is out of range, not "no value in A": as
+/// typed, and with a multiplier that takes it beyond (review pass 4).
+#[test]
+fn a_technical_value_too_large_for_its_unit_is_out_of_range() {
+    let tmp = ew_testdir::Tmp::new("parts-set-tech-range");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Rated
+Example;Q-2;device;99999999999999999999 A
+                 Example;Q-3;device;10000000000000 kA
+Example;Q-4;device;16 V
+";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("tech_data.rated_current", "Rated"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let words: Vec<(String, String)> = set
+        .rows
+        .iter()
+        .map(|r| match &r.status {
+            SetStatus::Refused(SetRefusal::Field { why, .. }) => {
+                let ew_api::PartDraftError::Field(m) = why.as_ref() else {
+                    panic!("{why:?}")
+                };
+                let said = |lang| ew_api::catalogue().text_or_english(&m.text, lang);
+                (said("en-GB"), said("nl-NL"))
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        words[..2],
+        [
+            (
+                "`99999999999999999999 A` is out of range".to_owned(),
+                "`99999999999999999999 A` ligt buiten het bereik".to_owned()
+            ),
+            (
+                "`10000000000000 kA` is out of range".to_owned(),
+                "`10000000000000 kA` ligt buiten het bereik".to_owned()
+            ),
+        ]
+    );
+    assert!(
+        words[2].0.starts_with("\"16 V\" is no value in A"),
+        "{:?}",
+        words[2]
+    );
+}
