@@ -75,12 +75,7 @@ fn libraries_update_preview_includes_diff_summary_and_device_tags() {
     let copy_key = common::row_key(&shell, NavKind::Libraries, NavRole::LibCopy, "HookMacro");
     done(&mut shell, "libraries.update", json!({ "keys": [copy_key] }));
 
-    let notices: Vec<String> = shell
-        .preview_pane()
-        .notices()
-        .iter()
-        .map(|n| n.words())
-        .collect();
+    let notices: Vec<String> = shell.preview_pane().notices().iter().map(|n| n.words()).collect();
     assert!(
         !notices.is_empty(),
         "expected diff summary / affected device tags in preview notices, got {notices:?}"

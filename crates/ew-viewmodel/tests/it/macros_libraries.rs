@@ -238,7 +238,11 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     assert!(!lead.text.contains("EW-CORE-052"), "{lead:?}");
     assert!(lead.text.contains(&m.conflicts.len().to_string()), "{lead:?}");
     assert_eq!(lead.rule.as_deref(), Some("EW-CORE-052"));
-    assert!(m.conflict_lines().iter().all(|c| *c != lead.text), "{:?}", m.conflicts);
+    assert!(
+        m.conflict_lines().iter().all(|c| *c != lead.text),
+        "{:?}",
+        m.conflicts
+    );
     let summary = ew_viewmodel::script::card_summary(&shell).expect("the card's line");
     assert!(summary.starts_with(&lead.text), "{summary}");
     // The transcript's `pending` line names the rule and ends with the conflicts.
@@ -319,7 +323,11 @@ fn a_macro_card_with_conflicts_follows_the_language() {
     add_folio_106(&mut shell);
     done(&mut shell, "navigator.show", json!({"kind": "macros"}));
     let block = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU block");
-    done(&mut shell, "navigator.open", json!({"kind": "macros", "key": block}));
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({"kind": "macros", "key": block}),
+    );
     done(
         &mut shell,
         "macros.place",
@@ -336,7 +344,10 @@ fn a_macro_card_with_conflicts_follows_the_language() {
         lines
     };
     let english = said(&shell);
-    assert!(english.len() > 2, "a lead, the refusal and the pairings: {english:?}");
+    assert!(
+        english.len() > 2,
+        "a lead, the refusal and the pairings: {english:?}"
+    );
     done(&mut shell, "view.language", json!({"value": "nl"}));
     let dutch = said(&shell);
     done(&mut shell, "view.language", json!({"value": "en"}));

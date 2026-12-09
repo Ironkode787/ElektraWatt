@@ -829,7 +829,10 @@ impl ShellModel {
         };
         let mut lines = Vec::new();
         if let Some(label) = self.released_labels().last() {
-            lines.push(strings::keyed(key!("wires-renumber-released"), vec![label.into()]));
+            lines.push(strings::keyed(
+                key!("wires-renumber-released"),
+                vec![label.into()],
+            ));
         }
         if self.wire_numbering_per_potential() {
             lines.push(strings::keyed(key!("wires-renumber-per-potential"), Vec::new()));

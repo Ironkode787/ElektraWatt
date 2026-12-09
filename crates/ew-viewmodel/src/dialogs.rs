@@ -873,7 +873,10 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
 fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     let devices = devices_named(card);
     DialogSpec {
-        title: strings::format(key!("save-part-title"), &[&strings::render(&card.title), &devices]),
+        title: strings::format(
+            key!("save-part-title"),
+            &[&strings::render(&card.title), &devices],
+        ),
         body: vec![save_part_lead(card)],
         primary: DialogButton {
             // Greyed where the project refuses the change: its words stand over the buttons in the error colour.

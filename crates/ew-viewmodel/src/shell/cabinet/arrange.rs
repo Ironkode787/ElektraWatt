@@ -305,9 +305,10 @@ fn left_words(side: Side, why: InTheWay, name: impl Fn(Uuid) -> ew_api::Text) ->
 
 /// A symbol by its tag, else "a symbol", as a text where a name stands: its tag as it is, the fallback by key.
 fn symbol_name(session: &ew_api::Session, id: Uuid) -> ew_api::Text {
-    session
-        .symbol_name(id)
-        .map_or_else(|| strings::keyed(key!("arrange-a-symbol"), Vec::new()), ew_api::Text::bare)
+    session.symbol_name(id).map_or_else(
+        || strings::keyed(key!("arrange-a-symbol"), Vec::new()),
+        ew_api::Text::bare,
+    )
 }
 
 /// What stands in the way of a plan that changes nothing (doc 06a §4.9), one sentence each: the symbols left against a
@@ -497,17 +498,41 @@ fn arrange_card(
     }
     let lead = strings::keyed(
         key!("arrange-lead"),
-        vec![text(crate::shell::wiring::route_folio(folio)), text(symbols), text(routes)],
+        vec![
+            text(crate::shell::wiring::route_folio(folio)),
+            text(symbols),
+            text(routes),
+        ],
     );
     let figures = |q: &ew_api::drafting::Quality| {
         text(strings::keyed(
             key!("arrange-figures"),
             vec![
-                text(strings::counted(count_key!("arrange-crossings"), q.counts.crossings, Vec::new())),
-                text(strings::counted(count_key!("arrange-bends"), q.counts.bends, Vec::new())),
-                text(strings::counted(count_key!("arrange-straight"), q.counts.straight, Vec::new())),
-                text(strings::counted(count_key!("arrange-through"), q.counts.across_texts, Vec::new())),
-                text(strings::counted(count_key!("arrange-faults"), q.faults, Vec::new())),
+                text(strings::counted(
+                    count_key!("arrange-crossings"),
+                    q.counts.crossings,
+                    Vec::new(),
+                )),
+                text(strings::counted(
+                    count_key!("arrange-bends"),
+                    q.counts.bends,
+                    Vec::new(),
+                )),
+                text(strings::counted(
+                    count_key!("arrange-straight"),
+                    q.counts.straight,
+                    Vec::new(),
+                )),
+                text(strings::counted(
+                    count_key!("arrange-through"),
+                    q.counts.across_texts,
+                    Vec::new(),
+                )),
+                text(strings::counted(
+                    count_key!("arrange-faults"),
+                    q.faults,
+                    Vec::new(),
+                )),
             ],
         ))
     };

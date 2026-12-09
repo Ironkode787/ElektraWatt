@@ -256,7 +256,10 @@ impl ShellModel {
             ));
         }
         if !plan.continued.is_empty() {
-            rows.push(strings::keyed(key!("page-copy-continued"), names(&plan.continued)));
+            rows.push(strings::keyed(
+                key!("page-copy-continued"),
+                names(&plan.continued),
+            ));
         }
         if plan.texts_named > 0 {
             rows.push(strings::counted(
@@ -282,7 +285,10 @@ impl ShellModel {
             rows.push(strings::keyed(key!("page-copy-bus"), names(&plan.bus_devices)));
         }
         if !plan.texts_left.is_empty() {
-            rows.push(strings::keyed(key!("page-copy-texts-left"), names(&plan.texts_left)));
+            rows.push(strings::keyed(
+                key!("page-copy-texts-left"),
+                names(&plan.texts_left),
+            ));
         }
         let folios: Vec<String> = pages
             .iter()

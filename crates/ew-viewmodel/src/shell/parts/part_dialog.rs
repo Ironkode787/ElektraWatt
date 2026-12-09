@@ -557,7 +557,10 @@ impl ShellModel {
         Some(ReplaceWords {
             stands,
             values,
-            drawing: plan.drawn.as_ref().map(|d| strings::render(&drawing_words(&tag, d))),
+            drawing: plan
+                .drawn
+                .as_ref()
+                .map(|d| strings::render(&drawing_words(&tag, d))),
             // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
             layout: (plan.layout.iter())
                 .map(|t| crate::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
@@ -1218,9 +1221,8 @@ impl ShellModel {
                 .session
                 .replace_plan(&pick_target, &offer.pick, c.unplace)
                 .and_then(|plan| {
-                    plan.drawn.map(|d| {
-                        strings::render(&drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
-                    })
+                    plan.drawn
+                        .map(|d| strings::render(&drawing_words(c.tag.as_deref().unwrap_or_default(), &d)))
                 })
         };
         // What was done: the devices and the part they have now (doc 07 §5.11); an added part says so in the command's
@@ -1521,8 +1523,7 @@ fn value_words(session: Option<&ew_api::Session>, v: &Value) -> String {
 /// A member of a part as the part card names it: its declared word, by key, else its field label as the grid makes it from
 /// the member's path (a member no field declares: its own words, which a language switch does not change).
 fn member_text(member: &str) -> ew_api::Text {
-    declared_text(member)
-        .unwrap_or_else(|| ew_api::Text::bare(strings::field_label("part", member)))
+    declared_text(member).unwrap_or_else(|| ew_api::Text::bare(strings::field_label("part", member)))
 }
 
 /// A member of a part as a value names it: its declared word, else its field label.

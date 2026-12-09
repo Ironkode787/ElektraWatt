@@ -885,7 +885,9 @@ fn a_route_card_follows_the_language() {
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "layout.route", json!({}));
     let said = |s: &ShellModel| {
-        let Some(CardOrigin::Route { lead, rows, folio, .. }) = s.properties().card().map(|c| c.origin.clone())
+        let Some(CardOrigin::Route {
+            lead, rows, folio, ..
+        }) = s.properties().card().map(|c| c.origin.clone())
         else {
             panic!("a Route card")
         };
@@ -1936,7 +1938,13 @@ fn an_arrange_card_follows_the_language() {
         };
         let render = ew_viewmodel::strings::render;
         let mut lines = vec![render(&a.lead), render(&a.now), render(&a.then)];
-        lines.extend(a.parts.iter().chain(&a.wires).chain(&a.left).map(|r| render(&r.words)));
+        lines.extend(
+            a.parts
+                .iter()
+                .chain(&a.wires)
+                .chain(&a.left)
+                .map(|r| render(&r.words)),
+        );
         lines.extend(a.ways.iter().map(render));
         lines
     };

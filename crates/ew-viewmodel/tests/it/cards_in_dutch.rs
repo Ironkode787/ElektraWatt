@@ -55,7 +55,13 @@ fn said(shell: &ShellModel) -> Vec<String> {
         }
         CardOrigin::Arrange(a) => {
             out.extend(words(&[a.lead.clone(), a.now.clone(), a.then.clone()]));
-            out.extend(a.parts.iter().chain(&a.wires).chain(&a.left).map(|r| strings::render(&r.words)));
+            out.extend(
+                a.parts
+                    .iter()
+                    .chain(&a.wires)
+                    .chain(&a.left)
+                    .map(|r| strings::render(&r.words)),
+            );
             out.extend(words(&a.ways));
         }
         CardOrigin::Cabinet(c) => out.push(strings::render(&c.lead)),
@@ -99,7 +105,11 @@ fn sample(tag: &str, folio: &str) -> (Tmp, ShellModel) {
 #[test]
 fn a_reorder_card_follows_the_language() {
     let (_tmp, mut s) = sample("cards-nl-reorder", "101");
-    done(&mut s, "pages.reorder", json!({"pages": ["104"], "before": "103"}));
+    done(
+        &mut s,
+        "pages.reorder",
+        json!({"pages": ["104"], "before": "103"}),
+    );
     assert!(matches!(
         s.properties().card().map(|c| &c.origin),
         Some(CardOrigin::Reorder { .. })
@@ -135,7 +145,10 @@ fn a_move_to_page_card_follows_the_language() {
     select_ids(&mut s, &[rep]);
     done(&mut s, "edit.move_to_page", json!({"page": "103"}));
     let Some(CardOrigin::Bulk { lead: Some(_), .. }) = s.properties().card().map(|c| &c.origin) else {
-        panic!("Move to page's card: {:?}", s.properties().card().map(|c| &c.origin));
+        panic!(
+            "Move to page's card: {:?}",
+            s.properties().card().map(|c| &c.origin)
+        );
     };
     follows_the_language(&mut s, 0);
 }
@@ -178,13 +191,20 @@ fn a_part_cards_statements_read_in_the_language_of_the_window() {
     let pins = strings::counted(
         ew_viewmodel::count_key!("save-part-pins"),
         2,
-        vec!["-103Q1".into(), strings::and_list_arg(&["103".to_owned(), "104".to_owned()]), "".into()],
+        vec![
+            "-103Q1".into(),
+            strings::and_list_arg(&["103".to_owned(), "104".to_owned()]),
+            "".into(),
+        ],
     );
-    let said = || [&boxes, &pins].map(|t| strings::render(t));
+    let said = || [&boxes, &pins].map(strings::render);
     let english = said();
     assert!(strings::set_locale("nl"));
     let dutch = said();
     assert!(strings::set_locale("en"));
     assert_eq!(said(), english);
-    assert!(english.iter().zip(&dutch).all(|(en, nl)| en != nl), "{english:?} {dutch:?}");
+    assert!(
+        english.iter().zip(&dutch).all(|(en, nl)| en != nl),
+        "{english:?} {dutch:?}"
+    );
 }

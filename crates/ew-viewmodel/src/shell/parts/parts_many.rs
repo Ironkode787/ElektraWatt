@@ -341,7 +341,9 @@ impl ShellModel {
                 .collect();
             let title = strings::render(title);
             let said = match (sheets.len(), save.plan.is_some()) {
-                (1, true) if devices.is_empty() => strings::format(key!("parts-saved-mine-unused"), &[&title]),
+                (1, true) if devices.is_empty() => {
+                    strings::format(key!("parts-saved-mine-unused"), &[&title])
+                }
                 (1, true) => strings::render(&strings::counted(
                     crate::count_key!("parts-saved-mine-project"),
                     devices.len(),
