@@ -68,12 +68,14 @@ pub fn policy(targets: usize, identifier: bool, tags: usize, cost: Cost, alone: 
     }
 }
 
-/// What the sheet was fetched for: the project session, its revision and the records.
+/// What the sheet was fetched for: the project session, its revision, the records and the language its words are in.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct SheetKey {
     pub epoch: u64,
     pub rev: u64,
     pub ids: Vec<EntityRef>,
+    /// The language generation ([`strings::generation`]): another language fetches the sheet again, with the same records.
+    pub language: u64,
     /// What is chosen on the frame while Edit frame is active: the sheet is the frame's then.
     pub frame: Option<crate::tools::frame::FrameChoice>,
 }

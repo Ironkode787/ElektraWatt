@@ -125,9 +125,12 @@ The rule is built in two steps.
   is a `Text` (`strings::keyed`, `strings::counted`) or the session's typed value (a macro's `MacroConflict`, a part
   card's `CmdError` refusal), and the shell or the window words it where it is drawn, so an open card follows a
   language switch. A name (a tag, a folio, a part number) is an argument of its text. No member of a `CardOrigin` is a
-  `String` that holds a sentence; what is left as a `String` is a name, or a changed member's value as the sheet shows
-  it (`PartCard::fields`). A command's error is worded by one path (`command_failed`, `PreviewRefusal`,
-  `api_refusal`), never by its `Display`.
+  `String` that holds a sentence, and the words under a card (a column heading, an invalid cell's reason, a row's
+  label, a changed member's value, a text-slots placeholder) are keyed too; what is left as a `String` is a name or a
+  person's own text. A command's error is worded by one path (`command_failed`, `PreviewRefusal`, `api_refusal`),
+  never by its `Display`. Every kind follows a language switch, the Properties card too: the sheet's key holds the
+  language (`SheetKey::language`), so a switch fetches the sheet again with the same records, and the grid's card and
+  an open edit, which the row's key, its path and the typed text identify, stay.
 
 **Considered and not built: one preview per card.** The plans made on a throwaway engine (`UpdatePlan`,
 `EnclosurePartPlan`, `PartEditPlan`, `ReplacePlan`) would be made from the card's own preview, and the dialogs would

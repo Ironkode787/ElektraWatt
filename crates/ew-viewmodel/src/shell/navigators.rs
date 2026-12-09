@@ -1060,8 +1060,9 @@ impl ShellModel {
             .or_else(|| (first..=end).find(free))
     }
 
-    /// A language change (View ▸ Language) fetches the navigators' tables and the property sheet again, so that the
-    /// navigators' words ([`nav_words`]) and the sheet's words follow it (the end of the dispatch fetches them).
+    /// A language change (View ▸ Language) fetches the navigators' tables again, so that the navigators' words
+    /// ([`nav_words`]) follow it (the end of the dispatch fetches them); the property sheet is fetched again because its
+    /// key holds the language ([`crate::properties::SheetKey`]), and an open edit and the grid's card stay.
     pub(super) fn refetch_for_language(&mut self) {
         for n in self.navs.values_mut() {
             n.table = None;
@@ -1069,7 +1070,6 @@ impl ShellModel {
         if let Some(n) = self.pages_table.as_mut() {
             n.table = None;
         }
-        self.props.key = None;
     }
 
     // -----------------------------------------------------------------------------------------------------------

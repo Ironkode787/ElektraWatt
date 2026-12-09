@@ -242,3 +242,39 @@ fn a_quick_fix_card_follows_the_language() {
     );
     follows_the_language(&mut s, 0);
 }
+
+/// A Properties card: an edit of a row of two devices (a tag counter, which previews its tags) stays open across a
+/// language switch, reads in the new language, and still applies after it: a pending edit is not thrown away by a change
+/// of language.
+#[test]
+fn a_properties_card_stays_open_across_a_language_switch_and_still_applies() {
+    let (_tmp, mut s) = sample("cards-nl-props", "102");
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
+    );
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/tag.counter", "value": "9"}),
+    );
+    assert!(
+        matches!(
+            s.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::Properties)
+        ),
+        "the Properties card: {:?}",
+        s.properties().card().map(|c| &c.origin)
+    );
+    follows_the_language(&mut s, 0);
+    // Still pending after the switch and back, on the same revision: Apply commits it.
+    let rev = s.revision();
+    assert_eq!(
+        s.properties().card().map(|c| c.preview.status(rev.unwrap())),
+        Some(ew_viewmodel::tools::PreviewStatus::Ready)
+    );
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(s.revision(), rev.map(|r| r + 1), "the edit applied in one step");
+    assert!(s.properties().card().is_none());
+}

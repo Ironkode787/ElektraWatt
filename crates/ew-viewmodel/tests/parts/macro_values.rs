@@ -158,11 +158,21 @@ fn a_typed_value_wins_over_the_value_set_and_the_default() {
     let m = card(&shell);
     let pt = m.fields.iter().find(|f| f.name == "pt").expect("the pt field");
     assert_eq!(
-        (pt.ty.as_str(), pt.placeholder.as_str(), pt.value.as_str()),
+        (
+            pt.ty.as_str(),
+            ew_viewmodel::strings::render(&pt.placeholder).as_str(),
+            pt.value.as_str()
+        ),
         ("process_tag", "PSU-D", "")
     );
     let n = m.fields.iter().find(|f| f.name == "n").expect("the n field");
-    assert_eq!((n.ty.as_str(), n.placeholder.as_str()), ("tag_counter", ""));
+    assert_eq!(
+        (
+            n.ty.as_str(),
+            ew_viewmodel::strings::render(&n.placeholder).as_str()
+        ),
+        ("tag_counter", "")
+    );
     done(&mut shell, "macros.value_set", json!({"name": "a"}));
     assert_eq!(card(&shell).fields[0].placeholder, "PSU-A");
     done(

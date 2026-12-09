@@ -487,8 +487,9 @@ pub struct MacroField {
     pub name: String,
     /// The variable type's word (`text`, `number`, `bool`, `tag_counter`, …).
     pub ty: String,
-    /// What the variable takes without a typed value: the chosen value set's value, else the default; empty for none.
-    pub placeholder: String,
+    /// What the variable takes without a typed value: the chosen value set's value, else the default; empty for none. A
+    /// text slots' words are keyed, worded where the field is drawn.
+    pub placeholder: ew_api::Text,
     /// The typed value, empty for none.
     pub value: String,
     /// The command's refusal of the typed value, by key ([`MacroField::reason`] words it); `None` when it is taken.

@@ -224,11 +224,14 @@ fn slots_value(text: &str) -> Option<Value> {
 }
 
 /// A text-slots value in words, as [`slots_value`] reads them back, its numbers with the project's decimal
-/// separator (`comma`) and its two coordinates separated by `; ` in every language; `None`
-/// for a list that is not one of slot overrides.
-fn slots_text(items: &[Value], comma: bool) -> Option<String> {
+/// separator (`comma`) and its two coordinates separated by `; ` in every language; `None` for a list that is not one of
+/// slot overrides. The words of a slot are keyed texts, worded where the value is drawn, its numbers as they are.
+fn slots_arg(items: &[Value], comma: bool) -> Option<ew_api::TextArg> {
+    use ew_api::TextArg;
+    let word = |key: strings::Key<'static>| TextArg::Text(strings::keyed(key, Vec::new()));
+    let then = |key: strings::Key<'static>, rest: String| strings::joined(vec![word(key), rest.into()], "");
     if items.is_empty() {
-        return Some(strings::text(key!("macro-slots-default")).to_owned());
+        return Some(word(key!("macro-slots-default")));
     }
     let mut clauses = Vec::new();
     for item in items {
@@ -237,47 +240,56 @@ fn slots_text(items: &[Value], comma: bool) -> Option<String> {
         if let Some(pos) = item.get("pos") {
             let x = pos.get(0)?.as_i64()?;
             let y = pos.get(1)?.as_i64()?;
-            parts.push(format!(
-                "{} {}; {} mm",
-                strings::text(key!("macro-slots-at")),
-                ew_api::output::mm_words(i128::from(x), comma),
-                ew_api::output::mm_words(i128::from(y), comma)
+            parts.push(then(
+                key!("macro-slots-at"),
+                format!(
+                    " {}; {} mm",
+                    ew_api::output::mm_words(i128::from(x), comma),
+                    ew_api::output::mm_words(i128::from(y), comma)
+                ),
             ));
         }
         if let Some(angle) = item.get("angle") {
-            parts.push(format!(
-                "{} {}°",
-                strings::text(key!("macro-slots-turned")),
-                ew_api::output::mm_words(i128::from(angle.as_i64()?) * 1000, comma)
+            parts.push(then(
+                key!("macro-slots-turned"),
+                format!(
+                    " {}°",
+                    ew_api::output::mm_words(i128::from(angle.as_i64()?) * 1000, comma)
+                ),
             ));
         }
         match item.get("visible").and_then(Value::as_bool) {
-            Some(true) => parts.push(strings::text(key!("macro-slots-shown")).to_owned()),
-            Some(false) => parts.push(strings::text(key!("macro-slots-hidden")).to_owned()),
+            Some(true) => parts.push(word(key!("macro-slots-shown"))),
+            Some(false) => parts.push(word(key!("macro-slots-hidden"))),
             None => {}
         }
-        let slot = format!("{} {}", strings::text(key!("macro-slots-slot")), slot + 1);
+        let slot = then(key!("macro-slots-slot"), format!(" {}", slot + 1));
         clauses.push(if parts.is_empty() {
             slot
         } else {
-            format!("{slot}: {}", parts.join(", "))
+            strings::joined(vec![slot, ": ".into(), strings::joined(parts, ", ")], "")
         });
     }
-    Some(clauses.join("; "))
+    Some(strings::joined(clauses, "; "))
 }
 
 /// A variable's value as the card and the value-set table show it: a text as it is, a part by its copy ID, a list of
 /// text slots in words with the project's decimal separator (`comma`), any other value as its JSON text.
 fn value_text(v: &Value, comma: bool) -> String {
-    match v {
-        Value::Array(items) => slots_text(items, comma).unwrap_or_else(|| v.to_string()),
-        Value::String(s) => s.clone(),
+    strings::render(&value_words(v, comma))
+}
+
+/// [`value_text`] by key, which a card keeps and words where it is drawn.
+fn value_words(v: &Value, comma: bool) -> ew_api::Text {
+    ew_api::Text::bare(match v {
+        Value::Array(items) => slots_arg(items, comma).unwrap_or_else(|| v.to_string().into()),
+        Value::String(s) => s.clone().into(),
         Value::Object(o) => match o.get("copy") {
-            Some(Value::String(c)) => c.clone(),
-            _ => v.to_string(),
+            Some(Value::String(c)) => c.clone().into(),
+            _ => v.to_string().into(),
         },
-        other => other.to_string(),
-    }
+        other => other.to_string().into(),
+    })
 }
 
 /// The typed values of a macro card's fields by variable name (blank fields left out).
@@ -677,8 +689,7 @@ impl ShellModel {
                 placeholder: set_values
                     .and_then(|s| s.get(name))
                     .or(default.as_ref())
-                    .map(|v| value_text(v, comma))
-                    .unwrap_or_default(),
+                    .map_or_else(|| ew_api::Text::bare(""), |v| value_words(v, comma)),
                 value: typed.get(name).cloned().unwrap_or_default(),
                 error: None,
             })
@@ -1330,6 +1341,29 @@ impl ShellModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// [`slots_arg`] worded now.
+    fn slots_text(items: &[Value], comma: bool) -> Option<String> {
+        slots_arg(items, comma).map(|a| strings::render(&ew_api::Text::bare(a)))
+    }
+
+    /// A card's field keeps its placeholder as the text it was made as (here in English), and words it where it is drawn:
+    /// after a language switch the same text reads in Dutch, and back in English as it did.
+    #[test]
+    fn a_placeholder_made_in_english_reads_in_dutch_after_a_switch() {
+        let slots = json!([
+            {"slot": 1, "pos": [10_000_000, -5_500_000], "angle": 90_000, "visible": false},
+            {"slot": 2, "visible": true}
+        ]);
+        let kept = value_words(&slots, false);
+        let english = strings::render(&kept);
+        assert!(strings::set_locale("nl"));
+        let dutch = strings::render(&kept);
+        assert!(strings::set_locale("en"));
+        assert_ne!(english, dutch);
+        assert_eq!(strings::render(&kept), english);
+        assert_eq!(english, value_text(&slots, false));
+    }
 
     #[test]
     fn keys_are_lower_case_words_joined_by_dashes() {

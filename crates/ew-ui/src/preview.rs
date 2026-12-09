@@ -713,7 +713,9 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
                 .add(
                     egui::TextEdit::singleline(&mut text)
                         .id(id)
-                        .hint_text(RichText::new(&f.placeholder).color(t.text_tertiary.color32()))
+                        .hint_text(
+                            RichText::new(strings::render(&f.placeholder)).color(t.text_tertiary.color32()),
+                        )
                         .desired_width(field_width)
                         .min_size(egui::vec2(0.0, t.size_control)),
                 )

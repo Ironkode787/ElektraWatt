@@ -414,6 +414,7 @@ impl ShellModel {
             epoch,
             rev,
             ids: self.sheet_ids(),
+            language: strings::generation(),
             frame: self.frame_choice().cloned(),
         };
         if self.props.key.as_ref() == Some(&key) {
@@ -424,6 +425,21 @@ impl ShellModel {
             .key
             .as_ref()
             .is_some_and(|k| k.epoch == key.epoch && k.ids == key.ids);
+        // Another language with the same records: what the sheet had open in words (a choice list, a popup, the notes
+        // under rows) goes with them, and the edit and the card stay, which the row's key, its path and the typed text
+        // identify.
+        if same_records
+            && self
+                .props
+                .key
+                .as_ref()
+                .is_some_and(|k| k.language != key.language)
+        {
+            self.props.error = None;
+            self.props.choices = None;
+            self.props.popup = None;
+            self.props.notes.clear();
+        }
         if !same_records {
             // Another selection: an open edit, its choices, a popup and the card go; the row cursor follows.
             self.props.edit = None;
