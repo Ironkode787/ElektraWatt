@@ -213,8 +213,8 @@ products** (FR-PRT-006) assign like parts; their components feed the component-m
 The command is **`part.assign`** `{devices, part,
 copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default, Add part…: the part added to the device with a
 number, every entry of its template made an unplaced auxiliary function carrying it, none for a part without a template;
-a device without a main function, made without a symbol, takes it as an added part too, with no function made, since
-no auxiliary function stands without a main), `replace_all` (the part becomes the
+a device without a main function, made without a symbol, takes it as its own where it has no part of its own yet, and
+as an added part with no function made where it has one, since no auxiliary function stands without a main), `replace_all` (the part becomes the
 devices' only use, their own; the added parts that leave take their functions along where neither is drawn nor wired,
 else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept;
 without `from` the device's own part, Choose part…: its own use swapped in its place, or one given to a device that

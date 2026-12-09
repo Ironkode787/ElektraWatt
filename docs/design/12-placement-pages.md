@@ -150,7 +150,7 @@ engine gives the number on every path that makes a use, and none leaves it to it
 
 | Where a use is made | Command | Its number |
 |---|---|---|
-| Add part… (Properties, the part dialog, J onto a device) | `part.assign` mode `append` | the lowest free one, which the command gives; on a device without a main function too, an added part with no function made (EW-INV-002 lets no auxiliary function stand without a main) |
+| Add part… (Properties, the part dialog, J onto a device) | `part.assign` mode `append` | the lowest free one, which the command gives. A device without a main function takes the part as its own, without a number, where it has no part of its own yet (the window calls it the device's part, and Choose part… replaces it), and as an added part with no function made where it has one (EW-INV-002 lets no auxiliary function stand without a main; the window calls it an added part, and Remove part takes it off) |
 | Choose part…, Replace part…, a part replaced project-wide | `part.assign` mode `replace` (without `from`: the own part) or `replace_all` | the own part has none; a use replaced by its copy keeps its number |
 | The Parts row, the strip editor's Part cell, a script | `fields.set` of a device's `parts` | the normaliser `part_numbers`: a use without a number whose copy an earlier use without a number of the device holds takes the lowest free number, in the order of the uses; a list that gives one number twice is refused in words (EW-INV-027) |
 | A table import, the QET import (through the table import), the EPLAN imports | `import.apply` | the normaliser `part_numbers`, as above |
