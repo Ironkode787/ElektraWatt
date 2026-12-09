@@ -781,10 +781,10 @@ fn a_module_is_re_addressed_with_its_old_to_new_preview() {
     assert!(
         notices
             .iter()
-            .any(|n| n.starts_with("channel 0 of -104A1-A2: Q10.0 → ")),
+            .any(|n| n.starts_with("Channel 0 of -104A1-A2: Q10.0 → ")),
         "{notices:?}"
     );
-    h.get_by_label_contains("channel 0 of -104A1-A2: Q10.0");
+    h.get_by_label_contains("Channel 0 of -104A1-A2: Q10.0");
     support::off_chrome(&h, "Apply")
         .expect("the card's Apply")
         .click();

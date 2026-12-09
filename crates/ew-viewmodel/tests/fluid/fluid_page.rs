@@ -68,14 +68,14 @@ fn a_silencer_autoconnects_to_a_free_fluid_port_with_a_fluid_line() {
 }
 
 /// The members Generate overview… previews on each page, by folio, from the Preview pane's notices
-/// (`page <folio>: <tag>, <tag>, …`; the mark of a page it adds, `<folio> (new page)`, left out).
+/// (`Page <folio>: <tag>, <tag>, …`; the mark of a page it adds, `<folio> (new page)`, left out).
 fn overview_pages(s: &ShellModel) -> Vec<(String, Vec<String>)> {
     s.preview_pane()
         .notices()
         .iter()
         .map(|n| n.words())
         .filter_map(|n| {
-            let (folio, members) = n.strip_prefix("page ")?.split_once(": ")?;
+            let (folio, members) = n.strip_prefix("Page ")?.split_once(": ")?;
             Some((
                 folio.split(' ').next().unwrap_or_default().to_owned(),
                 members.split(", ").map(str::to_owned).collect(),

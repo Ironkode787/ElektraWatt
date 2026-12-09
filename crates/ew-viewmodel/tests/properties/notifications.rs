@@ -98,6 +98,30 @@ fn a_toasts_undo_works_from_the_log_and_expires_after_another_commit() {
     s.shutdown();
 }
 
+/// A toast whose language puts the changed field first ("aantal ingesteld op 8 apparaten") starts with a capital: the
+/// field's label is in sentence case inside the sentence, and the sentence starts where it is made.
+#[test]
+fn a_toast_that_leads_with_the_field_starts_with_a_capital() {
+    let tmp = Tmp::new("jb6-capital");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    done(&mut s, "select.set", json!({"refs": terminals()}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/parts[0].qty", "value": "2"}),
+    );
+    let toast = s
+        .toast()
+        .expect("the toast of a commit on 8 devices")
+        .text
+        .clone();
+    assert!(toast.contains(" ingesteld op 8 "), "{toast}");
+    assert!(toast.starts_with(char::is_uppercase), "{toast}");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    s.shutdown();
+}
+
 #[test]
 fn the_toasts_of_a_closed_project_leave_the_screen_and_their_undo_expires() {
     let tmp = Tmp::new("jb6-close");

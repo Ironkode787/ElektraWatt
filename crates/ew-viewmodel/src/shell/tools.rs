@@ -2306,13 +2306,15 @@ pub(crate) fn notices_words(notices: &[ew_api::Text]) -> Vec<String> {
 /// The words of a notice of the Preview pane, beside the shell's other words of a command's text.
 impl crate::preview::PreviewNotice {
     /// The notice in the window's language, with the shell's own words for what a command names in its own terms
-    /// ([`rejected_words`]).
+    /// ([`rejected_words`]), as the row of its own the pane draws it on: starting with a capital
+    /// ([`strings::sentence_start`]), as a command's notice is lower-case to stand after a title.
     pub fn words(&self) -> String {
-        rejected_words("", Some(&self.words))
+        strings::sentence_start(&rejected_words("", Some(&self.words))).into_owned()
     }
 
     /// The words before the arrow of the change the notice says (`notice-change`, a channel's new address, a page's new
-    /// folio) and after it, which the pane draws apart; `None` for a notice that says none.
+    /// folio), starting with a capital as [`Self::words`], and after it, which the pane draws apart; `None` for a notice
+    /// that says none.
     pub fn change(&self) -> Option<(String, String)> {
         const MARK: char = '\u{1f}';
         let marked = |t: &ew_api::Text| -> Option<String> {
@@ -2330,7 +2332,7 @@ impl crate::preview::PreviewNotice {
         };
         strings::render_with(&self.words, &marked)
             .split_once(MARK)
-            .map(|(a, b)| (a.to_owned(), b.to_owned()))
+            .map(|(a, b)| (strings::sentence_start(a).into_owned(), b.to_owned()))
     }
 }
 

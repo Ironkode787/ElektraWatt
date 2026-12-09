@@ -725,23 +725,22 @@ impl ShellModel {
             Outcome::Done => {
                 self.close_edit(gesture.nav);
                 let rows = gesture.rows();
-                self.notify(
-                    strings::format(
-                        key!("toast-set"),
-                        &[
-                            // Sentence case, "Set address on 1 channel".
-                            &gesture
-                                .column_labels()
-                                .into_iter()
-                                .map(|t| strings::in_sentence(&strings::render(t)))
-                                .collect::<Vec<_>>()
-                                .join(", "),
-                            &rows.to_string(),
-                            &rows_word(gesture.nav, rows),
-                        ],
-                    ),
-                    true,
+                let set = strings::format(
+                    key!("toast-set"),
+                    &[
+                        // Sentence case, "Set address on 1 channel".
+                        &gesture
+                            .column_labels()
+                            .into_iter()
+                            .map(|t| strings::in_sentence(&strings::render(t)))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        &rows.to_string(),
+                        &rows_word(gesture.nav, rows),
+                    ],
                 );
+                // A capital where a language puts the columns first ("Functietekst ingesteld op 2 klemmen.").
+                self.notify(strings::sentence_start(&set).into_owned(), true);
             }
             Outcome::Failed { message } if gesture.kind == GestureKind::Edit => {
                 if let Some(m) = self.mode_mut(gesture.nav) {

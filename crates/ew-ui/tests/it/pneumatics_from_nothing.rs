@@ -318,7 +318,7 @@ fn a_valve_terminal_is_built_from_nothing_and_its_overview_generated() {
     let page = notices
         .iter()
         .find(|n| n.contains("(new page)") && n.contains(&terminal))
-        .and_then(|n| n.strip_prefix("page "))
+        .and_then(|n| n.strip_prefix("Page "))
         .and_then(|n| n.split([':', ' ']).next())
         .unwrap_or_else(|| panic!("a new overview page: {notices:?}"))
         .to_owned();
@@ -1559,7 +1559,7 @@ fn round3_the_generated_overview_stands_in_the_frame_readable_and_titled() {
     let page = notices
         .iter()
         .find(|n| n.contains("(new page)"))
-        .and_then(|n| n.strip_prefix("page "))
+        .and_then(|n| n.strip_prefix("Page "))
         .and_then(|n| n.split([':', ' ']).next())
         .unwrap_or_else(|| panic!("a new overview page: {notices:?}"))
         .to_owned();

@@ -761,9 +761,10 @@ impl ShellModel {
                 // outcome's notices, which a card lists before Apply), each a sentence of its own, with Undo.
                 let mut sentences: Vec<String> = Vec::new();
                 if edit.targets.len() > 1 {
-                    // Sentence case, as the table's toast.
+                    // Sentence case, as the table's toast; the sentence starts with a capital where a language puts the
+                    // label first.
                     let label = strings::in_sentence(&strings::render(&edit.label));
-                    sentences.push(match &things {
+                    let sentence = match &things {
                         Some(words) => {
                             strings::format(key!("toast-set-things"), &[&label, &strings::in_sentence(words)])
                         }
@@ -775,7 +776,8 @@ impl ShellModel {
                                 &kind_plural(&edit.kind, edit.targets.len()),
                             ],
                         ),
-                    });
+                    };
+                    sentences.push(strings::sentence_start(&sentence).into_owned());
                 }
                 sentences.extend(self.notice_sentences());
                 if let Some(before) = fixings

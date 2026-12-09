@@ -438,7 +438,7 @@ fn valves_ports_and_positions_are_set_from_the_fluid_navigator() {
 }
 
 /// The members Generate overview… previews on each page, by folio, from the Preview pane's notices
-/// (`page <folio>: <tag>, <tag>, …`; the mark of a page it adds, `<folio> (new page)`, left out).
+/// (`Page <folio>: <tag>, <tag>, …`; the mark of a page it adds, `<folio> (new page)`, left out).
 fn overview_pages(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<(String, Vec<String>)> {
     h.state()
         .shell()
@@ -447,7 +447,7 @@ fn overview_pages(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<(String
         .iter()
         .map(|n| n.words())
         .filter_map(|n| {
-            let (folio, members) = n.strip_prefix("page ")?.split_once(": ")?;
+            let (folio, members) = n.strip_prefix("Page ")?.split_once(": ")?;
             Some((
                 folio.split(' ').next().unwrap_or_default().to_owned(),
                 members.split(", ").map(str::to_owned).collect(),

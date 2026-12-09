@@ -320,6 +320,35 @@ mod tests {
         assert_eq!(words(&["eplan"]), ["accessories and variants"]);
     }
 
+    /// A command's notice is lower-case, to stand after a title in a toast; on the row of its own the Preview pane draws
+    /// it on (Move to page's pairs kept, a channel's new address), it starts with a capital in either language.
+    #[test]
+    fn a_notice_on_its_own_row_starts_with_a_capital() {
+        use crate::strings::{keyed, set_locale};
+        let wire = keyed(crate::key!("refusal-words-wire"), vec!["101.8".into()]);
+        let pair = super::PreviewNotice::line(keyed(
+            crate::key!("notice-rep-move-keep-pair"),
+            vec![wire.into(), "1L2-1".into()],
+        ));
+        let change = super::PreviewNotice::line(keyed(
+            crate::key!("notice-plc-readdress"),
+            vec![
+                "3".into(),
+                "-201U5".into(),
+                keyed(crate::key!("notice-change"), vec!["Q10.3".into(), "Q2.3".into()]).into(),
+            ],
+        ));
+        for language in ["en", "nl"] {
+            assert!(set_locale(language));
+            let words = pair.words();
+            assert!(words.starts_with(char::is_uppercase), "{words}");
+            let (before, after) = change.change().expect("a change");
+            assert!(before.starts_with(char::is_uppercase), "{before}");
+            assert_eq!(after, "Q2.3");
+        }
+        assert!(set_locale("en"));
+    }
+
     #[test]
     fn field_words_drop_the_content_hash_name_a_lone_one_content_and_read_underscores_as_spaces() {
         assert_eq!(

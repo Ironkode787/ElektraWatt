@@ -192,7 +192,7 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
     let n = u32::from(n);
     done(&mut s, "pages.copy", json!({"pages": ["101"], "offset": 200}));
     let notices = s.preview_pane().notice_words().join("\n");
-    let said = format!("section {n} Wiring Definition (folios 300 to 399) is made for it");
+    let said = format!("Section {n} Wiring Definition (folios 300 to 399) is made for it");
     assert!(notices.contains(&said), "{said}: {notices}");
     done(&mut s, "preview.apply", json!({}));
     let copy = s
