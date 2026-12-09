@@ -368,15 +368,24 @@ uses: the other files directly under `shell/` and the crate's other root modules
   and closing steps inside the outer handler, at its point. **A direct call of another area's handler** runs the
   handler alone: no gate, no log entry, no closing steps. Each stays what it is.
 
+- **The three levels as types.** `ShellModel` is `{ frame: Frame, areas: Areas }`: `Frame` (`shell/frame.rs`)
+  holds every field but the areas' states, `Areas` one `State` per area. `Whole` and `Area<S>` (`shell/whole.rs`)
+  are views of the same `ShellModel`; `ShellModel` derefs to `Whole`, `Whole` to `Frame`, `Area<S>` to `Whole`, and
+  nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches or runs a
+  job's end and reaches no area is `Whole`'s; one that reaches an area is still `ShellModel`'s, in its file, until
+  that area is converted. `Frame` cannot call an area: it has no field of `Areas`, no lens and no face, so such a
+  call does not compile. `Whole` adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked
+  against the table when it compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the
+  frame and the state apart) and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut
+  Whole`.
+
 **Decided, not built** (the areas are converted one at a time, plc first; [ADR-0035](../adr/0035-homes-order-texts-shell.md)
 amendment 5 holds the decisions, the frame's surface and the rule):
 
-- `ShellModel` is `{ frame: Frame, areas: Areas }`. An area's functions are methods of `Area<State>`, a view of
-  the same `ShellModel` as that area's. It derefs to `Whole`, which derefs to `Frame`: an area calls the frame's
-  methods, reads its fields and dispatches as it does today, reaches its own state by `state()` and `state_mut()`,
-  and never reaches `ShellModel`. A field is the frame's unless the amendment gives it to an area. `Whole` adds
-  `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it compiles)
-  and `lens::<S>()`, through which the whole calls an area.
+- An area's functions are methods of `Area<State>`: an area calls the frame's methods, reads its fields and
+  dispatches as it does today, reaches its own state by `state()` and `state_mut()`, and never reaches
+  `ShellModel`. A field is the frame's unless the amendment gives it to an area; the whole calls an area through
+  `lens::<S>()`.
 - **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame
   and the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through
   the lens under the function's own name, so the caller's line does not change (`ShellModel` derefs to `Whole`).
@@ -391,8 +400,8 @@ amendment 5 holds the decisions, the frame's surface and the rule):
 - The action table keeps its rows by menu group, each reaching its area through the lens. A builder of the
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
   (`shell/<area>/menus.rs`), called by the whole where its rows stand.
-- `Dialog` and `CardOrigin` are the whole's, with one variant per area holding that area's own enum; `Prompt`
-  is the frame's.
+- `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's
+  own enum; `Prompt` (`shell/prompts.rs`) is the frame's.
 - The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens and the faces), the context menu's
   assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches (`dialogs.rs`, `help.rs`).
 - A path rule holds a finished area: its folder holds only `impl Area<State>`, its own items without `self` and
