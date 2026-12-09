@@ -243,12 +243,15 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
       copy: the second use of a copy carries an added-part number (`PartUse.added`), which the placement that realises
       it names (`Placement.added`). A legend list (`report_block.layout_page`) holds neither `first_folio` nor
       `section`. The project settings hold no `wire_default`. A project of 0.4.0 takes the steps on open of decision
-      10: a use without a number whose copy an earlier use without a number of its device holds takes the lowest free
-      number, in the order of the device's uses, each placement that names a part keeps the use it realised there and
-      takes its number, and a legend list's first folio and section and the settings' `wire_default` are dropped; the
-      next save that writes an edit writes the changes. 0.4.0's reader takes a numbered use for an added part and keeps
-      `Placement.added` in `extra`; it refuses to open a project whose legend list has no first folio (its EW-INV-014
-      asks one of every page block: `OpenError::Model`); a project without `wire_default` reads there unchanged.
+      10, each on its own: a use without a number whose copy an earlier use without a number of its device holds, and
+      a use whose number an earlier use of its device carries, takes the lowest free number, in the order of the
+      device's uses; each placement that names a part keeps the use it realised there and takes its number; a legend
+      list's first folio and section and the settings' `wire_default` are dropped. The next save that writes an edit
+      writes the changes. An older program and a project this build saved: 0.4.0 (as its code reads; not run) and the
+      0.4.5 candidate (run) refuse to open one that holds a legend list, since their EW-INV-014 asks a first folio of
+      every page block ("report block … is page-oriented (no embedded) but has no first_folio"); one without a legend
+      list opens there, and as their code reads, they know neither `PartUse.added` nor `Placement.added`, keep both in
+      `extra` and read a numbered use as a further part of the device's own. Nothing more is promised.
 9. **The `min_reader` stamp is the format** (2026-11-23, [ADR-0035](0035-homes-order-texts-shell.md) decision 17;
    in force: the record is accepted, and the owner's ruling of 2026-11-22 that the latest version leads covers
    the item of its plan's list). The
