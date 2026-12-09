@@ -100,14 +100,14 @@ impl MacroInsert {
     }
 }
 
-/// The conflicts of a macro card in words, the refusals first: a prevent rule's finding as a command's refusal by that
-/// rule is worded ([`rejected_words`](crate::shell::tools::rejected_words)).
+/// The conflicts of a macro card in words, the refusals first, each on a row of its own: a prevent rule's finding as a
+/// command's text on its own row is worded ([`row_words`](crate::shell::tools::row_words)).
 fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
     let mut refused = Vec::new();
     let mut other = Vec::new();
     for c in conflicts {
         match c {
-            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::rejected_words(text)),
+            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::row_words(text)),
             MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
             MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
                 crate::count_key!("macro-conflict-pairs"),
@@ -1347,6 +1347,21 @@ mod tests {
         slots_arg(items, comma).map(|a| strings::render(&ew_api::Text::bare(a)))
     }
 
+    /// A refused conflict is a command's text, lower-case to stand after a title; on the card's row of its own it starts
+    /// with a capital in either language, as the shell's own conflicts do.
+    #[test]
+    fn a_refused_conflict_on_its_row_starts_with_a_capital() {
+        let refused = MacroConflict::Refused {
+            rule: "EW-CORE-052".into(),
+            text: strings::keyed(key!("refusal-words-wire"), vec!["101.8".into()]),
+        };
+        for (language, row) in [("en", "Wire 101.8"), ("nl", "Draad 101.8")] {
+            assert!(strings::set_locale(language));
+            assert_eq!(conflict_words(std::slice::from_ref(&refused)), [row]);
+        }
+        assert!(strings::set_locale("en"));
+    }
+
     /// A card's field keeps its placeholder as the text it was made as (here in English), and words it where it is drawn:
     /// after a language switch the same text reads in Dutch, and back in English as it did.
     #[test]
@@ -1396,7 +1411,7 @@ mod tests {
                 with: 1,
             },
         ]);
-        assert_eq!(words[0], "a second source");
+        assert_eq!(words[0], "A second source");
         assert!(words[1].contains("L-1") && words[1].contains('2'), "{words:?}");
         assert!(words[2].contains("N-1"), "{words:?}");
     }

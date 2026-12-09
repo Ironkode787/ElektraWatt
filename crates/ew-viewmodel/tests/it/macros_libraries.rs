@@ -249,7 +249,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     assert!(summary.contains("EW-CORE-052"), "{summary}");
     for name in ["24V", "0V"] {
         assert!(
-            summary.contains(&format!("interruption point {name}: 2 source points")),
+            summary.contains(&format!("Interruption point {name}: 2 source points")),
             "{summary}"
         );
     }

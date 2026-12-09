@@ -187,7 +187,7 @@ fn insert_the_control_macro_on_folio_106_from_the_macros_navigator() {
     assert!(group_named(&h, "Preview"), "the Preview tab");
     assert!(h.query_by_label("Conflicts (3)").is_some() || has_text_part(&h, "Conflicts"));
     assert!(
-        has_text_part(&h, "interruption point 24V: 2 source points"),
+        has_text_part(&h, "Interruption point 24V: 2 source points"),
         "the refusal of 24V"
     );
     dispatch(&mut h, "preview.cancel", json!({}));

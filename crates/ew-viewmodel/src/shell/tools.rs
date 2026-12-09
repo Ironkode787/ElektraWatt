@@ -2265,6 +2265,13 @@ pub(crate) fn rejected_words(text: &ew_api::Text) -> String {
     own_words(text).unwrap_or_else(|| strings::render_with(text, &own_words))
 }
 
+/// A command's text on a row of its own (a notice of the Preview pane, a conflict of a macro card): its words
+/// ([`rejected_words`]) starting with a capital ([`strings::sentence_start`]), as a command's text is lower-case to
+/// stand after a title.
+pub(crate) fn row_words(text: &ew_api::Text) -> String {
+    strings::sentence_start(&rejected_words(text)).into_owned()
+}
+
 /// The shell's words for a text whose argument it names in its own terms: a JSON Pointer (`refusal-words-pointer`) as
 /// its member in words, as an invalid parameter names it, a part kind (`refusal-words-part-kind`) by its choice's
 /// words, and a message of the check catalogue (a prevent rule's refusal) by the rule's message rendered from its
@@ -2301,11 +2308,9 @@ pub(crate) fn notices_words(notices: &[ew_api::Text]) -> Vec<String> {
 
 /// The words of a notice of the Preview pane, beside the shell's other words of a command's text.
 impl crate::preview::PreviewNotice {
-    /// The notice in the window's language, with the shell's own words for what a command names in its own terms
-    /// ([`rejected_words`]), as the row of its own the pane draws it on: starting with a capital
-    /// ([`strings::sentence_start`]), as a command's notice is lower-case to stand after a title.
+    /// The notice in the window's language, as the row of its own the pane draws it on ([`row_words`]).
     pub fn words(&self) -> String {
-        strings::sentence_start(&rejected_words(&self.words)).into_owned()
+        row_words(&self.words)
     }
 
     /// The words before the arrow of the change the notice says (`notice-change`, a channel's new address, a page's new
