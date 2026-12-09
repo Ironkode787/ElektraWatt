@@ -283,6 +283,38 @@ fn new_symbol_in_parts_opens_the_drawing_at_once() {
     d.shell_mut().shutdown();
 }
 
+/// The banner above the drawing says why the last action did nothing as a sentence of its own: a refusal is a part of a
+/// message (it reads lowercase after the action's name elsewhere), so the banner starts it with a capital.
+#[test]
+fn the_banner_over_the_drawing_starts_its_refusal_with_a_capital() {
+    let tmp = Tmp::new();
+    let mut d = Driver::in_folder(tmp.config(), None, tmp.0.clone()).unwrap();
+    d.enable_accesskit();
+    done(&mut d, "parts.open", json!({}));
+    done(&mut d, "parts.new_symbol", json!({}));
+    let mut draft = serde_json::to_value(&d.shell_mut().symbol_editor().unwrap().draft).unwrap();
+    draft["symbol"]["arrangements"] = json!([{"name": "tag", "slots": [0, 0]}]);
+    let file = tmp.0.join("twice.json");
+    std::fs::write(&file, serde_json::to_vec(&draft).unwrap()).unwrap();
+    let outcome = d
+        .shell_mut()
+        .dispatch("parts.import", &json!({"path": file.to_string_lossy()}));
+    assert!(matches!(outcome, Outcome::Failed { .. }), "{outcome:?}");
+    d.settle();
+    let texts = d.texts();
+    assert!(
+        texts
+            .iter()
+            .any(|l| l.starts_with("Text arrangement \"tag\" lists slot 0 twice")),
+        "{texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|l| l.starts_with("text arrangement")),
+        "{texts:?}"
+    );
+    d.shell_mut().shutdown();
+}
+
 /// The tools draw as on a page: Line by two clicks, Rectangle by a drag, Text typed where it was clicked and made by
 /// Enter, a connection point on the connection grid with the next number; Escape returns to Select. What was drawn
 /// last is selected, so its rows show.

@@ -304,7 +304,11 @@ impl EditorView {
                         ))
                         .show(ui, |ui| {
                             ui.set_width(rect.width() - 2.0 * t.space_4);
-                            ui.colored_label(if error { t.error } else { t.text_primary }.color32(), text);
+                            // A refusal is a part of a message: standing alone here, it starts with a capital.
+                            ui.colored_label(
+                                if error { t.error } else { t.text_primary }.color32(),
+                                strings::sentence_start(&text).as_ref(),
+                            );
                         });
                 },
             );
