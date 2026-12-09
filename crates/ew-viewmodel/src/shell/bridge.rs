@@ -267,7 +267,8 @@ impl ShellModel {
         {
             group
         } else if let Some(group) = strip_bridges.iter().map(|bridge| bridge.group).max() {
-            group.saturating_add(1)
+            // The greatest group number a bridge can have is taken: no group can start, and none is joined by chance.
+            group.checked_add(1).ok_or(key!("reason-bridge-group-none"))?
         } else {
             1
         };

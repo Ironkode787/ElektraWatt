@@ -42,7 +42,7 @@ use ew_units::{Nm, Pose3, Pt2, Quat9, Rect};
 
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool, ToolCx,
-    ToolKey, ToolOutput, clamp64,
+    ToolKey, ToolOutput, clamp64, nm_of,
 };
 use crate::key;
 use crate::strings;
@@ -1066,15 +1066,17 @@ fn resolve_at(
                 .map_or(Fit::Unknown, |profile| fits_rail(mount.as_ref(), profile));
             let result = resolve(&c.items, length, moved_item, s_input, mode);
             let tx = s_input + ext.clip;
-            let command = Some(LayoutCommand::of(
-                g.source,
-                PlaceOnParam::Carrier(Id::from_uuid(c.id)),
-                Pose3 {
-                    t: [Nm(clamp64(tx)), Nm(0), Nm(0)],
-                    q: quarter_quat(turn),
-                },
-                place_mode(mode),
-            ));
+            let command = nm_of(tx).map(|x| {
+                LayoutCommand::of(
+                    g.source,
+                    PlaceOnParam::Carrier(Id::from_uuid(c.id)),
+                    Pose3 {
+                        t: [x, Nm(0), Nm(0)],
+                        q: quarter_quat(turn),
+                    },
+                    place_mode(mode),
+                )
+            });
             let (s_left, moved, neighbours, brackets_box) = match &result {
                 Ok(res) => {
                     let mut neighbours = Vec::new();
@@ -1147,7 +1149,9 @@ fn resolve_at(
                 neighbours,
                 brackets: brackets_box,
                 // A rail of another profile says so itself; the command's refusal would name the profiles only.
-                local_text: if in_cutout {
+                local_text: if command.is_none() {
+                    Some(strings::text(key!("reason-point-outside-drawing")).to_owned())
+                } else if in_cutout {
                     Some(cutout_text())
                 } else {
                     (fit == Fit::DoesNotFit).then(|| {
@@ -1157,7 +1161,7 @@ fn resolve_at(
                         )
                     })
                 },
-                refused: result.is_err() || fit == Fit::DoesNotFit || in_cutout,
+                refused: result.is_err() || fit == Fit::DoesNotFit || in_cutout || command.is_none(),
                 command,
                 sheet: SheetGeom::default(),
                 drawn_shift: (0, 0),
@@ -1248,15 +1252,21 @@ fn resolve_at(
                     None => strings::format(key!("layout-off-rail"), &[&label, &mount_label]),
                 })
             };
-            let command = LayoutCommand::of(
-                g.source,
-                PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
-                Pose3 {
-                    t: [Nm(clamp64(anchor.0)), Nm(clamp64(anchor.1)), Nm(0)],
-                    q: quarter_quat(turn),
-                },
-                PlaceMode::Free,
-            );
+            let command = nm_of(anchor.0).zip(nm_of(anchor.1)).map(|(x, y)| {
+                LayoutCommand::of(
+                    g.source,
+                    PlaceOnParam::Surface(Id::from_uuid(panel.surface)),
+                    Pose3 {
+                        t: [x, y, Nm(0)],
+                        q: quarter_quat(turn),
+                    },
+                    PlaceMode::Free,
+                )
+            });
+            let local_text = match command {
+                None => Some(strings::text(key!("reason-point-outside-drawing")).to_owned()),
+                Some(_) => local_text,
+            };
             Some(Resolved {
                 drop: Drop::Plate { at: anchor, turn },
                 target: "plate".to_owned(),
@@ -1264,7 +1274,7 @@ fn resolve_at(
                 neighbours: Vec::new(),
                 brackets: Vec::new(),
                 refused: local_text.is_some(),
-                command: local_text.is_none().then_some(command),
+                command: command.filter(|_| local_text.is_none()),
                 local_text,
                 sheet: SheetGeom::default(),
                 drawn_shift: (u_min - min0.0, v_min - min0.1),

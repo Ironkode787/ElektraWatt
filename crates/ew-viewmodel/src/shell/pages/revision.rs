@@ -23,10 +23,10 @@ use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
 use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole, ReleaseContext,
+    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole, ReleaseContext,
     ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField};
@@ -1351,10 +1351,11 @@ impl ShellModel {
         if let Err(e) = self.person_gate() {
             return e;
         }
-        let cmd = WithdrawRevision {
-            revision: id,
-            reason: ew_api::symbols::MlText::neutral(&reason),
-        };
+        // The reason is what a person typed: the engine reads it (it is text, normalised) and refuses it in words.
+        let cmd = AnyCommand::named::<WithdrawRevision>(json!({
+            "revision": id.to_string(),
+            "reason": reason,
+        }));
         match self.submit_revision_command(&cmd) {
             Ok(()) => {
                 self.revision_done();

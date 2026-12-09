@@ -512,10 +512,11 @@ pub(super) fn withdraw_revision(
         io.error(NOT_CONFIRMED);
         return 1;
     }
-    let cmd = ew_api::commands::WithdrawRevision {
-        revision: id,
-        reason: ew_api::symbols::MlText::neutral(reason),
-    };
+    // The reason is what a person typed on the line: the engine reads it (it is text, normalised) and refuses it.
+    let cmd = ew_api::AnyCommand::named::<ew_api::commands::WithdrawRevision>(serde_json::json!({
+        "revision": id.to_string(),
+        "reason": reason,
+    }));
     if let Err(e) = session.execute(&cmd) {
         io.error(format_args!("{e}; nothing was withdrawn"));
         return 1;

@@ -348,6 +348,33 @@ fn a_bridge_extends_the_group_of_an_existing_bridge() {
     );
 }
 
+/// The greatest group number a bridge can have is taken on the strip: a new group is refused in words, not given the
+/// number of a group it must stay apart from.
+#[test]
+fn a_new_group_is_refused_where_the_greatest_number_is_taken() {
+    let tmp = Tmp::new("bridge-group-full");
+    let mut s = actual_size(&tmp, "102");
+    let e = endpoints(&s);
+    delete_connections(&mut s, &e.br1);
+    let cp = |function: &str| json!({"cp": {"function": function, "idx": 0}});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "connection.draw", "params": {
+            "a": cp(&e.x[0]), "b": cp(&e.x[1]),
+            "kind": {"bridge": {"kind": "plug_in", "group": 65535, "shaft": 1}},
+        }}),
+    );
+    let reps = reps_of(&s, &e.x[2..]);
+    select_ids(&mut s, &[reps[0].id.to_string(), reps[1].id.to_string()]);
+    let rev = s.revision();
+    assert_eq!(
+        refused(&mut s, "strip.bridge", json!({})),
+        "reason-bridge-group-none"
+    );
+    assert_eq!(s.revision(), rev, "nothing was drawn");
+}
+
 /// A bridge made on the page went to the workshop without a part (TBD), its part chosen only in the strip editor: its
 /// toast offers Choose bridge part…, which opens the part dialog for the new bridge's group with the parts a bridge
 /// takes; the part chosen goes to the group. A bridge that joins a group with its part offers none.

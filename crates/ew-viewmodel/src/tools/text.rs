@@ -27,26 +27,18 @@
 //! commit nothing (the first finishes the edit). A dwell previews a changed, non-blank text.
 
 use crate::key;
-use ew_api::commands::{AnchorParam, FreeTextParam, ItemKindParam, KindName, PlaceItem, SetFields};
+use ew_api::AnyCommand;
+use ew_api::commands::{KindName, PlaceItem, SetFields};
 use ew_api::output::{Id, Uuid};
-use ew_api::symbols::{Ident, MlText};
-use ew_units::Angle2;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{
     Anchor, Button, CanvasEvent, FineKind, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey,
-    ToolOutput, pt2,
+    ToolOutput,
 };
 
-/// The six bindable names of a free text, in this order.
-pub const BINDABLE: [&str; 6] = [
-    "project.description",
-    "project.document_title",
-    "project.drawing_id",
-    "page.title",
-    "page.folio",
-    "page.full_name",
-];
+/// The six bindable names of a free text, in the order the tool strip lists them (declared once, in `ew-derive`).
+pub use ew_api::BINDABLE;
 
 /// The Text tool's state.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -61,7 +53,7 @@ enum State {
 #[derive(Clone, Debug)]
 pub struct TextTool {
     state: State,
-    bind: Option<Ident>,
+    bind: Option<String>,
 }
 
 impl TextTool {
@@ -75,11 +67,11 @@ impl TextTool {
 
     /// The chosen binding, while one is set.
     pub fn bind(&self) -> Option<&str> {
-        self.bind.as_ref().map(Ident::as_str)
+        self.bind.as_deref()
     }
 
     /// Sets or clears the binding; the host checks the name against [`BINDABLE`].
-    pub fn set_bind(&mut self, bind: Option<Ident>) {
+    pub fn set_bind(&mut self, bind: Option<String>) {
         self.bind = bind;
     }
 
@@ -121,25 +113,22 @@ impl TextTool {
     }
 
     /// The `item.place` of the text or the binding clicked at `at` (page nm), where [`beside`] sets it.
-    fn command(&self, cx: &ToolCx<'_>, at: (i64, i64), text: &str) -> Box<PlaceItem> {
+    ///
+    /// The text is what a person typed: it is handed on as it was typed (`AnyCommand::named`), for the engine to read
+    /// and, where it must, normalise or refuse.
+    fn command(&self, cx: &ToolCx<'_>, at: (i64, i64), text: &str) -> Box<AnyCommand> {
         let (at, on_baseline) = beside(cx, at);
-        let (text, bind) = match &self.bind {
-            Some(b) => (MlText::new(), Some(b.clone())),
-            None => (MlText::neutral(text), None),
+        let mut free = match &self.bind {
+            Some(b) => json!({"bind": b, "at": [at.0, at.1]}),
+            None => json!({"text": text, "at": [at.0, at.1]}),
         };
-        Box::new(PlaceItem {
-            page: Id::from_uuid(cx.page.tables.page),
-            kind: ItemKindParam::FreeText(FreeTextParam {
-                text,
-                bind,
-                of: None,
-                at: pt2(at),
-                angle: Angle2::ZERO,
-                style: None,
-                align: None,
-                anchor: on_baseline.then_some(AnchorParam::Baseline),
-            }),
-        })
+        if on_baseline {
+            free["anchor"] = json!("baseline");
+        }
+        Box::new(AnyCommand::named::<PlaceItem>(json!({
+            "page": cx.page.tables.page.to_string(),
+            "kind": {"free_text": free},
+        })))
     }
 
     /// A move: fine-snap the point and refresh the marker (typing ignores moves).
@@ -157,9 +146,9 @@ impl TextTool {
         let State::Armed { at: Some(at) } = self.state else {
             return ToolOutput::None;
         };
-        if self.bind.is_some() {
+        if let Some(bind) = self.bind.clone() {
             // A bound text has nothing to type: the click places it.
-            return ToolOutput::Commit(self.command(cx, at, ""));
+            return ToolOutput::Commit(self.command(cx, at, &bind));
         }
         self.state = State::Typing {
             at,
@@ -280,7 +269,7 @@ impl Tool for TextTool {
         Some(Ghost::Text {
             at_nm: self.point(),
             text: self.text().to_owned(),
-            bind: self.bind().map(str::to_owned),
+            bind: self.bind.clone(),
         })
     }
 

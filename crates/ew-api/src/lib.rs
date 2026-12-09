@@ -247,6 +247,7 @@ pub struct UndrawnImage {
 /// The check engine (`ew check`, the message panel, the migration report): rules, schemes, findings.
 pub use ew_checks as checks;
 pub use ew_derive::part_fields;
+pub use ew_derive::BINDABLE;
 pub use ew_derive::{BomMode, DeriveNote, MemoStore, StripSides};
 pub use ew_derive::{LabelColumn, LabelSet, ReworkAction};
 pub use ew_derive::{socket_mismatch, texts_clear};

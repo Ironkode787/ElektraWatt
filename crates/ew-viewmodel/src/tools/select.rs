@@ -1101,9 +1101,12 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
+                    let (Some(x), Some(y)) = (super::nm_of(d.0), super::nm_of(d.1)) else {
+                        return Some(ToolOutput::Refused(key!("reason-point-outside-drawing")));
+                    };
                     return Some(ToolOutput::Commit(Box::new(ShiftThings {
                         things: press.group.iter().map(|e| Id::from_uuid(e.0)).collect(),
-                        by: Pt2::new(Nm(super::clamp64(d.0)), Nm(super::clamp64(d.1))),
+                        by: Pt2::new(x, y),
                     })));
                 }
                 // A hole's drop moves it there (`layout.feature.edit`), one undo step whose rules run as typing X and Y
@@ -1117,10 +1120,13 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let at = Pt2::new(
-                        Nm(super::clamp64(i128::from(u) + d.0)),
-                        Nm(super::clamp64(i128::from(v) + d.1)),
-                    );
+                    let (Some(x), Some(y)) = (
+                        super::nm_of(i128::from(u) + d.0),
+                        super::nm_of(i128::from(v) + d.1),
+                    ) else {
+                        return Some(ToolOutput::Refused(key!("reason-point-outside-drawing")));
+                    };
+                    let at = Pt2::new(x, y);
                     return Some(ToolOutput::Commit(Box::new(EditFeature {
                         feature: Id::from_uuid(press.entity.0),
                         at: Some(at),
@@ -1139,16 +1145,19 @@ impl SelectTool {
                     if d == (0, 0) {
                         return Some(ToolOutput::Cancel);
                     }
-                    let path: Vec<Pt2> = carrier
+                    let path: Option<Vec<Pt2>> = carrier
                         .path
                         .iter()
                         .map(|p| {
-                            Pt2::new(
-                                Nm(super::clamp64(i128::from(p.0) + d.0)),
-                                Nm(super::clamp64(i128::from(p.1) + d.1)),
-                            )
+                            Some(Pt2::new(
+                                super::nm_of(i128::from(p.0) + d.0)?,
+                                super::nm_of(i128::from(p.1) + d.1)?,
+                            ))
                         })
                         .collect();
+                    let Some(path) = path else {
+                        return Some(ToolOutput::Refused(key!("reason-point-outside-drawing")));
+                    };
                     return Some(ToolOutput::Commit(Box::new(EditCarrier {
                         carrier: Id::from_uuid(carrier.id),
                         surface: None,

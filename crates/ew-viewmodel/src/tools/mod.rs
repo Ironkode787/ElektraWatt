@@ -1064,6 +1064,11 @@ pub(crate) fn distinct(points: &[(i64, i64)]) -> usize {
     points.iter().collect::<std::collections::BTreeSet<_>>().len()
 }
 
+/// `v` as a length, or `None` when it does not fit the format's integer: a command is never given a value changed to fit.
+pub(crate) fn nm_of(v: i128) -> Option<Nm> {
+    i64::try_from(v).ok().map(Nm)
+}
+
 /// The orientation of index `index` (`0..=7`, A to H; any other index is taken modulo 8).
 pub(crate) fn orient2(index: u8) -> ew_units::Orient2 {
     ew_units::Orient2::ALL[usize::from(index % 8)]

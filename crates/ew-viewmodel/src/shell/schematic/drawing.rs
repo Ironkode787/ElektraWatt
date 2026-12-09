@@ -15,7 +15,6 @@
 use std::io::Read as _;
 
 use ew_api::AnyCommand;
-use ew_api::symbols::Ident;
 use serde_json::{Map, Value, json};
 
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
@@ -117,10 +116,7 @@ impl ShellModel {
             None => return failed(key!("error-missing-param"), &["bind"]),
             Some(Value::Null) => None,
             Some(Value::String(s)) if s.is_empty() => None,
-            Some(Value::String(s)) if BINDABLE.contains(&s.as_str()) => match Ident::from_input(s) {
-                Ok(name) => Some(name),
-                Err(_) => return failed(key!("error-bad-param"), &["bind"]),
-            },
+            Some(Value::String(s)) if BINDABLE.contains(&s.as_str()) => Some(s.clone()),
             Some(_) => return failed(key!("error-bad-param"), &["bind"]),
         };
         let overlay = self
