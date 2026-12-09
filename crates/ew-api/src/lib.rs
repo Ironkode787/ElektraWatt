@@ -633,8 +633,9 @@ struct Persistence {
     store: Store,
     /// The keys put since the last save: the dirty set of the next save (doc 05 §5.1).
     unsaved: BTreeSet<AnyKey>,
-    /// The connections the step on open numbered (doc 08 §5.7): written with the next save that writes an edit; no
-    /// edit of their own, so they make nothing unsaved.
+    /// The records the steps on open changed (`ew_commands::normalise::steps_on_open`: the wires numbered, doc 08
+    /// §5.7; the part uses told apart, doc 12 §2.3): written with the next save that writes an edit; no edit of their
+    /// own, so they make nothing unsaved.
     numbered: BTreeSet<AnyKey>,
     /// Recovered changes that the history does not know about.
     recovered: bool,
@@ -816,14 +817,15 @@ impl std::fmt::Debug for Session {
 }
 
 impl Session {
-    /// A session over a loaded model; a project of an earlier version is numbered first (doc 08 §5.7).
+    /// A session over a loaded model; a project of an earlier version takes the steps on open first
+    /// (`ew_commands::normalise::steps_on_open`: its wires numbered, doc 08 §5.7, its part uses told apart, doc 12 §2.3).
     pub fn new(model: Model, options: SessionOptions) -> Session {
         Session::numbered(model, options).0
     }
 
-    /// [`Session::new`], with the keys of the connections the step on open numbered.
+    /// [`Session::new`], with the keys of the records the steps on open changed.
     fn numbered(model: Model, options: SessionOptions) -> (Session, Vec<ew_model::AnyKey>) {
-        let (model, numbered) = ew_commands::normalise::number_on_open(model);
+        let (model, numbered) = ew_commands::normalise::steps_on_open(model);
         // `Gui`, `Cli { .. }` give `gui`, `cli`: the variant name, for the journal's `origin`.
         let origin = format!("{:?}", options.origin)
             .chars()
@@ -1466,9 +1468,9 @@ impl Session {
     ) -> Result<(Session, OpenReport), OpenError> {
         let opened = Store::open(dir, store)?;
         let (mut store, model, report) = (opened.store, opened.model, opened.report);
-        // A project of an earlier version is numbered before a crashed session's journal replays onto it: that session
-        // numbered it so, and its edits carry those numbers (doc 08 §5.7).
-        let (mut model, mut numbered) = ew_commands::normalise::number_on_open(model);
+        // A project of an earlier version takes the steps on open before a crashed session's journal replays onto it:
+        // that session stepped it so, and its edits carry those numbers (doc 08 §5.7, doc 12 §2.3).
+        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(model);
         let mut unsaved = BTreeSet::new();
         let mut recovered = false;
         let mut refusal = None;

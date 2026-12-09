@@ -17,7 +17,7 @@
 //! `external.apply` is of exposure class `Internal`: only the session's external-change apply submits it, from the
 //! origin `external`, and it is not in [`outside`], the commands a caller outside the session may build.
 
-mod added_part;
+pub(crate) mod added_part;
 mod assembly;
 mod assets;
 mod assign;

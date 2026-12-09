@@ -974,8 +974,7 @@ fn a_part_added_after_the_part_is_cleared_stands_beside_the_device_place() {
     }
 }
 
-/// Two part uses without a number on one device (a table import, Add part… on a device without a main function):
-/// -102F1 given EW-GEN-MCB-1, its own part on its own placement, and EW-GEN-MCB-4, placed on a free rail. Each placement
+/// Two part uses of two parts without a number on one device (a table import, a script): -102F1 given EW-GEN-MCB-1, its own part on its own placement, and EW-GEN-MCB-4, placed on a free rail. Each placement
 /// follows its use by its part: swapping the two changes no placement and says nothing; taking EW-GEN-MCB-1 off takes
 /// its placement along, the notice naming EW-GEN-MCB-1, and leaves EW-GEN-MCB-4's placement standing, now the device's
 /// place.
@@ -1282,6 +1281,50 @@ fn a_placement_without_the_number_reads_as_before() {
     b.rail = (b.s.query().table::<Carrier>().ids().next()).expect("a rail");
     assert!(b.place(100).is_err(), "placed already");
     assert!(sound(&b.s, device, "a placement without the number").is_empty());
+}
+
+/// A project saved before the part uses were told apart (doc 12 §2.3): -102F1 uses its own part twice without a number,
+/// as a table import made it, and its own placement stands for the first. On open the second use takes the number 1:
+/// both uses are there, the placed one stays placed, the other waits in Unplaced devices and is placed by
+/// `layout.place`.
+#[test]
+fn an_older_project_with_one_part_used_twice_opens_with_both_uses() {
+    let probe = common::sample();
+    let device = Id::<Device>::from_uuid(probe.resolve_reference("tag:-102F1").expect("-102F1"));
+    let own = common::placement_of(&probe, "-102F1");
+    let (project, mut records, lib) = common::sample_records();
+    let mut part = None;
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == device
+        {
+            let first = d.parts.first().cloned().expect("its own part");
+            part = Some(first.part.copy);
+            d.parts.push(first);
+        }
+    }
+    let part = part.expect("-102F1");
+    let s = common::session_of(project, records, lib);
+    let mut b = Blocks {
+        s,
+        device,
+        part,
+        rail: Id::from_uuid(ew_ids::Uuid::nil()),
+        own,
+        numbers: [1, 1],
+    };
+    let uses: Vec<(Id<Part>, Option<u16>)> = (b.s.query().devices().get(device).expect("-102F1").parts.iter())
+        .map(|u| (u.part.copy, u.added))
+        .collect();
+    assert_eq!(uses, [(part, None), (part, Some(1))], "both uses, the second numbered");
+    assert!(b.placement(own).is_some(), "the placed one stays");
+    assert_eq!(b.unplaced(), [Some(1)], "the other waits");
+    assert!(sound(&b.s, device, "an older project opened").is_empty());
+    b.rail = free_rail(&mut b.s);
+    let placed = b.place(100).expect("the other placed");
+    assert_eq!(b.added_of(placed), Some(1));
+    assert!(b.unplaced().is_empty());
+    assert!(sound(&b.s, device, "both uses placed").is_empty());
 }
 
 /// A breaker joined whole onto -102F1 becomes its added part, and its placement, which named no number, realises that

@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Normaliser `part_numbers` (doc 12 §2.3, EW-INV-027): a part use is told apart by its part and its added-part number,
+//! so the second use of a part copy that a device uses without a number takes a number, whichever command made it
+//! (`fields.set` of `parts`, the QET and EPLAN imports through `import.apply`, a paste, a macro's insert, a replacement
+//! by a part the device uses already). A table import's new project takes the same rule as it is read
+//! ([`super::steps_on_open`]).
+//!
+//! - **Trigger.** A device of the transaction, new or changed.
+//! - **Effect.** [`numbered_uses`]: each use without a number whose copy an earlier use without a number holds takes
+//!   the lowest number no use of the device carries, in the order of the uses.
+//!
+//! Idempotent: after it no two uses without a number of one device share a copy.
+
+use std::collections::BTreeSet;
+
+use ew_schema::{Device, Kind, PartUse};
+
+use crate::commands::added_part::free_number;
+use crate::error::CmdError;
+use crate::normalise::Normaliser;
+use crate::tx::TxBuilder;
+
+/// Normaliser `part_numbers`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PartNumbers;
+
+impl Normaliser for PartNumbers {
+    fn id(&self) -> &'static str {
+        "part_numbers"
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
+        let mut changed = false;
+        for key in tx.changed_of(Kind::Device) {
+            let Some(dev) = tx.get::<Device>(key.1.cast()) else {
+                continue;
+            };
+            if let Some(parts) = numbered_uses(&dev) {
+                tx.update::<Device>(dev.id, |d| d.parts = parts)?;
+                changed = true;
+            }
+        }
+        Ok(changed)
+    }
+}
+
+/// The part uses of `device` with each use without a number whose copy an earlier use without a number holds given the
+/// lowest number no use carries, in the order of the uses (doc 12 §2.3); `None` where every use is told apart already.
+pub(crate) fn numbered_uses(device: &Device) -> Option<Vec<PartUse>> {
+    let mut d = device.clone();
+    let mut own = BTreeSet::new();
+    let mut changed = false;
+    for i in 0..d.parts.len() {
+        if d.parts[i].added.is_none() && !own.insert(d.parts[i].part.copy) {
+            d.parts[i].added = Some(free_number(&d));
+            changed = true;
+        }
+    }
+    changed.then_some(d.parts)
+}

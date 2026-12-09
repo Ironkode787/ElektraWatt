@@ -6,35 +6,34 @@
 
 use super::*;
 
-/// Where each part use of `was` is among `now`'s, the same device's uses before and after a step: an added part by its
-/// number; a use without one by its copy, then the rest of them in their order (a part replaced: the own part's new
-/// part), so that a use that stays keeps its placement whatever left or moved before it; `None` where it left.
+/// Where each part use of `was` is among `now`'s, the same device's uses before and after a step (doc 12 §3): an added
+/// part by its number; a use without one to the same part the step numbered at its rank (a second use of a copy, doc 12
+/// §2.3), else by its copy, then the rest of them in their order (a part replaced: the own part's new part, which is a
+/// use without a number; another's also one the step numbered), so that a use that stays keeps its placement whatever
+/// left or moved before it; `None` where it left.
 fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
+    // A number the step gave: no use carried it before.
+    let given = |j: usize| now[j].added.is_some_and(|n| was.iter().all(|u| u.added != Some(n)));
+    let own = was.iter().position(|u| u.added.is_none());
+    let same = |i: usize, j: usize| now[j].part.copy == was[i].part.copy;
+    let steps: [&dyn Fn(usize, usize) -> bool; 4] = [
+        &|i, j| was[i].added.is_some() && now[j].added == was[i].added,
+        &|i, j| was[i].added.is_none() && i == j && given(j) && same(i, j),
+        &|i, j| was[i].added.is_none() && now[j].added.is_none() && same(i, j),
+        &|i, j| was[i].added.is_none() && (now[j].added.is_none() || (Some(i) != own && given(j))),
+    ];
     let mut out = vec![None; was.len()];
     let mut taken = vec![false; now.len()];
-    let mut take = |i: usize, j: Option<usize>, taken: &mut Vec<bool>| {
-        if let Some(j) = j {
-            out[i] = Some(j);
-            taken[j] = true;
+    for step in steps {
+        for i in 0..was.len() {
+            if out[i].is_some() {
+                continue;
+            }
+            if let Some(j) = (0..now.len()).find(|j| !taken[*j] && step(i, *j)) {
+                out[i] = Some(j);
+                taken[j] = true;
+            }
         }
-    };
-    for (i, u) in was.iter().enumerate() {
-        if let Some(n) = u.added {
-            take(i, now.iter().position(|v| v.added == Some(n)), &mut taken);
-        }
-    }
-    let unnumbered: Vec<usize> = (0..was.len()).filter(|i| was[*i].added.is_none()).collect();
-    for i in &unnumbered {
-        let j = (0..now.len())
-            .find(|j| !taken[*j] && now[*j].added.is_none() && now[*j].part.copy == was[*i].part.copy);
-        take(*i, j, &mut taken);
-    }
-    let left: Vec<usize> = (0..now.len())
-        .filter(|j| !taken[*j] && now[*j].added.is_none())
-        .collect();
-    let unfollowed: Vec<usize> = unnumbered.into_iter().filter(|i| out[*i].is_none()).collect();
-    for (i, j) in unfollowed.into_iter().zip(left) {
-        out[i] = Some(j);
     }
     out
 }
@@ -43,7 +42,8 @@ fn followed(was: &[PartUse], now: &[PartUse]) -> Vec<Option<usize>> {
 /// on the snapshot before the transaction: the one assignment of the device's placements to its part uses), whichever
 /// command changed the device's part uses (Choose part, Remove part, `part.assign` in every mode, `fields.set` of
 /// `parts`, a table import): where that use is now ([`followed`]: an added part by its number, a use without one by
-/// its copy, else by its order among those left) holding another part, the placement names that part. A placement
+/// its copy, else by its order among those left) holding another part or number, the placement names that part and
+/// number. A placement
 /// naming no part is the device's place and stays as it is (it realises the own part chosen again). The device's own
 /// use gone and no use without a number left (its own part cleared), its placement stays, the device's place in the
 /// cabinet, and names no part. Another use gone (an added part, a use without a number), its placement goes with it in
@@ -77,9 +77,15 @@ fn follow_uses(tx: &mut TxBuilder<'_>, device: Id<Device>) -> Result<bool, CmdEr
         };
         match to[i] {
             Some(j) => {
-                let part = dev.parts[j].part.clone();
-                if row.part.as_ref().is_some_and(|r| r.copy != part.copy) {
-                    tx.update::<Placement>(p, |pl| pl.part = Some(part))?;
+                let to = dev.parts[j].clone();
+                let other_copy = row.part.as_ref().is_some_and(|r| r.copy != to.part.copy);
+                if other_copy || row.added != to.added {
+                    tx.update::<Placement>(p, |pl| {
+                        if other_copy {
+                            pl.part = Some(to.part);
+                        }
+                        pl.added = to.added;
+                    })?;
                     changed = true;
                 }
             }

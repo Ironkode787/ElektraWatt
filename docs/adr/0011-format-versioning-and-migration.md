@@ -237,6 +237,18 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
       unchanged. 0.3.5's reader keeps the members in `extra` and draws such a
       representation as its embedded copy holds it: no body and no connection point, so the device is not seen on the
       page and its bus lines end where the copy draws nothing.
+   3. *Part uses told apart, a legend list without a folio of its own, no default wire* (after 0.4.0, FT-2532,
+      FT-2196, FT-2529; [placement pages](../design/12-placement-pages.md) §2.3, [reports and
+      forms](../design/09-reports-forms.md) §2.2). A device holds at most one part use without a number per part
+      copy: the second use of a copy carries an added-part number (`PartUse.added`), which the placement that realises
+      it names (`Placement.added`). A legend list (`report_block.layout_page`) holds neither `first_folio` nor
+      `section`. The project settings hold no `wire_default`. A project of 0.4.0 takes the steps on open of decision
+      10: a use without a number whose copy an earlier use without a number of its device holds takes the lowest free
+      number, in the order of the device's uses, each placement that names a part keeps the use it realised there and
+      takes its number, and a legend list's first folio and section and the settings' `wire_default` are dropped; the
+      next save that writes an edit writes the changes. 0.4.0's reader takes a numbered use for an added part and keeps
+      `Placement.added` in `extra`; it refuses to open a project whose legend list has no first folio (its EW-INV-014
+      asks one of every page block: `OpenError::Model`); a project without `wire_default` reads there unchanged.
 9. **The `min_reader` stamp is the format** (2026-11-23, [ADR-0035](0035-homes-order-texts-shell.md) decision 17;
    in force: the record is accepted, and the owner's ruling of 2026-11-22 that the latest version leads covers
    the item of its plan's list). The

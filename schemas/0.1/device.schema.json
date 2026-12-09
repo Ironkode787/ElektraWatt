@@ -440,7 +440,7 @@
       "description": "A part use on a device (ADR-0006): the part and its quantity in the part's order unit.",
       "properties": {
         "added": {
-          "description": "The number of an added part (doc 07 §5.11, an auxiliary block on a main switch): absent for the device's own\npart; `n ≥ 1`, unique in the device, for a part added to it, whose functions carry the same number\n(`Function.added`). Appended, since 0.1: an optional member without cascade semantics (ADR-0011).",
+          "description": "The number of an added part (doc 07 §5.11, an auxiliary block on a main switch): absent for a part of the\ndevice's own, at most one per part copy; `n ≥ 1`, unique in the device, for a part added to it, whose functions\ncarry the same number (`Function.added`), and for the second use of a copy (doc 12 §2.3). Appended, since 0.1:\nan optional member without cascade semantics (ADR-0011).",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 1,

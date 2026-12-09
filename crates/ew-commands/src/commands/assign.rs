@@ -67,8 +67,9 @@ fn is_push(o: &OnRail) -> bool {
 ///   entry of the part's function template as an unplaced auxiliary function carrying `n` (none for a part without a
 ///   template, a handle). The device's main function, own part and tag do not change. Where a pin name of the new
 ///   functions is printed on the device already, the new pins are named in the same step (13-14 becomes 23-24, 1 and
-///   2 become 1.1 and 1.2), which a notice says. A device without a main function (made without a symbol) takes the
-///   part as its own instead: a use without a number, no function made;
+///   2 become 1.1 and 1.2), which a notice says. A device without a main function (made without a symbol) makes no
+///   function: one without a part of its own takes the part as its own, a use without a number; one with a part of
+///   its own takes it as an added part (doc 12 §2.3);
 /// - `replace_all`: the part uses become the one `{part, qty}`, the device's own part; the functions of the added parts
 ///   that leave go with them where neither drawn nor wired (else the step is refused);
 /// - `replace`: every part use of the copy `from` becomes `{part, qty}` (without `qty`: the replaced use's
@@ -290,10 +291,20 @@ impl Command for AssignPart {
         let mut notices = Vec::new();
         for d in &self.devices {
             match self.mode {
-                // A device without a main function (made without a symbol) has nothing to add to: the part is its
-                // own, as it always was.
+                // A device without a main function (made without a symbol) and without a part of its own takes the
+                // part as its own; one with a part of its own takes it as an added part, with no function, as no
+                // auxiliary function stands without a main.
                 AssignModeParam::Append if !added_part::has_main(tx, *d) => {
-                    tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty, None)))?
+                    if tx.require::<Device>(*d)?.own_part().is_none() {
+                        tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty, None)))?
+                    } else {
+                        added_part::add_use(tx, *d, part_ref.clone(), qty)?;
+                        notices.push(text!(
+                            "notice-part-added",
+                            crate::words::part(tx, self.part),
+                            crate::words::device(tx, *d)
+                        ));
+                    }
                 }
                 AssignModeParam::Append => {
                     let n = added_part::add_use(tx, *d, part_ref.clone(), qty)?;

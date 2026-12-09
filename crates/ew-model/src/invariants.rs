@@ -109,6 +109,9 @@ pub const FLUID_LINES: &str = "EW-INV-024";
 pub const DRIVES_TARGET: &str = "EW-INV-025";
 /// EW-INV-026: every slot of a section's structure names a structure node of that slot's aspect.
 pub const SECTION_STRUCTURE_ASPECT: &str = "EW-INV-026";
+/// EW-INV-027 (doc 12 §2.3): the part uses of a device are told apart: no two carry one added-part number, and no two
+/// without a number use one part copy.
+pub const PART_USES_APART: &str = "EW-INV-027";
 
 /// The catalogue in evaluation order: the structural invariants, then the delete-time rule.
 pub static RULES: &[Rule] = &[
@@ -272,6 +275,14 @@ pub static RULES: &[Rule] = &[
         statement: "Every slot of a section's structure names a structure node of that slot's aspect",
     },
     Rule {
+        id: PART_USES_APART,
+        class: RuleClass::Structural,
+        statement: "The part uses of a device are told apart by their part copy and their added-part number: no two \
+                    carry one number, and no two without a number use one copy. An older build did not enforce it, \
+                    so a loaded file is not judged: the step on open numbers what it holds, and the edit path \
+                    judges the devices an edit touches",
+    },
+    Rule {
         id: LIB_REF_KEEP_ALIVE,
         class: RuleClass::DeleteTime,
         statement: "An edit does not remove an embedded library copy that a record still names through a LibRef \
@@ -418,7 +429,38 @@ fn rules(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelErro
     marker_connections(m, scope, out)?;
     fluid_lines(m, scope, out)?;
     drives_target(m, scope, out)?;
-    section_structure_aspect(m, scope, out)
+    section_structure_aspect(m, scope, out)?;
+    part_uses_apart(m, scope, out)
+}
+
+/// EW-INV-027, on the edit path only (see [`PART_USES_APART`]): every touched device, its part uses by copy and
+/// added-part number.
+fn part_uses_apart(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelError> {
+    if !scope.edit {
+        return Ok(());
+    }
+    for key in scope.of_kind(Kind::Device) {
+        let Some(d) = m.devices.get(&typed(key)) else {
+            continue;
+        };
+        let mut seen = BTreeSet::new();
+        let twice = d
+            .parts
+            .iter()
+            .find(|u| !seen.insert(u.added.map_or(Err(u.part.copy), Ok)));
+        if let Some(u) = twice {
+            let what = match u.added {
+                Some(n) => format!("two part uses with the added-part number {n}"),
+                None => format!("two part uses of the copy {} without a number", u.part.copy),
+            };
+            out.report(violation(
+                PART_USES_APART,
+                format!("device {} has {what}", d.id),
+                vec![*key],
+            ))?;
+        }
+    }
+    Ok(())
 }
 
 /// EW-INV-025, on the edit path only (see [`DRIVES_TARGET`]): a `drives` link the batch touches, or one whose device

@@ -1555,3 +1555,63 @@ fn inv026_section_structure_aspect_rejected() {
     });
     rejected_by(edit(&m, &[op]), crate::SECTION_STRUCTURE_ASPECT);
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-INV-027
+
+/// -101F1's part uses: `copies` with the added-part numbers beside them.
+fn uses(copies: &[(Id<Part>, Option<u16>)]) -> Vec<ew_schema::PartUse> {
+    copies
+        .iter()
+        .map(|(c, added)| ew_schema::PartUse {
+            part: ew_schema::PartRef::new(*c),
+            qty: ew_units::Dec3::ONE,
+            added: *added,
+            extra: ew_schema::Extra::new(),
+        })
+        .collect()
+}
+
+/// A second use of one copy with a number, and a use of another copy without one, stand beside the own part.
+#[test]
+fn inv027_uses_of_one_copy_apart_by_number_ok() {
+    use crate::fixture::{PART_MCB, PART_PSU};
+    let m = mini_project();
+    let op = upd(&m, DEV_101F1, |d: &mut Device| {
+        d.parts = uses(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, None)]);
+    });
+    assert!(edit(&m, &[op]).is_ok());
+}
+
+#[test]
+fn inv027_two_uses_of_one_copy_without_a_number_rejected() {
+    let m = mini_project();
+    let op = upd(&m, DEV_101F1, |d: &mut Device| {
+        d.parts = uses(&[(crate::fixture::PART_MCB, None), (crate::fixture::PART_MCB, None)]);
+    });
+    rejected_by(edit(&m, &[op]), crate::PART_USES_APART);
+}
+
+#[test]
+fn inv027_one_number_twice_rejected() {
+    use crate::fixture::{PART_MCB, PART_PSU};
+    let m = mini_project();
+    let op = upd(&m, DEV_101F1, |d: &mut Device| {
+        d.parts = uses(&[(PART_MCB, None), (PART_MCB, Some(1)), (PART_PSU, Some(1))]);
+    });
+    rejected_by(edit(&m, &[op]), crate::PART_USES_APART);
+}
+
+/// A file an older build wrote with two uses of one copy without a number loads: the step on open numbers them.
+#[test]
+fn inv027_a_loaded_file_is_not_judged() {
+    let (project, mut records, lib) = mini_project_parts();
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == DEV_101F1
+        {
+            d.parts = uses(&[(crate::fixture::PART_MCB, None), (crate::fixture::PART_MCB, None)]);
+        }
+    }
+    assert!(Model::from_records(project, records, lib).is_ok());
+}

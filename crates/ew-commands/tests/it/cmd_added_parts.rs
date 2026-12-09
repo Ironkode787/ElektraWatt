@@ -1052,3 +1052,93 @@ fn a_library_update_keeps_a_rename_on_its_pin() {
     let wire = get::<ew_schema::Connection>(&e, CON_S2).expect("the wire stays");
     assert_eq!(wire.a, cp(FN_S2_NC, 0));
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Part uses told apart (doc 12 §2.3, EW-INV-027)
+
+/// `parts` of `uses` (copy, added-part number) as `fields.set` sends them: the Parts row, the strip editor's Part cell,
+/// a script.
+fn set_uses(device: Id<Device>, uses: &[(Id<Part>, Option<u16>)]) -> ew_commands::commands::SetFields {
+    let value: Vec<PartUse> = (uses.iter())
+        .map(|(part, added)| PartUse {
+            added: *added,
+            ..one_use(*part).remove(0)
+        })
+        .collect();
+    set_fields(
+        KindName::Device,
+        device.cast(),
+        "parts",
+        serde_json::to_value(value).expect("JSON"),
+    )
+}
+
+/// A second use of a part the device uses without a number takes the next free number from the engine, on every kind
+/// of device that has part uses: a device with a main function, one without (made without a symbol), a terminal of a
+/// strip (the strip editor's Part cell) and a cable; a caller that sends a number another use carries is refused in
+/// words, and nothing is written.
+#[test]
+fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
+    let bare: Id<Device> = id(0x1d02);
+    let mut e = engine(model_with(|records| records.push(Record::Device(device(bare, "U", 52)))));
+    for (d, own_copy) in [
+        (DEV_K1, PART_K),
+        (bare, PART_BOXP),
+        (DEV_T1, PART_BOXP),
+        (DEV_3W1, PART_BOXP),
+    ] {
+        e.execute(&set_uses(d, &[(own_copy, None), (PART_AUX, Some(1)), (own_copy, None)]))
+            .unwrap_or_else(|err| panic!("{d:?}: {err}"));
+        checked(&e);
+        assert_eq!(
+            uses_of(&e, d),
+            vec![(own_copy, None), (PART_AUX, Some(1)), (own_copy, Some(2))],
+            "{d:?}"
+        );
+        let rev = e.model().rev();
+        match e.execute(&set_uses(d, &[(own_copy, None), (PART_AUX, Some(1)), (PART_SW, Some(1))])) {
+            Err(CmdError::Model(ew_model::ModelError::Invariant { id, .. }, Some(text))) => {
+                assert_eq!(id, ew_model::PART_USES_APART);
+                let words = text.to_string();
+                assert!(words.contains("each added part has a number of its own"), "{words}");
+            }
+            other => panic!("{d:?}: {other:?}"),
+        }
+        assert_eq!(e.model().rev(), rev, "{d:?}: nothing written");
+    }
+}
+
+/// Add part… on a device without a main function: the first part is its own (no number, no function), the same part
+/// again and another part are added parts with the next numbers, which the toast says, and no function is made.
+#[test]
+fn add_part_on_a_device_without_a_main_function_numbers_every_part_after_its_own() {
+    let bare: Id<Device> = id(0x1d03);
+    let mut e = engine(model_with(|records| records.push(Record::Device(device(bare, "U", 53)))));
+    e.execute(&add(bare, PART_BOXP)).expect("its own part");
+    let again = e.execute(&add(bare, PART_BOXP)).expect("the same part again");
+    assert!(notices(&again).contains("is now a part of"), "{}", notices(&again));
+    e.execute(&add(bare, PART_AUX)).expect("a block");
+    checked(&e);
+    assert_eq!(
+        uses_of(&e, bare),
+        vec![(PART_BOXP, None), (PART_BOXP, Some(1)), (PART_AUX, Some(2))]
+    );
+    assert_eq!(functions_of(&e, bare), Vec::new(), "no function without a main");
+}
+
+/// A device with a block whose functions it made: a second use of its own part without a number (a script, a table
+/// row) takes the next number after the block's, and every function stays as it was.
+#[test]
+fn a_use_beside_a_block_takes_the_next_number_and_the_blocks_functions_stay() {
+    let mut e = engine(the_model());
+    e.execute(&add(DEV_K1, PART_AUX)).expect("part.assign append");
+    let block = functions_of(&e, DEV_K1);
+    e.execute(&set_uses(DEV_K1, &[(PART_K, None), (PART_AUX, Some(1)), (PART_K, None)]))
+        .expect("fields.set parts");
+    checked(&e);
+    assert_eq!(
+        uses_of(&e, DEV_K1),
+        vec![(PART_K, None), (PART_AUX, Some(1)), (PART_K, Some(2))]
+    );
+    assert_eq!(functions_of(&e, DEV_K1), block);
+}

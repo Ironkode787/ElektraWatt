@@ -130,17 +130,15 @@ impl Device {
     /// What each of `placements` (the device's placements) realises (doc 12 §2.3), in the order of `placements`;
     /// `primary` is the index of the device's primary part use. One assignment for the whole device, so that a part use
     /// is realised by at most one placement (of the whole device, or of one function placed on its own) and a placement
-    /// realises at most one use, whatever the data. Each step goes over the placements by ID and takes nothing an
-    /// earlier one took:
-    /// 1. a placement with an added-part number takes the use of that number where its copy is the placement's part;
-    /// 2. a placement without a number takes the device's own use ([`Device::own_part`]) where its copy is the
-    ///    placement's part;
-    /// 3. a placement naming no part is the device's own place: it takes the primary use where that is a use without
+    /// realises at most one use, whatever the data. A use is told apart by its copy and its added-part number (one use
+    /// without a number per copy, EW-INV-027). Each step goes over the placements by ID and takes nothing an earlier one
+    /// took:
+    /// 1. a placement naming a part takes the use of that copy and the placement's added-part number (none: the use of
+    ///    that copy without a number);
+    /// 2. a placement naming no part is the device's own place: it takes the primary use where that is a use without
     ///    a number, else none ([`Realised::Place`]: a device without a part, a strip, one whose own part was cleared),
     ///    never an added part's use;
-    /// 4. a placement without a number naming a copy other than the own part's (written before placements carried the
-    ///    number) takes the first use of that copy not taken yet;
-    /// 5. a placement left without a use realises nothing ([`Realised::Nothing`]): EW-LAY-003, no pins.
+    /// 3. a placement left without a use realises nothing ([`Realised::Nothing`]): EW-LAY-003, no pins.
     ///
     /// Each comes with the part it stands for ([`Realisation`]), which every reader shows: the footprint, the legend,
     /// the Realised part row, the checks.
@@ -152,26 +150,19 @@ impl Device {
     ) -> Vec<Realisation> {
         let mut order: Vec<usize> = (0..placements.len()).collect();
         order.sort_by_key(|k| placements[*k].id);
-        let own = self.parts.iter().position(|u| u.added.is_none());
-        let of_copy = |i: usize, part: &PartRef| self.parts[i].part.copy == part.copy;
         // The device's own place without a part use, as one more thing to take.
         let place = self.parts.len();
         let primary = primary.filter(|i| self.parts.get(*i).is_some_and(|u| u.added.is_none()));
         let mut out = vec![Realised::Nothing; placements.len()];
         let mut taken: Vec<(usize, Option<Id<Function>>)> = Vec::new();
-        for step in 1..=4 {
+        for step in 1..=2 {
             for &k in &order {
                 let pl = placements[k];
                 let free = |i: &usize| !taken.contains(&(*i, pl.function));
-                let want = match (step, &pl.part, pl.added) {
-                    (1, Some(part), Some(n)) => {
-                        (0..self.parts.len()).find(|i| self.parts[*i].added == Some(n) && of_copy(*i, part))
-                    }
-                    (2, Some(part), None) => own.filter(|i| of_copy(*i, part)),
-                    (3, None, _) => Some(primary.unwrap_or(place)),
-                    (4, Some(part), None) if own.is_none_or(|i| !of_copy(i, part)) => {
-                        (0..self.parts.len()).find(|i| of_copy(*i, part) && free(i))
-                    }
+                let want = match (step, &pl.part) {
+                    (1, Some(part)) => (0..self.parts.len())
+                        .find(|i| self.parts[*i].part.copy == part.copy && self.parts[*i].added == pl.added),
+                    (2, None) => Some(primary.unwrap_or(place)),
                     _ => None,
                 };
                 if let Some(i) = want.filter(free) {

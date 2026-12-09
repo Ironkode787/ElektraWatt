@@ -280,6 +280,7 @@ fn invariant_text(id: &str) -> Option<Text> {
         i::FLUID_LINES => text!("refusal-inv-024"),
         i::DRIVES_TARGET => text!("refusal-inv-025"),
         i::SECTION_STRUCTURE_ASPECT => text!("refusal-inv-026"),
+        i::PART_USES_APART => text!("refusal-inv-027"),
         _ => return None,
     })
 }

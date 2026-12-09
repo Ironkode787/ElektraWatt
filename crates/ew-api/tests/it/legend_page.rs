@@ -424,3 +424,73 @@ fn the_legend_by_kind_lists_every_layout_as_its_legend_page_does() {
     .csv;
     assert!(csv.lines().any(|l| l.starts_with("heading,Layout 920,")), "{csv}");
 }
+
+/// A legend list's pages are numbered after its layout page and stand in its section (doc 09 §2.2), so it holds
+/// neither a first folio nor a section: a list made with either or given a first folio is refused in words and nothing
+/// is written, and a project an earlier version saved with both opens without them, its pages printed as before.
+#[test]
+fn a_legend_list_holds_no_first_folio_and_no_section() {
+    let mut s = common::sample();
+    let q = s.query();
+    let (block, form, layout) = q
+        .report_blocks()
+        .iter()
+        .find_map(|(id, b)| b.layout_page.map(|p| (id, b.form, p)))
+        .expect("the sample's legend list");
+    let stored = |s: &Session| {
+        let b = ReportBlock::clone(s.query().report_blocks().get(block).expect("the legend list"));
+        (b.first_folio, b.section)
+    };
+    assert_eq!(stored(&s), (None, None));
+    let printed = |s: &Session| {
+        let order = s.query().get::<PageOrder>(());
+        let folio = order.entry(PageRef::Generated { block, index: 0 }).map(|e| e.folio.clone());
+        folio.expect("the legend's first page")
+    };
+    let before = printed(&s);
+    let section = (q.pages().get(layout).and_then(|p| p.folio.section))
+        .or_else(|| q.table::<ew_schema::Section>().ids().next())
+        .expect("a section");
+    drop(q);
+    let refusal = "give it neither a first folio nor a section";
+    for (name, params) in [
+        (
+            "report_block.create",
+            json!({"source": {"kind": "enclosure_legend"}, "form": form.as_uuid().to_string(),
+                "layout_page": layout.as_uuid().to_string(), "first_folio": 930}),
+        ),
+        (
+            "fields.set",
+            json!({"kind": "report_block", "targets": [block.as_uuid().to_string()], "path": "first_folio",
+                "value": 930}),
+        ),
+        (
+            "report_block.create",
+            json!({"source": {"kind": "enclosure_legend"}, "form": form.as_uuid().to_string(),
+                "layout_page": layout.as_uuid().to_string(), "section": section.as_uuid().to_string()}),
+        ),
+    ] {
+        let rev = s.world().rev.0;
+        let refused = s
+            .execute(&ew_api::AnyCommand {
+                name: name.into(),
+                params: params.clone(),
+            })
+            .expect_err("refused");
+        assert!(refused.to_string().contains(refusal), "{params}: {refused}");
+        assert_eq!(s.world().rev.0, rev, "{params}: nothing written");
+    }
+
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let ew_schema::Record::ReportBlock(b) = r
+            && b.id == block
+        {
+            b.first_folio = Some(902);
+            b.section = Some(section);
+        }
+    }
+    let older = common::session_of(project, records, lib);
+    assert_eq!(stored(&older), (None, None), "dropped on open");
+    assert_eq!(printed(&older), before);
+}

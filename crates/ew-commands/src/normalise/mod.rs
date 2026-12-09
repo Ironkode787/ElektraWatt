@@ -9,6 +9,7 @@
 //! | # | ID | Effect |
 //! |---|---|---|
 //! | 0a | `page_slots` | Doc 03 §5 rule 5: a page of the transaction, or of a section of it, drops a structure slot that names the node its section gives, and a `none` where the section gives no node or the page has no section; no page changes the nodes it stands in |
+//! | 14a⁰ | `part_numbers` | Doc 12 §2.3, EW-INV-027: a device that is new or changed gives each part use without a number whose copy an earlier use without a number holds the lowest free added-part number, in the order of the uses, whichever command made it; it runs before every normaliser that reads a device's parts |
 //! | 1 | `valve_functions` | N-FL-1: a device that is new or whose parts changed and that has a valve part (a fluid section with solenoids) gets the valve function and one coil function per coil entry of the part's template; a coil function of an old part is removed, its channel unbound; the valve function is never replaced |
 //! | 0 | `plc_aspects` | N0: a device that gains a part with a PLC section and carries neither PLC aspect gets `plc_module` or `plc_station` from the section's role (a station whose part maps solenoids to valve positions is a valve terminal); the first station creates the configuration project `PLC<n>`, a module without a station is attached to the project's only station that is no valve terminal, and so are the modules that waited for one when the first station arrives |
 
@@ -55,12 +56,14 @@ mod online_numbering;
 mod own_values;
 mod page_slots;
 pub(crate) mod part_functions;
+mod part_numbers;
 mod part_placements;
 pub(crate) mod plc_aspects;
 mod revision_ensure_open;
 mod solenoid_binding;
 mod stale_choices;
 mod stale_hole_choices;
+mod steps_on_open;
 mod tube_tags;
 pub(crate) mod valve_functions;
 mod wire_numbering;
@@ -81,12 +84,14 @@ pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
 pub use page_slots::PageSlots;
 pub use part_functions::{PartFunctions, drawing_symbol, entry_for};
+pub use part_numbers::PartNumbers;
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;
 pub use revision_ensure_open::RevisionEnsureOpen;
 pub use solenoid_binding::SolenoidBinding;
 pub use stale_choices::StaleChoices;
 pub use stale_hole_choices::StaleHoleChoices;
+pub use steps_on_open::steps_on_open;
 pub use tube_tags::TubeTags;
 pub use valve_functions::ValveFunctions;
 pub use wire_numbering::{WireNumbering, number_on_open};
@@ -116,6 +121,7 @@ pub const MAX_PASSES: usize = 3;
 pub fn registry() -> Vec<Box<dyn Normaliser>> {
     vec![
         Box::new(PageSlots),
+        Box::new(PartNumbers),
         Box::new(ValveFunctions),
         Box::new(PlcAspects),
         Box::new(ChannelInstantiation),

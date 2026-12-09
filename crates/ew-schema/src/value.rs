@@ -1011,9 +1011,10 @@ pub struct PartUse {
     /// The quantity in the part's order unit (pieces, metres, sets).
     #[schemars(with = "Dec3S")]
     pub qty: Dec3,
-    /// The number of an added part (doc 07 §5.11, an auxiliary block on a main switch): absent for the device's own
-    /// part; `n ≥ 1`, unique in the device, for a part added to it, whose functions carry the same number
-    /// (`Function.added`). Appended, since 0.1: an optional member without cascade semantics (ADR-0011).
+    /// The number of an added part (doc 07 §5.11, an auxiliary block on a main switch): absent for a part of the
+    /// device's own, at most one per part copy; `n ≥ 1`, unique in the device, for a part added to it, whose functions
+    /// carry the same number (`Function.added`), and for the second use of a copy (doc 12 §2.3). Appended, since 0.1:
+    /// an optional member without cascade semantics (ADR-0011).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
     pub added: Option<u16>,
