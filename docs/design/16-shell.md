@@ -729,9 +729,11 @@ settings (the visual runner runs on its own: English, the light theme, the comfo
 1, no minimum text size, reduced motion); today's date (a replay's is its own); the person's own libraries outside
 the project that were there before the session, My parts above all: their IDs are theirs, so a replay that saves into
 its own My parts makes it under a new ID (its line's IDs run out), and the project's copies of its items name that
-library; the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
-guide, a print, a second window); and the command search's text and highlight. The record says what the person did and
-in what order; it is not a recording of the screen.
+library; the system clipboard (a paste is written with its text); the platform's answers (a replay's answers a written
+file's open and a second window as done, as the window's system mostly does, so a banner the window showed where the
+system could not open one is not shown there; it names the guide's page in a toast where the window opened the page in
+the browser; a print, below); and the command search's text and highlight. The record says what the person did and in
+what order; it is not a recording of the screen.
 
 Two things run for a while in the window and not in a replay, and no line pins their ends (a hold as the exports have
 is not built for them). What the person did while one ran can meet another thing in the replay:

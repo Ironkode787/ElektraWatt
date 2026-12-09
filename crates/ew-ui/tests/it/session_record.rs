@@ -19,7 +19,7 @@ use std::sync::mpsc::Sender;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ew_ui::app::{App, Pick, PickReply, Platform};
+use ew_ui::app::{App, OpenFailure, Pick, PickReply, Platform};
 use ew_ui::headless::{HeadlessArgs, ScriptSource};
 use ew_ui::session_record::SessionRecord;
 use ew_ui::visual::{self, Driver, Geometry};
@@ -74,6 +74,11 @@ impl Platform for Dialogs {
         let (answer, reply) = std::sync::mpsc::channel();
         *self.0.borrow_mut() = Some(answer);
         PickReply::Later(reply)
+    }
+
+    /// The system opens a written file in its program.
+    fn open_file(&mut self, _: &Path) -> Result<(), OpenFailure> {
+        Ok(())
     }
 }
 
@@ -946,6 +951,46 @@ fn an_export_that_fails_before_it_writes_ends_at_its_wait_line_in_the_replay() {
     assert_eq!(code, 0, "{transcript}");
     assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
     assert_eq!(without_view(&replayed), without_view(&state), "the same state");
+}
+
+/// Open on a written file (the Jobs pane's Open): the window's system opens it. A record's replay answers the open as
+/// done too, in the frames of the next line that runs them (a later export's wait line), so no step of the replay shows
+/// a banner the window never showed, and it ends as the window did. Answered as a run without an opener, the replay
+/// said from that wait line on that the system could not open the file.
+#[test]
+fn a_written_file_opened_in_the_window_is_opened_in_the_replay_without_a_banner() {
+    let tmp = Tmp::new();
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        send(
+            h,
+            "file.export_pdf",
+            json!({"path": tmp.path("window/opened.pdf"), "range": "current"}),
+        );
+        let job = h.state().shell().jobs().entries().last().map(|e| e.number);
+        send(h, "jobs.open_result", json!({ "job": job }));
+        assert!(h.state().shell().banner().is_none(), "the window opened it");
+        send(
+            h,
+            "package.export",
+            json!({"path": tmp.path("window/later.zip"), "wait": false}),
+        );
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    let banners: Vec<Value> = transcript
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|step| step["step"].is_number() && !step["state"]["banner"].is_null())
+        .collect();
+    assert!(banners.is_empty(), "{banners:?}");
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same state"
+    );
 }
 
 /// A replay whose line mints one ID more than its ids line holds (an engine that now draws one more for the same

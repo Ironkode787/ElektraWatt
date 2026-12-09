@@ -81,7 +81,7 @@ use ew_viewmodel::strings;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::app::{App, Pick, PickReply, Platform};
+use crate::app::{App, OpenFailure, Pick, PickReply, Platform};
 use crate::headless::{HeadlessArgs, ScriptSource};
 use crate::offscreen::Offscreen;
 
@@ -354,6 +354,16 @@ impl Platform for VisualPlatform {
     /// A second window is answered as started: a visual run starts no second process.
     fn open_window(&mut self, _project: &std::path::Path) -> bool {
         true
+    }
+
+    /// A written file is answered as opened in a record's replay (its dialogs held), as the window's system opened it:
+    /// nothing opens, and no banner shows that the window never showed (doc 16 §3.11). Another run opens none.
+    fn open_file(&mut self, _file: &std::path::Path) -> Result<(), OpenFailure> {
+        if self.holds.get() {
+            Ok(())
+        } else {
+            Err(OpenFailure::Other)
+        }
     }
 }
 
