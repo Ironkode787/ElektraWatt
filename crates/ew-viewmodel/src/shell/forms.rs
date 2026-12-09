@@ -16,6 +16,7 @@ use super::choices::ClosedChoices;
 use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
 use super::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::key;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -387,7 +388,8 @@ impl ShellModel {
         } else {
             None
         };
-        if let Some(Dialog::Form(form)) = &mut self.dialog {
+        let frame: &mut Frame = self;
+        if let Some(Dialog::Form(form)) = &mut frame.dialog {
             if let Some(f) = form.fields.iter_mut().find(|f| f.name == name) {
                 f.value = value.to_owned();
             }
@@ -407,7 +409,7 @@ impl ShellModel {
                 {
                     p.value = String::new();
                 }
-                super::schematic::cables::retype(self.project.as_ref().map(|p| &p.session), wires, form);
+                super::schematic::cables::retype(frame.project.as_ref().map(|p| &p.session), wires, form);
             }
             if form.action == "layout.enclosure_new"
                 && let Some(code) = code

@@ -35,6 +35,7 @@ use crate::layout::PaneKind;
 use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -199,18 +200,19 @@ impl ShellModel {
     fn fetch_preview_lists(&mut self) {
         self.preview.clear();
         let rows = self.page_rows().to_vec();
-        let calls = &self.calls;
-        let (Some(project), Some(card)) = (&self.project, self.property_grid.card.as_ref()) else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let (Some(project), Some(card)) = (&frame.project, frame.property_grid.card.as_ref()) else {
             return;
         };
         let Ok(preview) = &card.preview.result else {
             return;
         };
         bump(calls, |c| c.preview_entities += 1);
-        self.preview.entities = project.session.preview_entities(preview);
+        frame.preview.entities = project.session.preview_entities(preview);
         // A copy of pages says first what it leaves out and what continues outside it; a move what stays; an update
         // what changes.
-        self.preview.notices = match &card.origin {
+        frame.preview.notices = match &card.origin {
             CardOrigin::PageCopy { rows, .. } => rows
                 .iter()
                 .cloned()
@@ -225,7 +227,8 @@ impl ShellModel {
                 .collect(),
             _ => Vec::new(),
         };
-        self.preview
+        frame
+            .preview
             .notices
             .extend(super::tools::preview_notices(&preview.outcome().notices));
         let position = |page: Uuid| rows.iter().position(|r| r.id == page);
@@ -237,7 +240,7 @@ impl ShellModel {
         pages.sort_unstable();
         // A page whose folio the card changes is named by both folios, read from the candidate model.
         let after = project.session.preview_folios(preview);
-        self.preview.pages = pages
+        frame.preview.pages = pages
             .into_iter()
             .map(|i| {
                 let folio = rows[i].folio.clone();
@@ -257,7 +260,7 @@ impl ShellModel {
             .map(|t| (t.before.clone(), t.after.clone()))
             .collect();
         tags.sort_by(|a, b| crate::shell::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
-        self.preview.tags = tags;
+        frame.preview.tags = tags;
         // A text's page and its folio as the card leaves them: a representation the card makes (the interruption points
         // of a move) and a page it makes (Move to page's new page) are in the candidate only, and a row read from the
         // model as it stands had nothing before its colon.
@@ -298,7 +301,7 @@ impl ShellModel {
                 .then_with(|| a.1.before.cmp(&b.1.before))
                 .then_with(|| a.1.after.cmp(&b.1.after))
         });
-        self.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
+        frame.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
         // Each with the wire's two ends, so that a person knows which wire a number is on (doc 08 §5.4).
         let changes = &card.preview.derived.wires;
         let keys: Vec<Uuid> = changes.iter().map(|w| w.key.as_uuid()).collect();
@@ -318,7 +321,7 @@ impl ShellModel {
             .collect();
         // In the order of the new numbers (doc 08 §5.4).
         wires.sort_by(|a, b| crate::shell::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
-        self.preview.wires = wires;
+        frame.preview.wires = wires;
     }
 
     /// `preview.show {on?}`: shows or closes the Preview tab; closing it with a card pending cancels the card.
@@ -398,8 +401,9 @@ impl ShellModel {
             self.person,
             &self.origin_file,
         ));
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
@@ -913,8 +917,9 @@ impl ShellModel {
             assets: Some(assets.clone()),
         };
         let origin = self.origin();
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

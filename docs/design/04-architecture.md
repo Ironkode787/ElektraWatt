@@ -264,8 +264,8 @@ Fluid's, as they are:
 - its acts in the shell: its area's folder, `ew-viewmodel/src/shell/<area>/` (`shell/fluid/fluid.rs`), and its
   forms in `shell/creation.rs` and `shell/creation/forms.rs`, which several areas share;
 - its state in the shell: the fields only the area's files name are the private fields of its `State`
-  (`shell/<area>/state.rs`), which `ShellModel` holds as one field; a field that two areas or the frame also name stays
-  a field of `ShellModel` in `shell.rs` (fluid keeps none of its own);
+  (`shell/<area>/state.rs`), which `ShellModel` holds as one field of its `Areas`; a field that two areas or the frame
+  also name stays a field of the `Frame` in `shell/frame.rs` (fluid's `State` is empty);
 - its rows: the action table (`actions/table/disciplines.rs`, `draw.rs`, `automation.rs`), the menus
   (`actions/menu.rs`), the command bar's tab (`command_bar.rs`, `shell/command_tabs.rs`) and the context menu
   (`shell/context_menu.rs`);
@@ -311,9 +311,9 @@ size, the time of a frame); anything a script must be able to do is an action.
   error is worded by this one path wherever a shell function shows it, never by its `Display`.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 - **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
-  `ShellModel` holds as one field. The frame never names a `State`'s fields: it calls the area's functions (the print
-  build's end, `ShellModel::stop_print`), or a `State`'s method named for what it does
-  (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of `ShellModel`.
+  `ShellModel` holds as one field of its `Areas`. The frame never names a `State`'s fields: it calls the area's
+  functions (the print build's end, `ShellModel::stop_print`), or a `State`'s method named for what it does
+  (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of the `Frame` (§9.6).
 
 ### 9.2 What a tool owns
 

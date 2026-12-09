@@ -31,6 +31,9 @@ serde = { workspace = true }
 # the one renderer, as `ew-checks` renders its rule messages (architecture §18).
 ew-l10n = { path = "../ew-l10n" }
 ew-hack = { version = "0.4.5", path = "../ew-hack" }
+# The views of the shell (`shell/whole.rs`): a `&ShellModel` seen as the whole's or one area's, a cast its derive
+# writes for a `#[repr(transparent)]` wrapper (ADR-0035 amendment 5, decision 1).
+ref-cast = "1.0.27"
 
 [build-dependencies]
 # The generator of the key list that `build.rs` writes.

@@ -2055,6 +2055,7 @@ dependencies = [
  "ew-testdir",
  "ew-testkit",
  "ew-units",
+ "ref-cast",
  "serde",
  "serde_json",
  "toml",

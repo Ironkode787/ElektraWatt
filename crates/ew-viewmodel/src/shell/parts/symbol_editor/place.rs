@@ -12,6 +12,7 @@
 
 use super::sheet::{BOX, what_kinds};
 use super::{SymbolEditor, name_words, symbol_error, words};
+use crate::shell::Frame;
 use crate::shell::parts::parts_place::Origin;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
@@ -283,8 +284,8 @@ impl ShellModel {
         editor.purpose = purpose;
         editor.home = home;
         editor.locked = locked;
-        self.parts_state.symbol_editor_generation = self.parts_state.symbol_editor_generation.wrapping_add(1);
-        editor.generation = self.parts_state.symbol_editor_generation;
+        self.areas.parts.symbol_editor_generation = self.areas.parts.symbol_editor_generation.wrapping_add(1);
+        editor.generation = self.areas.parts.symbol_editor_generation;
         self.symbol_editor = Some(editor);
         self.tools.picker = None;
         self.enter_place();
@@ -498,8 +499,9 @@ impl ShellModel {
             Err(e) => return e,
         }
         let Some(piece) = p.get("piece").and_then(Value::as_u64) else {
-            return match &mut self.symbol_editor {
-                Some(editor) if self.parts_place.is_some() => {
+            let frame: &mut Frame = self;
+            return match &mut frame.symbol_editor {
+                Some(editor) if frame.parts_place.is_some() => {
                     editor.shown = true;
                     Outcome::Done
                 }

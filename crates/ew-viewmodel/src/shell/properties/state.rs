@@ -7,7 +7,7 @@ use ew_api::output::Uuid;
 
 /// The fields of the shell that only the properties area reads and writes (`ShellModel::properties`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// The key of the field of the project's own that the open Rename… form renames.
     pub(in crate::shell::properties) field_renamed: Option<String>,
     /// The connection point (`(function, idx, label)`) that the open Rename connection point… form renames.

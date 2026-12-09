@@ -10,9 +10,9 @@ use ew_api::output::{PotentialOffer, TableEnd, Uuid};
 
 use super::supply_potential::SupplyPanel;
 
-/// The fields of the shell that only the schematic area reads and writes (`ShellModel::schematic`).
+/// The fields of the shell that only the schematic area reads and writes (`Areas::schematic`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
     pub(in crate::shell::schematic) potential_at: Option<TableEnd>,
     /// The supply marks' Potential panel while it is open (H9).

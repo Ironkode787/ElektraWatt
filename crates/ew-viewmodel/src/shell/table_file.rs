@@ -34,6 +34,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::{Card, PendingEdit, TableImportCard};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
@@ -330,8 +331,9 @@ impl ShellModel {
         let submit = Submit::from(self.origin());
         #[cfg(debug_assertions)]
         let fault = self.jobs.hooks.panic_at == Some("table-read");
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         let options = ImportTableOptions {

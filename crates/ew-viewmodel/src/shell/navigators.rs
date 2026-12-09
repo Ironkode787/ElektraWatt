@@ -39,6 +39,7 @@ use crate::navigator::RowKind;
 use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::strings;
 use crate::tools::{OverlayItem, PreviewState, SelectionChange};
 
@@ -1155,44 +1156,49 @@ impl ShellModel {
             }
         }
         // The highlights' members, once per highlight and revision (doc 16a §7.5).
-        if let Some(project) = &self.project {
-            for h in self.highlights.stale_mut(rev) {
+        if let Some(project) = &self.frame.project {
+            for h in self.frame.highlights.stale_mut(rev) {
                 h.members = Arc::new(project.session.highlight_members(&h.target));
                 h.rev = rev;
-                bump(&self.calls, |c| c.highlight_members += 1);
+                bump(&self.frame.calls, |c| c.highlight_members += 1);
             }
         }
         // The chips belong to the selection and the page they were made for.
-        let generation = self.tools.selection.generation;
+        let generation = self.frame.tools.selection.generation;
         let page = self.current_page();
-        if self.chips_for != Some((generation, page)) {
-            self.chips.clear();
+        if self.frame.chips_for != Some((generation, page)) {
+            self.frame.chips.clear();
         }
-        if page != self.last_page {
-            self.last_page = page;
-            self.navigator.reset_row();
+        if page != self.frame.last_page {
+            self.frame.last_page = page;
+            self.frame.navigator.reset_row();
         }
         // Canvas (or any other origin) → navigators.
-        let items: Vec<_> = self.tools.selection.items.iter().map(|e| e.0).collect();
-        if self.navigator.applied != Some(generation) {
-            self.navigator.applied = Some(generation);
+        let items: Vec<_> = self.frame.tools.selection.items.iter().map(|e| e.0).collect();
+        if self.frame.navigator.applied != Some(generation) {
+            self.frame.navigator.applied = Some(generation);
             let rows = self.page_rows().to_vec();
             let marked: BTreeSet<String> = rows
                 .iter()
                 .enumerate()
                 .filter(|(_, r)| is_record(r) && items.contains(&r.id))
-                .map(|(i, _)| self.navigator.key_of(&rows, i))
+                .map(|(i, _)| self.frame.navigator.key_of(&rows, i))
                 .collect();
             if !marked.is_empty() {
                 let vis = self.navigator_rows();
                 if let Some(first) = vis.iter().find(|r| marked.contains(&r.key)) {
                     let key = first.key.clone();
-                    self.navigator.set_row(&key);
+                    self.frame.navigator.set_row(&key);
                 }
             }
-            self.navigator.marked = marked;
+            self.frame.navigator.marked = marked;
         }
-        for n in self.navs.values_mut().chain(self.pages_table.as_mut()) {
+        for n in self
+            .frame
+            .navs
+            .values_mut()
+            .chain(self.frame.pages_table.as_mut())
+        {
             if n.applied == Some(generation) {
                 continue;
             }
@@ -2166,8 +2172,9 @@ impl ShellModel {
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(self.origin());
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

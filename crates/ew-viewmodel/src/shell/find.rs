@@ -27,6 +27,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::{Card, EditRoute, PendingEdit};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::strings;
 use crate::tools::{PreviewRefusal, PreviewState};
 
@@ -340,8 +341,9 @@ impl ShellModel {
             self.person,
             &self.origin_file,
         ));
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

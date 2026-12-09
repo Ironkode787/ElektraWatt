@@ -21,7 +21,6 @@ use ew_api::{
 use serde_json::{Map, Value, json};
 
 use crate::actions;
-use crate::area::CanvasArea;
 use crate::canvas::{CanvasBackend, HEADLESS_PANE};
 use crate::first_run::FirstRun;
 use crate::key;
@@ -110,10 +109,16 @@ mod tips;
 mod wire_colours;
 // The file dialogs' prompts.
 mod prompts;
+// The frame: the state every area uses, with the methods that use only it.
+mod frame;
+// The whole and an area's lens: the views of the shell, and the areas' states.
+mod whole;
+use frame::Frame;
 pub use glossary::GlossaryRow;
 pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, Prompt, PromptSpec};
 pub use tips::Tip;
+use whole::Areas;
 
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
@@ -776,188 +781,13 @@ const TERMINAL_SPACING_DEFAULT: u32 = 3;
 /// shows no pitch of that strip: the sample's cells hold their terminals two steps apart.
 const TERMINAL_PICK_STEPS: u32 = 2;
 
-/// All state of the application shell.
+/// All state of the application shell: the frame, which every area uses, and the state of each area (ADR-0035
+/// amendment 5). It derefs to [`Whole`], the shell as the whole sees it, which derefs to [`Frame`].
 pub struct ShellModel {
-    symbol_editor: Option<parts::symbol_editor::SymbolEditor>,
-    /// Parts, the one place for parts, while it is shown.
-    parts_place: Option<Box<parts::parts_place::PartsPlace>>,
-    /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
-    /// session is the project's ([`ShellModel::parts_session`]).
-    parts_alone: Option<Box<Session>>,
-    /// What only the parts area names (`parts` is the place above, so this field has its own name).
-    pub(in crate::shell) parts_state: parts::State,
-    mode: Mode,
-    config: ShellConfig,
-    settings: Settings,
-    project: Option<Project>,
-    banner: Option<said::Banner>,
-    palette: Option<PaletteState>,
-    /// The palette's recents: the last 50 palette or shortcut invocations of this run.
-    recents: crate::palette::Recents,
-    /// The user's keymap, its version and the keymap editor.
-    keymap: keymaps::KeymapState,
-    dialog: Option<Dialog>,
-    /// The record an open settings form of a row (Symbol policy…, Safety data…, Mode and safety…) is for.
-    form_target: Option<ew_api::output::Uuid>,
-    /// What only the properties area names.
-    pub(in crate::shell) properties: properties::State,
-    /// What only the pages area names.
-    pub(in crate::shell) pages: pages::State,
-    /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
-    /// moved by value (a test holds many) stays small.
-    import: Box<start::projects::ImportState>,
-    /// Bumped on every opening of a dialog: the window gives a dialog opened again, even as the same kind, its first
-    /// focus.
-    dialog_gen: u64,
-    /// Why the last action pressed in the open dialog did nothing, beside its buttons: the dialog's generation and
-    /// the sentence. The next action that runs takes it away.
-    dialog_refusal: Option<(u64, String)>,
-    /// The banner [`ShellModel::run_said`] raised for a failure, and the action that failed.
-    reported: said::Reported,
-    prompt: Option<PromptRequest>,
-    record: Record,
-    quit: bool,
-    origin_file: String,
-    /// The first-run flow, the start-up offer and the company-standard wizard, on the heap.
-    onboarding: Box<start::onboarding::OnboardingState>,
-    /// The dock layout of the project view and the workspace it belongs to.
-    panes: workspaces::PaneLayoutState,
-    /// The documentation page F1 asked for and the window has not opened yet.
-    doc_request: Option<DocRequest>,
-    /// What only the outputs area names.
-    pub(in crate::shell) outputs: outputs::State,
-    /// A project the window opens in a second window of the program (a tutorial's practice project), taken once.
-    window_request: Option<PathBuf>,
-    /// The target of the last documentation request, kept for `ui.describe`.
-    last_help: Option<String>,
-    /// What the window names under the pointer in its last frame (`crate::help::pointer_topic`).
-    help_under: Option<crate::help::HelpUnder>,
-    /// A note the status bar's state field shows instead of "Ready" while the project it was made for is open at the
-    /// revision it was made at: its text, the project's epoch and revision, and the page it speaks of, which shows it
-    /// only while that page is on show (`None`: on every page).
-    status_note: Option<StatusNote>,
-    /// The open pages as tabs in one or two groups: each tab's canvas, view memory and history.
-    area: Option<CanvasArea>,
-    /// The page navigator.
-    navigator: PageNavigator,
-    /// The open navigators other than Pages, by kind.
-    navs: std::collections::BTreeMap<crate::navigators::NavKind, crate::navigators::Navigator>,
-    /// Whether the Structure navigator currently shows secondary (empty) aspects as well as Function & Location.
-    structure_show_all_aspects: bool,
-    /// The Pages navigator in table mode, a generic navigator over `navigator_table(Pages)`.
-    pages_table: Option<crate::navigators::Navigator>,
-    /// The tree row whose label is being renamed.
-    rename: Option<NavRename>,
-    /// The column mapping step of the parts import.
-    parts_map: Option<parts::PartsMap>,
-    /// The chips of the line "Not on this page" (doc 16a §6.24), and the (selection generation, page) they were made for.
-    chips: Vec<navigators::Chip>,
-    chips_for: Option<(u64, Option<crate::canvas::PageId>)>,
-    /// The page the focused tab showed at the end of the last dispatch (a page switch moves the Pages cursor).
-    last_page: Option<crate::canvas::PageId>,
-    /// The window's potential and net highlights: view state.
-    highlights: crate::highlight::Highlights,
-    /// Where the keyboard focus is.
-    focus: Option<Focus>,
-    /// The page content of the current revision by folio.
-    cache: navigation::PageCache,
-    /// The viewer's `Session` reads, counted.
-    calls: Cell<SessionCalls>,
-    /// The canvas pane, grid, statistics overlay, backend and build error.
-    view: canvas_actions::CanvasViewState,
-    /// How many sheet display lists the shell has built (engine-statistics tests).
-    page_content_calls: Cell<u64>,
-    /// The text of the last `page.describe` step, taken by the script runner for the transcript line.
-    page_text: Option<String>,
-    /// The project sessions opened so far (the source of [`Project`]'s epoch).
-    epochs: u64,
-    /// The canvas tool host: the active tool, its overlay, the preview, the selection.
-    tools: crate::tools::ToolHost,
-    /// Active-tool replacement generation, independent of the replaceable host.
-    tool_epoch: u64,
-    /// The property grid: the sheet, the row cursor, the edit, the card and the toast.
-    property_grid: crate::properties::PropertiesState,
-    /// The find pane: the query, the results, the cursor and the note.
-    find: crate::find::FindState,
-    /// The clipboard: the headless clipboard, and what a copy hands the window.
-    clip: crate::clipboard::ClipboardState,
-    /// The ID aliases `@n` of this session's machine text; never stored.
-    aliases: std::cell::RefCell<crate::alias::AliasTable>,
-    /// The source of new record IDs for the sessions the shell opens or creates: `None` (the system clock and OS
-    /// entropy) except in a test that replays one script under different IDs (a debug build's).
-    id_source: Option<fn() -> Box<dyn IdSource + Send>>,
-    /// The tape of a session record's new IDs (doc 16 §3.11): the window's while it records, the visual runner's.
-    id_tape: Option<ew_api::IdTape>,
-    /// Today's date (`YYYY-MM-DD`) as the window last read it before an action; `None` headless. The shell never reads
-    /// a clock: a form that offers a date (the PLC export's) starts with this one.
-    today: Option<String>,
-    /// The jobs (the PDF export) and the Jobs pane's entries.
-    jobs: crate::jobs::JobsState,
-    /// What only the start area names.
-    pub(in crate::shell) start: start::State,
-    /// The visible toasts and the notifications log.
-    notes: crate::notifications::NotificationLog,
-    /// The history's marker lines of the open project session (exports, recoveries), by revision.
-    markers: Vec<HistoryMarker>,
-    /// The recovery dialog that Discard… replaced with its confirmation, the import card that the unsaved-changes
-    /// question of its Apply replaced, or Parts that Remove from my parts library… replaced: Cancel returns
-    /// to it.
-    recovery_stash: Option<Dialog>,
-    /// The message panel's view state: the editing page, the scheme of its table, the quick fixes' origin annotations.
-    messages: crate::navigators::messages::MessagesState,
-    /// The Preview tab's lists of the open card.
-    preview: crate::preview::PreviewPane,
-    /// The history panel and the contexts of the commits.
-    history: crate::undo_history::HistoryPane,
-    /// The command bar's tab and the collapse state of the command bar and the rail.
-    chrome: start::onboarding::ChromeState,
-    /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence and a
-    /// session record's; off by default, so the window and the headless runner keep nothing).
-    dispatch_log: Option<Vec<DispatchEntry>>,
-    /// How many `dispatch` calls are running: above zero, an action's handler is dispatching another.
-    dispatch_depth: usize,
-    /// Whether a person drives this shell: the window's own shell ([`ShellModel::new`] in [`Mode::Gui`]). A headless
-    /// shell and a window shell a script drives ([`ShellModel::new_scripted`], the visual driver) are not, and every
-    /// `HumanOnly` submission from them is refused. Set at construction only; no action or parameter changes it.
-    person: bool,
-    /// The revision dialogs' view state (the gate's lines of the open dialog) and the integrity items of the opened
-    /// project they run the gate with.
-    revision: pages::revision::RevisionState,
-    /// The glossary pane's search text and row cursor.
-    glossary: glossary::GlossaryState,
-    /// What only the schematic area names.
-    pub(in crate::shell) schematic: schematic::State,
-    /// What only the plc area names.
-    pub(in crate::shell) plc: plc::State,
-    /// The project's settings rows the command search finds by their words, kept for the project session and the
-    /// revision they were read for ([`palette::SettingRow`]): read once per change, not once per frame.
-    #[allow(clippy::type_complexity)]
-    settings_cache: std::cell::RefCell<Option<((u64, u64), std::sync::Arc<Vec<palette::SettingRow>>)>>,
-    /// What only the cabinet area names.
-    pub(in crate::shell) cabinet: cabinet::State,
-    /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs.
-    #[allow(clippy::type_complexity)]
-    report_previews: std::cell::RefCell<(
-        u64,
-        std::collections::BTreeMap<
-            (Option<(u64, u64)>, String, bool),
-            (
-                u64,
-                String,
-                std::sync::Arc<Result<ew_api::output::ExportPages, String>>,
-            ),
-        >,
-    )>,
-    /// The station a module was last given to (a rack opened, a module attached): the default of the station chooser.
-    last_station: Option<ew_api::output::Uuid>,
-    /// The wire-colour view's switch and its fetched Connections table.
-    wire_colours: wire_colours::WireColourState,
-    /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
-    collab: start::external::CollabState,
-    /// The settings directory of [`ShellModel::for_tests`], removed when the shell goes. The last field: the shell's
-    /// files are closed before it.
-    #[cfg(test)]
-    test_dir: Option<ew_testdir::Tmp>,
+    /// What every area uses and what knows no area.
+    frame: Frame,
+    /// The state of each area, its own.
+    areas: Areas,
 }
 
 /// One `dispatch` in the dispatch log: the action and its parameters as given, who dispatched it, the outcome's word
@@ -1325,112 +1155,107 @@ impl ShellModel {
         };
         let workspace = settings.workspace.clone();
         let mut model = ShellModel {
-            mode,
-            config,
-            settings,
-            project: None,
-            banner,
-            palette: None,
-            recents: crate::palette::Recents::default(),
-            keymap: keymaps::KeymapState {
-                user: user_keymap,
-                version: 0,
-                editor: crate::keymap::EditorState::default(),
-                keep_file: keymap_keep_file,
+            frame: Frame {
+                mode,
+                config,
+                settings,
+                project: None,
+                banner,
+                palette: None,
+                recents: crate::palette::Recents::default(),
+                keymap: keymaps::KeymapState {
+                    user: user_keymap,
+                    version: 0,
+                    editor: crate::keymap::EditorState::default(),
+                    keep_file: keymap_keep_file,
+                },
+                dialog: None,
+                form_target: None,
+                import: Box::default(),
+                dialog_gen: 0,
+                dialog_refusal: None,
+                reported: said::Reported::default(),
+                prompt: None,
+                record: Record::default(),
+                quit: false,
+                origin_file: "ui-script".to_owned(),
+                onboarding: Box::default(),
+                panes: workspaces::PaneLayoutState {
+                    layout: Layout::schematic(),
+                    bottom_closed: Vec::new(),
+                    workspace,
+                    version: 0,
+                    changed_at: None,
+                },
+                doc_request: None,
+                window_request: None,
+                last_help: None,
+                help_under: None,
+                status_note: None,
+                area: None,
+                navigator: PageNavigator::new(),
+                navs: std::collections::BTreeMap::new(),
+                structure_show_all_aspects: false,
+                pages_table: None,
+                rename: None,
+                parts_map: None,
+                chips: Vec::new(),
+                chips_for: None,
+                last_page: None,
+                highlights: crate::highlight::Highlights::default(),
+                focus: None,
+                cache: navigation::PageCache::default(),
+                calls: Cell::new(SessionCalls::default()),
+                view: canvas_actions::CanvasViewState {
+                    pane: HEADLESS_PANE,
+                    ppp: 1.0,
+                    sized: false,
+                    grid_on: true,
+                    frame_stats: false,
+                    backend: CanvasBackend::Cpu,
+                    error: None,
+                },
+                page_content_calls: Cell::new(0),
+                page_text: None,
+                epochs: 0,
+                tools: crate::tools::ToolHost::new(),
+                tool_epoch: 0,
+                property_grid: crate::properties::PropertiesState::default(),
+                find: crate::find::FindState::default(),
+                clip: crate::clipboard::ClipboardState::default(),
+                aliases: std::cell::RefCell::new(crate::alias::AliasTable::new()),
+                id_source: None,
+                id_tape: None,
+                today: None,
+                jobs: crate::jobs::JobsState::default(),
+                notes: crate::notifications::NotificationLog::default(),
+                markers: Vec::new(),
+                recovery_stash: None,
+                messages: crate::navigators::messages::MessagesState::default(),
+                preview: crate::preview::PreviewPane::default(),
+                history: crate::undo_history::HistoryPane::default(),
+                chrome: start::onboarding::ChromeState {
+                    tab: crate::command_bar::Tab::Draw,
+                    bar_collapsed: false,
+                    rail_collapsed: false,
+                },
+                symbol_editor: None,
+                parts_place: None,
+                parts_alone: None,
+                dispatch_log: None,
+                dispatch_depth: 0,
+                person: mode == Mode::Gui,
+                revision: pages::revision::RevisionState::default(),
+                glossary: glossary::GlossaryState::default(),
+                settings_cache: std::cell::RefCell::new(None),
+                report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
+                last_station: None,
+                wire_colours: wire_colours::WireColourState::default(),
+                collab: start::external::CollabState::default(),
+                #[cfg(test)]
+                test_dir: None,
             },
-            dialog: None,
-            form_target: None,
-            properties: properties::State::default(),
-            pages: pages::State::default(),
-            import: Box::default(),
-            dialog_gen: 0,
-            dialog_refusal: None,
-            reported: said::Reported::default(),
-            prompt: None,
-            record: Record::default(),
-            quit: false,
-            origin_file: "ui-script".to_owned(),
-            onboarding: Box::default(),
-            panes: workspaces::PaneLayoutState {
-                layout: Layout::schematic(),
-                bottom_closed: Vec::new(),
-                workspace,
-                version: 0,
-                changed_at: None,
-            },
-            doc_request: None,
-            outputs: outputs::State::default(),
-            window_request: None,
-            last_help: None,
-            help_under: None,
-            status_note: None,
-            area: None,
-            navigator: PageNavigator::new(),
-            navs: std::collections::BTreeMap::new(),
-            structure_show_all_aspects: false,
-            pages_table: None,
-            rename: None,
-            parts_map: None,
-            chips: Vec::new(),
-            chips_for: None,
-            last_page: None,
-            highlights: crate::highlight::Highlights::default(),
-            focus: None,
-            cache: navigation::PageCache::default(),
-            calls: Cell::new(SessionCalls::default()),
-            view: canvas_actions::CanvasViewState {
-                pane: HEADLESS_PANE,
-                ppp: 1.0,
-                sized: false,
-                grid_on: true,
-                frame_stats: false,
-                backend: CanvasBackend::Cpu,
-                error: None,
-            },
-            page_content_calls: Cell::new(0),
-            page_text: None,
-            epochs: 0,
-            tools: crate::tools::ToolHost::new(),
-            tool_epoch: 0,
-            property_grid: crate::properties::PropertiesState::default(),
-            find: crate::find::FindState::default(),
-            clip: crate::clipboard::ClipboardState::default(),
-            aliases: std::cell::RefCell::new(crate::alias::AliasTable::new()),
-            id_source: None,
-            id_tape: None,
-            today: None,
-            jobs: crate::jobs::JobsState::default(),
-            start: start::State::default(),
-            notes: crate::notifications::NotificationLog::default(),
-            markers: Vec::new(),
-            recovery_stash: None,
-            messages: crate::navigators::messages::MessagesState::default(),
-            preview: crate::preview::PreviewPane::default(),
-            history: crate::undo_history::HistoryPane::default(),
-            chrome: start::onboarding::ChromeState {
-                tab: crate::command_bar::Tab::Draw,
-                bar_collapsed: false,
-                rail_collapsed: false,
-            },
-            symbol_editor: None,
-            parts_place: None,
-            parts_alone: None,
-            parts_state: parts::State::default(),
-            dispatch_log: None,
-            dispatch_depth: 0,
-            person: mode == Mode::Gui,
-            revision: pages::revision::RevisionState::default(),
-            glossary: glossary::GlossaryState::default(),
-            schematic: schematic::State::default(),
-            plc: plc::State::default(),
-            settings_cache: std::cell::RefCell::new(None),
-            cabinet: cabinet::State::default(),
-            report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
-            last_station: None,
-            wire_colours: wire_colours::WireColourState::default(),
-            collab: start::external::CollabState::default(),
-            #[cfg(test)]
-            test_dir: None,
+            areas: Areas::default(),
         };
         model.load_active_workspace();
         model
@@ -1817,7 +1642,7 @@ impl ShellModel {
         self.palette = None;
         // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
         // potential), so one Escape later closes the dialog and no panel hides behind it.
-        self.schematic.close_supply_panel();
+        self.areas.schematic.close_supply_panel();
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
@@ -2024,11 +1849,12 @@ impl ShellModel {
             self.put_away_in_flight(redo);
             return Outcome::Done;
         }
-        let p = or_return!(gated_mut(&mut self.project));
-        let origin = Self::origin_of(self.mode, self.person, &self.origin_file);
+        let frame: &mut Frame = self;
+        let p = or_return!(gated_mut(&mut frame.project));
+        let origin = Self::origin_of(frame.mode, frame.person, &frame.origin_file);
         let before = p.session.history().cursor();
         // A Terminal… row is one step for Undo and Redo: the steps between its ends are taken together.
-        let extra = match self.tools.row_steps {
+        let extra = match frame.tools.row_steps {
             Some((first, end)) if !redo && before == end => end - first - 1,
             Some((first, end)) if redo && before == first => end - first - 1,
             _ => 0,
@@ -2060,11 +1886,11 @@ impl ShellModel {
                 break;
             }
             if redo {
-                if let Some(step) = self.record.undone.pop() {
-                    self.record.steps.push(step);
+                if let Some(step) = frame.record.undone.pop() {
+                    frame.record.steps.push(step);
                 }
-            } else if let Some(step) = self.record.steps.pop() {
-                self.record.undone.push(step);
+            } else if let Some(step) = frame.record.steps.pop() {
+                frame.record.undone.push(step);
             }
         }
         match stepped {
@@ -2079,11 +1905,11 @@ impl ShellModel {
                 let crossed = first.and_then(|i| p.session.history().entries().get(i).map(|e| e.rev().0));
                 if first.is_some() {
                     if redo {
-                        if let Some(step) = self.record.undone.pop() {
-                            self.record.steps.push(step);
+                        if let Some(step) = frame.record.undone.pop() {
+                            frame.record.steps.push(step);
                         }
-                    } else if let Some(step) = self.record.steps.pop() {
-                        self.record.undone.push(step);
+                    } else if let Some(step) = frame.record.steps.pop() {
+                        frame.record.undone.push(step);
                     }
                 }
                 self.refresh_rows();
@@ -2096,7 +1922,7 @@ impl ShellModel {
                 // A box armed before the step that names records the step took away ends at the end of the dispatch
                 // (`after_commit`); so does the supply marks' Potential panel, whose marks the step may have
                 // taken.
-                self.schematic.close_supply_panel();
+                self.areas.schematic.close_supply_panel();
                 // Undo and Redo show the page the step changed.
                 let pages = first.map(|i| self.step_pages(i, drew.clone()));
                 self.crossed_step(crossed.zip(pages));
@@ -2154,7 +1980,7 @@ impl ShellModel {
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
         // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
         // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
-        if self.dialog.is_none() && self.schematic.close_supply_panel() {
+        if self.dialog.is_none() && self.areas.schematic.close_supply_panel() {
             return Outcome::Done;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has

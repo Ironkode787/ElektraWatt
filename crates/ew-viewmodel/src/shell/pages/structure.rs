@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::key;
 use crate::navigators::NavKind;
+use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
 use crate::shell::creation::SIGNS;
 use crate::shell::forms::{FormDialog, FormField};
@@ -700,8 +701,9 @@ impl ShellModel {
         );
         if out == Outcome::Done {
             let page_rows = self.page_rows().to_vec();
-            if let Some(card) = self.property_grid.card.as_mut() {
-                let (total_devices, rows) = match (&card.preview.result, &self.project) {
+            let frame: &mut Frame = self;
+            if let Some(card) = frame.property_grid.card.as_mut() {
+                let (total_devices, rows) = match (&card.preview.result, &frame.project) {
                     (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
                         move_layout_preview_details(&project.session, preview, &page_rows)
                     }

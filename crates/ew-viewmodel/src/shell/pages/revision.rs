@@ -1204,7 +1204,7 @@ impl ShellModel {
 
     /// Opens the offer of the incomplete release in hand.
     fn open_incomplete(&mut self) -> Outcome {
-        let Some(found) = &self.revision.incomplete else {
+        let Some(found) = &self.frame.revision.incomplete else {
             return Outcome::Done;
         };
         let mut body = vec![strings::format(
@@ -1222,8 +1222,8 @@ impl ShellModel {
         if found.unproven.is_some() {
             body.push(strings::text(key!("revision-incomplete-unproven")).to_owned());
         }
-        self.revision.label = found.label.clone();
-        self.revision.blocked = found.refusal.is_some() && found.unproven.is_some();
+        self.frame.revision.label = found.label.clone();
+        self.frame.revision.blocked = found.refusal.is_some() && found.unproven.is_some();
         self.revision.body = body;
         self.revision.list = Vec::new();
         self.open_revision_form(

@@ -5,6 +5,7 @@
 //! and what its next step does is [`place`]'s.
 
 use crate::notifications::{Note, NoteTone, back_to_editor};
+use crate::shell::Frame;
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::{key, strings};
 use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
@@ -885,6 +886,7 @@ impl ShellModel {
             .then(|| self.symbol_path(text(p, "file"), key!("symbol-file-required")))
             .transpose()?;
         let editor = self
+            .frame
             .symbol_editor
             .as_mut()
             .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
@@ -893,7 +895,7 @@ impl ShellModel {
             "map_cp" => Self::symbol_map_cp(editor, p)?,
             "discipline" => Self::symbol_discipline(editor, p)?,
             "path" => Self::symbol_add_path(editor, p)?,
-            "candidate" => Self::symbol_candidate(editor, &mut self.parts_state.symbol_editor_generation, p)?,
+            "candidate" => Self::symbol_candidate(editor, &mut self.areas.parts.symbol_editor_generation, p)?,
             "undo" => {
                 if let Some(d) = editor.undo.pop() {
                     editor.redo.push(std::mem::replace(&mut editor.draft, d));
@@ -939,19 +941,20 @@ impl ShellModel {
             "nudge" => editor.move_selection(p, true)?,
             "delete" => editor.delete_selection()?,
             "copy" | "cut" => {
-                self.parts_state.symbol_clipboard = editor.copied()?;
+                self.areas.parts.symbol_clipboard = editor.copied()?;
                 if action == "cut" {
                     editor.delete_selection()?;
                 }
                 // On the system clipboard too: the platform turns Ctrl+V into a paste only when it holds a text.
-                let gui = self.mode == Mode::Gui;
-                self.clip
-                    .set(self.parts_state.symbol_clipboard.text(), None, 0, gui);
+                let gui = self.frame.mode == Mode::Gui;
+                self.frame
+                    .clip
+                    .set(self.areas.parts.symbol_clipboard.text(), None, 0, gui);
             }
             // What was pasted is what the next paste copies, so each paste lands a step further.
             "paste" => {
-                editor.paste(&self.parts_state.symbol_clipboard)?;
-                self.parts_state.symbol_clipboard = editor.copied()?;
+                editor.paste(&self.areas.parts.symbol_clipboard)?;
+                self.areas.parts.symbol_clipboard = editor.copied()?;
             }
             "duplicate" => {
                 let clip = editor.copied()?;
@@ -962,8 +965,8 @@ impl ShellModel {
             "grid" => {
                 editor.set_grid(p)?;
                 // His drawing grid and Snap are the next drawing's.
-                self.settings.symbol_drawing_grid = Some(editor.grid);
-                self.settings.symbol_snap = Some(editor.snap);
+                self.frame.settings.symbol_drawing_grid = Some(editor.grid);
+                self.frame.settings.symbol_snap = Some(editor.snap);
                 self.save_settings();
             }
             "draw" => Self::symbol_draw(editor, p)?,
@@ -1501,7 +1504,8 @@ impl ShellModel {
             .parts_session()
             .map(ew_api::Session::ids)
             .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
-        let editor = self
+        let frame: &mut Frame = self;
+        let editor = frame
             .symbol_editor
             .as_mut()
             .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
@@ -1517,9 +1521,9 @@ impl ShellModel {
         };
         let registry = if let Some(reg) = opened.as_mut() {
             reg
-        } else if let Some(alone) = &mut self.parts_alone {
+        } else if let Some(alone) = &mut frame.parts_alone {
             alone.libraries_mut()
-        } else if let Some(project) = &mut self.project {
+        } else if let Some(project) = &mut frame.project {
             project.session.libraries_mut()
         } else {
             unreachable!("use_session checked parts_session()");
@@ -1585,13 +1589,13 @@ impl ShellModel {
             .then(|| strings::format(key!("symbol-saved-new"), &[&draft.key]));
         // The library it was just saved into is among the registry's.
         let library = registry.library_name(target).ok_or_else(damaged)?;
-        self.config.libraries = Some(tiers);
+        frame.config.libraries = Some(tiers);
         // The libraries the place reads, the project's or (no project) its own over the libraries alone, are those it
         // was saved into: a piece takes it, the Symbols shelf lists it.
         if let Some(registry) = opened {
-            if let Some(project) = &mut self.project {
+            if let Some(project) = &mut frame.project {
                 *project.session.libraries_mut() = registry;
-            } else if let Some(alone) = &mut self.parts_alone {
+            } else if let Some(alone) = &mut frame.parts_alone {
                 *alone.libraries_mut() = registry;
             }
         }

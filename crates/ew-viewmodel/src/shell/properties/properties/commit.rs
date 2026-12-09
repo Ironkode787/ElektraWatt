@@ -11,6 +11,7 @@ use crate::properties::{
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::shell::navigation::bump;
 use crate::shell::tools::Kept;
 use crate::shell::{Outcome, ShellModel, failed};
@@ -655,8 +656,9 @@ impl ShellModel {
             return Outcome::Done;
         };
         let submit = self.tool_submit();
-        let calls = &self.calls;
-        let Some(project) = &mut self.project else {
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let Some(project) = &mut frame.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

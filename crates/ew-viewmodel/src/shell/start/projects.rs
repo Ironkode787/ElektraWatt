@@ -28,6 +28,7 @@ use serde_json::{Map, Value};
 
 use crate::key;
 use crate::notifications::NoteTone;
+use crate::shell::Frame;
 use crate::shell::pages::revision;
 use crate::shell::parts::symbol_editor;
 use crate::shell::said::Banner;
@@ -1543,13 +1544,14 @@ impl ShellModel {
     /// Saves the project, writing `today` as its edited date when it has changes (`None`: a save a step makes
     /// itself, which keeps the date, as an approval's must to keep the content its sign-off covers).
     pub(in crate::shell) fn save_project_on(&mut self, today: Option<ew_api::catalog::Date>) -> Outcome {
-        let p = or_return!(crate::shell::gated_mut(&mut self.project));
+        let frame: &mut Frame = self;
+        let p = or_return!(crate::shell::gated_mut(&mut frame.project));
         p.session.set_today(today);
         let result = p.session.save();
         p.session.set_today(None);
         match result {
             Ok(saved) => {
-                self.record.saved_steps = self.record.steps.clone();
+                frame.record.saved_steps = frame.record.steps.clone();
                 // A save is a marker line of the history panel.
                 let rev = p.session.world().rev.0;
                 self.markers.push(HistoryMarker {

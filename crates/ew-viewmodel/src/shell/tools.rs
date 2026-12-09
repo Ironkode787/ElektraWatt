@@ -38,6 +38,7 @@ use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
 use crate::key;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::SheetSection;
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -430,7 +431,7 @@ impl ShellModel {
         self.tools.notice = None;
         self.tools.notice_sticky = false;
         // The supply marks' Potential panel stands at marks of the page it was opened on.
-        self.schematic.close_supply_panel();
+        self.areas.schematic.close_supply_panel();
         self.end_editing_tool();
         // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
         if was != "select" && self.tools.tool.name() == "select" {
@@ -1671,8 +1672,9 @@ impl ShellModel {
         };
         // The submission's own origin (a scripted window submits as its command log).
         let origin = self.origin();
-        let calls = &self.calls;
-        let project = or_return!(crate::shell::gated_mut(&mut self.project));
+        let frame: &mut Frame = self;
+        let calls = &frame.calls;
+        let project = or_return!(crate::shell::gated_mut(&mut frame.project));
         let result = match (kept, fresh_tool.and_then(|p| p.result.ok())) {
             (Kept::Card(state, _), _) => match state.result {
                 Ok(preview) => {

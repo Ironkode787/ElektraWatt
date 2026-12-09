@@ -6,9 +6,9 @@
 use super::macros::MacroState;
 use super::symbol_editor::Clipboard;
 
-/// The fields of the shell that only the parts area reads and writes (`ShellModel::parts_state`).
+/// The fields of the shell that only the parts area reads and writes (`Areas::parts`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// How many parts Parts has opened: each opening's number, by which the window shows a part opened anew.
     pub(in crate::shell::parts) parts_opened: u64,
     pub(in crate::shell::parts) symbol_editor_generation: u64,

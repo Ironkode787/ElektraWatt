@@ -16,7 +16,7 @@ pub mod parts_many;
 pub mod parts_place;
 // The fields of the shell that only this area names.
 mod state;
-pub(in crate::shell) use state::State;
+pub(crate) use state::State;
 // The words of a macro variable's type and the part chooser's view.
 mod words;
 pub use words::{offer_view_words, var_type_word};

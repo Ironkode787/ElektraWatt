@@ -29,6 +29,7 @@ use super::{
 use crate::jobs::{ExportDone, JobKind, JobStatus, JobsState};
 use crate::layout::PaneKind;
 use crate::notifications::{Note, NoteTone, Notification, NotificationLog, Offer, Run, Validity};
+use crate::shell::Frame;
 use crate::strings;
 use crate::strings::Key;
 use crate::{count_key, key};
@@ -588,7 +589,8 @@ impl ShellModel {
                 .once()
                 .labelled(label)
         });
-        self.notes
+        self.frame
+            .notes
             .push(Note::new("edit", text).offering([self.undo_offer(), keep]));
     }
 
@@ -991,7 +993,8 @@ impl ShellModel {
     /// outcome a waiting step reports.
     pub(super) fn finish_job(&mut self, number: u64, end: JobEnd<ExportDone>) -> Outcome {
         let current = self.project.as_ref().map(|p| (p.epoch, p.session.world().rev.0));
-        let Some(entry) = self.jobs.get_mut(number) else {
+        let frame: &mut Frame = self;
+        let Some(entry) = frame.jobs.get_mut(number) else {
             return Outcome::Done;
         };
         entry.handle = None;
@@ -1005,7 +1008,7 @@ impl ShellModel {
                 // The file's name, the page count, the size and the folder it is in;
                 // a DXF set's folder, which holds one file per page. A file this session's log
                 // already names as exported says "again", so a second export visibly changes the toast it replaces.
-                let again = self.notes.entries().any(|n| {
+                let again = frame.notes.entries().any(|n| {
                     n.key == "export"
                         && n.offers
                             .first()

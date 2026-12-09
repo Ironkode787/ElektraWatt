@@ -6,6 +6,7 @@
 use super::{Target, parse_items, purposes};
 use crate::key;
 use crate::navigators::table::{accessory_index, strip_route};
+use crate::shell::Frame;
 use crate::shell::{Dialog, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -263,10 +264,11 @@ impl ShellModel {
     pub(crate) fn part_refresh(&mut self) {
         let favourites = parse_items(&self.settings.parts_favourites);
         let recent = parse_items(&self.settings.parts_recent);
-        let Some(project) = &self.project else {
+        let frame: &mut Frame = self;
+        let Some(project) = &frame.project else {
             return;
         };
-        if let Some(Dialog::PartChoose(c)) = &mut self.dialog {
+        if let Some(Dialog::PartChoose(c)) = &mut frame.dialog {
             c.query.favourites = favourites;
             c.query.recent = recent;
             (c.query.purpose_categories, c.query.purpose_kinds) = purposes(&c.query.text);

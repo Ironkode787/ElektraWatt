@@ -15,4 +15,4 @@ pub(in crate::shell) mod list_look;
 pub(in crate::shell) mod revision;
 // The fields of the shell that only this area names.
 mod state;
-pub(in crate::shell) use state::State;
+pub(crate) use state::State;

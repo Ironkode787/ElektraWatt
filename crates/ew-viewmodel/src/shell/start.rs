@@ -18,4 +18,4 @@ pub mod startup;
 pub(in crate::shell) mod templates;
 // The fields of the shell that only this area names.
 mod state;
-pub(in crate::shell) use state::State;
+pub(crate) use state::State;

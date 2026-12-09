@@ -153,7 +153,15 @@ impl ShellModel {
     /// The start page: the recent projects found (all until the look answered), the names of those not found, and what
     /// new projects start from. Reads the settings and the look's last answer only.
     pub fn start_page(&self) -> StartPage {
-        let found = |path: &str| self.start.recent_look.found.get(path).copied().unwrap_or(true);
+        let found = |path: &str| {
+            self.areas
+                .start
+                .recent_look
+                .found
+                .get(path)
+                .copied()
+                .unwrap_or(true)
+        };
         let today = self.today.as_deref().and_then(day_number);
         let mut recent = Vec::new();
         let mut missing = Vec::new();
@@ -221,7 +229,7 @@ impl ShellModel {
     /// it when the start page shows and when it regains the focus while the page shows. A look that runs is not
     /// started twice; headless and in a scripted window the look is awaited at once, as a script waits for a job.
     pub fn look_for_recent(&mut self) {
-        if self.start.recent_look.job.is_some() {
+        if self.areas.start.recent_look.job.is_some() {
             return;
         }
         let mut paths: Vec<String> = self.settings.recent.iter().map(|r| r.path.clone()).collect();
@@ -247,22 +255,22 @@ impl ShellModel {
         if self.mode == Mode::Headless || !self.is_person() {
             self.take_look(job.wait());
         } else {
-            self.start.recent_look.job = Some(job);
+            self.areas.start.recent_look.job = Some(job);
         }
     }
 
     /// Takes the answer of a look that ended (the window every frame, through `poll_jobs`).
     pub(in crate::shell) fn poll_recent_look(&mut self) {
-        let ended = self.start.recent_look.job.as_mut().and_then(Job::try_end);
+        let ended = self.areas.start.recent_look.job.as_mut().and_then(Job::try_end);
         if let Some(end) = ended {
-            self.start.recent_look.job = None;
+            self.areas.start.recent_look.job = None;
             self.take_look(end);
         }
     }
 
     /// Waits for a running look and takes its answer (a script's settle, the end of a headless run).
     pub(in crate::shell) fn wait_recent_look(&mut self) {
-        if let Some(job) = self.start.recent_look.job.take() {
+        if let Some(job) = self.areas.start.recent_look.job.take() {
             self.take_look(job.wait());
         }
     }
@@ -270,7 +278,7 @@ impl ShellModel {
     /// What a look found replaces the last answer; a look that did not end keeps it.
     fn take_look(&mut self, end: JobEnd<Vec<(String, bool)>>) {
         if let JobEnd::Done(found) = end {
-            self.start.recent_look.found = found.into_iter().collect();
+            self.areas.start.recent_look.found = found.into_iter().collect();
         }
     }
 
@@ -311,7 +319,7 @@ impl ShellModel {
     /// only those.
     pub(crate) fn act_recent_forget(&mut self) -> Outcome {
         let gone: Vec<String> = (self.settings.recent.iter())
-            .filter(|r| self.start.recent_look.found.get(&r.path) == Some(&false))
+            .filter(|r| self.areas.start.recent_look.found.get(&r.path) == Some(&false))
             .map(|r| r.path.clone())
             .collect();
         if gone.is_empty() {
@@ -330,6 +338,6 @@ impl ShellModel {
 
     /// Whether a recent project's folder was not found by the last look (`file.recent_forget` is enabled).
     pub(crate) fn has_missing_recent(&self) -> bool {
-        (self.settings.recent.iter()).any(|r| self.start.recent_look.found.get(&r.path) == Some(&false))
+        (self.settings.recent.iter()).any(|r| self.areas.start.recent_look.found.get(&r.path) == Some(&false))
     }
 }

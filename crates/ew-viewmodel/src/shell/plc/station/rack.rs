@@ -28,6 +28,7 @@ use serde_json::{Map, Value, json};
 use super::{StationDraft, StationKind};
 use crate::area::{StationCursor, StationTab};
 use crate::key;
+use crate::shell::Frame;
 use crate::shell::move_page::PageMove;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
@@ -253,13 +254,14 @@ impl ShellModel {
     /// The end of every dispatch for the station views: a tab whose station is gone (deleted, its making undone)
     /// closes.
     pub(in crate::shell) fn drop_gone_stations(&mut self) {
-        let Some(session) = self.project.as_ref().map(|p| &p.session) else {
+        let frame: &mut Frame = self;
+        let Some(session) = frame.project.as_ref().map(|p| &p.session) else {
             return;
         };
         let gone = |s: &StationTab| {
             s.draft.is_none() && s.station.is_none_or(|id| session.plc_station_of(id) != Some(id))
         };
-        if let Some(a) = &mut self.area {
+        if let Some(a) = &mut frame.area {
             a.drop_stations(gone);
         }
     }

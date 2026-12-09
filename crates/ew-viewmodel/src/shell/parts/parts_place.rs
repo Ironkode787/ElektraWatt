@@ -22,6 +22,7 @@ use serde_json::{Map, Value};
 use super::part_dialog::{BusPart, PartChooser, card_fields, draft_refusal, matches_text, plug_description};
 use crate::key;
 use crate::properties::PartCard;
+use crate::shell::Frame;
 use crate::shell::{Dialog, FormDialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 use ew_api::commands::DeletePartCopy;
@@ -839,11 +840,12 @@ impl ShellModel {
 
     /// [`ShellModel::parts_session`] to change, with the place beside it.
     pub(crate) fn parts_session_mut(&mut self) -> (Option<&mut ew_api::Session>, Option<&mut PartsPlace>) {
-        let session = match &mut self.parts_alone {
+        let frame: &mut Frame = self;
+        let session = match &mut frame.parts_alone {
             Some(alone) => Some(&mut **alone),
-            None => self.project.as_mut().map(|p| &mut p.session),
+            None => frame.project.as_mut().map(|p| &mut p.session),
         };
-        (session, self.parts_place.as_deref_mut())
+        (session, frame.parts_place.as_deref_mut())
     }
 
     /// The part `parts.open`'s `part` names: `id:<copy>`, `lib:<library>/<item>`, or a part number the project holds;
@@ -1091,8 +1093,8 @@ impl ShellModel {
         let proposed_category = session.proposed_category(&sheet);
         // The libraries alone are his to write; a project only where it can be written.
         let read_only = !self.parts_without_project() && !self.is_writable();
-        self.parts_state.parts_opened = self.parts_state.parts_opened.wrapping_add(1);
-        let opened = self.parts_state.parts_opened;
+        self.areas.parts.parts_opened = self.areas.parts.parts_opened.wrapping_add(1);
+        let opened = self.areas.parts.parts_opened;
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.asking = None;
             place.many = None;

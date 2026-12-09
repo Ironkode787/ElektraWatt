@@ -431,7 +431,7 @@ impl ShellModel {
             return Outcome::Done;
         }
         if p.is_empty() && !self.in_form_of(COLUMNS) {
-            self.outputs.labels_under = match self.dialog.take() {
+            self.areas.outputs.labels_under = match self.dialog.take() {
                 Some(d @ (Dialog::Labels(_) | Dialog::Package(_))) => Some(Box::new(d)),
                 other => {
                     self.dialog = other;
@@ -547,7 +547,7 @@ impl ShellModel {
         // The Labels… or Package… dialog the form was opened from shows again, with the new profile.
         if out == Outcome::Done
             && self.dialog.is_none()
-            && let Some(under) = self.outputs.labels_under.take()
+            && let Some(under) = self.areas.outputs.labels_under.take()
         {
             self.dialog = Some(match *under {
                 Dialog::Labels(mut d) => {

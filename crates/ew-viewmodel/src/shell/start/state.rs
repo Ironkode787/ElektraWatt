@@ -5,9 +5,9 @@
 
 use super::recent::RecentLook;
 
-/// The fields of the shell that only the start area reads and writes (`ShellModel::start`).
+/// The fields of the shell that only the start area reads and writes (`Areas::start`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// The look for the recent projects' folders and what it found (the start page's Not found line).
     pub(in crate::shell::start) recent_look: RecentLook,
 }

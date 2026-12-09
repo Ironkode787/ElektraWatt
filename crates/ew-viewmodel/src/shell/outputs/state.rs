@@ -7,9 +7,9 @@ use super::package::PackageDialog;
 use super::print::PrintState;
 use crate::shell::Dialog;
 
-/// The fields of the shell that only the outputs area reads and writes (`ShellModel::outputs`).
+/// The fields of the shell that only the outputs area reads and writes (`Areas::outputs`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// The Labels… or Package… dialog under the Label file… form, shown again when the form's Apply succeeds.
     pub(in crate::shell::outputs) labels_under: Option<Box<Dialog>>,
     /// The print pre-dialog's build, its built set and the print request for the window.

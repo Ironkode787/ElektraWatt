@@ -8,6 +8,7 @@
 //! the boxes it draws anew).
 
 use super::{Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, words};
+use crate::shell::Frame;
 use crate::shell::{Outcome, ShellModel};
 use crate::{key, strings};
 use ew_api::PartSheet;
@@ -426,8 +427,8 @@ impl ShellModel {
             };
             self.symbol_editor = Some(SymbolEditor::new(blank));
         }
-        self.parts_state.symbol_editor_generation = self.parts_state.symbol_editor_generation.wrapping_add(1);
-        let generation = self.parts_state.symbol_editor_generation;
+        self.areas.parts.symbol_editor_generation = self.areas.parts.symbol_editor_generation.wrapping_add(1);
+        let generation = self.areas.parts.symbol_editor_generation;
         if let Some(editor) = &mut self.symbol_editor {
             editor.shown = true;
             editor.generation = generation;
@@ -466,10 +467,12 @@ impl ShellModel {
 
     /// The draft of the part the pin actions change: the box's while it is arranged, else the open sheet of Parts.
     fn pin_draft(&mut self) -> Option<&mut PartSheet> {
-        if let Some(b) = self.symbol_editor.as_mut().and_then(|e| e.device_box.as_mut()) {
+        let frame: &mut Frame = self;
+        if let Some(b) = frame.symbol_editor.as_mut().and_then(|e| e.device_box.as_mut()) {
             return Some(&mut b.draft);
         }
-        self.parts_place
+        frame
+            .parts_place
             .as_deref_mut()
             .and_then(|p| p.sheet.as_mut())
             .map(|o| &mut o.sheet)
@@ -681,7 +684,7 @@ impl ShellModel {
         action: &str,
         p: &Map<String, Value>,
     ) -> Option<Result<(), String>> {
-        let b = self.symbol_editor.as_mut()?.device_box.as_mut()?;
+        let b = self.frame.symbol_editor.as_mut()?.device_box.as_mut()?;
         let done = match action {
             "undo" | "redo" => {
                 b.step(action == "redo");
@@ -758,7 +761,7 @@ impl ShellModel {
                     })
                     .collect();
                 let paste = match action {
-                    "paste" => self.parts_state.symbol_clipboard.1.clone(),
+                    "paste" => self.areas.parts.symbol_clipboard.1.clone(),
                     "duplicate" => pins.clone(),
                     _ => Vec::new(),
                 };
@@ -768,10 +771,11 @@ impl ShellModel {
                     Err(words(key!("reason-nothing-selected")))
                 } else {
                     if matches!(action, "copy" | "cut") {
-                        self.parts_state.symbol_clipboard = super::Clipboard::of_pins(pins);
-                        let gui = self.mode == crate::shell::Mode::Gui;
-                        self.clip
-                            .set(self.parts_state.symbol_clipboard.text(), None, 0, gui);
+                        self.areas.parts.symbol_clipboard = super::Clipboard::of_pins(pins);
+                        let gui = self.frame.mode == crate::shell::Mode::Gui;
+                        self.frame
+                            .clip
+                            .set(self.areas.parts.symbol_clipboard.text(), None, 0, gui);
                     }
                     let gone = if action == "cut" {
                         b.selection.clone()

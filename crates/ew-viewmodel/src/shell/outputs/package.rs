@@ -553,7 +553,7 @@ impl ShellModel {
             .card()
             .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         if out == Outcome::Done && fix_card {
-            self.outputs.package_after_fix = self.project_epoch().zip(old);
+            self.areas.outputs.package_after_fix = self.project_epoch().zip(old);
         }
         out
     }
@@ -567,14 +567,14 @@ impl ShellModel {
             .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         // The dialog belongs to the project it was opened on: another project (or this one opened again, a new epoch)
         // drops it.
-        if self.outputs.package_after_fix.as_ref().map(|(e, _)| *e) != self.project_epoch() {
-            self.outputs.package_after_fix = None;
+        if self.areas.outputs.package_after_fix.as_ref().map(|(e, _)| *e) != self.project_epoch() {
+            self.areas.outputs.package_after_fix = None;
             return;
         }
         if card || self.dialog.is_some() {
             return;
         }
-        let Some((_, old)) = self.outputs.package_after_fix.take() else {
+        let Some((_, old)) = self.areas.outputs.package_after_fix.take() else {
             return;
         };
         let reopened = self

@@ -12,4 +12,4 @@ pub mod rework;
 pub mod package;
 // The fields of the shell that only this area names.
 mod state;
-pub(in crate::shell) use state::State;
+pub(crate) use state::State;

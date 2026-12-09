@@ -140,7 +140,7 @@ impl ShellModel {
     pub fn rack_view(&self, station: Uuid) -> Option<ew_api::output::RackView> {
         let rev = self.revision()?;
         {
-            let mut cache = self.plc.rack_cache.borrow_mut();
+            let mut cache = self.areas.plc.rack_cache.borrow_mut();
             if cache.0 != rev {
                 *cache = (rev, Default::default());
             }
@@ -150,7 +150,12 @@ impl ShellModel {
         }
         self.count(|c| c.rack_view += 1);
         let view = self.project_session()?.rack_view(station);
-        self.plc.rack_cache.borrow_mut().1.insert(station, view.clone());
+        self.areas
+            .plc
+            .rack_cache
+            .borrow_mut()
+            .1
+            .insert(station, view.clone());
         view
     }
 
@@ -173,7 +178,14 @@ impl ShellModel {
             tab.clone(),
             self.page_index(),
         );
-        if let Some((_, shown)) = self.plc.station_cache.borrow().iter().find(|(k, _)| *k == key) {
+        if let Some((_, shown)) = self
+            .areas
+            .plc
+            .station_cache
+            .borrow()
+            .iter()
+            .find(|(k, _)| *k == key)
+        {
             return Some(std::sync::Arc::clone(shown));
         }
         let rack = self.rack_of(tab)?;
@@ -194,7 +206,7 @@ impl ShellModel {
             plcs,
             candidates,
         });
-        let mut cache = self.plc.station_cache.borrow_mut();
+        let mut cache = self.areas.plc.station_cache.borrow_mut();
         // One view per group of tabs: the oldest goes.
         if cache.len() >= 2 {
             cache.remove(0);

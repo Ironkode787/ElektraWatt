@@ -912,7 +912,7 @@ impl ShellModel {
         Some(match row {
             // The cell waits for the field New field of your own… makes: its form in the window, `field.new` in a script.
             SHOWS_ROW if text == SHOWS_NEW_FIELD => {
-                self.pages.frame_field_cell = cells.first().copied();
+                self.areas.pages.frame_field_cell = cells.first().copied();
                 match self.mode {
                     Mode::Gui => self.act_field_new(&Map::new()),
                     Mode::Headless => Outcome::Done,
@@ -958,7 +958,7 @@ impl ShellModel {
         scope: &str,
         value: &str,
     ) -> Option<Outcome> {
-        let cell = self.pages.frame_field_cell.take()?;
+        let cell = self.areas.pages.frame_field_cell.take()?;
         let mut field = json!({"cell": cell, "label": name, "scope": scope});
         if !value.is_empty() {
             field["value"] = json!(value);

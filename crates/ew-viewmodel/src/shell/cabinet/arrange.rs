@@ -23,6 +23,7 @@ use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::{ArrangeCard, ArrangeRow, Card};
 use crate::shell::CardOrigin;
+use crate::shell::Frame;
 use crate::shell::{Outcome, ShellModel};
 use crate::strings;
 use crate::{count_key, key};
@@ -66,7 +67,8 @@ impl ShellModel {
         let Some(folio) = self.current_folio().map(str::to_owned) else {
             return Outcome::refused(key!("reason-no-page"));
         };
-        let session = &or_return!(crate::shell::gated(&self.project)).session;
+        let frame: &mut Frame = self;
+        let session = &or_return!(crate::shell::gated(&frame.project)).session;
         let range = if scope.is_empty() {
             RouteScope::Page
         } else {
@@ -77,7 +79,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-page"));
         };
         let Some(params) = plan.params.clone() else {
-            self.property_grid.card = None;
+            frame.property_grid.card = None;
             let why = in_the_way(session, &folio, &plan);
             if !unticked.is_empty() {
                 self.notify(strings::text(key!("toast-arrange-none-left")).to_owned(), false);

@@ -18,6 +18,7 @@ use crate::help;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
+use crate::shell::Frame;
 use crate::shell::{
     DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
 };
@@ -645,10 +646,11 @@ impl ShellModel {
             Err(e) => return e,
             Ok(a) => a,
         };
-        let Some(w) = &mut self.onboarding.wizard else {
+        let frame: &mut Frame = self;
+        let Some(w) = &mut frame.onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
-        let ask = self.mode == Mode::Gui && w.finished.is_none() && w.has_answers();
+        let ask = frame.mode == Mode::Gui && w.finished.is_none() && w.has_answers();
         match answer {
             None if ask => {
                 w.closing = true;
@@ -781,8 +783,9 @@ impl ShellModel {
             },
         };
         if let Some(outcome) = self.require_free_dir(&dir) {
-            if let Some(w) = &mut self.onboarding.wizard {
-                w.error = self.banner.as_ref().map(|b| b.text.clone());
+            let frame: &mut Frame = self;
+            if let Some(w) = &mut frame.onboarding.wizard {
+                w.error = frame.banner.as_ref().map(|b| b.text.clone());
             }
             return outcome;
         }

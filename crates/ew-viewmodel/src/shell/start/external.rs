@@ -26,6 +26,7 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::notifications::{Note, Offer, Validity};
+use crate::shell::Frame;
 use crate::shell::jobs::bool_param;
 use crate::shell::said::Banner;
 use crate::shell::{Dialog, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
@@ -471,15 +472,16 @@ impl ShellModel {
         // The session's model moved on by one revision: the canvases replace their pages and keep their views, and the
         // page rows and their folios are read again (`refresh_rows`).
         let exists = |s: &ew_api::Session, e: &ew_dl::EntityRef| s.record_exists(e.0);
-        if let Some(p) = self.project.as_ref() {
-            self.tools.selection.items.retain(|e| exists(&p.session, e));
-            if self
+        let frame: &mut Frame = self;
+        if let Some(p) = frame.project.as_ref() {
+            frame.tools.selection.items.retain(|e| exists(&p.session, e));
+            if frame
                 .tools
                 .selection
                 .primary
                 .is_some_and(|e| !exists(&p.session, &e))
             {
-                self.tools.selection.primary = None;
+                frame.tools.selection.primary = None;
             }
         }
         self.tools.selection.generation += 1;

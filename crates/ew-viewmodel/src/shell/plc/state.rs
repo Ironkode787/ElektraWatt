@@ -11,9 +11,9 @@ use ew_api::output::{RackView, Uuid};
 
 use super::station::{StationKey, StationShown};
 
-/// The fields of the shell that only the plc area reads and writes (`ShellModel::plc`).
+/// The fields of the shell that only the plc area reads and writes (`Areas::plc`).
 #[derive(Default)]
-pub(in crate::shell) struct State {
+pub(crate) struct State {
     /// The stations' views (their slot checks included), kept for the revision they were made for by station, so the
     /// tabs' titles and the view on show read each once a revision.
     #[allow(clippy::type_complexity)]
