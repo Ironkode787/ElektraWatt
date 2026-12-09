@@ -56,7 +56,7 @@ fn line() -> ew_schema::Primitive {
 fn a_second_draft_on_the_same_key_is_refused_and_the_first_symbol_stays() {
     let (_dir, mut registry, id) = library("symbol-two-drafts");
     let mut first = block();
-    let added = first.publish(&mut registry, id).unwrap();
+    let added = first.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let identity = first.identity.clone().expect("minted at the first publication");
     assert_eq!(identity.symbol.as_uuid().get_version_num(), 7);
     assert_eq!(identity.fndef.unwrap().as_uuid().get_version_num(), 7);
@@ -67,7 +67,7 @@ fn a_second_draft_on_the_same_key_is_refused_and_the_first_symbol_stays() {
     second.symbol.graphics = vec![line()];
     for version in ["1.0.0", "1.0.1"] {
         second.version = version.into();
-        let refused = second.publish(&mut registry, id).unwrap_err();
+        let refused = second.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap_err();
         assert_eq!(
             refused.to_string(),
             "The library already holds a different symbol with the key example.power. Choose another key."
@@ -82,7 +82,7 @@ fn a_second_draft_on_the_same_key_is_refused_and_the_first_symbol_stays() {
     // The draft that published the symbol updates it.
     first.version = "1.0.1".into();
     first.symbol.graphics.push(line());
-    let updated = first.publish(&mut registry, id).unwrap();
+    let updated = first.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     assert_eq!(updated.updated, vec![identity.symbol.as_uuid()]);
     assert_eq!(first.identity.as_ref(), Some(&identity));
     // So does a draft forked from it under its own key; under another key it is a new item.
@@ -97,10 +97,10 @@ fn a_second_draft_on_the_same_key_is_refused_and_the_first_symbol_stays() {
 #[test]
 fn a_symbol_keyed_like_a_function_definition_is_its_own_item() {
     let (_dir, mut registry, id) = library("symbol-kind-identity");
-    block().publish(&mut registry, id).unwrap();
+    block().publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let mut named = block();
     named.key = "example.power.function".into();
-    named.publish(&mut registry, id).unwrap();
+    named.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let power = symbol(&registry, id, "example.power");
     assert!(matches!(
         registry.resolve(&power.item.fndef).unwrap(),
@@ -114,7 +114,7 @@ fn a_function_key_held_by_another_item_is_refused_and_nothing_is_written() {
     let (_dir, mut registry, id) = library("symbol-function-key");
     let mut other = block();
     other.key = "example.other".into();
-    let mut docs = other.documents(id).unwrap();
+    let mut docs = other.documents(id, &mut ew_ids::SystemSource).unwrap();
     docs.retain(|d| matches!(d, LibDocument::Fndef(_)));
     // The function definition of a symbol keyed `example`, without that symbol.
     let LibDocument::Fndef(f) = &mut docs[0] else {
@@ -129,7 +129,7 @@ fn a_function_key_held_by_another_item_is_refused_and_nothing_is_written() {
     let held = generation(&registry, id);
     let mut draft = block();
     draft.key = "example".into();
-    let refused = draft.publish(&mut registry, id).unwrap_err();
+    let refused = draft.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap_err();
     assert_eq!(
         refused.to_string(),
         "The library already holds a different function definition with the key example.function. Choose another \
@@ -147,17 +147,17 @@ fn a_refused_publication_leaves_the_library_generation_unchanged() {
     value["symbol"]["cps"][0]["pos"] = json!([4_500_000, 4_000_000]);
     let mut off_grid = SymbolDraft::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
     assert!(matches!(
-        off_grid.publish(&mut registry, id),
+        off_grid.publish(&mut registry, id, &mut ew_ids::SystemSource),
         Err(symbols::Error::Invalid(_))
     ));
     let mut published = block();
-    published.publish(&mut registry, id).unwrap();
+    published.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let after = generation(&registry, id);
     assert_eq!(after, held + 1);
     // Changed content under the version the library holds: the writer's immutability refusal.
     published.symbol.graphics.push(line());
     assert!(matches!(
-        published.publish(&mut registry, id),
+        published.publish(&mut registry, id, &mut ew_ids::SystemSource),
         Err(symbols::Error::Library(_))
     ));
     assert_eq!(generation(&registry, id), after);
@@ -168,11 +168,11 @@ fn a_refused_publication_leaves_the_library_generation_unchanged() {
 fn an_unchanged_function_definition_keeps_its_version() {
     let (_dir, mut registry, id) = library("symbol-function-version");
     let mut draft = block();
-    draft.publish(&mut registry, id).unwrap();
+    draft.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     // A new drawing at a new version: the function definition stays at 1.0.0, so references to it still resolve.
     draft.version = "1.0.1".into();
     draft.symbol.graphics.push(line());
-    draft.publish(&mut registry, id).unwrap();
+    draft.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let held = function(&registry, id, "example.power.function");
     assert_eq!(held.version, "1.0.0");
     assert_eq!(
@@ -184,7 +184,7 @@ fn an_unchanged_function_definition_keeps_its_version() {
     let mut cp = draft.function.cps.iter().next().unwrap().clone();
     cp.designation = "L+".parse().unwrap();
     draft.function.cps.insert(cp);
-    draft.publish(&mut registry, id).unwrap();
+    draft.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     assert_eq!(function(&registry, id, "example.power.function").version, "1.1.0");
     assert_eq!(
         symbol(&registry, id, "example.power").item.fndef.version_req,
@@ -216,7 +216,7 @@ fn unknown_members_block_publication_and_import_extension_keys_do_not() {
         ]
     );
     assert!(matches!(
-        draft.documents(symbols::DRAFT_LIBRARY),
+        draft.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource),
         Err(symbols::Error::Invalid(_))
     ));
     let qet = symbols::import_qet(
@@ -279,14 +279,14 @@ fn unknown_members_of_nested_objects_block_publication() {
 fn a_draft_under_another_key_than_its_items_publishes_new_ones_and_both_stay() {
     let (_dir, mut registry, id) = library("symbol-renamed-draft");
     let mut a = block();
-    a.publish(&mut registry, id).unwrap();
+    a.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let first = a.identity.clone().unwrap();
     // The same draft under key B, at the version the immutability refusal would ask for.
     let mut b = a.clone();
     b.key = "example.other".into();
     b.version = "1.0.1".into();
     b.symbol.graphics.push(line());
-    let report = b.publish(&mut registry, id).unwrap();
+    let report = b.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     let second = b.identity.clone().unwrap();
     assert_ne!(second.symbol, first.symbol);
     assert_ne!(second.fndef, first.fndef);
@@ -312,12 +312,12 @@ fn a_draft_under_another_key_than_its_items_publishes_new_ones_and_both_stay() {
     let mut foreign = block();
     foreign.key = "example.third".into();
     foreign.identity = Some(first.clone());
-    foreign.publish(&mut registry, id).unwrap();
+    foreign.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     assert_ne!(foreign.identity, Some(first));
     b.version = "1.0.2".into();
     b.symbol.graphics.push(line());
     assert_eq!(
-        b.publish(&mut registry, id).unwrap().updated,
+        b.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap().updated,
         vec![second.symbol.as_uuid()]
     );
     for key in ["example.power", "example.other", "example.third"] {

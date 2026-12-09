@@ -908,7 +908,8 @@ impl Session {
     /// [`SetSaveError::Changed`] with the set as it reads now where it is not the set `set` shown (nothing written);
     /// [`SetSaveError::Catalog`] when My parts cannot be made or written, or the file no longer reads.
     pub fn save_set(&mut self, set: &PartsSet) -> Result<(usize, usize), SetSaveError> {
-        let lib = crate::eplan::user_parts_library(self.libraries_mut())?;
+        let ids = self.ids();
+        let lib = crate::eplan::user_parts_library(self.libraries_mut(), &ids)?;
         let at = SetTarget::of(self.libraries());
         let (import, host, likes) = match &set.source {
             SetSource::Table { input, map } => self.read_table(&at, input, map)?,

@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 use ew_commands::{CmdError, DynCommand};
 use ew_format::{self, EntryKind, Limits, Manifest};
-use ew_ids::{Id, IdSource, Uuid, V7Generator, v5};
+use ew_ids::{Id, IdSource, Uuid, v5};
 use ew_mltext::MlText;
 use ew_model::{Asset, Model};
 use ew_schema::{
@@ -161,8 +161,8 @@ const DERIVATION_PROFILE: &str = "2027.1";
 /// The identifier set of the shipped defaults (ADR-0026).
 const IDENTIFIER_SET: &str = "EN81346-2:2009";
 
-/// Lends a `&mut dyn IdSource` to a [`V7Generator`].
-struct ByRef<'s>(&'s mut (dyn IdSource + Send));
+/// Lends a `&mut dyn IdSource` to a [`V7Generator`] (a symbol draft's new items, [`crate::symbols`]).
+pub(crate) struct ByRef<'s>(pub(crate) &'s mut (dyn IdSource + Send));
 
 impl IdSource for ByRef<'_> {
     fn now(&mut self) -> ew_ids::UnixTime {
@@ -205,9 +205,17 @@ pub fn shipped_frames(default: &str) -> Option<SetProjectSettings> {
     })
 }
 
+/// The options of a scratch session whose new IDs come from `ids`, a session's one source: what it makes is kept.
+fn lent(ids: &crate::SessionIds) -> SessionOptions {
+    SessionOptions {
+        ids: Some(Box::new(ids.clone())),
+        ..SessionOptions::default()
+    }
+}
+
 /// `model` with the shipped frames embedded and named in its frame defaults ([`shipped_frames`], the frame with the
-/// grid for drawn pages), through the commands a template's wizard runs.
-fn with_shipped_frames(model: Model) -> Result<Model, OpenError> {
+/// grid for drawn pages), through the commands a template's wizard runs; a new ID comes from `ids`, the new session's.
+fn with_shipped_frames(model: Model, ids: &crate::SessionIds) -> Result<Model, OpenError> {
     let refused = |e: CmdError| OpenError::Format(format!("the shipped frames cannot be set: {e}"));
     let copies: Vec<Value> = SHIPPED_FORMS
         .iter()
@@ -215,7 +223,7 @@ fn with_shipped_frames(model: Model) -> Result<Model, OpenError> {
         .collect();
     let frames = shipped_frames(GRID_FRAME)
         .ok_or_else(|| OpenError::Format("a shipped frame does not parse".to_owned()))?;
-    let mut scratch = Session::new(model, SessionOptions::default());
+    let mut scratch = Session::new(model, lent(ids));
     for cmd in [&EmbedLibraryCopies { copies } as &dyn DynCommand, &frames] {
         let preview = scratch.preview(cmd).map_err(refused)?;
         scratch.commit(preview).map_err(refused)?;
@@ -268,11 +276,11 @@ pub(crate) fn generic_stock() -> (Vec<ew_schema::PartRef>, Vec<Value>) {
 }
 
 /// `model` with the starter's generic stock parts as its workshop stock ([`generic_stock`]), through the
-/// command the Workshop stock of Parts runs.
-fn with_generic_stock(model: Model) -> Result<Model, OpenError> {
+/// command the Workshop stock of Parts runs; a new ID comes from `ids`, the new session's.
+fn with_generic_stock(model: Model, ids: &crate::SessionIds) -> Result<Model, OpenError> {
     let refused = |e: CmdError| OpenError::Format(format!("the generic stock cannot be set: {e}"));
     let (stock, copies) = generic_stock();
-    let mut scratch = Session::new(model, SessionOptions::default());
+    let mut scratch = Session::new(model, lent(ids));
     let cmd = SetWorkshopStock {
         stock,
         copies,
@@ -284,18 +292,18 @@ fn with_generic_stock(model: Model) -> Result<Model, OpenError> {
 }
 
 /// `model` with the stock `options` keeps for new projects ([`SessionOptions::stock`], its items read from its
-/// libraries), else the starter's generic stock ([`with_generic_stock`]).
-fn with_stock(model: Model, options: &SessionOptions) -> Result<Model, OpenError> {
+/// libraries), else the starter's generic stock ([`with_generic_stock`]); a new ID comes from `ids`, the new session's.
+fn with_stock(model: Model, options: &SessionOptions, ids: &crate::SessionIds) -> Result<Model, OpenError> {
     let refused = |e: CmdError| OpenError::Format(format!("the stock for new projects cannot be set: {e}"));
     let mut scratch = Session::new(
         model,
         SessionOptions {
             libraries: options.libraries.clone(),
-            ..SessionOptions::default()
+            ..lent(ids)
         },
     );
     let Some(cmd) = scratch.items_stock_command(&options.stock) else {
-        return with_generic_stock(scratch.engine.model().clone());
+        return with_generic_stock(scratch.engine.model().clone(), ids);
     };
     let preview = scratch.preview(&cmd).map_err(refused)?;
     scratch.commit(preview).map_err(refused)?;
@@ -347,10 +355,10 @@ impl Session {
         kind: NewProjectKind,
         mut options: SessionOptions,
     ) -> Result<Session, OpenError> {
-        let id: Id<Project> = match options.ids.as_mut() {
-            Some(ids) => V7Generator::new(ByRef(ids.as_mut())).next(),
-            None => Id::new_v7(),
-        };
+        // The session's one source of new IDs: the project's ID, the scratch sessions' below and the session's own.
+        let ids = crate::SessionIds::of(options.ids.take());
+        let id: Id<Project> = ids.next();
+        options.ids = Some(Box::new(ids.clone()));
         let (project, records, lib, assets) = match template {
             ProjectTemplate::Builtin => {
                 let (project, records, lib) = builtin(id, kind);
@@ -397,22 +405,18 @@ impl Session {
             model.put_asset(asset);
         }
         if let (ProjectTemplate::Builtin, NewProjectKind::Schematic) = (template, kind) {
-            model = with_shipped_frames(model)?;
+            model = with_shipped_frames(model, &ids)?;
         }
         // A project or a basic project made from the built-in one starts with the stock kept for new projects, else the
         // generic stock; one made from a basic project directory keeps that project's.
         if let ProjectTemplate::Builtin = template {
-            model = with_stock(model, &options)?;
+            model = with_stock(model, &options, &ids)?;
         }
         if let ProjectTemplate::DirectoryWithoutPages(_) = template {
             let refused =
                 |e: CmdError| OpenError::Format(format!("the pages of the template cannot be left out: {e}"));
             // The first page's ID comes from the session's own source, so that one script makes one project.
-            let lent = SessionOptions {
-                ids: options.ids.take(),
-                ..SessionOptions::default()
-            };
-            let mut scratch = Session::new(model, lent);
+            let mut scratch = Session::new(model, lent(&ids));
             omit(&mut scratch, true, true).map_err(refused)?;
             let page = CreatePage {
                 number: Some(1),
@@ -420,7 +424,6 @@ impl Session {
             };
             scratch.execute(&page).map_err(refused)?;
             model = scratch.engine.model().clone();
-            options.ids = Some(scratch.engine.take_ids());
         }
         Ok(Session::new(model, options))
     }
@@ -428,16 +431,18 @@ impl Session {
     /// A session over the libraries of `options` alone, no project open (Parts from the start page, doc 07 §5.8): its
     /// project is empty, held in memory only and never written; a part is read from the libraries and a new one saved
     /// into My parts ([`Session::new_part_in_my_parts`]).
-    pub fn libraries_only(options: SessionOptions) -> Session {
-        let (project, _, _) = builtin(Id::new_v7(), NewProjectKind::Schematic);
+    pub fn libraries_only(mut options: SessionOptions) -> Session {
+        let ids = crate::SessionIds::of(options.ids.take());
+        let (project, _, _) = builtin(ids.next(), NewProjectKind::Schematic);
+        options.ids = Some(Box::new(ids));
         let model = Model::from_records(project, [], [])
             .unwrap_or_else(|_| unreachable!("a project record without records is a model"));
         Session::new(model, options)
     }
 
     /// Save as basic project (FR-MAC-011): writes the session's model into `dir` (a directory without a
-    /// project) as a new project of kind [`NewProjectKind::Basic`] under a new project ID (a UUIDv7 of the system
-    /// clock) and new record IDs, as [`Session::new_project`] copies a directory. Schemes, profiles, frames and
+    /// project) as a new project of kind [`NewProjectKind::Basic`] under a new project ID (from the session's source of
+    /// new IDs, [`Session::ids`]) and new record IDs, as [`Session::new_project`] copies a directory. Schemes, profiles, frames and
     /// forms, sections, structure, report blocks and library copies are kept; `omit_pages` leaves out every page
     /// (and what the pages own), `omit_devices` every device, function, representation and connection, the
     /// junctions, conductors and bonds of the wiring, and the panel layout's placements and enclosures (with their
@@ -458,7 +463,7 @@ impl Session {
         omit_devices: bool,
         store: StoreOptions,
     ) -> Result<(), SaveAsBasicError> {
-        let mut scratch = Session::new(self.engine.model().clone(), SessionOptions::default());
+        let mut scratch = Session::new(self.engine.model().clone(), lent(&self.ids));
         omit(&mut scratch, omit_pages, omit_devices).map_err(SaveAsBasicError::Omit)?;
         // The scratch model as files in memory, read back as a template: the copy of a directory, exactly.
         let mem = Arc::new(MemVfs::new(DirSync::Implicit));
@@ -471,7 +476,7 @@ impl Session {
             .close();
         let (template, _) = read_records_in_memory(&mem.files(root)).map_err(SaveAsBasicError::Write)?;
         let (mut project, records, lib, assets) =
-            copy_template(template, Id::new_v7(), NewProjectKind::Basic).map_err(SaveAsBasicError::Write)?;
+            copy_template(template, self.ids.next(), NewProjectKind::Basic).map_err(SaveAsBasicError::Write)?;
         project.basic_project = None;
         let mut model = Model::from_records(project, records, lib).map_err(|error| {
             SaveAsBasicError::Write(OpenError::Model {

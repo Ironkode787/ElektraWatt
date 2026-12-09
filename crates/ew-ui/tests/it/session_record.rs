@@ -19,6 +19,7 @@ use ew_ui::app::{App, Pick};
 use ew_ui::headless::{HeadlessArgs, ScriptSource};
 use ew_ui::session_record::SessionRecord;
 use ew_ui::visual::{self, Driver, Geometry};
+use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::script::state_json;
 use ew_viewmodel::shell::{Mode, ShellConfig, ShellModel};
 use serde_json::{Value, json};
@@ -42,6 +43,12 @@ fn files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     found
 }
 
+/// The library tiers of one side's person under `tmp/<side>-libraries`: his own folder, where My parts is made.
+fn libraries(tmp: &Tmp, side: &str) -> LibraryTiers {
+    let at = tmp.path(&format!("{side}-libraries"));
+    LibraryTiers::under(&at.join("data"), &at.join("cache"), vec![], vec![])
+}
+
 /// Dispatches `action` as the window's gesture does, and waits for the jobs it started.
 fn send(h: &mut Harness<'_, App>, action: &'static str, params: Value) {
     h.state_mut().dispatch_from_window(action, &params);
@@ -53,7 +60,8 @@ fn send(h: &mut Harness<'_, App>, action: &'static str, params: Value) {
 fn record(tmp: &Tmp, session: impl FnOnce(&mut Harness<'_, App>)) -> String {
     let project = tmp.sample("window/s.ew");
     tmp.sample("replay/s.ew");
-    let mut shell = ShellModel::new(Mode::Gui, tmp.config());
+    let config = tmp.config().with_libraries(Some(libraries(tmp, "window")));
+    let mut shell = ShellModel::new(Mode::Gui, config);
     // The canvas the visual runner draws with, which the state names (its settings are its own, not the record's).
     support::done(
         &mut shell,
@@ -82,7 +90,8 @@ fn replay(tmp: &Tmp, folder: &str, text: &str) -> (i32, String, String) {
     let replay = tmp.path(folder);
     let script = replay.join("session.ewui");
     std::fs::write(&script, text).unwrap();
-    let config = ShellConfig::in_dir(&tmp.path("replay-config"), "0.0.0-test");
+    let config = ShellConfig::in_dir(&tmp.path("replay-config"), "0.0.0-test")
+        .with_libraries(Some(libraries(tmp, "replay")));
     let mut driver = Driver::in_folder(config, None, replay.clone()).expect("the visual driver");
     let args = HeadlessArgs {
         script: ScriptSource::File(script),
@@ -109,7 +118,9 @@ fn reps(h: &Harness<'_, App>) -> Vec<String> {
 }
 
 /// A station drawn over two pages, and on a new page a push-button and a terminal placed by a click, each selected by
-/// its new ID as the window selects, its function text edited; the push-button deleted and the deletion undone; saved.
+/// its new ID as the window selects, its function text edited; the push-button deleted and the deletion undone; a part
+/// of his own with its number typed, kept in the project and in My parts, which the session makes, and a symbol of his
+/// own drawn and saved into My parts; saved.
 fn placed_selected_edited_and_deleted(h: &mut Harness<'_, App>) {
     for (action, params) in [
         ("page.goto", json!({"folio": "104"})),
@@ -154,6 +165,29 @@ fn placed_selected_edited_and_deleted(h: &mut Harness<'_, App>) {
     assert_eq!(reps(h).len(), 1, "the push-button deleted");
     send(h, "edit.undo", json!({}));
     assert_eq!(reps(h), placed, "the deletion undone");
+    send(h, "parts.open", json!({}));
+    send(h, "parts.new", json!({"start": "device"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-1")] {
+        send(h, "parts.field", json!({"field": field, "value": value}));
+    }
+    send(h, "parts.save", json!({}));
+    send(h, "parts.new_symbol", json!({ "discard": true }));
+    send(
+        h,
+        "parts.field",
+        json!({"field": "symbol.name", "value": "Lamp of my own"}),
+    );
+    send(
+        h,
+        "symbol.draw",
+        json!({"tool": "line", "x": 0, "y": 0, "x2": 0, "y2": 4}),
+    );
+    send(h, "symbol.cp", json!({"x": 0, "y": 0, "designation": "1"}));
+    send(h, "parts.save", json!({}));
+    let stored = h.state().shell().symbol_editor().is_some_and(|e| e.stored());
+    assert!(stored, "the symbol saved into My parts");
+    send(h, "parts.back", json!({}));
+    send(h, "parts.back", json!({}));
     send(h, "file.save", json!({}));
 }
 
@@ -190,18 +224,24 @@ fn a_session_in_the_window_replays_to_the_same_project_with_the_same_ids() {
         std::fs::read_to_string(tmp.path("window/session.ewcmd")).unwrap(),
         "the same command log"
     );
-    let (made, replayed) = (files(&tmp.path("window/s.ew")), files(&tmp.path("replay/s.ew")));
-    assert_eq!(
-        made.keys().collect::<Vec<_>>(),
-        replayed.keys().collect::<Vec<_>>(),
-        "the same files"
-    );
-    for (name, bytes) in &made {
-        assert!(
-            *bytes == replayed[name],
-            "{} differs after the replay",
-            name.display()
+    // The project folder, its libraries and manifest with it, and My parts, which the session made.
+    for (made, replayed) in [
+        ("window/s.ew", "replay/s.ew"),
+        ("window-libraries/data", "replay-libraries/data"),
+    ] {
+        let (made, replayed) = (files(&tmp.path(made)), files(&tmp.path(replayed)));
+        assert_eq!(
+            made.keys().collect::<Vec<_>>(),
+            replayed.keys().collect::<Vec<_>>(),
+            "the same files"
         );
+        for (name, bytes) in &made {
+            assert!(
+                *bytes == replayed[name],
+                "{} differs after the replay",
+                name.display()
+            );
+        }
     }
 }
 

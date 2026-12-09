@@ -32,7 +32,7 @@ fn nameless_embedded_qet_symbol_can_be_forked_by_copy_identity() {
     )
     .unwrap();
     original.symbol.meta.licence = Some("CC-BY-SA-4.0".into());
-    let mut copies = original.documents(symbols::DRAFT_LIBRARY).unwrap();
+    let mut copies = original.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource).unwrap();
     let symbol = copies
         .iter_mut()
         .find(|d| matches!(d, symbols::schema::LibDocument::Symbol(_)))
@@ -161,7 +161,7 @@ fn six_pin_block_variants_roundtrip_and_canonical_publication() {
         );
         assert!(g.texts[0].visible);
     }
-    let docs = d.documents(symbols::DRAFT_LIBRARY).unwrap();
+    let docs = d.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource).unwrap();
     assert_eq!(docs.len(), 2);
     assert_eq!(SymbolDraft::parse(&serde_json::to_vec(&d).unwrap()).unwrap(), d);
     let dir = ew_testdir::Tmp::new("symbol-publish");
@@ -171,7 +171,7 @@ fn six_pin_block_variants_roundtrip_and_canonical_publication() {
     let id = registry
         .create(&lib, "symbols", "Symbols", "CC-BY-SA-4.0")
         .unwrap();
-    d.publish(&mut registry, id).unwrap();
+    d.publish(&mut registry, id, &mut ew_ids::SystemSource).unwrap();
     drop(registry);
     let registry = ew_api::library::Registry::open(&tiers).unwrap();
     let symbols = registry.documents(id, symbols::schema::Kind::Symbol);
@@ -205,7 +205,7 @@ fn off_grid_is_retained_and_blocks_save_while_fine_graphics_are_valid() {
         serde_json::to_value(&d).unwrap().pointer(&issues[0].path),
         Some(&json!([4_500_000, 4_000_000]))
     );
-    assert!(d.documents(symbols::DRAFT_LIBRARY).is_err());
+    assert!(d.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource).is_err());
     assert!(d.preview(0).is_ok());
 }
 
@@ -214,8 +214,8 @@ fn authored_symbol_closure_is_carried_when_placing_a_part_without_a_template() {
     use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session, SessionOptions};
     let (_dir, mut registry, library) = library("symbol-part-closure");
     let mut draft = block();
-    draft.publish(&mut registry, library).unwrap();
-    let docs = draft.documents(library).unwrap();
+    draft.publish(&mut registry, library, &mut ew_ids::SystemSource).unwrap();
+    let docs = draft.documents(library, &mut ew_ids::SystemSource).unwrap();
     let symbol = docs
         .iter()
         .find_map(|doc| match doc {
@@ -271,7 +271,7 @@ fn eplan_draft_needs_terms_review_and_reliable_connections() {
         ]
     );
     assert!(d.symbol.meta.foreign_terms);
-    assert!(d.documents(symbols::DRAFT_LIBRARY).is_err());
+    assert!(d.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource).is_err());
 }
 
 #[test]
@@ -305,7 +305,7 @@ fn unknown_electrical_semantics_are_inspectable_but_cannot_publish_or_place() {
                 .any(|i| i.code == "symbol-function-semantics"),
             "{pointer}"
         );
-        assert!(draft.documents(symbols::DRAFT_LIBRARY).is_err(), "{pointer}");
+        assert!(draft.documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource).is_err(), "{pointer}");
     }
 }
 

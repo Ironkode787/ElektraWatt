@@ -354,6 +354,10 @@ pub use ew_commands::{
 };
 /// The ID source a session can be given (`ew-ids`).
 pub use ew_ids::IdSource;
+/// The system's source of new IDs, for a tool that makes new items beside any session (`ew symbol publish`); a
+/// session's own is [`Session::ids`].
+// mint: the door of a tool beside any session; each use is named by the rule `mints` again.
+pub use ew_ids::SystemSource;
 /// The tape of a session record's new IDs, whose source a session can be given (`ew-ids`).
 pub use ew_ids::IdTape;
 /// The types of [`IdSource`]'s methods, so that a test can supply its own source of new IDs
@@ -456,6 +460,54 @@ impl std::fmt::Debug for SessionOptions {
             .field("memo", &self.memo)
             .field("libraries", &self.libraries)
             .finish_non_exhaustive()
+    }
+}
+
+/// A session's one source of new IDs ([`SessionOptions::ids`], else the system's): its engine mints from it, and so does
+/// every new ID the session makes beside a command (a part's draft, My parts, a symbol's items, a new project), so a
+/// session record's tape holds them all and a replay makes them again (doc 16 §3.11). A clone is the same source.
+#[derive(Clone)]
+pub struct SessionIds(Arc<std::sync::Mutex<Box<dyn IdSource + Send>>>);
+
+impl SessionIds {
+    fn of(source: Option<Box<dyn IdSource + Send>>) -> SessionIds {
+        // mint: a session given no source of new IDs takes the system's (ADR-0004); it stays the session's one source.
+        let source = source.unwrap_or_else(|| Box::new(ew_ids::SystemSource));
+        SessionIds(Arc::new(std::sync::Mutex::new(source)))
+    }
+
+    /// A new UUIDv7 from this source.
+    ///
+    /// # Errors
+    ///
+    /// [`EntropyError`] when the source has no random bytes.
+    pub fn try_next<T>(&self) -> Result<ew_ids::Id<T>, EntropyError> {
+        ew_ids::V7Generator::new(self.clone()).try_next()
+    }
+
+    /// A new UUIDv7 from this source; a source without random bytes panics, as [`ew_ids::V7Generator::next`].
+    pub(crate) fn next<T>(&self) -> ew_ids::Id<T> {
+        ew_ids::V7Generator::new(self.clone()).next()
+    }
+
+    fn source(&self) -> std::sync::MutexGuard<'_, Box<dyn IdSource + Send>> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl IdSource for SessionIds {
+    fn now(&mut self) -> UnixTime {
+        self.source().now()
+    }
+
+    fn fill(&mut self, buf: &mut [u8]) -> Result<(), EntropyError> {
+        self.source().fill(buf)
+    }
+}
+
+impl std::fmt::Debug for SessionIds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SessionIds")
     }
 }
 
@@ -791,6 +843,8 @@ pub struct TerminalSides {
 /// ```
 pub struct Session {
     engine: Engine,
+    /// The source of new IDs the engine mints from, for the session's own new IDs ([`Session::ids`]).
+    ids: SessionIds,
     /// The report engine installed on every `Q` the session builds.
     reports: Arc<dyn ReportPagesProvider>,
     /// The memo store of [`Session::query`] (`None`: [`MemoMode::Off`]).
@@ -845,7 +899,9 @@ impl Session {
                 Some(store)
             }
         };
+        let ids = SessionIds::of(options.ids);
         let session = Session {
+            ids: ids.clone(),
             today: None,
             library_tiers: options.libraries,
             libraries: std::sync::OnceLock::new(),
@@ -860,7 +916,7 @@ impl Session {
                 EngineOptions {
                     history: options.history,
                     origin: options.origin,
-                    ids: options.ids,
+                    ids: Some(Box::new(ids)),
                     prevent: Some(
                         options
                             .prevent
@@ -871,6 +927,11 @@ impl Session {
             ),
         };
         (session, numbered)
+    }
+
+    /// The session's one source of new IDs, for a new ID made beside a command (a symbol's items, My parts).
+    pub fn ids(&self) -> SessionIds {
+        self.ids.clone()
     }
 
     /// A detached in-memory copy of the current model for read-only report previews.

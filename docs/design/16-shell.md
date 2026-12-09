@@ -631,7 +631,11 @@ that holds an ids line, gets one transcript line after its own: `{"ids":"ran out
 hand-written one, mints from the system and says nothing of it; from stdin the runner reads no line ahead, so an ids
 line there is left over. The tape is put in at the one place the shell chooses a new session's source of IDs
 (`new_ids`, for every session it opens, creates or imports), set by `App::record_session` for the window and by the
-visual runner's driver for a replay; the engine does not know of it. A UUIDv7's leading 48 bits are the time it was
+visual runner's driver for a replay; the engine does not know of it. A new ID minted beside the engine on a session's
+path comes from the same source (`Session::ids`): a new project's ID and its template's scratches, a part's draft, a
+symbol's identity when it is saved, My parts when a save makes it. A mint beside it is a finding of `cargo xtask rules`
+(`mints`) unless a comment `// mint:` says why no record holds the ID (the lock's name, a temporary file's, a tool
+beside any session such as `ew symbol publish`). A UUIDv7's leading 48 bits are the time it was
 minted, so the ids lines hold the session's times to the millisecond: when each new record was made. They are written
 only with `--record-session`, as the rest of the record.
 
@@ -650,8 +654,10 @@ paths of the dock's drags and the layout they leave; the window's size and scale
 `view.canvas_resize` lines, but a wait or a pick line runs frames in the replay's own window, which size the canvas
 again, so the page's zoom after one is the replay's; give the replay `--window` and `--ppp` for pictures); the window's
 settings (the visual runner runs on its own: English, the light theme, the comfortable density, the CPU canvas, scale
-1, no minimum text size, reduced motion); today's date (a replay's is its own);
-the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
+1, no minimum text size, reduced motion); today's date (a replay's is its own); the person's own libraries outside
+the project that were there before the session, My parts above all: their IDs are theirs, so a replay that saves into
+its own My parts makes it under a new ID (its line's IDs run out), and the project's copies of its items name that
+library; the system clipboard (a paste is written with its text); the platform's answers (a file opened in its program, the
 guide, a print, a second window); and the command search's text and highlight. The record says what the person did and
 in what order; it is not a recording of the screen.
 

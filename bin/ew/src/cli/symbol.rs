@@ -146,7 +146,8 @@ fn execute(args: SymbolArgs, env: &Env) -> Result<(serde_json::Value, i32), Box<
                     d.symbol.meta.licence.as_deref().unwrap_or(""),
                 )?,
             };
-            let report = d.publish(&mut registry, id)?;
+            // mint: `ew symbol publish` runs beside any session; no session record holds its new items.
+            let report = d.publish(&mut registry, id, &mut ew_api::SystemSource)?;
             let symbol = d.identity.as_ref().map(|i| i.symbol.as_uuid());
             let result = if report.added.iter().any(|i| Some(*i) == symbol) {
                 "added"

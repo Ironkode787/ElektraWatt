@@ -24,7 +24,7 @@
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ew_ids::{Id, IdSource, SystemSource};
+use ew_ids::{Id, IdSource};
 use ew_model::{
     AnyKey, AnyRow, ApplyOptions, Asset, Model, Op, PreventHook, PreventViolation, Rev, invert_batch,
 };
@@ -283,7 +283,10 @@ impl Engine {
             registry: options
                 .registry
                 .unwrap_or_else(|| CommandRegistry::builtin().clone()),
-            ids: options.ids.unwrap_or_else(|| Box::new(SystemSource)),
+            // mint: an engine given no source of new IDs is a scratch one whose new records no project keeps (a preview,
+            // the damaged copies' update, which writes the copies alone, a tool's); a session's engine is given the
+            // session's source (`ew_api::Session::ids`).
+            ids: options.ids.unwrap_or_else(|| Box::new(ew_ids::SystemSource)),
             prevent: options.prevent.unwrap_or_else(|| Box::new(NoPrevent)),
             normalisers: crate::normalise::registry(),
             changes: Vec::new(),
@@ -313,12 +316,6 @@ impl Engine {
     /// The undo stack.
     pub fn history(&self) -> &History {
         &self.history
-    }
-
-    /// Hands the ID source back (a scratch engine lent the caller's source); the engine draws from the system
-    /// clock and entropy after.
-    pub fn take_ids(&mut self) -> Box<dyn IdSource + Send> {
-        std::mem::replace(&mut self.ids, Box::new(SystemSource))
     }
 
     /// Replaces the model by one reopened from disk (a read-only session's reload): the history starts

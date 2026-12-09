@@ -29,6 +29,7 @@ mod generate;
 mod greyed;
 mod icons;
 mod licence;
+mod mints;
 mod raw_read;
 mod reexports;
 mod repo;
@@ -453,6 +454,11 @@ const RULES: &[(&str, &str, Rule)] = &[
                 .collect();
             Ok(reexports::check(&ws.files, &crates))
         },
+    ),
+    (
+        "mints",
+        "a new ID made beside a session's source without its reason (doc 16 §3.11)",
+        |_, ws| Ok(mints::check(&ws.files)),
     ),
 ];
 

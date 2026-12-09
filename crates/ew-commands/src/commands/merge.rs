@@ -295,6 +295,7 @@ fn file_of(tx: &TxBuilder<'_>, record: &Record) -> Option<FilePath> {
 /// build's, as every test hook).
 #[cfg(debug_assertions)]
 pub fn record_file_of(model: &ew_model::Model, record: &Record) -> Option<FilePath> {
+    // mint: a test hook's transaction that only reads; it makes no new ID.
     let mut ids = ew_ids::SystemSource;
     file_of(&TxBuilder::new(model, &mut ids), record)
 }

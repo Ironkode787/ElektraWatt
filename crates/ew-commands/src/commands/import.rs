@@ -157,6 +157,7 @@ pub fn lineage_keys(
 /// Names the added records of `rows` as `model` holds them: the re-import's candidate after the normalisers, which
 /// number an added terminal (`-X1:3`). A changed record keeps the name this project gives it.
 pub fn name_rows(model: &ew_model::Model, rows: &mut [ReimportRow]) {
+    // mint: a transaction that only reads (a record's words); it makes no new ID.
     let mut ids = ew_ids::SystemSource;
     let tx = TxBuilder::new(model, &mut ids);
     for row in rows.iter_mut().filter(|r| r.class == ReimportClass::Added) {
@@ -234,6 +235,8 @@ pub fn plan_reimport(
     base: Option<&ImportRun>,
     file: &str,
 ) -> Result<ReimportPlan, CmdError> {
+    // mint: the plan's transaction reads and puts the source's records under their own IDs, and is thrown away; the
+    // re-import runs as the session's command.
     let mut ids = ew_ids::SystemSource;
     let mut tx = TxBuilder::new(model, &mut ids);
     let mut plan = ReimportPlan::default();

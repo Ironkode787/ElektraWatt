@@ -666,7 +666,8 @@ impl Session {
     /// cannot be written), with the folder and the reason.
     pub(crate) fn my_parts_to_keep(&mut self) -> Result<Uuid, crate::part_editor::DraftMessage> {
         let dir = self.libraries().tiers().user.clone();
-        crate::eplan::user_parts_library(self.libraries_mut()).map_err(|e| {
+        let ids = self.ids();
+        crate::eplan::user_parts_library(self.libraries_mut(), &ids).map_err(|e| {
             if dir.as_os_str().is_empty() {
                 message("part", key!("error-part-keep-no-my-parts"), &[])
             } else {

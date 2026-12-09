@@ -1028,11 +1028,13 @@ impl ShellModel {
             .as_ref()
             .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?
             .draft;
-        draft.documents(symbols::DRAFT_LIBRARY).map_err(symbol_error)?;
         let project = self
             .project
             .as_ref()
             .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
+        draft
+            .documents(symbols::DRAFT_LIBRARY, &mut project.session.ids())
+            .map_err(symbol_error)?;
         draft
             .check_function(project.session.libraries())
             .map_err(symbol_error)?;
@@ -1494,6 +1496,11 @@ impl ShellModel {
         let use_session = self
             .parts_session()
             .is_some_and(|s| s.library_error().is_none() && s.libraries().tiers() == &tiers);
+        // The new items' IDs and My parts' come from the session the place works on, so a session record holds them.
+        let mut ids = self
+            .parts_session()
+            .map(ew_api::Session::ids)
+            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
         let editor = self
             .symbol_editor
             .as_mut()
@@ -1523,7 +1530,7 @@ impl ShellModel {
             .filter(|h| registry.libraries().iter().any(|l| l.id == *h && l.writable));
         let target = match home {
             Some(h) => h,
-            None => ew_api::eplan::user_parts_library(registry)
+            None => ew_api::eplan::user_parts_library(registry, &ids)
                 .map_err(|_| strings::text(key!("error-part-no-my-parts")).to_owned())?,
         };
         let before = draft.identity.clone();
@@ -1546,7 +1553,7 @@ impl ShellModel {
         let (mut number, mut tries) = (1_u32, 0_u32);
         let published = loop {
             tries += 1;
-            match draft.publish(registry, target) {
+            match draft.publish(registry, target, &mut ids) {
                 Err(symbols::Error::KeyTaken { .. }) if from_name && tries < 1000 => {
                     number += 1;
                     draft.key = format!("{base}-{number}");
@@ -1744,12 +1751,14 @@ impl ShellModel {
             serde_json::from_value(json!({"symbol": item("symbol"), "fndef": fndef}))
                 .map_err(|e| e.to_string())?,
         );
-        let mut docs = draft.documents(symbols::DRAFT_LIBRARY).map_err(symbol_error)?;
+        let project = self
+            .project
+            .as_ref()
+            .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
+        let mut docs = draft
+            .documents(symbols::DRAFT_LIBRARY, &mut project.session.ids())
+            .map_err(symbol_error)?;
         if let Some(r) = &draft.function_ref {
-            let project = self
-                .project
-                .as_ref()
-                .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
             docs.extend(
                 project
                     .session

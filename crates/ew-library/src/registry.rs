@@ -1366,8 +1366,22 @@ impl Registry {
     }
 
     /// Creates an empty library in `dir` (which must not exist or be empty) with a new ID, at generation 1, and adds
-    /// it to the registry when `dir` lies in the user tier or a company path. Refused inside a read-only tier.
+    /// it to the registry when `dir` lies in the user tier or a company path. Refused inside a read-only tier. A library
+    /// a session makes takes its ID from the session's source ([`Registry::create_as`]).
     pub fn create(&mut self, dir: &Path, key: &str, name: &str, licence: &str) -> Result<Uuid, LibraryError> {
+        // mint: a library made beside any session (`ew library new`, `ew symbol`): no session record holds its ID.
+        self.create_as(dir, ew_ids::Id::<()>::new_v7().as_uuid(), key, name, licence)
+    }
+
+    /// [`Registry::create`] under the ID `id`.
+    pub fn create_as(
+        &mut self,
+        dir: &Path,
+        id: Uuid,
+        key: &str,
+        name: &str,
+        licence: &str,
+    ) -> Result<Uuid, LibraryError> {
         let read_only = self.tiers.system.iter().any(|p| under(dir, p))
             || (!self.tiers.community.as_os_str().is_empty() && under(dir, &self.tiers.community));
         if read_only {
@@ -1392,7 +1406,6 @@ impl Registry {
             return Err(LibraryError::Format(format!("{} is not empty", dir.display())));
         }
         std::fs::create_dir_all(dir).map_err(io)?;
-        let id = ew_ids::Id::<()>::new_v7().as_uuid();
         let manifest = LibManifest::new(id, key, name.trim(), licence.trim());
         write_replacing(&dir.join(MANIFEST), manifest.to_text().as_bytes()).map_err(io)?;
         let tier = if !self.tiers.user.as_os_str().is_empty() && under(dir, &self.tiers.user) {

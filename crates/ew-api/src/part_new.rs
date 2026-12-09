@@ -98,7 +98,9 @@ impl Session {
     ///
     /// [`PartDraftError::Refused`] (`error-part-new-id`) when no new item ID can be drawn (no entropy).
     pub fn new_part_draft(&self) -> Result<PartSheet, PartDraftError> {
-        let item = Id::<()>::try_new_v7()
+        let item = self
+            .ids
+            .try_next::<()>()
             .map_err(|_| PartDraftError::Refused(key!("error-part-new-id")))?
             .as_uuid();
         let original: Part = serde_json::from_value(json!({
@@ -372,9 +374,10 @@ impl Session {
                 return Err(exists());
             }
         }
+        let ids = self.ids();
         let library = draft
             .to_library
-            .then(|| crate::eplan::user_parts_library(self.libraries_mut()).ok())
+            .then(|| crate::eplan::user_parts_library(self.libraries_mut(), &ids).ok())
             .flatten();
         let item = draft.copy;
         let Some(lib) = library else {
@@ -406,7 +409,8 @@ impl Session {
     /// As [`Session::new_part_command`]; on `part` (`error-part-no-my-parts`) when My parts cannot be made here.
     pub fn new_part_in_my_parts(&mut self, draft: &PartSheet) -> Result<(Uuid, String), PartDraftError> {
         let part = self.new_part_item(draft)?;
-        let lib = crate::eplan::user_parts_library(self.libraries_mut())
+        let ids = self.ids();
+        let lib = crate::eplan::user_parts_library(self.libraries_mut(), &ids)
             .map_err(|_| PartDraftError::Field(message("part", key!("error-part-no-my-parts"), &[])))?;
         let mut kept = crate::parts::Kept::default();
         let (name, part) = self.my_part(part, lib, draft, &mut kept)?;

@@ -270,6 +270,7 @@ pub fn damaged_copy(
     doc: Option<&ew_schema::LibDocument>,
     referrer: Option<ew_model::AnyKey>,
 ) -> Text {
+    // mint: a transaction that only reads (a copy's words); it makes no new ID.
     let mut ids = ew_ids::SystemSource;
     let tx = TxBuilder::new(model, &mut ids);
     let copy = match doc.and_then(document_parts) {

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::Path;
 
-use ew_ids::{Id, Uuid, v5};
+use ew_ids::{Id, IdSource, Uuid, v5};
 pub use ew_mltext::{Ident, LangTag, MlText, MlTextView, ident};
 pub use ew_scene::page::{PIN_TEXT_GAP, pin_text_place, symbol_pin_text_place};
 pub use ew_scene::symbol::{SymbolGeometry, TextSource, lower};
@@ -386,6 +386,7 @@ pub fn export_with(vfs: &dyn ew_store::Vfs, draft: &SymbolDraft, path: &Path) ->
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
+    // mint: the name of a temporary file, gone again before the call returns; no record and no saved file names it.
     let id = Id::<()>::try_new_v7().map_err(input)?;
     let temporary = parent.join(format!(".symbol-{id}.tmp"));
     vfs.create_new(&temporary, &bytes).map_err(input)?;
@@ -983,25 +984,25 @@ impl SymbolDraft {
     }
 
     /// Materialise ordinary symbol/FnDef copies for a target library, without writing anything. A draft without an
-    /// identity gets new item IDs on every call.
+    /// identity gets new item IDs from `ids` on every call.
     ///
     /// # Errors
     /// Any save-blocking validation issue.
-    pub fn documents(&self, library: Uuid) -> Result<Vec<LibDocument>, Error> {
-        self.materialise(library, &self.publication_identity()?, &self.version)
+    pub fn documents(&self, library: Uuid, ids: &mut (dyn IdSource + Send)) -> Result<Vec<LibDocument>, Error> {
+        self.materialise(library, &self.publication_identity(ids)?, &self.version)
     }
 
-    /// This draft's identity, with a new UUIDv7 for each item it publishes that has none yet.
-    fn publication_identity(&self) -> Result<DraftIdentity, Error> {
+    /// This draft's identity, with a new UUIDv7 from `ids` for each item it publishes that has none yet.
+    fn publication_identity(&self, ids: &mut (dyn IdSource + Send)) -> Result<DraftIdentity, Error> {
         let mut identity = match &self.identity {
             Some(identity) => identity.clone(),
             None => DraftIdentity {
-                symbol: Id::try_new_v7().map_err(input)?,
+                symbol: mint(ids)?,
                 fndef: None,
             },
         };
         if self.function_ref.is_none() && identity.fndef.is_none() {
-            identity.fndef = Some(Id::try_new_v7().map_err(input)?);
+            identity.fndef = Some(mint(ids)?);
         }
         Ok(identity)
     }
@@ -1047,14 +1048,20 @@ impl SymbolDraft {
     /// draft's identity and keeps it in the draft. A key the library holds for another item is refused; the owned
     /// function definition keeps the version the library holds while its content is unchanged. An item of
     /// the identity that the library holds under another key is not renamed: the draft publishes a new item with a
-    /// new identity, which it takes, and the report names it as added.
+    /// new identity, which it takes, and the report names it as added. A new identity's IDs come from `ids`, the
+    /// source of new IDs of the session it is saved in ([`crate::Session::ids`]).
     ///
     /// # Errors
     /// Validation, unresolved assigned function, stale function, a key of another item, or the writer's
     /// lock/version/I/O errors. The draft and the library are then unchanged.
-    pub fn publish(&mut self, registry: &mut Registry, library: Uuid) -> Result<WriteReport, Error> {
+    pub fn publish(
+        &mut self,
+        registry: &mut Registry,
+        library: Uuid,
+        ids: &mut (dyn IdSource + Send),
+    ) -> Result<WriteReport, Error> {
         self.check_function(registry)?;
-        let mut identity = self.publication_identity()?;
+        let mut identity = self.publication_identity(ids)?;
         let function_key = format!("{}.function", self.key);
         let held = registry.documents(library, schema::Kind::Symbol);
         let held: Vec<_> = held
@@ -1071,7 +1078,7 @@ impl SymbolDraft {
         };
         if elsewhere(identity.symbol.as_uuid(), &self.key) {
             identity = DraftIdentity {
-                symbol: Id::try_new_v7().map_err(input)?,
+                symbol: mint(ids)?,
                 fndef: None,
             };
         }
@@ -1082,7 +1089,7 @@ impl SymbolDraft {
             identity.fndef = None;
         }
         if self.function_ref.is_none() && identity.fndef.is_none() {
-            identity.fndef = Some(Id::try_new_v7().map_err(input)?);
+            identity.fndef = Some(mint(ids)?);
         }
         let mut docs = self.materialise(library, &identity, &self.version)?;
         let owned = identity.fndef.filter(|_| self.function_ref.is_none());
@@ -1172,6 +1179,13 @@ fn kept_identity(symbol: &LibCopy<SymbolDef>, function: &LibCopy<FnDef>, key: &s
             && own(function.item.meta.key.as_ref(), &format!("{key}.function")))
         .then(|| Id::from_uuid(function.item_id.as_uuid())),
     })
+}
+
+/// A new item ID from `ids`.
+fn mint<T>(ids: &mut (dyn IdSource + Send)) -> Result<Id<T>, Error> {
+    ew_ids::V7Generator::new(crate::new_project::ByRef(ids))
+        .try_next()
+        .map_err(input)
 }
 
 /// Whether an item's metadata names it `key`.

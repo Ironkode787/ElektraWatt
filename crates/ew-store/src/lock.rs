@@ -160,6 +160,7 @@ fn process_started() -> SystemTime {
 /// A fresh session ID: a UUIDv7 from `ew-ids` as text, unique per session, which is all the lock and the journal need
 /// (it is not a record ID).
 pub fn new_session_id() -> String {
+    // mint: the lock's and the journal's name for this process's session, not a record's; no saved project holds it.
     ew_ids::Id::<()>::new_v7().to_string()
 }
 

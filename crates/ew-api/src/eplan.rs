@@ -103,12 +103,13 @@ pub fn fndef_map_file(path: &Path) -> Result<FndefMap, String> {
 pub const USER_PARTS_KEY: &str = "user-parts";
 
 /// The user's own parts library ([`USER_PARTS_KEY`]): the writable library of that key, created in the user tier when
-/// there is none (licence `NOASSERTION`, FR-PRT-017; every part carries its own terms).
+/// there is none (licence `NOASSERTION`, FR-PRT-017; every part carries its own terms) under an ID from `ids`, the
+/// session's source of new IDs.
 ///
 /// # Errors
 ///
 /// [`CatalogError::Library`] when the library cannot be created.
-pub fn user_parts_library(reg: &mut library::Registry) -> Result<Uuid, CatalogError> {
+pub fn user_parts_library(reg: &mut library::Registry, ids: &crate::SessionIds) -> Result<Uuid, CatalogError> {
     if let Some(id) = find_user_parts_library(reg) {
         return Ok(id);
     }
@@ -117,7 +118,7 @@ pub fn user_parts_library(reg: &mut library::Registry) -> Result<Uuid, CatalogEr
         return Err(CatalogError::Library(library::LibraryError::NotFound));
     }
     let dir = reg.tiers().user.join(format!("{USER_PARTS_KEY}.ewlib"));
-    reg.create(&dir, USER_PARTS_KEY, "My parts", "NOASSERTION")
+    reg.create_as(&dir, ids.next::<()>().as_uuid(), USER_PARTS_KEY, "My parts", "NOASSERTION")
         .map_err(CatalogError::Library)
 }
 

@@ -70,7 +70,7 @@ fn without_attributes(mut line: &str) -> &str {
 
 /// The indices of the lines of the test modules among `lines`: a `mod` that a `#[cfg(test)]` line stands before,
 /// to its closing brace. A test module's `pub use` re-exports nothing.
-fn test_modules(lines: &[&str]) -> std::collections::BTreeSet<usize> {
+pub(crate) fn test_modules(lines: &[&str]) -> std::collections::BTreeSet<usize> {
     let mut out = std::collections::BTreeSet::new();
     let mut i = 0;
     while i < lines.len() {
@@ -101,7 +101,7 @@ fn test_modules(lines: &[&str]) -> std::collections::BTreeSet<usize> {
 }
 
 /// The package whose source `path` is (`crates/<name>/src/…`, `bin/<name>/src/…`); `None` for any other file.
-fn owner(path: &str) -> Option<&str> {
+pub(crate) fn owner(path: &str) -> Option<&str> {
     let rest = path
         .strip_prefix("crates/")
         .or_else(|| path.strip_prefix("bin/"))?;

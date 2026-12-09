@@ -597,7 +597,8 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
     // The project opened again, and the library on its own.
     let (s, _) = Session::open(&dir, store(), options(), ew_api::Recovery::Keep).expect("opens again");
     let mut mine = Session::libraries_only(options());
-    let lib = ew_api::eplan::user_parts_library(mine.libraries_mut()).expect("My parts");
+    let ids = mine.ids();
+    let lib = ew_api::eplan::user_parts_library(mine.libraries_mut(), &ids).expect("My parts");
     for m in &made {
         let q = s.query();
         match (q.parts().iter()).find(|(_, c)| c.item.part_number.as_str() == m.number) {
