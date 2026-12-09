@@ -91,6 +91,12 @@ impl Whole {
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         ShellModel::open_dialog(&mut self.shell, dialog)
     }
+
+    /// Runs action `action` through the shell's one door, [`ShellModel::dispatch`]: its gate, its log entry and its
+    /// closing steps, at this point of the calling act (a nested dispatch, decision 2).
+    pub(crate) fn dispatch(&mut self, action: &ActionId, params: &Value) -> Outcome {
+        self.shell.dispatch(action, params)
+    }
 }
 
 #[expect(
@@ -98,12 +104,6 @@ impl Whole {
     reason = "no area is converted yet: plc's package (WP-19) calls them first"
 )]
 impl Whole {
-    /// Runs action `action` through the shell's one door, [`ShellModel::dispatch`]: its gate, its log entry and its
-    /// closing steps, at this point of the calling act (a nested dispatch, decision 2).
-    pub(crate) fn dispatch(&mut self, action: &ActionId, params: &Value) -> Outcome {
-        self.shell.dispatch(action, params)
-    }
-
     /// Runs the handler of action `action` alone, as a direct call of it did: no gate, no log entry, no closing step,
     /// no alias resolution and no question for a missing parameter. Reached only through [`run_handler!`], which
     /// refuses at compile time an id that no row of the table has.
