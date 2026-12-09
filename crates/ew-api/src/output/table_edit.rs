@@ -373,8 +373,8 @@ pub fn cell_reason_key(table: &NavTable, node: &NavNode, column: usize) -> Optio
 pub enum CellValue {
     /// The parsed value of the route's field (the leaf's value for a path below its member).
     Valid(Value),
-    /// The cell cannot be applied: the reason.
-    Invalid(String),
+    /// The cell cannot be applied: the reason by key, which the window words where the card is drawn.
+    Invalid(crate::Text),
     /// An ambiguous number: its readings (text, value).
     Ambiguous(Vec<(String, Value)>),
 }
@@ -390,8 +390,8 @@ pub struct GestureCell {
     pub row_number: usize,
     /// The column's key.
     pub column: String,
-    /// The column's label.
-    pub column_label: String,
+    /// The column's heading by key, which the window words where the card is drawn.
+    pub column_label: crate::Text,
     /// The text that was typed, filled, produced or pasted.
     pub text: String,
     /// The route (kind, path), when the cell is editable.
@@ -427,7 +427,7 @@ impl GestureCell {
     }
 
     /// The reason a blocking cell is invalid (`None` for an ambiguous one and an applicable one): a text key with its
-    /// arguments, or the reason an invalid value carries (the view model's `reason` gives the text).
+    /// arguments, or the text an invalid value carries (the view model's `reason` words it).
     pub fn reason_text(&self) -> Option<CellText> {
         if let Some(n) = self.conflict {
             // Two rows of one bridge group with different parts.
@@ -449,7 +449,7 @@ impl GestureCell {
             return Some(CellText::Key(key!("table-define-name-first"), Vec::new()));
         }
         match &self.value {
-            CellValue::Invalid(r) => Some(CellText::Given(r.clone())),
+            CellValue::Invalid(r) => Some(CellText::Text(r.clone())),
             _ => None,
         }
     }
@@ -460,8 +460,8 @@ impl GestureCell {
 pub enum CellText {
     /// A text key and its arguments, in its placeholders' order (`{0}`, …).
     Key(&'static str, Vec<String>),
-    /// A text given with the cell (a parser's reason), shown as it is.
-    Given(String),
+    /// A text given with the cell (a parser's reason), by key.
+    Text(crate::Text),
 }
 
 /// What a gesture is (its word in the card's title).
@@ -511,15 +511,15 @@ impl Gesture {
         self.cells.iter().filter(|c| c.blocking()).count()
     }
 
-    /// The labels of the columns it sets, each once, in order, joined by `, `.
-    pub fn column_labels(&self) -> String {
-        let mut out: Vec<&str> = Vec::new();
+    /// The headings of the columns it sets, each once, in order.
+    pub fn column_labels(&self) -> Vec<&crate::Text> {
+        let mut out: Vec<&crate::Text> = Vec::new();
         for c in self.cells.iter().filter(|c| !c.dropped) {
-            if !out.contains(&c.column_label.as_str()) {
+            if !out.contains(&&c.column_label) {
                 out.push(&c.column_label);
             }
         }
-        out.join(", ")
+        out
     }
 
     /// The number of rows it touches.

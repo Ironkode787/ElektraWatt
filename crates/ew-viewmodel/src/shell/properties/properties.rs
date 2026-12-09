@@ -1063,7 +1063,7 @@ pub(in crate::shell) mod tests {
                 params: json!({"release_scheme": "pre-delivery"}),
             },
             typed: String::new(),
-            label: "Checks".into(),
+            label: ew_api::Text::bare("Checks"),
         };
         assert_eq!(
             shell.run_edit(edit, false),

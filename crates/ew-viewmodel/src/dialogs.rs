@@ -792,7 +792,14 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
     }
     let mut part: Vec<String> = (card.fields.iter())
         .map(|(member, old, new)| {
-            strings::format(key!("part-card-field"), &[&strings::render(member), old, new])
+            strings::format(
+                key!("part-card-field"),
+                &[
+                    &strings::render(member),
+                    &strings::render(old),
+                    &strings::render(new),
+                ],
+            )
         })
         .collect();
     if !card.kept.is_empty() {

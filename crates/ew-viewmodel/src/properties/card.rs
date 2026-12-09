@@ -30,8 +30,8 @@ pub struct PendingEdit {
     pub command: AnyCommand,
     /// The text as typed (kept on a refusal).
     pub typed: String,
-    /// The row's label, for the toast.
-    pub label: String,
+    /// The row's label by key, for the toast: worded when Apply says what it did.
+    pub label: ew_api::Text,
 }
 
 /// The command of a card that holds no command: a gesture whose cells all refuse, a choice the person makes before there
@@ -58,7 +58,7 @@ impl PendingEdit {
             base: None,
             command,
             typed: String::new(),
-            label: String::new(),
+            label: ew_api::Text::bare(""),
         }
     }
 }
@@ -419,8 +419,9 @@ pub struct PartCard {
     /// changes. A name is [`Text::bare`](ew_api::Text::bare).
     pub title: ew_api::Text,
     /// The members that change: (the member's word, the value before, the value after), the values as the sheet shows
-    /// them.
-    pub fields: Vec<(ew_api::Text, String, String)>,
+    /// them; each a text by key where it holds words of ours (a yes or no, a choice, a unit, a count), a name or a number
+    /// as it is.
+    pub fields: Vec<(ew_api::Text, ew_api::Text, ew_api::Text)>,
     /// The tags of the devices that use the copy.
     pub devices: Vec<String>,
     /// Each device whose pins take other names on its pages, by its tag, with its line: the pins, the wires on them

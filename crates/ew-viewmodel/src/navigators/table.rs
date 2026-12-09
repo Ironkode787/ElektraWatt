@@ -69,14 +69,14 @@ pub fn rows_word(kind: NavKind, n: usize) -> String {
     strings::text(Key::run_time(ew_api::output::table_edit::rows_word_key(kind, n))).to_owned()
 }
 
-/// The text of a [`CellText`]: a key's text with its arguments, or the text given.
+/// The text of a [`CellText`]: a key's text with its arguments, or the text given, worded now.
 pub fn cell_text_of(text: &CellText) -> String {
     match text {
         CellText::Key(key, args) => {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             strings::format(Key::run_time(key), &args)
         }
-        CellText::Given(text) => text.clone(),
+        CellText::Text(text) => crate::shell::tools::rejected_words("", Some(text)),
     }
 }
 
@@ -472,7 +472,7 @@ mod tests {
             row_label: format!("R{row}"),
             row_number: row,
             column: column.to_owned(),
-            column_label: column.to_owned(),
+            column_label: ew_api::Text::bare(column),
             text: v.to_string(),
             route: Some(("device".to_owned(), path.to_owned())),
             targets: targets.iter().map(|t| uuid(*t)).collect(),
@@ -758,7 +758,7 @@ mod tests {
             cell(1, "state", "state", &[1], json!("spare")),
             cell(2, "state", "state", &[2], json!("x")),
         ]);
-        g.cells[1].value = CellValue::Invalid("bad".into());
+        g.cells[1].value = CellValue::Invalid(ew_api::Text::bare("bad"));
         assert_eq!(g.title(), "Preview: paste 2 cells on 2 terminals · 1 invalid");
         assert_eq!(rows_word(NavKind::Structure, 2), "structure nodes");
         assert_eq!(rows_word(NavKind::Strips, 1), "terminal");
@@ -919,7 +919,7 @@ mod tests {
             c.route = Some((kind.to_owned(), path.to_owned()));
             match next(10) {
                 0 => c.dropped = true,
-                1 => c.value = CellValue::Invalid("bad".to_owned()),
+                1 => c.value = CellValue::Invalid(ew_api::Text::bare("bad")),
                 _ => {}
             }
             cells.push(c);

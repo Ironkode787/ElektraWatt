@@ -383,7 +383,7 @@ impl ShellModel {
                 derived,
             },
             edit: PendingEdit {
-                label: source.clone(),
+                label: ew_api::Text::bare(source.as_str()),
                 // The round trip commits one `fields.set_many` (the file's cells, as the table's gestures make it).
                 ..PendingEdit::for_command(AnyCommand::named::<SetManyFields>(params))
             },

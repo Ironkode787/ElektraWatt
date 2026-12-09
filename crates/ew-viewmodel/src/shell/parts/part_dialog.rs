@@ -426,16 +426,28 @@ pub(crate) fn purposes(text: &str) -> (Vec<String>, Vec<String>) {
     (categories, kinds)
 }
 
+/// [`api_refusal`] for an operation on a library item that is not a part (an update, a macro's insert, a paste's
+/// update): the reasons of a library not installed and an item at another version name an item, not a part.
+pub(in crate::shell) fn library_item_refusal(e: ApiError) -> Outcome {
+    match e {
+        ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-lib-other-version")),
+        ApiError::Library { .. } => Outcome::refused(key!("reason-lib-not-installed")),
+        other => api_refusal(other),
+    }
+}
+
 /// A library operation's refusal in the window's words: a refusal of the command by the window's own function for those,
-/// a reference that no library holds or an item at another version by its reason.
+/// a reference that no library holds, an item at another version or nothing to bring in by its reason (a person can
+/// act on those); a copy the project does not hold or an item of the wrong kind is a failure of the program's own
+/// composing, which says so.
 pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
     match e {
         ApiError::Cmd(command) => crate::shell::tools::command_failed(&command, &Value::Null),
         ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-part-other-version")),
         ApiError::Library { .. } => Outcome::refused(key!("reason-part-not-installed")),
-        ApiError::NotHeld(_) => Outcome::refused(key!("reason-lib-not-held")),
-        ApiError::NotAPart(_) => Outcome::refused(key!("reason-lib-not-part")),
-        ApiError::NotAMacro(_) => Outcome::refused(key!("reason-lib-not-macro")),
+        ApiError::NotHeld(_) => failed(key!("error-lib-not-held"), &[]),
+        ApiError::NotAPart(_) => failed(key!("error-lib-not-part"), &[]),
+        ApiError::NotAMacro(_) => failed(key!("error-lib-not-macro"), &[]),
         ApiError::NothingToDo => Outcome::refused(key!("reason-lib-nothing-to-do")),
         ApiError::Strip(e) => crate::shell::schematic::strip_editor::strip_refusal(e),
     }
@@ -1358,8 +1370,13 @@ impl ShellModel {
 pub(in crate::shell) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
-) -> Vec<(ew_api::Text, String, String)> {
-    let text = |v: &Option<Value>| v.as_ref().map(|v| value_words(session, v)).unwrap_or_default();
+) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
+    let text = |v: &Option<Value>| {
+        ew_api::Text::bare(
+            v.as_ref()
+                .map_or_else(|| String::new().into(), |v| value_words(session, v)),
+        )
+    };
     let pins = fields.iter().any(|f| f.member == "cp_pattern");
     fields
         .iter()
@@ -1368,8 +1385,8 @@ pub(in crate::shell) fn card_fields(
             if f.member == "cp_pattern" {
                 return vec![(
                     strings::keyed(key!("part-field-cps"), Vec::new()),
-                    designations(f.old.as_ref()),
-                    designations(f.new.as_ref()),
+                    ew_api::Text::bare(designations(f.old.as_ref())),
+                    ew_api::Text::bare(designations(f.new.as_ref())),
                 )];
             }
             let mut rows = declared_changes(session, &f.member, f.old.as_ref(), f.new.as_ref());
@@ -1393,7 +1410,7 @@ fn declared_changes(
     member: &str,
     old: Option<&Value>,
     new: Option<&Value>,
-) -> Vec<(ew_api::Text, String, String)> {
+) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
     use ew_api::part_fields::PART_FIELDS;
     let wrap = |v: Option<&Value>| {
         let mut m = serde_json::Map::new();
@@ -1421,39 +1438,50 @@ fn declared_changes(
             let columns: Vec<&str> = (PART_FIELDS.iter())
                 .filter_map(|c| c.path.strip_prefix(table)?.strip_prefix("[]."))
                 .collect();
-            let rows = |v: &Value| -> String {
+            let rows = |v: &Value| -> ew_api::TextArg {
                 let items = at(v, table);
                 let items = items
                     .as_ref()
                     .and_then(Value::as_array)
                     .cloned()
                     .unwrap_or_default();
-                items
-                    .iter()
-                    .map(|item| {
-                        (columns.iter())
-                            .filter_map(|c| {
-                                let cell = item.get(*c).filter(|v| !v.is_null())?;
-                                let words = field_value_words(session, &format!("{table}[].{c}"), cell);
-                                (!words.is_empty()).then_some(words)
-                            })
-                            .collect::<Vec<_>>()
-                            .join(" \u{b7} ")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("; ")
+                strings::joined(
+                    items
+                        .iter()
+                        .map(|item| {
+                            strings::joined(
+                                (columns.iter())
+                                    .filter_map(|c| {
+                                        let cell = item.get(*c).filter(|v| !v.is_null())?;
+                                        let words =
+                                            field_value_words(session, &format!("{table}[].{c}"), cell);
+                                        (!says_nothing(&words)).then_some(words)
+                                    })
+                                    .collect(),
+                                " \u{b7} ",
+                            )
+                        })
+                        .collect(),
+                    "; ",
+                )
             };
             let (x, y) = (rows(&a), rows(&b));
             if x != y {
-                out.push((strings::keyed(Key::run_time(f.word), Vec::new()), x, y));
+                out.push((
+                    strings::keyed(Key::run_time(f.word), Vec::new()),
+                    ew_api::Text::bare(x),
+                    ew_api::Text::bare(y),
+                ));
             }
             continue;
         }
         let (x, y) = (at(&a, f.path), at(&b, f.path));
         if x != y {
             let words = |v: Option<Value>| {
-                v.map(|v| field_value_words(session, f.path, &v))
-                    .unwrap_or_default()
+                ew_api::Text::bare(v.map_or_else(
+                    || String::new().into(),
+                    |v| field_value_words(session, f.path, &v),
+                ))
             };
             out.push((
                 strings::keyed(Key::run_time(f.word), Vec::new()),
@@ -1467,56 +1495,67 @@ fn declared_changes(
 
 /// A value of the part member at `path` as the sheet shows it: a choice by its word, a length with its unit, a yes or
 /// no, a part by its number; else [`value_words`].
-fn field_value_words(session: Option<&ew_api::Session>, path: &str, v: &Value) -> String {
+fn field_value_words(session: Option<&ew_api::Session>, path: &str, v: &Value) -> ew_api::TextArg {
     use ew_api::output::FieldType;
     let Some((text, ty)) = session.and_then(|s| s.part_value_text(path, v)) else {
         return value_words(session, v);
     };
     match ty.inner() {
-        FieldType::Enum { .. } => strings::field_choice_text("part", path, &text),
-        FieldType::Nm => format!("{text} mm"),
+        FieldType::Enum { .. } => strings::field_choice_arg("part", path, &text),
+        FieldType::Nm => strings::joined(vec![text.into(), " mm".into()], ""),
         FieldType::Bool | FieldType::MlText | FieldType::Text => value_words(session, v),
         _ if text.is_empty() => value_words(session, v),
-        _ => text,
+        _ => text.into(),
     }
 }
 
-/// A member's value as the part card says it, never as JSON and never by an identifier: a text in several languages
-/// in the window's language (else English, else its first), a list its items joined, a reference to a part by the
-/// part's number, a group of members each by its word with its value.
-fn value_words(session: Option<&ew_api::Session>, v: &Value) -> String {
+/// Whether `arg` says nothing: an empty value, or a list of such.
+fn says_nothing(arg: &ew_api::TextArg) -> bool {
+    match arg {
+        ew_api::TextArg::Plain(s) => s.is_empty(),
+        ew_api::TextArg::List(l) => l.items.iter().all(says_nothing),
+        _ => false,
+    }
+}
+
+/// A member's value as the part card says it, never as JSON and never by an identifier, as an argument worded where the
+/// card is drawn: a text in several languages in the reader's language, a yes or no by key, a list its items joined, a
+/// reference to a part by the part's number, a group of members each by its word with its value.
+fn value_words(session: Option<&ew_api::Session>, v: &Value) -> ew_api::TextArg {
     match v {
-        Value::Null => String::new(),
-        Value::String(s) => s.clone(),
-        Value::Bool(b) => strings::text(if *b { key!("props-yes") } else { key!("props-no") }).to_owned(),
-        Value::Number(n) => n.to_string(),
-        Value::Array(items) => items
-            .iter()
-            .map(|v| value_words(session, v))
-            .filter(|w| !w.is_empty())
-            .collect::<Vec<_>>()
-            .join(", "),
+        Value::Null => String::new().into(),
+        Value::String(s) => s.clone().into(),
+        Value::Bool(b) => {
+            strings::keyed(if *b { key!("props-yes") } else { key!("props-no") }, Vec::new()).into()
+        }
+        Value::Number(n) => n.to_string().into(),
+        Value::Array(items) => strings::joined(
+            items
+                .iter()
+                .map(|v| value_words(session, v))
+                .filter(|w| !says_nothing(w))
+                .collect(),
+            ", ",
+        ),
         Value::Object(m) if m.contains_key("library") && m.contains_key("item") => session
             .and_then(|s| s.part_value_text("accessories[].part", v))
             .map(|(t, _)| t)
-            .unwrap_or_default(),
+            .unwrap_or_default()
+            .into(),
         Value::Object(m)
             if !m.is_empty() && m.values().all(Value::is_string) && m.keys().all(|k| k.len() <= 5) =>
         {
-            let lang = strings::rule_language().split('-').next().unwrap_or("en");
-            m.get(lang)
-                .or_else(|| m.get("en"))
-                .or_else(|| m.values().next())
-                .map(|v| value_words(session, v))
-                .unwrap_or_default()
+            serde_json::from_value::<ew_api::symbols::MlText>(v.clone())
+                .map_or_else(|_| String::new().into(), ew_api::TextArg::Ml)
         }
-        Value::Object(m) => m
-            .iter()
-            .map(|(k, v)| (k, value_words(session, v)))
-            .filter(|(_, w)| !w.is_empty())
-            .map(|(k, w)| format!("{} {w}", member_label(k)))
-            .collect::<Vec<_>>()
-            .join(", "),
+        Value::Object(m) => strings::joined(
+            m.iter()
+                .map(|(k, v)| (k, value_words(session, v)))
+                .filter(|(_, w)| !says_nothing(w))
+                .map(|(k, w)| strings::joined(vec![member_text(k).into(), w], " "))
+                .collect(),
+            ", ",
+        ),
     }
 }
 
@@ -1524,11 +1563,6 @@ fn value_words(session: Option<&ew_api::Session>, v: &Value) -> String {
 /// the member's path (a member no field declares: its own words, which a language switch does not change).
 fn member_text(member: &str) -> ew_api::Text {
     declared_text(member).unwrap_or_else(|| ew_api::Text::bare(strings::field_label("part", member)))
-}
-
-/// A member of a part as a value names it: its declared word, else its field label.
-fn member_label(member: &str) -> String {
-    declared_word(member).unwrap_or_else(|| strings::field_label("part", member))
 }
 
 /// The designations of a CP pattern, joined by commas; empty for none.
@@ -1590,21 +1624,24 @@ fn interfaces(bus: Option<&Value>) -> Vec<((String, String), Value)> {
 }
 
 /// An interface's socket count in words ("8 ports", "1 port"); one where it counts none.
-fn ports_words(p: &Value) -> String {
+fn ports_words(p: &Value) -> ew_api::Text {
     let n = p
         .get("ports")
         .and_then(Value::as_u64)
         .and_then(|n| usize::try_from(n).ok())
         .unwrap_or(1);
-    strings::format_count(crate::count_key!("part-change-ports"), n)
+    strings::counted(crate::count_key!("part-change-ports"), n, Vec::new())
 }
 
 /// An interface in words: its bus, its role and its socket count ("PROFINET, Device, 8 ports").
-fn interface_words(p: &Value) -> String {
+fn interface_words(p: &Value) -> ew_api::Text {
     let choice = |member: &str| {
-        strings::field_choice_text("function", &format!("bus_port.{member}"), &scalar(p.get(member)))
+        strings::field_choice_arg("function", &format!("bus_port.{member}"), &scalar(p.get(member)))
     };
-    [choice("bus"), choice("role"), ports_words(p)].join(", ")
+    ew_api::Text::bare(strings::joined(
+        vec![choice("bus"), choice("role"), ports_words(p).into()],
+        ", ",
+    ))
 }
 
 /// The changes of a part's `sections` in words (never as JSON): per interface of the bus
@@ -1612,7 +1649,11 @@ fn interface_words(p: &Value) -> String {
 /// of it changes, else its bus, role and count); per field of the PLC section Parts shows ("Channels: 8 →
 /// 16", "Pin pattern: {n+1} → X2:{n+1}"), the I/O ranges and bit map that follow the channels left out; anything else
 /// as one line "Other part data".
-fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Text, String, String)> {
+fn section_changes(
+    old: Option<&Value>,
+    new: Option<&Value>,
+) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
+    let bare = |s: String| ew_api::Text::bare(s);
     let mut out = Vec::new();
     let empty = Value::Null;
     let (old, new) = (old.unwrap_or(&empty), new.unwrap_or(&empty));
@@ -1643,7 +1684,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Tex
         };
         let only_ports = matches!((x, y), (Some(x), Some(y)) if strip(x) == strip(y));
         let words = |p: Option<&Value>| match p {
-            None => String::new(),
+            None => bare(String::new()),
             Some(p) if only_ports => ports_words(p),
             Some(p) => interface_words(p),
         };
@@ -1670,8 +1711,10 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Tex
         if x != y {
             // A role or a channel kind is a choice of the form, in its words ("Station", "DI").
             let words = |v: Option<&Value>| match path {
-                "/role" | "/channels/kind" | "/more_channels/0/kind" => strings::choice_text(&scalar(v)),
-                _ => scalar(v),
+                "/role" | "/channels/kind" | "/more_channels/0/kind" => {
+                    ew_api::Text::bare(strings::choice_arg(&scalar(v)))
+                }
+                _ => bare(scalar(v)),
             };
             out.push((strings::keyed(key, Vec::new()), words(x), words(y)));
         }
@@ -1691,7 +1734,7 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Tex
             list.join(", ")
         };
         if pins(p) != pins(q) {
-            out.push((strings::keyed(key, Vec::new()), pins(p), pins(q)));
+            out.push((strings::keyed(key, Vec::new()), bare(pins(p)), bare(pins(q))));
         }
     }
     let slots = |v: &Value| -> Vec<u64> {
@@ -1703,8 +1746,8 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Tex
     if slots(p) != slots(q) {
         out.push((
             strings::keyed(key!("part-plc-slots"), Vec::new()),
-            runs(&slots(p)),
-            runs(&slots(q)),
+            bare(runs(&slots(p))),
+            bare(runs(&slots(q))),
         ));
     }
     // What the PLC form does not show, beside the members that follow the channels (the other sections' fields are
@@ -1731,8 +1774,8 @@ fn section_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Tex
     if rest(old) != rest(new) {
         out.push((
             strings::keyed(key!("part-change-other"), Vec::new()),
-            String::new(),
-            strings::text(key!("part-change-other-changed")).to_owned(),
+            bare(String::new()),
+            strings::keyed(key!("part-change-other-changed"), Vec::new()),
         ));
     }
     out

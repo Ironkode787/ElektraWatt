@@ -85,6 +85,19 @@ pub enum RowError {
 }
 
 impl RowError {
+    /// The message by key, worded where it is drawn.
+    pub fn text(&self) -> ew_api::Text {
+        use crate::{key, strings};
+        strings::keyed(
+            match self {
+                RowError::Overflow => key!("table-row-overflow"),
+                RowError::Negative => key!("table-row-negative"),
+                RowError::TooLong => key!("table-row-too-long"),
+            },
+            Vec::new(),
+        )
+    }
+
     /// The message in the UI language.
     pub fn message(&self) -> &'static str {
         use crate::{key, strings};

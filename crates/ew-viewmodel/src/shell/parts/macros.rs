@@ -696,7 +696,7 @@ impl ShellModel {
             .insert_macro(&reference, &place, &values, instance)
         {
             Ok(c) => c,
-            Err(e) => return super::part_dialog::api_refusal(e),
+            Err(e) => return super::part_dialog::library_item_refusal(e),
         };
         let conflicts = project.session.macro_conflicts(&cmd).unwrap_or_default();
         bump(calls, |c| c.preview_with += 1);
@@ -839,7 +839,7 @@ impl ShellModel {
         };
         let plan = match project.session.update_from_library(&copies, &[]) {
             Ok(plan) => plan,
-            Err(e) => return super::part_dialog::api_refusal(e),
+            Err(e) => return super::part_dialog::library_item_refusal(e),
         };
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));

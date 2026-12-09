@@ -272,7 +272,14 @@ fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     for (member, old, new) in &p.fields {
         line(
             ui,
-            &strings::format(key!("part-card-field"), &[&strings::render(member), old, new]),
+            &strings::format(
+                key!("part-card-field"),
+                &[
+                    &strings::render(member),
+                    &strings::render(old),
+                    &strings::render(new),
+                ],
+            ),
             t.text_primary,
         );
     }

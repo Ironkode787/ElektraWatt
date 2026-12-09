@@ -1111,7 +1111,7 @@ impl Merge<'_> {
                 row_label: line.row_label,
                 row_number: file_row,
                 column: column.key.clone(),
-                column_label: column.label.clone(),
+                column_label: crate::Text::bare(column.label.as_str()),
                 text: file,
                 route: Some((kind, path)),
                 targets,

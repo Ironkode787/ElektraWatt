@@ -33,8 +33,8 @@ use crate::navigators::pattern::Template;
 use crate::navigators::table::TableGesture;
 use crate::navigators::table::{
     CellEdit, CellValue, Compiled, Gesture, GestureCell, GestureKind, MemberBase, STRIP_ROUTE, TableMode,
-    cell_reason, cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts,
-    potential_input, route_type, row_targets, row_terminal, rows_word, strip_route, strip_targets,
+    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, potential_input,
+    route_type, row_targets, row_terminal, rows_word, strip_route, strip_targets,
 };
 use crate::properties::{Card, CardOrigin, Decision, PendingEdit, policy};
 use crate::strings;
@@ -85,6 +85,26 @@ fn index_param(p: &Map<String, Value>, name: &str) -> Result<usize, Outcome> {
             .and_then(|i| usize::try_from(i).ok())
             .filter(|i| *i >= 1)
             .ok_or_else(|| failed(key!("error-bad-param"), &[name])),
+    }
+}
+
+/// The heading of `column` of the table of `kind` by key, as its navigator heads it, worded where the card is drawn; a
+/// column the navigator does not list (a report's) by the words it carries.
+fn column_text(kind: NavKind, column: &ew_api::output::NavColumn) -> ew_api::Text {
+    ew_api::output::navigator_columns(kind)
+        .into_iter()
+        .find(|c| c.key == column.key)
+        .map_or_else(|| ew_api::Text::bare(column.label.as_str()), |c| c.label)
+}
+
+/// A command's error as the text a cell keeps: a refusal's own keyed text, else its words as they read now.
+fn error_text(e: &ew_api::CmdError) -> ew_api::Text {
+    match e {
+        ew_api::CmdError::Rejected { text, .. } => strings::keyed(
+            key!("error-command"),
+            vec![ew_api::TextArg::Text((**text).clone())],
+        ),
+        other => ew_api::Text::bare(super::tools::command_error_message(other, &Value::Null)),
     }
 }
 
@@ -304,7 +324,7 @@ impl ShellModel {
             // A marker set by hand (doc 13 §5.1): a text of its own, `—` for none, empty for the marking's own.
             Ok((_, path)) if path.ends_with(".marker") => CellValue::Valid(marker_value(text)),
             Ok((kind, path)) => match &self.project {
-                None => CellValue::Invalid(strings::text(key!("reason-no-project")).to_owned()),
+                None => CellValue::Invalid(strings::keyed(key!("reason-no-project"), Vec::new())),
                 Some(project) => {
                     // The G-PP triage's row 8: a potential's Type and Voltage take their printed forms.
                     let (input, leaf) = potential_input(&kind, &path, text);
@@ -318,16 +338,15 @@ impl ShellModel {
                     };
                     match project.session.parse_field_input(&kind, &path, &input) {
                         Ok(parsed) => CellValue::Valid(parsed.value),
-                        Err(InputError::Invalid(why)) => {
-                            CellValue::Invalid(super::tools::rejected_words(&why.to_string(), Some(&why)))
-                        }
-                        Err(InputError::UnknownPart(typed)) => {
-                            CellValue::Invalid(strings::format(key!("error-no-part"), &[&typed]))
-                        }
+                        Err(InputError::Invalid(why)) => CellValue::Invalid(why),
+                        Err(InputError::UnknownPart(typed)) => CellValue::Invalid(strings::keyed(
+                            key!("error-no-part"),
+                            vec![typed.as_str().into()],
+                        )),
                         Err(InputError::Ambiguous { choices }) => CellValue::Ambiguous(choices),
                         // The field's words, not the stored ones.
                         Err(InputError::NotOneOf { typed, options }) => CellValue::Invalid(
-                            crate::properties::not_one_of_text(&kind, &path, &typed, &options),
+                            crate::properties::not_one_of_words(&kind, &path, &typed, &options),
                         ),
                     }
                 }
@@ -379,15 +398,16 @@ impl ShellModel {
         })
     }
 
-    fn cell_route(&self, view: &TableView, i: u32, col: usize) -> Result<(String, String), String> {
+    fn cell_route(&self, view: &TableView, i: u32, col: usize) -> Result<(String, String), ew_api::Text> {
         let node = &view.table.nodes[i as usize];
-        match cell_reason(&view.table, node, col) {
-            Some(reason) => Err(reason),
+        let reason = |key: Key<'static>| strings::keyed(key, Vec::new());
+        match ew_api::output::table_edit::cell_reason_key(&view.table, node, col) {
+            Some(key) => Err(reason(Key::run_time(key))),
             // A PLC channel's function text is the wired device's: every gesture sets it there.
             None if channel_text_cell(&view.table, node, col).is_some() => {
                 match self.channel_device(&view.table, node, col) {
                     Some(_) => Ok(("device".to_owned(), "function_text".to_owned())),
-                    None => Err(strings::text(key!("rack-channel-no-device")).to_owned()),
+                    None => Err(reason(key!("rack-channel-no-device"))),
                 }
             }
             // A wire's end is set by hand on the connection that lands on it, at its endpoint a or b.
@@ -404,12 +424,12 @@ impl ShellModel {
                             format!("overrides.end_{}.{member}", if at_a { "a" } else { "b" }),
                         ))
                     }
-                    None => Err(strings::text(key!("table-reason-end-outside")).to_owned()),
+                    None => Err(reason(key!("table-reason-end-outside"))),
                 }
             }
             None => strip_route(&view.table, node, col)
                 .or_else(|| view.table.columns[col].route.clone())
-                .ok_or_else(|| strings::text(key!("table-reason-no-command")).to_owned()),
+                .ok_or_else(|| reason(key!("table-reason-no-command"))),
         }
     }
 
@@ -455,23 +475,19 @@ impl ShellModel {
     /// own edit; else its refusal, reason or readings (each reading's value the text `id:<uuid>` that resolves to it).
     fn strip_cell_value(&self, view: &TableView, i: u32, path: &str, text: &str) -> CellValue {
         let Some(project) = &self.project else {
-            return CellValue::Invalid(strings::text(key!("reason-no-project")).to_owned());
+            return CellValue::Invalid(strings::keyed(key!("reason-no-project"), Vec::new()));
         };
         let node = &view.table.nodes[i as usize];
         let Some(edit) = strip_edit_of(path, &node.key, &strip_targets(&view.table, node, path), text) else {
-            return CellValue::Invalid(strings::text(key!("table-no-record")).to_owned());
+            return CellValue::Invalid(strings::keyed(key!("table-no-record"), Vec::new()));
         };
         match project.session.strip_edit(&edit) {
             Ok(_) => CellValue::Valid(Value::String(text.to_owned())),
             Err(StripEditError::Refused(key)) => {
-                CellValue::Invalid(strings::text(Key::run_time(key)).to_owned())
+                CellValue::Invalid(strings::keyed(Key::run_time(key), Vec::new()))
             }
-            Err(StripEditError::Invalid(message)) => {
-                CellValue::Invalid(super::tools::rejected_words("", Some(&message)))
-            }
-            Err(StripEditError::Command(e)) => {
-                CellValue::Invalid(super::tools::command_error_message(&e, &Value::Null))
-            }
+            Err(StripEditError::Invalid(message)) => CellValue::Invalid(message),
+            Err(StripEditError::Command(e)) => CellValue::Invalid(error_text(&e)),
             Err(StripEditError::Ambiguous(choices)) => {
                 CellValue::Ambiguous(choices.into_iter().map(|c| (c.text, c.value)).collect())
             }
@@ -506,7 +522,7 @@ impl ShellModel {
             row_label: node.label.clone(),
             row_number: view.number(i),
             column: column.key.clone(),
-            column_label: column.label.clone(),
+            column_label: column_text(view.table.kind, column),
             text: text.to_owned(),
             route,
             targets,
@@ -678,7 +694,14 @@ impl ShellModel {
             .unwrap_or_default();
         let edit = PendingEdit {
             kind,
-            label: gesture.column_labels(),
+            label: ew_api::Text::bare(strings::joined(
+                gesture
+                    .column_labels()
+                    .into_iter()
+                    .map(|t| ew_api::TextArg::Text(t.clone()))
+                    .collect(),
+                ", ",
+            )),
             ..PendingEdit::for_command(command.clone())
         };
         self.close_edit(gesture.nav);
@@ -714,8 +737,8 @@ impl ShellModel {
                             // Sentence case, "Set address on 1 channel".
                             &gesture
                                 .column_labels()
-                                .split(", ")
-                                .map(strings::in_sentence)
+                                .into_iter()
+                                .map(|t| strings::in_sentence(&strings::render(t)))
                                 .collect::<Vec<_>>()
                                 .join(", "),
                             &rows.to_string(),
@@ -811,7 +834,7 @@ impl ShellModel {
                         cell.route = Some(route);
                     }
                     None => {
-                        cell.value = CellValue::Invalid(strings::text(key!("table-no-row")).to_owned());
+                        cell.value = CellValue::Invalid(strings::keyed(key!("table-no-row"), Vec::new()));
                         cell.route = None;
                         cell.targets.clear();
                     }
@@ -820,7 +843,7 @@ impl ShellModel {
             }
             match view.table.nodes.iter().find(|n| n.key == cell.row) {
                 None => {
-                    cell.value = CellValue::Invalid(strings::text(key!("table-no-row")).to_owned());
+                    cell.value = CellValue::Invalid(strings::keyed(key!("table-no-row"), Vec::new()));
                     cell.route = None;
                     cell.targets.clear();
                     cell.define = None;
@@ -837,7 +860,7 @@ impl ShellModel {
                         None
                     };
                     if cell.targets.is_empty() && cell.define.is_none() {
-                        cell.value = CellValue::Invalid(strings::text(key!("table-no-record")).to_owned());
+                        cell.value = CellValue::Invalid(strings::keyed(key!("table-no-record"), Vec::new()));
                         cell.route = None;
                     }
                 }
@@ -1097,7 +1120,10 @@ impl ShellModel {
             self.tip_for_refused_cell(kind, &view.table, i, col);
             return failed(
                 key!("error-table-read-only"),
-                &[&view.table.columns[col].label, &reason],
+                &[
+                    &view.table.columns[col].label,
+                    &super::tools::rejected_words("", Some(&reason)),
+                ],
             );
         }
         let node = &view.table.nodes[i as usize];
@@ -1190,7 +1216,7 @@ impl ShellModel {
             && first.route.is_none()
             && self.cell_route(&view, row, col).is_ok()
         {
-            let message = message.clone();
+            let message = super::tools::rejected_words("", Some(message));
             if let Some(m) = self.mode_mut(kind) {
                 m.error = Some(message.clone());
             }
@@ -1272,10 +1298,13 @@ impl ShellModel {
             return match self.cell_route(&view, rows[0], col) {
                 Err(reason) => failed(
                     key!("error-table-read-only"),
-                    &[&view.table.columns[col].label, &reason],
+                    &[
+                        &view.table.columns[col].label,
+                        &super::tools::rejected_words("", Some(&reason)),
+                    ],
                 ),
                 Ok(_) => Outcome::Failed {
-                    message: message.clone(),
+                    message: super::tools::rejected_words("", Some(message)),
                 },
             };
         }
@@ -1363,7 +1392,7 @@ impl ShellModel {
             .zip(texts)
             .map(|(i, t)| match t {
                 Ok(text) => self.text_cell(&view, *i, col, &text),
-                Err(e) => self.cell(&view, *i, col, "", CellValue::Invalid(e.message().to_owned())),
+                Err(e) => self.cell(&view, *i, col, "", CellValue::Invalid(e.text())),
             })
             .collect();
         self.run_gesture(Self::gesture(GestureKind::PatternFill, kind, cells), None)
@@ -1472,12 +1501,14 @@ impl ShellModel {
                                 .map_or_else(String::new, |i| view.table.nodes[i as usize].label.clone()),
                             row_number: start + k + 1,
                             column: col.map_or_else(String::new, |c| view.table.columns[c].key.clone()),
-                            column_label: col
-                                .map_or_else(String::new, |c| view.table.columns[c].label.clone()),
+                            column_label: col.map_or_else(
+                                || ew_api::Text::bare(""),
+                                |c| column_text(view.table.kind, &view.table.columns[c]),
+                            ),
                             text: text.clone(),
                             route: None,
                             targets: Vec::new(),
-                            value: CellValue::Invalid(strings::text(reason).to_owned()),
+                            value: CellValue::Invalid(strings::keyed(reason, Vec::new())),
                             conflict: None,
                             dropped: false,
                             define: None,
@@ -1557,7 +1588,7 @@ impl ShellModel {
                     Ok((k, path)) if k == STRIP_ROUTE => self.strip_cell_value(&view, *i, &path, ""),
                     Ok((k, path)) => match cleared(route_type(&k, &path).as_ref()) {
                         Some(v) => CellValue::Valid(v),
-                        None => CellValue::Invalid(strings::text(key!("table-not-clearable")).to_owned()),
+                        None => CellValue::Invalid(strings::keyed(key!("table-not-clearable"), Vec::new())),
                     },
                 };
                 self.cell(&view, *i, col, "", value)

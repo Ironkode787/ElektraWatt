@@ -799,6 +799,27 @@ pub fn field_choice_text(kind: &str, path: &str, value: &str) -> String {
     }
 }
 
+/// [`choice_text`] as an argument of a text, worded where the text is.
+pub fn choice_arg(value: &str) -> ew_api::TextArg {
+    match static_key(&format!("choice-{}", value.replace('_', "-"))).filter(|_| !value.is_empty()) {
+        Some(key) => keyed(key, Vec::new()).into(),
+        None => ew_api::TextArg::Plain(choice_words(value)),
+    }
+}
+
+/// [`field_choice_text`] as an argument of a text, worded where the text is.
+pub fn field_choice_arg(kind: &str, path: &str, value: &str) -> ew_api::TextArg {
+    let found = field_choice_keys(kind, path, value)
+        .into_iter()
+        .find(|k| lookup(k).is_some())
+        .and_then(|k| static_key(&k))
+        .filter(|_| !value.is_empty());
+    match found {
+        Some(key) => keyed(key, Vec::new()).into(),
+        None => ew_api::TextArg::Plain(choice_words(value)),
+    }
+}
+
 /// The keys of the words of the choice `value` of the field `path` of `kind`, in the order they are tried: the field's
 /// own `choice-<kind>-<path>-<value>` (`.` and `_` as `-`, a list item as `-item`), then the value's `choice-<value>`.
 fn field_choice_keys(kind: &str, path: &str, value: &str) -> [String; 2] {
@@ -957,6 +978,30 @@ pub fn counts(key: CountKey, counts: &[usize], args: Vec<ew_api::TextArg>) -> ew
         .map(|n| ew_api::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)));
     let all = numbers.chain(args).collect();
     ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, all)
+}
+
+/// `key`, a key of the window's texts known only at run time, as a key that lives as long as the program; `None` for a
+/// key without a text.
+pub fn static_key(key: &str) -> Option<Key<'static>> {
+    en_gb().texts.get_key_value(key).map(|(k, _)| Key::run_time(k))
+}
+
+/// The label of the field `path` of `kind` as a text by key ([`field_name`]), worded where it is drawn: the field's own
+/// text (a list item with its position), `?` for a field without one.
+pub fn field_name_text(kind: &str, path: &str) -> ew_api::Text {
+    let (generic, item) = label_path(path);
+    let found = label_keys(kind, &generic, item.is_some())
+        .into_iter()
+        .find(|k| lookup(k).is_some())
+        .and_then(|k| static_key(&k));
+    match (found, item) {
+        (Some(key), Some(n)) => ew_api::Text::bare(joined(
+            vec![keyed(key, Vec::new()).into(), format!(" {}", n + 1).into()],
+            "",
+        )),
+        (Some(key), None) => keyed(key, Vec::new()),
+        (None, _) => ew_api::Text::bare("?"),
+    }
 }
 
 /// A key as its text without arguments ([`keyed`]).

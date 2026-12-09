@@ -366,7 +366,7 @@ impl ShellModel {
             base: None,
             command: cmd,
             typed: String::new(),
-            label: String::new(),
+            label: ew_api::Text::bare(""),
         };
         self.props.card = Some(Card {
             preview: PreviewState {

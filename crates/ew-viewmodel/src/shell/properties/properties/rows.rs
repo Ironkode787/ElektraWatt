@@ -602,7 +602,7 @@ impl ShellModel {
                 Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
             },
             typed: String::new(),
-            label: crate::properties::row_label(section, row),
+            label: crate::properties::row_label_text(section, row),
         };
         self.props.notes.clear();
         self.run_edit(edit, false)

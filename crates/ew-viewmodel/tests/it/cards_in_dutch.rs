@@ -5,14 +5,14 @@
 //! worded where the card is drawn, so the card reads in the language the window has now, not the one it opened in.
 //! A card of each kind that keeps statements is opened in English, the language is switched to Dutch with
 //! `view.language`, every statement of the open card reads in Dutch (it differs from its English), and back in English it
-//! reads as it did. The Route and Arrange cards are in `wiring.rs` and the macro card in `macros_libraries.rs`, where
-//! their scenes are; the Part card's statements are made as its builders make them.
+//! reads as it did. The Route and Arrange cards are in `wiring.rs`; the macro, Update library and Part cards in
+//! `macros_libraries.rs`, where their scenes are.
 
 use crate::common;
 
 use common::{Tmp, done, select_ids};
 use ew_viewmodel::ew_api::Text;
-use ew_viewmodel::key;
+use ew_viewmodel::navigators::table::GestureCellText;
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;
@@ -33,9 +33,15 @@ fn said(shell: &ShellModel) -> Vec<String> {
         | CardOrigin::Find { .. }
         | CardOrigin::QuickFix { .. }
         | CardOrigin::PasteUpdate { .. }
-        | CardOrigin::Table { .. }
         | CardOrigin::TableImport(_)
         | CardOrigin::PasteVersions(_) => {}
+        // Each cell's column heading and the reason it cannot be set are keyed texts the card keeps.
+        CardOrigin::Table { gesture } => {
+            for cell in &gesture.cells {
+                out.push(strings::render(&cell.column_label));
+                out.extend(cell.reason());
+            }
+        }
         // The notices and the rows are in the lines above.
         CardOrigin::Reorder { .. } | CardOrigin::Bulk { .. } => {}
         CardOrigin::Macro(m) => out.extend(m.conflict_lines()),
@@ -102,30 +108,31 @@ fn sample(tag: &str, folio: &str) -> (Tmp, ShellModel) {
     (tmp, shell)
 }
 
+/// The table card keeps each invalid cell's reason and its column's heading by key: pasted into the Terminal strips table,
+/// the cells that cannot be set read in Dutch after the switch, as the card's title does.
 #[test]
-fn a_reorder_card_follows_the_language() {
-    let (_tmp, mut s) = sample("cards-nl-reorder", "101");
+fn a_table_card_follows_the_language() {
+    let (_tmp, mut s) = sample("cards-nl-table", "102");
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
     done(
         &mut s,
-        "pages.reorder",
-        json!({"pages": ["104"], "before": "103"}),
+        "navigator.filter",
+        json!({"kind": "strips", "text": "x1021 kind:terminal"}),
     );
-    assert!(matches!(
-        s.properties().card().map(|c| &c.origin),
-        Some(CardOrigin::Reorder { .. })
-    ));
-    follows_the_language(&mut s, 0);
-}
-
-#[test]
-fn a_plain_bulk_card_follows_the_language() {
-    let (_tmp, mut s) = sample("cards-nl-bulk", "101");
-    done(&mut s, "pages.renumber", json!({"start": 110, "step": 1}));
-    assert!(matches!(
-        s.properties().card().map(|c| &c.origin),
-        Some(CardOrigin::Bulk { lead: None, .. })
-    ));
-    follows_the_language(&mut s, 0);
+    done(
+        &mut s,
+        "table.paste",
+        json!({"text": "\"a\tb\"\r\n\"line\nbreak\"\r\nX\r\nY\r\nZ\r\nA\r\nB\r\nC\r\nD\r\nE\r\n"}),
+    );
+    assert!(
+        matches!(
+            s.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::Table { .. })
+        ),
+        "the table card"
+    );
+    follows_the_language(&mut s, 3);
 }
 
 /// Move to page's card keeps its lead and what the move leaves on the page as keyed texts.
@@ -182,29 +189,56 @@ fn a_cabinet_route_card_follows_the_language() {
     follows_the_language(&mut s, 1);
 }
 
-/// A Part card (another cabinet for an enclosure, or Save's question for a part) is opened through the part dialog,
-/// which no sample page offers cheaply, so its statements are made as the builders make them: keyed texts with the
-/// device's tag and the page's folio as arguments, and they follow the language of the window.
+/// A Find card: Replace all keeps the query and the number of hits; the pane's line is worded where it is drawn.
 #[test]
-fn a_part_cards_statements_read_in_the_language_of_the_window() {
-    let boxes = strings::keyed(key!("part-card-box"), vec!["-201A3".into(), "105".into()]);
-    let pins = strings::counted(
-        ew_viewmodel::count_key!("save-part-pins"),
-        2,
-        vec![
-            "-103Q1".into(),
-            strings::and_list_arg(&["103".to_owned(), "104".to_owned()]),
-            "".into(),
-        ],
-    );
-    let said = || [&boxes, &pins].map(strings::render);
-    let english = said();
-    assert!(strings::set_locale("nl"));
-    let dutch = said();
-    assert!(strings::set_locale("en"));
-    assert_eq!(said(), english);
+fn a_find_card_follows_the_language() {
+    let (_tmp, mut s) = sample("cards-nl-find", "201");
+    done(&mut s, "find.open_replace", json!({}));
+    done(&mut s, "find.text", json!({"text": "Spare"}));
+    done(&mut s, "find.replacement", json!({"text": "Reserve"}));
+    done(&mut s, "find.fields", json!({"fields": ["function_text"]}));
+    done(&mut s, "find.folios", json!({"folios": ["201"]}));
+    done(&mut s, "find.run", json!({}));
+    done(&mut s, "find.replace_all", json!({}));
     assert!(
-        english.iter().zip(&dutch).all(|(en, nl)| en != nl),
-        "{english:?} {dutch:?}"
+        matches!(
+            s.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::Find { .. })
+        ),
+        "the Find card"
     );
+    follows_the_language(&mut s, 0);
+}
+
+/// A quick-fix card: Fix of a finding keeps its rule's code; its line is worded where it is drawn.
+#[test]
+fn a_quick_fix_card_follows_the_language() {
+    let (_tmp, mut s) = sample("cards-nl-fix", "102");
+    let page = common::page_id(&s, "102");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "page", "targets": [page], "path": "description_override",
+            "value": "Overridden"}}),
+    );
+    done(&mut s, "messages.show", json!({"on": true}));
+    let key = s
+        .nav(ew_viewmodel::navigators::NavKind::Messages)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == ew_viewmodel::navigators::NavRole::Finding && n.cells[1] == "EW-CORE-023")
+                .map(|n| n.key.clone())
+        })
+        .expect("EW-CORE-023 on 102");
+    done(&mut s, "messages.fix", json!({"key": key}));
+    assert!(
+        matches!(
+            s.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::QuickFix { .. })
+        ),
+        "the quick-fix card"
+    );
+    follows_the_language(&mut s, 0);
 }

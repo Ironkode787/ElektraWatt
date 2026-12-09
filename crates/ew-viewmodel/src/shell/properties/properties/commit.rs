@@ -491,7 +491,7 @@ impl ShellModel {
             base: None,
             command: cmd,
             typed: text.to_owned(),
-            label: crate::properties::row_label(section, row),
+            label: crate::properties::row_label_text(section, row),
         };
         let out = self.run_edit(pending, false);
         if out == Outcome::Done && new_view {
@@ -559,7 +559,7 @@ impl ShellModel {
             base: None,
             command: cmd,
             typed: text.to_owned(),
-            label: crate::properties::row_label(section, row),
+            label: crate::properties::row_label_text(section, row),
         };
         self.run_edit(pending, false)
     }
@@ -631,7 +631,7 @@ impl ShellModel {
             base,
             command: AnyCommand { name, params },
             typed,
-            label: crate::properties::row_label(section, row),
+            label: crate::properties::row_label_text(section, row),
         }
     }
 
@@ -762,7 +762,7 @@ impl ShellModel {
                 let mut sentences: Vec<String> = Vec::new();
                 if edit.targets.len() > 1 {
                     // Sentence case, as the table's toast.
-                    let label = strings::in_sentence(&edit.label);
+                    let label = strings::in_sentence(&strings::render(&edit.label));
                     sentences.push(match &things {
                         Some(words) => {
                             strings::format(key!("toast-set-things"), &[&label, &strings::in_sentence(words)])

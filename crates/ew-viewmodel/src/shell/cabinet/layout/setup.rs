@@ -696,7 +696,15 @@ impl ShellModel {
                 key!("enclosure-part-card-title"),
                 vec![plan.tag.as_str().into(), plan.number.as_str().into()],
             ),
-            fields: plan.sizes.clone(),
+            fields: (plan.sizes.iter())
+                .map(|(w, old, new)| {
+                    (
+                        w.clone(),
+                        ew_api::Text::bare(old.as_str()),
+                        ew_api::Text::bare(new.as_str()),
+                    )
+                })
+                .collect(),
             devices: vec![plan.tag.clone()],
             pins: Vec::new(),
             removed: Vec::new(),

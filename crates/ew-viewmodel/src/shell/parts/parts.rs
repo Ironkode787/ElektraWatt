@@ -326,7 +326,13 @@ fn set_refusal_words(why: &SetRefusal) -> String {
 pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, String)> {
     super::part_dialog::card_fields(None, &row.changes)
         .into_iter()
-        .map(|(member, old, new)| (strings::render(&member), old, new))
+        .map(|(member, old, new)| {
+            (
+                strings::render(&member),
+                strings::render(&old),
+                strings::render(&new),
+            )
+        })
         .collect()
 }
 

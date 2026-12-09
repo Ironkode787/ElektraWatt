@@ -326,3 +326,60 @@ fn the_paste_choice_in_the_shell() {
     p1.shutdown();
     p2.shutdown();
 }
+
+/// What the open paste card says, worded now: its summary line, the notices of the Preview tab, and the choice card's
+/// rows and the reasons of the choices it disables.
+fn paste_card_said(p: &ShellModel) -> Vec<String> {
+    use ew_viewmodel::properties::PasteChoice;
+    let mut out = vec![ew_viewmodel::script::card_summary(p).expect("the card's line")];
+    out.extend(p.preview_pane().notices().iter().map(|n| n.text()));
+    if let CardOrigin::PasteVersions(c) = &p.properties().card().expect("a card").origin {
+        out.extend(c.conflicts.iter().map(PasteChoice::conflict_text));
+        out.extend(
+            [c.adapt, c.update]
+                .into_iter()
+                .flatten()
+                .map(|k| ew_viewmodel::strings::text(k).to_owned()),
+        );
+    }
+    out
+}
+
+/// The paste choice card (a pasted copy of another version) and the Update card its Update the project's copy opens
+/// read in Dutch after a language switch, and in English again after the switch back.
+#[test]
+fn the_paste_choice_and_update_cards_follow_the_language() {
+    let tmp = Tmp::new("paste-choice-nl");
+    let t = tiers(&tmp.0);
+    publish(&t, &tmp.0, "MCB 1P+N C10", false);
+    let mut p1 = holding(&tmp, "p1", &t);
+    publish(&t, &tmp.0, "MCB 1P+N C10 new text", true);
+    let mut p2 = holding(&tmp, "p2", &t);
+    let (text, _) = copy_f55(&mut p2);
+    assert_eq!(
+        p1.dispatch("edit.paste_clip", &json!({ "text": text })),
+        Outcome::refused(key!("reason-paste-versions"))
+    );
+    let reads_in_dutch = |p: &mut ShellModel| {
+        let english = paste_card_said(p);
+        done(p, "view.language", json!({"value": "nl"}));
+        let dutch = paste_card_said(p);
+        done(p, "view.language", json!({"value": "en"}));
+        assert_eq!(paste_card_said(p), english);
+        assert_eq!(dutch.len(), english.len());
+        for (en, nl) in english.iter().zip(&dutch) {
+            assert_ne!(en, nl, "a line left in English: {english:?} {dutch:?}");
+        }
+    };
+    assert!(matches!(
+        p1.properties().card().map(|c| &c.origin),
+        Some(CardOrigin::PasteVersions(_))
+    ));
+    reads_in_dutch(&mut p1);
+    done(&mut p1, "paste.resolve", json!({"choice": "update"}));
+    assert!(matches!(
+        p1.properties().card().map(|c| &c.origin),
+        Some(CardOrigin::PasteUpdate { .. })
+    ));
+    reads_in_dutch(&mut p1);
+}

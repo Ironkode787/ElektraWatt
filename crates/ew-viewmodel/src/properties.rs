@@ -472,12 +472,21 @@ impl LabelPath for PropRow {
 /// ([`strings::field_name`]); a list item's name that another item holds too followed by that text ("Sample Designer
 /// (Party 4)").
 pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
-    let field = || strings::field_name(&section.kind, &row.path_for_label());
+    strings::render(&row_label_text(section, row))
+}
+
+/// [`row_label`] by key: what a card keeps of a row's label, worded where the card's toast says it.
+pub fn row_label_text(section: &SheetSection, row: &PropRow) -> ew_api::Text {
+    let field = || strings::field_name_text(&section.kind, &row.path_for_label());
     match row.label.text() {
-        Some(name) if row.label.is_shared() => {
-            strings::format(key!("props-shared-name"), &[&strings::render(name), &field()])
-        }
-        Some(words) => strings::render(words),
+        Some(name) if row.label.is_shared() => strings::keyed(
+            key!("props-shared-name"),
+            vec![
+                ew_api::TextArg::Text(name.clone()),
+                ew_api::TextArg::Text(field()),
+            ],
+        ),
+        Some(words) => words.clone(),
         None => field(),
     }
 }
@@ -1309,14 +1318,22 @@ fn change_counts(card: &Card, changes: Option<usize>) -> String {
 /// The refusal of a word that is not one of an enumerated field's, in the UI language: a potential's Type
 /// names its printed forms (`error-potential-type`), any other field its words as its choices show them.
 pub fn not_one_of_text(kind: &str, path: &str, typed: &str, options: &[String]) -> String {
+    strings::render(&not_one_of_words(kind, path, typed, options))
+}
+
+/// [`not_one_of_text`] by key, worded where a card draws it.
+pub fn not_one_of_words(kind: &str, path: &str, typed: &str, options: &[String]) -> ew_api::Text {
     if kind == "potential_def" && path == "ptype" {
-        return strings::format(key!("error-potential-type"), &[typed]);
+        return strings::keyed(key!("error-potential-type"), vec![typed.into()]);
     }
-    let words: Vec<String> = options
+    let words = options
         .iter()
-        .map(|o| strings::field_choice_text(kind, path, o))
+        .map(|o| strings::field_choice_arg(kind, path, o))
         .collect();
-    strings::format(key!("error-not-one-of"), &[typed, &words.join(", ")])
+    strings::keyed(
+        key!("error-not-one-of"),
+        vec![typed.into(), strings::joined(words, ", ")],
+    )
 }
 
 /// Writes a report block's row source in words, the block picked or its page: a built-in kind as its name

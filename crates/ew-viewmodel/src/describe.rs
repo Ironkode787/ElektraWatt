@@ -1081,8 +1081,8 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                         lines.push(format!(
                             "  field \"{}\" \"{}\" \"{}\"",
                             user(&strings::render(member)),
-                            user(old),
-                            user(new)
+                            user(&strings::render(old)),
+                            user(&strings::render(new))
                         ));
                     }
                     for d in &p.devices {
@@ -1125,7 +1125,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     "  cell {} \"{}\" \"{}\"",
                     i + 1,
                     user(&c.row_label),
-                    user(&c.column_label)
+                    user(&strings::render(&c.column_label))
                 );
                 match (&c.value, c.reason()) {
                     (_, Some(reason)) => lines.push(format!("{head} invalid \"{}\"", user(&reason))),

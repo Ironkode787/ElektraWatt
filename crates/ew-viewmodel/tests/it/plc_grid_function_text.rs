@@ -133,7 +133,10 @@ fn paste_sets_a_wired_devices_function_text_and_refuses_a_spare_channel() {
     );
     let card = s.table_gesture().expect("the card of the refused cell");
     match &card.cells[0].value {
-        CellValue::Invalid(why) => assert!(why.starts_with("Nothing is wired to this channel yet"), "{why}"),
+        CellValue::Invalid(why) => {
+            let why = ew_viewmodel::strings::render(why);
+            assert!(why.starts_with("Nothing is wired to this channel yet"), "{why}");
+        }
         other => panic!("refused in words: {other:?}"),
     }
     s.shutdown();

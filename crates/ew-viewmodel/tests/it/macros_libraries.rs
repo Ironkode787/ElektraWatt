@@ -805,6 +805,102 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
     );
 }
 
+/// What the open card says, read as the window draws it: its summary line, the notices of the Preview tab (an update's
+/// copies and their changes, a move's lines), and the part card's statements.
+fn card_said(shell: &ShellModel) -> Vec<String> {
+    let mut out = vec![ew_viewmodel::script::card_summary(shell).expect("the card's line")];
+    out.extend(shell.preview_pane().notices().iter().map(|n| n.text()));
+    if let Some(CardOrigin::Part(p)) = shell.properties().card().map(|c| &c.origin) {
+        out.push(strings::render(&p.title));
+        out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));
+        out.extend(p.boxes.iter().chain(&p.drawn).map(strings::render));
+    }
+    out
+}
+
+/// The card on show reads in Dutch after `view.language`, each line (but a name in `names`) otherwise than in English, and in English again
+/// after the switch back as it did.
+fn reads_in_dutch(shell: &mut ShellModel, at_least: usize, names: &[&str]) {
+    let english = card_said(shell);
+    assert!(english.len() > at_least, "the card says something: {english:?}");
+    done(shell, "view.language", json!({"value": "nl"}));
+    let dutch = card_said(shell);
+    done(shell, "view.language", json!({"value": "en"}));
+    assert_eq!(card_said(shell), english);
+    assert_eq!(dutch.len(), english.len());
+    for (en, nl) in english.iter().zip(&dutch) {
+        if !names.contains(&en.as_str()) {
+            assert_ne!(en, nl, "a line left in English: {english:?} {dutch:?}");
+        }
+    }
+}
+
+/// Update…'s card keeps what each copy changes under its name as keyed texts and the devices it draws otherwise: after
+/// a language switch they read in Dutch.
+#[test]
+fn an_update_library_card_follows_the_language() {
+    let tmp = Tmp::new("macros-update-nl");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    let all = psu_ids(&shell, false);
+    save_ids(&mut shell, "Macro A", all.clone(), "first");
+    add_folio_106(&mut shell);
+    done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+    let key = row_key(&shell, NavKind::Macros, NavRole::Macro, "Macro A");
+    done(
+        &mut shell,
+        "macros.place",
+        json!({"key": key, "x_mm": 60.0, "y_mm": 60.0}),
+    );
+    done(&mut shell, "preview.apply", json!({}));
+    save_ids(&mut shell, "Macro A", all, "second");
+    done(&mut shell, "navigator.show", json!({"kind": "libraries"}));
+    done(&mut shell, "libraries.update", json!({}));
+    assert!(
+        matches!(
+            shell.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::Bulk { .. })
+        ),
+        "the Update… card"
+    );
+    reads_in_dutch(&mut shell, 1, &["Macro A"]);
+}
+
+/// Another cabinet for the enclosure -UC1: the card of the part dialog's choice, opened as the window opens it (an own
+/// enclosure part saved, the device selected, Choose part…, the part picked), keeps its title, the sizes that change and
+/// what lies outside as keyed texts: after a language switch they read in Dutch.
+#[test]
+fn a_part_card_follows_the_language() {
+    let tmp = Tmp::new("part-card-nl");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    done(&mut shell, "parts.new", json!({"start": "enclosure"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "EX-CAB \"S\""),
+        ("sections.enclosure.width", "400"),
+        ("sections.enclosure.height", "500"),
+        ("sections.enclosure.depth", "200"),
+    ] {
+        done(&mut shell, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut shell, "parts.save", json!({}));
+    done(&mut shell, "parts.back", json!({}));
+    done(&mut shell, "page.goto", json!({"folio": "902"}));
+    done(&mut shell, "select.set", json!({"refs": ["tag:-UC1"]}));
+    done(&mut shell, "part.choose", json!({}));
+    done(&mut shell, "part.pick", json!({"part": "EX-CAB \"S\""}));
+    assert!(
+        matches!(
+            shell.properties().card().map(|c| &c.origin),
+            Some(CardOrigin::Part(_))
+        ),
+        "the cabinet's card: {:?}",
+        shell.properties().card().map(|c| &c.origin)
+    );
+    reads_in_dutch(&mut shell, 3, &[]);
+}
+
 /// The sentence after an update counts the copies it changed, and says so when it changed none, never "1".
 #[test]
 fn the_update_sentence_says_when_nothing_needed_updating() {
