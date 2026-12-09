@@ -1174,13 +1174,9 @@ pub fn format_counts(key: CountKey, counts: &[usize], args: &[&str]) -> String {
 }
 
 /// `a, b and c` in the UI language: the folios of a toast, the wires of Route's, the pages of an export; empty
-/// for none.
+/// for none. It is [`and_list_arg`] worded now.
 pub fn and_list(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} {} {last}", rest.join(", "), text(key!("list-and"))),
-    }
+    render(&ew_api::Text::bare(and_list_arg(items)))
 }
 
 /// `a, b and c` as an argument of a text, worded where the text is ([`and_list`] for a text that is made at once).
@@ -1233,6 +1229,25 @@ mod tests {
                 *word
             );
         }
+    }
+
+    /// An "and" list in words: commas between, the language's "and" before the last item, the items as they are, with
+    /// no mark of the renderer around them.
+    #[test]
+    fn an_and_list_reads_with_commas_and_the_languages_and() {
+        let items = |n: usize| {
+            ["101", "-K1", "page 3"][..n]
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect::<Vec<_>>()
+        };
+        for (language, three) in [("en", "101, -K1 and page 3"), ("nl", "101, -K1 en page 3")] {
+            assert!(set_locale(language));
+            assert_eq!(and_list(&items(3)), three);
+            assert_eq!(and_list(&items(1)), "101");
+            assert_eq!(and_list(&items(0)), "");
+        }
+        assert!(set_locale("en"));
     }
 
     const NOW: u64 = 1_793_000_000_000;

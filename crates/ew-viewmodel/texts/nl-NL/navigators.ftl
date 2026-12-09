@@ -37,7 +37,6 @@ nav-badge-passes-through = geeft het net door
 nav-badge-not-drawn = niet getekend
 nav-badge-earth-connection = aardverbinding
 list-none = geen
-list-and = en
 list-joined-comma = {", "}
 list-joined-and = {" en "}
 badge-stale = Verouderd

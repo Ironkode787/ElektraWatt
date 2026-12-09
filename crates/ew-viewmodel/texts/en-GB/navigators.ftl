@@ -37,7 +37,6 @@ nav-badge-passes-through = passes the net through
 nav-badge-not-drawn = not drawn
 nav-badge-earth-connection = earth connection
 list-none = none
-list-and = and
 list-joined-comma = {", "}
 list-joined-and = {" and "}
 badge-stale = Stale
