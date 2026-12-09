@@ -371,14 +371,16 @@ amendment 5 holds the decisions, the frame's surface and the rule):
 - `ShellModel` is `{ frame: Frame, areas: Areas }`. An area's functions are methods of `Area<State>`, a view of
   the same `ShellModel` as that area's. It derefs to `Whole`, which derefs to `Frame`: an area calls the frame's
   methods, reads its fields and dispatches as it does today, reaches its own state by `state()` and `state_mut()`,
-  and never reaches `ShellModel`. `Whole` adds `dispatch`, `run_handler!` (a row's handler alone, its action's id
-  checked against the table when it compiles) and `lens::<S>()`, through which the whole calls an area.
+  and never reaches `ShellModel`. A field is the frame's unless the amendment gives it to an area. `Whole` adds
+  `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it compiles)
+  and `lens::<S>()`, through which the whole calls an area.
 - **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame
   and the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through
   the lens under the function's own name, so the caller's line does not change (`ShellModel` derefs to `Whole`).
   Only what reads no field of the model (a type, a word, a function of its arguments alone) and two areas or the
-  frame use goes down into the frame; an area's handler that stands in a frame file moves into its area. `Frame`
-  cannot call an area: it has no lens and no face.
+  frame use goes down into the frame, with what of its area it needs. Six functions of frame files that the
+  amendment names as an area's own move into that area; every other function of a frame file stays and reaches an
+  area through its face. `Frame` cannot call an area: it has no lens and no face.
 - When a converted area's call fails with "no method named `x` found for `&mut Area<State>`", `x` is another
   area's function that its face does not offer yet, or a frame method still on `ShellModel`. The builder adds the
   forward to that area's face, or the frame method's forward in `shell/whole.rs`; never a path to `ShellModel` or
@@ -390,10 +392,11 @@ amendment 5 holds the decisions, the frame's surface and the rule):
   is the frame's.
 - The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens and the faces), the context menu's
   assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches (`dialogs.rs`, `help.rs`).
-- A path rule holds a finished area: its folder names no `ShellModel` and no other area's module and holds no
-  `impl` of the whole or the frame, its face holds forwards alone, no file but its own and the whole's names its
-  module, and no method name stands both on an area and on the frame or the whole. Once all nine are finished, no
-  file outside the whole has an `impl ShellModel`.
+- A path rule holds a finished area: its folder holds only `impl Area<State>`, its own items without `self` and
+  the `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its
+  face holds forwards alone; no file but its own and the whole's names its module; no method name stands both on
+  an area and on the frame or the whole; and `run_handler` is called only through its macro. Once all nine are
+  finished, no file outside the whole has an `impl ShellModel`.
 
 ---
 
