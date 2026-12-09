@@ -1793,6 +1793,12 @@ impl ShellModel {
         param: &'static str,
         p: &Map<String, Value>,
     ) -> Outcome {
+        // The one place a file dialog is asked for: its answer goes in a parameter the action types `path`, which a
+        // session record writes by its last part (doc 16 §3.11), so a new dialog with a mistyped one fails its tests.
+        debug_assert!(
+            crate::actions::find(action).is_some_and(|a| a.takes_path(param)),
+            "{action}'s `{param}` takes a file dialog's answer: its signature types it `path`"
+        );
         match self.mode {
             Mode::Headless => failed(key!("error-missing-param"), &[param]),
             Mode::Gui => {

@@ -82,6 +82,12 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
             files: 3,
         },
     ];
+    // A template of the person's own, so that the forms that offer the templates offer a folder.
+    done(
+        &mut shell,
+        "project.save_as_template",
+        json!({"name": "Own template", "folder": tmp.0.dir()}),
+    );
     // Every action whose label ends with "…" asks before it acts (doc 16a §8 item 8), so with no parameters it changes
     // nothing: the registry is walked, each such action is dispatched bare, the dialog it opens is taken for the
     // lint, and the project's revision stays as it was. An action that needs more than this page to ask (a
@@ -206,6 +212,42 @@ fn every_dialog_has_one_primary_never_destructive_and_asks_with_a_question_mark(
     assert!(remove.confirms_destruction());
     assert_eq!(remove.title, "Remove SW-6 from your parts library?");
     assert_eq!(remove.danger.as_ref().map(|b| b.label.as_str()), Some("Remove"));
+    shell.shutdown();
+}
+
+/// Every field of every form whose value or offered values are paths of this machine (a template's folder, a file) is
+/// one its form's action types `path`: a session record writes such a field by its last part, never the folders above
+/// it (doc 16 §3.11). A form that offers paths in a field its action types `text` fails here.
+#[test]
+fn every_form_field_that_holds_a_path_is_typed_path() {
+    let tmp = Tmp::new("part4-cp5");
+    let (mut shell, dialogs) = every_dialog(&tmp);
+    let is_path = |text: &str| {
+        let path = std::path::Path::new(text);
+        path.is_absolute() && path.file_name().is_some() && path.exists()
+    };
+    let mut holding = Vec::new();
+    for d in &dialogs {
+        let Dialog::Form(form) = d else { continue };
+        for f in &form.fields {
+            if is_path(&f.value) || f.options.iter().any(|(value, _)| is_path(value)) {
+                let typed = ACTIONS
+                    .iter()
+                    .find(|a| a.id == form.action)
+                    .is_some_and(|a| a.takes_path(&f.name));
+                holding.push((form.action, f.name.to_string(), typed));
+            }
+        }
+    }
+    assert!(
+        holding.iter().any(|(action, ..)| *action == "frame.adopt"),
+        "the template list holds a folder: {holding:?}"
+    );
+    let untyped: Vec<_> = holding.iter().filter(|(.., typed)| !typed).collect();
+    assert!(
+        untyped.is_empty(),
+        "fields that hold a path, typed otherwise: {untyped:?}"
+    );
     shell.shutdown();
 }
 

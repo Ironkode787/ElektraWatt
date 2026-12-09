@@ -443,6 +443,11 @@ impl App {
         self.clock.by_lines()
     }
 
+    /// The action whose file dialog stands open, waiting for its answer.
+    pub(crate) fn asking(&self) -> Option<&'static str> {
+        self.pending_pick.as_ref().map(|(request, _)| request.action)
+    }
+
     /// Writes to the session record, if there is one; a write that fails stops the record with a banner, and the
     /// window goes on.
     fn recording(&mut self, write: impl FnOnce(&mut SessionRecord, &mut ShellModel) -> std::io::Result<()>) {

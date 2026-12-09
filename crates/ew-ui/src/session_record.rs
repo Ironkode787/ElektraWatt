@@ -8,7 +8,9 @@
 //! for the command search's run the lines of what it ran) and `App::answer_prompt` for a file dialog's answer (a pick
 //! input). [`event_line`] writes an event line and [`event_of_line`] reads it back, for the visual runner. The new
 //! record IDs the sessions minted come from the shell's tape ([`SessionRecord::tape`]): an ids line after the line that
-//! minted them, which [`ids_of_line`] reads back.
+//! minted them, which [`ids_of_line`] reads back. A line that stands for an input on one thing there names that thing
+//! (a wait line its jobs, an event line its form, question or banner, a pick line its dialog), and a replay acts only
+//! where it has the same ([`There`], [`lacks`]).
 
 use std::fs::File;
 use std::io::{self, Write};
@@ -31,8 +33,14 @@ pub struct SessionRecord {
     log: PathBuf,
     /// The command log's text as last written.
     logged: String,
-    /// The jobs and the print build running after the last input ([`running_jobs`]).
-    running: (Vec<u64>, bool),
+    /// The jobs and the print build running at the last look ([`SessionRecord::saw_ends`]).
+    running: Ends,
+    /// The ends the window took since the last input, in the order it took them.
+    ended: Ends,
+    /// The banners the window showed, counted.
+    banner: BannerSeen,
+    /// The folders of this machine the session knows, which no line names.
+    folders: Folders,
     /// The new IDs of the sessions the shell makes while it records.
     tape: IdTape,
     /// The IDs minted since the last line that wrote them and not yet written.
@@ -88,7 +96,10 @@ impl SessionRecord {
             file,
             log,
             logged: String::new(),
-            running: (Vec::new(), false),
+            running: Ends::default(),
+            ended: Ends::default(),
+            banner: BannerSeen::default(),
+            folders: Folders::of_machine(),
             tape: IdTape::new(),
             minted: Vec::new(),
             held: None,
@@ -116,10 +127,15 @@ impl SessionRecord {
         Ok(record)
     }
 
-    /// Appends `line` and flushes it, so a crash leaves the record up to the input that caused it.
+    /// Appends `line` and flushes it, so a crash leaves the record up to the input that caused it: the one place a
+    /// line is written. A text in it that names a folder the session knows ([`Folders`]) is cut first, and a comment
+    /// says so.
     fn write(&mut self, line: &str) -> io::Result<()> {
-        self.file.write_all(line.as_bytes())?;
-        self.file.write_all(b"\n")?;
+        let (line, note) = self.folders.cut(line);
+        for line in line.as_deref().into_iter().chain(note) {
+            self.file.write_all(line.as_bytes())?;
+            self.file.write_all(b"\n")?;
+        }
         self.file.flush()
     }
 
@@ -130,10 +146,11 @@ impl SessionRecord {
 
     /// Before an input reaches the shell: what the shell logged since the last input (a frame's own work) is no
     /// input's and goes; the line of a path typed before is written, unless this input sets the same path again
-    /// (`sets`, [`typed_path`]); a job or a print build the window saw end since then gets the wait line, where a
-    /// replay takes its end (it takes none elsewhere); then `line`, held instead while it sets a path being typed. The
-    /// IDs the frames minted since the last input follow the wait line, or else the pick's line (`runs_frames`), whose
-    /// frames mint them in a replay; with neither, they follow the line before.
+    /// (`sets`, [`typed_path`]); the jobs and the print build whose ends the window took since then get the wait line
+    /// that names them, where a replay takes those ends and no other (it takes none elsewhere); then `line`, held
+    /// instead while it sets a path being typed. The IDs the frames minted since the last input follow the wait line,
+    /// or else the pick's line (`runs_frames`), whose frames mint them in a replay; with neither, they follow the line
+    /// before.
     pub(crate) fn begin(
         &mut self,
         shell: &mut ShellModel,
@@ -142,22 +159,20 @@ impl SessionRecord {
         sets: Option<String>,
     ) -> io::Result<()> {
         let _ = shell.take_dispatch_log();
+        self.look(shell);
         if let Some(held) = self.held.take()
             && !(held.done && sets.as_ref() == Some(&held.sets))
         {
             self.write_held(&held)?;
         }
-        let running = running_jobs(shell);
+        self.saw_ends(shell);
         self.minted.extend(self.tape.take_minted());
-        let ended = self.running.0.iter().any(|n| !running.0.contains(n)) || (self.running.1 && !running.1);
-        if ended {
-            self.write(&ordered(&[
-                ("input", Value::from("wait")),
-                ("ms", Value::from(100)),
-            ]))?;
+        let ended = std::mem::take(&mut self.ended);
+        let waited = ended != Ends::default();
+        if waited {
+            self.write(&ended.wait_line())?;
         }
-        self.running = running;
-        if ended || !runs_frames {
+        if waited || !runs_frames {
             self.write_ids()?;
         }
         match sets {
@@ -171,6 +186,43 @@ impl SessionRecord {
                 Ok(())
             }
             None => self.write(line),
+        }
+    }
+
+    /// The ends the window took since the last look (a frame's, after it took the ends that were in, or an input's):
+    /// the jobs that ran then and run no more, in the order it took them, one look's in their numbers' order as one
+    /// frame takes them; and the print build that ran then and that the dialog shows ended (a build the dialog left for
+    /// another, or closed over, was dropped, not taken).
+    pub(crate) fn saw_ends(&mut self, shell: &ShellModel) {
+        let now = running_jobs(shell);
+        let gone = self.running.jobs.iter().filter(|n| !now.jobs.contains(n));
+        self.ended.jobs.extend(gone);
+        let shown = shell.print_dialog().map(|d| d.generation);
+        if let Some(generation) = self
+            .running
+            .print
+            .filter(|g| now.print.is_none() && shown == Some(*g))
+        {
+            self.ended.print = Some(generation);
+        }
+        self.running = now;
+    }
+
+    /// What the window has there now for an event's line to name ([`There`]).
+    pub(crate) fn there(&mut self, shell: &ShellModel) -> There {
+        self.look(shell);
+        There::of(shell, &self.banner)
+    }
+
+    /// Looks at the shell: a banner other than the one seen last is counted ([`BannerSeen`]), and the settings folder
+    /// and the open project's become folders the session knows.
+    fn look(&mut self, shell: &ShellModel) {
+        self.banner.look(shell);
+        if let Some(dir) = &shell.config().config_dir {
+            self.folders.know(dir);
+        }
+        if let Some(dir) = shell.project_folder() {
+            self.folders.know(dir);
         }
     }
 
@@ -245,8 +297,11 @@ impl SessionRecord {
         self.write(&ordered(&[("ids", Value::Array(ids))]))
     }
 
-    /// The jobs running now, and the command log written again, all or nothing, when its text changed.
+    /// After an input: the shell looked at ([`SessionRecord::look`]), the jobs running now (an end the input took
+    /// itself is its own, which a replay's same line takes), and the command log written again, all or nothing, when
+    /// its text changed.
     pub(crate) fn after(&mut self, shell: &ShellModel) -> io::Result<()> {
+        self.look(shell);
         self.running = running_jobs(shell);
         let text = script::record_log(shell);
         if text == self.logged {
@@ -290,19 +345,262 @@ pub(crate) fn says(header: &str, member: (&str, &str)) -> bool {
         .is_ok_and(|o| o.get(member.0).and_then(Value::as_str) == Some(member.1))
 }
 
-/// What the shell runs that the window takes the end of in a frame of its own: the numbers of its running jobs, and
-/// whether the print pre-dialog's build runs.
-fn running_jobs(shell: &ShellModel) -> (Vec<u64>, bool) {
+/// What the window takes the end of in a frame of its own, each by what identifies it in a replay that runs the same
+/// lines: the export jobs by their numbers in the session, the print pre-dialog's build by its generation.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Ends {
+    jobs: Vec<u64>,
+    print: Option<u64>,
+}
+
+impl Ends {
+    /// The wait line of these ends (`{"input":"wait","ms":100,"jobs":[2,1],"print":3}`, each member where it names one),
+    /// where a replay takes them and no other.
+    fn wait_line(&self) -> String {
+        let mut members = vec![("input", Value::from("wait")), ("ms", Value::from(100))];
+        if !self.jobs.is_empty() {
+            members.push(("jobs", Value::from(self.jobs.clone())));
+        }
+        if let Some(generation) = self.print {
+            members.push(("print", Value::from(generation)));
+        }
+        ordered(&members)
+    }
+}
+
+/// What runs in `shell` now whose end the window takes in a frame of its own ([`Ends`]).
+fn running_jobs(shell: &ShellModel) -> Ends {
     let jobs = shell
         .jobs()
         .entries()
-        .filter(|e| e.is_running())
+        .filter(|e| e.is_running() && e.kind.writes_file())
         .map(|e| e.number)
         .collect();
-    let building = shell
+    let print = shell
         .print_dialog()
-        .is_some_and(|d| matches!(d.build, PrintBuild::Building));
-    (jobs, building)
+        .filter(|d| matches!(d.build, PrintBuild::Building))
+        .map(|d| d.generation);
+    Ends { jobs, print }
+}
+
+/// The banners a session showed, counted from 1 as it looked at them (doc 16 §3.11): a banner line names the banner it
+/// closes by its number, which is no text in a language, and a replay that looks after each line counts the same
+/// banners. A banner whose text changed is another; one shown again after it went is another too.
+#[derive(Debug, Default)]
+pub(crate) struct BannerSeen {
+    /// The text of the banner shown at the last look.
+    shown: Option<String>,
+    /// The banners counted.
+    count: u64,
+}
+
+impl BannerSeen {
+    /// Looks at the banner `shell` shows.
+    pub(crate) fn look(&mut self, shell: &ShellModel) {
+        let shown = shell.banner();
+        if shown.is_some() && shown != self.shown.as_deref() {
+            self.count += 1;
+        }
+        self.shown = shown.map(str::to_owned);
+    }
+
+    /// The number of the banner shown at the last look; `None` without one.
+    fn shown(&self) -> Option<u64> {
+        self.shown.is_some().then_some(self.count)
+    }
+}
+
+/// What the window has there that an event acts on (doc 16 §3.11): the open form by its action, the unsaved-changes
+/// question by the action it stands before, the banner by its number ([`BannerSeen`]). An event's line names the one its
+/// event acts on, and a replay applies the event only where it has the same ([`lacks`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct There {
+    pub(crate) form: Option<&'static str>,
+    confirm: Option<String>,
+    banner: Option<u64>,
+}
+
+impl There {
+    /// What `shell` has there, its banners counted by `banners` at its last look.
+    pub(crate) fn of(shell: &ShellModel, banners: &BannerSeen) -> There {
+        let confirm = match shell.dialog() {
+            // The symbol draft's question stands before the project's for the same action.
+            Some(Dialog::ConfirmDiscard {
+                pending,
+                symbol: true,
+            }) => Some(format!("{}, symbol draft", pending.action)),
+            Some(Dialog::ConfirmDiscard { pending, .. }) => Some(pending.action.to_owned()),
+            // The question about an earlier session's journal, by the action its Discard runs.
+            Some(Dialog::ConfirmJournalDiscard) => Some("file.discard_journal".to_owned()),
+            _ => None,
+        };
+        There {
+            form: open_form(shell),
+            confirm,
+            banner: banners.shown(),
+        }
+    }
+
+    /// The thing an event line's `member` names ([`named`]), as the line writes it (`null`: none).
+    fn get(&self, member: &str) -> Value {
+        let value = match member {
+            "form" => self.form.map(Value::from),
+            "for" => self.confirm.as_deref().map(Value::from),
+            "banner" => self.banner.map(Value::from),
+            _ => None,
+        };
+        value.unwrap_or(Value::Null)
+    }
+}
+
+/// The member by which the line of `event` names the one thing there the event acts on ([`There`]); `None` for an event
+/// that names its own (a toast's serial, an action) or acts on nothing there.
+fn named(event: &Event) -> Option<&'static str> {
+    match event {
+        Event::FormField(..)
+        | Event::FormTableCell(..)
+        | Event::FormTableAdd
+        | Event::FormTableRemove(_)
+        | Event::FormSubmit => Some("form"),
+        Event::Confirm(_) => Some("for"),
+        Event::DismissBanner => Some("banner"),
+        _ => None,
+    }
+}
+
+/// What a replay lacks of what an event line names (doc 16 §3.11): the line's naming member as the object of its note,
+/// when the replay has another thing there (`there`, its own) or no toast of the line's serial shows; `None` when it
+/// has the same.
+pub(crate) fn lacks(
+    event: &Event,
+    line: &Map<String, Value>,
+    there: &There,
+    shell: &ShellModel,
+) -> Option<Value> {
+    if let Event::DismissToast(serial) = event {
+        let shows = shell
+            .notifications()
+            .visible()
+            .iter()
+            .any(|n| n.serial == *serial);
+        return (!shows).then(|| serde_json::json!({ "serial": serial }));
+    }
+    let member = named(event)?;
+    let value = line.get(member).cloned().unwrap_or(Value::Null);
+    (there.get(member) != value).then(|| Value::Object(Map::from_iter([(member.to_owned(), value)])))
+}
+
+/// The comment after a line whose text named a folder of this machine and was cut ([`Folders`]).
+const CUT: &str = "# a text of the line above named a folder of this machine: it holds the path's last part";
+
+/// The comment in place of a comment that named a folder of this machine ([`Folders`]).
+const LEFT_OUT: &str = "# a comment here named a folder of this machine: it is left out";
+
+/// The folders of this machine that the session knows and no line of its record names (doc 16 §3.11): the person's
+/// home folder, the temporary folder, the folder the program was started in, the settings folder and the folder of
+/// each project it opened, each as [`compared`] writes it.
+#[derive(Debug, Default)]
+struct Folders(Vec<String>);
+
+impl Folders {
+    /// The home, temporary and starting folders.
+    fn of_machine() -> Folders {
+        let mut folders = Folders::default();
+        let known = [
+            std::env::home_dir(),
+            Some(std::env::temp_dir()),
+            std::env::current_dir().ok(),
+        ];
+        for folder in known.iter().flatten() {
+            folders.know(folder);
+        }
+        folders
+    }
+
+    /// Knows `folder` from now on; a drive or the root, which every path is in, is no folder of a person's.
+    fn know(&mut self, folder: &Path) {
+        let folder = compared(&folder.to_string_lossy());
+        if folder.contains('/') && !self.0.contains(&folder) {
+            self.0.push(folder);
+        }
+    }
+
+    /// Whether `text` names one of the folders, or a file or a folder in one.
+    fn named_in(&self, text: &str) -> bool {
+        let text = compared(text);
+        self.0.iter().any(|folder| {
+            text.match_indices(folder.as_str())
+                .any(|(at, _)| matches!(text[at + folder.len()..].chars().next(), None | Some('/')))
+        })
+    }
+
+    /// `line` as it may be written, and the comment that follows it: each text of a JSON line that names a folder cut to
+    /// its last part as a path is ([`last_part`]), and [`CUT`] after it. A line that is no JSON (a comment) and holds
+    /// one is left out, [`LEFT_OUT`] in its place.
+    fn cut(&self, line: &str) -> (Option<String>, Option<&'static str>) {
+        let seen = compared(line);
+        if !self.0.iter().any(|folder| seen.contains(folder.as_str())) {
+            return (Some(line.to_owned()), None);
+        }
+        let Ok(mut value) = serde_json::from_str::<Value>(line) else {
+            return (None, Some(LEFT_OUT));
+        };
+        if !self.cut_value(&mut value) {
+            return (Some(line.to_owned()), None);
+        }
+        let cut = match &value {
+            // `action`, `event` and `input` first, as a record reads them ([`ordered`]); the rest as `serde_json` sorts.
+            Value::Object(members) => {
+                let mut members: Vec<(&str, Value)> =
+                    members.iter().map(|(n, v)| (n.as_str(), v.clone())).collect();
+                members.sort_by_key(|(name, _)| !matches!(*name, "action" | "event" | "input"));
+                ordered(&members)
+            }
+            other => other.to_string(),
+        };
+        (Some(cut), Some(CUT))
+    }
+
+    /// Cuts each text in `value` that names a folder to its last part ([`Folders::cut`]); whether one was.
+    fn cut_value(&self, value: &mut Value) -> bool {
+        match value {
+            Value::String(text) if self.named_in(text) => {
+                *text = last_part(text);
+                true
+            }
+            Value::Array(items) => items.iter_mut().fold(false, |cut, v| self.cut_value(v) | cut),
+            Value::Object(members) => {
+                let mut cut = false;
+                for (name, mut v) in std::mem::take(members) {
+                    cut |= self.cut_value(&mut v);
+                    let name = if self.named_in(&name) {
+                        cut = true;
+                        last_part(&name)
+                    } else {
+                        name
+                    };
+                    members.insert(name, v);
+                }
+                cut
+            }
+            _ => false,
+        }
+    }
+}
+
+/// `text` as this machine compares folders: `\` read as `/`, a doubled separator, a trailing one and Windows' verbatim
+/// prefix dropped, and on Windows in lower case, whose file names ignore it.
+fn compared(text: &str) -> String {
+    let mut text = text.replace('\\', "/");
+    while text.contains("//") {
+        text = text.replace("//", "/");
+    }
+    let text = text.strip_prefix("/?/").unwrap_or(&text).trim_end_matches('/');
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text.to_owned()
+    }
 }
 
 /// The comment after a line: the outcome's word, a refusal's key, and the action where it is not `own`.
@@ -423,21 +721,23 @@ fn found_in(name: &str, dir: &Path) -> String {
     dir.join(name).to_string_lossy().into_owned()
 }
 
-/// The pick input of a file dialog's answer: the file by its name, none when the dialog was cancelled or the system
-/// has none.
-pub(crate) fn pick_line(pick: &Pick) -> String {
-    match pick {
-        Pick::Path(path) => ordered(&[
-            ("input", Value::from("pick")),
-            ("path", Value::from(last_part(&path.to_string_lossy()))),
-        ]),
-        Pick::Cancelled | Pick::Unavailable => ordered(&[("input", Value::from("pick"))]),
+/// The pick input of a file dialog's answer: the dialog by the action that asked for it (`for`), the file by its name,
+/// none when the dialog was cancelled or the system has none.
+pub(crate) fn pick_line(pick: &Pick, asked_by: &str) -> String {
+    let mut members = vec![("input", Value::from("pick")), ("for", Value::from(asked_by))];
+    if let Pick::Path(path) = pick {
+        members.push(("path", Value::from(last_part(&path.to_string_lossy()))));
     }
+    ordered(&members)
 }
 
 /// The last part of the path `text`, its file's or its folder's name: a record names no folder of the machine it was
-/// made on. A path without one (a drive's root, `..`, an empty text) is written empty.
+/// made on. A path without one (a drive's root, `..`, an empty text) is written empty, and so is the person's home
+/// folder, whose last part is their name.
 fn last_part(text: &str) -> String {
+    if std::env::home_dir().is_some_and(|home| compared(&home.to_string_lossy()) == compared(text)) {
+        return String::new();
+    }
     Path::new(text)
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
@@ -452,11 +752,27 @@ fn answer_word(answer: ConfirmAnswer) -> &'static str {
     }
 }
 
-/// The event line of a setter (doc 16 §3.11) at the open `form` ([`open_form`]), each path it holds written as its
-/// last part ([`event_paths`]); `None` for an event no line of its own stands for: an action and Go to's Go
-/// (`App::dispatch` writes their action lines), the command search's run (the lines of what it ran), and the setters
-/// whose effect a later line carries or that are the platform's.
-pub(crate) fn event_line(event: &Event, form: Option<&str>) -> Option<String> {
+/// The event line of a setter (doc 16 §3.11) with what the window has `there`, each path it holds written as its last
+/// part ([`event_paths`]) and the one thing there it acts on named ([`named`]: the form, the question, the banner);
+/// `None` for an event no line of its own stands for: an action and Go to's Go (`App::dispatch` writes their action
+/// lines), the command search's run (the lines of what it ran), and the setters whose effect a later line carries or
+/// that are the platform's.
+pub(crate) fn event_line(event: &Event, there: &There) -> Option<String> {
+    let mut line = setter_line(event, there.form)?;
+    let Some(member) = named(event) else {
+        return Some(line);
+    };
+    let thing = there.get(member);
+    if !thing.is_null() {
+        // After the event's kind, its first member (`{"event":"form_submit","form":"pages.copy"}`).
+        let at = line.find([',', '}']).unwrap_or(line.len());
+        line.insert_str(at, &format!(",{}:{thing}", Value::from(member)));
+    }
+    Some(line)
+}
+
+/// The event line of a setter at the open `form`, without what it acts on ([`event_line`]).
+fn setter_line(event: &Event, form: Option<&str>) -> Option<String> {
     let kind = |name: &str| ("event", Value::from(name));
     let line = match &event_paths(event, form, &last_part) {
         Event::FormField(field, text) => ordered(&[
@@ -517,9 +833,6 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         "toast_dismiss" => &["serial"],
         other => return Err(format!("unknown event `{other}`")),
     };
-    if let Some(extra) = o.keys().find(|k| *k != "event" && !members.contains(&k.as_str())) {
-        return Err(format!("unknown member `{extra}` of `{kind}`"));
-    }
     let text = |name: &str| {
         o.get(name)
             .and_then(Value::as_str)
@@ -544,7 +857,7 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         Some(p @ Value::Object(_)) => Ok(p.clone()),
         Some(_) => Err("`params` is an object".to_owned()),
     };
-    Ok(match kind {
+    let event = match kind {
         "form_field" => Event::FormField(text("field")?, text("text")?),
         "form_table_cell" => {
             let column = match o.get("column") {
@@ -566,7 +879,16 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         "disabled_click" => Event::DisabledClick(action()?, params()?),
         "banner_dismiss" => Event::DismissBanner,
         _ => Event::DismissToast(number("serial")?),
-    })
+    };
+    // Besides its own members, the one that names what it acts on, which a replay checks ([`lacks`]).
+    let names = named(&event);
+    if let Some(extra) = o
+        .keys()
+        .find(|k| *k != "event" && !members.contains(&k.as_str()) && Some(k.as_str()) != names)
+    {
+        return Err(format!("unknown member `{extra}` of `{kind}`"));
+    }
+    Ok(event)
 }
 
 /// Reads an ids line's object back into its IDs, each a new record's (UUIDv7), for the visual runner; the error names
@@ -719,12 +1041,12 @@ mod record_tests {
             [
                 r#"{"action":"pages.copy","params":{}}"#,
                 "# done",
-                r#"{"event":"form_table_add"}"#,
-                r#"{"event":"form_table_remove","row":1}"#,
-                r#"{"event":"form_table_cell","row":0,"text":"Spare 1"}"#,
-                r#"{"event":"form_table_cell","row":0,"column":0,"text":"Spare 2"}"#,
-                r#"{"event":"form_field","field":"after","text":"150"}"#,
-                r#"{"event":"form_submit"}"#,
+                r#"{"event":"form_table_add","form":"pages.copy"}"#,
+                r#"{"event":"form_table_remove","form":"pages.copy","row":1}"#,
+                r#"{"event":"form_table_cell","form":"pages.copy","row":0,"text":"Spare 1"}"#,
+                r#"{"event":"form_table_cell","form":"pages.copy","row":0,"column":0,"text":"Spare 2"}"#,
+                r#"{"event":"form_field","form":"pages.copy","field":"after","text":"150"}"#,
+                r#"{"event":"form_submit","form":"pages.copy"}"#,
                 "# done (pages.copy)",
             ]
         );
@@ -745,7 +1067,9 @@ mod record_tests {
         app.apply(Event::Confirm(ConfirmAnswer::Discard));
         let (text, window, replayed) = replay(&tmp, app, "101", 0);
         assert!(
-            text.contains("{\"event\":\"confirm\",\"answer\":\"discard\"}\n# done (file.close)\n"),
+            text.contains(
+                "{\"event\":\"confirm\",\"for\":\"file.close\",\"answer\":\"discard\"}\n# done (file.close)\n"
+            ),
             "{text}"
         );
         assert_eq!(replayed, window);
@@ -802,8 +1126,9 @@ mod record_tests {
         app.apply(Event::DisabledClick("edit.redo", json!({})));
         app.dispatch_from_window("file.save", &json!({}));
         let (text, window, replayed) = replay(&tmp, app, "101", 1);
+        // The session's first banner.
         for line in [
-            r#"{"event":"banner_dismiss"}"#.to_owned(),
+            r#"{"event":"banner_dismiss","banner":1}"#.to_owned(),
             format!(r#"{{"event":"toast_dismiss","serial":{serial}}}"#),
             r#"{"event":"disabled_click","action":"edit.redo","params":{}}"#.to_owned(),
         ] {
@@ -854,10 +1179,20 @@ mod record_tests {
         );
         assert_eq!(action_line("app.quit", &Value::Null), r#"{"action":"app.quit"}"#);
         assert_eq!(
-            pick_line(&Pick::Path(file.clone())),
-            r#"{"input":"pick","path":"s.ew"}"#
+            pick_line(&Pick::Path(file.clone()), "file.open"),
+            r#"{"input":"pick","for":"file.open","path":"s.ew"}"#
         );
-        assert_eq!(pick_line(&Pick::Cancelled), r#"{"input":"pick"}"#);
+        assert_eq!(
+            pick_line(&Pick::Cancelled, "file.open"),
+            r#"{"input":"pick","for":"file.open"}"#
+        );
+        // Save as template…'s form, whose action takes its Folder as a path; the unsaved-changes question before
+        // Close; the session's second banner.
+        let there = There {
+            form: Some("project.save_as_template"),
+            confirm: Some("file.close".to_owned()),
+            banner: Some(2),
+        };
         for event in [
             Event::FormField("folder".to_owned(), file.to_string_lossy().into_owned()),
             Event::FormTableCell(2, Some(1), "A".to_owned()),
@@ -871,16 +1206,18 @@ mod record_tests {
             Event::DismissToast(7),
             Event::DisabledClick("edit.undo", json!({})),
         ] {
-            // Save as template…'s form, whose action takes its Folder as a path.
-            let form = Some("project.save_as_template");
-            let line = event_line(&event, form).expect("an event line");
+            let line = event_line(&event, &there).expect("an event line");
             assert!(!line.contains(&*folder.to_string_lossy()), "{line}");
             let Ok(Value::Object(o)) = serde_json::from_str(&line) else {
                 panic!("{line} is an object");
             };
             let read = event_of_line(&o).unwrap_or_else(|e| panic!("{line}: {e}"));
-            assert_eq!(event_line(&read, form).as_deref(), Some(line.as_str()));
+            assert_eq!(event_line(&read, &there).as_deref(), Some(line.as_str()));
         }
+        assert_eq!(
+            event_line(&Event::FormSubmit, &there).as_deref(),
+            Some(r#"{"event":"form_submit","form":"project.save_as_template"}"#)
+        );
         let wrong = |v: Value| event_of_line(v.as_object().unwrap()).unwrap_err();
         assert_eq!(wrong(json!({"event": "drag"})), "unknown event `drag`");
         assert_eq!(
@@ -895,6 +1232,40 @@ mod record_tests {
             wrong(json!({"event": "form_submit", "x": 1})),
             "unknown member `x` of `form_submit`"
         );
+    }
+
+    /// A text that names a folder the session knows, typed into a field its form's action types `text` (New page's
+    /// Title): the line holds the path's last part, nothing for the person's home folder itself, and a comment after it
+    /// says so; the record names neither the open project's folder nor the home folder, in any spelling.
+    #[test]
+    fn a_folder_in_a_text_field_is_cut_from_its_line() {
+        let tmp = Tmp::new("ew-ui-record");
+        let mut app = window(&tmp, "101");
+        let project = app.shell().project_folder().expect("the project").to_path_buf();
+        let home = std::env::home_dir().expect("a home folder");
+        app.dispatch_from_window("page.new", &json!({}));
+        assert_eq!(open_form(app.shell()), Some("page.new"));
+        for text in [project.join("plans"), home.clone()] {
+            app.apply(Event::FormField(
+                "title".to_owned(),
+                text.to_string_lossy().into_owned(),
+            ));
+        }
+        let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+        for folder in [&project, &home] {
+            assert!(
+                !compared(&text).contains(&compared(&folder.to_string_lossy())),
+                "{} in {text}",
+                folder.display()
+            );
+        }
+        let cut = |title: &str| {
+            format!(
+                "{{\"event\":\"form_field\",\"field\":\"title\",\"form\":\"page.new\",\"text\":\"{title}\"}}\n{CUT}\n"
+            )
+        };
+        assert!(text.contains(&cut("plans")), "{text}");
+        assert!(text.contains(&cut("")), "{text}");
     }
 
     /// The record is refused in words before the window opens: over a file that exists (the record or its command

@@ -204,6 +204,10 @@ impl App {
             self.waker_set = true;
         }
         self.shell.poll_jobs();
+        // A session record names the ends this frame took, in the order the frames took them (doc 16 §3.11).
+        if let Some(record) = self.record.as_mut() {
+            record.saw_ends(&self.shell);
+        }
         let now = ctx.input(|i| i.time);
         // The New project dialog reads its folders again when the window regains the focus and once a second, so
         // that a folder made outside meanwhile is seen; not every frame.

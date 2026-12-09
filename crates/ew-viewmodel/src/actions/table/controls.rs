@@ -353,7 +353,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     // The Standard typeface's font file (doc 09 §4.8).
     with_params(
-        "path?:text",
+        "path?:path",
         hidden(act(
             "text_styles.typeface",
             Command,

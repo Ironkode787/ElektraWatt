@@ -725,6 +725,21 @@ impl ShellModel {
         }
     }
 
+    /// Waits for build `generation` and takes its end, as a session record's wait line that names it does (doc 16
+    /// §3.11); `false` when no build of that generation runs here.
+    pub fn take_print_end(&mut self, generation: u64) -> bool {
+        let running = self
+            .outputs
+            .print
+            .job
+            .as_ref()
+            .is_some_and(|(g, _)| *g == generation);
+        if running {
+            self.wait_print();
+        }
+        running
+    }
+
     /// Takes the end of a finished build (the window every frame, the script runner before every step); a build
     /// whose dialog has closed is cancelled.
     pub(in crate::shell) fn poll_print(&mut self) {

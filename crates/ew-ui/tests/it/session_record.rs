@@ -235,7 +235,8 @@ fn a_session_in_the_window_replays_to_the_same_project_with_the_same_ids() {
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     // The dialog's answer is the file's name: the record names no folder of the machine it was made on.
     assert!(
-        text.lines().any(|l| l == r#"{"input":"pick","path":"s.ew"}"#),
+        text.lines()
+            .any(|l| l == r#"{"input":"pick","for":"file.open","path":"s.ew"}"#),
         "{text}"
     );
     assert!(
@@ -326,6 +327,11 @@ fn exported_in(state: &str, dir: &Path) -> Value {
     state
 }
 
+/// Whether `line` is a wait line.
+fn is_wait(line: &str) -> bool {
+    line.starts_with(r#"{"input":"wait""#)
+}
+
 /// A job the window saw end between two inputs gets a wait line before the second: the replay waits for the job there
 /// and takes its end as the window did, so a second export after the first is done there too. Without the wait lines
 /// the replay's first export still runs at the second, which is refused. The replay runs in the window's folder (its
@@ -342,9 +348,16 @@ fn a_job_the_window_saw_end_is_waited_for_at_its_wait_line() {
         send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
     });
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-    let wait = r#"{"input":"wait","ms":100}"#;
     let second = r#"{"action":"file.export_pdf","params":{"path":"two.pdf","range":"current"}}"#;
-    assert!(text.contains(&format!("{wait}\n{second}\n")), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| *l == second)
+        .expect("the second export's line");
+    // The line before names the one job whose end the window took: the first export's.
+    let wait: Value = serde_json::from_str(lines[at - 1]).expect("a line of JSON");
+    assert_eq!(wait["input"], "wait", "{text}");
+    assert_eq!(wait["jobs"].as_array().map(Vec::len), Some(1), "{text}");
     let exported = || {
         for pdf in ["one.pdf", "two.pdf"] {
             std::fs::remove_file(tmp.path("window").join(pdf)).expect("the PDF");
@@ -357,7 +370,7 @@ fn a_job_the_window_saw_end_is_waited_for_at_its_wait_line() {
     exported();
     let without: String = text
         .lines()
-        .filter(|l| *l != wait)
+        .filter(|l| !is_wait(l))
         .map(|l| format!("{l}\n"))
         .collect();
     let (code, transcript, _) = replay(&tmp, "window", &without);
@@ -446,7 +459,7 @@ fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_fi
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     assert!(
         text.contains(
-            "{\"action\":\"jobs.cancel\",\"params\":{}}\n# done\n{\"input\":\"wait\",\"ms\":100}\n"
+            "{\"action\":\"jobs.cancel\",\"params\":{}}\n# done\n{\"input\":\"wait\",\"ms\":100,\"jobs\":["
         ),
         "{text}"
     );
@@ -455,6 +468,154 @@ fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_fi
     assert!(!transcript.contains("reason-no-running-job"), "{transcript}");
     assert_eq!(without_view(&replayed), without_view(&state), "the same state");
     assert!(!tmp.path("replay/cancelled.pdf").exists(), "no file written");
+}
+
+/// Starts the export `action` with `params` in the window, held before it writes its file by a gate of its own, and
+/// returns its job's number: each export ends when its own gate lets it go, in the order a test chooses.
+fn held_export(h: &mut Harness<'_, App>, gate: &Gate, action: &'static str, params: Value) -> u64 {
+    gate.hold("rename");
+    h.state_mut()
+        .shell_mut()
+        .set_job_gate_for_tests(Some(gate.clone()));
+    h.state_mut().dispatch_from_window(action, &params);
+    h.state_mut().shell_mut().set_job_gate_for_tests(None);
+    gate.wait_reached("rename");
+    let newest = h.state().shell().jobs().entries().last().map(|e| e.number);
+    newest.expect("the export's job")
+}
+
+/// The jobs each wait line of `text` names, in order.
+fn waited_for(text: &str) -> Vec<Vec<u64>> {
+    text.lines()
+        .filter(|l| is_wait(l))
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .map(|l| {
+            l["jobs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_u64)
+                .collect()
+        })
+        .collect()
+}
+
+/// Two exports run; the window takes the package's end while the PDF still runs, then the PDF is cancelled. Each wait
+/// line names the one job whose end the window took, so the replay lets the package go at the first and the cancelled
+/// PDF at the second: Cancel is done there too, no PDF is written, and the replay ends as the window did. A wait line
+/// that let every held job go wrote the PDF at the first and refused Cancel.
+#[test]
+fn a_wait_line_lets_go_only_the_jobs_it_names() {
+    let tmp = Tmp::new();
+    let (pdf, package) = (Gate::new(), Gate::new());
+    let mut numbers = (0, 0);
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        let target = |name: &str| tmp.path("window").join(name);
+        numbers.0 = held_export(
+            h,
+            &pdf,
+            "file.export_pdf",
+            json!({"path": target("one.pdf"), "range": "current"}),
+        );
+        numbers.1 = held_export(
+            h,
+            &package,
+            "package.export",
+            json!({"path": target("one.zip"), "wait": false}),
+        );
+        package.release();
+        h.state_mut().shell_mut().take_job_ends(&[numbers.1]);
+        h.state_mut().dispatch_from_window("jobs.cancel", &json!({}));
+        h.run_ok();
+        pdf.release();
+        finish_jobs(h);
+        send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    });
+    assert!(!tmp.path("window/one.pdf").exists() && tmp.path("window/one.zip").exists());
+    assert!(state.contains("Export cancelled; no file written."), "{state}");
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert_eq!(waited_for(&text), [[numbers.1], [numbers.0]], "{text}");
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(
+        !transcript.contains("reason-no-running-job") && !transcript.contains(r#"{"lacks":"#),
+        "{transcript}"
+    );
+    assert!(!tmp.path("replay/one.pdf").exists(), "no PDF written");
+    assert!(tmp.path("replay/one.zip").exists(), "the package written");
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same state"
+    );
+}
+
+/// Three exports end in another order than they started (the package started last ends first, then the DXF set
+/// started first, then the PDF): each wait line names the job whose end the window took, and the replay takes them in
+/// that order, the newest toast after each wait line naming that job's file. A wait line that let every held job go
+/// took all three ends at the first.
+#[test]
+fn jobs_that_end_in_another_order_than_they_started_end_in_that_order_in_the_replay() {
+    let tmp = Tmp::new();
+    let gates = [Gate::new(), Gate::new(), Gate::new()];
+    let mut numbers = Vec::new();
+    let state = record(&tmp, |h, _| {
+        send(h, "page.goto", json!({"folio": "101"}));
+        let target = |name: &str| tmp.path("window").join(name);
+        for (gate, (action, params)) in gates.iter().zip([
+            ("file.export_dxf", json!({"dir": target("ends-second")})),
+            (
+                "file.export_pdf",
+                json!({"path": target("ends-third.pdf"), "range": "current"}),
+            ),
+            (
+                "package.export",
+                json!({"path": target("ends-first.zip"), "wait": false}),
+            ),
+        ]) {
+            numbers.push(held_export(h, gate, action, params));
+        }
+        // Each end, then an input of the person's, before which the record writes its wait line.
+        for (at, refs) in [
+            (2, json!(["tag:-101F1"])),
+            (0, json!([])),
+            (1, json!(["tag:-102F1"])),
+        ] {
+            gates[at].release();
+            h.state_mut().shell_mut().take_job_ends(&[numbers[at]]);
+            h.state_mut()
+                .dispatch_from_window("select.set", &json!({ "refs": refs }));
+            h.run_ok();
+        }
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    assert_eq!(
+        waited_for(&text),
+        [[numbers[2]], [numbers[0]], [numbers[1]]],
+        "{text}"
+    );
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}");
+    assert!(!transcript.contains(r#"{"lacks":"#), "{transcript}");
+    let toasts: Vec<String> = transcript
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|step| step["input"]["jobs"].is_array())
+        .map(|step| step["state"]["toast"].to_string())
+        .collect();
+    assert_eq!(toasts.len(), 3, "{transcript}");
+    for (toast, name) in toasts
+        .iter()
+        .zip(["ends-first.zip", "ends-second", "ends-third.pdf"])
+    {
+        assert!(toast.contains(name), "{name} in {toast}: {transcript}");
+    }
+    assert_eq!(
+        exported_in(&replayed, &tmp.path("replay")),
+        exported_in(&state, &tmp.path("window")),
+        "the same state"
+    );
 }
 
 /// A file dialog that stands open longer than a toast's life: the edit's toast expires meanwhile, and its line stands
@@ -492,7 +653,7 @@ fn a_toast_stays_in_the_replay_until_its_line_however_long_the_replay_runs() {
         .find(r#"{"event":"toast_dismiss","serial":"#)
         .expect("the expiry's line");
     let picked = text
-        .find(r#"{"input":"pick","path":"spare.pdf"}"#)
+        .find(r#"{"input":"pick","for":"file.export_pdf","path":"spare.pdf"}"#)
         .expect("the answer's line");
     assert!(expired < picked, "{text}");
     let save = r#"{"action":"file.save","params":{}}"#;
@@ -548,12 +709,12 @@ fn a_job_that_ends_while_a_form_is_open_ends_at_its_wait_line_in_the_replay() {
         send(h, "file.save", json!({}));
     });
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
-    let single = json!({"event": "form_field", "field": "type", "text": "single_line"});
-    let wait = r#"{"input":"wait","ms":100}"#;
+    let single = r#"{"event":"form_field","form":"page.new","field":"type","text":"single_line"}"#;
     assert!(
-        text.contains(&format!("{single}\n{wait}\n")),
+        text.contains(&format!("{single}\n{{\"input\":\"wait\",\"ms\":100,\"jobs\":[")),
         "the wait line after the first choice: {text}"
     );
+    let single: Value = serde_json::from_str(single).unwrap();
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);
     assert_eq!(code, 0, "{transcript}");
     // The steps of the first choice and of the wait line after it, with the newest toast after each.
@@ -720,7 +881,7 @@ fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
     }
     for line in [
         r#"{"action":"new_project.set","params":{"folder":"cabinet"}}"#,
-        r#"{"event":"form_field","field":"folder","text":"cabinet"}"#,
+        r#"{"event":"form_field","form":"project.save_as_template","field":"folder","text":"cabinet"}"#,
         r#"{"action":"wizard.logo","params":{"path":"logo.svg"}}"#,
         r#"{"action":"wizard.folder","params":{"folder":"cabinet"}}"#,
     ] {

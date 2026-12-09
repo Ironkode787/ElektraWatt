@@ -584,7 +584,7 @@ goes on and ends with exit code 1.
 | A dispatch the window hands to the shell (`App::dispatch`): a button, a menu entry, a key's action, a dialog's button that sends an action, the canvas's pointer, press, release and rest (`canvas.pointer`, `canvas.press`, `canvas.release`, `canvas.dwell`), the canvas's size (`view.canvas_resize`), a dropped image (`image.file`), Go to's Go (`nav.goto`), the window's close (`app.quit`), the project of the command line (`file.open`) | The action line `{"action":…,"params":…}` |
 | A paste: the action without the clipboard's text, which asks the system for it | Not written; the action with its `text`, which the paste event runs next, is |
 | A menu only the window draws (`ui.app_menu`, `ui.context_menu`); `ui.dismiss` that closes such a menu | Not written: no shell state; the menu's entry is a line of its own |
-| A file dialog's answer (`App::answer_prompt`) | `{"input":"pick","path":"plan.qet"}`, or `{"input":"pick"}` when the dialog was cancelled or the system has none; the dispatch it makes is not written again |
+| A file dialog's answer (`App::answer_prompt`) | `{"input":"pick","for":"file.import_qet","path":"plan.qet"}`, the dialog named by the action that asked for it, or without `path` when the dialog was cancelled or the system has none; the dispatch it makes is not written again |
 
 The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispatch`:
 
@@ -592,17 +592,17 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 |---|---|---|
 | `PaletteRun`, `PaletteClick` | `run_palette_selection` | What it ran: `{"action":"tools.palette"}` when the run closed the search, then each action the run dispatched, as an action line. The run itself is not replayable: its list is ranked by the recent uses of this run, which shortcuts add to unseen (`note_shortcut_use`), so a replay would run another entry. Written after the run; a comment `# the command search runs its entry` before it stands for a crash inside it |
 | `PaletteQuery`, `PaletteMove`, `PaletteField` | `set_palette_query`, `move_palette_selection`, `set_palette_field` | Not written: the run's lines carry what they chose. A replay's open search shows no text and its first entry |
-| `Confirm` | `answer_confirm` | `{"event":"confirm","answer":"save"}` (`discard`, `cancel`) |
+| `Confirm` | `answer_confirm` | `{"event":"confirm","for":"file.close","answer":"save"}` (`discard`, `cancel`); `for` names the question by the action it stands before (`app.quit, symbol draft` for the symbol draft's, `file.discard_journal` for the earlier session's journal) |
 | `SymbolAsk` | `ask_symbol_discard` | `{"event":"symbol_ask","action":…,"params":…}` |
 | `GotoText` | `set_goto_text` | Not written: Go carries the text (`nav.goto`). A Go to closed without Go is lost |
 | `GotoGo` | `dispatch("nav.goto")` | The action line |
 | `WorkspaceText` | `set_workspace_text` | Not written: OK dispatches `view.workspace_save` with the name |
-| `FormField` | `set_form_field` | `{"event":"form_field","field":"title","text":"Motor"}`: a field's change acts besides setting it (New cable type… opens Parts, New page's folio follows its section). A path field's once, when the person moves on (below) |
-| `FormTableCell` | `set_form_table_cell` | `{"event":"form_table_cell","row":0,"column":1,"text":…}` (no `column`: the row's first cell) |
-| `FormTableAdd` | `add_form_table_row` | `{"event":"form_table_add"}` |
-| `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","row":0}` |
-| `FormSubmit` | `submit_form` | `{"event":"form_submit"}` |
-| `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss"}` |
+| `FormField` | `set_form_field` | `{"event":"form_field","form":"page.new","field":"title","text":"Motor"}`, the form named by its action, as on each form line: a field's change acts besides setting it (New cable type… opens Parts, New page's folio follows its section). A path field's once, when the person moves on (below) |
+| `FormTableCell` | `set_form_table_cell` | `{"event":"form_table_cell","form":…,"row":0,"column":1,"text":…}` (no `column`: the row's first cell) |
+| `FormTableAdd` | `add_form_table_row` | `{"event":"form_table_add","form":…}` |
+| `FormTableRemove` | `remove_form_table_row` | `{"event":"form_table_remove","form":…,"row":0}` |
+| `FormSubmit` | `submit_form` | `{"event":"form_submit","form":…}` |
+| `DismissBanner` | `dismiss_banner` | `{"event":"banner_dismiss","banner":2}`: the banner by its number among the banners the session showed, counted as the window looked at them before and after each input (a banner of another text is another; one shown again after it went is another too), never by its worded sentence |
 | `DismissToast` | `dismiss_toast` | `{"event":"toast_dismiss","serial":3}`. A toast's Close and its 8 seconds are one event; both are written, since a replay's clock is not the window's. A replay closes a toast at its line only (the replay's clock, below) |
 | `DisabledClick` | `explain_disabled` | `{"event":"disabled_click","action":…,"params":…}` |
 | `JunctionRow` | `set_junction_row` | Not written: Alt+Up and Alt+Down send `junction.member` with the rows. A replay's junction popup focuses its first row |
@@ -614,10 +614,21 @@ runs an action line. The other ways the window reaches the shell are not inputs 
 the dock's layout (`set_layout`: the drags of the tile library's tabs and splitters, whose pointer paths egui_tiles
 reads), F1's context (`set_help_under`; `help.documentation` carries the topic), today's date (`set_today`), the
 window's geometry (`set_window`), the canvas's backend, the shortcut uses of the command search's ranking, the disk
-polls and the New project dialog's folders read again. A job's end or the print pre-dialog's build's, which the window
-takes in a frame of its own (`poll_jobs`), is written as `{"input":"wait","ms":100}` before the first input after it,
-a file dialog's answer too, so the replay takes the end there too (without it, a second export right after the first
-would be refused in the replay, the first still running there).
+polls and the New project dialog's folders read again. The ends of the exports and of the print pre-dialog's build,
+which the window takes in a frame of its own (`poll_jobs`), are written as one wait line before the first input after
+them, a file dialog's answer too, naming each by what a replay of the same lines has the same:
+`{"input":"wait","ms":100,"jobs":[3,1],"print":2}`, the jobs by their numbers in the session in the order the window
+took their ends, the build by its generation. The replay takes those ends there and no other (without the line, a second
+export right after the first would be refused in the replay, the first still running there; with a line that let every
+job go, an export the person cancelled after another one ended would be written).
+
+**One thing per line.** A line that stands for an input on one thing names it, and a record's replay acts only where it
+has the same: a wait line its jobs and build (above), a pick line its dialog (`for`), a form's line its form (`form`),
+a confirm its question (`for`), a banner's close its banner (`banner`), a toast's close its toast (`serial`). What a line
+names that the replay does not have is said in the transcript after the line's own: `{"lacks":{"jobs":[2]},"line":9}`
+(`{"lacks":{"form":"page.new"},…}`, `{"lacks":{"for":"file.open"},…}`), and an event or a pick line that lacks its
+thing does nothing. The other lines name their thing already: an action line its action and parameters, an ask or a
+disabled click its action.
 
 **The replay's clock.** Nothing of a record's replay happens by the runner's own time: the runner reads the header's
 `"clock":"lines"` and runs the window on its lines' clock (`Clock::Lines`), whose frames change no state. A script
@@ -626,7 +637,8 @@ seconds of frames, the canvas rests by the frame clock. What the window does by 
 
 | Clock | In the record | In a record's replay |
 |---|---|---|
-| A job's end: an export (PDF, table, package, DXF set) and the print pre-dialog's build | The wait line | Taken at the wait line only: an export waits before it writes its file (`ShellModel::hold_jobs`) and no frame or step takes an end, so a cancel before the line is a cancel there as in the window; the line takes the ends as a step that waited for them, so none is an unseen failure at the end |
+| A job's end: an export (PDF, table, package, DXF set) and the print pre-dialog's build | The wait line that names it | Taken at that line only: each export waits before it writes its file on a hold of its own (`ShellModel::hold_jobs`), which only the line that names it lets go, and no frame or step takes an end, so a cancel before the line is a cancel there as in the window; the line takes the ends as a step that waited for them, so none is an unseen failure at the end |
+| A file dialog standing open | The pick line | Open until its pick line answers it: frames meanwhile (a wait line's) answer nothing |
 | A QET import's, a re-import's, a drawing import's, a read's end, and the look for the recent projects' folders | None | A scripted window awaits each at the line that starts it, so its end waits for no time |
 | A toast's 8 seconds | `toast_dismiss` | Closed at its line only: the toast's time stops once it has faded in |
 | The canvas's rests (80 and 300 ms) | `canvas.dwell` | At its lines only: the canvas does not rest by itself |
@@ -661,9 +673,17 @@ only with `--record-session`, as the rest of the record.
 **What is never written.** A path the person did not choose as the record's own. Which values are paths, the actions
 say by their types: a parameter whose signature types it `path`, and a form's field whose form's action types it so.
 Each is written as its last part (`C:\…\Rookkast 7.ew` as `Rookkast 7.ew`), as a file dialog's answer is written as
-its name; a text of another type is written as typed, whatever it holds. So a value the window sends in a path
+its name; a text of another type is written as typed. So a value the window sends in a path
 parameter is a path and nothing else: New project's Create sends the built-in template as an empty `template`, and the
 wizard's logo file, typed, goes by `wizard.logo`, as Browse…'s answer does.
+
+Every parameter a file dialog answers and every form field that offers or holds paths of the machine is typed `path`
+(`ShellModel::need_path` asserts the one, a test that opens every form with a template of the person's own the other).
+The writer holds the promise as well, with what the session knows: at the one place a line is written, a text that
+names the home folder, the temporary folder, the folder the program was started in, the settings folder or an open
+project's folder (compared without regard to the separator and, on Windows, to case) is cut to its last part, the home
+folder itself to nothing, and a comment after the line says so (a comment that names one is left out), so a mistyped
+signature costs a replay's fidelity at that line, never the person's name.
 
 A path is not written while it is typed. Each key sets the field again in the window; the line of a screen's own
 control called with one path (New project's and the wizard's Folder, the wizard's logo) or of a form's path field is

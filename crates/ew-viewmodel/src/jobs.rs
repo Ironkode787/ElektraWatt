@@ -74,6 +74,16 @@ impl JobKind {
         }
     }
 
+    /// Whether it writes a file, under the file rule: an export, whose end the window takes from its thread in a frame
+    /// of its own and a session record's replay holds until the record's wait line names it (doc 16 §3.11). A print, a
+    /// drawing import and a read end in their own ways.
+    pub fn writes_file(self) -> bool {
+        match self {
+            JobKind::Pdf | JobKind::Table | JobKind::Dxf | JobKind::Package { .. } => true,
+            JobKind::Print | JobKind::Import | JobKind::Read => false,
+        }
+    }
+
     /// The key of the kind's label (`PDF export`) in [`crate::strings`].
     pub fn label_key(self) -> Key<'static> {
         match self {
@@ -149,6 +159,8 @@ pub struct JobEntry {
     /// never by a poll: `jobs.wait {}` picks the newest job no step waited for, so its choice does not depend on
     /// which poll took an end.
     pub(crate) waited: bool,
+    /// A replay's hold on this job alone ([`JobsState::hold`]); `None` otherwise.
+    pub(crate) held: Option<Gate>,
 }
 
 impl JobEntry {
@@ -172,8 +184,8 @@ pub struct JobsState {
     pub(crate) waker: Option<Waker>,
     /// The test gate and fault of the jobs started from now on (empty in a release build).
     pub(crate) hooks: TestHooks,
-    /// The hold of a session record's replay ([`JobsState::hold`]); `None` otherwise.
-    held: Option<Gate>,
+    /// Whether a session record's replay holds the export jobs ([`JobsState::hold`]).
+    holds: bool,
     /// The written file the window must hand to the system's file opener (Open PDF), taken once.
     pub(crate) open_request: Option<std::path::PathBuf>,
 }
@@ -246,31 +258,30 @@ impl JobsState {
         self.entries.iter_mut().find(|e| e.number == number)
     }
 
-    /// Holds the export jobs started from now on before they write their files, as a session record's replay runs
-    /// (doc 16 §3.11): a wait lets them go ([`JobsState::let_go`]), so a job ends where the record's wait line says,
-    /// never by how fast its thread ran, and a cancel before then is seen as the window saw it.
+    /// Holds each export job started from now on before it writes its file, as a session record's replay runs (doc 16
+    /// §3.11), each on a gate of its own: a wait line that names the job lets it go ([`JobsState::let_go`]) and no
+    /// other, so a job ends where the record says, never by how fast its thread ran, and a cancel before then is seen
+    /// as the window saw it.
     pub(crate) fn hold(&mut self) {
-        let gate = Gate::new();
-        gate.hold(RENAME);
-        self.held = Some(gate);
+        self.holds = true;
     }
 
     /// Whether the jobs are held ([`JobsState::hold`]).
     pub(crate) fn held(&self) -> bool {
-        self.held.is_some()
+        self.holds
     }
 
-    /// Lets the held jobs go on, for a wait that blocks on them, until [`JobsState::hold_again`].
-    pub(crate) fn let_go(&self) {
-        if let Some(gate) = &self.held {
+    /// Lets job `number` go on past its hold, for a wait that blocks on it.
+    pub(crate) fn let_go(&self, number: u64) {
+        if let Some(gate) = self.get(number).and_then(|e| e.held.as_ref()) {
             gate.open();
         }
     }
 
-    /// Holds the jobs started from now on again after a wait ([`JobsState::let_go`]).
-    pub(crate) fn hold_again(&self) {
-        if let Some(gate) = &self.held {
-            gate.hold(RENAME);
+    /// Lets every held job go on: the end of a run, and of the shell.
+    pub(crate) fn let_all_go(&self) {
+        for gate in self.entries.iter().filter_map(|e| e.held.as_ref()) {
+            gate.open();
         }
     }
 
@@ -377,10 +388,15 @@ impl JobsState {
         rev: u64,
         epoch: u64,
     ) -> std::io::Result<u64> {
+        let held = self.holds.then(|| {
+            let gate = Gate::new();
+            gate.hold(RENAME);
+            gate
+        });
         let options = JobOptions {
             name: kind.word().to_owned(),
             waker: self.waker.clone(),
-            gate: self.hooks.gate().or_else(|| self.held.clone()),
+            gate: self.hooks.gate().or_else(|| held.clone()),
         };
         let hooks = self.hooks.clone();
         let handle = Job::spawn(options, move |ctl| body(ctl, &hooks))?;
@@ -398,6 +414,7 @@ impl JobsState {
             cancel: None,
             unseen_failure: None,
             waited: false,
+            held,
         });
         self.trim();
         Ok(number)
@@ -429,6 +446,7 @@ impl JobsState {
             cancel: Some(cancel),
             unseen_failure: None,
             waited: false,
+            held: None,
         });
         self.trim();
         number
@@ -452,7 +470,7 @@ impl JobsState {
     pub(crate) fn stop_all(&mut self) -> Vec<(u64, JobEnd<ExportDone>)> {
         // A test gate would hold a cancelled job at its checkpoint: it is let go, and so is a replay's hold.
         self.hooks.release();
-        self.let_go();
+        self.let_all_go();
         let handles: Vec<(u64, Job<ExportDone>)> = self
             .entries
             .iter_mut()

@@ -62,6 +62,11 @@ impl ShellModel {
         self.project.as_ref().map(|p| p.name.as_str())
     }
 
+    /// The open project's folder, which a session record keeps out of its lines (doc 16 §3.11); never printed.
+    pub fn project_folder(&self) -> Option<&Path> {
+        self.project.as_ref().map(|p| p.dir.as_path())
+    }
+
     /// How the open project can be used.
     pub fn access(&self) -> Option<AccessMode> {
         self.project.as_ref().map(|p| p.access)

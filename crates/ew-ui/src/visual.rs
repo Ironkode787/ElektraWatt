@@ -18,7 +18,9 @@
 //!   `"closed":true` once the application has closed; `{"input":"answer_open","path":"plan.qet"}` runs no frame and
 //!   makes the next open file dialog answer with that file, resolved against the script's folder (without
 //!   it an open dialog answers Cancelled); `{"input":"pick","path":"plan.qet"}` answers the file dialog the line
-//!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled), and settles;
+//!   before asked for, of any kind, with that file (`{"input":"pick"}`: cancelled), and settles; a session record's
+//!   pick names the action whose dialog it answers (`"for":"file.open"`) and its wait line the jobs and the print
+//!   build whose ends it takes (`"jobs":[3,1]`, `"print":2`), below;
 //! - a frame line (`{"frame":"t0003.png"}`, optional `"settle":false` for a look, `"zoom":[x,y,w,h]`, and
 //!   `"paint":false` for a replay that settles as the run did but paints nothing): the
 //!   current frame painted to `<frames>/<file>`; one transcript line `{"frame","sha256"}` without a step number (a
@@ -52,8 +54,12 @@
 //! density comfortable, language `en`, the bundled fonts, `ui_scale` 1, the CPU canvas, the caret's blink off; the
 //! canvas's tiles and the page view's image are waited for in the frame that asked for them, and a running job is
 //! waited for by blocking on it, never on time. A session record's header says `"clock":"lines"` (doc 16 §3.11): its
-//! replay runs on [`crate::clock::Clock::Lines`], whose time changes no state; a job ends at a wait line only, a toast
-//! closes at its line only, the canvas rests at its lines only. Its header's `"paths":"names"` says that each path of
+//! replay runs on [`crate::clock::Clock::Lines`], whose time changes no state; a job ends at the wait line that names
+//! it only, a file dialog stands open until its pick line, a toast closes at its line only, the canvas rests at its
+//! lines only. A line acts only on the one thing it names (a job, a dialog, a form, a question, a banner by its number
+//! among the banners shown, a toast by its serial); one the replay does not have is said after the line's own
+//! transcript line (`{"lacks":{"jobs":[2]},"line":9}`), and an event or a pick line that lacks its thing does nothing.
+//! Its header's `"paths":"names"` says that each path of
 //! its lines (an action's parameter its signature types `path`, a form's field its form's action types so) is a name,
 //! which the runner finds in the script's folder as it finds a pick's.
 
@@ -73,7 +79,7 @@ use ew_viewmodel::strings;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::app::{App, Pick, Platform};
+use crate::app::{App, Pick, PickReply, Platform};
 use crate::headless::{HeadlessArgs, ScriptSource};
 use crate::offscreen::Offscreen;
 
@@ -263,9 +269,23 @@ struct VisualPlatform {
     answer: Rc<RefCell<Option<PathBuf>>>,
     /// The answer of the dialog a pick input stands for ([`Input::Pick`]), whatever its kind.
     picked: Rc<RefCell<Option<Pick>>>,
+    /// The open dialog of a session record's replay, which stands open until its pick line answers it
+    /// ([`Driver::hold_dialogs`]); `None` while none is open or the dialogs answer at once.
+    open: Rc<RefCell<Option<std::sync::mpsc::Sender<Pick>>>>,
+    /// Whether the dialogs stand open until their pick lines.
+    holds: Rc<std::cell::Cell<bool>>,
 }
 
 impl Platform for VisualPlatform {
+    fn start_pick(&mut self, prompt: Prompt, file_name: Option<String>, _: &egui::Context) -> PickReply {
+        if !self.holds.get() {
+            return PickReply::Now(self.pick(prompt, file_name));
+        }
+        let (answer, reply) = std::sync::mpsc::channel();
+        *self.open.borrow_mut() = Some(answer);
+        PickReply::Later(reply)
+    }
+
     fn pick(&mut self, prompt: Prompt, file_name: Option<String>) -> Pick {
         if let Some(pick) = self.picked.take() {
             return pick;
@@ -400,6 +420,16 @@ pub enum Input {
         /// Milliseconds.
         ms: u32,
     },
+    /// A session record's wait line (doc 16 §3.11): the ends of the jobs and the print build the window took before
+    /// its next input, taken here in that order, then the frames of a wait.
+    Ends {
+        /// Milliseconds.
+        ms: u32,
+        /// The jobs by their numbers in the session, in the order the window took their ends.
+        jobs: Vec<u64>,
+        /// The print pre-dialog's build by its generation.
+        print: Option<u64>,
+    },
     /// The next open file dialog answers with this file, resolved against the script's folder; without
     /// one an open dialog answers Cancelled. No frame runs.
     AnswerOpen {
@@ -412,6 +442,8 @@ pub enum Input {
     Pick {
         /// The file, as the script names it.
         path: Option<String>,
+        /// The action whose dialog it answers (`for`), which a record's replay must have open.
+        asked_by: Option<String>,
     },
 }
 
@@ -558,8 +590,9 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
         "type" => &["text"],
         "key" => &["chord", "repeat"],
         "hover" => &["x", "y"],
-        "wait" => &["ms"],
-        "answer_open" | "pick" => &["path"],
+        "wait" => &["ms", "jobs", "print"],
+        "answer_open" => &["path"],
+        "pick" => &["path", "for"],
         other => return Err(format!("unknown input `{other}`")),
     };
     // A file the script names: 1 to 260 characters without control characters.
@@ -643,11 +676,36 @@ pub fn parse_input_in(o: &Map<String, Value>, g: Geometry) -> Result<Input, Stri
                 None => None,
                 Some(_) => Some(file()?),
             },
+            asked_by: match o.get("for") {
+                None => None,
+                Some(Value::String(action)) => Some(action.clone()),
+                Some(_) => return Err("`for` names the action that asked for the dialog".to_owned()),
+            },
         },
-        _ => match o.get("ms").and_then(Value::as_u64) {
-            Some(ms @ 100..=5000) => Input::Wait { ms: ms as u32 },
-            _ => return Err("`ms` is 100 to 5000".to_owned()),
-        },
+        _ => {
+            let ms = match o.get("ms").and_then(Value::as_u64) {
+                Some(ms @ 100..=5000) => ms as u32,
+                _ => return Err("`ms` is 100 to 5000".to_owned()),
+            };
+            let jobs = match o.get("jobs") {
+                None => Vec::new(),
+                Some(Value::Array(items)) if !items.is_empty() => items
+                    .iter()
+                    .map(|n| n.as_u64().filter(|n| *n > 0))
+                    .collect::<Option<_>>()
+                    .ok_or_else(|| "`jobs` is a list of job numbers".to_owned())?,
+                Some(_) => return Err("`jobs` is a list of job numbers".to_owned()),
+            };
+            let print = match o.get("print") {
+                None => None,
+                Some(n) => Some(n.as_u64().ok_or_else(|| "`print` is a whole number".to_owned())?),
+            };
+            if jobs.is_empty() && print.is_none() {
+                Input::Wait { ms }
+            } else {
+                Input::Ends { ms, jobs, print }
+            }
+        }
     })
 }
 
@@ -788,6 +846,14 @@ pub struct Driver {
     answer: Rc<RefCell<Option<PathBuf>>>,
     /// The platform's answer to the dialog a pick input stands for.
     picked: Rc<RefCell<Option<Pick>>>,
+    /// The file dialog that stands open until its pick line, in a record's replay ([`Driver::hold_dialogs`]).
+    open: Rc<RefCell<Option<std::sync::mpsc::Sender<Pick>>>>,
+    /// Whether the file dialogs stand open until their pick lines.
+    holds: Rc<std::cell::Cell<bool>>,
+    /// The banners the window showed, counted as a session record counts them (doc 16 §3.11).
+    banners: crate::session_record::BannerSeen,
+    /// What the last line named that the replay does not have ([`crate::session_record::lacks`]).
+    lacking: Option<Value>,
     /// The new IDs of the sessions the shell makes: a record's ids lines are given to it (doc 16 §3.11).
     ids: IdTape,
 }
@@ -869,10 +935,14 @@ impl Driver {
         crate::app::setup(&ctx);
         let answer = Rc::new(RefCell::new(None));
         let picked = Rc::new(RefCell::new(None));
+        let open = Rc::new(RefCell::new(None));
+        let holds = Rc::new(std::cell::Cell::new(false));
         let platform = VisualPlatform {
             base: base.clone(),
             answer: answer.clone(),
             picked: picked.clone(),
+            open: open.clone(),
+            holds: holds.clone(),
         };
         Ok(Driver {
             app: Some(App::new(
@@ -902,8 +972,21 @@ impl Driver {
             script_dir: base,
             answer,
             picked,
+            open,
+            holds,
+            banners: crate::session_record::BannerSeen::default(),
+            lacking: None,
             ids,
         })
+    }
+
+    /// Runs a session record's replay from now on (doc 16 §3.11): by its lines ([`App::replay_by_lines`]), and each
+    /// file dialog stands open, as the window's stood, until its pick line answers it.
+    fn hold_dialogs(&mut self) {
+        if let Some(app) = self.app.as_mut() {
+            app.replay_by_lines();
+            self.holds.set(true);
+        }
     }
 
     /// Resolves the paths of `answer_open` inputs against `dir` (the script's folder; by default the folder the file
@@ -1220,12 +1303,12 @@ impl Driver {
             *self.answer.borrow_mut() = Some(self.script_dir.join(path));
             return;
         }
-        // A pick's answer is there before any frame of the input runs (the first input's settle answers it too).
-        if let Input::Pick { path } = input {
-            *self.picked.borrow_mut() = Some(match path {
-                Some(p) => Pick::Path(self.script_dir.join(p)),
-                None => Pick::Cancelled,
-            });
+        // A pick's answer is there before any frame of the input runs (the first input's settle answers it too); in a
+        // record's replay the dialog stands open until its line answers it below.
+        if let Input::Pick { path, .. } = input
+            && !self.holds.get()
+        {
+            *self.picked.borrow_mut() = Some(self.pick_of(path.as_deref()));
         }
         // An input acts on what the last frame laid out: before the first input the window has been on screen.
         if self.frames == 0 {
@@ -1296,15 +1379,39 @@ impl Driver {
                 let ev = self.pointer_event(*at);
                 self.frame(vec![ev]);
             }
-            Input::Wait { ms } => {
-                // A record's replay takes here the ends of the jobs the window saw end before its next input.
-                if let Some(app) = self.app.as_mut().filter(|a| a.by_lines()) {
-                    app.shell_mut().wait_jobs_seen();
-                    app.shell_mut().wait_print();
+            Input::Wait { ms } => self.wait_frames(*ms),
+            // A record's wait line: the ends it names, in its order, and no other; what the replay does not run is
+            // said in its transcript.
+            Input::Ends { ms, jobs, print } => {
+                if let Some(app) = self.app.as_mut() {
+                    let shell = app.shell_mut();
+                    let absent = shell.take_job_ends(jobs);
+                    let mut lacking = Map::new();
+                    if !absent.is_empty() {
+                        lacking.insert("jobs".to_owned(), Value::from(absent));
+                    }
+                    if let Some(generation) = print.filter(|g| !shell.take_print_end(*g)) {
+                        lacking.insert("print".to_owned(), Value::from(generation));
+                    }
+                    self.lacking = (!lacking.is_empty()).then_some(Value::Object(lacking));
                 }
-                let n = (f64::from(*ms) / 1000.0 / FRAME_S).ceil() as u32;
-                for _ in 0..n {
-                    self.frame(Vec::new());
+                self.wait_frames(*ms);
+            }
+            // In a record's replay the dialog its line names stands open: its answer goes to it, and the next frame
+            // takes it. A dialog of another action stays open, and the line says what it lacks.
+            Input::Pick { path, asked_by } if self.holds.get() => {
+                self.frame(Vec::new());
+                let open = self.open.borrow_mut().take();
+                let asking = self.app.as_ref().and_then(App::asking);
+                match open {
+                    Some(dialog) if asked_by.is_none() || asking == asked_by.as_deref() => {
+                        let _ = dialog.send(self.pick_of(path.as_deref()));
+                        self.frame(Vec::new());
+                    }
+                    other => {
+                        *self.open.borrow_mut() = other;
+                        self.lacking = Some(json!({ "for": asked_by }));
+                    }
                 }
             }
             // The next frame's start answers the dialog the line before asked for; the answer answers no later one.
@@ -1316,6 +1423,19 @@ impl Driver {
             Input::AnswerOpen { .. } => {}
         }
         self.settle();
+    }
+
+    /// Frames of the frame clock until `ms` milliseconds have passed.
+    fn wait_frames(&mut self, ms: u32) {
+        let n = (f64::from(ms) / 1000.0 / FRAME_S).ceil() as u32;
+        for _ in 0..n {
+            self.frame(Vec::new());
+        }
+    }
+
+    /// The answer of a pick input: its file in the script's folder, or cancelled.
+    fn pick_of(&self, path: Option<&str>) -> Pick {
+        path.map_or(Pick::Cancelled, |p| Pick::Path(self.script_dir.join(p)))
     }
 
     /// One key press and release, as `egui-winit` reports it: Ctrl+C, Ctrl+X and Ctrl+V become the clipboard's
@@ -1847,10 +1967,8 @@ fn drive(
         // paths are names in its folder.
         if header && parser.header_seen() {
             use crate::session_record::{BY_LINES, NAMED_PATHS, says};
-            if says(&raw, BY_LINES)
-                && let Some(app) = driver.app.as_mut()
-            {
-                app.replay_by_lines();
+            if says(&raw, BY_LINES) {
+                driver.hold_dialogs();
             }
             named_paths = says(&raw, NAMED_PATHS);
         }
@@ -1924,13 +2042,20 @@ fn drive(
             Line::Event(value, event) => {
                 number += 1;
                 if let Some(app) = driver.app.as_mut() {
+                    // A record's line acts only on what it names: the form, the question, the banner, the toast.
+                    driver.banners.look(app.shell());
+                    let there = crate::session_record::There::of(app.shell(), &driver.banners);
+                    let line = value.as_object().filter(|_| app.by_lines());
+                    driver.lacking =
+                        line.and_then(|o| crate::session_record::lacks(&event, o, &there, app.shell()));
                     let event = if named_paths {
-                        let form = crate::session_record::open_form(app.shell());
-                        crate::session_record::event_found_in(&event, form, &driver.script_dir)
+                        crate::session_record::event_found_in(&event, there.form, &driver.script_dir)
                     } else {
                         event
                     };
-                    app.apply(event);
+                    if driver.lacking.is_none() {
+                        app.apply(event);
+                    }
                     // The model changed under the window, as after an action line.
                     driver.last_delay = None;
                     if driver.shell_mut().should_quit() {
@@ -1962,6 +2087,14 @@ fn drive(
                     Value::from(request.file.as_str())
                 ))?;
             }
+        }
+        // The banners counted after each line, as a record counts them after each input; what a record's line named
+        // that the replay does not have, said after its line (`{"lacks":{"jobs":[2]},"line":9}`).
+        if let Some(app) = driver.app.as_ref() {
+            driver.banners.look(app.shell());
+        }
+        if let Some(lacks) = driver.lacking.take() {
+            sink(&format!("{{\"lacks\":{lacks},\"line\":{}}}", i + 1))?;
         }
     }
     Ok(match parser.finish() {

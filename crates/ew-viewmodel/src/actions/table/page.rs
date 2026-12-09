@@ -109,7 +109,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     // Use the frames of a template…: the frame's Properties row, and the palette.
     with_params(
-        "template?:text",
+        "template?:path",
         act(
             "frame.adopt",
             Command,
@@ -121,7 +121,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "path?:text",
+        "path?:path",
         hidden(act(
             "frame.picture",
             Command,
