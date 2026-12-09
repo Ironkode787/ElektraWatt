@@ -509,6 +509,7 @@ var-type-channel-binding = kanaalnummer
 var-type-address = adres
 var-type-tag-counter = kenmerkteller
 var-type-device-ref = apparaat
+var-type-text-slots = tekstvakken
 macro-failed-value = De macro kan niet worden ingevoegd met de waarde die voor { $p0 } is getypt.
 tool-layout_place = Apparaat plaatsen
 tool-gland_place = Wartels plaatsen

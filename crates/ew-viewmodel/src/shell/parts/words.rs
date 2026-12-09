@@ -7,23 +7,27 @@
 use crate::key;
 use crate::strings::text;
 
-/// The word of a macro variable's type in the UI language: the words `macro.insert`'s coercion refusals use for it (a
-/// `tag_counter` takes "a tag counter (an integer from 1)", so it is "tag counter", "kenmerkteller"); a type this
-/// version does not know is its key with spaces. The window never prints a raw type key.
+/// The word of a macro variable's type (`ty` as the format writes it, `tag_counter`) in the UI language: the words
+/// `macro.insert`'s coercion refusals use for it (a `tag_counter` takes "a tag counter (an integer from 1)", so it is
+/// "tag counter", "kenmerkteller"). The match names every type this version knows, so a new one does not build until
+/// it has its word; a type of a newer format is its key with spaces. The window never prints a raw type key.
 pub fn var_type_word(ty: &str) -> String {
-    let key = match ty {
-        "text" => key!("var-type-text"),
-        "ident" => key!("var-type-ident"),
-        "number" => key!("var-type-number"),
-        "bool" => key!("var-type-bool"),
-        "state" => key!("var-type-state"),
-        "part" => key!("var-type-part"),
-        "process_tag" => key!("var-type-process-tag"),
-        "channel_binding" => key!("var-type-channel-binding"),
-        "address" => key!("var-type-address"),
-        "tag_counter" => key!("var-type-tag-counter"),
-        "device_ref" => key!("var-type-device-ref"),
-        other => return other.replace('_', " "),
+    use ew_api::VarType as T;
+    let known = serde_json::from_value::<T>(serde_json::Value::from(ty)).ok();
+    let key = match known {
+        Some(T::Text) => key!("var-type-text"),
+        Some(T::Ident) => key!("var-type-ident"),
+        Some(T::Number) => key!("var-type-number"),
+        Some(T::Bool) => key!("var-type-bool"),
+        Some(T::State) => key!("var-type-state"),
+        Some(T::Part) => key!("var-type-part"),
+        Some(T::ProcessTag) => key!("var-type-process-tag"),
+        Some(T::ChannelBinding) => key!("var-type-channel-binding"),
+        Some(T::Address) => key!("var-type-address"),
+        Some(T::TagCounter) => key!("var-type-tag-counter"),
+        Some(T::DeviceRef) => key!("var-type-device-ref"),
+        Some(T::TextSlots) => key!("var-type-text-slots"),
+        Some(T::Unknown(_)) | None => return ty.replace('_', " "),
     };
     text(key).to_owned()
 }

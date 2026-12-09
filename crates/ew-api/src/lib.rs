@@ -286,6 +286,8 @@ pub use ew_schema::PartyRole;
 pub use ew_schema::ProjectKind;
 /// A list kind (doc 09 §2.4): the new-project wizard's standard layout names its report blocks by it.
 pub use ew_schema::ReportKind;
+/// A macro variable's type (doc 07 §2.7): the window names each by a word of its own, a match the compiler checks.
+pub use ew_schema::VarType;
 pub use ew_schema::next_by_last_number;
 /// Assets (doc 05 §13.3): the reference a record stores, the sniffer and the base64 form of command parameters.
 pub use ew_schema::{

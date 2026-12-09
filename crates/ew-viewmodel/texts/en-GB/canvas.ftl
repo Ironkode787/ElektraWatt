@@ -556,6 +556,7 @@ var-type-channel-binding = channel number
 var-type-address = address
 var-type-tag-counter = tag counter
 var-type-device-ref = device
+var-type-text-slots = text slots
 macro-failed-value = The macro cannot be inserted with the value typed for { $p0 }.
 tool-layout_place = Place device
 tool-gland_place = Place glands
