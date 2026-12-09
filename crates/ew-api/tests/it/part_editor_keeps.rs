@@ -72,14 +72,15 @@ fn kept(number: &str, odd: impl Fn(&mut Value)) {
     assert_eq!(after, before, "{number}");
 }
 
-/// Every object of `v` that is an item of the array at `path` (a member name each), given the member `x_walk`.
+/// Every object of `v` that is an item of the array at `path` (a member name each), given the member `x_walk`; the
+/// array holds at least one, so that the member is there to lose.
 fn unknown_in(v: &mut Value, path: &[&str]) {
     let mut at = v;
     for p in path {
         at = &mut at[*p];
     }
     match at {
-        Value::Array(items) => items.iter_mut().filter_map(Value::as_object_mut).for_each(|o| {
+        Value::Array(items) if !items.is_empty() => items.iter_mut().filter_map(Value::as_object_mut).for_each(|o| {
             o.insert("x_walk".into(), json!(1));
         }),
         Value::Object(o) => {
@@ -192,38 +193,25 @@ fn a_changed_core_row_keeps_the_core_it_was_opened_from() {
     );
 }
 
+/// A terminal's levels, a PLC card's channels, a contactor's contacts and connection points, a member the editor has
+/// no field for in every item of each: saved after another field changed, each part comes back as it was, so a section
+/// that the save reads again and drops a member of fails here.
 #[test]
-fn a_terminals_levels_keep_what_the_editor_cannot_show() {
+fn every_section_keeps_what_the_editor_cannot_show() {
     kept("EW-GEN-TRM-1", |v| {
         unknown_in(v, &["cp_pattern"]);
         unknown_in(v, &["function_template"]);
     });
-}
-
-#[test]
-fn a_plc_cards_channels_keep_what_the_editor_cannot_show() {
     kept("EW-GEN-DI-1", |v| {
         unknown_in(v, &["sections", "plc"]);
         unknown_in(v, &["sections", "plc", "channels"]);
         unknown_in(v, &["sections", "plc", "io"]);
         unknown_in(v, &["cp_pattern"]);
     });
-}
-
-#[test]
-fn a_contactors_contacts_keep_what_the_editor_cannot_show() {
     kept("EW-GEN-CON-1", |v| {
         unknown_in(v, &["function_template"]);
-        if v["contacts"].as_array().is_some_and(|c| !c.is_empty()) {
-            unknown_in(v, &["contacts"]);
-            v["contacts"][0]["special"] = json!("WALK");
-        }
-    });
-}
-
-#[test]
-fn connection_points_keep_what_the_editor_cannot_show() {
-    kept("EW-GEN-CON-1", |v| {
+        unknown_in(v, &["contacts"]);
+        v["contacts"][0]["special"] = json!("WALK");
         unknown_in(v, &["cp_pattern"]);
         v["cp_pattern"][0]["csa_min"] = json!("0.205");
         v["cp_pattern"][0]["twin_ferrule"] = json!(true);
