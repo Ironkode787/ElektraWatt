@@ -331,9 +331,8 @@ impl Frame {
         let submit = Submit::from(self.origin());
         #[cfg(debug_assertions)]
         let fault = self.jobs.hooks.panic_at == Some("table-read");
-        let frame: &mut Frame = self;
-        let calls = &frame.calls;
-        let Some(project) = &mut frame.project else {
+        let calls = &self.calls;
+        let Some(project) = &mut self.project else {
             return Outcome::Done;
         };
         let options = ImportTableOptions {

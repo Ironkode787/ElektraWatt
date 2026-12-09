@@ -1012,8 +1012,7 @@ impl Frame {
     /// outcome a waiting step reports.
     pub(super) fn finish_job(&mut self, number: u64, end: JobEnd<ExportDone>) -> Outcome {
         let current = self.project.as_ref().map(|p| (p.epoch, p.session.world().rev.0));
-        let frame: &mut Frame = self;
-        let Some(entry) = frame.jobs.get_mut(number) else {
+        let Some(entry) = self.jobs.get_mut(number) else {
             return Outcome::Done;
         };
         entry.handle = None;
@@ -1027,7 +1026,7 @@ impl Frame {
                 // The file's name, the page count, the size and the folder it is in;
                 // a DXF set's folder, which holds one file per page. A file this session's log
                 // already names as exported says "again", so a second export visibly changes the toast it replaces.
-                let again = frame.notes.entries().any(|n| {
+                let again = self.notes.entries().any(|n| {
                     n.key == "export"
                         && n.offers
                             .first()

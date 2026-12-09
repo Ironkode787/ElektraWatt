@@ -200,19 +200,18 @@ impl Frame {
     fn fetch_preview_lists(&mut self) {
         self.preview.clear();
         let rows = self.page_rows().to_vec();
-        let frame: &mut Frame = self;
-        let calls = &frame.calls;
-        let (Some(project), Some(card)) = (&frame.project, frame.property_grid.card.as_ref()) else {
+        let calls = &self.calls;
+        let (Some(project), Some(card)) = (&self.project, self.property_grid.card.as_ref()) else {
             return;
         };
         let Ok(preview) = &card.preview.result else {
             return;
         };
         bump(calls, |c| c.preview_entities += 1);
-        frame.preview.entities = project.session.preview_entities(preview);
+        self.preview.entities = project.session.preview_entities(preview);
         // A copy of pages says first what it leaves out and what continues outside it; a move what stays; an update
         // what changes.
-        frame.preview.notices = match &card.origin {
+        self.preview.notices = match &card.origin {
             CardOrigin::PageCopy { rows, .. } => rows
                 .iter()
                 .cloned()
@@ -227,8 +226,7 @@ impl Frame {
                 .collect(),
             _ => Vec::new(),
         };
-        frame
-            .preview
+        self.preview
             .notices
             .extend(super::tools::preview_notices(&preview.outcome().notices));
         let position = |page: Uuid| rows.iter().position(|r| r.id == page);
@@ -240,7 +238,7 @@ impl Frame {
         pages.sort_unstable();
         // A page whose folio the card changes is named by both folios, read from the candidate model.
         let after = project.session.preview_folios(preview);
-        frame.preview.pages = pages
+        self.preview.pages = pages
             .into_iter()
             .map(|i| {
                 let folio = rows[i].folio.clone();
@@ -260,7 +258,7 @@ impl Frame {
             .map(|t| (t.before.clone(), t.after.clone()))
             .collect();
         tags.sort_by(|a, b| crate::shell::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
-        frame.preview.tags = tags;
+        self.preview.tags = tags;
         // A text's page and its folio as the card leaves them: a representation the card makes (the interruption points
         // of a move) and a page it makes (Move to page's new page) are in the candidate only, and a row read from the
         // model as it stands had nothing before its colon.
@@ -301,7 +299,7 @@ impl Frame {
                 .then_with(|| a.1.before.cmp(&b.1.before))
                 .then_with(|| a.1.after.cmp(&b.1.after))
         });
-        frame.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
+        self.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
         // Each with the wire's two ends, so that a person knows which wire a number is on (doc 08 §5.4).
         let changes = &card.preview.derived.wires;
         let keys: Vec<Uuid> = changes.iter().map(|w| w.key.as_uuid()).collect();
@@ -321,7 +319,7 @@ impl Frame {
             .collect();
         // In the order of the new numbers (doc 08 §5.4).
         wires.sort_by(|a, b| crate::shell::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
-        frame.preview.wires = wires;
+        self.preview.wires = wires;
     }
 
     /// `preview.show {on?}`: shows or closes the Preview tab; closing it with a card pending cancels the card.
@@ -403,9 +401,8 @@ impl Frame {
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
-        let frame: &mut Frame = self;
-        let calls = &frame.calls;
-        let Some(project) = &mut frame.project else {
+        let calls = &self.calls;
+        let Some(project) = &mut self.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

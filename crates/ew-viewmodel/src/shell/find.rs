@@ -341,9 +341,8 @@ impl Frame {
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
-        let frame: &mut Frame = self;
-        let calls = &frame.calls;
-        let Some(project) = &mut frame.project else {
+        let calls = &self.calls;
+        let Some(project) = &mut self.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);

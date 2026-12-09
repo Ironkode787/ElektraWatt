@@ -396,19 +396,18 @@ impl Frame {
     /// Fetches the Messages table when it is not of the current revision (one counted `navigator_table` call).
     pub(super) fn fetch_messages_table(&mut self) {
         let rev = self.revision();
-        let frame: &mut Frame = self;
-        let Some(project) = &frame.project else { return };
-        let Some(n) = frame.navs.get(&NavKind::Messages) else {
+        let Some(project) = &self.project else { return };
+        let Some(n) = self.navs.get(&NavKind::Messages) else {
             return;
         };
         if n.table().is_some_and(|t| Some(t.rev) == rev) {
             return;
         }
-        let table = Self::messages_table_of(project, &frame.messages);
-        if let Some(n) = frame.navs.get_mut(&NavKind::Messages) {
+        let table = Self::messages_table_of(project, &self.messages);
+        if let Some(n) = self.navs.get_mut(&NavKind::Messages) {
             n.table = Some(std::sync::Arc::new(table));
         }
-        frame.messages.scheme = Some(if frame.messages.migration && project.session.has_lineage() {
+        self.messages.scheme = Some(if self.messages.migration && project.session.has_lineage() {
             strings::text(key!("messages-scheme-migration"))
         } else {
             project.session.online_scheme().name
@@ -1092,9 +1091,8 @@ impl Frame {
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
         let submit = Submit::from(self.origin());
-        let frame: &mut Frame = self;
-        let calls = &frame.calls;
-        let Some(project) = &mut frame.project else {
+        let calls = &self.calls;
+        let Some(project) = &mut self.project else {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
