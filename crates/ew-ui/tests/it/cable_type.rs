@@ -103,7 +103,7 @@ fn a_cable_type_is_made_in_the_cable_form_and_chosen_there() {
         other => panic!("not the editor: {other:?}"),
     }
     fill(&mut d, "Part number", "CTRL-4G2.5");
-    fill(&mut d, "Cross-section (mm²)", "2.5");
+    fill(&mut d, "Cross-section", "2.5");
     // The dialog's Save, the last of that name (the command bar has one too).
     crate::own_parts::press(&mut d, "Save");
     // Back in the Cable form, the new type chosen and written as the type.
@@ -154,7 +154,7 @@ fn a_new_part_of_kind_cable_has_the_cable_section() {
         Outcome::Done
     );
     shown(&mut d);
-    for label in ["Number of cores", "Cross-section (mm²)", "Outer diameter (mm)"] {
+    for label in ["Number of cores", "Cross-section", "Outer diameter (mm)"] {
         assert!(d.find(label).is_some(), "{label}");
     }
     d.shell_mut().shutdown();
