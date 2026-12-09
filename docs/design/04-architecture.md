@@ -373,11 +373,12 @@ uses: the other files directly under `shell/` and the crate's other root modules
   are views of the same `ShellModel`; `ShellModel` derefs to `Whole`, `Whole` to `Frame`, `Area<S>` to `Whole`, and
   nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches or runs a
   job's end and reaches no area is `Whole`'s; one that reaches an area is still `ShellModel`'s, in its file, until
-  that area is converted. `Frame` cannot call an area: it has no field of `Areas`, no lens and no face, so such a
-  call does not compile. `Whole` adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked
-  against the table when it compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the
-  frame and the state apart) and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut
-  Whole`.
+  that area is converted, and so is one that reaches no area itself but hands the shell to a function that takes
+  `&ShellModel` (a row's gate, `command_bar::key_name`, `status::selection_text`, `creation::section_of`). `Frame`
+  cannot call an area: it has no field of `Areas`, no lens and no face, so such a call does not compile. `Whole`
+  adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it
+  compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
+  and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
 
 **Decided, not built** (the areas are converted one at a time, plc first; [ADR-0035](../adr/0035-homes-order-texts-shell.md)
 amendment 5 holds the decisions, the frame's surface and the rule):

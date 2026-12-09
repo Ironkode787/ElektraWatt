@@ -234,32 +234,39 @@ on. A later package that writes into this ADR takes the next amendment's number.
 3. **The frame's surface**, by the level that holds it (most called first; files and calls from areas):
    - `Frame`: the shared fields, which areas name about 1,500 times (`project` 349, `tools` 333, `props` 200,
      `dialog` 162), and the methods that use only them: `notify(&mut self, text: String, undo: bool)` 35/74;
-     `open_dialog(&mut self, dialog: Dialog) -> Outcome` 35/58; `project_session(&self) -> Option<&Session>` 22/93;
-     `revision(&self) -> Option<u64>` 21/50; `page_rows(&self) -> &[PageRow]` 19/43;
-     `in_form_of(&self, action: &str) -> bool` 18/52; `need_path(&mut self, action: &'static str, prompt: Prompt,
-     param: &'static str, p: &Map<String, Value>) -> Outcome` 18/37; `form_failed(&mut self, action: &str,
-     message: String) -> Outcome` 16/87; `save_settings(&mut self)` 12/30; `page_index(&self) -> usize` 10/21;
-     `has_project(&self) -> bool` 10/18; `form_done(&mut self, action: &str, out: Outcome) -> Outcome` 9/17;
-     `is_writable(&self) -> bool` 9/14.
+     `project_session(&self) -> Option<&Session>` 22/93; `revision(&self) -> Option<u64>` 21/50;
+     `page_rows(&self) -> &[PageRow]` 19/43; `in_form_of(&self, action: &str) -> bool` 18/52; `need_path(&mut
+     self, action: &'static str, prompt: Prompt, param: &'static str, p: &Map<String, Value>) -> Outcome` 18/37;
+     `form_failed(&mut self, action: &str, message: String) -> Outcome` 16/87; `save_settings(&mut self)` 12/30;
+     `page_index(&self) -> usize` 10/21; `has_project(&self) -> bool` 10/18; `form_done(&mut self, action: &str,
+     out: Outcome) -> Outcome` 9/17; `is_writable(&self) -> bool` 9/14.
    - `Whole`: what runs actions or reaches an area. `dispatch(&mut self, action: &ActionId, params: &Value) ->
      Outcome`; `run_handler(&mut self, action: &ActionId, params: &Map<String, Value>) -> Outcome`;
-     `menu_item(&self, id: &str) -> Option<ActionItem>` and `aimed`; `lens::<S>(&self) -> &Area<S>` and
-     `lens_mut::<S>(&mut self) -> &mut Area<S>` (not `area`: that is the frame's canvas area); the areas' faces
-     (decision 6); and a frame file's method that reaches areas only through their faces, `impl Whole` where it
-     stands: `canvas(&self) -> Option<&CanvasModel>` 24/93 and `current_folio(&self) -> Option<&str>` 14/24 read
-     plc's `station_tab` and become `Whole`'s in plc's package. While the areas they reach are not converted, a
-     forward for each frame method that a converted area needs and that still calls an unconverted area:
-     `run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome` 22/48 (parts, properties),
-     `activate_tool(&mut self, tool: Box<dyn Tool>)` 13/27 (every area, through the tool host's steps), for plc
-     also `move_keep` (schematic). Such a forward is one line in `shell/whole.rs`, `ShellModel::run_commit(&mut
-     self.shell, cmd)`, which stops compiling when the method leaves `ShellModel`, and is then deleted.
+     `lens::<S>(&self) -> &Area<S>` and `lens_mut::<S>(&mut self) -> &mut Area<S>` (not `area`: that is the
+     frame's canvas area); the areas' faces (decision 6); and a frame file's method that reaches areas only through
+     their faces, `impl Whole` where it stands: `canvas(&self) -> Option<&CanvasModel>` 24/93 and
+     `current_folio(&self) -> Option<&str>` 14/24 read plc's `station_tab` and become `Whole`'s in plc's package.
+     `menu_item(&self, id: &str) -> Option<ActionItem>` and `aimed` stay methods of `ShellModel`: they hand the
+     shell to `actions::item_of`, and a row's gate takes `&ShellModel` (decision 5); an area that needs one reaches
+     it through a forward in `shell/whole.rs`, written as `dispatch`'s is, which the first package that needs it
+     adds. While the areas they reach are not converted, a forward for each frame method that a converted area
+     needs and that still calls an unconverted area: `open_dialog(&mut self, dialog: Dialog) -> Outcome` 35/58
+     (schematic: it closes schematic's Potential panel, so it stays on `ShellModel` until schematic is converted,
+     and `Whole::open_dialog` forwards to it), `run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome` 22/48
+     (parts, properties), `activate_tool(&mut self, tool: Box<dyn Tool>)` 13/27 (every area, through the tool
+     host's steps), for plc also `move_keep` (schematic). Such a forward is one line in `shell/whole.rs`,
+     `ShellModel::run_commit(&mut self.shell, cmd)`, which stops compiling when the method leaves `ShellModel`, and
+     is then deleted.
    - `Area<S>`: `state(&self) -> &S`, `state_mut(&mut self) -> &mut S`, `split(&mut self) -> (&mut Frame, &mut
      S)`, and `later(f: impl FnOnce(&mut Area<S>) -> Outcome + Send + 'static) -> Finish`, a job's end run on the
      shell seen as the area's. `Finish` (`read_jobs.rs`) takes `&mut Whole`: a closure over it reaches no more
      than the area that builds it.
    - Not on it: `ShellModel`'s own methods (the closing steps), which no lens reaches; another area's functions,
-     but those it offers. Of the 884 methods of frame files, 255 reach an area or dispatch; the frame's package
-     sorts them (decision 10).
+     but those it offers. Of the methods of the frame files and of `shell.rs` (its constructors, `dispatch` and
+     `dispatch_unlogged` aside), the frame's package found 565 that use the frame alone (`Frame`'s), 8 that
+     dispatch or run a job's end and reach no area (`Whole`'s), and 277 that stay `ShellModel`'s: 255 reach an
+     area, and 22 reach none but hand the shell to a function that takes `&ShellModel` (a row's gate,
+     `command_bar::key_name`, `status::selection_text`, `creation::section_of`) (decision 10).
 4. **`Dialog` and `CardOrigin` are the whole's; `Prompt` is the frame's.** `Dialog` stays in `shell.rs`;
    `CardOrigin` moves there from `properties/card.rs`. A variant that one area alone makes moves into that area's
    own enum, under its name, held by one variant per area: `Dialog::Plc(PlcDialog::PlcImport(card))`; a variant
@@ -438,7 +445,7 @@ on. A later package that writes into this ADR takes the next amendment's number.
    that is not the whole's.
 10. **The pilot.** Before plc is converted, the frame's package builds:
     - `Frame` in `shell/frame.rs` (`pub`, as the target of a public `Deref`) with the shared fields, and the
-      methods of `shell.rs` that use only them (`open_dialog`, `need_path`, `record_param` among them), so that
+      methods of `shell.rs` that use only them (`need_path`, `record_param` among them), so that
       `shell.rs` holds the whole alone; `Prompt` into `shell/prompts.rs` and `CardOrigin` into `shell.rs`
       (decision 4);
     - `Areas` and `ShellModel { frame, areas }`, fluid with an empty `State`; `AreaState` over `Areas`
@@ -454,8 +461,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
     - the frame files' methods sorted, the compiler leading: those that use only the frame to `impl Frame`; those
       that dispatch or run a handler and reach no area to `impl Whole`, where they stand (an `impl Whole` may
       stand in whole and frame files, never in an area's); the others staying `impl ShellModel` where they are,
-      which is its list, by the area each reaches. Each area's package turns into `impl Whole` those that then
-      reach finished areas only;
+      which is its list, by the area each reaches, and with those that reach none but hand the shell to a function
+      that takes `&ShellModel` (a row's gate, `command_bar::key_name`) as a group of their own. Each area's package
+      turns into `impl Whole` those that then reach finished areas only;
     - a function that held two of the frame's fields at once borrows the frame once, `let frame: &mut Frame =
       self;`, which stays when its area is converted; one that held a frame field and its area's state names
       `self.frame.<field>` and `self.areas.<area>`, which the area's package writes as `split()`. The reads of an
