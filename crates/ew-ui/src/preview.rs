@@ -754,12 +754,7 @@ fn table_import(
     let title = strings::format(key!("table-import-title"), &[&c.source]);
     let summary = c.counts_line();
     let row = |text: String| vec![(text, t.text_primary)];
-    let cells: Vec<Row> = c
-        .import
-        .cells
-        .iter()
-        .map(|cell| row(ew_viewmodel::properties::TableImportCard::cell_line(cell)))
-        .collect();
+    let cells: Vec<Row> = c.import.cells.iter().map(|cell| row(c.cell_line(cell))).collect();
     let missing: Vec<Row> = c.import.missing.iter().map(|m| row(m.clone())).collect();
     let card = components::InlineCard {
         title: &title,

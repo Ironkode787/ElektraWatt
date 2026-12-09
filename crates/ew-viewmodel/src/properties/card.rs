@@ -312,9 +312,16 @@ impl TableImportCard {
         )
     }
 
+    /// The column of `cell` in the window's language, as the navigator's table heads it; a report's column, which the
+    /// window does not round-trip, by the file's label.
+    pub fn column_words(&self, cell: &ew_api::output::ImportCell) -> String {
+        ew_api::output::column_heading(&self.import.table, &cell.column)
+            .map_or_else(|| cell.column_label.clone(), |heading| strings::render(&heading))
+    }
+
     /// One cell's line of the per-cell list: `-X1031:1 · Function text · "Valve" → "Valve 1" · Apply takes the
     /// file's value` (what Apply will do), with the reason of a read-only or refused cell.
-    pub fn cell_line(cell: &ew_api::output::ImportCell) -> String {
+    pub fn cell_line(&self, cell: &ew_api::output::ImportCell) -> String {
         use ew_api::output::CellOutcome;
         let outcome = match cell.outcome {
             CellOutcome::Applied => key!("table-import-cell-applied"),
@@ -332,7 +339,7 @@ impl TableImportCard {
             key!("table-import-cell"),
             &[
                 &cell.row_label,
-                &cell.column_label,
+                &self.column_words(cell),
                 &cell.ew,
                 &cell.file,
                 &outcome,

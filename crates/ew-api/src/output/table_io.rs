@@ -425,6 +425,20 @@ fn parse_key(key: &str) -> Result<TableKey, TableError> {
     Err(TableError::UnknownTable(key.to_owned()))
 }
 
+/// The heading of the column `column` of the table `key`, as its navigator heads it ([`super::navigator_columns`]),
+/// which a window renders in its language; `None` for a report table's column, which a window does not round-trip.
+pub fn column_heading(key: &str, column: &str) -> Option<crate::Text> {
+    let kind = match parse_key(key).ok()? {
+        TableKey::Nav(kind) => kind,
+        TableKey::NavStrip(_) => NavKind::Strips,
+        TableKey::Report => return None,
+    };
+    super::navigator_columns(kind)
+        .into_iter()
+        .find(|c| c.key == column)
+        .map(|c| c.label)
+}
+
 /// A table with what the merge reads beside it: for a navigator table its [`NavTable`] and, per row, the node.
 struct Current {
     table: Table,

@@ -256,12 +256,17 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
     };
     let first = &c.import.cells[0];
     assert_eq!(
-        ew_viewmodel::properties::TableImportCard::cell_line(first),
+        c.cell_line(first),
         format!(
             "-X1021:1 · Function text · \"{}\" → \"Valve 1\" · Apply takes the file's value",
             first.ew
         )
     );
+    // In Dutch the column is named as the table heads it, not by the file's English label (review pass 4).
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = c.cell_line(first);
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert!(dutch.starts_with("-X1021:1 · Functietekst · "), "{dutch}");
     let d = shell.describe();
     assert!(
         d.contains(

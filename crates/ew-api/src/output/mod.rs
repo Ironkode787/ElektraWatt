@@ -237,7 +237,7 @@ pub use strip_edit::{
 };
 pub use table_io::{
     CellOutcome, ImportCell, ImportTableOptions, TABLE_NAVIGATORS, TableApplyError, TableError, TableImport,
-    TableImportError, guard_table_read,
+    TableImportError, column_heading, guard_table_read,
 };
 pub use title_block_fields::{OwnField, OwnFieldValues, TitleBlockFacts, typed_own_values};
 pub use typeface::{DrawingFonts, ProjectFonts, ProjectFontsQ, TypefaceState, font_files, fonts};

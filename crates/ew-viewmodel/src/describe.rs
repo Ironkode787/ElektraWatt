@@ -939,7 +939,7 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
         let mut line = format!(
             "  cell \"{}\" \"{}\" \"{}\" \"{}\" {}",
             user(&cell.row_label),
-            user(&cell.column_label),
+            user(&c.column_words(cell)),
             user(&cell.ew),
             user(&cell.file),
             cell.outcome.word()
