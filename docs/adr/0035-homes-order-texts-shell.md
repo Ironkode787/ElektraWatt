@@ -411,7 +411,8 @@ on. A later package that writes into this ADR takes the next amendment's number.
       `impl<S> Area<S>` (it would give every area's lens its functions);
    2. a file of the area names another area's module: a path through `shell::<other>`, `<other>` in a group
       `shell::{…}`, a chain of `super::` that reaches another area (`super::Outcome` in `shell/<area>.rs` names
-      `shell.rs` and passes), or a name that `shell.rs` re-exports from another area (`shell::DrawingKind`); or
+      `shell.rs` and passes), or a name that `shell.rs` or any other file of the crate re-exports from another area
+      (`shell::DrawingKind`; a frame file's re-export would carry another area's item past the path); or
       it globs the shell's module or another area's (`use crate::shell::*`, `use super::super::*` from the area's
       subfolder), or names either through `{self as …}` (`use super::super::{self as sh}`);
    3. a file that is neither the area's nor the whole's names the area's module in one of those ways;

@@ -371,17 +371,18 @@ uses: the other files directly under `shell/` and the crate's other root modules
 - **The three levels as types.** `ShellModel` is `{ frame: Frame, areas: Areas }`: `Frame` (`shell/frame.rs`)
   holds every field but the areas' states, `Areas` one `State` per area. `Whole` and `Area<S>` (`shell/whole.rs`)
   are views of the same `ShellModel`; `ShellModel` derefs to `Whole`, `Whole` to `Frame`, `Area<S>` to `Whole`, and
-  nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches or runs a
-  job's end and reaches no area is `Whole`'s; one that reaches an area is still `ShellModel`'s, in its file, until
-  that area is converted, and so is one that reaches no area itself but hands the shell to a function that takes
+  nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches, runs a
+  job's end or reaches areas only through their faces is `Whole`'s, in its file; one that reaches an unconverted
+  area is still `ShellModel`'s, in its file, until that area is converted, and so is one that reaches no area itself but hands the shell to a function that takes
   `&ShellModel` (a row's gate, `command_bar::key_name`, `status::selection_text`, `creation::section_of`). `Frame`
   cannot call an area: it has no field of `Areas`, no lens and no face, so such a call does not compile. `Whole`
   adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
 
-**Decided, not built** (the areas are converted one at a time, plc first; [ADR-0035](../adr/0035-homes-order-texts-shell.md)
-amendment 5 holds the decisions, the frame's surface and the rule):
+**Built for plc, decided for the others** (the areas are converted one at a time, plc first;
+[ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
+the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the finished areas):
 
 - An area's functions are methods of `Area<State>`: an area calls the frame's methods, reads its fields and
   dispatches as it does today, reaches its own state by `state()` and `state_mut()`, and never reaches
