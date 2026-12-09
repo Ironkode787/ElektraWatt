@@ -9,6 +9,8 @@ pub mod station;
 pub mod plc_exchange;
 // The dialogs plc alone opens.
 pub mod dialogs;
+// plc's entries of the context menu and of a navigator row's menu.
+mod menus;
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;

@@ -12,6 +12,7 @@ use ew_api::output::{RackView, Uuid};
 use serde_json::Value;
 
 use super::Whole;
+use crate::actions::ActionItem;
 use crate::area::{StationDraft, StationTab};
 use crate::shell::plc;
 use crate::shell::plc::station::{StationPart, StationShown, StationTodo};
@@ -72,6 +73,10 @@ impl Whole {
     /// plc's `bus_pages`.
     pub fn bus_pages(&self) -> Vec<(String, String)> {
         self.lens::<plc::State>().bus_pages()
+    }
+    /// plc's `plc_addressing_items`.
+    pub fn plc_addressing_items(&self) -> Vec<ActionItem> {
+        self.lens::<plc::State>().plc_addressing_items()
     }
     /// plc's `station_channel_cursor`.
     pub fn station_channel_cursor(&self) -> Option<(Uuid, &'static str)> {

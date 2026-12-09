@@ -368,7 +368,7 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) ->
         // leave out the page the module is drawn on.
         Submenu::ModulePages => module_page_items(meta, model),
         Submenu::PlcAddressing => {
-            let items = model.plc_addressing_items();
+            let items = model.lens::<plc::State>().plc_addressing_items();
             if items.is_empty() {
                 nothing_item(meta, model, key!("reason-no-config-project"))
             } else {

@@ -166,7 +166,7 @@ pub enum Submenu {
     /// A station's view, Draw on a page: one item per schematic page, then a new page.
     ModulePages,
     /// PLC, Addresses: the addressing commands of each configuration project
-    /// ([`ShellModel::plc_addressing_items`]).
+    /// (plc's `plc_addressing_items`).
     PlcAddressing,
     /// PLC, Addresses, Symbol policy: one item per configuration project.
     SymbolPolicy,

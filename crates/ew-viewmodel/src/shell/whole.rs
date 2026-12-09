@@ -105,6 +105,11 @@ impl Whole {
             None => failed(key!("error-unknown-action"), &[action]),
         }
     }
+
+    /// [`ShellModel::aimed`], for an area's menu entries: it hands the shell to the action's gate.
+    pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<actions::ActionItem> {
+        self.shell.aimed(id, params, label)
+    }
 }
 
 /// The frame-file functions a converted area calls that still reach another area, one forward each (decision 6, test

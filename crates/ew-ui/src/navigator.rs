@@ -845,7 +845,7 @@ impl NavigatorPane {
 }
 
 /// The Addresses menu of the PLC panel and the PLC grid: a Subtle button with a chevron, as Columns, whose entries
-/// are the configuration projects' addressing commands ([`ShellModel::plc_addressing_items`]); none without one.
+/// are the configuration projects' addressing commands (plc's `plc_addressing_items`); none without one.
 fn addresses_menu(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let items = shell.plc_addressing_items();
     if items.is_empty() {
