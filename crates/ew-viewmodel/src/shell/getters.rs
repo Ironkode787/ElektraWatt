@@ -291,7 +291,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The window title: `<directory name> - ElektraWatt` (an open template: `Template <name> - ElektraWatt`), with
     /// `*` before it while the project is dirty.
     pub fn title(&self) -> String {

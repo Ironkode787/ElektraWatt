@@ -1633,7 +1633,7 @@ impl ShellModel {
     /// Escape (NFR-UX-07): closes the topmost popup or dialog (the palette, then a dialog, then the
     /// link preview); with none open it sends `Escape` to the active tool, and when the tool was in its first state
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its
-    /// own, [`ShellModel::dismiss_banner`].
+    /// own, [`Whole::dismiss_banner`].
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
         // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
         // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
@@ -1753,14 +1753,18 @@ impl ShellModel {
         }
         self.dismiss_tool()
     }
+}
 
+impl Whole {
     /// The banner's own button.
     pub fn dismiss_banner(&mut self) {
         if self.banner.take().is_none() {
             self.lens_mut::<start::State>().dismiss_state_banner();
         }
     }
+}
 
+impl ShellModel {
     /// Answers the unsaved-changes dialog with Save (save, then the pending action), Discard (the pending action with
     /// `discard`) or Cancel (nothing).
     pub fn answer_confirm(&mut self, answer: ConfirmAnswer) -> Outcome {

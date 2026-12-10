@@ -6,7 +6,7 @@
 //!
 //! **Threads.** The `Session` never leaves this thread: `file.export_pdf` takes `Session::export_job` (a snapshot) and
 //! hands it to a job of `ew_jobs`; nothing on the job's thread touches the shell. The end of a job is taken by
-//! [`ShellModel::poll_jobs`] (the window calls it every frame, the script runner before every step) or, headless, by a
+//! [`Whole::poll_jobs`] (the window calls it every frame, the script runner before every step) or, headless, by a
 //! waiting `file.export_pdf` or `jobs.wait`. Polling makes no `Session` call.
 
 use std::path::{Path, PathBuf};
@@ -22,6 +22,7 @@ use ew_api::{AnyCommand, Recovery, Session};
 use serde_json::{Map, Value};
 
 use super::said::Banner;
+use super::whole::Whole;
 use super::{
     AccessMode, Dialog, HistoryMarker, Mode, Outcome, Project, Prompt, Record, ShellModel, dir_name, failed,
     open_error_text, string_param,
@@ -795,7 +796,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl Whole {
     /// Takes the ends of the jobs that have finished (the window every frame, the script runner before every step).
     /// An export a replay holds ([`Frame::hold_jobs`]) is left to the wait line that names it, also when it ended
     /// before its hold (a failure before it wrote): a poll that took that end left the line nothing to take. Makes no
@@ -1158,7 +1161,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `journal.recover` (Recover): the read-only session closes and the project re-opens with `Recovery::Apply`. When
     /// the opened store still reports the leftover journal (the replay failed) or the open is not an editing one, that
     /// session closes again (the leftover stays), the project re-opens read-only and the dialog shows the reason with
