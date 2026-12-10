@@ -210,9 +210,12 @@ pub(crate) fn cp_labels(d: &mut Driver) -> Vec<String> {
     c.page().tables.cps.iter().map(|cp| cp.label.clone()).collect()
 }
 
-/// Places part `number` from the device browser as a box with the corners at grid indices `a` and `b`; returns the
-/// labels of the connection points it brought.
+/// Places part `number` from the device browser as a box with the corners at grid indices `a` and `b` (from Parts, by
+/// its Back first: the page's keys are not Parts'); returns the labels of the connection points it brought.
 pub(crate) fn place_box(d: &mut Driver, number: &str, a: (i64, i64), b: (i64, i64)) -> Vec<String> {
+    if d.shell_mut().parts_place().is_some() {
+        d.input(&key("Escape"));
+    }
     let before = cp_labels(d);
     d.input(&key("Shift+I"));
     // The browser keeps its last filter: the field is set as typing into it sets it.

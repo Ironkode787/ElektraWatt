@@ -303,16 +303,18 @@ pub fn context_of_word(word: &str) -> Option<Context> {
 
 /// The contexts whose bindings take a key press now, the first first on a tie of modifiers: the supply marks' panel
 /// while it is open, the symbol editor while it shows (with the canvas's keys it takes,
-/// [`context_takes`]), else the focus's context, then the global one.
+/// [`context_takes`]), else the focus's context, then the global one. A screen that covers the window (Parts, the
+/// start page, the first run, the wizard) gives no pane's context: the shell's focus stays on the page or the
+/// navigator it covers, whose keys (R, Delete, Tab) would act on what is not on show.
 pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
-    use crate::shell::Focus;
+    use crate::shell::{Focus, Screen};
     let mut out = Vec::new();
     if shell.supply_panel().is_some() {
         out.push(Context::SupplyPanel);
     }
     if shell.symbol_editor().is_some() {
         out.extend([Context::SymbolEditor, Context::Canvas]);
-    } else {
+    } else if shell.screen() == Screen::Project {
         match shell.focus() {
             Some(Focus::Navigator(_)) => out.push(Context::Navigator),
             Some(Focus::Canvas(_)) => out.push(Context::Canvas),

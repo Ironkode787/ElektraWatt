@@ -253,3 +253,53 @@ fn escape_in_parts_search_leaves_the_field_and_keeps_what_was_typed() {
     assert_eq!(h.state().shell().screen(), Screen::Start, "the next Escape is Back");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// The page's keys that a covering screen must not pass on: a letter (Rotate), Delete, Tab (the next proposal) and
+/// Shift+Tab (the layout step back).
+const PAGE_KEYS: [(Modifiers, Key); 4] = [
+    (Modifiers::NONE, Key::R),
+    (Modifiers::NONE, Key::Delete),
+    (Modifiers::NONE, Key::Tab),
+    (Modifiers::SHIFT, Key::Tab),
+];
+
+/// A screen that covers the window keeps the keys from the page behind it: with a symbol selected on page 104, on
+/// Parts and on the wizard R, Delete, Tab and Shift+Tab rotate, delete and step nothing (the project stays clean, the
+/// symbol selected, no message comes); the screens' own keys still work (Tab moves the wizard's focus, Escape is
+/// Parts' Back).
+#[test]
+fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "104");
+    let rep = (h.state().shell().canvas().expect("page 104").page().tables.reps.iter())
+        .find(|r| r.device.is_some())
+        .map(|r| r.id.to_string())
+        .expect("a symbol");
+    dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+    settle(&mut h);
+    let before = h.state().shell().notifications().len();
+    let untouched = |h: &Harness<'_, App>, on: &str| {
+        let shell = h.state().shell();
+        assert!(!shell.is_dirty(), "{on}: the project is not changed");
+        assert_eq!(shell.notifications().len(), before, "{on}: no message");
+        let selected: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
+        assert_eq!(selected, [rep.clone()], "{on}: the symbol stays selected");
+    };
+    dispatch(&mut h, "parts.stock", json!({}));
+    settle(&mut h);
+    assert_eq!(h.state().shell().screen(), Screen::Parts);
+    for (mods, key) in PAGE_KEYS {
+        press(&mut h, mods, key);
+    }
+    untouched(&h, "Parts");
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(h.state().shell().screen(), Screen::Project, "Escape is Parts' Back");
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    for (mods, key) in PAGE_KEYS {
+        press(&mut h, mods, key);
+    }
+    untouched(&h, "the wizard");
+    assert!(focused(&h).is_some(), "Tab moved the wizard's focus");
+    h.state_mut().shell_mut().shutdown();
+}

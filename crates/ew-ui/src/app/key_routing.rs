@@ -135,7 +135,8 @@ impl App {
 
     /// Whether a widget of Parts has the keys and a key that moves in it or presses it is pressed (an arrow, Enter,
     /// Space, without a modifier): a choice list's list takes Arrow Down and Enter as its own (doc 16a §6.13), where
-    /// the page behind Parts, which keeps the window's focus, moved its cursor. Its shortcuts (Shift+I) still run.
+    /// the page behind Parts, which keeps the window's focus, moved its cursor. The global shortcuts still run; the
+    /// page's never do on Parts ([`ew_viewmodel::keymap::key_contexts`]).
     fn parts_widget_keys(&self, ctx: &egui::Context) -> bool {
         use egui::Key as K;
         self.shell.parts_place().is_some()

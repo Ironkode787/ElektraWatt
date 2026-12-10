@@ -1125,10 +1125,20 @@ impl CommandBarHost {
             Vec2::splat(t.icon_sm),
         );
         paint_icon(ui, "search", icon, t.text_tertiary.color32(), t.icon_stroke);
+        // The key's chip is greyed while the first run or the wizard shows: every key is theirs, Ctrl+K among them.
+        let modal = matches!(
+            shell.screen(),
+            ew_viewmodel::shell::Screen::FirstRun | ew_viewmodel::shell::Screen::Wizard
+        );
+        let (chip_text, chip_border) = if modal {
+            (t.text_disabled, t.border_subtle)
+        } else {
+            (t.text_tertiary, t.border_default)
+        };
         let chip = ui.painter().layout_no_wrap(
             strings::text(key!("commandbar-search-key")).to_owned(),
             theme::font(&t.type_caption),
-            t.text_tertiary.color32(),
+            chip_text.color32(),
         );
         let chip_rect = Rect::from_min_size(
             pos2(
@@ -1140,15 +1150,11 @@ impl CommandBarHost {
         ui.painter().rect_stroke(
             chip_rect,
             theme::radius(t.radius_sm),
-            theme::stroke(t.border_width, t.border_default),
+            theme::stroke(t.border_width, chip_border),
             egui::StrokeKind::Inside,
         );
         let chip_size = chip.size();
-        ui.painter().galley(
-            chip_rect.center() - chip_size / 2.0,
-            chip,
-            t.text_tertiary.color32(),
-        );
+        ui.painter().galley(chip_rect.center() - chip_size / 2.0, chip, chip_text.color32());
         // The placeholder between the icon and the chip, cut with an ellipsis where a language's text is longer.
         let left = icon.right() + t.space_3;
         let mut job = egui::text::LayoutJob::simple_singleline(

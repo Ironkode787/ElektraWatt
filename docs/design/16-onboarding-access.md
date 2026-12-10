@@ -264,7 +264,10 @@ whole window as a flow of its own (the first run, the company-standard wizard) i
 own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
 page). Escape in one of its fields typed in leaves the field and keeps what was typed; the next Escape is the way out
 (from a field nothing was typed in, the first Escape is). A dialog's, a popup's and the command search's Escape stays
-their Cancel, field or not, as an editor's in a pane is (a table cell, the tool options card). Every button shows the focus ring while it has the keyboard, the bar's own controls too (the app menu, quick
+their Cancel, field or not, as an editor's in a pane is (a table cell, the tool options card). A screen that covers
+the window (Parts, the start page, the first run, the wizard) takes none of the keys of the page or the panel it
+covers: R, Delete, Tab and the other keys of a pane do nothing there, the global shortcuts still run on Parts, and on
+the first run and the wizard none does (the command search's key chip is greyed). Every button shows the focus ring while it has the keyboard, the bar's own controls too (the app menu, quick
 access, the tabs, a greyed one included, and the command search), which Tab passes before the window below.
 
 ### 10.3 Colour, patterns and icons
