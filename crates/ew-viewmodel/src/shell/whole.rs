@@ -213,10 +213,6 @@ impl<S: AreaState> Area<S> {
     }
 
     /// The frame and the area's own state apart, for a function that holds a field of each at once.
-    #[expect(
-        dead_code,
-        reason = "no converted area holds a frame field beside a change of its own state yet: the first that does takes them apart here"
-    )]
     pub(crate) fn split(&mut self) -> (&mut Frame, &mut S) {
         let shell = &mut self.shell;
         (&mut shell.frame, S::of_mut(&mut shell.areas))

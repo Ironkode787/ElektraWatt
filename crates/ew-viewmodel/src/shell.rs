@@ -22,7 +22,6 @@ use serde_json::{Map, Value, json};
 
 use crate::actions;
 use crate::canvas::{CanvasBackend, HEADLESS_PANE};
-use crate::first_run::FirstRun;
 use crate::key;
 use crate::layout::{Layout, PaneKind};
 use crate::navigator::PageNavigator;
@@ -31,7 +30,6 @@ use crate::settings::{self, Settings};
 use crate::status;
 use crate::strings;
 use crate::strings::Key;
-use crate::wizard::Wizard;
 
 mod canvas_actions;
 mod creation;
@@ -1078,9 +1076,7 @@ impl ShellModel {
                 reported: said::Reported::default(),
                 prompt: None,
                 record: Record::default(),
-                quit: false,
                 origin_file: "ui-script".to_owned(),
-                onboarding: Box::default(),
                 panes: workspaces::PaneLayoutState {
                     layout: Layout::schematic(),
                     bottom_closed: Vec::new(),
@@ -1088,9 +1084,6 @@ impl ShellModel {
                     version: 0,
                     changed_at: None,
                 },
-                doc_request: None,
-                window_request: None,
-                last_help: None,
                 help_under: None,
                 status_note: None,
                 area: None,

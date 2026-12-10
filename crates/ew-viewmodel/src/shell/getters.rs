@@ -35,24 +35,6 @@ impl Frame {
         self.project.is_some()
     }
 
-    /// Which screen the window shows (architecture §9.1): the first run while it lasts, else the company-standard
-    /// wizard, else Parts (unless it stepped aside for a page), else the open project, else the start page.
-    pub fn screen(&self) -> Screen {
-        if self.first_run().is_some() {
-            Screen::FirstRun
-        } else if self.wizard().is_some() {
-            Screen::Wizard
-        } else if self.parts_place.as_deref().is_some_and(|p| !p.aside)
-            && (self.has_project() || self.parts_alone.is_some())
-        {
-            Screen::Parts
-        } else if self.has_project() {
-            Screen::Project
-        } else {
-            Screen::Start
-        }
-    }
-
     /// The open project's session, for the dialogs' specs and describe lines.
     pub(crate) fn project_session(&self) -> Option<&ew_api::Session> {
         self.project.as_ref().map(|p| &p.session)
@@ -101,6 +83,24 @@ impl Frame {
 }
 
 impl Whole {
+    /// Which screen the window shows (architecture §9.1): the first run while it lasts, else the company-standard
+    /// wizard, else Parts (unless it stepped aside for a page), else the open project, else the start page.
+    pub fn screen(&self) -> Screen {
+        if self.first_run().is_some() {
+            Screen::FirstRun
+        } else if self.wizard().is_some() {
+            Screen::Wizard
+        } else if self.parts_place.as_deref().is_some_and(|p| !p.aside)
+            && (self.has_project() || self.parts_alone.is_some())
+        {
+            Screen::Parts
+        } else if self.has_project() {
+            Screen::Project
+        } else {
+            Screen::Start
+        }
+    }
+
     /// The folio of the page in front; `None` off a page: a station's view in front (it shows no page), no project,
     /// or the tab's page gone. It never stands for another page (it was the first page's off a page).
     pub fn current_folio(&self) -> Option<&str> {
@@ -156,16 +156,6 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The company-standard wizard, while it is open.
-    pub fn wizard(&self) -> Option<&Wizard> {
-        self.onboarding.wizard.as_ref()
-    }
-
-    /// The first-run flow, while it is open.
-    pub fn first_run(&self) -> Option<&FirstRun> {
-        self.onboarding.first_run.as_ref()
-    }
-
     /// The dock layout of the project view.
     pub fn layout(&self) -> &Layout {
         &self.panes.layout
@@ -205,31 +195,6 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The project a tutorial asked to open in a second window of the program, taken once by the window.
-    pub fn take_window_request(&mut self) -> Option<PathBuf> {
-        self.window_request.take()
-    }
-
-    /// The project waiting for a second window, if any (tests and the describe text).
-    pub fn window_request(&self) -> Option<&Path> {
-        self.window_request.as_deref()
-    }
-
-    /// The documentation page F1 asked for, taken once by the window.
-    pub fn take_doc_request(&mut self) -> Option<DocRequest> {
-        self.doc_request.take()
-    }
-
-    /// The documentation page F1 asked for while the window has not taken it (the headless mode never does).
-    pub fn doc_request(&self) -> Option<&DocRequest> {
-        self.doc_request.as_ref()
-    }
-
-    /// The target of the last documentation request (`how-to/application-window.html#start-page`).
-    pub fn last_help(&self) -> Option<&str> {
-        self.last_help.as_deref()
-    }
-
     /// What the window names under the pointer (a button, a menu item, a row, a part of a screen), set by the window
     /// every frame: F1's first answer and the status bar's "F1: …" (`crate::help::pointer_topic`).
     pub fn help_under(&self) -> Option<&crate::help::HelpUnder> {
@@ -327,11 +292,6 @@ impl Frame {
     /// rebuilt by a second change), never while one is answered.
     pub fn dialog_generation(&self) -> u64 {
         self.dialog_gen
-    }
-
-    /// Whether the application should end (after `app.quit`).
-    pub fn should_quit(&self) -> bool {
-        self.quit
     }
 
     /// The path prompt the window must show, taken once.

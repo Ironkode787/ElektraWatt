@@ -34,7 +34,7 @@ pub(super) fn project_open(m: &ShellModel) -> Result<(), Text> {
 /// An open project outside the template wizard: the left rail's entries by their keys.
 pub(super) fn rail_entries(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
-    if m.wizard().is_some() {
+    if m.lens::<start::State>().wizard().is_some() {
         return Err(key!("reason-dialog-open").into());
     }
     Ok(())
@@ -352,7 +352,7 @@ pub(super) fn has_missing_recent(m: &ShellModel) -> Result<(), Text> {
 
 pub(super) fn page_shown(m: &ShellModel) -> Result<(), Text> {
     // The wizard's preview page is a page on show too (`view.snapshot` writes it).
-    if m.page_count() > 0 || m.wizard().is_some() {
+    if m.page_count() > 0 || m.lens::<start::State>().wizard().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-page").into())
@@ -1174,7 +1174,7 @@ pub(super) fn recovery_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 pub(super) fn wizard_open(m: &ShellModel) -> Result<(), Text> {
-    if m.wizard().is_some() {
+    if m.lens::<start::State>().wizard().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-wizard").into())
@@ -1182,7 +1182,7 @@ pub(super) fn wizard_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 pub(super) fn first_run_open(m: &ShellModel) -> Result<(), Text> {
-    if m.first_run().is_some() {
+    if m.lens::<start::State>().first_run().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-first-run").into())

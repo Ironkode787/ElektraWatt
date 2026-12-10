@@ -3,7 +3,7 @@
 
 //! First run, the company-standard wizard, the quick switches and F1.
 //!
-//! The first-run flow and the wizard are screens of their own: `ShellModel` holds their state and the actions
+//! The first-run flow and the wizard are screens of their own: start's state holds them and the actions
 //! `first_run.*` and `wizard.*` change it, so the headless mode drives them like the window does. Their answers go
 //! into the settings (first run) or the draft file and, at the end, the basic project (wizard). Nothing here
 //! opens a connection.
@@ -19,7 +19,6 @@ use crate::help;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
-use crate::shell::Frame;
 use crate::shell::jobs::encode_path;
 use crate::shell::whole::Area;
 use crate::shell::{DocRequest, Mode, Outcome, Prompt, dir_name, failed, open_error_key, string_param};
@@ -230,8 +229,23 @@ impl Area<State> {
                 }
             })
             .unzip();
-        self.last_help = Some(target.clone());
-        self.doc_request = Some(DocRequest { target, url, page });
+        self.state_mut().last_help = Some(target.clone());
+        self.state_mut().doc_request = Some(DocRequest { target, url, page });
+    }
+
+    /// The documentation page F1 asked for, taken once by the window.
+    pub fn take_doc_request(&mut self) -> Option<DocRequest> {
+        self.state_mut().doc_request.take()
+    }
+
+    /// The documentation page F1 asked for while the window has not taken it (the headless mode never does).
+    pub fn doc_request(&self) -> Option<&DocRequest> {
+        self.state().doc_request.as_ref()
+    }
+
+    /// The target of the last documentation request (`how-to/application-window.html#start-page`).
+    pub fn last_help(&self) -> Option<&str> {
+        self.state().last_help.as_deref()
     }
 
     /// Names the guide page `file` in a toast, where a run without a browser answers a guide link (the offscreen visual
@@ -269,11 +283,16 @@ impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // First run
 
+    /// The first-run flow, while it is open.
+    pub fn first_run(&self) -> Option<&FirstRun> {
+        self.state().onboarding.first_run.as_ref()
+    }
+
     /// Opens the first-run flow when it has never been finished or skipped (the window calls this at start; the
     /// headless mode never does).
     pub fn start_first_run_if_needed(&mut self) {
-        if !self.settings.first_run_done && self.onboarding.first_run.is_none() {
-            self.onboarding.first_run = Some(FirstRun {
+        if !self.settings.first_run_done && self.state().onboarding.first_run.is_none() {
+            self.state_mut().onboarding.first_run = Some(FirstRun {
                 step: FirstRunStep::Language,
             });
         }
@@ -294,7 +313,7 @@ impl Area<State> {
         };
         self.palette = None;
         self.dialog = None;
-        self.onboarding.first_run = Some(FirstRun { step });
+        self.state_mut().onboarding.first_run = Some(FirstRun { step });
         Outcome::Done
     }
 
@@ -322,7 +341,7 @@ impl Area<State> {
     }
 
     pub(crate) fn act_first_run_step(&mut self, delta: isize) -> Outcome {
-        if let Some(run) = &mut self.onboarding.first_run {
+        if let Some(run) = &mut self.state_mut().onboarding.first_run {
             let index = run.step.index().saturating_add_signed(delta);
             run.step = FirstRunStep::from_index(index).unwrap_or(run.step);
         }
@@ -332,7 +351,7 @@ impl Area<State> {
     /// `first_run.finish` (Done on the last step): the flow ends on the start page, which on its first start asks what
     /// to do first (doc 16 §9.1).
     pub(crate) fn act_first_run_finish(&mut self) -> Outcome {
-        self.onboarding.first_run = None;
+        self.state_mut().onboarding.first_run = None;
         self.settings.first_run_done = true;
         self.save_settings();
         Outcome::Done
@@ -341,13 +360,18 @@ impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // The company-standard wizard
 
+    /// The company-standard wizard, while it is open.
+    pub fn wizard(&self) -> Option<&Wizard> {
+        self.state().onboarding.wizard.as_ref()
+    }
+
     fn draft_path(&self) -> Option<PathBuf> {
         self.config.config_dir.as_ref().map(|d| d.join(DRAFT_FILE))
     }
 
     /// Writes the draft to the configuration directory (doc 16 section 9.2: kept until the wizard finishes).
     fn persist_draft(&mut self) {
-        let (Some(path), Some(w)) = (self.draft_path(), &self.onboarding.wizard) else {
+        let (Some(path), Some(w)) = (self.draft_path(), &self.state().onboarding.wizard) else {
             return;
         };
         // A finished wizard has written its basic project and removed its draft.
@@ -365,7 +389,7 @@ impl Area<State> {
             })
             .and_then(|()| crate::settings::write_user_only(&path, text.as_bytes()));
         if written.is_err()
-            && let Some(w) = &mut self.onboarding.wizard
+            && let Some(w) = &mut self.state_mut().onboarding.wizard
         {
             // The wizard says so itself; it is not the settings file that failed.
             w.error = Some(failed_text);
@@ -380,12 +404,12 @@ impl Area<State> {
     /// settings commands when they changed). The frame calls it before it paints; the actions that change the
     /// draft call it too, so `ui.describe` and `view.snapshot` see the current preview.
     pub fn wizard_prepare_preview(&mut self) {
-        if self.onboarding.wizard.is_none() {
+        if self.state().onboarding.wizard.is_none() {
             return;
         }
         let sample = self.sample_for_preview();
         let version = self.config.app_version.clone();
-        if let Some(w) = &mut self.onboarding.wizard {
+        if let Some(w) = &mut self.state_mut().onboarding.wizard {
             w.ensure_preview(sample.as_deref(), &version);
         }
     }
@@ -396,7 +420,7 @@ impl Area<State> {
     ///
     /// The text of why there is none (no wizard, no sample project, a refused command).
     pub fn wizard_preview_content(&self) -> Result<ew_api::output::ExportPages, String> {
-        match &self.onboarding.wizard {
+        match &self.state().onboarding.wizard {
             Some(w) => w.preview_content(),
             None => Err(strings::text(key!("reason-no-wizard")).to_owned()),
         }
@@ -415,7 +439,7 @@ impl Area<State> {
         if lost {
             wizard.error = Some(strings::text(key!("wizard-notice-logo-gone")).to_owned());
         }
-        self.onboarding.wizard = Some(wizard);
+        self.state_mut().onboarding.wizard = Some(wizard);
         self.wizard_prepare_preview();
         Outcome::Done
     }
@@ -431,7 +455,7 @@ impl Area<State> {
             Ok(Some(v)) => v.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["value"]),
         };
-        let Some(w) = &mut self.onboarding.wizard else {
+        let Some(w) = &mut self.state_mut().onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if field == "preview" {
@@ -455,7 +479,7 @@ impl Area<State> {
             } else {
                 None
             };
-            let Some(w) = &mut self.onboarding.wizard else {
+            let Some(w) = &mut self.state_mut().onboarding.wizard else {
                 return Outcome::refused(key!("reason-no-wizard"));
             };
             if w.finished.is_some() {
@@ -514,7 +538,7 @@ impl Area<State> {
             Ok(Some(c)) => c.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["colour"]),
         };
-        let Some(w) = &mut self.onboarding.wizard else {
+        let Some(w) = &mut self.state_mut().onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if w.finished.is_some() {
@@ -543,7 +567,7 @@ impl Area<State> {
             Ok(Some(v)) => v.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["preset"]),
         };
-        let Some(w) = &mut self.onboarding.wizard else {
+        let Some(w) = &mut self.state_mut().onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if w.finished.is_some() {
@@ -569,7 +593,7 @@ impl Area<State> {
     /// While a field's text is refused the wizard stays on its step, saying why under the field (a refused text was
     /// put back silently when Next followed the click that refused it).
     fn wizard_refused(&mut self) -> Option<Outcome> {
-        let w = self.onboarding.wizard.as_ref()?;
+        let w = self.state().onboarding.wizard.as_ref()?;
         w.refused.as_ref()?;
         let message = w.error.clone().unwrap_or_default();
         self.said_at(crate::shell::said::Said::Wizard);
@@ -577,7 +601,7 @@ impl Area<State> {
     }
 
     fn set_wizard_step(&mut self, step: Step) {
-        if let Some(w) = &mut self.onboarding.wizard {
+        if let Some(w) = &mut self.state_mut().onboarding.wizard {
             w.go_to(step);
             w.error = None;
         }
@@ -588,7 +612,7 @@ impl Area<State> {
         if let Some(out) = self.wizard_refused() {
             return out;
         }
-        if let Some(w) = &mut self.onboarding.wizard {
+        if let Some(w) = &mut self.state_mut().onboarding.wizard {
             if delta > 0 && w.step == Step::Company && w.draft.get("company_name").trim().is_empty() {
                 let message = strings::text(key!("wizard-error-company-name")).to_owned();
                 w.error = Some(message.clone());
@@ -618,7 +642,7 @@ impl Area<State> {
     }
 
     pub(crate) fn act_wizard_reset(&mut self) -> Outcome {
-        if let Some(w) = &mut self.onboarding.wizard {
+        if let Some(w) = &mut self.state_mut().onboarding.wizard {
             *w = Wizard::new(Draft::default(), Step::Company);
         }
         if let Some(path) = self.draft_path() {
@@ -637,8 +661,8 @@ impl Area<State> {
             Err(e) => return e,
             Ok(a) => a,
         };
-        let frame: &mut Frame = self;
-        let Some(w) = &mut frame.onboarding.wizard else {
+        let (frame, state) = self.split();
+        let Some(w) = &mut state.onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         let ask = frame.mode == Mode::Gui && w.finished.is_none() && w.has_answers();
@@ -659,21 +683,21 @@ impl Area<State> {
             }
             Some(_) => return failed(key!("error-bad-param"), &["answer"]),
         }
-        self.onboarding.wizard = None;
+        self.state_mut().onboarding.wizard = None;
         Outcome::Done
     }
 
     /// The folder the template's own folder is made in: the one chosen with Browse…, else the user's templates folder;
     /// `None` without a wizard, or without a folder chosen and a projects folder.
     pub fn wizard_folder(&self) -> Option<PathBuf> {
-        let w = self.onboarding.wizard.as_ref()?;
+        let w = self.state().onboarding.wizard.as_ref()?;
         w.folder.clone().or_else(|| self.templates_dir())
     }
 
     /// The name of the template being made: the name typed on the last step, else the name of the folder Create makes
     /// ([`Area::wizard_target`]), else the company's name; `None` without a wizard.
     pub fn wizard_name(&self) -> Option<String> {
-        let w = self.onboarding.wizard.as_ref()?;
+        let w = self.state().onboarding.wizard.as_ref()?;
         if let Some(done) = &w.finished {
             return Some(w.name.clone().unwrap_or_else(|| dir_name(done)));
         }
@@ -687,7 +711,7 @@ impl Area<State> {
     /// so a full folder is never a dead end; in [`Area::wizard_folder`]. `None` without a wizard, or without a
     /// folder chosen and a projects folder.
     pub fn wizard_target(&self) -> Option<PathBuf> {
-        let w = self.onboarding.wizard.as_ref()?;
+        let w = self.state().onboarding.wizard.as_ref()?;
         let parent = self.wizard_folder()?;
         if let Some(name) = &w.name {
             return Some(parent.join(name));
@@ -728,7 +752,7 @@ impl Area<State> {
             Ok(None) => return self.need_path("wizard.folder", Prompt::Folder, "folder", p),
             Ok(Some(f)) => f.trim().to_owned(),
         };
-        let Some(w) = &mut self.onboarding.wizard else {
+        let Some(w) = &mut self.state_mut().onboarding.wizard else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if !folder.is_empty() {
@@ -751,10 +775,11 @@ impl Area<State> {
     }
 
     pub(crate) fn act_wizard_finish(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(draft) = self.onboarding.wizard.as_ref().map(|w| w.draft.clone()) else {
+        let Some(draft) = self.state().onboarding.wizard.as_ref().map(|w| w.draft.clone()) else {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if self
+            .state()
             .onboarding
             .wizard
             .as_ref()
@@ -774,15 +799,25 @@ impl Area<State> {
             },
         };
         if let Some(outcome) = self.require_free_dir(&dir) {
-            let frame: &mut Frame = self;
-            if let Some(w) = &mut frame.onboarding.wizard {
+            let (frame, state) = self.split();
+            if let Some(w) = &mut state.onboarding.wizard {
                 w.error = frame.banner.as_ref().map(|b| b.text.clone());
             }
             return outcome;
         }
-        let typed = self.onboarding.wizard.as_ref().and_then(|w| w.name.clone());
+        let typed = self
+            .state()
+            .onboarding
+            .wizard
+            .as_ref()
+            .and_then(|w| w.name.clone());
         let name = typed.clone().unwrap_or_else(|| dir_name(&dir));
-        let use_for_new = self.onboarding.wizard.as_ref().is_some_and(|w| w.use_for_new);
+        let use_for_new = self
+            .state()
+            .onboarding
+            .wizard
+            .as_ref()
+            .is_some_and(|w| w.use_for_new);
         match self.write_basic_project(&draft, &dir) {
             Ok(unstable) => {
                 // The template joins the list; it is used for new projects only when the last step says so.
@@ -796,7 +831,7 @@ impl Area<State> {
                     let _ = std::fs::remove_file(path);
                 }
                 // The wizard stays on the review step, which lists what the template holds, until it is closed.
-                if let Some(w) = &mut self.onboarding.wizard {
+                if let Some(w) = &mut self.state_mut().onboarding.wizard {
                     w.finished = Some(dir.clone());
                     w.step = Step::Review;
                     w.error = None;
@@ -818,7 +853,7 @@ impl Area<State> {
                 Outcome::Done
             }
             Err(message) => {
-                if let Some(w) = &mut self.onboarding.wizard {
+                if let Some(w) = &mut self.state_mut().onboarding.wizard {
                     w.error = Some(message.clone());
                 }
                 Outcome::Failed { message }

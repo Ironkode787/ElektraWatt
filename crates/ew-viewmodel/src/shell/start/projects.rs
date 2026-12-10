@@ -394,7 +394,7 @@ impl Area<State> {
         let opened = self.today_ms();
         self.settings.push_recent(&dir.to_string_lossy(), opened);
         self.save_settings();
-        self.window_request = Some(dir.to_path_buf());
+        self.state_mut().window_request = Some(dir.to_path_buf());
         self.notify_folder(
             strings::text(key!("toast-tutorial-second-window")).to_owned(),
             "tutorial",
@@ -403,11 +403,21 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// The project a tutorial asked to open in a second window of the program, taken once by the window.
+    pub fn take_window_request(&mut self) -> Option<PathBuf> {
+        self.state_mut().window_request.take()
+    }
+
+    /// The project waiting for a second window, if any (tests and the describe text).
+    pub fn window_request(&self) -> Option<&Path> {
+        self.state().window_request.as_deref()
+    }
+
     /// Without an installed guide a tutorial's project opens with no banner over it, and the status
     /// bar says once that the guide is not installed.
     fn note_missing_guide(&mut self) {
-        if self.doc_request.as_ref().is_some_and(|r| r.url.is_none()) {
-            self.doc_request = None;
+        if self.state().doc_request.as_ref().is_some_and(|r| r.url.is_none()) {
+            self.state_mut().doc_request = None;
             let epoch = self.project.as_ref().map(|p| p.epoch);
             self.status_note = Some((
                 strings::text(key!("status-guide-missing")).to_owned(),
@@ -1613,6 +1623,11 @@ impl Area<State> {
         self.save_project()
     }
 
+    /// Whether the application should end (after `app.quit`).
+    pub fn should_quit(&self) -> bool {
+        self.state().quit
+    }
+
     pub(crate) fn act_quit(&mut self, p: &Map<String, Value>) -> Outcome {
         // An unsaved symbol draft asks Save symbol, Discard or Cancel; `discard` discards it.
         if self.symbol_editor.as_ref().is_some_and(|e| e.dirty()) {
@@ -1636,7 +1651,7 @@ impl Area<State> {
             return outcome;
         }
         self.close_project();
-        self.quit = true;
+        self.state_mut().quit = true;
         Outcome::Done
     }
 }

@@ -2073,9 +2073,9 @@ pub fn describe(model: &ShellModel) -> String {
     if let Some(banner) = model.banner() {
         lines.push(format!("banner: {banner}"));
     }
-    if model.first_run().is_some() {
+    if model.lens::<start::State>().first_run().is_some() {
         model.lens::<start::State>().first_run_lines(&mut lines);
-    } else if model.wizard().is_some() {
+    } else if model.lens::<start::State>().wizard().is_some() {
         model.lens::<start::State>().wizard_lines(&mut lines);
     } else if let Some(place) = model.parts_place().filter(|_| model.symbol_editor().is_none()) {
         parts_lines(place, &mut lines);
@@ -2176,7 +2176,7 @@ pub fn describe(model: &ShellModel) -> String {
     dialog(model, &mut lines);
     // The start-up offer.
     model.lens::<start::State>().startup_lines(&mut lines);
-    if let Some(target) = model.last_help() {
+    if let Some(target) = model.lens::<start::State>().last_help() {
         lines.push(format!("help: {target}"));
     }
     lines.join("\n")

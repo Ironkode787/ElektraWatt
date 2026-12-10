@@ -28,6 +28,7 @@ use crate::layout::PaneKind;
 use crate::properties::{Card, EditRoute, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::tools::{PreviewRefusal, PreviewState};
 
@@ -36,7 +37,9 @@ impl Frame {
     pub fn find_state(&self) -> &FindState {
         &self.find
     }
+}
 
+impl Whole {
     /// Whether the find pane is in the layout of the project view.
     pub fn find_shown(&self) -> bool {
         self.has_project()
@@ -65,7 +68,9 @@ impl Frame {
             self.property_grid.card = None;
         }
     }
+}
 
+impl Frame {
     /// The query the pane holds now: the replacement only in find-and-replace mode, the selection's records with "in
     /// selection".
     fn find_query(&self) -> FindQuery {

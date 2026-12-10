@@ -263,7 +263,7 @@ impl Area<State> {
             })
             .collect();
         if !projects.is_empty() || log.is_some() {
-            self.onboarding.startup = Some(StartupOffer {
+            self.state_mut().onboarding.startup = Some(StartupOffer {
                 projects,
                 log,
                 refusal: None,
@@ -274,17 +274,17 @@ impl Area<State> {
 
     /// The pending start-up offer.
     pub fn startup_offer(&self) -> Option<&StartupOffer> {
-        self.onboarding.startup.as_ref()
+        self.state().onboarding.startup.as_ref()
     }
 
     /// The folder the window is asked to open (`startup.open_log_folder`), as a `file://` URL, and the folder.
     pub fn take_log_folder_request(&mut self) -> Option<(String, PathBuf)> {
-        self.onboarding.folder_request.take()
+        self.state_mut().onboarding.folder_request.take()
     }
 
     /// The window could not open the log folder: the offer says where it is (S7).
     pub fn log_folder_failed(&mut self, folder: &Path) {
-        if let Some(offer) = &mut self.onboarding.startup {
+        if let Some(offer) = &mut self.state_mut().onboarding.startup {
             offer.refusal = Some(strings::format(
                 key!("startup-log-folder-failed"),
                 &[&folder.to_string_lossy()],
@@ -294,7 +294,7 @@ impl Area<State> {
 
     /// Closes the offer; its log and the earlier ones are renamed `<stem>.offered.log`, so none is offered again.
     fn close_startup(&mut self) {
-        let Some(offer) = self.onboarding.startup.take() else {
+        let Some(offer) = self.state_mut().onboarding.startup.take() else {
             return;
         };
         for path in offer.log.iter().map(|l| &l.path).chain(&offer.earlier_logs) {
@@ -305,7 +305,7 @@ impl Area<State> {
     /// A project that opened is no longer offered (`elektrawatt <dir>` recovers it at open); an offer left
     /// with neither a project nor a log closes.
     pub(in crate::shell) fn opened_offered_project(&mut self, dir: &Path) {
-        let Some(offer) = &mut self.onboarding.startup else {
+        let Some(offer) = &mut self.state_mut().onboarding.startup else {
             return;
         };
         let opened = canonical(dir);
@@ -318,7 +318,7 @@ impl Area<State> {
     /// `startup.recover {project}` (1-based): the offer closes and the project opens as Open does; a project that is no
     /// longer there is refused in the offer (S7), which stays.
     pub(crate) fn act_startup_recover(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(offer) = &mut self.onboarding.startup else {
+        let Some(offer) = &mut self.state_mut().onboarding.startup else {
             return Outcome::refused(key!("reason-no-startup"));
         };
         let n = match p.get("project") {
@@ -345,6 +345,7 @@ impl Area<State> {
     /// opens nothing.
     pub(crate) fn act_startup_open_log_folder(&mut self) -> Outcome {
         let Some(folder) = self
+            .state()
             .onboarding
             .startup
             .as_ref()
@@ -356,13 +357,13 @@ impl Area<State> {
         if self.mode == Mode::Headless {
             return Outcome::refused(key!("reason-no-opener"));
         }
-        self.onboarding.folder_request = Some((crate::shell::file_url_of(&folder), folder));
+        self.state_mut().onboarding.folder_request = Some((crate::shell::file_url_of(&folder), folder));
         Outcome::Done
     }
 
     /// `startup.delete_log`: the crash log is deleted; the offer closes when no project is left in it.
     pub(crate) fn act_startup_delete_log(&mut self) -> Outcome {
-        let Some(offer) = &mut self.onboarding.startup else {
+        let Some(offer) = &mut self.state_mut().onboarding.startup else {
             return Outcome::refused(key!("reason-no-startup"));
         };
         let Some(log) = offer.log.take() else {
@@ -374,14 +375,14 @@ impl Area<State> {
         }
         offer.refusal = None;
         if offer.projects.is_empty() {
-            self.onboarding.startup = None;
+            self.state_mut().onboarding.startup = None;
         }
         Outcome::Done
     }
 
     /// `startup.dismiss` (Not now): the offer closes.
     pub(crate) fn act_startup_dismiss(&mut self) -> Outcome {
-        if self.onboarding.startup.is_none() {
+        if self.state().onboarding.startup.is_none() {
             return Outcome::refused(key!("reason-no-startup"));
         }
         self.close_startup();

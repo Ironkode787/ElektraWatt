@@ -13,11 +13,13 @@ use ew_api::{OpenError, OpenReport, Recovery, Session, SessionOptions};
 use serde_json::{Map, Value};
 
 use super::Whole;
-use crate::shell::Outcome;
+use crate::first_run::FirstRun;
 use crate::shell::imports::ReimportFound;
 use crate::shell::start;
 use crate::shell::start::recent::StartPage;
 use crate::shell::start::startup::StartupOffer;
+use crate::shell::{DocRequest, Outcome};
+use crate::wizard::Wizard;
 
 impl Whole {
     /// start's `poll_import`.
@@ -217,5 +219,37 @@ impl Whole {
     /// start's `wizard_folder`.
     pub fn wizard_folder(&self) -> Option<PathBuf> {
         self.lens::<start::State>().wizard_folder()
+    }
+    /// start's `wizard`.
+    pub fn wizard(&self) -> Option<&Wizard> {
+        self.lens::<start::State>().wizard()
+    }
+    /// start's `first_run`.
+    pub fn first_run(&self) -> Option<&FirstRun> {
+        self.lens::<start::State>().first_run()
+    }
+    /// start's `doc_request`.
+    pub fn doc_request(&self) -> Option<&DocRequest> {
+        self.lens::<start::State>().doc_request()
+    }
+    /// start's `take_doc_request`.
+    pub fn take_doc_request(&mut self) -> Option<DocRequest> {
+        self.lens_mut::<start::State>().take_doc_request()
+    }
+    /// start's `last_help`.
+    pub fn last_help(&self) -> Option<&str> {
+        self.lens::<start::State>().last_help()
+    }
+    /// start's `window_request`.
+    pub fn window_request(&self) -> Option<&Path> {
+        self.lens::<start::State>().window_request()
+    }
+    /// start's `take_window_request`.
+    pub fn take_window_request(&mut self) -> Option<PathBuf> {
+        self.lens_mut::<start::State>().take_window_request()
+    }
+    /// start's `should_quit`.
+    pub fn should_quit(&self) -> bool {
+        self.lens::<start::State>().should_quit()
     }
 }

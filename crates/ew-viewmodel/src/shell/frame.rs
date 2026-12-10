@@ -6,7 +6,6 @@
 //! face.
 
 use std::cell::Cell;
-use std::path::PathBuf;
 
 use ew_api::output::Uuid;
 use ew_api::{IdSource, Origin, Session};
@@ -15,10 +14,10 @@ use serde_json::{Map, Value};
 #[cfg(debug_assertions)]
 use super::IdSourceFactory;
 use super::{
-    Dialog, DispatchEntry, DocRequest, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project,
-    Prompt, PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed,
-    glossary, imports, keymaps, navigation, navigators, pages, palette, parts, said, start, string_param,
-    wire_colours, workspaces,
+    Dialog, DispatchEntry, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project, Prompt,
+    PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed, glossary,
+    imports, keymaps, navigation, navigators, pages, palette, parts, said, string_param, wire_colours,
+    workspaces,
 };
 use crate::area::CanvasArea;
 use crate::key;
@@ -61,18 +60,9 @@ pub struct Frame {
     pub(in crate::shell) reported: said::Reported,
     pub(in crate::shell) prompt: Option<PromptRequest>,
     pub(in crate::shell) record: Record,
-    pub(in crate::shell) quit: bool,
     pub(in crate::shell) origin_file: String,
-    /// The first-run flow, the start-up offer and the company-standard wizard, on the heap.
-    pub(in crate::shell) onboarding: Box<start::onboarding::OnboardingState>,
     /// The dock layout of the project view and the workspace it belongs to.
     pub(in crate::shell) panes: workspaces::PaneLayoutState,
-    /// The documentation page F1 asked for and the window has not opened yet.
-    pub(in crate::shell) doc_request: Option<DocRequest>,
-    /// A project the window opens in a second window of the program (a tutorial's practice project), taken once.
-    pub(in crate::shell) window_request: Option<PathBuf>,
-    /// The target of the last documentation request, kept for `ui.describe`.
-    pub(in crate::shell) last_help: Option<String>,
     /// What the window names under the pointer in its last frame (`crate::help::pointer_topic`).
     pub(in crate::shell) help_under: Option<crate::help::HelpUnder>,
     /// A note the status bar's state field shows instead of "Ready" while the project it was made for is open at the

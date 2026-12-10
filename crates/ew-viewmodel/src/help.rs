@@ -722,10 +722,10 @@ pub fn row_help(model: &ShellModel, kind: NavKind, key: &str, label: &str) -> He
 /// An open dialog, wizard, first-run flow or palette: its topic. F1 then answers only for what the window names inside
 /// it.
 fn modal_topic(model: &ShellModel) -> Option<&'static str> {
-    if model.wizard().is_some() {
+    if model.lens::<start::State>().wizard().is_some() {
         return Some("company-standard-wizard");
     }
-    if model.first_run().is_some() {
+    if model.lens::<start::State>().first_run().is_some() {
         return Some("first-run");
     }
     if model.palette().is_some() {
