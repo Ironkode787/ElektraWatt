@@ -17,22 +17,19 @@ use ew_api::output::{PageTables, TableCp, TableEnd, TableRep};
 use crate::actions::{self, ActionItem, MenuEntry, PaletteRun};
 use crate::canvas::PageId;
 use crate::canvas::{CanvasPage, mm3, round_tenth};
-use crate::first_run::FirstRunStep;
 use crate::key;
 use crate::navigator::RowKind;
 use crate::navigators::table::GestureCellText;
 use crate::properties::{Provenance, RowValue};
-use crate::settings::{KEYMAPS, LANGUAGES, THEMES};
 use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
 use crate::strings::Key;
-use crate::wizard::{FieldKind, Step, fields_of};
 
 mod dialogs;
 
-use dialogs::{dialog, startup_lines};
+use dialogs::dialog;
 
 mod page;
 
@@ -75,263 +72,6 @@ pub fn actions(model: &ShellModel) -> String {
         out.push('\n');
     }
     out
-}
-
-/// `"a" | "b"`: the options of a choice, each quoted as user text.
-fn quoted_list(items: impl Iterator<Item = String>) -> String {
-    items.map(|i| format!("\"{i}\"")).collect::<Vec<_>>().join(" | ")
-}
-
-fn quick_label(prefix: &str, value: &str) -> String {
-    strings::text(Key::run_time(&format!("{prefix}-{value}"))).to_owned()
-}
-
-/// The start page (doc 16 §3.7): the recent projects by name and the ones not found, what new projects start from, the
-/// buttons by their labels, the two settings and the privacy line; no folder and no time, so a transcript is the same on
-/// every machine and day.
-fn start_page(model: &ShellModel, lines: &mut Vec<String>) {
-    let button = |key: Key<'_>| format!("  button \"{}\"", strings::text(key));
-    let action = |id: &str| {
-        let label = actions::find(id).map_or("", |a| a.label());
-        format!("  button \"{label}\"")
-    };
-    let page = model.lens::<start::State>().start_page();
-    lines.push("start page".to_owned());
-    lines.push(action("file.open"));
-    lines.push(action("file.new"));
-    for row in &page.recent {
-        lines.push(format!("  recent {} \"{}\"", row.index + 1, row.name));
-    }
-    if page.recent.is_empty() {
-        lines.push(button(key!("start-sample")));
-        lines.push(button(key!("start-first-tutorial")));
-        lines.push(button(key!("start-first-new")));
-    }
-    // The names only: a transcript holds no folder.
-    for name in page.missing_names() {
-        lines.push(format!("  not found \"{name}\""));
-    }
-    if !page.missing.is_empty() {
-        lines.push(button(key!("start-recent-remove")));
-    }
-    match &page.starts_from {
-        crate::shell::StartsFrom::Template { name, .. } => {
-            lines.push(format!("  starts from \"{name}\""));
-            lines.push(button(key!("templates-edit")));
-        }
-        crate::shell::StartsFrom::Missing { name } => {
-            lines.push(format!("  starts from \"{name}\" not found"));
-        }
-        crate::shell::StartsFrom::NoneChosen => lines.push("  starts from none".to_owned()),
-        crate::shell::StartsFrom::NoneYet => {
-            lines.push("  starts from none".to_owned());
-            lines.push(button(key!("start-template-make")));
-        }
-    }
-    lines.push(action("templates.open"));
-    lines.push(button(key!("start-sample")));
-    lines.push(button(key!("start-tutorials")));
-    lines.push(button(key!("start-import-qet")));
-    lines.push(action("parts.open"));
-    let settings = model.settings();
-    lines.push(format!(
-        "  quick \"{}\": \"{}\" (options: {})",
-        strings::text(key!("start-quick-language")),
-        quick_label("language", &settings.language),
-        quoted_list(LANGUAGES.iter().map(|l| quick_label("language", l)))
-    ));
-    lines.push(format!(
-        "  quick \"{}\": \"{}\" (options: {})",
-        strings::text(key!("start-quick-keymap")),
-        quick_label("keymap", &settings.keymap),
-        quoted_list(KEYMAPS.iter().map(|k| quick_label("keymap", k)))
-    ));
-    // This version has no update check, whatever the stored setting says.
-    let privacy = strings::text(key!("start-update-check"));
-    lines.push(format!("  label \"{privacy}\""));
-}
-
-fn first_run(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(run) = model.first_run() else { return };
-    let s = model.settings();
-    lines.push(format!(
-        "first run \"{}\": step {} of {} \"{}\"",
-        strings::text(key!("firstrun-title")),
-        run.step.index() + 1,
-        FirstRunStep::ALL.len(),
-        strings::text(run.step.title_key())
-    ));
-    let text_key = match run.step {
-        FirstRunStep::Language => key!("firstrun-text-language"),
-        FirstRunStep::Origin => key!("firstrun-text-origin"),
-        FirstRunStep::Privacy => key!("firstrun-text-privacy"),
-        FirstRunStep::Appearance => key!("firstrun-text-appearance"),
-    };
-    lines.push(format!("  label \"{}\"", strings::text(text_key)));
-    match run.step {
-        FirstRunStep::Language => lines.push(format!(
-            "  choice \"{}\": \"{}\"",
-            strings::text(key!("firstrun-step-language")),
-            quick_label("language", &s.language)
-        )),
-        FirstRunStep::Origin => lines.push(format!(
-            "  choice \"{}\": \"{}\"",
-            strings::text(key!("firstrun-step-origin")),
-            if s.comes_from.is_empty() {
-                "-".to_owned()
-            } else {
-                quick_label("origin", &s.comes_from)
-            }
-        )),
-        FirstRunStep::Privacy => {
-            lines.push(format!(
-                "  button \"{}\"",
-                strings::text(key!("about-privacy-button"))
-            ));
-        }
-        FirstRunStep::Appearance => {
-            lines.push(format!(
-                "  choice \"{}\": \"{}\" (options: {})",
-                strings::text(key!("firstrun-theme")),
-                quick_label("theme", &s.theme),
-                quoted_list(THEMES.iter().map(|t| quick_label("theme", t)))
-            ));
-            lines.push(format!(
-                "  choice \"{}\": {}%",
-                strings::text(key!("firstrun-scale")),
-                (s.ui_scale * 100.0).round()
-            ));
-        }
-    }
-    for (key, _) in crate::first_run::footer(run.step) {
-        lines.push(format!("  button \"{}\"", strings::text(key)));
-    }
-}
-
-fn wizard(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(w) = model.wizard() else { return };
-    let step = w.step();
-    lines.push(format!(
-        "wizard \"{}\": step {} of {} \"{}\" (#{})",
-        strings::text(key!("wizard-title")),
-        step.index() + 1,
-        Step::ALL.len(),
-        strings::text(step.title_key()),
-        step.number()
-    ));
-    lines.push(format!("  label \"{}\"", strings::text(step.hint_key())));
-    lines.push(format!("  label \"{}\"", strings::text(step.later_key())));
-    if step == Step::Review {
-        // The name and the folder as form rows (the folder by its name: paths never), then the choices by step.
-        lines.push(format!(
-            "  field \"{}\": \"{}\"",
-            strings::text(key!("form-name")),
-            model.lens::<start::State>().wizard_name().unwrap_or_default()
-        ));
-        if w.finished_dir().is_none()
-            && let Some(folder) = model.lens::<start::State>().wizard_folder()
-        {
-            lines.push(format!(
-                "  field \"{}\": \"{}\"",
-                strings::text(key!("new-project-folder")),
-                folder
-                    .file_name()
-                    .map(|n| n.to_string_lossy())
-                    .unwrap_or_default()
-            ));
-            lines.push(format!(
-                "  button \"{}\"",
-                strings::text(key!("new-project-browse"))
-            ));
-        }
-        let mut shown = None;
-        for line in w.review(model.mode() == crate::shell::Mode::Gui) {
-            if shown != Some(line.step) {
-                shown = Some(line.step);
-                lines.push(format!(
-                    "  step {} \"{}\" button \"{}\"",
-                    line.step.number(),
-                    strings::text(line.step.title_key()),
-                    strings::text(key!("wizard-review-change"))
-                ));
-            }
-            lines.push(format!(
-                "  review \"{}\": \"{}\" {}",
-                line.label,
-                line.value,
-                if line.written { "written" } else { "kept" }
-            ));
-        }
-        lines.push(format!(
-            "  check \"{}\": {}",
-            strings::text(key!("wizard-use-for-new")),
-            if w.use_for_new() { "on" } else { "off" }
-        ));
-    } else {
-        for f in fields_of(step) {
-            let label = strings::text(f.label_key);
-            match f.kind {
-                FieldKind::Choice(choices) => {
-                    let options = choices
-                        .iter()
-                        .map(|c| strings::text(Key::run_time(&format!("choice-{}-{c}", f.key))).to_owned());
-                    lines.push(format!(
-                        "  choice \"{label}\": \"{}\" (options: {})",
-                        w.draft().display_value(f),
-                        quoted_list(options)
-                    ));
-                }
-                FieldKind::Text | FieldKind::Multiline => {
-                    lines.push(format!("  field \"{label}\": \"{}\"", w.draft().display_value(f)));
-                }
-            }
-        }
-        for line in w.example(None) {
-            lines.push(format!("  example \"{}\"", line.trim_start()));
-        }
-    }
-    if let Some(error) = w.error() {
-        lines.push(format!("  error: {error}"));
-    }
-    let preview = match w.preview_content() {
-        Ok(_) => "ready".to_owned(),
-        Err(why) => format!("unavailable \"{why}\""),
-    };
-    lines.push(format!(
-        "  preview \"{}\": {preview}",
-        strings::text(if w.preview_is_cover() {
-            key!("wizard-preview-cover")
-        } else {
-            key!("wizard-preview-page")
-        })
-    ));
-    if w.finished_dir().is_some() {
-        // The template is written; what is left is Close.
-        lines.push(format!("  button \"{}\"", strings::text(key!("wizard-close"))));
-        return;
-    }
-    // Close with answers in it asks what becomes of them.
-    if w.closing() {
-        lines.push(format!("  label \"{}\"", strings::text(key!("wizard-closing"))));
-        for key in [
-            key!("wizard-cancel"),
-            key!("wizard-closing-stay"),
-            key!("wizard-closing-discard"),
-        ] {
-            lines.push(format!("  button \"{}\"", strings::text(key)));
-        }
-        return;
-    }
-    if step != Step::Company {
-        lines.push(format!("  button \"{}\"", strings::text(key!("wizard-back"))));
-    }
-    if step == Step::Review {
-        lines.push(format!("  button \"{}\"", strings::text(key!("wizard-create"))));
-    } else {
-        lines.push(format!("  button \"{}\"", strings::text(key!("wizard-next"))));
-    }
-    lines.push(format!("  button \"{}\"", strings::text(key!("wizard-reset"))));
-    lines.push(format!("  button \"{}\"", strings::text(key!("wizard-cancel"))));
 }
 
 /// The first row of the describe window: `clamp(cursor − 10, 0, max(0, n − 50))`.
@@ -2334,9 +2074,9 @@ pub fn describe(model: &ShellModel) -> String {
         lines.push(format!("banner: {banner}"));
     }
     if model.first_run().is_some() {
-        first_run(model, &mut lines);
+        model.lens::<start::State>().first_run_lines(&mut lines);
     } else if model.wizard().is_some() {
-        wizard(model, &mut lines);
+        model.lens::<start::State>().wizard_lines(&mut lines);
     } else if let Some(place) = model.parts_place().filter(|_| model.symbol_editor().is_none()) {
         parts_lines(place, &mut lines);
         // Where the open part stands in the project's workshop stock.
@@ -2366,7 +2106,7 @@ pub fn describe(model: &ShellModel) -> String {
     } else if model.has_project() {
         project_view(model, &mut lines);
     } else {
-        start_page(model, &mut lines);
+        model.lens::<start::State>().start_page_lines(&mut lines);
         // A toast can outlive its project (an export's end, a recovery's failure).
         toast_lines(model, &mut lines);
     }
@@ -2435,7 +2175,7 @@ pub fn describe(model: &ShellModel) -> String {
     }
     dialog(model, &mut lines);
     // The start-up offer.
-    startup_lines(model, &mut lines);
+    model.lens::<start::State>().startup_lines(&mut lines);
     if let Some(target) = model.last_help() {
         lines.push(format!("help: {target}"));
     }

@@ -11,6 +11,8 @@ pub(in crate::shell) mod drawing_import;
 pub(in crate::shell) mod eplan_import;
 // External change, cloud folders, .ewz, the upgrade, the merge driver
 pub(crate) mod external;
+// The sections of the describe text that read this area alone.
+mod menus;
 pub(in crate::shell) mod onboarding;
 pub(in crate::shell) mod projects;
 // The start page's model: the recent projects, the folders not found, what new projects start from.

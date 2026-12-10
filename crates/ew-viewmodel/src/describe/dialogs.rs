@@ -3,9 +3,8 @@
 
 //! The describe text's lines of the dialog on show, one step per dialog that needs more than a few.
 
-use super::*;
 #[allow(clippy::wildcard_imports)]
-use crate::shell::start;
+use super::*;
 
 pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
     let Some(d) = model.dialog() else {
@@ -198,32 +197,5 @@ fn text_styles_dialog_lines(
     }
     if let Some(note) = &d.note {
         lines.push(format!("  note \"{}\"", user(note)));
-    }
-}
-
-/// The start-up offer's lines: its title, the crash line, one row per project, the refusal of the last
-/// answer and the buttons, as the window's dialog shows them.
-pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(offer) = model.lens::<start::State>().startup_offer() else {
-        return;
-    };
-    let spec = offer.spec();
-    lines.push(format!("startup \"{}\"", user(&spec.title)));
-    for line in &spec.body {
-        lines.push(format!("  label \"{}\"", user(line)));
-    }
-    for (i, p) in offer.projects.iter().enumerate() {
-        lines.push(format!(
-            "  project {} \"{}\" path \"{}\"",
-            i + 1,
-            user(&crate::shell::start::startup::StartupOffer::project_row(p)),
-            user(&p.path.to_string_lossy())
-        ));
-    }
-    if let Some(e) = &offer.refusal {
-        lines.push(format!("  error: {}", user(e)));
-    }
-    for b in spec.buttons() {
-        lines.push(format!("  button \"{}\"", b.label));
     }
 }
