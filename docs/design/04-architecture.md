@@ -380,7 +380,7 @@ uses: the other files directly under `shell/` and the crate's other root modules
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
 
-**Built for plc, outputs, fluid and start, decided for the others** (the areas are converted one at a time, plc first;
+**Built for plc, outputs, fluid, start and cabinet, decided for the others** (the areas are converted one at a time, plc first;
 [ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
 the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files and the finished areas):
 
@@ -403,7 +403,8 @@ the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
   (`shell/<area>/menus.rs`), called by the whole where its rows stand.
 - `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's
-  own enum; `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
+  own enum (cabinet's, `CabinetOrigin`, stands in the frame with its cards, `properties/card.rs`, as the frame reads
+  them); `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
   area's lens that the whole's match calls; its help topic is a method of the area's enum, as `help::dialog_topic`
   has no model to make a lens from.
 - The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens and the faces), the context menu's

@@ -31,11 +31,11 @@ pub struct CabinetMarks {
 }
 
 /// What a selection's marks were worked out for: the revision, the page's folio and the selected IDs.
-pub(in crate::shell) type MarksKey = (u64, String, Vec<Uuid>);
+pub(super) type MarksKey = (u64, String, Vec<Uuid>);
 
 /// What the selection shows on a panel page: the ways of its wires and the fullest pieces of its ducts.
 #[derive(Debug)]
-pub(in crate::shell) struct SelectionMarks {
+pub(super) struct SelectionMarks {
     ways: Vec<ew_api::cabinet_route::ShownWay>,
     ducts: Vec<DuctPieceMark>,
 }

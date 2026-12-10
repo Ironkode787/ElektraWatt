@@ -273,7 +273,10 @@ on. A later package that writes into this ADR takes the next amendment's number.
    `CardOrigin` moves there from `properties/card.rs`. A variant that one area alone makes moves into that area's
    own enum, under its name, held by one variant per area: `Dialog::Plc(PlcDialog::PlcImport(card))`; a variant
    the frame or two areas make stays, as does a payload two areas show (`PartCard`: parts' Save dialog and the
-   cabinet's card of another cabinet). An area that reads a dialog another makes (parts tests twice for outputs'
+   cabinet's card of another cabinet). An enum that the frame or another area names by its variants goes down by test 5
+   of decision 6 with the cards it holds: cabinet's three card origins, `CabinetOrigin`, held by `CardOrigin::Cabinet`,
+   stand in `properties/card.rs`, as the Preview tab's summary, a card's title and Properties' Apply name them. An area
+   that reads a dialog another makes (parts tests twice for outputs'
    package dialog) asks the maker's face (decision 6). The frame and the other areas then name an area's dialog by
    a path the rule sees: today frame files name area variants of `Dialog` 11 times (outputs 6, start 3, plc 2) and
    of `CardOrigin` 15 times (cabinet 10, parts 5), other areas 9 times. Nesting rewrites 460 sites, each in its

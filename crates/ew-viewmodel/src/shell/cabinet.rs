@@ -12,12 +12,12 @@ pub(in crate::shell) mod surfaces;
 // The holes of a surface: Add hole here… and Hole tables
 pub(in crate::shell) mod features;
 // Output ▸ Workshop ▸ Drilling… (doc 13 §9).
-pub(in crate::shell) mod drilling;
+mod drilling;
 // Arrange and route: its preview card and the page it shows.
-pub(in crate::shell) mod arrange;
+mod arrange;
 // Route on a panel page: the card of a cabinet's plan (doc 12 §12.5)
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/cabinet/cabinet.rs
-pub(in crate::shell) mod cabinet;
+mod cabinet;
 pub use cabinet::{CabinetMarks, DuctPieceMark};
 // The fields of the shell that only this area names.
 mod state;
