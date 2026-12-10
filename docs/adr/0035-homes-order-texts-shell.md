@@ -221,13 +221,15 @@ on. A later package that writes into this ADR takes the next amendment's number.
    step, alias resolution or question for a missing parameter. The macro asserts when it compiles that a row of
    the table has the id (`actions::has_action`, a `const fn` over the table's sections): in the prototype a
    misspelt id fails to compile with E0080, which names the id. `Whole::run_handler` is reached only through the
-   macro: the rule fails on `run_handler` after `.` or `::` outside the macro (decision 9). 45 calls are of this
-   kind, 19 from frame files and 26 between areas; the seven that drop the outcome (`let _ =`) keep dropping it.
-   Four calls of a handler do not call it as its row does and go by decision 6: `act_plc_export_file`, which has
-   no row, from plc's own `act_plc_export` in `creation/forms.rs` (its test 2), and `act_open_picker` with a typed
-   mode (Black box has no row) from the handler of `bus.put_station` (plc's, test 2), `command_tabs.rs` and fluid
-   (test 6). An area's direct call of a frame file's handler (outputs' of `act_messages_show`) stays a direct
-   call: it is a call down to a frame function, not a crossing. The documentation of `ActionMeta` ("an
+   macro: the rule fails on `run_handler` after `.` or `::` outside the macro (decision 9). 46 calls are of this
+   kind, 19 from frame files and 27 between areas; the seven that drop the outcome (`let _ =`) keep dropping it.
+   fluid's `act_open_picker(PickerMode::Parts)` in `fluid.cell_fill` is one of them: it is the handler of
+   `tool.place_part` called as its row calls it. Three calls of a handler do not call it as its row does and go by
+   decision 6: `act_plc_export_file`, which has no row, from plc's own `act_plc_export` in `creation/forms.rs` (its
+   test 2), and `act_open_picker` with a typed mode from the handler of `bus.put_station` (plc's, test 2; Black box
+   has no row) and from `command_tabs.rs`, which hands on the mode it is given (test 6). An area's direct call of a
+   frame file's handler (outputs' of `act_messages_show`) stays a direct call: it is a call down to a frame
+   function, not a crossing. The documentation of `ActionMeta` ("an
    action runs only through `ShellModel::dispatch`") and of `Handler` becomes untrue inside the crate; the frame's
    package rewords it: outside the crate an action runs only through `dispatch`, inside it a row's handler also
    runs alone through `run_handler!`.
@@ -329,8 +331,8 @@ on. A later package that writes into this ADR takes the next amendment's number.
    - **The counts.** Of the 389 calls into an area from outside it, 71 stand in whole files, which use the lens.
      Of the 318 from frame files and other areas, 3 stand in functions test 2 names and fall inside their area
      when those move (`act_plc_export`'s call of `act_plc_export_file`, `act_export_pdf`'s of `page_choice`,
-     `act_fluid_valve_terminal`'s of `fluid_page_here`), 45 call a row's handler (test 1), and 270 call 158
-     functions that their areas offer (test 6; from frame files 156, from other areas 114, counted with test 2's
+     `act_fluid_valve_terminal`'s of `fluid_page_here`), 46 call a row's handler (test 1), and 269 call 158
+     functions that their areas offer (test 6; from frame files 156, from other areas 113, counted with test 2's
      functions in their areas, so the handler of `bus.put_station` and `put_station_here` call schematic from
      plc). Not in that count: 61 paths that name an area's type, constant or free function from frame files (44)
      and other areas (17), each by test 5; and about 38 reads of an area's state by its field, from frame files

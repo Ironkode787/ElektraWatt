@@ -215,7 +215,7 @@ impl Area<State> {
             let part = or_return!(self.record_param(p, "part"));
             return self.fill_cell(fill, part);
         }
-        let out = self.act_open_picker(crate::tools::PickerMode::Parts);
+        let out = run_handler!(self, "tool.place_part", &Map::new());
         if out == Outcome::Done
             && let Some(picker) = &mut self.tools.picker
         {
