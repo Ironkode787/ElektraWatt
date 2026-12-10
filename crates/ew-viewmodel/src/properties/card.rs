@@ -404,7 +404,7 @@ impl MacroInsert {
 
 /// The conflicts of a macro card in words, the refusals first, each on a row of its own: a prevent rule's finding as a
 /// command's text on its own row is worded ([`row_words`](crate::shell::tools::row_words)).
-pub(crate) fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
+fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
     let mut refused = Vec::new();
     let mut other = Vec::new();
     for c in conflicts {
@@ -589,4 +589,45 @@ pub struct FailedLead {
     pub text: String,
     /// The rule code of the refusal (`EW-CORE-052`), shown after the sentence in secondary text; `None` without one.
     pub rule: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A refused conflict is a command's text, lower-case to stand after a title; on the card's row of its own it starts
+    /// with a capital in either language, as the shell's own conflicts do.
+    #[test]
+    fn a_refused_conflict_on_its_row_starts_with_a_capital() {
+        let refused = MacroConflict::Refused {
+            rule: "EW-CORE-052".into(),
+            text: strings::keyed(key!("refusal-words-wire"), vec!["101.8".into()]),
+        };
+        for (language, row) in [("en", "Wire 101.8"), ("nl", "Draad 101.8")] {
+            assert!(strings::set_locale(language));
+            assert_eq!(conflict_words(std::slice::from_ref(&refused)), [row]);
+        }
+        assert!(strings::set_locale("en"));
+    }
+
+    #[test]
+    fn refusals_come_first_in_words() {
+        let words = conflict_words(&[
+            MacroConflict::Pairs {
+                name: "L-1".into(),
+                with: 2,
+            },
+            MacroConflict::Refused {
+                rule: "EW-CORE-052".into(),
+                text: ew_api::Text::bare("a second source"),
+            },
+            MacroConflict::Pairs {
+                name: "N-1".into(),
+                with: 1,
+            },
+        ]);
+        assert_eq!(words[0], "A second source");
+        assert!(words[1].contains("L-1") && words[1].contains('2'), "{words:?}");
+        assert!(words[2].contains("N-1"), "{words:?}");
+    }
 }

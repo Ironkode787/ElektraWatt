@@ -1273,27 +1273,10 @@ impl Area<State> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::properties::conflict_words;
-    use ew_api::MacroConflict;
 
     /// [`slots_arg`] worded now.
     fn slots_text(items: &[Value], comma: bool) -> Option<String> {
         slots_arg(items, comma).map(|a| strings::render(&ew_api::Text::bare(a)))
-    }
-
-    /// A refused conflict is a command's text, lower-case to stand after a title; on the card's row of its own it starts
-    /// with a capital in either language, as the shell's own conflicts do.
-    #[test]
-    fn a_refused_conflict_on_its_row_starts_with_a_capital() {
-        let refused = MacroConflict::Refused {
-            rule: "EW-CORE-052".into(),
-            text: strings::keyed(key!("refusal-words-wire"), vec!["101.8".into()]),
-        };
-        for (language, row) in [("en", "Wire 101.8"), ("nl", "Draad 101.8")] {
-            assert!(strings::set_locale(language));
-            assert_eq!(conflict_words(std::slice::from_ref(&refused)), [row]);
-        }
-        assert!(strings::set_locale("en"));
     }
 
     /// A card's field keeps its placeholder as the text it was made as (here in English), and words it where it is drawn:
@@ -1327,27 +1310,6 @@ mod tests {
         // A decomposed name (U + combining diaeresis) gives the composed name's key.
         assert_eq!(key_of("U\u{308}bersicht"), "übersicht");
         assert_eq!(key_of("Schu\u{308}tz K1"), key_of("Schütz K1"));
-    }
-
-    #[test]
-    fn refusals_come_first_in_words() {
-        let words = conflict_words(&[
-            MacroConflict::Pairs {
-                name: "L-1".into(),
-                with: 2,
-            },
-            MacroConflict::Refused {
-                rule: "EW-CORE-052".into(),
-                text: ew_api::Text::bare("a second source"),
-            },
-            MacroConflict::Pairs {
-                name: "N-1".into(),
-                with: 1,
-            },
-        ]);
-        assert_eq!(words[0], "A second source");
-        assert!(words[1].contains("L-1") && words[1].contains('2'), "{words:?}");
-        assert!(words[2].contains("N-1"), "{words:?}");
     }
 
     /// A text-slots value reads and shows in words in each language, and the words read back.
