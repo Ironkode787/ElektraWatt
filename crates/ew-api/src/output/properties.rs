@@ -1085,12 +1085,21 @@ impl Session {
     pub fn property_sheet(&self, ids: &[Uuid]) -> PropertySheet {
         let q = self.query();
         // A library item a navigator row selected (a macro, a copy) is no record of a sheet kind: its own sheet, never
-        // "no longer exists".
-        if let [id] = ids
-            && lookup(&q, *id).is_none()
-            && let Some(sheet) = self.library_sheet(*id)
-        {
-            return sheet;
+        // "no longer exists"; with others, the rows they share and the count, as records picked together.
+        let mut seen = BTreeSet::new();
+        let (mut library, mut records) = (Vec::new(), Vec::new());
+        for id in ids.iter().filter(|id| seen.insert(**id)) {
+            match lookup(&q, *id).is_none().then(|| self.library_sheet(*id)).flatten() {
+                Some(sheet) => library.push(sheet),
+                None => records.push(*id),
+            }
+        }
+        if !library.is_empty() {
+            let base = (!records.is_empty()).then(|| self.property_sheet(&records));
+            let mut sheets = base.into_iter().chain(library);
+            if let Some(first) = sheets.next() {
+                return picked_together(first, sheets.collect());
+            }
         }
         let cx = SheetCx::new(&q, self);
         let source = cx.source.clone();
@@ -1346,6 +1355,92 @@ impl Session {
             read_only: None,
             languages,
         }
+    }
+}
+
+/// The sheet of sheets picked together (a selection of library items, alone or with records, each sheet built on its
+/// own): one sheet alone as it is; several as records picked together read, the sections of a kind every sheet has with
+/// the rows they all have (a value they share, else how many it varies over) and a header of the count.
+fn picked_together(first: PropertySheet, others: Vec<PropertySheet>) -> PropertySheet {
+    if others.is_empty() {
+        return first;
+    }
+    let sheets: Vec<PropertySheet> = std::iter::once(first.clone()).chain(others).collect();
+    let mut sections = Vec::new();
+    for section in &first.sections {
+        let same: Vec<&SheetSection> = sheets
+            .iter()
+            .filter_map(|s| s.sections.iter().find(|x| x.kind == section.kind))
+            .collect();
+        if same.len() != sheets.len() {
+            continue;
+        }
+        let rows: Vec<PropRow> = section
+            .rows
+            .iter()
+            .filter_map(|row| {
+                let values: Vec<&RowValue> = same
+                    .iter()
+                    .map(|s| s.rows.iter().find(|r| r.key == row.key).map(|r| &r.value))
+                    .collect::<Option<_>>()?;
+                let mut row = row.clone();
+                row.value = shared_value(&values);
+                Some(row)
+            })
+            .collect();
+        sections.push(SheetSection {
+            kind: section.kind.clone(),
+            targets: same.iter().flat_map(|s| s.targets.iter().copied()).collect(),
+            rows,
+            port: None,
+        });
+    }
+    let items = sheets.iter().map(|s| s.header.items).sum();
+    let mut kinds: Vec<(String, usize)> = Vec::new();
+    for (kind, n) in sheets.iter().flat_map(|s| &s.header.kinds) {
+        match kinds.iter_mut().find(|(k, _)| k == kind) {
+            Some((_, m)) => *m += n,
+            None => kinds.push((kind.clone(), *n)),
+        }
+    }
+    let title = match sections.first() {
+        Some(s) if kinds.len() == 1 => format!("{} {}", s.targets.len(), kind_plural(&s.kind)),
+        _ => format!("{items} items"),
+    };
+    PropertySheet {
+        rev: first.rev,
+        header: SheetHeader {
+            title,
+            items,
+            kinds,
+            ..SheetHeader::default()
+        },
+        sections,
+        missing: sheets.iter().map(|s| s.missing).sum(),
+        read_only: None,
+        languages: first.languages,
+    }
+}
+
+/// The value of a row over sheets picked together: the one they share, else how many it varies over and their texts
+/// (up to eight, in their natural order), as [`RowValue::Varies`] reads.
+fn shared_value(values: &[&RowValue]) -> RowValue {
+    let texts = |v: &RowValue| -> Vec<(String, String)> {
+        match v {
+            RowValue::One { json, text } => vec![(text.clone(), json.to_string())],
+            RowValue::Varies { texts, .. } => texts.iter().map(|t| (t.clone(), t.clone())).collect(),
+            RowValue::Absent => vec![(String::new(), "null".to_owned())],
+        }
+    };
+    let mut all: Vec<(String, String)> = values.iter().flat_map(|v| texts(v)).collect();
+    all.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
+    all.dedup();
+    match (values.first(), all.len()) {
+        (Some(v), 1) => (*v).clone(),
+        _ => RowValue::Varies {
+            count: all.len(),
+            texts: all.into_iter().take(8).map(|(t, _)| t).collect(),
+        },
     }
 }
 

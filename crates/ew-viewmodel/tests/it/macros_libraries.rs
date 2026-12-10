@@ -233,6 +233,59 @@ fn the_macros_navigators_words_read_in_the_readers_language() {
     );
 }
 
+/// The keys and records of the Libraries navigator's copy rows: those nothing in the project uses (their records the
+/// copy alone) and those devices use (the copy and its devices).
+fn copy_rows(shell: &ShellModel) -> (Vec<(String, usize)>, Vec<(String, usize)>) {
+    let table = shell.nav(NavKind::Libraries).and_then(|n| n.table()).expect("the Libraries table");
+    let rows: Vec<(String, usize)> = (table.nodes.iter())
+        .filter(|n| n.role == NavRole::LibCopy)
+        .map(|n| (n.key.clone(), n.records.len()))
+        .collect();
+    rows.into_iter().partition(|(_, records)| *records == 1)
+}
+
+/// Selects the navigator rows `keys` of `kind`: the property sheet it shows.
+fn selected(shell: &mut ShellModel, kind: &str, keys: &[&str]) -> ew_viewmodel::ew_api::output::PropertySheet {
+    done(shell, "navigator.select", json!({"kind": kind, "keys": keys}));
+    shell.property_grid().sheet().cloned().expect("a sheet")
+}
+
+/// Library items picked together read as records picked together (FT-2530): two copies nothing uses, two macros, a copy
+/// that devices use (the copy and its devices), and a mixed selection of those, each with its count and nothing read as
+/// gone; two macros share the rows they share, a row they differ in reads how many values it varies over.
+#[test]
+fn library_items_picked_together_read_as_records_picked_together() {
+    use ew_viewmodel::properties::{RowValue, find_row};
+    let tmp = Tmp::new("library-items-together");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    save_psu(&mut shell, "PSU 24 V DC", false);
+    save_psu(&mut shell, "PSU block", true);
+    done(&mut shell, "props.show", json!({"on": true}));
+
+    done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+    let a = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU 24 V DC");
+    let b = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU block");
+    let sheet = selected(&mut shell, "macros", &[&a, &b]);
+    assert_eq!((sheet.missing, sheet.header.items), (0, 2), "{:?}", sheet.header);
+    let value = |row: &str| find_row(&sheet, row).unwrap_or_else(|| panic!("{row}")).1.value.clone();
+    assert!(matches!(value("macro/derived.item_library"), RowValue::One { text, .. } if text == "Mine"));
+    assert!(matches!(value("macro/derived.item_name"), RowValue::Varies { count: 2, .. }));
+
+    done(&mut shell, "navigator.show", json!({"kind": "libraries"}));
+    let (unused, used) = copy_rows(&shell);
+    let [(c1, _), (c2, _), ..] = unused.as_slice() else { panic!("two copies nothing uses: {unused:?}") };
+    let sheet = selected(&mut shell, "libraries", &[c1, c2]);
+    assert_eq!((sheet.missing, sheet.header.items), (0, 2), "{:?}", sheet.header);
+
+    let (u, records) = used.first().expect("a copy devices use");
+    let sheet = selected(&mut shell, "libraries", &[u]);
+    assert_eq!((sheet.missing, sheet.header.items), (0, *records), "{:?}", sheet.header);
+
+    let sheet = selected(&mut shell, "libraries", &[c1, u]);
+    assert_eq!((sheet.missing, sheet.header.items), (0, records + 1), "{:?}", sheet.header);
+}
+
 /// A macro clicked by the macro tool past the right edge of the drawing area, and one dropped there by `macros.place`,
 /// stand inside the area with every symbol's place: the macro tool takes the one rule of what a tool puts down (doc 06 window
 /// edges, item 2).
