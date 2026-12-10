@@ -4,16 +4,15 @@
 //! The creation actions that open a form or a settings form: a medium, the form that puts a station on a page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
 
 use super::{
-    CHANNEL_SETTINGS, DRAW_PLUG, DRAW_SOLENOID, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS,
-    MODULE_SAFETY, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD,
-    medium_preset, report_block, report_kind_title, report_kind_words, report_kinds, section_of,
+    CHANNEL_SETTINGS, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS, MODULE_SAFETY,
+    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD, medium_preset,
+    report_block, report_kind_title, report_kind_words, report_kinds, section_of,
 };
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
-use crate::strings::Key;
 use crate::tools::pt2;
 use ew_api::AnyCommand;
 use ew_api::ReportKind;
@@ -169,87 +168,6 @@ impl ShellModel {
             }
         }
         out
-    }
-
-    /// Brings the electrical page a multipin terminal's plug (`solenoid` false) or a valve's solenoid is drawn on in
-    /// front (Draw plug went to page 1 without a word): the page `page` names (the folio of a
-    /// multi-line page, or `new`: a new one); without, the page in front when it is one; else in the window the form asks
-    /// which, the electrical pages and New page… (`target`, its words, stands in it as what is drawn), the next one after
-    /// the page in front chosen; headless the nearest one (`none` without any). `Ok(true)`: that page is in front;
-    /// `Ok(false)`: the form asks.
-    pub(in crate::shell) fn electrical_page_for(
-        &mut self,
-        solenoid: bool,
-        p: &Map<String, Value>,
-        target: (ew_api::output::Uuid, String),
-        none: Key<'static>,
-    ) -> Result<bool, Outcome> {
-        let spec = if solenoid { &DRAW_SOLENOID } else { &DRAW_PLUG };
-        let page = text_param(p, "page")?;
-        // The form, if open, gives way to what was chosen.
-        let _ = self.form_done(spec.action, Outcome::Done);
-        let pages: Vec<(usize, String, String)> = self
-            .page_rows()
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| r.kind == ew_api::PageType::MultiLine)
-            .map(|(i, r)| (i, r.folio.clone(), r.title.clone()))
-            .collect();
-        let folio = match page.as_str() {
-            "new" => {
-                let folio = self.free_folio("multi_line");
-                let title = strings::text(key!("draw-page-new-title"));
-                let made = self.dispatch(
-                    "page.new",
-                    &json!({ "folio": folio, "type": "multi_line", "title": title }),
-                );
-                if made != Outcome::Done {
-                    return Err(made);
-                }
-                folio
-            }
-            "" if pages.iter().any(|(i, _, _)| *i == self.page_index()) => return Ok(true),
-            "" if self.mode == Mode::Gui => {
-                let here = self.page_index();
-                let next = pages.iter().find(|(i, _, _)| *i > here).or(pages.last());
-                let mut dialog = spec.dialog(p);
-                dialog.ok_key = key!("dialog-draw");
-                for f in &mut dialog.fields {
-                    if f.name == "page" {
-                        f.options = pages
-                            .iter()
-                            .map(|(_, folio, title)| {
-                                let words = strings::format(key!("rack-page-choice"), &[folio, title]);
-                                (folio.clone(), words.trim().to_owned())
-                            })
-                            .chain([(
-                                "new".to_owned(),
-                                strings::text(key!("rack-draw-new-page")).to_owned(),
-                            )])
-                            .collect();
-                        f.value = next.map_or_else(|| "new".to_owned(), |(_, folio, _)| folio.clone());
-                    } else {
-                        f.options = vec![(target.0.to_string(), target.1.clone())];
-                        f.value = target.0.to_string();
-                    }
-                }
-                self.open_dialog(Dialog::Form(dialog));
-                return Ok(false);
-            }
-            "" => {
-                let out = self.show_page_of_kind(&ew_api::PageType::MultiLine, none);
-                return if out == Outcome::Done { Ok(true) } else { Err(out) };
-            }
-            f if pages.iter().any(|(_, folio, _)| folio == f) => f.to_owned(),
-            _ => return Err(failed(key!("error-bad-param"), &["page"])),
-        };
-        let out = self.dispatch("page.goto", &json!({ "folio": folio }));
-        if out != Outcome::Done {
-            return Err(out);
-        }
-        // The page change ends the tool now, not after a tool is armed on the new page.
-        self.sync_tool_context();
-        Ok(true)
     }
 }
 

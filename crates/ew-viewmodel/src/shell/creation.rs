@@ -181,7 +181,7 @@ pub(in crate::shell) static PUT_STATION: Spec = Spec {
 
 /// Draw the plug… from a page that is no electrical page (Draw plug went to page 1 without a word):
 /// on which electrical page, or a new one. The plug's terminal stands in the form as what it draws.
-static DRAW_PLUG: Spec = Spec {
+pub(in crate::shell) static DRAW_PLUG: Spec = Spec {
     action: "fluid.draw_plug",
     title_key: key!("draw-page-title"),
     fields: &[
@@ -191,7 +191,7 @@ static DRAW_PLUG: Spec = Spec {
 };
 
 /// Draw solenoid 14… from a page that is no electrical page: as [`DRAW_PLUG`], the coil standing as what it draws.
-static DRAW_SOLENOID: Spec = Spec {
+pub(in crate::shell) static DRAW_SOLENOID: Spec = Spec {
     action: "fluid.draw_solenoid",
     title_key: key!("draw-page-title"),
     fields: &[

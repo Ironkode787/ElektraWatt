@@ -392,7 +392,7 @@ the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep
   and the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through
   the lens under the function's own name, so the caller's line does not change (`ShellModel` derefs to `Whole`).
   Only what reads no field of the model (a type, a word, a function of its arguments alone) and two areas or the
-  frame use goes down into the frame, with what of its area it needs. Six functions of frame files that the
+  frame use goes down into the frame, with what of its area it needs. Seven functions of frame files that the
   amendment names as an area's own move into that area; every other function of a frame file stays and reaches an
   area through its face. `Frame` cannot call an area: it has no lens and no face.
 - When a converted area's call fails with "no method named `x` found for `&mut Area<State>`", `x` is another
