@@ -14,9 +14,9 @@
 //! **The job.** Each option change cancels the running build and starts one for the new options: the print set of
 //! the current snapshot ([`ew_api::Session::print_set_job`], [`crate::jobs::JobKind::Print`]) on its own thread, so
 //! the window never waits on it and an edit made meanwhile is applied at once; the set prints the revision it was
-//! built at. The window polls it as it polls the export jobs ([`ShellModel::poll_jobs`]); the headless mode waits for
-//! it unless a step says `wait: false`. With no page chosen (no section ticked, an empty Pages field) no job runs:
-//! the preview shows the empty state. The build writes no file, so a cancel leaves none.
+//! built at. The window polls it as it polls the export jobs ([`crate::shell::ShellModel::poll_jobs`]); the headless
+//! mode waits for it unless a step says `wait: false`. With no page chosen (no section ticked, an empty Pages field)
+//! no job runs: the preview shows the empty state. The build writes no file, so a cancel leaves none.
 //!
 //! **Printing.** The window hands the request to its platform, which prints on a worker thread and reports a
 //! [`PrintEnd`]; `Whole::print_done` shows its one toast (printed, the fallback notice, or the failure).

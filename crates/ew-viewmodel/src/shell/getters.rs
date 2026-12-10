@@ -25,7 +25,7 @@ impl Frame {
     }
 
     /// Records the main window's geometry: kept in memory and written to `settings.toml` by
-    /// [`ShellModel::shutdown`], not on every move.
+    /// [`Whole::shutdown`], not on every move.
     pub fn set_window(&mut self, geometry: crate::window::WindowGeometry) {
         self.settings.window = Some(geometry);
     }
