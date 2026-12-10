@@ -5,7 +5,9 @@
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
 use ew_api::AnyCommand;
+use ew_api::cabinet_route::CabinetRoute;
 use ew_api::commands::{RenumberDevices, RenumberPages};
+use ew_api::output::Uuid;
 
 use super::*;
 use crate::shell::CardOrigin;
@@ -173,6 +175,171 @@ pub struct ArrangeRow {
     pub ticked: bool,
     /// A symbol kept in place: the row shows the pin.
     pub kept: bool,
+}
+
+/// What a Route card of a cabinet shows (doc 12 §12.5).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CabinetCard {
+    /// The plan, as the session gives it.
+    pub route: CabinetRoute,
+    /// The panel page's folio.
+    pub folio: String,
+    /// "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed yet."
+    pub lead: ew_api::Text,
+    /// The row picked to show its way alone.
+    pub picked: Option<Uuid>,
+}
+
+impl CabinetCard {
+    /// The card's groups as the design lays them out (doc 12-3d §12.5): Ducts; Lengths; Typed by hand, Made on site,
+    /// Without a way and the tick Route every wire again. A row of a wire picks it, which shows its way alone.
+    pub fn columns(&self) -> CardColumns {
+        let r = &self.route;
+        let mm = |n: ew_units::Nm| ew_api::output::mm_with_unit(i128::from(n.0), false);
+        let name = |w: &ew_api::cabinet_route::CardWire| {
+            if w.number.is_empty() {
+                w.ends.clone()
+            } else {
+                w.number.clone()
+            }
+        };
+        let row = |w: &ew_api::cabinet_route::CardWire, cells: Vec<String>| CardGroupRow {
+            id: Some(w.wire),
+            cells,
+            note: None,
+            picked: self.picked == Some(w.wire),
+            action: Some((
+                "layout.route_card",
+                serde_json::json!({ "wire": w.wire.to_string() }),
+            )),
+        };
+        let group = |heading: Key<'static>, rows: Vec<CardGroupRow>| CardGroup {
+            heading: strings::text(heading).to_owned(),
+            count: Some(rows.len()),
+            rows,
+            tick: None,
+        };
+        let ducts = r
+            .ducts
+            .iter()
+            .map(|d| {
+                let fill = chip_words(d.percent, d.limit, d.over);
+                let wires = strings::format_counted(
+                    count_key!("cabinet-route-duct-wires"),
+                    d.wires,
+                    &[&d.fullest.to_string()],
+                );
+                let mut note = format!(
+                    "{} · {}",
+                    strings::render(&d.inner),
+                    strings::format(key!("cabinet-route-duct-limit"), &[&d.limit.to_string()])
+                );
+                for n in &d.notes {
+                    note = format!("{note} · {}", strings::render(n));
+                }
+                CardGroupRow {
+                    id: None,
+                    cells: vec![strings::render(&d.label), d.size.clone(), wires, fill],
+                    note: Some(note),
+                    picked: false,
+                    action: None,
+                }
+            })
+            .collect();
+        let lengths = r
+            .lengths
+            .iter()
+            .map(|w| {
+                let length = w.length.map(mm).unwrap_or_default();
+                let length = match w.was {
+                    Some(was) => format!("{} → {length}", mm(was)),
+                    None => length,
+                };
+                row(w, vec![name(w), w.ends.clone(), length])
+            })
+            .collect();
+        let typed = r
+            .typed
+            .iter()
+            .map(|w| {
+                let typed = w.typed.map(mm).unwrap_or_default();
+                let words = match w.length {
+                    Some(n) => strings::format(key!("cabinet-route-typed-row"), &[&typed, &mm(n)]),
+                    None => strings::format(key!("cabinet-route-typed-no-way"), &[&typed]),
+                };
+                row(w, vec![name(w), words])
+            })
+            .collect();
+        let site = r
+            .site
+            .iter()
+            .map(|w| {
+                let why = w
+                    .site_end
+                    .as_ref()
+                    .map_or_else(|| w.ends.clone(), strings::render);
+                row(w, vec![name(w), why])
+            })
+            .collect();
+        let without = r
+            .without
+            .iter()
+            .map(|w| {
+                let why = w
+                    .reason
+                    .as_ref()
+                    .map(|(_, t)| strings::render(t))
+                    .unwrap_or_default();
+                row(w, vec![name(w), why])
+            })
+            .collect();
+        let tick = CardTick {
+            words: if r.all || r.holding == 0 {
+                strings::text(key!("cabinet-route-all-on")).to_owned()
+            } else {
+                strings::format_count(count_key!("cabinet-route-all"), r.holding)
+            },
+            on: r.all,
+            action: "layout.route_card",
+            param: "all",
+        };
+        CardColumns(vec![
+            vec![group(key!("cabinet-route-ducts"), ducts)],
+            vec![group(key!("cabinet-route-lengths"), lengths)],
+            [
+                group(key!("cabinet-route-typed"), typed),
+                group(key!("cabinet-route-site-heading"), site),
+                group(key!("cabinet-route-without"), without),
+            ]
+            .into_iter()
+            // The stored ways Apply removes, named before it does (doc 12-3d §8.5).
+            .chain(r.gone_words().map(|t| CardGroup {
+                heading: strings::render(&t),
+                count: None,
+                rows: Vec::new(),
+                tick: None,
+            }))
+            .chain([CardGroup {
+                heading: String::new(),
+                count: None,
+                rows: Vec::new(),
+                tick: Some(tick),
+            }])
+            .collect(),
+        ])
+    }
+}
+
+/// A duct's fill as its chip and its card row say it: "9 %", "72 % · over 60 %".
+pub(crate) fn chip_words(percent: i128, limit: u8, over: bool) -> String {
+    if over {
+        strings::format(
+            key!("cabinet-route-chip-over"),
+            &[&percent.to_string(), &limit.to_string()],
+        )
+    } else {
+        strings::format(key!("cabinet-route-chip"), &[&percent.to_string()])
+    }
 }
 
 /// What a table import card shows and commits.

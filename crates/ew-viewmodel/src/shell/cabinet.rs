@@ -16,7 +16,7 @@ pub(in crate::shell) mod arrange;
 // Route on a panel page: the card of a cabinet's plan (doc 12 §12.5)
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/cabinet/cabinet.rs
 pub(in crate::shell) mod cabinet;
-pub use cabinet::{CabinetCard, CabinetMarks, DuctPieceMark};
+pub use cabinet::{CabinetMarks, DuctPieceMark};
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;

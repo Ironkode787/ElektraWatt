@@ -386,7 +386,7 @@ fn paste_block(ui: &mut Ui, c: &ew_viewmodel::properties::PasteChoice, events: &
 /// A cabinet's Route card (doc 12 §12.5): its sections, Ducts (one over the limit first), Lengths, Typed by hand, Made on
 /// site and Without a way, each a small tertiary heading over its rows; a row hovered or clicked shows its way alone on
 /// the canvas (a click keeps it); the tick Route every wire again under them.
-fn cabinet_block(ui: &mut Ui, c: &ew_viewmodel::shell::cabinet::CabinetCard, events: &mut Vec<Event>) {
+fn cabinet_block(ui: &mut Ui, c: &ew_viewmodel::properties::CabinetCard, events: &mut Vec<Event>) {
     let hovered = card_columns(ui, &c.columns(), events);
     ui.ctx()
         .data_mut(|d| d.insert_temp(egui::Id::unique(CABINET_HOVER), hovered));

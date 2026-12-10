@@ -529,7 +529,7 @@ pub enum CardOrigin {
     },
     /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
     /// commits its one `layout.route`.
-    Cabinet(Box<crate::shell::cabinet::CabinetCard>),
+    Cabinet(Box<crate::properties::CabinetCard>),
     /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
     /// which plan it again, its lines and its lead; Apply commits the one renumber.
     Wires(Box<WiresCard>),

@@ -175,6 +175,44 @@ impl FormDialog {
     }
 }
 
+/// The value of the Create enclosure dialog's first location choice, "New location": a location node made with the
+/// code of the field under it. A location's own value is its ID, so the word never names one.
+pub(in crate::shell) const NEW_LOCATION: &str = "new";
+
+/// The Create enclosure form's field of the new location's code, under its location: there while the location is
+/// "New location" (with `code` proposed when it comes), gone for an existing one.
+pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
+    let new = form
+        .fields
+        .iter()
+        .any(|f| f.name == "location" && f.value == NEW_LOCATION);
+    let at = form.fields.iter().position(|f| f.name == "new_location");
+    match (new, at) {
+        (true, None) => {
+            let after = form
+                .fields
+                .iter()
+                .position(|f| f.name == "location")
+                .map_or(0, |i| i + 1);
+            form.fields.insert(
+                after,
+                FormField {
+                    label: None,
+                    name: "new_location".into(),
+                    label_key: key!("form-enclosure-new-location"),
+                    choices: &super::choices::NONE,
+                    options: Vec::new(),
+                    value: code.to_owned(),
+                },
+            );
+        }
+        (false, Some(i)) => {
+            form.fields.remove(i);
+        }
+        _ => {}
+    }
+}
+
 impl Frame {
     /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
@@ -415,7 +453,7 @@ impl ShellModel {
             if form.action == "layout.enclosure_new"
                 && let Some(code) = code
             {
-                super::cabinet::layout::new_location_field(form, &code);
+                new_location_field(form, &code);
             }
             if let Some((options, held)) = enclosure_parts
                 && let Some(f) = form.fields.iter_mut().find(|f| f.name == "part")

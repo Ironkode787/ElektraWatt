@@ -46,7 +46,6 @@ use ew_api::commands::{KindName, TargetRef};
 use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{Bounds, EmbedSpec, ReportColumn, ReportSource};
 use setup::in_words;
-pub(in crate::shell) use setup::new_location_field;
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------

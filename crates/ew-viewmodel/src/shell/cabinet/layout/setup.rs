@@ -5,6 +5,7 @@
 //! cabinet's other part, Auto-fill rail and Give location, each a dialog whose refusal reads as a sentence.
 
 use super::*;
+use crate::shell::forms::{NEW_LOCATION, new_location_field};
 use ew_api::AnyCommand;
 use ew_api::commands::SetFields;
 use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
@@ -41,44 +42,6 @@ fn fill_orders() -> Vec<(String, String)> {
             strings::text(key!("auto-fill-order-dt")).to_owned(),
         ),
     ]
-}
-
-/// The value of the Create enclosure dialog's first location choice, "New location": a location node made with the
-/// code of the field under it. A location's own value is its ID, so the word never names one.
-pub(in crate::shell) const NEW_LOCATION: &str = "new";
-
-/// The Create enclosure form's field of the new location's code, under its location: there while the location is
-/// "New location" (with `code` proposed when it comes), gone for an existing one.
-pub(in crate::shell) fn new_location_field(form: &mut crate::shell::FormDialog, code: &str) {
-    let new = form
-        .fields
-        .iter()
-        .any(|f| f.name == "location" && f.value == NEW_LOCATION);
-    let at = form.fields.iter().position(|f| f.name == "new_location");
-    match (new, at) {
-        (true, None) => {
-            let after = form
-                .fields
-                .iter()
-                .position(|f| f.name == "location")
-                .map_or(0, |i| i + 1);
-            form.fields.insert(
-                after,
-                crate::shell::FormField {
-                    label: None,
-                    name: "new_location".into(),
-                    label_key: key!("form-enclosure-new-location"),
-                    choices: &crate::shell::choices::NONE,
-                    options: Vec::new(),
-                    value: code.to_owned(),
-                },
-            );
-        }
-        (false, Some(i)) => {
-            form.fields.remove(i);
-        }
-        _ => {}
-    }
 }
 
 /// The draw tool's carrier kind (`rail`, `duct`) of the tool name `name`.
