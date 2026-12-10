@@ -481,6 +481,12 @@ pub fn is_derived(row: &PropRow) -> bool {
     row.key.contains("/derived.")
 }
 
+/// Whether a row is a library item's (`<kind>/derived.item_<name>`, the sheet of a macro or a library copy): its value
+/// belongs to the item in its library, not to the project.
+pub(crate) fn of_library(row: &PropRow) -> bool {
+    row.key.contains("/derived.item_")
+}
+
 /// The path a row's label is made from: a derived row's own name (`derived.csa`), else its path.
 pub trait LabelPath {
     /// The path.

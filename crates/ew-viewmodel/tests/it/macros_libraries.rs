@@ -120,6 +120,15 @@ fn a_clicked_macro_shows_its_sheet_in_properties() {
     assert!(text("macro/derived.item_devices").contains("-G1"));
     let (_, row) = find_row(sheet, "macro/derived.item_name").expect("the name row");
     assert!(!row.route.is_editable(), "no command sets a macro's name");
+    // Edit there says whose the value is: its library's, not computed from the drawing.
+    assert_eq!(
+        refused(
+            &mut shell,
+            "props.action",
+            json!({"row": "macro/derived.item_name", "action": "edit"})
+        ),
+        "reason-row-library"
+    );
 }
 
 /// The Macros navigator lists the saved PSU macro under "User" and its detail shows its name, version,

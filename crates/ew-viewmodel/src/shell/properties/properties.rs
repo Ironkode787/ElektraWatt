@@ -701,6 +701,9 @@ impl Area<State> {
         if row.actions.contains(&action) {
             return None;
         }
+        if crate::properties::of_library(row) {
+            return refused(key!("reason-row-library"));
+        }
         if is_derived(row) {
             return refused(key!("reason-row-computed"));
         }
