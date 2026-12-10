@@ -462,6 +462,34 @@ fn a_path_without_its_points_names_the_missing_parameter() {
     shell.shutdown();
 }
 
+/// An import over a drawing in hand with unsaved changes, made while the drawing is out of sight (Parts shows its
+/// lists), says in the banner why nothing happened; while the drawing shows, it says it under its controls instead.
+#[test]
+fn an_import_over_an_unsaved_drawing_says_why() {
+    let sentence = "This symbol has unsaved changes. Save it or choose Discard changes.";
+    let tmp = Tmp::new("symbol-import-unsaved");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    drawn(&mut shell, "Kept");
+    let file = json!({"path": tmp.0.join("other.symbol.json")});
+    let mut import = |shell: &mut ShellModel| {
+        shell.run_said(
+            Some("parts.import"),
+            |s| s.dispatch("parts.import", &file),
+            |_| false,
+        )
+    };
+    // The drawing shows: its own line under its controls says it, not the banner.
+    assert!(matches!(import(&mut shell), Outcome::Failed { .. }));
+    assert_eq!(shell.symbol_editor().and_then(|e| e.error.as_deref()), Some(sentence));
+    assert!(shell.banner().is_none());
+    // The drawing is out of sight: the banner says it.
+    done(&mut shell, "parts.back", json!({}));
+    assert!(shell.symbol_editor().is_none());
+    assert!(matches!(import(&mut shell), Outcome::Failed { .. }));
+    assert_eq!(shell.banner(), Some(sentence));
+    shell.shutdown();
+}
+
 /// Back leaves the drawing and keeps it with its history; New symbol ▸ Go on with the drawing in hand returns to it;
 /// a new drawing with `discard` drops it.
 #[test]

@@ -88,9 +88,18 @@ fn one_link(
     }
 }
 
+/// The title and the line of the toast of `n` as it draws them ([`Notification::lines`]): each starts as a sentence, for
+/// a command's refusal is lower-case to stand after a title, and a toast that shows one alone is where it starts.
+fn toast_lines(n: &Notification) -> (std::borrow::Cow<'_, str>, Option<std::borrow::Cow<'_, str>>) {
+    let (title, line) = n.lines();
+    (strings::sentence_start(title), line)
+}
+
 /// The text of `n` as a polite live region in `font`.
 fn live_text(ui: &mut Ui, n: &Notification, font: egui::FontId, colour: egui::Color32) {
-    let response = ui.add(egui::Label::new(RichText::new(&n.text).font(font).color(colour)).wrap());
+    let response = ui.add(
+        egui::Label::new(RichText::new(strings::sentence_start(&n.text)).font(font).color(colour)).wrap(),
+    );
     let live = n.text.clone();
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_live(egui::accesskit::Live::Polite);
@@ -194,7 +203,7 @@ fn toast(
             ui.vertical(|ui| {
                 ui.set_width(text_w);
                 ui.spacing_mut().item_spacing.y = t.space_icon;
-                match n.lines() {
+                match toast_lines(n) {
                     (title, Some(line)) => {
                         // The title carries the whole text as the live region. It wraps at word boundaries up to two
                         // rows (a disabled command's reason is never cut at one line), the line up to three
@@ -203,7 +212,7 @@ fn toast(
                         // waived and pending counts qualify the title, so the severities fit).
                         let response = ui.add(
                             egui::Label::new(line_job(
-                                title,
+                                &title,
                                 theme::font(&t.type_body_strong),
                                 t.text_primary.color32(),
                                 TITLE_ROWS,
@@ -212,7 +221,7 @@ fn toast(
                             .selectable(false)
                             .show_tooltip_when_elided(false),
                         );
-                        let (live, name) = (n.text.clone(), title.to_owned());
+                        let (live, name) = (n.text.clone(), title.to_string());
                         ui.ctx().accesskit_node_builder(response.id, |node| {
                             node.set_live(egui::accesskit::Live::Polite);
                             node.set_value(live);
@@ -233,12 +242,12 @@ fn toast(
                         ui.ctx()
                             .accesskit_node_builder(response.id, |node| node.set_label(name));
                     }
-                    (_, None) => {
+                    (title, None) => {
                         // Doc 16a §6.10: a long text wraps up to four rows, then is cut with an
                         // ellipsis; the whole text is the toast's tooltip.
                         let response = ui.add(
                             egui::Label::new(line_job(
-                                n.shown(),
+                                &title,
                                 theme::font(&t.type_body_strong),
                                 t.text_primary.color32(),
                                 LINE_ROWS,
@@ -247,7 +256,7 @@ fn toast(
                             .selectable(false)
                             .show_tooltip_when_elided(false),
                         );
-                        let (live, name) = (n.text.clone(), n.text.clone());
+                        let (live, name) = (title.to_string(), title.to_string());
                         ui.ctx().accesskit_node_builder(response.id, |node| {
                             node.set_live(egui::accesskit::Live::Polite);
                             node.set_value(live);
@@ -277,12 +286,12 @@ fn toast(
     // shows a brief of it, unless a control inside shows its own tooltip.
     let text_w = text_width(t, width);
     let cut = n.shown() != n.text
-        || match n.lines() {
+        || match toast_lines(n) {
             (title, Some(line)) => {
-                is_cut(ui, title, theme::font(&t.type_body_strong), TITLE_ROWS, text_w)
+                is_cut(ui, &title, theme::font(&t.type_body_strong), TITLE_ROWS, text_w)
                     || is_cut(ui, &line, theme::font(&t.type_small), LINE_ROWS, text_w)
             }
-            (shown, None) => is_cut(ui, shown, theme::font(&t.type_body_strong), LINE_ROWS, text_w),
+            (shown, None) => is_cut(ui, &shown, theme::font(&t.type_body_strong), LINE_ROWS, text_w),
         };
     let mut node = ui.interact(
         frame.response.rect,

@@ -79,7 +79,10 @@ impl App {
                             ui,
                             tokens,
                             (crate::icons::IconId::alert_triangle, tokens.warning_icon),
-                            egui::RichText::new(banner).color(tokens.text_primary.color32()),
+                            // A refusal shown alone starts as a sentence, as its command's words are lower-case to
+                            // stand after a title.
+                            egui::RichText::new(strings::sentence_start(banner))
+                                .color(tokens.text_primary.color32()),
                             buttons,
                             events,
                         );

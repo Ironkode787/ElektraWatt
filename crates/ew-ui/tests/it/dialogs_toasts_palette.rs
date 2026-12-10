@@ -28,6 +28,34 @@ fn has_text(h: &Harness<'_, App>, text: &str) -> bool {
     })
 }
 
+/// A refusal shown alone starts as a sentence in the banner above the page and in a toast: a command's words are
+/// lower-case, to stand after a title.
+#[test]
+fn a_refusal_shown_alone_starts_as_a_sentence() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    settle(&mut h);
+    let (words, sentence) = ("the text is not in normal form C", "The text is not in normal form C");
+    h.state_mut()
+        .shell_mut()
+        .show_banner(ew_viewmodel::key!("error-command"), &[words]);
+    settle(&mut h);
+    assert!(has_text(&h, sentence), "the banner: {sentence}");
+    assert!(!has_text(&h, words), "the banner in lower case");
+    h.state_mut().shell_mut().dismiss_banner();
+    h.state_mut().shell_mut().say_refusal(words.to_owned());
+    settle(&mut h);
+    assert!(has_text(&h, sentence), "the toast: {sentence}");
+    assert!(!has_text(&h, words), "the toast in lower case");
+    // Beside the buttons of an open dialog.
+    let _ = h.state_mut().shell_mut().dispatch("page.goto", &json!({}));
+    h.state_mut().shell_mut().say_refusal(words.to_owned());
+    settle(&mut h);
+    assert!(has_text(&h, sentence), "the dialog's line: {sentence}");
+    h.state_mut().shell_mut().shutdown();
+}
+
 #[test]
 fn escape_closes_every_dialog_without_its_action() {
     let tmp = Tmp::new();

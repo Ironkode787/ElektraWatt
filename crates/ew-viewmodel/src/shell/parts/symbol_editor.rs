@@ -205,12 +205,17 @@ impl Area<State> {
                 Outcome::Done
             }
             Err(message) => {
+                // The drawing says it under its controls only while it shows; an import on the Symbols shelf over a
+                // drawing in hand with unsaved changes fails with the drawing out of sight, so the banner says it.
+                let shown = self.symbol_editor().is_some();
                 if let Some(editor) = &mut self.symbol_editor {
                     match &mut editor.device_box {
                         Some(b) => b.error = Some(message.clone()),
                         None => {
                             editor.error = Some(message.clone());
-                            self.said_at(crate::shell::said::Said::Editor);
+                            if shown {
+                                self.said_at(crate::shell::said::Said::Editor);
+                            }
                         }
                     }
                 }

@@ -162,7 +162,8 @@ pub(crate) fn show_sized(
                         });
                 });
             if let Some(text) = refusal {
-                components::live_line(ui, text, true);
+                // A refusal alone over the buttons starts as a sentence (a command's words are lower-case).
+                components::live_line(ui, &ew_viewmodel::strings::sentence_start(text), true);
             }
             ui.add_space(t.space_2);
             // The footer's own scope, so its buttons keep their ids (and the focus) when the body above

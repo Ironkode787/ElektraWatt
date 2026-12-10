@@ -695,7 +695,8 @@ fn form_fields(
     let room = ui.data(|d| d.get_temp::<f32>(room_id)).unwrap_or(0.0);
     let top = ui.cursor().top();
     if let Some(error) = &form.error {
-        ui.colored_label(t.error.color32(), error);
+        // A command's refusal is lower-case to stand after a title; alone under the fields it starts as a sentence.
+        ui.colored_label(t.error.color32(), strings::sentence_start(error).as_ref());
     }
     let used = ui.cursor().top() - top;
     if used < room {
