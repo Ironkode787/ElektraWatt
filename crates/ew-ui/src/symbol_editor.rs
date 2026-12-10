@@ -1416,7 +1416,10 @@ fn menu_entries(shell: &ShellModel, editor: &SymbolEditor) -> Vec<MenuEntry> {
             // A group of the command bar by its type alone: the menu draws the label and the entries.
             group: ew_viewmodel::command_bar::Group::Select,
             label: strings::text(ew_viewmodel::command_bar::Tab::Draw.label_key()).to_owned(),
-            entries: tool_items(shell, editor, &words).into_iter().map(MenuEntry::Item).collect(),
+            entries: tool_items(shell, editor, &words)
+                .into_iter()
+                .map(MenuEntry::Item)
+                .collect(),
         });
         entries.push(MenuEntry::Separator);
         let selected = !editor.selection.is_empty();
@@ -1433,7 +1436,9 @@ fn menu_entries(shell: &ShellModel, editor: &SymbolEditor) -> Vec<MenuEntry> {
                 continue;
             };
             let (id, params) = shell.shortcut_action(page_action);
-            let reason = id.strip_prefix("symbol.").and_then(|word| shell.symbol_refusal(word));
+            let reason = id
+                .strip_prefix("symbol.")
+                .and_then(|word| shell.symbol_refusal(word));
             entries.push(MenuEntry::Item(ew_viewmodel::actions::ActionItem {
                 id,
                 params,

@@ -639,7 +639,11 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
         .expect("a starter symbol is not his");
     done(&mut s, "symbol.select", json!({"items": "all"}));
     for action in ["cut", "paste", "duplicate", "delete"] {
-        assert_eq!(s.symbol_refusal(action).as_deref(), Some(locked.as_str()), "{action}");
+        assert_eq!(
+            s.symbol_refusal(action).as_deref(),
+            Some(locked.as_str()),
+            "{action}"
+        );
     }
     assert_eq!(s.symbol_refusal("copy"), None, "a view may be copied");
     done(&mut s, "parts.back", json!({"discard": true}));
@@ -653,10 +657,17 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
     done(&mut s, "symbol.select", json!({"items": []}));
     for action in ["copy", "cut", "duplicate", "delete"] {
         let said = s.symbol_refusal(action).expect(action);
-        assert_eq!(said, crate::common::failed(&mut s, &format!("symbol.{action}"), json!({})), "{action}");
+        assert_eq!(
+            said,
+            crate::common::failed(&mut s, &format!("symbol.{action}"), json!({})),
+            "{action}"
+        );
     }
     let nothing_copied = s.symbol_refusal("paste").expect("nothing copied yet");
-    assert_eq!(crate::common::failed(&mut s, "symbol.paste", json!({})), nothing_copied);
+    assert_eq!(
+        crate::common::failed(&mut s, "symbol.paste", json!({})),
+        nothing_copied
+    );
     assert_eq!(s.symbol_refusal("select"), None);
     done(&mut s, "symbol.select", json!({"items": "all"}));
     done(&mut s, "symbol.copy", json!({}));

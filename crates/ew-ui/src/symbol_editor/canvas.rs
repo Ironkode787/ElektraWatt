@@ -351,7 +351,11 @@ impl EditorView {
             .then(|| response.interact_pointer_pos())
             .flatten()
             .and_then(|at| bounds.pick(view.mm(at), slop, reach));
-        let menu_key_at = editor.selection.first().and_then(|i| outline(*i)).map(|r| r.center());
+        let menu_key_at = editor
+            .selection
+            .first()
+            .and_then(|i| outline(*i))
+            .map(|r| r.center());
 
         if editing && tool == "select" {
             let mods = ui.input(|i| i.modifiers);

@@ -523,9 +523,11 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
     };
     let refused = refused.expect("B is refused");
     assert!(refused.contains("the next free label is "), "{refused}");
+    // The line under the fields starts as a sentence; the form keeps the command's words.
+    let shown = ew_viewmodel::strings::sentence_start(&refused).into_owned();
     assert!(
-        h.query_by_label(&refused).is_some(),
-        "the refusal under the fields"
+        h.query_by_label(&shown).is_some(),
+        "the refusal under the fields: {shown}"
     );
     let apply = h.get_by_label("Apply").rect();
     // The field changes, the line goes, Apply stays.

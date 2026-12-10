@@ -134,9 +134,7 @@ impl Area<State> {
             "copy" | "cut" | "delete" | "duplicate" if editor.selection.is_empty() => {
                 Some(words(key!("symbol-nothing-selected")))
             }
-            "paste" if self.state().symbol_clipboard.is_empty() => {
-                Some(words(key!("symbol-nothing-copied")))
-            }
+            "paste" if self.state().symbol_clipboard.is_empty() => Some(words(key!("symbol-nothing-copied"))),
             _ => None,
         }
     }

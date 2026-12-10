@@ -98,7 +98,12 @@ fn toast_lines(n: &Notification) -> (std::borrow::Cow<'_, str>, Option<std::borr
 /// The text of `n` as a polite live region in `font`.
 fn live_text(ui: &mut Ui, n: &Notification, font: egui::FontId, colour: egui::Color32) {
     let response = ui.add(
-        egui::Label::new(RichText::new(strings::sentence_start(&n.text)).font(font).color(colour)).wrap(),
+        egui::Label::new(
+            RichText::new(strings::sentence_start(&n.text))
+                .font(font)
+                .color(colour),
+        )
+        .wrap(),
     );
     let live = n.text.clone();
     ui.ctx().accesskit_node_builder(response.id, |node| {

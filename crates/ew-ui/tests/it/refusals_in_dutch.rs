@@ -19,7 +19,9 @@ fn refused_in_window(h: &mut Harness<'_, App>, cmd: &str, params: Value) -> Stri
         .dispatch_from_window("command.run", &json!({"cmd": cmd, "params": params}));
     settle(h);
     let banner = h.state().shell().banner().expect("a banner").to_owned();
-    assert!(h.query_by_label(&banner).is_some(), "the window shows {banner:?}");
+    // The banner shows a refusal alone as a sentence, the model keeps the command's words.
+    let shown = ew_viewmodel::strings::sentence_start(&banner).into_owned();
+    assert!(h.query_by_label(&shown).is_some(), "the window shows {shown:?}");
     banner
 }
 

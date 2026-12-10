@@ -36,7 +36,10 @@ fn a_refusal_shown_alone_starts_as_a_sentence() {
     let dir = tmp.sample("s.ew");
     let mut h = harness(&tmp, Scripted::default(), Some(dir));
     settle(&mut h);
-    let (words, sentence) = ("the text is not in normal form C", "The text is not in normal form C");
+    let (words, sentence) = (
+        "the text is not in normal form C",
+        "The text is not in normal form C",
+    );
     h.state_mut()
         .shell_mut()
         .show_banner(ew_viewmodel::key!("error-command"), &[words]);

@@ -480,7 +480,10 @@ fn an_import_over_an_unsaved_drawing_says_why() {
     };
     // The drawing shows: its own line under its controls says it, not the banner.
     assert!(matches!(import(&mut shell), Outcome::Failed { .. }));
-    assert_eq!(shell.symbol_editor().and_then(|e| e.error.as_deref()), Some(sentence));
+    assert_eq!(
+        shell.symbol_editor().and_then(|e| e.error.as_deref()),
+        Some(sentence)
+    );
     assert!(shell.banner().is_none());
     // The drawing is out of sight: the banner says it.
     done(&mut shell, "parts.back", json!({}));

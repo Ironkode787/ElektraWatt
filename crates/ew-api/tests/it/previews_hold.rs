@@ -1356,7 +1356,11 @@ fn audit_updated_copies(s: &mut Session, case: &str, cmd: &AnyCommand) -> (Audit
     // The copies the card's Changes list holds, one line each: the records of those copies, no record under one.
     let mut listed = ew_api::updated_copies(&p);
     listed.sort();
-    let lines = s.preview_entities(&p).iter().filter(|e| listed.contains(&e.id)).count();
+    let lines = s
+        .preview_entities(&p)
+        .iter()
+        .filter(|e| listed.contains(&e.id))
+        .count();
     let before = part_hashes(s);
     if records > 0 {
         s.commit(p).expect("the update commits");
@@ -1367,8 +1371,16 @@ fn audit_updated_copies(s: &mut Session, case: &str, cmd: &AnyCommand) -> (Audit
         .map(|(id, _)| *id)
         .collect();
     did.sort();
-    a.says(format!("{said} library copies updated"), said == did.len(), did.len());
-    a.says(format!("the copies {listed:?}"), listed == did && lines == did.len(), &did);
+    a.says(
+        format!("{said} library copies updated"),
+        said == did.len(),
+        did.len(),
+    );
+    a.says(
+        format!("the copies {listed:?}"),
+        listed == did && lines == did.len(),
+        &did,
+    );
     (a, records)
 }
 

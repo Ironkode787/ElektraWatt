@@ -138,8 +138,8 @@ impl Whole {
             let made_of = crate::preview::records_made_of(self.preview.entities());
             return Some(format!("{lead} \u{b7} {made_of}"));
         }
-        let records = (card.preview.result.as_ref())
-            .map_or(0, |p| crate::preview::item_count(&card.preview.name, p));
+        let records =
+            (card.preview.result.as_ref()).map_or(0, |p| crate::preview::item_count(&card.preview.name, p));
         // A count of one takes the singular ("1 item · 1 page"); a count of none is left out ("0
         // cross-reference texts"), the records always said.
         Some(crate::preview::counted(
