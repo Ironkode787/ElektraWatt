@@ -32,6 +32,7 @@ use crate::key;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::revision_state::{RevisionState, RevisionStep};
 use crate::shell::tools::command_failed;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -343,7 +344,11 @@ impl ShellModel {
         match self.list_folio(&[KIND]) {
             Some(folio) => self.open_list(&folio),
             None if self.mode == crate::shell::Mode::Gui => {
-                self.act_report_block_new(&Map::from_iter([("kind".to_owned(), Value::from(KIND))]))
+                run_handler!(
+                    self,
+                    "report_block.new",
+                    &Map::from_iter([("kind".to_owned(), Value::from(KIND))])
+                )
             }
             None => Outcome::refused(key!("reason-no-revision-overview")),
         }

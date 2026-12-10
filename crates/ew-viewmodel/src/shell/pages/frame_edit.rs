@@ -20,6 +20,7 @@ use crate::properties::{
     Category, EditRoute, FRAME_KIND, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction,
     RowValue,
 };
+use crate::shell::whole::run_handler;
 use crate::shell::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
@@ -906,7 +907,7 @@ impl ShellModel {
             SHOWS_ROW if text == SHOWS_NEW_FIELD => {
                 self.areas.pages.frame_field_cell = cells.first().copied();
                 match self.mode {
-                    Mode::Gui => self.act_field_new(&Map::new()),
+                    Mode::Gui => run_handler!(self, "field.new", &Map::new()),
                     Mode::Headless => Outcome::Done,
                 }
             }

@@ -29,6 +29,7 @@ use crate::notifications::NoteTone;
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::run_handler;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
@@ -943,10 +944,11 @@ impl ShellModel {
             return Outcome::Done;
         };
         if finding.rule == ew_api::checks::rules::page::TEXT_BELOW_MINIMUM.id {
-            return self.act_text_styles_open(&Map::from_iter([(
-                "style".to_owned(),
-                Value::String(finding.discriminator.clone()),
-            )]));
+            return run_handler!(
+                self,
+                "text_styles.open",
+                &Map::from_iter([("style".to_owned(), Value::String(finding.discriminator.clone()))])
+            );
         }
         let project = self
             .project

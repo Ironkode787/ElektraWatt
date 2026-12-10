@@ -10,6 +10,7 @@ use crate::properties::{
 };
 use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -511,8 +512,12 @@ impl ShellModel {
             RowAction::Edit if key == crate::properties::RULERS_ROW => {
                 self.frame_choose(crate::tools::frame::FrameChoice::Rulers)
             }
-            RowAction::Edit if key == crate::properties::OWN_FRAME_ROW => self.act_frame_own_page(),
-            RowAction::Edit if key == crate::properties::ADOPT_ROW => self.act_frame_adopt(&Map::new()),
+            RowAction::Edit if key == crate::properties::OWN_FRAME_ROW => {
+                run_handler!(self, "frame.own_page", &Map::new())
+            }
+            RowAction::Edit if key == crate::properties::ADOPT_ROW => {
+                run_handler!(self, "frame.adopt", &Map::new())
+            }
             RowAction::Edit => self.begin_edit(key, RowAction::Edit, None),
             RowAction::Override => self.begin_edit(key, RowAction::Override, None),
             RowAction::Clear | RowAction::Reset | RowAction::Unfreeze => {

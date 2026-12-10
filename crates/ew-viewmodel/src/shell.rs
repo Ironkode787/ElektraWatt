@@ -1329,7 +1329,7 @@ impl ShellModel {
             Outcome::Done
         } else if idle && self.pointer_on_frame() {
             // A double click on the title block or the rulers changes the frame on the page (doc 09 §3.9).
-            self.act_frame_edit()
+            crate::shell::whole::run_handler!(self, "frame.edit", &Map::new())
         } else {
             self.send_tool(&crate::tools::CanvasEvent::Key(crate::tools::ToolKey::Finish))
         }
