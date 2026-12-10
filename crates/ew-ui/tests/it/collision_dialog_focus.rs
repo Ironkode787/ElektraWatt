@@ -8,6 +8,7 @@
 //!   (mine), never All theirs.
 
 use crate::support;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::path::Path;
 
@@ -93,7 +94,10 @@ fn collided(tmp: &Tmp) -> Harness<'static, App> {
 fn enter_applies_mine(h: &mut Harness<'_, App>, path: &str) {
     settle(h);
     assert!(
-        matches!(h.state().shell().dialog(), Some(Dialog::ExternalChange { .. })),
+        matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+        ),
         "{path}: the dialog is open"
     );
     let apply = strings::text(ew_viewmodel::key!("external-apply"));
@@ -195,7 +199,10 @@ fn a_refused_saves_banner_keeps_choose() {
     btn.click();
     settle(&mut h);
     assert!(
-        matches!(h.state().shell().dialog(), Some(Dialog::ExternalChange { .. })),
+        matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+        ),
         "Choose… opens the collision dialog"
     );
     h.state_mut().shell_mut().shutdown();

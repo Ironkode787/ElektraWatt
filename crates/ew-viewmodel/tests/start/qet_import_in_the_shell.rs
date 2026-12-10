@@ -4,6 +4,7 @@
 //! The QElectroTech import of the shell model on temporary directories: the import card, a new project from a file,
 //! the importer as a job in the window, and a re-import into the open project.
 
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use crate::common::Tmp;
@@ -59,7 +60,7 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
         spec.body
     );
     assert_eq!(spec.primary.label, "Create project");
-    let Dialog::ImportQet { groups, verdict, .. } = &dialog else {
+    let Dialog::Start(StartDialog::ImportQet { groups, verdict, .. }) = &dialog else {
         panic!("the import card");
     };
     // The headings in the order of what they ask, each kind as "<count> × <rule's title>".
@@ -126,7 +127,9 @@ fn a_qelectrotech_project_is_imported_into_a_new_directory() {
     assert_eq!(spec.primary.label, "Create project");
     assert!(!dir.exists(), "the card writes nothing");
     // A file without findings lists no group.
-    let Some(ew_viewmodel::shell::Dialog::ImportQet { groups, note, .. }) = shell.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::ImportQet { groups, note, .. })) =
+        shell.dialog()
+    else {
         panic!("the import card");
     };
     assert!(groups.is_empty(), "{groups:?}");
@@ -269,7 +272,10 @@ fn apply_asks_again_about_changes_made_while_the_importer_ran() {
     );
     assert!(gui.is_dirty());
     assert!(gui.wait_jobs().is_empty());
-    assert!(matches!(gui.dialog(), Some(Dialog::ImportQet { .. })));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ImportQet { .. }))
+    ));
     done(&mut gui, "file.import_qet_apply", json!({ "confirm": true }));
     assert!(
         matches!(gui.dialog(), Some(Dialog::ConfirmDiscard { .. })),
@@ -277,7 +283,10 @@ fn apply_asks_again_about_changes_made_while_the_importer_ran() {
         gui.dialog()
     );
     assert_eq!(gui.answer_confirm(ConfirmAnswer::Cancel), Outcome::Done);
-    assert!(matches!(gui.dialog(), Some(Dialog::ImportQet { .. })));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ImportQet { .. }))
+    ));
     assert_eq!(gui.project_name(), Some("open.ew"));
     assert!(gui.is_dirty(), "the edit is kept");
     assert_eq!(gui.page_labels(), ["1", "2"]);
@@ -285,7 +294,10 @@ fn apply_asks_again_about_changes_made_while_the_importer_ran() {
     // Escape in the question returns to the card too.
     done(&mut gui, "file.import_qet_apply", json!({ "confirm": true }));
     done(&mut gui, "ui.dismiss", json!({}));
-    assert!(matches!(gui.dialog(), Some(Dialog::ImportQet { .. })));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ImportQet { .. }))
+    ));
     // Save, then the import applies.
     done(&mut gui, "file.import_qet_apply", json!({ "confirm": true }));
     assert_eq!(gui.answer_confirm(ConfirmAnswer::Save), Outcome::Done);
@@ -400,7 +412,7 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
             "Re-import of example.qet: 0 added, 1 changed in the source, 0 kept with your changes, 0 changed on both sides and kept, 0 removed in the source and kept, 0 unchanged."
         ]
     );
-    let Some(ew_viewmodel::shell::Dialog::Reimport { rows, .. }) = shell.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::Reimport { rows, .. })) = shell.dialog() else {
         panic!("the re-import card");
     };
     assert_eq!(rows, &["Changed in the source: page 1".to_owned()]);
@@ -412,7 +424,7 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
         "file.reimport_qet",
         json!({ "file": path(&qet), "accept": true }),
     );
-    let Some(ew_viewmodel::shell::Dialog::Reimport { rows, .. }) = shell.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::Reimport { rows, .. })) = shell.dialog() else {
         panic!("the re-import card");
     };
     assert_eq!(rows, &["Gewijzigd in de bron: pagina 1".to_owned()]);
@@ -488,7 +500,7 @@ fn an_identical_re_import_says_there_is_nothing_to_re_import() {
             other => panic!("{other:?}"),
         }
         assert!(
-            matches!(shell.dialog(), Some(Dialog::Reimport { .. })),
+            matches!(shell.dialog(), Some(Dialog::Start(StartDialog::Reimport { .. }))),
             "the card stays"
         );
         done(&mut shell, "ui.dismiss", json!({}));
@@ -564,7 +576,10 @@ fn the_window_re_imports_as_a_job() {
     assert!(gui.dialog().is_none(), "the proposal waits for the job's end");
     assert!(gui.wait_jobs().is_empty());
     assert!(
-        matches!(gui.dialog(), Some(Dialog::ReimportMatch { .. })),
+        matches!(
+            gui.dialog(),
+            Some(Dialog::Start(StartDialog::ReimportMatch { .. }))
+        ),
         "{:?}",
         gui.dialog()
     );
@@ -574,7 +589,7 @@ fn the_window_re_imports_as_a_job() {
         json!({ "file": path(&qet), "accept": true }),
     );
     assert!(gui.wait_jobs().is_empty());
-    let Some(Dialog::Reimport { rows, .. }) = gui.dialog() else {
+    let Some(Dialog::Start(StartDialog::Reimport { rows, .. })) = gui.dialog() else {
         panic!("the re-import card: {:?}", gui.dialog());
     };
     assert_eq!(rows, &["Changed in the source: page 1".to_owned()]);
@@ -618,7 +633,10 @@ fn the_reimport_proposal_waits_for_an_open_dialog() {
         json!({"cmd": "page.create", "params": {"number": 2}}),
     );
     assert!(gui.wait_jobs().is_empty());
-    assert!(matches!(gui.dialog(), Some(Dialog::ImportQet { .. })));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ImportQet { .. }))
+    ));
     done(&mut gui, "file.reimport_qet", json!({ "file": path(&qet) }));
     done(&mut gui, "file.import_qet_apply", json!({ "confirm": true }));
     assert!(matches!(gui.dialog(), Some(Dialog::ConfirmDiscard { .. })));
@@ -629,11 +647,17 @@ fn the_reimport_proposal_waits_for_an_open_dialog() {
         gui.dialog()
     );
     assert_eq!(gui.answer_confirm(ConfirmAnswer::Cancel), Outcome::Done);
-    assert!(matches!(gui.dialog(), Some(Dialog::ImportQet { .. })));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ImportQet { .. }))
+    ));
     done(&mut gui, "ui.dismiss", json!({}));
     gui.poll_jobs();
     assert!(
-        matches!(gui.dialog(), Some(Dialog::ReimportMatch { .. })),
+        matches!(
+            gui.dialog(),
+            Some(Dialog::Start(StartDialog::ReimportMatch { .. }))
+        ),
         "{:?}",
         gui.dialog()
     );
@@ -680,7 +704,7 @@ fn a_reimport_of_a_closed_project_is_dropped_whatever_its_end() {
     assert_eq!(importing.as_deref(), Some("Importing other.qet…"));
     let _ = gui.wait_jobs();
     assert!(
-        matches!(gui.dialog(), Some(Dialog::ImportQet { .. })),
+        matches!(gui.dialog(), Some(Dialog::Start(StartDialog::ImportQet { .. }))),
         "{:?}",
         gui.dialog()
     );
@@ -709,7 +733,10 @@ fn a_reimport_proposal_of_a_closed_project_is_not_accepted_in_another() {
         assert!(ew_viewmodel::strings::set_locale(language));
         done(&mut gui, "file.reimport_qet", json!({ "file": path(&qet) }));
         assert!(gui.wait_jobs().is_empty());
-        assert!(matches!(gui.dialog(), Some(Dialog::ReimportMatch { .. })));
+        assert!(matches!(
+            gui.dialog(),
+            Some(Dialog::Start(StartDialog::ReimportMatch { .. }))
+        ));
         done(&mut gui, "ui.dismiss", json!({}));
         done(&mut gui, "file.close", json!({ "discard": true }));
         done(&mut gui, "file.new", json!({ "dir": path(&tmp.0.join("b.ew")) }));

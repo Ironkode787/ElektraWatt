@@ -68,7 +68,7 @@ impl DialogButton {
     }
 
     /// The same button with the icon `icon` before its label.
-    fn with_icon(self, icon: &'static str) -> DialogButton {
+    pub(crate) fn with_icon(self, icon: &'static str) -> DialogButton {
         DialogButton {
             icon: Some(icon),
             ..self
@@ -187,12 +187,11 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         } => symbol_discard_spec(pending, model),
         // The quit and close prompt (doc 16a §6.12): Save, Cancel, and Don't save apart.
         Dialog::ConfirmDiscard { .. } => discard_spec(model),
-        Dialog::NewProject(d) => new_project_spec(d),
-        Dialog::Templates(d) => templates_spec(d),
+        // A dialog of start's: its own read.
+        Dialog::Start(d) => model.lens::<crate::shell::start::State>().dialog_spec(d),
         Dialog::TextStyles(_) => text_styles_spec(model),
         // A dialog of outputs': its own read.
         Dialog::Outputs(d) => model.lens::<crate::shell::outputs::State>().dialog_spec(d),
-        Dialog::ConfirmJournalDiscard => journal_discard_spec(),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
         Dialog::ConfirmRemovePart { number } => remove_part_spec(number),
         Dialog::ConfirmLeavePart { number, next } => leave_part_spec(number, next.as_ref()),
@@ -202,49 +201,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // An empty search is said once, in the list (not here); Choose is disabled while the list is
         // empty, with its reason.
         Dialog::PartChoose(c) => part_choose_spec(c),
-        // Apply (the choices, Enter), All mine, All theirs, Decide later (Escape); the list of
-        // fields with base, mine and theirs is the dialog's.
-        Dialog::ExternalChange { rows } => {
-            external_change_spec(rows.len(), &crate::shell::start::external::collision_count(rows))
-        }
-        // Upgrade and save (Enter) or Cancel.
-        Dialog::ConfirmUpgrade { from } => upgrade_spec(from),
-        // The import card (Create project, Cancel): what is made, the verdict, a note; its groups of findings are
-        // listed by the dialog.
-        Dialog::ImportQet {
-            file,
-            summary,
-            verdict,
-            note,
-            groups,
-        } => import_card_spec(file, summary, verdict, note.as_deref(), !groups.is_empty()),
-        // The proposal T6 (Re-import, Cancel).
-        Dialog::ReimportMatch {
-            path,
-            file,
-            source,
-            percent,
-        } => reimport_match_spec(path, file, source, *percent),
-        // The re-import card (Apply, Cancel) with T8, its rows listed by the dialog.
-        Dialog::Reimport {
-            file,
-            summary,
-            rows,
-            nothing,
-        } => reimport_spec(file, summary, rows, *nothing),
-        // Extract and open (Enter), Open read-only, Cancel.
-        Dialog::OpenEwz { path, name } => open_ewz_spec(path, name),
-        Dialog::ImportDrawing {
-            path,
-            name,
-            kind,
-            folio,
-            unitless,
-            converter,
-        } => import_drawing_spec(path, name, *kind, folio.as_deref(), *unitless, *converter),
         Dialog::ImportEplan { path, name, step } => import_eplan_spec(path, name, step),
-        // Set up (Enter) or Cancel.
-        Dialog::ConfirmGitSetup { folder } => git_setup_spec(folder),
         // Which station takes a module: the last one given a module first (Enter), the others, Cancel.
         Dialog::ChooseStation { card, tag, stations } => {
             let attach = |(station, name): &(ew_api::output::Uuid, String)| {
@@ -431,26 +388,6 @@ fn discard_spec(model: &ShellModel) -> DialogSpec {
     }
 }
 
-/// New project: Create (the `file.new` of what the dialog holds; disabled with the reason while it cannot run) and
-/// Cancel.
-fn new_project_spec(d: &crate::shell::NewProjectDialog) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![cancel()],
-        form: true,
-        ..small(
-            strings::text(key!("new-project-title")).to_owned(),
-            Vec::new(),
-            DialogButton {
-                disabled: d.problem(),
-                ..DialogButton::new(
-                    key!("dialog-create"),
-                    DialogAnswer::Action("file.new", d.create_params()),
-                )
-            },
-        )
-    }
-}
-
 /// Text styles: Standard sizes and Reset all beside Close; the table is the dialog's own.
 fn text_styles_spec(model: &ShellModel) -> DialogSpec {
     let writable = model.is_writable();
@@ -467,40 +404,6 @@ fn text_styles_spec(model: &ShellModel) -> DialogSpec {
         ..small(
             strings::text(key!("text-styles-title")).to_owned(),
             vec![strings::text(key!("text-styles-text")).to_owned()],
-            close(),
-        )
-    }
-}
-
-/// Templates (doc 16 §3.7): Close the Primary, New template… and Add from a folder… at the footer's left; with no
-/// template the empty state, whose New template… is the Primary and Close a Secondary. The list and its rows' actions
-/// are the dialog's own ([`template_row_actions`]).
-fn templates_spec(d: &crate::shell::TemplatesDialog) -> DialogSpec {
-    let new = DialogButton::new(
-        key!("templates-new"),
-        DialogAnswer::Action("tools.company_standard", Value::Null),
-    )
-    .with_icon("plus");
-    let add = DialogButton::new(
-        key!("templates-add"),
-        DialogAnswer::Action("templates.add", Value::Null),
-    )
-    .with_icon("folder-plus");
-    let title = strings::text(key!("templates-title")).to_owned();
-    if d.rows.is_empty() {
-        return DialogSpec {
-            form: true,
-            secondary: vec![close()],
-            start: vec![add],
-            ..small(title, Vec::new(), new)
-        };
-    }
-    DialogSpec {
-        form: true,
-        start: vec![new, add],
-        ..small(
-            title,
-            vec![strings::text(key!("templates-text")).to_owned()],
             close(),
         )
     }
@@ -540,25 +443,6 @@ pub fn templates_none_answer(d: &crate::shell::TemplatesDialog) -> Option<Dialog
         "templates.use",
         json!({ "index": i + 1, "on": false }),
     ))
-}
-
-/// Discarding the journal: Cancel the Primary, Discard apart.
-fn journal_discard_spec() -> DialogSpec {
-    DialogSpec {
-        danger: Some(DialogButton::new(
-            key!("dialog-discard"),
-            DialogAnswer::Confirm(ConfirmAnswer::Discard),
-        )),
-        asks: true,
-        ..small(
-            strings::text(key!("confirm-journal-title")).to_owned(),
-            vec![strings::text(key!("confirm-journal-text")).to_owned()],
-            DialogButton::new(
-                key!("dialog-cancel"),
-                DialogAnswer::Confirm(ConfirmAnswer::Cancel),
-            ),
-        )
-    }
 }
 
 /// Purging the unused image `files`: Cancel the Primary, Purge apart, the files past the listed ones counted.
@@ -851,205 +735,6 @@ fn part_choose_spec(c: &crate::shell::parts::part_dialog::PartChooser) -> Dialog
     }
 }
 
-/// The external change colliding with unsaved edits in `rows` fields, `count` in words: a form with Apply, All mine,
-/// All theirs and Decide later.
-fn external_change_spec(rows: usize, count: &str) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![
-            DialogButton::new(
-                key!("external-all-mine"),
-                DialogAnswer::Action("external.apply", json!({ "take": "mine" })),
-            ),
-            DialogButton::new(
-                key!("external-all-theirs"),
-                DialogAnswer::Action("external.apply", json!({ "take": "theirs" })),
-            ),
-            DialogButton::new(key!("external-later"), DialogAnswer::Dismiss),
-        ],
-        asks: true,
-        form: true,
-        ..small(
-            strings::text(key!("external-title")).to_owned(),
-            vec![strings::format_counted(
-                crate::count_key!("external-text"),
-                rows,
-                &[count],
-            )],
-            DialogButton::new(
-                key!("external-apply"),
-                DialogAnswer::Action("external.apply", Value::Null),
-            ),
-        )
-    }
-}
-
-/// The upgrade of a project of format `from`: Upgrade and save or Cancel.
-fn upgrade_spec(from: &str) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![cancel()],
-        asks: true,
-        ..small(
-            strings::text(key!("upgrade-title")).to_owned(),
-            vec![
-                strings::format(key!("upgrade-text"), &[from, ew_api::FORMAT]),
-                strings::text(key!("upgrade-backup")).to_owned(),
-            ],
-            DialogButton::new(
-                key!("upgrade-button"),
-                DialogAnswer::Action("file.upgrade", Value::Null),
-            ),
-        )
-    }
-}
-
-/// The import card of `file`: a form with its summary, the pages past the listed ones counted, Apply and Cancel.
-fn import_card_spec(
-    file: &str,
-    summary: &str,
-    verdict: &str,
-    note: Option<&str>,
-    findings: bool,
-) -> DialogSpec {
-    let mut body = vec![summary.to_owned(), verdict.to_owned()];
-    body.extend(note.map(str::to_owned));
-    // Where the findings are read in full, once the project exists.
-    if findings {
-        body.push(strings::text(key!("import-card-where")).to_owned());
-    }
-    DialogSpec {
-        secondary: vec![cancel()],
-        form: true,
-        ..small(
-            strings::format(key!("import-card-title"), &[file]),
-            body,
-            DialogButton::new(
-                key!("import-confirm-create"),
-                DialogAnswer::Action("file.import_qet_apply", json!({ "confirm": true })),
-            ),
-        )
-    }
-}
-
-/// The file at `path` matched to an earlier import: Re-import or Cancel.
-fn reimport_match_spec(path: &str, file: &str, source: &str, percent: u32) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![cancel()],
-        asks: true,
-        ..small(
-            strings::text(key!("reimport-match-title")).to_owned(),
-            vec![strings::format(
-                key!("reimport-match-text"),
-                &[file, source, &percent.to_string()],
-            )],
-            DialogButton::new(
-                key!("reimport-match-accept"),
-                DialogAnswer::Action("file.reimport_qet", json!({ "file": path, "accept": true })),
-            ),
-        )
-    }
-}
-
-/// The re-import card of `file`: a form with its summary, the rows past the listed ones counted, Apply and Cancel.
-fn reimport_spec(file: &str, summary: &str, rows: &[String], nothing: bool) -> DialogSpec {
-    let mut body = vec![summary.to_owned()];
-    if rows.len() > IMPORT_PAGES_LISTED {
-        let more = (rows.len() - IMPORT_PAGES_LISTED).to_string();
-        body.push(strings::format(key!("reimport-card-more"), &[&more]));
-    }
-    let mut apply = DialogButton::new(
-        key!("reimport-card-apply"),
-        DialogAnswer::Action("file.reimport_qet_apply", Value::Null),
-    );
-    // Nothing to re-import, Apply disabled with its reason (as a table import's).
-    if nothing {
-        apply.disabled = Some(strings::text(key!("reason-table-import-nothing")).to_owned());
-    }
-    DialogSpec {
-        secondary: vec![cancel()],
-        form: true,
-        ..small(strings::format(key!("reimport-card-title"), &[file]), body, apply)
-    }
-}
-
-/// Opening the `.ewz` at `path`: Extract and open, Open read-only or Cancel.
-fn open_ewz_spec(path: &str, name: &str) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![
-            DialogButton::new(
-                key!("ewz-read-only"),
-                DialogAnswer::Action("file.open_ewz", json!({ "path": path, "how": "read_only" })),
-            ),
-            cancel(),
-        ],
-        asks: true,
-        ..small(
-            strings::text(key!("ewz-title")).to_owned(),
-            vec![strings::format(key!("ewz-text"), &[name])],
-            DialogButton::new(
-                key!("ewz-extract"),
-                DialogAnswer::Action("file.open_ewz", json!({ "path": path, "how": "extract" })),
-            ),
-        )
-    }
-}
-
-/// Importing the drawing `name`: Add as page (a DXF or DWG), Place under page <folio> (embedded or not),
-/// Cancel. The body says what the file is, an assumed unit, a DWG's converter, and the confidentiality of an underlay.
-fn import_drawing_spec(
-    path: &str,
-    name: &str,
-    kind: crate::shell::DrawingKind,
-    folio: Option<&str>,
-    unitless: bool,
-    converter: bool,
-) -> DialogSpec {
-    use crate::shell::DrawingKind;
-    let action = |target: &str, embed: bool| {
-        let mut params = json!({ "file": path, "as": target, "embed": embed });
-        if unitless {
-            // What the body says: a drawing without a unit is read in millimetres.
-            params["units"] = json!("mm");
-        }
-        DialogAnswer::Action("file.import_drawing", params)
-    };
-    let mut body = vec![strings::format(
-        match kind {
-            DrawingKind::Dxf => key!("drawing-dxf-text"),
-            DrawingKind::Dwg => key!("drawing-dwg-text"),
-            DrawingKind::Pdf => key!("drawing-pdf-text"),
-        },
-        &[name],
-    )];
-    if unitless {
-        body.push(strings::text(key!("drawing-unitless")).to_owned());
-    }
-    if converter {
-        body.push(strings::text(key!("drawing-converter")).to_owned());
-    }
-    body.push(strings::text(key!("drawing-underlay-text")).to_owned());
-    let folio_text = folio.unwrap_or("");
-    let mut under = DialogButton::new(key!("drawing-underlay"), action("underlay", false));
-    under.label = strings::format(key!("drawing-underlay"), &[folio_text]);
-    let mut embed = DialogButton::new(key!("drawing-embed"), action("underlay", true));
-    if folio.is_none() {
-        let why = strings::text(key!("reason-no-page")).to_owned();
-        under.disabled = Some(why.clone());
-        embed.disabled = Some(why);
-    }
-    let (primary, mut secondary) = match kind {
-        DrawingKind::Pdf => (under, vec![embed]),
-        DrawingKind::Dxf | DrawingKind::Dwg => (
-            DialogButton::new(key!("drawing-page"), action("page", false)),
-            vec![under, embed],
-        ),
-    };
-    secondary.push(cancel());
-    DialogSpec {
-        secondary,
-        ..small(strings::format(key!("drawing-title"), &[name]), body, primary)
-    }
-}
-
 /// Importing EPLAN data from `path`: the terms notice with Continue (the file then goes on to Parts); a report with a
 /// button for each mapping that fits, its column mapper and Parts for a parts table.
 fn import_eplan_spec(path: &str, name: &str, step: &crate::shell::EplanStep) -> DialogSpec {
@@ -1118,22 +803,6 @@ fn import_eplan_spec(path: &str, name: &str, step: &crate::shell::EplanStep) -> 
                 ..small(title, body, primary)
             }
         }
-    }
-}
-
-/// Setting up the merge driver in `folder`: Set up or Cancel.
-fn git_setup_spec(folder: &str) -> DialogSpec {
-    DialogSpec {
-        secondary: vec![cancel()],
-        asks: true,
-        ..small(
-            strings::text(key!("git-setup-title")).to_owned(),
-            vec![strings::format(key!("git-setup-text"), &[folder])],
-            DialogButton::new(
-                key!("git-setup-button"),
-                DialogAnswer::Action("git.setup", json!({ "confirm": true })),
-            ),
-        )
     }
 }
 

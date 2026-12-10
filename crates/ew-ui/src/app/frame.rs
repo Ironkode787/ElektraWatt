@@ -213,7 +213,9 @@ impl App {
         // that a folder made outside meanwhile is seen; not every frame.
         if matches!(
             self.shell.dialog(),
-            Some(ew_viewmodel::shell::Dialog::NewProject(_))
+            Some(ew_viewmodel::shell::Dialog::Start(
+                ew_viewmodel::shell::start::dialogs::StartDialog::NewProject(_)
+            ))
         ) {
             if regained || now - self.new_project_checked >= 1.0 {
                 self.shell.recheck_new_project();

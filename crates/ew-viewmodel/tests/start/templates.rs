@@ -5,6 +5,7 @@
 //! project takes a template's pages only when asked, the templates are a list the person manages, and the check level
 //! is set by a person in the window.
 
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use std::path::Path;
 
 use ew_viewmodel::dialogs::{DialogAnswer, spec};
@@ -32,7 +33,10 @@ fn press_primary(shell: &mut ShellModel) -> Outcome {
 /// Create.
 fn new_project(shell: &mut ShellModel, folder: &Path, name: &str, start: usize, pages: bool) {
     done(shell, "file.new", json!({}));
-    assert!(matches!(shell.dialog(), Some(Dialog::NewProject(_))));
+    assert!(matches!(
+        shell.dialog(),
+        Some(Dialog::Start(StartDialog::NewProject(_)))
+    ));
     done(
         shell,
         "new_project.set",
@@ -364,7 +368,7 @@ fn the_new_project_dialog_sees_a_folder_made_outside_when_the_window_asks() {
         json!({"name": "Job", "folder": path(&folder)}),
     );
     let note = |shell: &ShellModel| match shell.dialog() {
-        Some(Dialog::NewProject(d)) => d.note(),
+        Some(Dialog::Start(StartDialog::NewProject(d))) => d.note(),
         _ => panic!("the dialog"),
     };
     assert_eq!(
@@ -395,7 +399,7 @@ fn a_gone_folder_reads_as_the_card_says_and_one_without_a_project_says_so() {
     std::fs::remove_dir_all(&empty).unwrap();
     std::fs::create_dir_all(&empty).unwrap();
     done(&mut shell, "templates.open", json!({}));
-    let Some(Dialog::Templates(d)) = shell.dialog() else {
+    let Some(Dialog::Start(StartDialog::Templates(d))) = shell.dialog() else {
         panic!("the Company standards dialog")
     };
     let what: Vec<&str> = d.rows.iter().map(|r| r.what.as_str()).collect();
@@ -435,7 +439,7 @@ fn the_company_standards_buttons_carry_their_icons() {
     done(&mut shell, "templates.add", json!({"dir": path(&dir)}));
     let listed = spec(shell.dialog().expect("the dialog"), &shell);
     assert_eq!(icons(&listed.start), [Some("plus"), Some("folder-plus")]);
-    let Some(Dialog::Templates(d)) = shell.dialog() else {
+    let Some(Dialog::Start(StartDialog::Templates(d))) = shell.dialog() else {
         panic!("the dialog")
     };
     let (_, menu) = ew_viewmodel::dialogs::template_row_actions(1, &d.rows[0]);
@@ -462,7 +466,7 @@ fn edit_is_greyed_on_a_company_standard_that_cannot_be_opened() {
     std::fs::create_dir(&empty).unwrap();
     done(&mut shell, "ui.dismiss", json!({}));
     done(&mut shell, "templates.open", json!({}));
-    let Some(Dialog::Templates(d)) = shell.dialog() else {
+    let Some(Dialog::Start(StartDialog::Templates(d))) = shell.dialog() else {
         panic!("the dialog")
     };
     let edit = |dir: &Path| {

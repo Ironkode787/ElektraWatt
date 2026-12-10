@@ -10,6 +10,7 @@
 
 use crate::common;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -216,7 +217,10 @@ fn discard_asks_then_opens_editable_without_the_edits() {
     let mut gui = shell(&tmp, Mode::Gui);
     open(&mut gui, &dir);
     done(&mut gui, "file.discard_journal", json!({}));
-    assert!(matches!(gui.dialog(), Some(Dialog::ConfirmJournalDiscard)));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ConfirmJournalDiscard))
+    ));
     assert_eq!(gui.answer_confirm(ConfirmAnswer::Cancel), Outcome::Done);
     assert!(matches!(gui.dialog(), Some(Dialog::Recovery { .. })));
     done(&mut gui, "file.discard_journal", json!({}));

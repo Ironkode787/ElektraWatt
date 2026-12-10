@@ -7,6 +7,7 @@
 
 use crate::support;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -740,7 +741,7 @@ fn a_leftover_journal_is_discarded_from_the_banner() {
     settle(&mut h);
     assert!(matches!(
         h.state().shell().dialog(),
-        Some(Dialog::ConfirmJournalDiscard)
+        Some(Dialog::Start(StartDialog::ConfirmJournalDiscard))
     ));
     assert!(
         h.query_by_label_contains("Discarding them deletes that work")

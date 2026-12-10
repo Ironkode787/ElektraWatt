@@ -352,15 +352,8 @@ pub enum Dialog {
     },
     /// Help, Third-party notices.
     Notices,
-    /// Discard the journal of an earlier session that ended with unsaved changes: the
-    /// changes in it are lost.
-    ConfirmJournalDiscard,
-    /// New project (`file.new` in the window): the name, the folder, what the project starts from and whether its
-    /// pages come along; Create or Cancel.
-    NewProject(Box<NewProjectDialog>),
-    /// Templates… (`templates.open`): the templates of the list with what each holds and the actions of the selected
-    /// one; Close.
-    Templates(Box<TemplatesDialog>),
+    /// A dialog that start alone opens.
+    Start(start::dialogs::StartDialog),
     /// Project ▸ Text styles… (`text_styles.open`): the project's text styles by what they print, each with its height,
     /// typeface, bold and a sample; Standard sizes, Reset all, Close.
     TextStyles(Box<pages::text_styles::TextStylesDialog>),
@@ -429,74 +422,6 @@ pub enum Dialog {
     /// Choose part…: the part selection dialog, a 640-px form with the search, the filters, the result list
     /// and Choose.
     PartChoose(Box<parts::part_dialog::PartChooser>),
-    /// The project changed on disk and the change collides with unsaved edits: each colliding field with its record
-    /// in words, its base, mine and theirs, and the side chosen; Apply (the choices), All mine, All theirs, and Decide
-    /// later (Escape: saves stay held, the banner says why).
-    ExternalChange {
-        /// The colliding fields.
-        rows: Vec<start::external::CollisionRow>,
-    },
-    /// The first save of a project of an older format converts it: Upgrade and save writes the backup first, or
-    /// Cancel.
-    ConfirmUpgrade {
-        /// The older format.
-        from: String,
-    },
-    /// Project ▸ Import ▸ QElectroTech project: the import card. It says what Create project makes, gives a verdict
-    /// and lists the kinds of findings by what they ask of the reader; Create project or Cancel, which writes
-    /// nothing. (The card gives a conclusion, not only counts
-    /// and page numbers, and its button is not "Apply".)
-    ImportQet {
-        /// The source's file name.
-        file: String,
-        /// What the import makes, in words: the folder and the counts of pages, devices and wires.
-        summary: String,
-        /// The verdict, in words.
-        verdict: String,
-        /// A note the reader needs before creating the project (the starter library was not found).
-        note: Option<String>,
-        /// The kinds of findings, grouped by what they ask of the reader.
-        groups: Vec<ImportGroup>,
-    },
-    /// Project ▸ Import ▸ Re-import QElectroTech project: a file matched to an earlier import by its
-    /// items (T6): Re-import or Cancel.
-    ReimportMatch {
-        /// The file (never printed).
-        path: String,
-        /// Its file name.
-        file: String,
-        /// The source name of the earlier import.
-        source: String,
-        /// The share of the file's items the earlier import holds, in per cent.
-        percent: u32,
-    },
-    /// The re-import card: T8 and the rows of the records added, changed in the source, changed on
-    /// both sides and removed in the source; Apply (one undo step) or Cancel (nothing changes).
-    Reimport {
-        /// The file's name.
-        file: String,
-        /// The summary (T8), or that there is nothing to re-import.
-        summary: String,
-        /// The rows, in words.
-        rows: Vec<String>,
-        /// Whether the re-import writes nothing (W52 F8): Apply is disabled.
-        nothing: bool,
-    },
-    /// File ▸ Import… of a drawing: a new page, an underlay of the shown page, embedded or not, or Cancel.
-    ImportDrawing {
-        /// The file (never printed).
-        path: String,
-        /// Its file name.
-        name: String,
-        /// What it is.
-        kind: DrawingKind,
-        /// The shown page, which an underlay lies on; `None` without one.
-        folio: Option<String>,
-        /// The drawing names no unit: it is read in millimetres.
-        unitless: bool,
-        /// A DWG and no converter chosen yet: the dialog says what it needs.
-        converter: bool,
-    },
     /// File ▸ Import… of EPLAN data: the Data Portal terms notice, the parts an EDZ or a parts XML holds, or
     /// the mappings that fit a report spreadsheet.
     ImportEplan {
@@ -522,19 +447,6 @@ pub enum Dialog {
     },
     /// A dialog that plc alone opens.
     Plc(plc::dialogs::PlcDialog),
-    /// File ▸ Open .ewz…: Extract and open (into a new folder beside it), Open read-only, or Cancel.
-    OpenEwz {
-        /// The `.ewz` (never printed).
-        path: String,
-        /// Its file name.
-        name: String,
-    },
-    /// Set up merge driver: the repository's git configuration and the project's managed blocks, after the consent;
-    /// Set up or Cancel.
-    ConfirmGitSetup {
-        /// The project folder's name, which the question names.
-        folder: String,
-    },
 }
 
 /// Where a card was opened: the property grid, the find pane's replace, or the parts table import (the transcript's
@@ -1738,7 +1650,7 @@ impl ShellModel {
         if matches!(
             self.dialog,
             Some(
-                Dialog::ConfirmJournalDiscard
+                Dialog::Start(start::dialogs::StartDialog::ConfirmJournalDiscard)
                     | Dialog::ConfirmDiscard { .. }
                     | Dialog::ConfirmRemovePart { .. }
                     | Dialog::ConfirmLeavePart { .. }
@@ -1852,7 +1764,10 @@ impl ShellModel {
     /// Answers the unsaved-changes dialog with Save (save, then the pending action), Discard (the pending action with
     /// `discard`) or Cancel (nothing).
     pub fn answer_confirm(&mut self, answer: ConfirmAnswer) -> Outcome {
-        if matches!(self.dialog, Some(Dialog::ConfirmJournalDiscard)) {
+        if matches!(
+            self.dialog,
+            Some(Dialog::Start(start::dialogs::StartDialog::ConfirmJournalDiscard))
+        ) {
             // The question about the earlier session's journal: Discard deletes it, anything else keeps it (and returns
             // to the recovery dialog it came from).
             self.dialog = None;

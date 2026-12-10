@@ -10,6 +10,7 @@
 //! check messages without a command, the release's warnings with their cause in words.
 
 use crate::common;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::path::{Path, PathBuf};
 
@@ -1257,7 +1258,10 @@ fn save_and_go_on_asks_the_upgrade_first() {
     assert!(s.is_dirty(), "a migrated project differs from its files");
     done(&mut s, "revision.approve", json!({ "save": true }));
     assert!(
-        matches!(s.dialog(), Some(Dialog::ConfirmUpgrade { .. })),
+        matches!(
+            s.dialog(),
+            Some(Dialog::Start(StartDialog::ConfirmUpgrade { .. }))
+        ),
         "{:?}",
         s.dialog()
     );

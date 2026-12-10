@@ -32,6 +32,7 @@ mod gallery;
 mod offscreen;
 
 use crate::support;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::path::PathBuf;
 
@@ -1039,7 +1040,10 @@ fn the_fixture_dialogs_in_light() {
                 .dispatch("file.discard_journal", &json!({})),
             Outcome::Done
         );
-        assert_eq!(h.state().shell().dialog(), Some(&Dialog::ConfirmJournalDiscard));
+        assert_eq!(
+            h.state().shell().dialog(),
+            Some(&Dialog::Start(StartDialog::ConfirmJournalDiscard))
+        );
         failures.extend(shoot_dialog(
             &dev,
             &mut h,

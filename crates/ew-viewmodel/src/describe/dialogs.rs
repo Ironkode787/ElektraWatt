@@ -41,8 +41,7 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
             }
             lines.push(format!("  pending {}", pending.action));
         }
-        Dialog::ConfirmJournalDiscard
-        | Dialog::ConfirmRemovePart { .. }
+        Dialog::ConfirmRemovePart { .. }
         | Dialog::ConfirmLeavePart { .. }
         | Dialog::ConfirmReplaceDxf { .. } => {
             for line in &spec.body {
@@ -59,52 +58,10 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         Dialog::Plc(d) => model
             .lens::<crate::shell::plc::State>()
             .dialog_lines(d, &spec, lines),
-        // The paragraphs; the collision dialog's rows with base, mine, theirs and the side chosen.
-        Dialog::DiscardStation
-        | Dialog::ConfirmUpgrade { .. }
-        | Dialog::OpenEwz { .. }
-        | Dialog::ImportDrawing { .. }
-        | Dialog::ImportEplan { .. }
-        | Dialog::ConfirmGitSetup { .. }
-        | Dialog::ChooseStation { .. } => {
+        // The paragraphs.
+        Dialog::DiscardStation | Dialog::ImportEplan { .. } | Dialog::ChooseStation { .. } => {
             for line in &spec.body {
                 lines.push(format!("  label \"{}\"", user(line)));
-            }
-        }
-        // The import card's paragraphs, then its groups of findings as the dialog lists them.
-        Dialog::ImportQet { groups, .. } => import_qet_dialog_lines(groups, &spec, lines),
-        // The proposal's paragraph; the re-import card's summary and its listed rows.
-        Dialog::ReimportMatch { .. } => {
-            for line in &spec.body {
-                lines.push(format!("  label \"{}\"", user(line)));
-            }
-        }
-        Dialog::Reimport { rows, .. } => {
-            for line in &spec.body {
-                lines.push(format!("  label \"{}\"", user(line)));
-            }
-            for row in rows.iter().take(crate::dialogs::IMPORT_PAGES_LISTED) {
-                lines.push(format!("  row \"{}\"", user(row)));
-            }
-        }
-        Dialog::ExternalChange { rows } => {
-            for line in &spec.body {
-                lines.push(format!("  label \"{}\"", user(line)));
-            }
-            for (i, r) in rows.iter().enumerate() {
-                let take = match r.take {
-                    ew_api::external::Take::Mine => "mine",
-                    ew_api::external::Take::Theirs => "theirs",
-                };
-                lines.push(format!(
-                    "  row {} \"{} · {}\" base \"{}\" mine \"{}\" theirs \"{}\" chosen {take}",
-                    i + 1,
-                    user(&r.record),
-                    user(&r.field),
-                    user(&r.base),
-                    user(&r.mine),
-                    user(&r.theirs),
-                ));
             }
         }
         // The time of the last change is the window's only (never in the transcript).
@@ -150,12 +107,10 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // A creation dialog, one `field` line per field in order; the refusal of the last attempt
         // follows the fields as an `error:` line.
         Dialog::Form(form) => form_dialog_lines(model, form, &spec, lines),
-        // New project: the name, the folder, the lines of Start from with what each brings, the pages box where the
-        // chosen line has pages, and why Create cannot run.
-        Dialog::NewProject(d) => new_project_dialog_lines(d, lines),
-        // Templates: each template with what it holds and whether new projects start from it, the selected one, and
-        // the line under the list.
-        Dialog::Templates(d) => templates_dialog_lines(d, lines),
+        // A dialog of start's: its own read.
+        Dialog::Start(d) => model
+            .lens::<crate::shell::start::State>()
+            .dialog_lines(d, &spec, lines),
         // Text styles: each style by its group and name with its height, typeface, bold and the note of a small one;
         // the style it opened at, and the line after a change.
         Dialog::TextStyles(d) => text_styles_dialog_lines(model, d, lines),
@@ -164,26 +119,6 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         match &b.disabled {
             Some(reason) => lines.push(format!("  button \"{}\" disabled: {reason}", b.label)),
             None => lines.push(format!("  button \"{}\"", b.label)),
-        }
-    }
-}
-
-/// The lines of the QET import's card.
-fn import_qet_dialog_lines(
-    groups: &[crate::shell::ImportGroup],
-    spec: &crate::dialogs::DialogSpec,
-    lines: &mut Vec<String>,
-) {
-    for line in &spec.body {
-        lines.push(format!("  label \"{}\"", user(line)));
-    }
-    for group in groups {
-        lines.push(format!("  group \"{}\"", user(&group.heading)));
-        for row in group.rows.iter().take(crate::dialogs::IMPORT_KINDS_LISTED) {
-            lines.push(format!("    kind \"{}\"", user(row)));
-        }
-        if let Some(more) = crate::dialogs::import_more_kinds(group) {
-            lines.push(format!("    more \"{}\"", user(&more)));
         }
     }
 }
@@ -235,88 +170,6 @@ fn form_dialog_lines(
     }
     if let Some(e) = &form.error {
         lines.push(format!("  error: {e}"));
-    }
-}
-
-/// The lines of the New project dialog.
-fn new_project_dialog_lines(d: &crate::shell::NewProjectDialog, lines: &mut Vec<String>) {
-    lines.push(format!(
-        "  field \"{}\": \"{}\"",
-        strings::text(key!("new-project-name")),
-        user(&d.name)
-    ));
-    lines.push(format!(
-        "  field \"{}\": \"{}\"",
-        strings::text(key!("new-project-folder")),
-        user(&d.folder)
-    ));
-    for (i, line) in d.starts.iter().enumerate() {
-        lines.push(format!(
-            "  start {}{}{} \"{}\": \"{}\"",
-            i + 1,
-            if i == d.chosen { " (chosen)" } else { "" },
-            if line.star { " (for new projects)" } else { "" },
-            user(&line.name),
-            user(&line.what)
-        ));
-    }
-    if d.start().pages > 0 {
-        lines.push(format!(
-            "  check \"{}\": {}",
-            user(&strings::format_count(
-                crate::count_key!("new-project-copy-pages"),
-                d.start().pages
-            )),
-            if d.pages { "on" } else { "off" }
-        ));
-    }
-    for e in d.problem().iter().chain(&d.error) {
-        lines.push(format!("  error: {e}"));
-    }
-    if let Some(note) = d.note().filter(|_| d.error.is_none()) {
-        lines.push(format!("  note: {note}"));
-    }
-}
-
-/// The lines of the Templates dialog.
-fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<String>) {
-    if d.rows.is_empty() {
-        lines.push(format!("  label \"{}\"", strings::text(key!("templates-none"))));
-    } else {
-        lines.push(format!(
-            "  label \"{}\"",
-            strings::text(key!("start-starts-from"))
-        ));
-    }
-    for (i, row) in d.rows.iter().enumerate() {
-        lines.push(format!(
-            "  template {}{} \"{}\": \"{}\"",
-            i + 1,
-            if row.star { " (for new projects)" } else { "" },
-            user(&row.name),
-            user(&row.what)
-        ));
-    }
-    if !d.rows.is_empty() {
-        lines.push(format!(
-            "  template none{} \"{}\": \"{}\"",
-            if d.rows.iter().any(|r| r.star) {
-                ""
-            } else {
-                " (for new projects)"
-            },
-            strings::text(key!("templates-none-row")),
-            strings::text(key!("templates-none-row-what"))
-        ));
-        // Every row has the same actions: Edit, and its More menu (a row that cannot be opened greys Edit with the words
-        // its line above says).
-        let (edit, menu) = crate::dialogs::template_row_actions(1, &d.rows[0]);
-        for b in std::iter::once(&edit).chain(&menu) {
-            lines.push(format!("  row button \"{}\"", user(&b.label)));
-        }
-    }
-    if let Some(note) = &d.note {
-        lines.push(format!("  note \"{}\"", user(note)));
     }
 }
 

@@ -923,9 +923,8 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::About | Dialog::Notices => "about",
         Dialog::Shortcuts => "keyboard-shortcuts",
         Dialog::ConfirmDiscard { .. } => "unsaved-changes",
-        Dialog::ConfirmJournalDiscard | Dialog::Recovery { .. } => "recovery",
-        Dialog::NewProject(_) => "new-project",
-        Dialog::Templates(_) => "templates",
+        Dialog::Recovery { .. } => "recovery",
+        Dialog::Start(d) => d.help_topic(),
         Dialog::TextStyles(_) => "text-styles",
         Dialog::Outputs(d) => d.help_topic(),
         Dialog::SaveWorkspace { .. } => "workspaces",
@@ -943,17 +942,9 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ConfirmRemovePart { .. } | Dialog::ConfirmLeavePart { .. } | Dialog::SavePart(_) => {
             "guide-own-parts"
         }
-        Dialog::ExternalChange { .. } => "dialog-external-change",
-        Dialog::ConfirmUpgrade { .. } => "dialog-upgrade",
-        Dialog::ImportQet { .. } => "import-qet",
-        Dialog::ReimportMatch { .. } => "dialog-reimport-match",
-        Dialog::Reimport { .. } => "dialog-reimport",
-        Dialog::OpenEwz { .. } => "dialog-open-ewz",
-        Dialog::ImportDrawing { .. } => "dialog-import-drawing",
         Dialog::ImportEplan { .. } => "dialog-import-eplan",
         Dialog::DiscardStation => "dialog-rack",
         Dialog::Plc(d) => d.help_topic(),
-        Dialog::ConfirmGitSetup { .. } => "dialog-git-setup",
         Dialog::ChooseStation { .. } => "dialog-rack",
     }
 }
@@ -1262,12 +1253,14 @@ mod tests {
             Dialog::Shortcuts,
             Dialog::GotoPage { text: text() },
             Dialog::Notices,
-            Dialog::ConfirmJournalDiscard,
-            Dialog::Templates(Box::new(crate::shell::TemplatesDialog {
-                rows: Vec::new(),
-                renaming: None,
-                note: None,
-            })),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmJournalDiscard),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::Templates(Box::new(
+                crate::shell::TemplatesDialog {
+                    rows: Vec::new(),
+                    renaming: None,
+                    note: None,
+                },
+            ))),
             Dialog::SaveWorkspace { text: text() },
             Dialog::ConfirmPurge {
                 files: Vec::new(),
@@ -1283,45 +1276,45 @@ mod tests {
                 folder: text(),
                 files: 2,
             },
-            Dialog::ExternalChange { rows: Vec::new() },
-            Dialog::ConfirmUpgrade { from: text() },
-            Dialog::ImportQet {
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ExternalChange { rows: Vec::new() }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmUpgrade { from: text() }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ImportQet {
                 file: text(),
                 summary: text(),
                 verdict: text(),
                 note: None,
                 groups: Vec::new(),
-            },
-            Dialog::ReimportMatch {
+            }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ReimportMatch {
                 path: text(),
                 file: text(),
                 source: text(),
                 percent: 0,
-            },
-            Dialog::Reimport {
+            }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::Reimport {
                 file: text(),
                 summary: text(),
                 rows: Vec::new(),
                 nothing: false,
-            },
-            Dialog::OpenEwz {
+            }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::OpenEwz {
                 path: text(),
                 name: text(),
-            },
-            Dialog::ConfirmGitSetup { folder: text() },
+            }),
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmGitSetup { folder: text() }),
             Dialog::ChooseStation {
                 card: ew_api::output::Uuid::nil(),
                 tag: text(),
                 stations: Vec::new(),
             },
-            Dialog::ImportDrawing {
+            Dialog::Start(crate::shell::start::dialogs::StartDialog::ImportDrawing {
                 path: text(),
                 name: text(),
                 kind: crate::shell::DrawingKind::Dxf,
                 folio: None,
                 unitless: false,
                 converter: false,
-            },
+            }),
             Dialog::ImportEplan {
                 path: text(),
                 name: text(),

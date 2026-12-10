@@ -14,6 +14,7 @@
 //! dialog, an action line the job or the notification of a parameter, [`Counted`]), and a replay acts only where it
 //! has the same ([`There`], [`lacks`]).
 
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -417,7 +418,9 @@ impl There {
             }) => Some(format!("{}, symbol draft", pending.action)),
             Some(Dialog::ConfirmDiscard { pending, .. }) => Some(pending.action.to_owned()),
             // The question about an earlier session's journal, by the action its Discard runs.
-            Some(Dialog::ConfirmJournalDiscard) => Some("file.discard_journal".to_owned()),
+            Some(Dialog::Start(StartDialog::ConfirmJournalDiscard)) => {
+                Some("file.discard_journal".to_owned())
+            }
             _ => None,
         };
         let toasts = shell.notifications().visible();

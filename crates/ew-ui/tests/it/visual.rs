@@ -605,7 +605,10 @@ fn answer_open_names_the_file_of_the_next_open_dialog() {
     };
     let mut d = import(true);
     let card = format!("{:?}", d.shell_mut().dialog());
-    assert!(card.starts_with("Some(ImportQet"), "the import's card: {card}");
+    assert!(
+        card.starts_with("Some(Start(ImportQet"),
+        "the import's card: {card}"
+    );
     assert!(card.contains("plant.qet"), "of the answered file: {card}");
     d.shell_mut().shutdown();
     let mut d = import(false);
@@ -646,7 +649,10 @@ fn a_pick_answers_the_dialog_the_line_before_asked_for() {
     };
     let mut d = import(json!({"input": "pick", "path": "plant.qet"}));
     let card = format!("{:?}", d.shell_mut().dialog());
-    assert!(card.starts_with("Some(ImportQet"), "the import's card: {card}");
+    assert!(
+        card.starts_with("Some(Start(ImportQet"),
+        "the import's card: {card}"
+    );
     assert!(card.contains("plant.qet"), "of the picked file: {card}");
     d.shell_mut().shutdown();
     let mut d = import(json!({"input": "pick"}));

@@ -8,6 +8,7 @@
 use crate::support::{Scripted, Tmp, harness_with, settle};
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::shell::{Dialog, Mode, ShellModel};
 use serde_json::json;
 
@@ -126,7 +127,7 @@ fn the_templates_list_chooses_renames_and_edits() {
     // The program started again: the settings keep the name, and New project lists it.
     let mut again = gui_shell(&tmp);
     crate::support::done(&mut again, "file.new", json!({}));
-    let Some(Dialog::NewProject(d)) = again.dialog() else {
+    let Some(Dialog::Start(StartDialog::NewProject(d))) = again.dialog() else {
         panic!("{:?}", again.dialog())
     };
     assert!(
@@ -195,7 +196,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     set(&mut h, json!({"name": "Pump station"}));
     h.get_by_label("Browse…").click();
     settle(&mut h);
-    let Some(Dialog::NewProject(d)) = h.state().shell().dialog() else {
+    let Some(Dialog::Start(StartDialog::NewProject(d))) = h.state().shell().dialog() else {
         panic!("the dialog stays open")
     };
     assert_eq!(d.folder, "pumpstation");

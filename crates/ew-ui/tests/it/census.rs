@@ -17,6 +17,7 @@
 
 use crate::support;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::collections::BTreeSet;
 
@@ -349,9 +350,9 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ConfirmDiscard { .. } => DialogKind::ConfirmDiscard,
         Dialog::GotoPage { .. } => DialogKind::GotoPage,
         Dialog::Notices => DialogKind::Notices,
-        Dialog::ConfirmJournalDiscard => DialogKind::ConfirmJournalDiscard,
-        Dialog::NewProject(_) => DialogKind::NewProject,
-        Dialog::Templates(_) => DialogKind::Templates,
+        Dialog::Start(StartDialog::ConfirmJournalDiscard) => DialogKind::ConfirmJournalDiscard,
+        Dialog::Start(StartDialog::NewProject(_)) => DialogKind::NewProject,
+        Dialog::Start(StartDialog::Templates(_)) => DialogKind::Templates,
         Dialog::TextStyles(_) => DialogKind::TextStyles,
         Dialog::SaveWorkspace { .. } => DialogKind::SaveWorkspace,
         Dialog::Form(_) => DialogKind::Form,
@@ -364,18 +365,18 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ConfirmReplaceDxf { .. } => DialogKind::ConfirmReplaceDxf,
         Dialog::Outputs(OutputsDialog::Print(_)) => DialogKind::Print,
         Dialog::Outputs(OutputsDialog::ExportPdf(_)) => DialogKind::ExportPdf,
-        Dialog::ExternalChange { .. } => DialogKind::ExternalChange,
-        Dialog::ConfirmUpgrade { .. } => DialogKind::ConfirmUpgrade,
-        Dialog::OpenEwz { .. } => DialogKind::OpenEwz,
-        Dialog::ImportDrawing { .. } => DialogKind::ImportDrawing,
+        Dialog::Start(StartDialog::ExternalChange { .. }) => DialogKind::ExternalChange,
+        Dialog::Start(StartDialog::ConfirmUpgrade { .. }) => DialogKind::ConfirmUpgrade,
+        Dialog::Start(StartDialog::OpenEwz { .. }) => DialogKind::OpenEwz,
+        Dialog::Start(StartDialog::ImportDrawing { .. }) => DialogKind::ImportDrawing,
         Dialog::ImportEplan { .. } => DialogKind::ImportEplan,
         Dialog::DiscardStation => DialogKind::DiscardStation,
         Dialog::Plc(PlcDialog::PlcImport(_)) => DialogKind::PlcImport,
         Dialog::ChooseStation { .. } => DialogKind::ChooseStation,
-        Dialog::ConfirmGitSetup { .. } => DialogKind::ConfirmGitSetup,
-        Dialog::ImportQet { .. } => DialogKind::ImportQet,
-        Dialog::ReimportMatch { .. } => DialogKind::ReimportMatch,
-        Dialog::Reimport { .. } => DialogKind::Reimport,
+        Dialog::Start(StartDialog::ConfirmGitSetup { .. }) => DialogKind::ConfirmGitSetup,
+        Dialog::Start(StartDialog::ImportQet { .. }) => DialogKind::ImportQet,
+        Dialog::Start(StartDialog::ReimportMatch { .. }) => DialogKind::ReimportMatch,
+        Dialog::Start(StartDialog::Reimport { .. }) => DialogKind::Reimport,
         Dialog::Outputs(OutputsDialog::Rework(_)) => DialogKind::Rework,
         Dialog::Outputs(OutputsDialog::Labels(_)) => DialogKind::Labels,
         Dialog::Outputs(OutputsDialog::Package(_)) => DialogKind::Package,

@@ -11,6 +11,7 @@
 //! the Jobs pane with Cancel (which also stops the converter); its end opens the dialog or makes the page or the
 //! underlay on the window's thread, since the session never leaves it. A script waits for the job.
 
+use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::dxf::{DxfOptions, Unit};
@@ -308,14 +309,14 @@ impl ShellModel {
 
     /// The dialog of a drawing: what it is (`unitless`: a DXF whose header names no unit), and its buttons.
     fn drawing_dialog(&mut self, file: &Path, name: &str, kind: DrawingKind, unitless: bool) -> Outcome {
-        let dialog = Dialog::ImportDrawing {
+        let dialog = Dialog::Start(StartDialog::ImportDrawing {
             path: file.to_string_lossy().into_owned(),
             name: name.to_owned(),
             kind,
             folio: self.current_folio().map(str::to_owned),
             unitless,
             converter: kind == DrawingKind::Dwg && self.settings.dwg_converter.is_none(),
-        };
+        });
         self.open_dialog(dialog)
     }
 }

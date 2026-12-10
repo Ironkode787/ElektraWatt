@@ -18,6 +18,7 @@
 //!   worktree without `merge.elektrawatt.driver`; "Set up merge driver" (`git.setup`) asks, then writes the
 //!   configuration and the managed blocks as `ew git setup` does.
 
+use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::external::{QUIESCENCE, Take};
@@ -134,7 +135,12 @@ impl ShellModel {
             DiskPoll::Collisions => {
                 // A new change: its dialog replaces one of an earlier change, never another dialog.
                 self.collab.collisions_shown = false;
-                if self.dialog.is_none() || matches!(self.dialog, Some(Dialog::ExternalChange { .. })) {
+                if self.dialog.is_none()
+                    || matches!(
+                        self.dialog,
+                        Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+                    )
+                {
                     self.open_collisions();
                 }
             }
@@ -148,7 +154,10 @@ impl ShellModel {
             // The disk is back to the baseline: nothing is held, so the collision dialog has nothing to apply.
             DiskPoll::Unchanged => {
                 self.release_banner();
-                if matches!(self.dialog, Some(Dialog::ExternalChange { .. })) {
+                if matches!(
+                    self.dialog,
+                    Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+                ) {
                     self.dialog = None;
                 }
             }
@@ -258,7 +267,10 @@ impl ShellModel {
     /// An applied external change: the views follow, the step is recorded, the toast offers Undo and Show changes.
     fn external_applied(&mut self, a: &ExternalApplied) {
         self.release_banner();
-        if matches!(self.dialog, Some(Dialog::ExternalChange { .. })) {
+        if matches!(
+            self.dialog,
+            Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+        ) {
             self.dialog = None;
         }
         self.refresh_rows();
@@ -368,7 +380,7 @@ impl ShellModel {
         self.palette = None;
         self.collab.collisions_shown = true;
         self.dialog_gen += 1;
-        self.dialog = Some(Dialog::ExternalChange { rows });
+        self.dialog = Some(Dialog::Start(StartDialog::ExternalChange { rows }));
     }
 
     /// `external.choose {row, take}`: the side of one row of the collision dialog (from 1).
@@ -384,7 +396,7 @@ impl ShellModel {
             .get("row")
             .and_then(Value::as_u64)
             .and_then(|r| usize::try_from(r).ok());
-        let Some(Dialog::ExternalChange { rows }) = &mut self.dialog else {
+        let Some(Dialog::Start(StartDialog::ExternalChange { rows })) = &mut self.dialog else {
             return Outcome::refused(key!("reason-no-external-change"));
         };
         match row.and_then(|r| r.checked_sub(1)).and_then(|r| rows.get_mut(r)) {
@@ -407,7 +419,7 @@ impl ShellModel {
             Ok(None) => None,
         };
         let choices: Vec<Take> = match (&self.dialog, all) {
-            (Some(Dialog::ExternalChange { rows }), all) => {
+            (Some(Dialog::Start(StartDialog::ExternalChange { rows })), all) => {
                 rows.iter().map(|r| all.unwrap_or(r.take)).collect()
             }
             (_, Some(all)) => {
@@ -558,15 +570,18 @@ impl ShellModel {
         if !confirm {
             self.palette = None;
             self.dialog_gen += 1;
-            self.dialog = Some(Dialog::ConfirmGitSetup {
+            self.dialog = Some(Dialog::Start(StartDialog::ConfirmGitSetup {
                 folder: crate::shell::dir_name(&dir),
-            });
+            }));
             return Outcome::Done;
         }
         let Some(ew) = self.collab.ew_exe.clone().or_else(ew_beside_program) else {
             return Outcome::refused(key!("reason-no-ew"));
         };
-        if matches!(self.dialog, Some(Dialog::ConfirmGitSetup { .. })) {
+        if matches!(
+            self.dialog,
+            Some(Dialog::Start(StartDialog::ConfirmGitSetup { .. }))
+        ) {
             self.dialog = None;
         }
         // From an AppImage, git runs the AppImage with `ew` first, never its transient mount.
@@ -596,9 +611,9 @@ impl ShellModel {
     pub(in crate::shell) fn ask_upgrade(&mut self, from: &str) -> Outcome {
         self.palette = None;
         self.dialog_gen += 1;
-        self.dialog = Some(Dialog::ConfirmUpgrade {
+        self.dialog = Some(Dialog::Start(StartDialog::ConfirmUpgrade {
             from: from.to_owned(),
-        });
+        }));
         Outcome::Done
     }
 
@@ -607,7 +622,10 @@ impl ShellModel {
     pub(crate) fn act_upgrade(&mut self) -> Outcome {
         let p = or_return!(crate::shell::gated_mut(&mut self.project));
         p.session.confirm_upgrade();
-        if matches!(self.dialog, Some(Dialog::ConfirmUpgrade { .. })) {
+        if matches!(
+            self.dialog,
+            Some(Dialog::Start(StartDialog::ConfirmUpgrade { .. }))
+        ) {
             self.dialog = None;
         }
         // A save in the new format is no change of the project's: its edited date stays.
@@ -687,10 +705,10 @@ impl ShellModel {
             Ok(None) => {
                 self.palette = None;
                 self.dialog_gen += 1;
-                self.dialog = Some(Dialog::OpenEwz {
+                self.dialog = Some(Dialog::Start(StartDialog::OpenEwz {
                     path: path.to_string_lossy().into_owned(),
                     name,
-                });
+                }));
                 Outcome::Done
             }
             Ok(Some("read_only")) => {

@@ -8,6 +8,7 @@
 
 use crate::common;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::strings::Key;
 
 use common::{Tmp, done};
@@ -33,7 +34,7 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
             symbol: false,
         },
         Dialog::GotoPage { text: String::new() },
-        Dialog::ConfirmJournalDiscard,
+        Dialog::Start(StartDialog::ConfirmJournalDiscard),
         Dialog::SaveWorkspace { text: String::new() },
         Dialog::ConfirmPurge {
             files: vec!["a.svg".into()],
@@ -108,8 +109,8 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
         if let Some(
             d @ (Dialog::Form(_)
             | Dialog::Outputs(OutputsDialog::Print(_))
-            | Dialog::NewProject(_)
-            | Dialog::Templates(_)),
+            | Dialog::Start(StartDialog::NewProject(_))
+            | Dialog::Start(StartDialog::Templates(_))),
         ) = shell.dialog()
         {
             dialogs.push(d.clone());

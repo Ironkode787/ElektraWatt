@@ -14,6 +14,7 @@ use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::plc::dialogs::PlcDialog;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::shell::{Dialog, FormDialog, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
@@ -133,7 +134,7 @@ pub fn show(
             | Dialog::Shortcuts
             | Dialog::Outputs(OutputsDialog::Print(_))
             | Dialog::Outputs(OutputsDialog::ExportPdf(_))
-            | Dialog::NewProject(_)
+            | Dialog::Start(StartDialog::NewProject(_))
     );
     // The print pre-dialog is `size.dialog.preview` wide, growing with the window; a creation form of fields stops
     // growing at its width at the main resolution.
@@ -145,7 +146,9 @@ pub fn show(
         }
         Dialog::Form(_) => Some(crate::dialog::fields_form_width(&t, window)),
         // New project's starts and the templates' list grow with the window.
-        Dialog::NewProject(_) | Dialog::Templates(_) => Some(crate::dialog::form_width(&t, window)),
+        Dialog::Start(StartDialog::NewProject(_)) | Dialog::Start(StartDialog::Templates(_)) => {
+            Some(crate::dialog::form_width(&t, window))
+        }
         // The table of text styles is a wide one: it grows with the window as the print pre-dialog does.
         Dialog::TextStyles(_) => Some(crate::dialog::preview_width(&t, window)),
         // The rework list's rows take the width a wide table needs, as the text styles do.
@@ -234,7 +237,7 @@ pub fn show(
             Dialog::Shortcuts => crate::keymap_editor::show(ui, shell, just_opened, events),
             // One block per colliding field: the record and the field in `type.body.strong`, then
             // base, mine and theirs in `type.small`, and the choice of mine or theirs.
-            Dialog::ExternalChange { rows } => {
+            Dialog::Start(StartDialog::ExternalChange { rows }) => {
                 let t = crate::theme::current(ui.ctx());
                 ScrollArea::vertical()
                     .max_height(t.size_row * 10.0)
@@ -282,17 +285,17 @@ pub fn show(
                         }
                     });
             }
-            Dialog::ConfirmUpgrade { .. }
-            | Dialog::OpenEwz { .. }
-            | Dialog::ImportDrawing { .. }
+            Dialog::Start(StartDialog::ConfirmUpgrade { .. })
+            | Dialog::Start(StartDialog::OpenEwz { .. })
+            | Dialog::Start(StartDialog::ImportDrawing { .. })
             | Dialog::ImportEplan { .. }
-            | Dialog::ConfirmGitSetup { .. }
+            | Dialog::Start(StartDialog::ConfirmGitSetup { .. })
             | Dialog::DiscardStation
             | Dialog::ChooseStation { .. } => {}
             Dialog::Plc(PlcDialog::PlcImport(card)) => crate::automation::plc_import(ui, card, events),
             // The import card lists the kinds of findings under what they ask of the reader: a heading per group, then
             // one row per kind, the first few of each group.
-            Dialog::ImportQet { groups, .. } => {
+            Dialog::Start(StartDialog::ImportQet { groups, .. }) => {
                 let t = crate::theme::current(ui.ctx());
                 for group in groups {
                     ui.add_space(t.space_2);
@@ -305,9 +308,9 @@ pub fn show(
                     }
                 }
             }
-            Dialog::ReimportMatch { .. } => {}
+            Dialog::Start(StartDialog::ReimportMatch { .. }) => {}
             // The re-import card lists its rows under T8.
-            Dialog::Reimport { rows, .. } => {
+            Dialog::Start(StartDialog::Reimport { rows, .. }) => {
                 let t = crate::theme::current(ui.ctx());
                 for row in rows.iter().take(ew_viewmodel::dialogs::IMPORT_PAGES_LISTED) {
                     ui.label(crate::components::small_secondary(&t, row));
@@ -376,8 +379,10 @@ pub fn show(
                     submit |= form_fields(ui, shell, form, just_opened, primary_disabled, events);
                 }
             }
-            Dialog::NewProject(d) => submit |= crate::templates::new_project(ui, d, just_opened, events),
-            Dialog::Templates(d) => crate::templates::templates(ui, d, events),
+            Dialog::Start(StartDialog::NewProject(d)) => {
+                submit |= crate::templates::new_project(ui, d, just_opened, events)
+            }
+            Dialog::Start(StartDialog::Templates(d)) => crate::templates::templates(ui, d, events),
             Dialog::TextStyles(d) => crate::text_styles::text_styles(ui, shell, d, just_opened, events),
             Dialog::Outputs(OutputsDialog::Rework(d)) => crate::rework::body(ui, d, events),
             Dialog::Outputs(OutputsDialog::Labels(d)) => crate::labels::body(ui, d, events),
@@ -386,7 +391,7 @@ pub fn show(
             Dialog::Outputs(OutputsDialog::Print(p)) => crate::print_dialog::body(ui, shell, p, events),
             Dialog::Outputs(OutputsDialog::ExportPdf(c)) => crate::print_dialog::export_body(ui, c, events),
             Dialog::ConfirmDiscard { .. }
-            | Dialog::ConfirmJournalDiscard
+            | Dialog::Start(StartDialog::ConfirmJournalDiscard)
             | Dialog::ConfirmRemovePart { .. }
             | Dialog::ConfirmLeavePart { .. }
             | Dialog::ConfirmReplaceDxf { .. } => {}
@@ -400,7 +405,7 @@ pub fn show(
     let mut clicked = clicked.or(link_clicked);
     submit |= form_key && matches!(d, Dialog::Form(_));
     // Enter in New project's fields presses Create, when it can be pressed.
-    if submit && matches!(d, Dialog::NewProject(_)) {
+    if submit && matches!(d, Dialog::Start(StartDialog::NewProject(_))) {
         submit = false;
         if spec.primary.disabled.is_none() {
             clicked = clicked.or_else(|| Some(spec.primary.answer.clone()));

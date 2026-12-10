@@ -13,6 +13,7 @@
 //! Not here: the shell's state and its dispatch are in `shell.rs`; Undo and Redo there too; the import of a drawing
 //! and of EPLAN data in `shell/start/drawing_import.rs` and `shell/start/eplan_import.rs`.
 
+use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions};
@@ -218,11 +219,11 @@ impl ShellModel {
         let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"), wire_numbers);
         // The dialog says why Create failed; it closes once the project is made.
         match (&out, &mut self.dialog) {
-            (Outcome::Failed { message }, Some(Dialog::NewProject(d))) => {
+            (Outcome::Failed { message }, Some(Dialog::Start(StartDialog::NewProject(d)))) => {
                 d.error = Some(message.clone());
                 self.banner = None;
             }
-            (Outcome::Done, Some(Dialog::NewProject(_))) => self.dialog = None,
+            (Outcome::Done, Some(Dialog::Start(StartDialog::NewProject(_)))) => self.dialog = None,
             _ => {}
         }
         out
@@ -661,13 +662,13 @@ impl ShellModel {
             })
         })
         .collect();
-        let card = Dialog::ImportQet {
+        let card = Dialog::Start(StartDialog::ImportQet {
             file: name.clone(),
             summary,
             verdict,
             note: library_note,
             groups,
-        };
+        });
         // A dialog open when the job ends stays; the card waits until it closes (`poll_import`).
         let waiting = if self.dialog.is_some() {
             Some(card)
@@ -688,7 +689,7 @@ impl ShellModel {
     /// folder and opened. The card says what is made, so its button is the confirmation and sends `confirm`; a
     /// script names it too. Without an import card it is refused.
     pub(crate) fn act_import_qet_apply(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(Dialog::ImportQet { file, .. }) = self.dialog.as_ref() else {
+        let Some(Dialog::Start(StartDialog::ImportQet { file, .. })) = self.dialog.as_ref() else {
             return Outcome::refused(key!("reason-no-import"));
         };
         if !flag(p, "confirm") {
@@ -891,12 +892,12 @@ impl ShellModel {
                 percent,
             } => {
                 self.palette = None;
-                let dialog = Dialog::ReimportMatch {
+                let dialog = Dialog::Start(StartDialog::ReimportMatch {
                     path: path.to_string_lossy().into_owned(),
                     file: name,
                     source,
                     percent,
-                };
+                });
                 self.import.reimport_proposal = Some((epoch, path, lineage));
                 return self.open_or_wait(dialog);
             }
@@ -962,22 +963,24 @@ impl ShellModel {
         }
         self.palette = None;
         self.import.reimport_pending = Some(reimport);
-        self.open_or_wait(Dialog::Reimport {
+        self.open_or_wait(Dialog::Start(StartDialog::Reimport {
             file: name,
             summary,
             rows,
             nothing,
-        })
+        }))
     }
 
     /// Opens the re-import's `dialog` (over its own proposal or card), or, while another dialog is open, keeps it until
     /// that one closes (`poll_import`).
     fn open_or_wait(&mut self, dialog: Dialog) -> Outcome {
-        if self
-            .dialog
-            .as_ref()
-            .is_some_and(|d| !matches!(d, Dialog::ReimportMatch { .. } | Dialog::Reimport { .. }))
-        {
+        if self.dialog.as_ref().is_some_and(|d| {
+            !matches!(
+                d,
+                Dialog::Start(StartDialog::ReimportMatch { .. })
+                    | Dialog::Start(StartDialog::Reimport { .. })
+            )
+        }) {
             self.import.reimport_waiting = Some(dialog);
             return Outcome::Done;
         }
@@ -988,14 +991,17 @@ impl ShellModel {
     /// undo step (nothing when it changes nothing). Without a re-import card it is refused.
     pub(crate) fn act_reimport_qet_apply(&mut self) -> Outcome {
         // The card is checked before it is taken, so a refusal closes no other dialog.
-        if !matches!(self.dialog, Some(Dialog::Reimport { .. })) {
+        if !matches!(self.dialog, Some(Dialog::Start(StartDialog::Reimport { .. }))) {
             return Outcome::refused(key!("reason-no-reimport"));
         }
         // A re-import that writes nothing has no Apply; the card stays.
-        if matches!(self.dialog, Some(Dialog::Reimport { nothing: true, .. })) {
+        if matches!(
+            self.dialog,
+            Some(Dialog::Start(StartDialog::Reimport { nothing: true, .. }))
+        ) {
             return Outcome::refused(key!("reason-table-import-nothing"));
         }
-        let Some(Dialog::Reimport { file, .. }) = self.dialog.take() else {
+        let Some(Dialog::Start(StartDialog::Reimport { file, .. })) = self.dialog.take() else {
             return Outcome::refused(key!("reason-no-reimport"));
         };
         let (Some(pending), Some(project)) = (self.import.reimport_pending.take(), self.project.as_mut())
@@ -1025,7 +1031,7 @@ impl ShellModel {
                     if matches!(self.dialog, Some(Dialog::Recovery { .. })) {
                         self.recovery_stash = self.dialog.take();
                     }
-                    self.open_dialog(Dialog::ConfirmJournalDiscard)
+                    self.open_dialog(Dialog::Start(StartDialog::ConfirmJournalDiscard))
                 }
             };
         }

@@ -10,6 +10,7 @@
 #![cfg(debug_assertions)]
 
 use crate::support;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -837,7 +838,10 @@ fn a_banner_is_closed_at_its_line_whatever_banners_each_side_showed_before() {
         );
         assert!(h.state_mut().shell_mut().wait_jobs().is_empty());
         h.run_ok();
-        let card = matches!(h.state().shell().dialog(), Some(Dialog::ImportQet { .. }));
+        let card = matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Start(StartDialog::ImportQet { .. }))
+        );
         assert!(card, "the import card: {:?}", h.state().shell().dialog());
         send(h, "ui.dismiss", json!({}));
         h.state_mut()

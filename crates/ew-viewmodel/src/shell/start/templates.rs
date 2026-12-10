@@ -20,6 +20,7 @@
 //! **Check level…** (`project.check_level`) sets how strictly the drawings are checked before they go out, in the
 //! words of the wizard's step. Its command is `HumanOnly`: the window sets it, a script is refused.
 
+use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::{AnyCommand, TemplateSummary, template_summary};
@@ -468,25 +469,27 @@ impl ShellModel {
             })
             .find(|n| folder.is_empty() || !taken(&Path::new(&folder).join(n)))
             .unwrap_or_else(|| base.to_owned());
-        self.open_dialog(Dialog::NewProject(Box::new(NewProjectDialog {
-            name,
-            folder,
-            starts,
-            chosen,
-            pages: false,
-            wire_numbers_set: None,
-            discard,
-            projects: self.config.projects_dir.clone(),
-            error: None,
-            checked: Checked::default(),
-        })))
+        self.open_dialog(Dialog::Start(StartDialog::NewProject(Box::new(
+            NewProjectDialog {
+                name,
+                folder,
+                starts,
+                chosen,
+                pages: false,
+                wire_numbers_set: None,
+                discard,
+                projects: self.config.projects_dir.clone(),
+                error: None,
+                checked: Checked::default(),
+            },
+        ))))
     }
 
     /// The New project dialog's folders read again on its next frame: the window calls it when it regains the
     /// focus and once a second while the dialog is open, so that a folder made or taken away outside the program
     /// meanwhile is seen without a field being typed. Nothing while the dialog is closed.
     pub fn recheck_new_project(&mut self) {
-        if let Some(Dialog::NewProject(d)) = &mut self.dialog {
+        if let Some(Dialog::Start(StartDialog::NewProject(d))) = &mut self.dialog {
             d.checked = Checked::default();
         }
     }
@@ -495,7 +498,7 @@ impl ShellModel {
     /// as it was (a file put in the folder's way meanwhile).
     fn new_project_dialog(&mut self) -> Result<&mut NewProjectDialog, Outcome> {
         match &mut self.dialog {
-            Some(Dialog::NewProject(d)) => {
+            Some(Dialog::Start(StartDialog::NewProject(d))) => {
                 d.checked = Checked::default();
                 Ok(d)
             }
@@ -630,17 +633,19 @@ impl ShellModel {
     /// Shows the Templates dialog again after a change of the list, `note` under the list.
     fn show_templates(&mut self, note: Option<String>) -> Outcome {
         let dialog = self.templates_dialog(note);
-        if let Some(Dialog::Templates(d)) = &mut self.dialog {
+        if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
             **d = dialog;
             Outcome::Done
         } else {
-            self.open_dialog(Dialog::Templates(Box::new(dialog)))
+            self.open_dialog(Dialog::Start(StartDialog::Templates(Box::new(dialog))))
         }
     }
 
     /// `templates.open` (Templates… on the start page and the Project tab).
     pub(crate) fn act_templates_open(&mut self) -> Outcome {
-        self.open_dialog(Dialog::Templates(Box::new(self.templates_dialog(None))))
+        self.open_dialog(Dialog::Start(StartDialog::Templates(Box::new(
+            self.templates_dialog(None),
+        ))))
     }
 
     /// The template of a 1-based `index` parameter: its 0-based index and entry.
@@ -684,7 +689,7 @@ impl ShellModel {
     pub(crate) fn act_templates_rename(&mut self, p: &Map<String, Value>) -> Outcome {
         let (i, t) = or_return!(self.template_param(p));
         let Some(name) = or_return!(string_param(p, "name")).map(str::trim) else {
-            if let Some(Dialog::Templates(d)) = &mut self.dialog {
+            if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.renaming = Some(i);
                 d.note = None;
             }
@@ -692,7 +697,7 @@ impl ShellModel {
         };
         // The name unchanged: the field closes, nothing to say.
         if name == t.name {
-            if let Some(Dialog::Templates(d)) = &mut self.dialog {
+            if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.renaming = None;
             }
             return Outcome::Done;
@@ -706,7 +711,7 @@ impl ShellModel {
             None
         };
         if let Some(message) = why {
-            if let Some(Dialog::Templates(d)) = &mut self.dialog {
+            if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.note = Some(message.clone());
             }
             return Outcome::Failed { message };
@@ -749,7 +754,7 @@ impl ShellModel {
                 key!("templates-add-unreadable"),
                 &[strings::text(open_error_key(&e))],
             );
-            if let Some(Dialog::Templates(d)) = &mut self.dialog {
+            if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.note = Some(message.clone());
             }
             return Outcome::Failed { message };

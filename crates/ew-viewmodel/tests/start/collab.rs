@@ -7,6 +7,7 @@
 //! project, its changed files then copied into the live folder and `manifest.json` last. The sample is only copied.
 
 use crate::common;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -210,7 +211,10 @@ fn the_collision_dialog_holds_saves_until_a_side_is_chosen() {
                     .to_owned()
         }
     );
-    assert!(matches!(s.dialog(), Some(Dialog::ExternalChange { .. })));
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+    ));
     done(&mut s, "ui.dismiss", json!({}));
     // An edit made since the hold, of another field of the colliding record, survives All theirs.
     done(
@@ -342,7 +346,10 @@ fn the_held_banner_stays_until_the_choice() {
     assert_eq!(s.banner(), Some(held), "saves held: no Dismiss");
     assert!(s.external_choice_waiting());
     done(&mut s, "external.review", json!({}));
-    assert!(matches!(s.dialog(), Some(Dialog::ExternalChange { .. })));
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+    ));
 }
 
 fn same(value: Value) -> Result<Value, MigrationError> {
@@ -380,7 +387,10 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
         "the saved generation"
     );
     done(&mut s, "file.open_ewz", json!({"path": ewz.to_string_lossy()}));
-    assert!(matches!(s.dialog(), Some(Dialog::OpenEwz { .. })));
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::OpenEwz { .. }))
+    ));
     done(
         &mut s,
         "file.open_ewz",
@@ -416,7 +426,7 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
         Some("This project is in an older format; saving converts it.")
     );
     done(&mut s, "file.save", json!({}));
-    assert!(matches!(s.dialog(), Some(Dialog::ConfirmUpgrade { from }) if from == "0.0"));
+    assert!(matches!(s.dialog(), Some(Dialog::Start(StartDialog::ConfirmUpgrade { from })) if from == "0.0"));
     done(&mut s, "file.upgrade", json!({}));
     assert!(s.dialog().is_none());
     assert!(
@@ -555,9 +565,9 @@ fn the_driver_badge_appears_without_the_configuration_and_goes_after_setup() {
     // The question names the project folder it writes into.
     assert_eq!(
         s.dialog(),
-        Some(&Dialog::ConfirmGitSetup {
+        Some(&Dialog::Start(StartDialog::ConfirmGitSetup {
             folder: "sample.ew".to_owned()
-        })
+        }))
     );
     // From an AppImage, git runs the AppImage with `ew` first, never the program's path in its mount.
     s.set_ew_exe_for_tests(Some(PathBuf::from(
@@ -692,7 +702,10 @@ fn the_collision_dialog_closes_when_the_disk_returns() {
         .collect();
     colleague(&tmp, &dir, &[colour(&wire, json!(["WH"]))]);
     done(&mut s, "project.check_disk", json!({}));
-    assert!(matches!(s.dialog(), Some(Dialog::ExternalChange { .. })));
+    assert!(matches!(
+        s.dialog(),
+        Some(Dialog::Start(StartDialog::ExternalChange { .. }))
+    ));
     for (p, bytes) in &before {
         std::fs::write(p, bytes).unwrap();
     }

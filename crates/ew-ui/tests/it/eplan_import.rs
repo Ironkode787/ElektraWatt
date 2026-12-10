@@ -8,6 +8,7 @@
 //! be skipped (`ew-viewmodel`'s `start/eplan_import.rs`).
 
 use crate::support;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use egui_kittest::kittest::Queryable;
 use ew_ui::app::Pick;
@@ -179,7 +180,7 @@ fn one_import_goes_on_by_what_the_file_is() {
     import_menu(&mut h);
     assert!(matches!(
         h.state().shell().dialog(),
-        Some(Dialog::ImportDrawing { .. })
+        Some(Dialog::Start(StartDialog::ImportDrawing { .. }))
     ));
     support::dispatch(&mut h, "ui.dismiss", json!({}));
     import_menu(&mut h);

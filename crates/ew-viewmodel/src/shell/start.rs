@@ -3,6 +3,8 @@
 
 //! The start area: the projects, the wizard and the imports.
 
+// The dialogs this area alone opens, held by `Dialog::Start`.
+pub mod dialogs;
 // File ▸ Import… of a DXF, a DWG or a PDF.
 pub(in crate::shell) mod drawing_import;
 // File ▸ Import… of EPLAN data: an EDZ, a parts XML, a report spreadsheet.

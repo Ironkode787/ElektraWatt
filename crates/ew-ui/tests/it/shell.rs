@@ -6,6 +6,7 @@
 //! accessible-name walker.
 
 use crate::support;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -250,7 +251,10 @@ fn file_import_beside_open_takes_a_qet_or_an_ewz() {
         [Prompt::OpenImport, Prompt::NewFolder]
     );
     assert!(
-        matches!(h.state().shell().dialog(), Some(Dialog::ImportQet { .. })),
+        matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Start(StartDialog::ImportQet { .. }))
+        ),
         "the import card: {:?}",
         h.state().shell().dialog()
     );
@@ -262,7 +266,7 @@ fn file_import_beside_open_takes_a_qet_or_an_ewz() {
     support::menu_node(&h, "Import…").click();
     settle(&mut h);
     assert!(
-        matches!(h.state().shell().dialog(), Some(Dialog::OpenEwz { name, .. }) if name == "backup.ewz"),
+        matches!(h.state().shell().dialog(), Some(Dialog::Start(StartDialog::OpenEwz { name, .. })) if name == "backup.ewz"),
         "the Open .ewz dialog: {:?}",
         h.state().shell().dialog()
     );

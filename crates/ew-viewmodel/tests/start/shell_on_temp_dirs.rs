@@ -11,6 +11,7 @@ use crate::common::shell_tmp::{STEM, ShellTmp, VERSION, done, path, resources, r
 use crate::qet_import_in_the_shell::example_qet;
 use ew_testdir::SAMPLE;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::start::dialogs::StartDialog;
 
 use std::path::Path;
 
@@ -60,7 +61,7 @@ fn new_project_proposes_the_projects_folder_after_a_tutorial() {
     done(&mut shell, "file.new", json!({ "dir": path(&practice) }));
     done(&mut shell, "file.close", json!({}));
     done(&mut shell, "file.new", json!({}));
-    let Some(Dialog::NewProject(d)) = shell.dialog() else {
+    let Some(Dialog::Start(StartDialog::NewProject(d))) = shell.dialog() else {
         panic!("the New project dialog: {:?}", shell.dialog());
     };
     assert_eq!(Path::new(&d.folder), projects.as_path());
@@ -73,7 +74,10 @@ fn new_project_opens_its_dialog_in_the_gui_and_guards_unsaved_changes() {
     let tmp = Tmp::new(STEM);
     let mut shell = tmp.gui();
     done(&mut shell, "file.new", json!({}));
-    assert!(matches!(shell.dialog(), Some(Dialog::NewProject(_))));
+    assert!(matches!(
+        shell.dialog(),
+        Some(Dialog::Start(StartDialog::NewProject(_)))
+    ));
     assert!(shell.take_prompt().is_none(), "the dialog asks, no folder prompt");
     done(&mut shell, "ui.dismiss", json!({}));
     // A dirty project asks first.
@@ -345,7 +349,10 @@ fn the_journal_of_an_earlier_session_is_discarded_after_a_confirmation() {
     done(&mut gui, "file.open", json!({ "dir": path(&dir) }));
     assert!(gui.can_discard_journal());
     done(&mut gui, "file.discard_journal", json!({}));
-    assert!(matches!(gui.dialog(), Some(Dialog::ConfirmJournalDiscard)));
+    assert!(matches!(
+        gui.dialog(),
+        Some(Dialog::Start(StartDialog::ConfirmJournalDiscard))
+    ));
     assert!(gui.can_discard_journal(), "asking changes nothing");
     gui.shutdown();
 
