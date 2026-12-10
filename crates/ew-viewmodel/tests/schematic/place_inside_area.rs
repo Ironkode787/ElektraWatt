@@ -14,7 +14,8 @@ use serde_json::json;
 
 /// The drawing area of the page on show (page nm) and a point 3 mm right of it, halfway down.
 fn past_the_right_edge(s: &ShellModel) -> ([i64; 4], (i64, i64)) {
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().expect("a page").page()).expect("a frame grid");
+    let area =
+        ew_viewmodel::tools::ip::drawing_area(s.canvas().expect("a page").page()).expect("a frame grid");
     (area, (area[2] + 3_000_000, (area[1] + area[3]) / 2))
 }
 
@@ -26,7 +27,12 @@ fn placed_points(s: &ShellModel, before: &[ew_viewmodel::ew_api::output::Uuid]) 
     assert!(!new.is_empty(), "something placed");
     new.iter()
         .map(|r| r.pos)
-        .chain(t.cps.iter().filter(|c| new.iter().any(|r| r.id == c.rep)).map(|c| c.at))
+        .chain(
+            t.cps
+                .iter()
+                .filter(|c| new.iter().any(|r| r.id == c.rep))
+                .map(|c| c.at),
+        )
         .collect()
 }
 
@@ -45,10 +51,17 @@ fn a_terminal_and_a_device_clicked_past_the_frame_stand_inside_it() {
     done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": 3}));
     cursor(&mut s, out);
     done(&mut s, "canvas.activate", json!({"alt": true}));
-    let terminals = tables(&s).reps.iter().filter(|r| !before.contains(&r.id) && r.terminal).count();
+    let terminals = tables(&s)
+        .reps
+        .iter()
+        .filter(|r| !before.contains(&r.id) && r.terminal)
+        .count();
     assert_eq!(terminals, 3, "the whole row");
     let points = placed_points(&s, &before);
-    assert!(points.iter().all(|&p| inside(area, p)), "{points:?} inside {area:?}");
+    assert!(
+        points.iter().all(|&p| inside(area, p)),
+        "{points:?} inside {area:?}"
+    );
     done(&mut s, "tool.select", json!({}));
 
     let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
@@ -57,7 +70,10 @@ fn a_terminal_and_a_device_clicked_past_the_frame_stand_inside_it() {
     done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-1"}));
     done(&mut s, "canvas.activate", json!({"alt": true}));
     let points = placed_points(&s, &before);
-    assert!(points.iter().all(|&p| inside(area, p)), "{points:?} inside {area:?}");
+    assert!(
+        points.iter().all(|&p| inside(area, p)),
+        "{points:?} inside {area:?}"
+    );
     s.shutdown();
 }
 
@@ -82,4 +98,3 @@ fn an_interruption_point_past_the_frame_is_refused_in_words() {
     assert_ne!(s.revision(), rev, "the tool stayed armed and places inside");
     s.shutdown();
 }
-

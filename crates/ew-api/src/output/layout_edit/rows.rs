@@ -830,7 +830,12 @@ fn hole_rows(
         let label = RowLabel::numbered(hole_word, i + 1);
         let mut r = if let (Some(f), false) = (feature, omitted) {
             let (x, y) = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
-            let text = format!("{}{}{} mm", mm_sheet(x, comma(q)), list_sep(q), mm_sheet(y, comma(q)));
+            let text = format!(
+                "{}{}{} mm",
+                mm_sheet(x, comma(q)),
+                list_sep(q),
+                mm_sheet(y, comma(q))
+            );
             let via = text!("via-hole", f.no.to_string(), made_chip(&f.made));
             let provenance = if choice.is_some_and(|c| c.offset.is_some()) {
                 Provenance::Overridden {

@@ -324,7 +324,13 @@ fn a_frames_lengths_show_two_decimals_and_an_untouched_editor_writes_nothing() {
     done(&mut s, "frame.split", json!({"dir": "side_by_side"}));
     done(&mut s, "frame.choose", json!({"cells": [end_user]}));
     let facts = s.frame_facts().expect("the frame");
-    let width = facts.cells.iter().find(|c| c.index == end_user).expect("the cell").size.0;
+    let width = facts
+        .cells
+        .iter()
+        .find(|c| c.index == end_user)
+        .expect("the cell")
+        .size
+        .0;
     assert_ne!(width % 10_000, 0, "the split leaves more than two decimals");
     let size = frame_row(&s, "cell.size_mm");
     assert!(at_most_two_decimals(&size), "{size}");

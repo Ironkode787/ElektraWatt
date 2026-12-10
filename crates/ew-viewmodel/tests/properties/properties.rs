@@ -1289,7 +1289,8 @@ fn insert_on_a_row_says_why_it_adds_no_item() {
     let tmp = Tmp::new("props-list-insert");
     let mut shell = writable(&tmp, "102");
     done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
-    let insert = |shell: &mut ShellModel, row: &str| shell.dispatch("props.list", &json!({"row": row, "op": "add"}));
+    let insert =
+        |shell: &mut ShellModel, row: &str| shell.dispatch("props.list", &json!({"row": row, "op": "add"}));
     assert_eq!(
         insert(&mut shell, "device/function_text"),
         Outcome::refused(key!("reason-not-a-list"))

@@ -28,9 +28,11 @@ use ew_schema::{
 
 use super::plain;
 use super::{Builder, NavRole, kind_text};
-use crate::output::properties::DerivedRow;
-use crate::output::{Category, FieldType, PropRow, PropertySheet, Provenance, RowValue, SheetHeader, SheetSection};
 use crate::library::{IndexState, LibraryInfo, Tier};
+use crate::output::properties::DerivedRow;
+use crate::output::{
+    Category, FieldType, PropRow, PropertySheet, Provenance, RowValue, SheetHeader, SheetSection,
+};
 use crate::{CopyState, Session};
 use ew_derive::short_tag;
 
@@ -622,7 +624,11 @@ impl Session {
                 .into_iter()
                 .find(|d| matches!(d, LibDocument::Macro(c) if c.item_id.as_uuid() == item))?;
             let LibDocument::Macro(c) = doc else { return None };
-            return Some(MacroDetail::of(&c, plain(info.name), Some(installed(library, item))));
+            return Some(MacroDetail::of(
+                &c,
+                plain(info.name),
+                Some(installed(library, item)),
+            ));
         }
         let copy: Uuid = last.strip_prefix("held:")?.parse().ok()?;
         self.held_macro(copy)
@@ -663,16 +669,36 @@ impl Session {
             let variables: Vec<String> = d.variables.iter().map(|v| v.name.clone()).collect();
             let mut rows = vec![
                 read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
-                read_only_row(kind, "description", text!("field-word-description"), plain(d.description)),
+                read_only_row(
+                    kind,
+                    "description",
+                    text!("field-word-description"),
+                    plain(d.description),
+                ),
                 read_only_row(kind, "kind", text!("column-kind"), d.kind),
                 read_only_row(kind, "library", text!("choice-library"), d.library),
                 read_only_row(kind, "version", text!("column-version"), plain(d.version)),
-                read_only_row(kind, "devices", text!("choice-devices"), plain(listed(&d.devices))),
-                read_only_row(kind, "variables", text!("column-variables"), plain(listed(&variables))),
+                read_only_row(
+                    kind,
+                    "devices",
+                    text!("choice-devices"),
+                    plain(listed(&d.devices)),
+                ),
+                read_only_row(
+                    kind,
+                    "variables",
+                    text!("column-variables"),
+                    plain(listed(&variables)),
+                ),
             ];
             if !d.value_sets.is_empty() {
                 let sets = plain(listed(&d.value_sets));
-                rows.push(read_only_row(kind, "value_sets", text!("field-word-value-sets"), sets));
+                rows.push(read_only_row(
+                    kind,
+                    "value_sets",
+                    text!("field-word-value-sets"),
+                    sets,
+                ));
             }
             (kind, d.name, rows)
         } else {

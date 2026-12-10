@@ -15,7 +15,11 @@ use serde_json::{Value, json};
 /// The text and the stored JSON of row `key`.
 fn row(shell: &ShellModel, key: &str) -> (String, Value) {
     let sheet = shell.property_grid().sheet().expect("a sheet");
-    match &find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}")).1.value {
+    match &find_row(sheet, key)
+        .unwrap_or_else(|| panic!("no row {key}"))
+        .1
+        .value
+    {
         RowValue::One { text, json } => (text.clone(), json.clone()),
         other => panic!("{key}: {other:?}"),
     }
@@ -81,7 +85,11 @@ fn a_layout_rows_length_shows_two_decimals_and_an_untouched_editor_writes_nothin
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "select.set", json!({ "ids": [rail.to_string()] }));
     let start = "carrier/derived.start_x";
-    done(&mut shell, "props.set", json!({"row": start, "value": "20.123456"}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": start, "value": "20.123456"}),
+    );
     let (text, _) = row(&shell, start);
     assert_eq!(text, "20.12 mm");
     let before = shell.recorded_commands().len();

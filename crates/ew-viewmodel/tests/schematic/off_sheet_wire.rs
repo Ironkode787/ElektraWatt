@@ -130,11 +130,22 @@ fn the_place_tool_keeps_a_drop_off_the_edge_stretch_and_splits_nothing() {
     assert_ne!(s.revision(), rev, "placed");
     let after = tables(&s);
     let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
-    let placed = after.reps.iter().find(|r| !t.reps.iter().any(|o| o.id == r.id)).expect("the contact");
-    assert!(placed.pos.0 >= area[0], "inside the drawing area: {:?} {area:?}", placed.pos);
+    let placed = after
+        .reps
+        .iter()
+        .find(|r| !t.reps.iter().any(|o| o.id == r.id))
+        .expect("the contact");
+    assert!(
+        placed.pos.0 >= area[0],
+        "inside the drawing area: {:?} {area:?}",
+        placed.pos
+    );
     assert_eq!(after.connections.len(), wires, "no split");
     let wire = coil_wire(&after);
-    assert_eq!((wire.id, wire.polyline.clone()), (before.id, before.polyline.clone()));
+    assert_eq!(
+        (wire.id, wire.polyline.clone()),
+        (before.id, before.polyline.clone())
+    );
 }
 
 #[test]

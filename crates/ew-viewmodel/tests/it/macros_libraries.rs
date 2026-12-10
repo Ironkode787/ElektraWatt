@@ -112,7 +112,10 @@ fn a_clicked_macro_shows_its_sheet_in_properties() {
         RowValue::One { text, .. } => text.clone(),
         other => panic!("{row}: {other:?}"),
     };
-    assert_eq!(text("macro/derived.item_description"), "The supply and the 24 V power supply");
+    assert_eq!(
+        text("macro/derived.item_description"),
+        "The supply and the 24 V power supply"
+    );
     assert_eq!(text("macro/derived.item_library"), "Mine");
     assert!(text("macro/derived.item_devices").contains("-G1"));
     let (_, row) = find_row(sheet, "macro/derived.item_name").expect("the name row");

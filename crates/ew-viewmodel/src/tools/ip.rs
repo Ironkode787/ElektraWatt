@@ -475,7 +475,13 @@ pub(super) fn fit_on_page(
     pos: (i64, i64),
     outline: &[(i64, i64)],
 ) -> Result<(i64, i64), ToolOutput> {
-    fit_in_area(drawing_area(page), PageGridMap::new(page.tables.grid), pos, outline).map_err(too_large)
+    fit_in_area(
+        drawing_area(page),
+        PageGridMap::new(page.tables.grid),
+        pos,
+        outline,
+    )
+    .map_err(too_large)
 }
 
 /// The refusal of a thing larger than the page's drawing area, with both sizes in whole millimetres
@@ -1000,7 +1006,9 @@ impl IpTool {
         }
         let (_, pos) = self.at?;
         // The point and its connection point stand inside the page's drawing area, as everything placed by one click.
-        let cp = self.cp_at(pos, &cx.page.tables).map_or((0, 0), |c| (c.0 - pos.0, c.1 - pos.1));
+        let cp = self
+            .cp_at(pos, &cx.page.tables)
+            .map_or((0, 0), |c| (c.0 - pos.0, c.1 - pos.1));
         let text = match self.drop_on(cx, pos) {
             DropOn::Refused(text) => text,
             DropOn::Free | DropOn::Pin(_) => outside_words(cx.page, pos, &[(0, 0), cp])?,

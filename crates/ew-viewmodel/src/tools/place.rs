@@ -875,8 +875,13 @@ impl PlaceTool {
         let across = self.lies_across();
         (0..count)
             .flat_map(|i| {
-                one.iter()
-                    .map(move |&(x, y)| if across { (x, y + i * step) } else { (x + i * step, y) })
+                one.iter().map(move |&(x, y)| {
+                    if across {
+                        (x, y + i * step)
+                    } else {
+                        (x + i * step, y)
+                    }
+                })
             })
             .collect()
     }
