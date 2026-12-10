@@ -1,22 +1,23 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9): a finished area of the shell
-//! reaches the shell through its lens alone, and nothing else reaches the area past its face. Driven by the
-//! `[shell_areas]` section of `ci/dep-rules.toml`, which names the crate, the whole's files and the finished areas.
+//! The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9): an area of the shell reaches the
+//! shell through its lens alone, nothing else reaches the area past its face, and only the whole's files hold an
+//! `impl ShellModel`. Driven by the `[shell_areas]` section of `ci/dep-rules.toml`, which names the crate and the
+//! whole's files.
 //!
 //! An area is a folder `shell/<area>/` of the crate that holds `state.rs`, with its module file `shell/<area>.rs`.
 //! The whole's files are the section's `whole`; the frame's are the crate's other files. The rule reads paths, `use`
 //! trees, `type` aliases and `impl` headers outside comments, strings and test code (`#[cfg(test)]` items and the
 //! files a `#[cfg(test)] mod` declares); the test programs may name any area. A name is followed to what it names
 //! through the bindings of every file of the crate: a `use` or a `type` alias at any visibility, a glob and a chain
-//! of globs, a child module, `crate::`, `super::` and `self::`. For each finished area it fails when:
+//! of globs, a child module, `crate::`, `super::` and `self::`. For each area it fails when:
 //!
 //! 1. a file of the area names `ShellModel`, or holds anything but `use` and `mod` lines, `impl Area<State>` blocks,
 //!    the area's own types, constants, statics, traits and functions, and `impl` blocks on a struct, enum or union
 //!    the area's folder defines: an `impl` at any depth (inside a `const` or a function too), on an alias, a
 //!    blanket `impl<T …>`, an `impl<S> Area<S>` and a macro at item level fail; and `#[path]` fails in any file of
-//!    the shell, which would read a module from outside its folder;
+//!    the crate, which would read a module from outside its place;
 //! 2. a file of the area names another area's module or item by any of those ways, globs the shell's module or
 //!    another area's, or names either through `{self as …}`;
 //! 3. a file that is neither the area's nor the whole's names the area's module or item, or a file but the area's
@@ -40,7 +41,9 @@
 //!    `shell/whole.rs` or a face (its body the one call `ShellModel::<name>(…)`, `self.shell.<name>(…)` or through
 //!    a lens): through `Deref` the nearer would hide the other with no error;
 //! 8. a file names `run_handler` after `.` or `::` (a call of, or a path to, `Whole::run_handler`) outside the
-//!    definition of the `run_handler!` macro, a `use` of it and the macro called by its path.
+//!    definition of the `run_handler!` macro, a `use` of it and the macro called by its path;
+//! 9. a frame file holds an `impl` of `ShellModel`, inherent or of a trait, at any depth: the type named alone, by a
+//!    path into the shell or through a binding (`use super::ShellModel as Model; impl Model`).
 //!
 //! **Not seen:** a path or an `impl` a macro builds; a field of `areas` reached through a binding of `areas` itself
 //! (`let a = &self.areas; a.plc`); a bare lower-case name that is no call (a function passed as a value); a path
@@ -81,8 +84,6 @@ pub struct Policy {
     pub src: String,
     /// The whole's files below `src`; a name that ends in `/` is a folder.
     pub whole: Vec<String>,
-    /// The finished areas, each by its folder's name: the rule's items 1 to 4 hold for them.
-    pub finished: Vec<String>,
 }
 
 /// One binding of a file: a leaf of a `use` tree, or a `type` alias.
@@ -807,9 +808,8 @@ impl Crate {
         out
     }
 
-    /// The places where file `f` reads a finished area's field of `areas`: `areas.<area>`, or `<area>` in
-    /// `Areas { … }`.
-    fn area_fields(f: &Source, finished: &BTreeSet<&str>) -> Vec<(usize, String)> {
+    /// The places where file `f` reads an area's field of `areas`: `areas.<area>`, or `<area>` in `Areas { … }`.
+    fn area_fields(&self, f: &Source) -> Vec<(usize, String)> {
         let p = &f.p;
         let mut out = Vec::new();
         for k in 0..p.toks.len() {
@@ -819,7 +819,7 @@ impl Crate {
             if p.is_ident(k, "areas")
                 && p.is_p(k + 1, '.')
                 && let Some(a) = p.ident(k + 2)
-                && finished.contains(a)
+                && self.areas.contains(a)
             {
                 out.push((k, a.to_owned()));
             }
@@ -829,7 +829,7 @@ impl Crate {
             {
                 for m in k + 2..close {
                     if let Some(a) = p.ident(m)
-                        && finished.contains(a)
+                        && self.areas.contains(a)
                         && (p.is_p(m - 1, '{') || p.is_p(m - 1, ','))
                     {
                         out.push((m, a.to_owned()));
@@ -899,6 +899,15 @@ fn level(krate: &Crate, f: &Source, imp: &Impl) -> Option<&'static str> {
     }
 }
 
+/// Whether an `impl`'s self type is `ShellModel`: named alone, by a path into the shell, or through a binding
+/// (`use super::ShellModel as Model; impl Model`).
+fn is_shell_model(krate: &Crate, f: &Source, imp: &Impl) -> bool {
+    level(krate, f, imp) == Some("ShellModel")
+        || krate
+            .resolve(&f.module, &type_path(&f.p, imp.ty.0), 0)
+            .is_some_and(|abs| abs == ["shell", "ShellModel"])
+}
+
 /// The `impl` keyword of an item whose keyword is token `v` (`impl`, `unsafe impl`).
 fn impl_keyword(p: &Parsed, v: usize) -> Option<usize> {
     if p.is_ident(v, "impl") {
@@ -915,7 +924,7 @@ fn finding(f: &Source, tok: usize, item: u8, what: &str) -> String {
     format!("{}:{}: {what} ({REFERENCE}, item {item})", f.path, f.p.line(tok))
 }
 
-/// Item 1 over the items `lo..hi` of a file of finished area `area`, its `impl` blocks apart (they are read at any
+/// Item 1 over the items `lo..hi` of a file of area `area`, its `impl` blocks apart (they are read at any
 /// depth).
 fn area_items(f: &Source, lo: usize, hi: usize, area: &str, out: &mut Vec<String>) {
     let p = &f.p;
@@ -947,7 +956,7 @@ fn area_items(f: &Source, lo: usize, hi: usize, area: &str, out: &mut Vec<String
     }
 }
 
-/// Item 4 over the face of finished area `area`.
+/// Item 4 over the face of area `area`.
 fn face(krate: &Crate, f: &Source, area: &str, out: &mut Vec<String>) {
     let p = &f.p;
     let functions = krate.lens_functions(area);
@@ -1175,16 +1184,6 @@ fn bindings_check(
 pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String> {
     let krate = Crate::new(files, policy);
     let mut out = Vec::new();
-    for area in &policy.finished {
-        if !krate.areas.contains(area) {
-            out.push(format!(
-                "ci/dep-rules.toml: [shell_areas] lists `{area}`, which is no area of {} (no `shell/{area}/state.rs`): \
-                 remove it from `finished`",
-                policy.src
-            ));
-        }
-    }
-    let finished: BTreeSet<&str> = policy.finished.iter().map(String::as_str).collect();
     // The modules a file outside the whole globs: a binding there reaches that file.
     let globbed: BTreeSet<Vec<String>> = krate
         .files
@@ -1205,8 +1204,8 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
         let owner = krate.owner(&f.rel);
         let whole = krate.is_whole(&f.rel);
         let named = krate.named_areas(f);
-        // Items 1 and 2: a finished area's own files.
-        if let Some(area) = owner.filter(|a| finished.contains(a)) {
+        // Items 1 and 2: an area's own files.
+        if let Some(area) = owner {
             for k in (0..p.toks.len()).filter(|&k| !f.test[k] && p.is_ident(k, "ShellModel")) {
                 out.push(finding(
                     f,
@@ -1250,23 +1249,23 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                 }
             }
         }
-        // `#[path]` would read a module of the shell from outside its folder.
-        if f.rel == "shell.rs" || f.rel.starts_with("shell/") {
-            for k in 1..p.toks.len() {
-                if !f.test[k] && p.is_p(k - 1, '[') && p.is_ident(k, "path") && p.is_p(k + 1, '=') {
-                    out.push(finding(
-                        f,
-                        k,
-                        1,
-                        "`#[path]` in the shell: the rule reads a module's area by its place; put the file in its folder",
-                    ));
-                }
+        // `#[path]` would read a module from outside its place: an area's from outside its folder, a frame file's
+        // from the whole's.
+        for k in 1..p.toks.len() {
+            if !f.test[k] && p.is_p(k - 1, '[') && p.is_ident(k, "path") && p.is_p(k + 1, '=') {
+                out.push(finding(
+                    f,
+                    k,
+                    1,
+                    "`#[path]` in the crate: the rule reads a module's area or level by its place; put the file in its \
+                     folder",
+                ));
             }
         }
-        // Item 3: a frame file or another area's names a finished area, or reads its field of `areas`.
+        // Item 3: a frame file or another area's names an area, or reads its field of `areas`.
         if !whole {
             for (tok, a, how) in &named {
-                if finished.contains(a.as_str()) && owner != Some(a.as_str()) {
+                if krate.areas.contains(a) && owner != Some(a.as_str()) {
                     out.push(finding(
                         f,
                         *tok,
@@ -1280,7 +1279,7 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
             }
         }
         if f.rel != "shell/whole.rs" {
-            for (tok, a) in Crate::area_fields(f, &finished) {
+            for (tok, a) in krate.area_fields(f) {
                 if owner != Some(a.as_str()) {
                     out.push(finding(
                         f,
@@ -1293,14 +1292,30 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                 }
             }
         }
-        // Item 4: a finished area's face.
+        // Item 4: an area's face.
         if let Some(area) = f
             .rel
             .strip_prefix("shell/whole/")
             .and_then(|r| r.strip_suffix(".rs"))
-            && finished.contains(area)
+            && krate.areas.contains(area)
         {
             face(&krate, f, area, &mut out);
+        }
+        // Item 9: a frame file holds no `impl ShellModel`, at any depth, by any name of the type.
+        if !whole && owner.is_none() {
+            for k in impls(p, &f.test) {
+                if let Some(imp) = impl_at(p, k)
+                    && is_shell_model(&krate, f, &imp)
+                {
+                    out.push(finding(
+                        f,
+                        k,
+                        9,
+                        "`impl ShellModel` in a frame file: make its methods the whole's (`impl Whole`) or the frame's \
+                         (`impl Frame`) where they stand; what needs the shell itself stands in the whole's files",
+                    ));
+                }
+            }
         }
         // Items 5 and 6: the file's bindings, and the crate under another name.
         bindings_check(&krate, f, whole, &globbed, &mut out);
@@ -1423,7 +1438,7 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
 mod tests {
     use super::*;
 
-    /// A small crate: the shell, the frame, two areas (plc finished) and plc's face.
+    /// A small crate: the shell, the frame, two areas and plc's face.
     fn base() -> Vec<(&'static str, &'static str)> {
         vec![
             (
@@ -1497,14 +1512,13 @@ mod tests {
                 "shell/whole.rs".to_owned(),
                 "shell/whole/".to_owned(),
             ],
-            finished: vec!["plc".to_owned()],
         };
         check(&files, &policy)
     }
 
-    /// The small crate as built passes: its finished area, its face, the frame and the whole.
+    /// The small crate as built passes: its areas, plc's face, the frame and the whole.
     #[test]
-    fn the_finished_area_as_built_passes() {
+    fn the_small_crate_as_built_passes() {
         assert_eq!(run_with(&[]), Vec::<String>::new());
     }
 
@@ -1755,5 +1769,66 @@ mod tests {
             "fn x(w: &mut Whole) { crate::shell::whole::run_handler!(w); }",
         )]);
         assert!(!by_path.iter().any(|v| v.ends_with("item 8)")), "{by_path:#?}");
+    }
+
+    /// Item 9: a frame file holds no `impl ShellModel` by any name of the type and at any depth, a file outside
+    /// the shell is a frame file too, and `#[path]` there fails as in the shell; the whole's files and test code
+    /// may hold one.
+    #[test]
+    fn a_frame_file_holds_no_impl_of_the_shell_model() {
+        let cases: [(&str, &str, u8); 9] = [
+            ("shell/navigation.rs", "impl ShellModel { fn go(&self) {} }", 9),
+            (
+                "shell/navigation.rs",
+                "impl super::ShellModel { fn go(&self) {} }",
+                9,
+            ),
+            (
+                "shell/navigation/deep.rs",
+                "impl crate::shell::ShellModel { fn go(&self) {} }",
+                9,
+            ),
+            (
+                "shell/navigation/deep.rs",
+                "use crate::shell::ShellModel as Model; impl Model { fn go(&self) {} }",
+                9,
+            ),
+            (
+                "shell/navigation.rs",
+                "type Model = super::ShellModel; impl Model {}",
+                9,
+            ),
+            (
+                "shell/navigation.rs",
+                "impl std::fmt::Debug for ShellModel { fn fmt(&self) {} }",
+                9,
+            ),
+            (
+                "shell/navigation.rs",
+                "fn x() { const _: () = { impl ShellModel { fn go(&self) {} } }; }",
+                9,
+            ),
+            ("tools.rs", "impl crate::shell::ShellModel { fn go(&self) {} }", 9),
+            ("tools.rs", "#[path = \"shell/whole/tools.rs\"] mod tools;", 1),
+        ];
+        for (rel, text, item) in cases {
+            let found = run_with(&[(rel, text)]);
+            let tag = format!("item {item})");
+            assert!(
+                found.iter().any(|v| v.ends_with(&tag)),
+                "{rel}: {text}: no finding of item {item} in {found:#?}"
+            );
+        }
+        let allowed = run_with(&[
+            (
+                "shell/whole/plc.rs",
+                "use super::Whole; impl crate::shell::ShellModel { fn go(&self) {} }",
+            ),
+            (
+                "shell/navigation.rs",
+                "#[cfg(test)] mod tests { impl super::ShellModel { fn go(&self) {} } }",
+            ),
+        ]);
+        assert!(!allowed.iter().any(|v| v.ends_with("item 9)")), "{allowed:#?}");
     }
 }
