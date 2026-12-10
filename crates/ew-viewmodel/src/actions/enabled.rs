@@ -1388,7 +1388,7 @@ pub(super) fn export_pdf_dialog_open(m: &ShellModel) -> Result<(), Text> {
     if matches!(
         m.dialog(),
         Some(crate::shell::Dialog::Outputs(
-            crate::shell::outputs::dialogs::OutputsDialog::ExportPdf(_)
+            outputs::dialogs::OutputsDialog::ExportPdf(_)
         ))
     ) {
         Ok(())

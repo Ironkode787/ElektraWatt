@@ -426,7 +426,7 @@ impl Area<State> {
         };
         let (rev, epoch) = (project.session.world().rev.0, project.epoch);
         let name = d.file_name();
-        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_)))) {
+        if self.package_dialog_shown() {
             self.dialog = None;
         }
         self.count(|c| c.export_job += 1);
@@ -599,7 +599,7 @@ impl Area<State> {
 
     /// `package.messages` (the dialog's Open Messages): closes the dialog and opens the Messages pane.
     pub(crate) fn act_package_messages(&mut self) -> Outcome {
-        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_)))) {
+        if self.package_dialog_shown() {
             self.dialog = None;
         }
         self.act_messages_show(&Map::from_iter([("on".to_owned(), Value::Bool(true))]))
