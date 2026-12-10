@@ -312,7 +312,7 @@ size, the time of a frame); anything a script must be able to do is an action.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 - **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
   `ShellModel` holds as one field of its `Areas`. The frame never names a `State`'s fields: it calls the area's
-  functions (the print build's end, `ShellModel::stop_print`), or a `State`'s method named for what it does
+  functions (the print build's end, `Area<outputs::State>::stop_print`), or a `State`'s method named for what it does
   (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of the `Frame` (§9.6).
 
 ### 9.2 What a tool owns
@@ -380,7 +380,7 @@ uses: the other files directly under `shell/` and the crate's other root modules
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
 
-**Built for plc, decided for the others** (the areas are converted one at a time, plc first;
+**Built for plc and outputs, decided for the others** (the areas are converted one at a time, plc first;
 [ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
 the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files and the finished areas):
 
