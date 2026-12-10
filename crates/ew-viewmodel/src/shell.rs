@@ -1319,7 +1319,9 @@ impl ShellModel {
         self.sync_selection_announcement();
         outcome
     }
+}
 
+impl Whole {
     /// `tool.finish`: Shift+Enter or a double click; a selected free text opens text edit instead.
     pub(crate) fn act_tool_finish(&mut self, _p: &Map<String, Value>) -> Outcome {
         let idle = self.tools.tool.name() == "select" && self.tools.tool.state() == "idle";
@@ -1353,7 +1355,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `tool.connect_on_move`: turns connect on move off or on again for the session (ADR-0007 amendment
     /// 3: on by default); the status bar says the new state with the key.
     pub(crate) fn act_tool_connect_on_move(&mut self, _p: &Map<String, Value>) -> Outcome {
@@ -1436,7 +1438,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         self.palette = None;
         // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
@@ -1481,7 +1483,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn act_undo(&mut self) -> Outcome {
         self.step_history(false)
     }
@@ -1593,7 +1595,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Escape (NFR-UX-07): closes the topmost popup or dialog (the palette, then a dialog, then the
     /// link preview); with none open it sends `Escape` to the active tool, and when the tool was in its first state
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its

@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 
 use super::choices::ClosedChoices;
 use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
-use super::{Dialog, Mode, Outcome, ShellModel, failed};
+use super::{Dialog, Mode, Outcome, failed};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -512,7 +512,7 @@ fn refusal_text(reason: &ew_api::Text) -> String {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Sets the text of field `name` of the open creation dialog (a keystroke or a choice) and clears the last refusal.
     pub fn set_form_field(&mut self, name: &str, value: &str) {
         // New cable type…, the last entry of a Cable form's list of types, opens Parts on a new cable; Save comes
@@ -762,7 +762,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A required parameter is missing: in the window the dialog opens (or says what is missing), headless the step
     /// fails.
     pub(super) fn form_missing(

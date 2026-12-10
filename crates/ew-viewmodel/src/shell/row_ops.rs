@@ -32,7 +32,7 @@ use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::{Id, InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
 use serde_json::{Map, Value, json};
 
-use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
+use super::{Mode, Outcome, failed, flag, string_param};
 use crate::key;
 use crate::navigators::table::row_targets;
 use crate::shell::Frame;
@@ -204,7 +204,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `devices.set_location {location?}` (Location… on Devices rows): the devices of the acted rows
     /// ([`Self::acted_devices`]) get the location (its ID or `+code`), one `fields.set` of `structure.location`, and a
     /// toast says so. In the window without `location` a dialog asks for it.
@@ -291,7 +291,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `cable.swap_cores`: the two marked core rows of one cable swap their connections (FR-CBL-016).
     pub(crate) fn act_cable_swap_cores(&mut self) -> Outcome {
         if let Err(reason_key) = self.cables_shown() {
@@ -386,7 +386,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `navigator.rename {kind?, text?, cancel?}`: opens the cursor row's label editor, commits `text` to the
     /// row's route, or (`cancel`) closes the editor.
     pub(crate) fn act_navigator_rename(&mut self, p: &Map<String, Value>) -> Outcome {

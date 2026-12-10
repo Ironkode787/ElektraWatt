@@ -19,7 +19,7 @@ use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
-use super::{Dialog, Mode, Outcome, ShellModel, failed, flag, string_param};
+use super::{Dialog, Mode, Outcome, failed, flag, string_param};
 use crate::area::{CanvasArea, Tab};
 use crate::canvas::{
     CanvasModel, CanvasPage, HEADLESS_PANE, PageId, PageLink, Viewport, reading_key, rect_centre, sort_links,
@@ -772,7 +772,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The end of every dispatch: every visible canvas shows its page at the current revision (a new revision of
     /// the same page keeps the view), the focus follows the focused group, and the cache is trimmed.
     pub(super) fn sync_views(&mut self) {
@@ -861,7 +861,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `tab.close {confirm?}`: closes the focused group's active tab. The view of a station not made yet asks first
     /// (nothing of it is written before Create); `confirm` closes it without asking.
     pub(crate) fn act_tab_close(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1084,7 +1084,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `props.follow {row?}` (F or a click on a link row of the grid): follows the device link of
     /// `row` (else the focused row) as the Devices navigator opens the device: its main page shows in the focused
     /// group and its drawings there are selected. A valve's solenoid row goes to where its coil is drawn, or draws it
@@ -1295,7 +1295,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn act_link_step(&mut self, p: &Map<String, Value>, forward: bool) -> Outcome {
         let g = or_return!(self.group_param(p));
         let Some(c) = self.canvas_mut(g) else {
@@ -1514,7 +1514,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `lists.parts`: opens the first page of the parts list in the focused group, as `page.goto` does, and
     /// a toast says it opened the set's list (it makes none).
     /// The command ends with that page fitted in the canvas and its row selected in the page tree,
@@ -1657,7 +1657,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn act_page_goto(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "folio") {
             Err(e) => return e,

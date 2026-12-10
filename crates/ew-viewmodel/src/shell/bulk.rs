@@ -30,7 +30,7 @@ use serde_json::{Map, Value, json};
 use super::forms::{FormDialog, FormField};
 use super::navigation::bump;
 use super::tools::Kept;
-use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use super::{Dialog, Mode, Outcome, failed, string_param};
 use crate::layout::PaneKind;
 use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
 use crate::properties::{Card, PendingEdit};
@@ -570,7 +570,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `pages.renumber {section?, start?, step?, keep_gaps?}` (Page, Renumber pages…): `page.renumber` of a section's
     /// pages (`front`: the pages of no section) from `start`, opening the `bulk` card. Without `start` the window opens
     /// the dialog (Section, Start, Step, Keep gaps); headless the step fails.
@@ -647,7 +647,7 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The `page.renumber` of [`ShellModel::act_pages_renumber`] once its start is known.
+    /// The `page.renumber` of [`Whole::act_pages_renumber`] once its start is known.
     fn renumber_pages(&mut self, section: &str, start: u32, p: &Map<String, Value>) -> Outcome {
         let step = match uint_param(p, "step") {
             Err(e) => return e,
@@ -681,7 +681,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `devices.renumber {scope?, scheme?, include_frozen?, only_nonconforming?}` (Tools, Renumber devices…):
     /// `numbering.renumber` of the project, the current page or the selected devices, opening the `bulk` card. Without
     /// `scheme` the window opens the dialog (Scope, Scheme, Include frozen tags, Only non-conforming tags); headless the
@@ -760,7 +760,7 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The `numbering.renumber` of [`ShellModel::act_devices_renumber`] once its scheme is known.
+    /// The `numbering.renumber` of [`Whole::act_devices_renumber`] once its scheme is known.
     fn renumber_devices(&mut self, scope: &str, scheme: &str, p: &Map<String, Value>) -> Outcome {
         let Ok(scheme) = serde_json::from_value::<NumberingScheme>(Value::String(scheme.to_owned())) else {
             return failed(key!("error-bad-param"), &["scheme"]);
@@ -803,7 +803,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `wires.renumber {scope?, include_frozen?}` (Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…, doc 08 §5.4):
     /// `numbering.renumber_wires` in its card at once, no dialog: on the selected wires where wires are selected, else on
     /// the page on show. The card's scope and tick run it again with the one they change (an open card keeps the

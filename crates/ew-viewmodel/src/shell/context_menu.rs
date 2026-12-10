@@ -302,7 +302,9 @@ impl ShellModel {
         i.label = label;
         Some(i)
     }
+}
 
+impl Whole {
     /// Supply comes in here…, Go to its partner, the two directions, Continue on page….
     fn ip_fits(&self, rep: &TableRep, out: &mut Vec<ActionItem>) {
         out.extend(self.lens::<schematic::State>().supply_in_item());
@@ -548,7 +550,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// What a device offers, on the page and on a navigator's row alike: on a coil Add contact per free
     /// contact; on the page's contact Go to coil; on the page's symbol Join device… where another device can take it;
     /// Choose part…; on the page's box of a part Arrange its box…, on another of its symbols Draw a symbol like this one…; on the
@@ -657,7 +659,9 @@ impl ShellModel {
             out.extend(self.menu_item("potential.draw"));
         }
     }
+}
 
+impl ShellModel {
     /// A navigator row's entries: what the same thing offers on the page, from the same functions; empty for
     /// a row that offers nothing. The right-click selected the row first (a page row: opened its page), so Choose
     /// part…, Properties of selection and the page's entries act on it.

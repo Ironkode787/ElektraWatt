@@ -20,7 +20,7 @@ use ew_api::window::OffCardBind;
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel, failed, flag, string_param};
+use super::{Outcome, failed, flag, string_param};
 use crate::key;
 use crate::properties::{PropRow, PropertySheet, RowAction, RowValue};
 use crate::shell::Frame;
@@ -250,7 +250,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `tool.wire` (W): arms the Wire tool with the page type's connection kind.
     pub(crate) fn act_tool_wire(&mut self) -> Outcome {
         match self.wire_kind() {
@@ -354,7 +354,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Commits `junction.edit` of the open editor with `members`, then reads the editor again with `row` focused.
     fn junction_commit(&mut self, change: impl FnOnce(&mut EditJunction), row: usize) -> Outcome {
         let Some(editor) = self.tools.junction_editor.clone() else {
@@ -861,7 +861,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Sends a tool key that only some tools take (Tab): the active tool answers.
     /// `tool.wire_dot` (`.`): while a wire is drawn, the joint it makes on a wire is a dot instead of the bevel, or the
     /// bevel again (docs/design/06a-drafting.md §7.6); refused in words while no wire is drawn.
@@ -1139,7 +1139,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `route.handle_move {dx, dy}` (the arrow keys while a handle has the focus): the focused handle moved by
     /// grid steps as a drag moves it (a segment across itself, a bend both ways), committed as `connection.route` in
     /// one undo step; the focus stays on the moved handle. Refused without a focused handle.

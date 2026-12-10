@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use super::said::Banner;
 use super::whole::Whole;
 use super::{
-    AccessMode, Dialog, HistoryMarker, Mode, Outcome, Project, Prompt, Record, ShellModel, dir_name, failed,
+    AccessMode, Dialog, HistoryMarker, Mode, Outcome, Project, Prompt, Record, dir_name, failed,
     open_error_text, string_param,
 };
 use crate::jobs::{ExportDone, JobKind, JobStatus, JobsState};
@@ -719,7 +719,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `file.export_dxf {dir?, confirm?, wait?}` (Output ▸ Export DXF…, doc 09 §4.9): the DXF set as a job writing
     /// every page and the pictures they name into the folder `dir` as a whole. A folder that holds files no earlier
     /// DXF export wrote is refused before the job starts, so no file of the user's is ever removed; one that holds an

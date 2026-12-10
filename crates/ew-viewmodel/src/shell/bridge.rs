@@ -42,8 +42,8 @@ use ew_api::output::{Id, Uuid};
 use ew_api::symbols::schema::{BridgeKind, BridgeSpec, ConnectionKind, Endpoint, Extra, PartRef};
 use serde_json::{Value, json};
 
+use super::Outcome;
 use super::natural::natural_cmp;
-use super::{Outcome, ShellModel};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -295,7 +295,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `strip.bridge` (Edit ▸ Bridge terminals): the page-less bridges between the selected
     /// terminals, consecutive in the strip's order, one undo step.
     pub(crate) fn act_strip_bridge(&mut self) -> Outcome {
@@ -622,7 +622,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `terminal.swap_sides` (Swap sides, doc 08 §6.3): the selected terminals' sides change places, their wires
     /// changing clamp and their symbols drawing each clamp at the other pin, nothing on the page moving; one undo step.
     pub(crate) fn act_terminal_swap_sides(&mut self) -> Outcome {

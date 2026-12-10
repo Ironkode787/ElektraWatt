@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use serde_json::{Map, Value};
 
 use super::said::Banner;
-use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use super::{Dialog, Mode, Outcome, failed, string_param};
 use crate::key;
 use crate::layout::Layout;
 use crate::settings::{BUILT_IN_WORKSPACES, valid_workspace_name};
@@ -174,7 +174,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn act_workspace_save(&mut self, p: &Map<String, Value>) -> Outcome {
         let name = match string_param(p, "name") {
             Err(e) => return e,

@@ -25,7 +25,7 @@ use serde_json::{Map, Value};
 
 use super::navigation::bump;
 use super::tools::Kept;
-use super::{Outcome, ShellModel, failed, flag, string_param};
+use super::{Outcome, failed, flag, string_param};
 use crate::key;
 use crate::navigators::Navigator;
 use crate::navigators::paste::{parse_tsv, write_tsv};
@@ -1079,7 +1079,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Starts editing the cursor cell of navigator `kind` with `buffer` (else the cell's text); a read-only cell
     /// refuses with its reason.
     fn begin_cell_edit(&mut self, kind: NavKind, buffer: Option<String>) -> Outcome {
@@ -1572,7 +1572,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `table.clear` (Delete): the cursor column of the marked rows (else the cursor row) cleared; in the Strips table
     /// with the cursor in its key column (Strip), their terminals deleted.
     pub(crate) fn act_table_clear(&mut self, p: &Map<String, Value>) -> Outcome {

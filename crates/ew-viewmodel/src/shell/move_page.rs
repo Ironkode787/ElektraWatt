@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::{Outcome, Whole, failed, string_param};
 use crate::strings;
 use crate::tools::{EntityKind, selection_kinds};
 
@@ -51,7 +51,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// What a cross-page move keeps a wire to what stays behind with, as a pair of interruption points: the forms of
     /// the page shown (`keep` of `rep.move` and `rep.move_to_new_page`); `None` where the page has none.
     pub(super) fn move_keep(&mut self) -> Option<KeepAsIps> {
@@ -67,7 +67,7 @@ impl ShellModel {
 
 impl Frame {
     /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
-    /// [`ShellModel::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
+    /// [`Whole::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
     /// leaves selected texts and boxes on the page (`stays`, the line that says so), or `always`, the preview card that
     /// lists the pairs and that line under its lead, which says how many symbols move to which page (Apply moves);
     /// `None` otherwise, the caller then commits the move as it is, `keep` in it.
@@ -127,7 +127,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
     /// symbols of the page shown onto the schematic page of folio `page` where they stand (`new`: a new page where a made
     /// page of this one's kind goes, its folio as New page proposes it, [`Frame::new_page_folio`]), one undo step.

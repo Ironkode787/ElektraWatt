@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use super::navigation::bump;
 use super::said::Banner;
 use super::tools::Kept;
-use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
+use super::{Dialog, FormDialog, FormField, Mode, Outcome, failed, string_param};
 use crate::canvas::PageId;
 use crate::key;
 use crate::layout::PaneKind;
@@ -521,7 +521,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `messages.next` (F8) and `messages.previous` (Shift+F8): the cursor to the next or previous finding row in the
     /// pane's order (its view, sort and filter, the collapsed groups included and then expanded), wrapping, and opens
     /// it; the pane is docked first when it is closed (the focus stays).
@@ -721,7 +721,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `messages.waive {key?, reason?, author?, date?}` (Waive… in the Messages detail): on an open finding
     /// row (default the cursor row) commits one `check.waive` with the rule, the fingerprint, the date and, when
     /// given, the reason and the author (both optional, any length). Without a reason the window opens the Waive

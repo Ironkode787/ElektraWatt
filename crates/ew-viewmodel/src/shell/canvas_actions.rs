@@ -11,7 +11,7 @@
 
 use serde_json::{Map, Value};
 
-use super::{Outcome, ShellModel, failed};
+use super::{Outcome, failed};
 use crate::canvas::{CanvasBackend, CanvasModel, nm_of_mm, pane_out_of_bounds};
 use crate::key;
 use crate::settings::{CANVAS_BACKENDS, MIN_FONT_RANGE};
@@ -329,7 +329,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `canvas.pointer` on a group (default the focused one); the other group's pointer is cleared. With a point on
     /// the focused group the active tool gets `PointerMove` with the optional `shift`, `ctrl` and `alt`.
     pub(crate) fn act_pointer(&mut self, p: &Map<String, Value>) -> Outcome {

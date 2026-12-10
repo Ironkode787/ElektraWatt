@@ -11,14 +11,14 @@ use super::{
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, FormField, text_param};
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
+use crate::shell::{Dialog, Mode, Outcome, Whole, failed};
 use crate::strings;
 use ew_api::AnyCommand;
 use ew_api::commands::{CreatePage, CreateSection, CreateStructureNode};
 use ew_api::commands::{KindName, SetFields, SetManyFields};
 use serde_json::{Map, Value, json};
 
-impl ShellModel {
+impl Whole {
     // -----------------------------------------------------------------------------------------------------------
     // The actions
 
@@ -267,7 +267,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `section.new {title, first, last, number?, function?, location?}`: one `section.create` of the folio range
     /// `first` to `last`, with optional structure attachments inherited by its pages. Without a range the window opens
     /// the form with the number and the range proposed.
@@ -361,7 +361,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `section.edit {number, title?, first?, last?, function?, location?}` (Edit section… on a section of the Pages
     /// list, Project properties): the section's title, folio range, and structure attachments in one step.
     pub(crate) fn act_section_edit(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -536,7 +536,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `structure.new {kind, designation, parent?, description?}`: one `structure.create_node`.
     pub(crate) fn act_structure_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();

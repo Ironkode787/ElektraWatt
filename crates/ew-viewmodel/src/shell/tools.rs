@@ -105,7 +105,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Whether the window sends a double click's second press as `tool.finish` (`Tool::finishes_on_double_click`).
     /// The Select tool finishes only with a free text selected, which the double click opens: on a symbol the second
     /// press stays a press, so a drag started right after the click that selected it moves it (a drag from
@@ -364,7 +364,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Makes `tool` the active tool, as a tool of the registry would be (a debug build only: the probe tool of
     /// the tests exercises the commit path, which no shipped tool takes).
     #[cfg(debug_assertions)]
@@ -376,7 +376,9 @@ impl ShellModel {
 
     // -----------------------------------------------------------------------------------------------------------
     // The host
+}
 
+impl ShellModel {
     /// A click on the disabled command `action` (doc 16a §5.2): why it is greyed (the sentence its tooltip ends with),
     /// as an information toast of key `disabled`, so a second click replaces it rather than stacking. A call that names
     /// its target in `params` (a tab) says why that call is refused, a bar button without them why the button is
@@ -428,7 +430,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Escapes a busy tool and clears the overlay, the preview and the link preview when the canvas the tool works
     /// on changed (the end of every dispatch).
     pub(super) fn sync_tool_context(&mut self) {
@@ -492,7 +494,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Undo or Redo with something in flight on the pointer ([`Frame::tool_in_flight`]): it is put away as Esc
     /// puts it away, the tool ends where it holds nothing more, nothing is undone, and the status line says so.
     pub(super) fn put_away_in_flight(&mut self, redo: bool) {
@@ -557,7 +559,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Hands `ev` to the active tool with the focused canvas's context; `None` without a canvas. A state change that
     /// changes the tool's hint is announced (`<tool>: <hint>`); one that leaves the hint as it was (Select's pressed
     /// and rubber-band states) is not, so a click or a drag does not repeat the hint to a screen reader.
@@ -608,7 +610,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Hands `ev` to the active tool and acts on its output.
     pub(super) fn send_tool(&mut self, ev: &CanvasEvent) -> Outcome {
         // A refused key's notice stands in the status bar until the next canvas input. A tool
@@ -692,7 +694,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The host's action on a tool's output; after a host step the tool gives way to Select where it says so
     /// ([`crate::tools::Tool::gives_way_after_step`]).
     pub(super) fn apply_tool_output(&mut self, out: ToolOutput) -> Outcome {
@@ -704,7 +706,7 @@ impl ShellModel {
         done
     }
 
-    /// What the host does with a tool's output ([`ShellModel::apply_tool_output`]).
+    /// What the host does with a tool's output ([`Whole::apply_tool_output`]).
     fn apply_tool_step(&mut self, out: ToolOutput) -> Outcome {
         match out {
             ToolOutput::None => Outcome::Done,
@@ -984,7 +986,7 @@ impl ShellModel {
 }
 
 impl Frame {
-    /// The toast of a card's boxes `left` that were not drawn ([`ShellModel::draw_further_boxes`]): how many pins, the
+    /// The toast of a card's boxes `left` that were not drawn ([`Whole::draw_further_boxes`]): how many pins, the
     /// first and the last by name, and `why`.
     fn say_boxes_left(&mut self, left: &[Value], why: String) {
         let pins: Vec<String> = left
@@ -1147,7 +1149,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The IP tool's point after its commit (`done`): one dropped on a pin says where it stands and what it connects
     /// to at the end of the dispatch; one placed free says what it became and where its partner is, after the reason
     /// of a renamed point, so a click made without reading the pointer's label still tells.
@@ -1783,7 +1785,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Makes `tool` the active tool: the current one is cancelled (sent `Escape`), the overlay and the preview are
     /// cleared, the new tool is announced and learns where the grid cursor is.
     pub(super) fn activate_tool(&mut self, tool: Box<dyn Tool>) {
@@ -2024,7 +2026,7 @@ impl ShellModel {
         })
     }
 
-    /// `canvas.activate` without parameters (see [`ShellModel::act_activate_with`]).
+    /// `canvas.activate` without parameters (see [`Whole::act_activate_with`]).
     pub(super) fn act_activate(&mut self) -> Outcome {
         if let Some(out) = self.enter_opens_junction() {
             return out;

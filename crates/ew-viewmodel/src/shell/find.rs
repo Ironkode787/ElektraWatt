@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 
 use super::navigation::{Focus, bump};
 use super::tools::Kept;
-use super::{Outcome, ShellModel, failed, string_param};
+use super::{Outcome, failed, string_param};
 use crate::find::{FindQuery, FindResults, FindState, Ran, field_of_word, updated_note};
 use crate::key;
 use crate::layout::PaneKind;
@@ -239,7 +239,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `find.jump` (Enter on a result, a double click): the hit's record becomes the selection and its page is shown
     /// with the grid cursor on its cell (`nav.goto`); the pane stays open with the focus.
     pub(crate) fn act_find_jump(&mut self) -> Outcome {

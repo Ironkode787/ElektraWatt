@@ -17,7 +17,7 @@ use ew_api::output::{Id, PageTables};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel};
+use super::Outcome;
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -99,7 +99,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `edit.delete_selection` (Delete): `edit.delete` with every entity of the selection the page tables
     /// resolve.
     pub(crate) fn act_delete_selection(&mut self) -> Outcome {
@@ -426,7 +426,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Cancels a pending keyboard move or drag before Delete acts on the selection (Delete deletes; the move is
     /// a gesture not yet committed, so it goes first).
     fn cancel_pending_move(&mut self) {

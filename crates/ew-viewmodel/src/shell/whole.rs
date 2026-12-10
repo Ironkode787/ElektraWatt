@@ -15,7 +15,7 @@ use ref_cast::RefCast;
 use serde_json::{Map, Value};
 
 use super::read_jobs::Finish;
-use super::{Dialog, Frame, Outcome, ShellModel, failed};
+use super::{Frame, Outcome, ShellModel, failed};
 use crate::actions::{self, ActionId};
 use crate::key;
 
@@ -83,12 +83,6 @@ areas!(
 );
 
 impl Whole {
-    /// [`ShellModel::open_dialog`], for a job's end: it closes schematic's Potential panel, so it is the whole's
-    /// until schematic is converted.
-    pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
-        ShellModel::open_dialog(&mut self.shell, dialog)
-    }
-
     /// Runs action `action` through the shell's one door, [`ShellModel::dispatch`]: its gate, its log entry and its
     /// closing steps, at this point of the calling act (a nested dispatch, decision 2).
     pub(crate) fn dispatch(&mut self, action: &ActionId, params: &Value) -> Outcome {
@@ -139,111 +133,6 @@ impl Whole {
     /// the gate.
     pub(in crate::shell) fn editable_page(&self) -> Result<(), ew_api::Text> {
         actions::editable_page(&self.shell)
-    }
-}
-
-/// The functions of `ShellModel` in a frame or a whole file that a converted area calls and that still reach an area not
-/// converted yet, one forward each (decision 6, test 6): each goes when the areas it reaches are converted and it
-/// becomes the whole's where it stands.
-impl Whole {
-    /// [`ShellModel::activate_tool`].
-    pub(in crate::shell) fn activate_tool(&mut self, tool: Box<dyn crate::tools::Tool>) {
-        ShellModel::activate_tool(&mut self.shell, tool)
-    }
-    /// [`ShellModel::move_keep`].
-    pub(in crate::shell) fn move_keep(&mut self) -> Option<ew_api::commands::KeepAsIps> {
-        ShellModel::move_keep(&mut self.shell)
-    }
-    /// [`ShellModel::act_press`].
-    pub(in crate::shell) fn act_press(&mut self, p: &Map<String, Value>, release: bool) -> Outcome {
-        ShellModel::act_press(&mut self.shell, p, release)
-    }
-    /// [`ShellModel::form_missing`].
-    pub(in crate::shell) fn form_missing(
-        &mut self,
-        spec: &'static super::forms::Spec,
-        p: &Map<String, Value>,
-        name: &str,
-    ) -> Outcome {
-        ShellModel::form_missing(&mut self.shell, spec, p, name)
-    }
-    /// [`ShellModel::ask_put_station`].
-    pub(in crate::shell) fn ask_put_station(
-        &mut self,
-        pending: Option<(ew_api::output::Uuid, Option<String>, u16)>,
-    ) -> Outcome {
-        ShellModel::ask_put_station(&mut self.shell, pending)
-    }
-    /// [`ShellModel::sync_tool_context`].
-    pub(in crate::shell) fn sync_tool_context(&mut self) {
-        ShellModel::sync_tool_context(&mut self.shell)
-    }
-    /// [`ShellModel::act_discipline_picker`].
-    pub(in crate::shell) fn act_discipline_picker(
-        &mut self,
-        mode: crate::tools::PickerMode,
-        category: &str,
-    ) -> Outcome {
-        ShellModel::act_discipline_picker(&mut self.shell, mode, category)
-    }
-    /// [`ShellModel::send_tool`].
-    pub(in crate::shell) fn send_tool(&mut self, ev: &crate::tools::CanvasEvent) -> Outcome {
-        ShellModel::send_tool(&mut self.shell, ev)
-    }
-    /// [`ShellModel::apply_tool_output`].
-    pub(in crate::shell) fn apply_tool_output(&mut self, out: crate::tools::ToolOutput) -> Outcome {
-        ShellModel::apply_tool_output(&mut self.shell, out)
-    }
-    /// [`ShellModel::open_list`].
-    pub(in crate::shell) fn open_list(&mut self, folio: &str) -> Outcome {
-        ShellModel::open_list(&mut self.shell, folio)
-    }
-    /// [`ShellModel::sync_views`].
-    pub(in crate::shell) fn sync_views(&mut self) {
-        ShellModel::sync_views(&mut self.shell)
-    }
-    /// [`ShellModel::dismiss_tool`].
-    pub(in crate::shell) fn dismiss_tool(&mut self) -> Outcome {
-        ShellModel::dismiss_tool(&mut self.shell)
-    }
-    /// [`ShellModel::grid_question`].
-    pub(in crate::shell) fn grid_question(
-        &mut self,
-        page: ew_api::output::Uuid,
-        word: &str,
-    ) -> Option<Outcome> {
-        ShellModel::grid_question(&mut self.shell, page, word)
-    }
-    /// [`ShellModel::apply_paste_update_card`].
-    pub(in crate::shell) fn apply_paste_update_card(&mut self, card: crate::properties::Card) -> Outcome {
-        ShellModel::apply_paste_update_card(&mut self.shell, card)
-    }
-    /// [`ShellModel::cursor_moved`].
-    pub(in crate::shell) fn cursor_moved(&mut self, g: usize) {
-        ShellModel::cursor_moved(&mut self.shell, g)
-    }
-    /// [`ShellModel::run_tool`].
-    pub(in crate::shell) fn run_tool(
-        &mut self,
-        ev: &crate::tools::CanvasEvent,
-    ) -> Option<crate::tools::ToolOutput> {
-        ShellModel::run_tool(&mut self.shell, ev)
-    }
-    /// [`ShellModel::open_strip_form`].
-    pub(in crate::shell) fn open_strip_form(&mut self, tag: &str) -> Outcome {
-        ShellModel::open_strip_form(&mut self.shell, tag)
-    }
-    /// [`ShellModel::step_history`].
-    pub(in crate::shell) fn step_history(&mut self, redo: bool) -> Outcome {
-        ShellModel::step_history(&mut self.shell, redo)
-    }
-    /// [`ShellModel::set_form_field`].
-    pub(in crate::shell) fn set_form_field(&mut self, name: &str, value: &str) {
-        ShellModel::set_form_field(&mut self.shell, name, value)
-    }
-    /// [`ShellModel::delete_terminals`].
-    pub(in crate::shell) fn delete_terminals(&mut self, terminals: &[ew_api::output::Uuid]) -> Outcome {
-        ShellModel::delete_terminals(&mut self.shell, terminals)
     }
 }
 

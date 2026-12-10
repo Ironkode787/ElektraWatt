@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 
 use super::navigation::bump;
 use super::said::Banner;
-use super::{Mode, Outcome, ShellModel, failed, string_param};
+use super::{Mode, Outcome, failed, string_param};
 use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_words};
 use crate::key;
 use crate::properties::{Card, PasteChoice, PasteConflict, PendingEdit};
@@ -153,7 +153,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `edit.cut` (Ctrl+X): copy, then `edit.delete` of the selection through `edit.delete_selection`'s path (one undo
     /// step), which takes the wires drawn to the cut symbols with them; its toast counts both. The clipboard keeps the
     /// fragment, and its paste brings the devices the cut left unplaced back, a move (`edit.paste` effect 8), with the
@@ -215,7 +215,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `edit.paste_clip {text?}` (Ctrl+V): the window passes its paste event's text, which becomes the clipboard's;
     /// headless the clipboard is read. One `parse_fragment`; a fragment arms the paste tool, plain text is refused
     /// (`reason-not-a-fragment`), any other error shows in the banner.
@@ -390,7 +390,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `paste.resolve {choice}` (the paste choice card's two buttons): `adapt` (Use the project's copy)
     /// closes the card and arms the paste tool with `adapt` naming the listed copies, so the paste is one `edit.paste`;
     /// `update` (Update the project's copy) opens the `library.update` card built from the fragment's documents

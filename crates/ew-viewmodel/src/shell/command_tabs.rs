@@ -17,7 +17,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, ShellModel, failed, string_param};
+use super::{Outcome, failed, string_param};
 use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
@@ -82,7 +82,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// New page… with the page type `kind` chosen.
     pub(crate) fn act_discipline_page(&mut self, kind: &str) -> Outcome {
         self.act_page_new(&params(json!({ "type": kind })))
@@ -178,7 +178,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `bus.place_port {device, port}`: Place port of a port not drawn yet, on a bus-topology page.
     pub(crate) fn act_bus_place_port(&mut self, p: &Map<String, Value>) -> Outcome {
         let get = |name: &str| match string_param(p, name) {

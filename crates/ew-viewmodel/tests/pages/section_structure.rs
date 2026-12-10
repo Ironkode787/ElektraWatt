@@ -227,7 +227,8 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
         .collect();
     assert_eq!(offered, ["=PUMP1", "+CAB1"], "only the nodes the pages stand in");
     s.set_form_field("offset", "100");
-    s.set_form_field("node", &node_id(&s, "=PUMP1"));
+    let node = node_id(&s, "=PUMP1");
+    s.set_form_field("node", &node);
     s.set_form_field("code", "PUMP2");
     assert_eq!(s.submit_form(), Outcome::Done);
     done(&mut s, "preview.apply", json!({}));

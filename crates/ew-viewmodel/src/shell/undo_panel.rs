@@ -22,7 +22,7 @@ use ew_dl::EntityRef;
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
-use super::{Outcome, ShellModel, failed};
+use super::{Outcome, failed};
 use crate::key;
 use crate::layout::PaneKind;
 use crate::shell::Frame;
@@ -255,7 +255,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `history.undo_to {entry?}` (Undo to here; Enter on a row): undoes while the history's cursor is above the
     /// entry's number, or redoes while it is below; stops at the first refusal (a barrier, a `HumanOnly` step from a
     /// script) with its reason. Only the last step crossed restores its context.
@@ -265,7 +265,7 @@ impl ShellModel {
         self.history.quiet = true;
         self.history.crossed = None;
         let mut out = Outcome::Done;
-        let cursor_now = |m: &ShellModel| m.project.as_ref().map(|p| p.session.history().cursor());
+        let cursor_now = |m: &Whole| m.project.as_ref().map(|p| p.session.history().cursor());
         // One direction only: a step of several entries may carry the cursor past the target, and the walk ends there.
         let down = cursor_now(self).is_some_and(|c| c > target);
         while let Some(cursor) = cursor_now(self).filter(|c| if down { *c > target } else { *c < target }) {

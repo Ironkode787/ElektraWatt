@@ -1803,7 +1803,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `navigator.open {kind, key?, column?, new_tab?}`: opens a row's target in the focused tab as a jump (a page row its
     /// page; a device row the page of its first drawable with its drawables there selected); a node without a target
     /// toggles. On a link cell that names another thing than the row (`column`, else the table's cursor cell), it goes
@@ -2306,7 +2306,7 @@ pub(crate) fn undrawn_port(key: &str) -> Option<(&str, &str)> {
     key[at + "undrawn:".len()..].split_once(':')
 }
 
-impl ShellModel {
+impl Whole {
     /// Place port `<port>` of a Bus navigator row of a port not drawn yet: on a bus-topology page the Black box tool
     /// with that interface's box (`place.pick {device, port}`); on another page refused, in words.
     pub(crate) fn place_undrawn_port(&mut self, device: &str, port: &str) -> Outcome {

@@ -11,7 +11,7 @@ use super::{
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
+use crate::shell::{Dialog, Mode, Outcome, Whole, failed};
 use crate::strings;
 use crate::tools::pt2;
 use ew_api::AnyCommand;
@@ -53,7 +53,7 @@ fn cover_wire_table(
     })
 }
 
-impl ShellModel {
+impl Whole {
     /// `fluid.medium_new {preset?, name, p_nom, code?}` (FR-FLU-008): one `fluid.medium.edit` that makes a medium of
     /// that name, nominal pressure (bar) and ISO 1219-2 letter; a usual medium (`preset`, [`MEDIUM_PRESETS`]) gives the
     /// name and the pressure left out. In the window a missing name or pressure opens the form, whose first field
@@ -181,7 +181,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Opens the settings form `spec` with `prefill` (the project's values), its button Apply; headless a settings
     /// action without its parameters fails.
     pub(super) fn open_settings_form(
@@ -387,7 +387,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The record a row's settings form is for: parameter `name`, else the open form's own record. In the window, an
     /// action given the record alone opens its form with the record's values (`Session::plc_settings_json`) and `None` is
     /// returned with the outcome.
@@ -668,7 +668,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `external_ref.new {location, device, connection?, project?}`: one `external_ref.create` at a location
     /// node.
     pub(crate) fn act_external_ref_new(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -752,7 +752,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `report_block.new {kind, folio, title?}` (Output ▸ Reports ▸ Report block…): one `report_block.create`
     /// of the report kind `kind` (its key, `tube_list`, or its name, `Tube list`) from folio `folio` on, titled `title` (else
     /// the report's name in every shipped language), on the set's own frame (`Session::new_list_form`, doc 09 §3.8), else

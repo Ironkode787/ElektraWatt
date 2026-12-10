@@ -35,7 +35,7 @@ use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use super::forms::{Field, FormDialog, Spec, field, text_param};
-use super::{Dialog, Outcome, ShellModel};
+use super::{Dialog, Outcome};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -606,7 +606,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The question before page `page`'s Connection grid changes to `word`, when the page holds anything a
     /// change of its grid moves (what `fields.set` refuses to change under: a symbol, a wire, a junction, a page item or
     /// a structure box) and `word` is another grid than its own; `None` otherwise, where the grid is set as typed.
@@ -744,7 +744,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `page.fit_grid {grid}` (the question's Change and fit): the question's page (else the page on show) takes
     /// the Connection grid `grid` (`page.set_grid`: its items fitted, its wires unrouted), its wires are routed anew
     /// between the same ends in the same undo step, and a message says how many items moved, counted as the question
@@ -1037,7 +1037,7 @@ fn page_before_in<'r>(
         .map(|(_, r)| r)
 }
 
-impl ShellModel {
+impl Whole {
     // -----------------------------------------------------------------------------------------------------------
     // The dialog
 
