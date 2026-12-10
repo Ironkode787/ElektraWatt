@@ -287,7 +287,7 @@ size, the time of a frame); anything a script must be able to do is an action.
 
 ### 9.1 What the shell owns
 
-- **Which screen shows:** `Frame::screen()` answers one `Screen` (the start page, the first run, a project,
+- **Which screen shows:** `Whole::screen()` answers one `Screen` (the start page, the first run, a project,
   Parts, …), and each model the window draws (the command bar, the panes, the dialog) is the shell's
   for that screen.
 - **What can be done:** the action table's enable check is the one gate (`enabled_with`). It answers a reason as
@@ -380,7 +380,7 @@ uses: the other files directly under `shell/` and the crate's other root modules
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
 
-**Built for plc, outputs and fluid, decided for the others** (the areas are converted one at a time, plc first;
+**Built for plc, outputs, fluid and start, decided for the others** (the areas are converted one at a time, plc first;
 [ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
 the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files and the finished areas):
 

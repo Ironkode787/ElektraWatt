@@ -449,7 +449,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
       children take `Frame`, `Whole` and the window's types by `use super::*`, and with them every name it binds, so
       a private `use plc::dialogs::PlcDialog;` there would reach every frame file that globs it. Of `shell.rs`'s
       re-exports of area items, the 21 `pub use` give the window its public paths and stay (start 13, schematic 4,
-      cabinet 2, parts 1, pages 1); the two `pub(crate) use`, `collision_count` of start and `natural_cmp` of
+      cabinet 2, parts 1, pages 1; the five of start's whose item the frame names, `DrawingKind`, `EplanKind`,
+      `EplanStep`, `CHECK_LEVELS` and `level_sentence`, went down with it by test 5, and their lines point at the new
+      homes); the two `pub(crate) use`, `collision_count` of start and `natural_cmp` of
       schematic, go: a whole file names the area's path, and another user takes the function down by test 5. A
       whole file's `use` of an area's module (`use crate::shell::plc;`) stays everywhere: the whole names the
       module to call its lens (`self.lens::<plc::State>()`), and in `shell.rs` the module is already its child, so a
