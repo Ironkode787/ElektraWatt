@@ -79,14 +79,13 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                         continue;
                     };
                     let param = row.param();
+                    // The row is dragged to another place and clicked to open its part: the row itself senses both,
+                    // named (a widget laid over it for the drag took the row's click, and had no name).
                     let r = super::list_row(ui, row, open == Some(row.copy), Some(at.0));
-                    // The row is dragged to another place and clicked to open its part: one widget over it senses
-                    // both, as one laid over it for the drag alone took the row's click.
-                    let drag = ui.interact(r.rect, r.id.with("stock-drag"), egui::Sense::click_and_drag());
-                    if r.clicked() || drag.clicked() {
+                    if r.clicked() {
                         events.push(Event::Action("parts.open", json!({ "part": param })));
                     }
-                    drag.dnd_set_drag_payload(StockDrag {
+                    r.dnd_set_drag_payload(StockDrag {
                         part: param.clone(),
                         kind: kind.to_owned(),
                     });

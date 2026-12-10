@@ -1255,11 +1255,17 @@ fn chip_word(lives: &Lives) -> String {
 }
 
 /// One row of the list: the part number and the maker, the description under them, where it lives as a chip at the
-/// right and a dot before it where it lacks something; `place` before the number in the Workshop stock.
+/// right and a dot before it where it lacks something; `place` before the number in the Workshop stock, whose row is
+/// dragged to another place as well as clicked: one named widget senses both.
 fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> egui::Response {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
-    let (rect, r) = ui.allocate_exact_size(vec2(width, 2.0 * t.size_row), Sense::click());
+    let sense = if place.is_some() {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let (rect, r) = ui.allocate_exact_size(vec2(width, 2.0 * t.size_row), sense);
     let painter = ui.painter_at(rect);
     if open {
         painter.rect_filled(rect, theme::SQUARE, t.accent_subtle.color32());

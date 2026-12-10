@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Every row of the Parts views carries its accessible name (doc 16 §10.1): the Workshop stock's rows, which a widget
+//! laid over each for its drag left unnamed, and the rows of every scope of both shelves. Each view settles through
+//! the accessible-name walker.
+
+use crate::support::{self, Tmp, dispatch, settle};
+use egui_kittest::kittest::Queryable as _;
+use serde_json::json;
+
+#[test]
+fn every_row_of_the_parts_views_is_named() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "parts.stock", json!({}));
+    settle(&mut h);
+    let number = (h.state().shell().parts_place().expect("Parts").found.first())
+        .map(|f| f.offer.part_number.clone())
+        .expect("a part in the sample's stock");
+    assert!(
+        h.query_by_label_contains(&number).is_some(),
+        "the stock row is named by its part number"
+    );
+    for shelf in ["parts", "symbols"] {
+        for scope in ["all", "project", "mine"] {
+            dispatch(&mut h, "parts.find", json!({ "shelf": shelf, "scope": scope }));
+            settle(&mut h);
+        }
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// The named stock row is still dragged to another place and clicked to open its part (doc 07 §5.10): the second
+/// row of a kind dropped on the first goes first, and a click on a row opens it.
+#[test]
+fn a_stock_row_is_dragged_to_another_place_and_clicked_open() {
+    use egui::{Event, Modifiers, PointerButton, Pos2};
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "parts.stock", json!({}));
+    settle(&mut h);
+    let numbers = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| -> Vec<(String, String)> {
+        let found = &h.state().shell().parts_place().expect("Parts").found;
+        found.iter().map(|f| (f.offer.kind.clone(), f.offer.part_number.clone())).collect()
+    };
+    let before = numbers(&h);
+    let (kind, first) = before[0].clone();
+    let second = (before.iter().find(|(k, n)| *k == kind && *n != first))
+        .map(|(_, n)| n.clone())
+        .expect("two parts of one kind in the sample's stock");
+    let centre = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, number: &str| {
+        let c = h.get_by_label_contains(number).rect().center();
+        Pos2::new(c.x as f32, c.y as f32)
+    };
+    let press = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let (from, to) = (centre(&h, &second), centre(&h, &first));
+    h.event(Event::PointerMoved(from));
+    h.run_ok();
+    h.event(press(from, true));
+    h.run_ok();
+    for step in 1..=4 {
+        h.event(Event::PointerMoved(from + (to - from) * step as f32 / 4.0));
+        h.run_ok();
+    }
+    h.event(press(to, false));
+    settle(&mut h);
+    let after = numbers(&h);
+    let kind_order: Vec<&String> = after.iter().filter(|(k, _)| *k == kind).map(|(_, n)| n).collect();
+    assert_eq!(kind_order[..2], [&second, &first], "dropped on the first, it goes first");
+    let at = centre(&h, &first);
+    h.event(Event::PointerMoved(at));
+    h.run_ok();
+    h.event(press(at, true));
+    h.event(press(at, false));
+    settle(&mut h);
+    let place = h.state().shell().parts_place().expect("Parts");
+    let copy = place.found.iter().find(|f| f.offer.part_number == first).map(|f| f.copy);
+    assert_eq!(place.sheet.as_ref().map(|o| o.sheet.copy), copy, "the click opened its part");
+    h.state_mut().shell_mut().shutdown();
+}
