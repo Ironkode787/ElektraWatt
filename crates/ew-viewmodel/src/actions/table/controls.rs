@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::parts;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -966,7 +967,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     writable,
                     slot(Menu::Edit),
-                    |s, p| s.act_part_choose(p),
+                    |s, p| s.lens_mut::<parts::State>().act_part_choose(p),
                 ),
             ),
         ),
@@ -984,7 +985,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 part_replaceable,
                 slot(Menu::Edit),
-                |s, p| s.act_part_replace(p),
+                |s, p| s.lens_mut::<parts::State>().act_part_replace(p),
             ),
         ),
     ),
@@ -998,7 +999,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_addable,
             None,
-            |s, _| s.act_part_add_to(),
+            |s, _| s.lens_mut::<parts::State>().act_part_add_to(),
         ),
     ),
     with_params(
@@ -1010,7 +1011,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_dialog_open,
             None,
-            |s, p| s.act_part_search(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_search(p),
         )),
     ),
     with_params(
@@ -1022,7 +1023,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_dialog_open,
             None,
-            |s, p| s.act_part_pick(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_pick(p),
         )),
     ),
     // Type not known yet…: in the part dialog, and in the command search (placeholder, stand-in, TBD) and the Parts
@@ -1036,7 +1037,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             slot(Menu::Edit),
-            |s, p| s.act_part_placeholder(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_placeholder(p),
         ),
     ),
     with_params(
@@ -1048,7 +1049,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_dialog_open,
             None,
-            |s, p| s.act_part_favourite(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_favourite(p),
         )),
     ),
     // Parts, the one place for parts (doc 07 §5): a screen of its own, from the Project tab, F9, the menus, every
@@ -1066,7 +1067,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &["F9"],
                 always,
                 slot(Menu::Edit),
-                |s, p| s.act_parts_open(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_open(p),
             ),
         ),
     ),
@@ -1079,7 +1080,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             parts_shown,
             None,
-            |s, p| s.act_parts_find(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_find(p),
         )),
     ),
     // New part… in Edit and in the place's bar (What is it? first); New part… of the part dialog and the device browser,
@@ -1096,7 +1097,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 parts_writable,
                 slot(Menu::Edit),
-                |s, p| s.act_parts_new(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_new(p),
             ),
         ),
     ),
@@ -1109,7 +1110,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             field_editable,
             None,
-            |s, p| s.act_parts_field(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_field(p),
         )),
     ),
     with_params(
@@ -1121,7 +1122,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_editable,
             None,
-            |s, p| s.act_parts_row(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_row(p),
         )),
     ),
     // What it is of a piece narrows as it is typed at its top (doc 07 §5.4), as the picker's filter does.
@@ -1134,7 +1135,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_editable,
             None,
-            |s, p| s.act_parts_piece_filter(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_piece_filter(p),
         )),
     ),
     // Export as a table… of Parts (doc 07 §5.9): the selected parts, or the open one, with their declared fields.
@@ -1149,7 +1150,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 part_exportable,
                 None,
-                |s, p| s.act_parts_export(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_export(p),
             ),
         ),
     ),
@@ -1162,7 +1163,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_editable,
             None,
-            |s, p| s.act_parts_outline(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_outline(p),
         )),
     ),
     // Save, the next step: on the drawing Save and place on the page, Save and use for a symbol, Done for a piece
@@ -1176,7 +1177,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+Enter"],
             part_savable,
             None,
-            |s, p| s.act_parts_save(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_save(p),
         ))),
     ),
     hidden(act(
@@ -1186,12 +1187,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         part_changed,
         None,
-        |s, _| s.act_parts_discard(),
+        |s, _| s.lens_mut::<parts::State>().act_parts_discard(),
     )),
     hidden(with_icon(
         "user-check",
         act("parts.own", View, Menu::Edit, &[], part_not_mine, None, |s, _| {
-            s.act_parts_own()
+            s.lens_mut::<parts::State>().act_parts_own()
         }),
     )),
     hidden(with_icon(
@@ -1203,7 +1204,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             part_only_here,
             None,
-            |s, _| s.act_parts_keep(),
+            |s, _| s.lens_mut::<parts::State>().act_parts_keep(),
         ),
     )),
     // Remove…: a part of My parts taken out of it, confirmed; a part only in this project taken out of it.
@@ -1218,7 +1219,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 part_removable,
                 slot(Menu::Edit),
-                |s, p| s.act_parts_remove(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_remove(p),
             ),
         ),
     ),
@@ -1227,7 +1228,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         hidden(with_icon(
             "arrow-left",
             act("parts.back", View, Menu::Edit, &[], parts_shown, None, |s, p| {
-                s.act_parts_back(p)
+                s.lens_mut::<parts::State>().act_parts_back(p)
             }),
         )),
     ),
@@ -1236,7 +1237,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "add?:bool, name?:text, remove?:uint, pin?:uint, role?:text, side?:enum(top|bottom|left|right), at?:mm, before?:uint",
         hidden(act("part.pin", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_part_pin(p)
+            s.lens_mut::<parts::State>().act_part_pin(p)
         })),
     ),
     with_params(
@@ -1248,7 +1249,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_part_box_size(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_box_size(p),
         )),
     ),
     with_params(
@@ -1260,7 +1261,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_part_box_select(p),
+            |s, p| s.lens_mut::<parts::State>().act_part_box_select(p),
         )),
     ),
     with_params(
@@ -1363,7 +1364,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &["Ctrl+I"],
                 always,
                 slot(Menu::Edit),
-                |s, p| s.act_parts_new_symbol(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_new_symbol(p),
             ),
         ),
     ),
@@ -1380,7 +1381,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 parts_drawing,
                 None,
-                |s, p| s.act_parts_draw(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_draw(p),
             ),
         )),
     ),
@@ -1394,32 +1395,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             parts_shown,
             None,
-            |s, p| s.act_parts_use_for_all(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_use_for_all(p),
         )),
     ),
     with_params(
         "name:text, x:mm, y:mm",
         hidden(act("symbol.link", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("link", p)
+            s.lens_mut::<parts::State>().act_symbol("link", p)
         })),
     ),
     with_params(
         "points:json, closed?:bool",
         hidden(act("symbol.path", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("path", p)
+            s.lens_mut::<parts::State>().act_symbol("path", p)
         })),
     ),
     hidden(act("symbol.undo", View, Menu::Edit, &[], always, None, |s, p| {
-        s.act_symbol("undo", p)
+        s.lens_mut::<parts::State>().act_symbol("undo", p)
     })),
     hidden(act("symbol.redo", View, Menu::Edit, &[], always, None, |s, p| {
-        s.act_symbol("redo", p)
+        s.lens_mut::<parts::State>().act_symbol("redo", p)
     })),
     // Doc 16a P8: the editor's tool, also chosen by a key of the keymap.
     with_params(
         "tool:enum(select|line|rectangle|circle|ellipse|arc|text|cp|slot|anchor|link|polyline|polygon)",
         hidden(act("symbol.tool", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("tool", p)
+            s.lens_mut::<parts::State>().act_symbol("tool", p)
         })),
     ),
     // What a person does with the drawing's selection, as on a page: the page's own keys run these while the
@@ -1433,13 +1434,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_symbol("select", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("select", p),
         )),
     ),
     with_params(
         "dx?:mm, dy?:mm",
         hidden(act("symbol.move", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("move", p)
+            s.lens_mut::<parts::State>().act_symbol("move", p)
         })),
     ),
     with_params(
@@ -1451,7 +1452,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_symbol("nudge", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("nudge", p),
         )),
     ),
     hidden(act(
@@ -1461,13 +1462,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, p| s.act_symbol("delete", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("delete", p),
     )),
     hidden(act("symbol.copy", View, Menu::Edit, &[], always, None, |s, p| {
-        s.act_symbol("copy", p)
+        s.lens_mut::<parts::State>().act_symbol("copy", p)
     })),
     hidden(act("symbol.cut", View, Menu::Edit, &[], always, None, |s, p| {
-        s.act_symbol("cut", p)
+        s.lens_mut::<parts::State>().act_symbol("cut", p)
     })),
     hidden(act(
         "symbol.paste",
@@ -1476,7 +1477,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, p| s.act_symbol("paste", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("paste", p),
     )),
     hidden(act(
         "symbol.duplicate",
@@ -1485,34 +1486,34 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, p| s.act_symbol("duplicate", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("duplicate", p),
     )),
     with_params(
         "to:enum(left|centre|right|top|middle|bottom)",
         hidden(with_icon(
             "layout-align-left",
             act("symbol.align", View, Menu::Edit, &[], always, None, |s, p| {
-                s.act_symbol("align", p)
+                s.lens_mut::<parts::State>().act_symbol("align", p)
             }),
         )),
     ),
     with_params(
         "grip:uint, x:mm, y:mm",
         hidden(act("symbol.grip", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("grip", p)
+            s.lens_mut::<parts::State>().act_symbol("grip", p)
         })),
     ),
     with_params(
         "step?:mm, snap?:bool",
         hidden(act("symbol.grid", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("grid", p)
+            s.lens_mut::<parts::State>().act_symbol("grid", p)
         })),
     ),
     // A row of the editor's Properties: of the selection, or of the symbol itself with nothing selected.
     with_params(
         "key:text, value:json",
         hidden(act("symbol.prop", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("prop", p)
+            s.lens_mut::<parts::State>().act_symbol("prop", p)
         })),
     ),
     with_params(
@@ -1524,7 +1525,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_symbol("what_filter", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("what_filter", p),
         )),
     ),
     hidden(act(
@@ -1534,7 +1535,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, p| s.act_symbol("reset_pins", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("reset_pins", p),
     )),
     with_params(
         "variant:uint",
@@ -1545,7 +1546,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_symbol("variant", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("variant", p),
         )),
     ),
     hidden(act(
@@ -1555,27 +1556,27 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, p| s.act_symbol("validate", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("validate", p),
     )),
     with_params(
         "tool:enum(line|rectangle|circle|ellipse|arc|text|anchor), x:mm, y:mm, x2?:mm, y2?:mm, text?:text, start?:int, sweep?:int, centre?:bool",
         hidden(with_icon(
             "pencil",
             act("symbol.draw", View, Menu::Edit, &[], always, None, |s, p| {
-                s.act_symbol("draw", p)
+                s.lens_mut::<parts::State>().act_symbol("draw", p)
             }),
         )),
     ),
     with_params(
         "x:mm, y:mm, idx?:uint, fn_cp?:uint, designation?:text, direction?:enum(up|right|down|left)",
         hidden(act("symbol.cp", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("cp", p)
+            s.lens_mut::<parts::State>().act_symbol("cp", p)
         })),
     ),
     with_params(
         "kind?:json, x:mm, y:mm",
         hidden(act("symbol.slot", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("slot", p)
+            s.lens_mut::<parts::State>().act_symbol("slot", p)
         })),
     ),
     with_params(
@@ -1587,7 +1588,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_symbol("export", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("export", p),
         )),
     ),
     with_params(
@@ -1599,7 +1600,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_symbol("place", p),
+            |s, p| s.lens_mut::<parts::State>().act_symbol("place", p),
         )),
     ),
     hidden(act(
@@ -1609,7 +1610,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, p| s.act_symbol("scratch", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("scratch", p),
     )),
     // The editor's offer for a draft saved to a library and unchanged since.
     hidden(act(
@@ -1619,6 +1620,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, p| s.act_symbol("new_page", p),
+        |s, p| s.lens_mut::<parts::State>().act_symbol("new_page", p),
     )),
 ];

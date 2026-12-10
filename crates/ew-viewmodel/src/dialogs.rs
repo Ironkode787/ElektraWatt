@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::key;
 use crate::shell::cabinet;
+use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
 use crate::strings;
@@ -331,6 +332,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> D
         title: strings::format(
             key!("symbol-confirm-title"),
             &[&model
+                .lens::<parts::State>()
                 .kept_symbol_editor()
                 .map(|e| match e.device_box().filter(|b| b.dirty()) {
                     Some(b) => b.title(),

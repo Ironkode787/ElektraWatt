@@ -8,6 +8,7 @@
 //! `parts.discard` drops what was typed. `parts.export {path?}` writes the selected parts, or the open one, as a table
 //! of their declared fields, which Import… reads back as the same.
 
+use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::output::{CsvOptions, Preset, Table, TableCell, TableColumn, TableRow};
 use ew_api::parts::Lives;
@@ -18,10 +19,11 @@ use super::part_dialog::{card_fields, draft_refusal};
 use crate::key;
 use crate::properties::PartCard;
 use crate::shell::parts_place::ManySheet;
-use crate::shell::{Outcome, Prompt, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
 
-impl ShellModel {
+impl Area<State> {
     /// The parts selected together, while there are several.
     pub fn many_sheet(&self) -> Option<&ManySheet> {
         self.parts_place.as_deref()?.many.as_deref()

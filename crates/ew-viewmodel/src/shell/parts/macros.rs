@@ -19,6 +19,7 @@
 //! purge refuses). In the window the dialog is the confirmation (not undoable); a read-only library refuses before
 //! anything is written. `props.make_variable` remembers the focused property row as a variable of the next save.
 
+use super::State;
 use crate::shell::parts::dialogs::PartsCardOrigin;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -38,7 +39,8 @@ use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
 use crate::shell::navigation::bump;
 use crate::shell::said::Banner;
 use crate::shell::tools::Kept;
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{MacroTool, PreviewRefusal, PreviewState};
@@ -332,7 +334,7 @@ fn key_of(name: &str) -> String {
     out.trim_end_matches('-').to_owned()
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Whether the project writes a decimal comma (`settings.formatting.decimal_separator`).
     fn decimal_comma(&self) -> bool {
         self.project.as_ref().is_some_and(|p| {
@@ -349,8 +351,7 @@ impl ShellModel {
     /// The detail of the macro under the Macros navigator's cursor (name, description, "No preview", devices,
     /// variables); `None` when the cursor is on no macro row or the navigator is closed.
     pub fn macro_detail(&self) -> Option<&MacroDetail> {
-        self.areas
-            .parts
+        self.state()
             .macros
             .detail
             .as_ref()
@@ -361,8 +362,7 @@ impl ShellModel {
     /// a throwaway copy, `Session::macro_thumbnail`); `None` when there is none, and the detail then says "No
     /// preview".
     pub fn macro_thumbnail(&self) -> Option<&MacroThumbnail> {
-        self.areas
-            .parts
+        self.state()
             .macros
             .detail
             .as_ref()
@@ -373,8 +373,7 @@ impl ShellModel {
     /// version, state, as the Macros navigator's detail shows a macro); `None` when the cursor is on no copy row or
     /// the navigator is closed.
     pub fn library_copy_detail(&self) -> Option<&LibraryCopyDetail> {
-        self.areas
-            .parts
+        self.state()
             .macros
             .copy_detail
             .as_ref()
@@ -383,7 +382,7 @@ impl ShellModel {
 
     /// The variables Make variable remembered for the next Save as macro….
     pub fn macro_variables(&self) -> &[MacroVariable] {
-        &self.areas.parts.macros.variables
+        &self.state().macros.variables
     }
 
     /// The detail follows the Macros navigator's cursor (end of every dispatch): one `Session::macro_detail` per new
@@ -395,12 +394,11 @@ impl ShellModel {
             .then(|| self.nav_cursor(NavKind::Macros))
             .flatten();
         let Some(key) = key else {
-            self.areas.parts.macros.detail = None;
+            self.state_mut().macros.detail = None;
             return;
         };
         if self
-            .areas
-            .parts
+            .state()
             .macros
             .detail
             .as_ref()
@@ -414,7 +412,7 @@ impl ShellModel {
             .filter(|_| detail.is_some())
             .and_then(|s| s.macro_thumbnail(&key))
             .map(Arc::new);
-        self.areas.parts.macros.detail = Some((key, detail, thumbnail));
+        self.state_mut().macros.detail = Some((key, detail, thumbnail));
     }
 
     /// The copy detail follows the Libraries navigator's cursor and table (end of every dispatch): one
@@ -426,7 +424,7 @@ impl ShellModel {
             .then(|| self.nav_cursor(NavKind::Libraries))
             .flatten();
         let Some(key) = key else {
-            self.areas.parts.macros.copy_detail = None;
+            self.state_mut().macros.copy_detail = None;
             return;
         };
         let table = self
@@ -434,8 +432,7 @@ impl ShellModel {
             .and_then(|n| n.table())
             .map(TableRef::of);
         if self
-            .areas
-            .parts
+            .state()
             .macros
             .copy_detail
             .as_ref()
@@ -448,7 +445,7 @@ impl ShellModel {
             .as_ref()
             .and_then(|p| p.session.library_copy_detail(&key))
             .map(Arc::new);
-        self.areas.parts.macros.copy_detail = Some((key, table, detail));
+        self.state_mut().macros.copy_detail = Some((key, table, detail));
     }
 
     /// Drops what reads the libraries (after a library write): the tables of the Macros and Libraries navigators and
@@ -461,8 +458,8 @@ impl ShellModel {
                 n.table = None;
             }
         }
-        self.areas.parts.macros.detail = None;
-        self.areas.parts.macros.copy_detail = None;
+        self.state_mut().macros.detail = None;
+        self.state_mut().macros.copy_detail = None;
         self.forget_drawn_parts();
     }
 
@@ -899,12 +896,11 @@ impl ShellModel {
             field,
             ty: var_type(&row.path, &row.ty),
         };
-        self.areas
-            .parts
+        self.state_mut()
             .macros
             .variables
             .retain(|v| v.name != var.name && (v.record, &v.field) != (var.record, &var.field));
-        self.areas.parts.macros.variables.push(var);
+        self.state_mut().macros.variables.push(var);
         self.tools.announcement = Some(strings::format(key!("announce-variable"), &[&name]));
         Outcome::Done
     }
@@ -1125,8 +1121,7 @@ impl ShellModel {
             }
             // The value-set table, one column per variable of the next save, prefilled from `value_sets`.
             let columns: Vec<(String, String)> = self
-                .areas
-                .parts
+                .state()
                 .macros
                 .variables
                 .iter()
@@ -1185,8 +1180,7 @@ impl ShellModel {
             return self.save_done(Outcome::refused(key!("reason-macro-no-key")));
         }
         let variables = match serde_json::from_value(Value::Array(
-            self.areas
-                .parts
+            self.state()
                 .macros
                 .variables
                 .iter()
@@ -1217,8 +1211,7 @@ impl ShellModel {
                 .filter(|(_, v)| v.as_str().is_none_or(|s| !s.trim().is_empty()))
                 .map(|(var, v)| {
                     let ty = self
-                        .areas
-                        .parts
+                        .state()
                         .macros
                         .variables
                         .iter()
@@ -1267,7 +1260,7 @@ impl ShellModel {
             Ok(s) => s,
             Err(e) => return self.save_done(save_error(&e, &set_names)),
         };
-        self.areas.parts.macros.variables.clear();
+        self.state_mut().macros.variables.clear();
         self.libraries_changed();
         self.notes.push(crate::notifications::Note::new(
             "library",

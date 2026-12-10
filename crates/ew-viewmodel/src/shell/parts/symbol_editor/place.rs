@@ -11,12 +11,14 @@
 //! symbol, or given to the piece. `parts.back` leaves the drawing, which stays in hand.
 
 use crate::shell::Frame;
+use crate::shell::parts::State;
 use crate::shell::parts_place::{Origin, SymbolFound};
 use crate::shell::symbol_editor::{
     BOX, BusDrawing, Drawing, GRID_STEPS, PageDrawing, PieceDrawing, SymbolEditor, name_words, symbol_error,
     what_kinds, words,
 };
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, string_param};
 use crate::{key, strings};
 use ew_api::commands::ExchangeSymbol;
 use ew_api::output::{Id, Uuid};
@@ -93,7 +95,7 @@ fn new_draft(grid: (u64, u64), what: &str) -> Result<SymbolDraft, String> {
     SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(symbol_error)
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The tag a page would show for a device of what the drawing is, as its sample (doc 07 §5.6): the letter a new
     /// device of its function's category takes, unnumbered (`-S?`); for a piece of a part the part's first device
     /// (`-K1`).
@@ -161,8 +163,8 @@ impl ShellModel {
         editor.purpose = purpose;
         editor.home = home;
         editor.locked = locked;
-        self.areas.parts.symbol_editor_generation = self.areas.parts.symbol_editor_generation.wrapping_add(1);
-        editor.generation = self.areas.parts.symbol_editor_generation;
+        self.state_mut().symbol_editor_generation = self.state().symbol_editor_generation.wrapping_add(1);
+        editor.generation = self.state().symbol_editor_generation;
         self.symbol_editor = Some(editor);
         self.tools.picker = None;
         self.enter_place();

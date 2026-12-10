@@ -18,6 +18,7 @@ use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
 use crate::shell::ShellModel;
 use crate::shell::cabinet;
+use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::strings;
@@ -626,7 +627,7 @@ fn module_part_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
     let current = model
         .lens::<plc::State>()
         .station_device()
-        .and_then(|d| model.device_part(d))
+        .and_then(|d| model.lens::<parts::State>().device_part(d))
         .map(|c| json!(c.to_string()));
     // The view's catalogue as made for its state, read in place: the bar asks every frame.
     let shown = model.lens::<plc::State>().station_shown();

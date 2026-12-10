@@ -5,14 +5,15 @@
 //! import, its history, its tools and selection, a test placement, the save. Where the drawing opens and what its next
 //! step does is [`place`]'s.
 
+use super::State;
 use crate::notifications::{Note, NoteTone, back_to_editor};
 use crate::shell::Frame;
 use crate::shell::symbol_editor::{
     Clipboard, DISCIPLINES, Drawing, Item, SymbolEditor, TOOLS, damaged, edit_error, key_from_name,
     key_of_name, library_error, name_words, nm, symbol_error, text, words,
 };
-use crate::shell::whole::run_handler;
-use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Mode, Outcome, Prompt, failed};
 use crate::{key, strings};
 use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
 use ew_api::symbols::{self, SymbolDraft};
@@ -104,7 +105,7 @@ fn file_error(e: symbols::Error, words: strings::Key<'static>) -> String {
 /// The error of an edit to the draft in the window's words.
 // An edit the reader refuses is refused in words, never in the parser's (a text with no
 // characters, say).
-impl ShellModel {
+impl Area<State> {
     /// The drawing while Parts shows it, on its Drawing tab.
     pub fn symbol_editor(&self) -> Option<&SymbolEditor> {
         self.symbol_editor
@@ -365,8 +366,8 @@ impl ShellModel {
         let file_path = matches!(action, "export")
             .then(|| self.symbol_path(text(p, "file"), key!("symbol-file-required")))
             .transpose()?;
-        let editor = self
-            .frame
+        let (frame, state) = self.split();
+        let editor = frame
             .symbol_editor
             .as_mut()
             .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
@@ -375,7 +376,7 @@ impl ShellModel {
             "map_cp" => Self::symbol_map_cp(editor, p)?,
             "discipline" => Self::symbol_discipline(editor, p)?,
             "path" => Self::symbol_add_path(editor, p)?,
-            "candidate" => Self::symbol_candidate(editor, &mut self.areas.parts.symbol_editor_generation, p)?,
+            "candidate" => Self::symbol_candidate(editor, &mut state.symbol_editor_generation, p)?,
             "undo" => {
                 if let Some(d) = editor.undo.pop() {
                     editor.redo.push(std::mem::replace(&mut editor.draft, d));
@@ -421,20 +422,18 @@ impl ShellModel {
             "nudge" => editor.move_selection(p, true)?,
             "delete" => editor.delete_selection()?,
             "copy" | "cut" => {
-                self.areas.parts.symbol_clipboard = editor.copied()?;
+                state.symbol_clipboard = editor.copied()?;
                 if action == "cut" {
                     editor.delete_selection()?;
                 }
                 // On the system clipboard too: the platform turns Ctrl+V into a paste only when it holds a text.
-                let gui = self.frame.mode == Mode::Gui;
-                self.frame
-                    .clip
-                    .set(self.areas.parts.symbol_clipboard.text(), None, 0, gui);
+                let gui = frame.mode == Mode::Gui;
+                frame.clip.set(state.symbol_clipboard.text(), None, 0, gui);
             }
             // What was pasted is what the next paste copies, so each paste lands a step further.
             "paste" => {
-                editor.paste(&self.areas.parts.symbol_clipboard)?;
-                self.areas.parts.symbol_clipboard = editor.copied()?;
+                editor.paste(&state.symbol_clipboard)?;
+                state.symbol_clipboard = editor.copied()?;
             }
             "duplicate" => {
                 let clip = editor.copied()?;
@@ -445,9 +444,9 @@ impl ShellModel {
             "grid" => {
                 editor.set_grid(p)?;
                 // His drawing grid and Snap are the next drawing's.
-                self.frame.settings.symbol_drawing_grid = Some(editor.grid);
-                self.frame.settings.symbol_snap = Some(editor.snap);
-                self.save_settings();
+                frame.settings.symbol_drawing_grid = Some(editor.grid);
+                frame.settings.symbol_snap = Some(editor.snap);
+                frame.save_settings();
             }
             "draw" => Self::symbol_draw(editor, p)?,
             "cp" => Self::symbol_cp(editor, p)?,

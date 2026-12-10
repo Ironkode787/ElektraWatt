@@ -105,6 +105,11 @@ impl Whole {
         }
     }
 
+    /// [`ShellModel::menu_item`], for an area's menu entries: it hands the shell to the action's gate.
+    pub(crate) fn menu_item(&self, id: &str) -> Option<actions::ActionItem> {
+        self.shell.menu_item(id)
+    }
+
     /// [`ShellModel::aimed`], for an area's menu entries: it hands the shell to the action's gate.
     pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<actions::ActionItem> {
         self.shell.aimed(id, params, label)
@@ -224,6 +229,18 @@ impl Whole {
     /// [`ShellModel::open_list`].
     pub(in crate::shell) fn open_list(&mut self, folio: &str) -> Outcome {
         ShellModel::open_list(&mut self.shell, folio)
+    }
+    /// [`ShellModel::commit`].
+    pub(in crate::shell) fn commit(
+        &mut self,
+        cmd: &ew_api::AnyCommand,
+        kept: super::tools::Kept<'_>,
+    ) -> Outcome {
+        ShellModel::commit(&mut self.shell, cmd, kept)
+    }
+    /// [`ShellModel::sync_views`].
+    pub(in crate::shell) fn sync_views(&mut self) {
+        ShellModel::sync_views(&mut self.shell)
     }
 }
 

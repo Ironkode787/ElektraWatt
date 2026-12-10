@@ -5,11 +5,12 @@
 //! which sets a row for every selected thing that has it ([`crate::shell::symbol_editor::Sheet`]).
 
 use crate::key;
-use crate::shell::ShellModel;
+use crate::shell::parts::State;
 use crate::shell::symbol_editor::{Item, Sheet, cp_texts_follow, value_of, words};
+use crate::shell::whole::Area;
 use serde_json::{Map, Value, json};
 
-impl ShellModel {
+impl Area<State> {
     /// The editor's Properties (`None` while the editor does not show).
     pub fn symbol_sheet(&self) -> Option<Sheet> {
         let editor = self.symbol_editor()?;

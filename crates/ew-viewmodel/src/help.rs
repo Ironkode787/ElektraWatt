@@ -35,6 +35,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::navigators::NavKind;
 use crate::properties::LabelPath as _;
+use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
@@ -743,7 +744,7 @@ pub fn pointer_topic(model: &ShellModel) -> Option<HelpUnder> {
         return Some(under.clone());
     }
     if modal_topic(model).is_some()
-        || model.symbol_editor().is_some()
+        || model.lens::<parts::State>().symbol_editor().is_some()
         || model.lens::<plc::State>().station_tab().is_some()
     {
         return None;
@@ -768,11 +769,11 @@ pub fn context_topic(model: &ShellModel) -> String {
     if let Some(topic) = modal_topic(model) {
         return topic.to_owned();
     }
-    if let Some(editor) = model.symbol_editor() {
+    if let Some(editor) = model.lens::<parts::State>().symbol_editor() {
         return symbol_editor_topic(editor).to_owned();
     }
     // Parts makes and changes your own parts: the guide that walks through it.
-    if model.parts_place().is_some() {
+    if model.lens::<parts::State>().parts_place().is_some() {
         return "guide-own-parts".to_owned();
     }
     if let Some(topic) = focus_topic(model) {

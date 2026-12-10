@@ -22,6 +22,7 @@ use crate::navigator::RowKind;
 use crate::navigators::table::GestureCellText;
 use crate::properties::{Provenance, RowValue};
 use crate::shell::cabinet;
+use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
@@ -620,7 +621,7 @@ fn find_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// The column mapping step while open: `card mapping "list.csv" source "list" saved`, one `column` line per
 /// column with its sample and member (`none`: not imported), and the importer's refusal of the map as `error`.
 fn parts_map_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(map) = model.parts_map() else {
+    let Some(map) = model.lens::<parts::State>().parts_map() else {
         return;
     };
     let mut head = format!(
@@ -1953,10 +1954,14 @@ pub fn describe(model: &ShellModel) -> String {
         model.lens::<start::State>().first_run_lines(&mut lines);
     } else if model.lens::<start::State>().wizard().is_some() {
         model.lens::<start::State>().wizard_lines(&mut lines);
-    } else if let Some(place) = model.parts_place().filter(|_| model.symbol_editor().is_none()) {
+    } else if let Some(place) = model
+        .lens::<parts::State>()
+        .parts_place()
+        .filter(|_| model.lens::<parts::State>().symbol_editor().is_none())
+    {
         parts_lines(place, &mut lines);
         // Where the open part stands in the project's workshop stock.
-        match model.open_stock_place() {
+        match model.lens::<parts::State>().open_stock_place() {
             Some(crate::shell::parts::stock::StockPlace::In { place, of }) => {
                 lines.push(format!("  stock {place} of {of}"))
             }
@@ -1965,7 +1970,7 @@ pub fn describe(model: &ShellModel) -> String {
         }
         // The card of what Save changes stands beside the sheet.
         card_and_toast_lines(model, &mut lines);
-    } else if let Some(editor) = model.symbol_editor() {
+    } else if let Some(editor) = model.lens::<parts::State>().symbol_editor() {
         // The drawing in Parts: its strip, its name and what keeps it from being saved.
         lines.push(format!("drawing \"{}\"", editor.strip().unwrap_or_default()));
         lines.push(format!(

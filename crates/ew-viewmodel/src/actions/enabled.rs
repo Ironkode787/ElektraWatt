@@ -16,6 +16,7 @@ use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::fluid;
 use crate::shell::outputs;
+use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::strings;
@@ -295,11 +296,11 @@ pub(super) fn history_writable(m: &ShellModel) -> Result<(), Text> {
 }
 
 pub(super) fn can_undo(m: &ShellModel) -> Result<(), Text> {
-    if m.symbol_editor().is_none() {
+    if m.lens::<parts::State>().symbol_editor().is_none() {
         writable(m)?;
     }
     // Something in flight on the pointer is put away by Undo even before the first step.
-    if m.can_undo() || (m.symbol_editor().is_none() && m.tool_in_flight()) {
+    if m.can_undo() || (m.lens::<parts::State>().symbol_editor().is_none() && m.tool_in_flight()) {
         Ok(())
     } else {
         Err(key!("reason-nothing-to-undo").into())
@@ -307,10 +308,10 @@ pub(super) fn can_undo(m: &ShellModel) -> Result<(), Text> {
 }
 
 pub(super) fn can_redo(m: &ShellModel) -> Result<(), Text> {
-    if m.symbol_editor().is_none() {
+    if m.lens::<parts::State>().symbol_editor().is_none() {
         writable(m)?;
     }
-    if m.can_redo() || (m.symbol_editor().is_none() && m.tool_in_flight()) {
+    if m.can_redo() || (m.lens::<parts::State>().symbol_editor().is_none() && m.tool_in_flight()) {
         Ok(())
     } else {
         Err(key!("reason-nothing-to-redo").into())
@@ -801,7 +802,7 @@ pub fn enabled_with(
     if meta.id == "file.save" && save_front(m) != SaveFront::Project {
         return Ok(());
     }
-    if m.symbol_editor().is_some()
+    if m.lens::<parts::State>().symbol_editor().is_some()
         && (meta.id.starts_with("tool.")
             || (meta.kind == ActionKind::Command
                 && !meta.id.starts_with("symbol.")
@@ -859,7 +860,7 @@ pub(super) fn libraries_updatable(m: &ShellModel) -> Result<(), Text> {
     let shown = m
         .nav(ew_api::output::NavKind::Libraries)
         .is_some_and(|n| n.table().is_some());
-    if shown && m.libraries_update_count() == 0 {
+    if shown && m.lens::<parts::State>().libraries_update_count() == 0 {
         Err(key!("reason-no-updates").into())
     } else {
         Ok(())
@@ -965,7 +966,11 @@ pub(super) fn plc_device_named(m: &ShellModel, p: &Map<String, Value>) -> Result
 pub(super) fn strip_parts_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;
     match named_record(p, "strip") {
-        Some(strip) if m.strip_terminals_without_part(strip).is_empty() => {
+        Some(strip)
+            if m.lens::<parts::State>()
+                .strip_terminals_without_part(strip)
+                .is_empty() =>
+        {
             Err(key!("reason-strip-all-parts").into())
         }
         _ => Ok(()),
@@ -1118,7 +1123,10 @@ pub(super) fn chooser_open(m: &ShellModel) -> Result<(), Text> {
 
 /// A column mapping is open: a table's in Parts (the set's first step), else the EPLAN report's card.
 pub(super) fn mapping_open(m: &ShellModel) -> Result<(), Text> {
-    if m.import_set().is_some_and(|s| s.map.is_some()) {
+    if m.lens::<parts::State>()
+        .import_set()
+        .is_some_and(|s| s.map.is_some())
+    {
         return Ok(());
     }
     parts_map_open(m)
@@ -1127,7 +1135,7 @@ pub(super) fn mapping_open(m: &ShellModel) -> Result<(), Text> {
 /// The EPLAN report's column mapping card is open on a writable project.
 pub(super) fn parts_map_open(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.parts_map().is_some() {
+    if m.lens::<parts::State>().parts_map().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-parts-map").into())
@@ -1443,7 +1451,11 @@ pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
         return Err(key!("reason-no-project").into());
     }
     writable(m)?;
-    if let Some(open) = m.parts_place().and_then(|p| p.sheet.as_ref()) {
+    if let Some(open) = m
+        .lens::<parts::State>()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+    {
         return if open.used_by.is_empty() {
             Err(key!("reason-part-unused-here").into())
         } else {
@@ -1459,7 +1471,11 @@ pub(super) fn part_addable(m: &ShellModel) -> Result<(), Text> {
         return Err(key!("reason-no-project").into());
     }
     writable(m)?;
-    if m.parts_place().and_then(|p| p.sheet.as_ref()).is_none() {
+    if m.lens::<parts::State>()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .is_none()
+    {
         return Err(key!("reason-no-parts-place").into());
     }
     Ok(())
@@ -1467,7 +1483,7 @@ pub(super) fn part_addable(m: &ShellModel) -> Result<(), Text> {
 
 /// Parts is shown (doc 07 §5).
 pub(super) fn parts_shown(m: &ShellModel) -> Result<(), Text> {
-    if m.parts_place().is_some() {
+    if m.lens::<parts::State>().parts_place().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-parts-place").into())
@@ -1482,7 +1498,7 @@ pub(super) fn parts_drawing(m: &ShellModel) -> Result<(), Text> {
 
 /// New part…: Parts over the libraries alone (no project), else a writable project.
 pub(super) fn parts_writable(m: &ShellModel) -> Result<(), Text> {
-    if m.parts_without_project() {
+    if m.lens::<parts::State>().parts_without_project() {
         Ok(())
     } else {
         writable(m)
@@ -1492,7 +1508,8 @@ pub(super) fn parts_writable(m: &ShellModel) -> Result<(), Text> {
 /// The open sheet of Parts, over the libraries alone or in a writable project.
 fn open_sheet(m: &ShellModel) -> Result<&crate::shell::parts_place::OpenSheet, Text> {
     parts_writable(m)?;
-    m.parts_place()
+    m.lens::<parts::State>()
+        .parts_place()
         .and_then(|p| p.sheet.as_ref())
         .ok_or_else(|| key!("reason-no-part-open").into())
 }
@@ -1509,10 +1526,10 @@ pub(super) fn part_editable(m: &ShellModel) -> Result<(), Text> {
 /// A field may be typed: on the drawing, the symbol's short sheet (refused in words where the symbol is not his); else
 /// the open part's, where it is his to change.
 pub(super) fn field_editable(m: &ShellModel) -> Result<(), Text> {
-    if m.symbol_editor().is_some() {
+    if m.lens::<parts::State>().symbol_editor().is_some() {
         return Ok(());
     }
-    if m.many_sheet().is_some() {
+    if m.lens::<parts::State>().many_sheet().is_some() {
         return many_editable(m);
     }
     part_editable(m)
@@ -1521,7 +1538,11 @@ pub(super) fn field_editable(m: &ShellModel) -> Result<(), Text> {
 /// The parts selected together are all the person's to change (a starter part among them refuses, naming it).
 fn many_editable(m: &ShellModel) -> Result<(), Text> {
     parts_writable(m)?;
-    let not_his = m.many_sheet().map(|s| s.not_his()).unwrap_or_default();
+    let not_his = m
+        .lens::<parts::State>()
+        .many_sheet()
+        .map(|s| s.not_his())
+        .unwrap_or_default();
     if not_his.is_empty() {
         Ok(())
     } else {
@@ -1535,6 +1556,7 @@ fn many_editable(m: &ShellModel) -> Result<(), Text> {
 /// Export as a table…: several parts selected, or a part open that is saved.
 pub(super) fn part_exportable(m: &ShellModel) -> Result<(), Text> {
     let place = m
+        .lens::<parts::State>()
         .parts_place()
         .ok_or_else(|| Text::from(key!("reason-no-parts-place")))?;
     if place.many.is_some() || place.sheet.as_ref().is_some_and(|o| !o.sheet.new) {
@@ -1547,14 +1569,14 @@ pub(super) fn part_exportable(m: &ShellModel) -> Result<(), Text> {
 /// Save: the open part is his to change and was changed (a new part always is); on the drawing, the symbol is his
 /// (what it has left to do, Save says above the drawing).
 pub(super) fn part_savable(m: &ShellModel) -> Result<(), Text> {
-    if let Some(editor) = m.symbol_editor() {
+    if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return match &editor.locked {
             Some(why) => Err(ew_api::Text::bare(ew_api::TextArg::Plain(why.clone()))),
             None => Ok(()),
         };
     }
     // Several parts selected: Save saves what was typed into them.
-    if let Some(many) = m.many_sheet() {
+    if let Some(many) = m.lens::<parts::State>().many_sheet() {
         many_editable(m)?;
         return if many.changed {
             Ok(())
@@ -1564,6 +1586,7 @@ pub(super) fn part_savable(m: &ShellModel) -> Result<(), Text> {
     }
     // An import's set: Save writes its new and changed parts into My parts.
     if let Some(set) = m
+        .lens::<parts::State>()
         .parts_place()
         .filter(|p| p.set_shown())
         .and_then(|p| p.set.as_deref())
@@ -1610,9 +1633,9 @@ impl SaveFront {
 /// something to save (Parts' own Save would act, [`part_savable`]); else the project, as with nothing changed on the
 /// sheet. One rule for the action, its label and whether it is enabled.
 pub(crate) fn save_front(m: &ShellModel) -> SaveFront {
-    if m.symbol_editor().is_some() {
+    if m.lens::<parts::State>().symbol_editor().is_some() {
         SaveFront::Drawing
-    } else if m.parts_place().is_some() && part_savable(m).is_ok() {
+    } else if m.lens::<parts::State>().parts_place().is_some() && part_savable(m).is_ok() {
         SaveFront::Part
     } else {
         SaveFront::Project
@@ -1621,7 +1644,7 @@ pub(crate) fn save_front(m: &ShellModel) -> SaveFront {
 
 /// Discard: the open part was changed since it was opened or saved; on the drawing, the symbol.
 pub(super) fn part_changed(m: &ShellModel) -> Result<(), Text> {
-    if let Some(editor) = m.symbol_editor() {
+    if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return if editor.dirty() {
             Ok(())
         } else {
@@ -1629,10 +1652,13 @@ pub(super) fn part_changed(m: &ShellModel) -> Result<(), Text> {
         };
     }
     // An import's set: Discard drops it.
-    if m.parts_place().is_some_and(|p| p.set_shown()) {
+    if m.lens::<parts::State>()
+        .parts_place()
+        .is_some_and(|p| p.set_shown())
+    {
         return Ok(());
     }
-    if let Some(many) = m.many_sheet() {
+    if let Some(many) = m.lens::<parts::State>().many_sheet() {
         return if many.changed {
             Ok(())
         } else {
@@ -1649,7 +1675,7 @@ pub(super) fn part_changed(m: &ShellModel) -> Result<(), Text> {
 
 /// Make my own from it: the open part is not his; on the drawing, the symbol.
 pub(super) fn part_not_mine(m: &ShellModel) -> Result<(), Text> {
-    if let Some(editor) = m.symbol_editor() {
+    if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return match editor.locked {
             Some(_) => Ok(()),
             None => Err(key!("reason-symbol-is-yours").into()),
@@ -1664,7 +1690,7 @@ pub(super) fn part_not_mine(m: &ShellModel) -> Result<(), Text> {
 /// Keep in my parts: the open part is only in this project.
 pub(super) fn part_only_here(m: &ShellModel) -> Result<(), Text> {
     match open_sheet(m)?.lives {
-        ew_api::parts::Lives::OnlyHere if !m.parts_without_project() => Ok(()),
+        ew_api::parts::Lives::OnlyHere if !m.lens::<parts::State>().parts_without_project() => Ok(()),
         _ => Err(key!("reason-part-keep").into()),
     }
 }
@@ -1675,7 +1701,7 @@ pub(super) fn part_removable(m: &ShellModel) -> Result<(), Text> {
     match open.lives {
         ew_api::parts::Lives::Mine => Ok(()),
         // With no project nothing is taken out of one.
-        ew_api::parts::Lives::OnlyHere if m.parts_without_project() => {
+        ew_api::parts::Lives::OnlyHere if m.lens::<parts::State>().parts_without_project() => {
             Err(key!("reason-part-not-own").into())
         }
         ew_api::parts::Lives::OnlyHere if open.sheet.users == 0 => Ok(()),

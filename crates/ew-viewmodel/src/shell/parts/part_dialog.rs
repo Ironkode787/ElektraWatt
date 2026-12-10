@@ -15,6 +15,7 @@
 //! A part is changed and made in Parts ([`super::parts_place`]); this module keeps what both use: a part's words, its
 //! card's changed members in words, the presets of a new station's part and a new plug's description.
 
+use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::commands::{AssignPart, KindName, OnRail, SetFields};
 use ew_api::output::{Id, NavKind, Uuid};
@@ -27,7 +28,8 @@ use crate::key;
 use crate::shell::part_chooser::PartChooser;
 use crate::shell::parts_place::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
-use crate::shell::{Dialog, Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Chooser, ChooserRow, ChooserValue};
@@ -195,7 +197,7 @@ struct Target {
     replacing: Option<String>,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// What choosing offer `i` (0-based) of the open part dialog would change, in words ([`ReplaceWords`]); `None` for a
     /// dialog that chooses for no devices, or a choice that cannot be planned; a choice the command refuses that the list
     /// greys with its reason (a part the device has as its own already) says only that.

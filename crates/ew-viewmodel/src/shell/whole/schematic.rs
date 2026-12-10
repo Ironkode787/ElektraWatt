@@ -10,7 +10,8 @@ use ew_api::output::{BusSymbolShape, CatalogueInterface, PlaceCatalogue, Uuid};
 use serde_json::Value;
 
 use super::Whole;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::{FormDialog, Outcome, ShellModel};
+use crate::strings::Key;
 use crate::tools::{PickerMode, Tool, ToolCx};
 
 impl Whole {
@@ -61,5 +62,25 @@ impl Whole {
     /// [`ShellModel::act_open_picker`], with a mode that has no row of its own (Black box).
     pub(crate) fn act_open_picker(&mut self, mode: PickerMode) -> Outcome {
         ShellModel::act_open_picker(&mut self.shell, mode)
+    }
+    /// [`ShellModel::bus_part_made`].
+    pub(in crate::shell) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
+        ShellModel::bus_part_made(&mut self.shell, form, number, field)
+    }
+    /// [`ShellModel::cable_type_made`].
+    pub(in crate::shell) fn cable_type_made(&mut self, form: FormDialog, number: &str) {
+        ShellModel::cable_type_made(&mut self.shell, form, number)
+    }
+    /// [`ShellModel::device_row_what`].
+    pub(in crate::shell) fn device_row_what(&self, device: Uuid) -> String {
+        ShellModel::device_row_what(&self.shell, device)
+    }
+    /// [`ShellModel::strip_editor_shown`].
+    pub(crate) fn strip_editor_shown(&self) -> Result<(), Key<'static>> {
+        ShellModel::strip_editor_shown(&self.shell)
+    }
+    /// [`ShellModel::take_back_new_page`].
+    pub(crate) fn take_back_new_page(&mut self, back: Option<&str>) {
+        ShellModel::take_back_new_page(&mut self.shell, back)
     }
 }

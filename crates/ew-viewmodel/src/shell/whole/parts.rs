@@ -1,43 +1,212 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The parts area's face: what it offers the frame, the other areas and the window, one forward each (ADR-0035
-//! amendment 5, decision 6). Until parts is converted, a forward goes through `ShellModel`.
+//! The parts area's face: what it offers the frame, the other areas and the window, one forward each through parts'
+//! lens (ADR-0035 amendment 5, decision 6, test 6).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use ew_api::catalog::ImportInput;
+use ew_api::catalog;
+use ew_api::output::{LibraryCopyDetail, MacroDetail, MacroThumbnail, Uuid};
+use ew_api::part_fields::PartLack;
+use ew_api::parts::PartFound;
+use ew_api::{PartSheet, symbols};
+use serde_json::{Map, Value};
 
 use super::Whole;
-use crate::shell::parts::parts::EplanRead;
+use crate::properties::Card;
+use crate::shell::parts;
+use crate::shell::parts::part_dialog::ReplaceWords;
+use crate::shell::parts::parts_place::PartMenu;
+use crate::shell::parts::stock::StockPlace;
 use crate::shell::parts_map::PartsMap;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::parts_place::{ImportSet, ManySheet, Origin, PartsPlace};
+use crate::shell::symbol_editor::{Sheet, SymbolEditor};
+use crate::shell::{MacroVariable, Outcome};
 
 impl Whole {
-    /// [`ShellModel::reads_as_parts_table`].
-    pub(in crate::shell) fn reads_as_parts_table(&self, path: &Path, input: &ImportInput) -> bool {
-        ShellModel::reads_as_parts_table(&self.shell, path, input)
+    /// parts' `add_open_part_to`.
+    pub(in crate::shell) fn add_open_part_to(&mut self, device: &str) -> Outcome {
+        self.lens_mut::<parts::State>().add_open_part_to(device)
     }
-    /// [`ShellModel::open_report_map`].
-    pub(in crate::shell) fn open_report_map(&mut self, path: PathBuf, input: &ImportInput) -> Outcome {
-        ShellModel::open_report_map(&mut self.shell, path, input)
+    /// parts' `apply_macro_card`.
+    pub(in crate::shell) fn apply_macro_card(&mut self, card: Card) -> Outcome {
+        self.lens_mut::<parts::State>().apply_macro_card(card)
     }
-    /// [`ShellModel::parts_map`].
-    pub fn parts_map(&self) -> Option<&PartsMap> {
-        ShellModel::parts_map(&self.shell)
+    /// parts' `arm_macro`.
+    pub(in crate::shell) fn arm_macro(&mut self, key: &str) -> Outcome {
+        self.lens_mut::<parts::State>().arm_macro(key)
     }
-    /// [`ShellModel::enter_place`].
+    /// parts' `arrange_box`.
+    pub(crate) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
+        self.lens_mut::<parts::State>().arrange_box(part)
+    }
+    /// parts' `ask_symbol_discard`.
+    pub fn ask_symbol_discard(&mut self, action: &'static str, params: Value) -> Outcome {
+        self.lens_mut::<parts::State>().ask_symbol_discard(action, params)
+    }
+    /// parts' `command_refused`.
+    pub(crate) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
+        self.lens_mut::<parts::State>().command_refused(e, out)
+    }
+    /// parts' `device_part_card`.
+    pub fn device_part_card(&self, device: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
+        self.lens::<parts::State>().device_part_card(device)
+    }
+    /// parts' `drawing_parts`.
+    pub fn drawing_parts(&self) -> Vec<ew_api::piece_symbols::DrawnPart> {
+        self.lens::<parts::State>().drawing_parts()
+    }
+    /// parts' `drawing_sample_tag`.
+    pub fn drawing_sample_tag(&self) -> String {
+        self.lens::<parts::State>().drawing_sample_tag()
+    }
+    /// parts' `enter_place`.
     pub(crate) fn enter_place(&mut self) {
-        ShellModel::enter_place(&mut self.shell)
+        self.lens_mut::<parts::State>().enter_place()
     }
-    /// [`ShellModel::eplan_set_read`]: the end of an EPLAN parts file's read, which its job hands back.
-    pub(in crate::shell) fn eplan_set_read(
+    /// parts' `import_set`.
+    pub fn import_set(&self) -> Option<&ImportSet> {
+        self.lens::<parts::State>().import_set()
+    }
+    /// parts' `kept_symbol_editor`.
+    pub fn kept_symbol_editor(&self) -> Option<&SymbolEditor> {
+        self.lens::<parts::State>().kept_symbol_editor()
+    }
+    /// parts' `libraries_update_count`.
+    pub fn libraries_update_count(&self) -> usize {
+        self.lens::<parts::State>().libraries_update_count()
+    }
+    /// parts' `library_copy_detail`.
+    pub fn library_copy_detail(&self) -> Option<&LibraryCopyDetail> {
+        self.lens::<parts::State>().library_copy_detail()
+    }
+    /// parts' `macro_detail`.
+    pub fn macro_detail(&self) -> Option<&MacroDetail> {
+        self.lens::<parts::State>().macro_detail()
+    }
+    /// parts' `macro_pages`.
+    pub(in crate::shell) fn macro_pages(
+        &self,
+        p: &Map<String, Value>,
+        of_macro: bool,
+    ) -> Result<Vec<Uuid>, Outcome> {
+        self.lens::<parts::State>().macro_pages(p, of_macro)
+    }
+    /// parts' `macro_place_from_tool`.
+    pub(in crate::shell) fn macro_place_from_tool(&mut self, key: &str, at: (i64, i64)) -> Outcome {
+        self.lens_mut::<parts::State>().macro_place_from_tool(key, at)
+    }
+    /// parts' `macro_thumbnail`.
+    pub fn macro_thumbnail(&self) -> Option<&MacroThumbnail> {
+        self.lens::<parts::State>().macro_thumbnail()
+    }
+    /// parts' `macro_variables`.
+    pub fn macro_variables(&self) -> &[MacroVariable] {
+        self.lens::<parts::State>().macro_variables()
+    }
+    /// parts' `many_sheet`.
+    pub fn many_sheet(&self) -> Option<&ManySheet> {
+        self.lens::<parts::State>().many_sheet()
+    }
+    /// parts' `new_page_with_grid`.
+    pub(crate) fn new_page_with_grid(&mut self, grid: Value, title: Option<String>) -> Result<(), String> {
+        self.lens_mut::<parts::State>().new_page_with_grid(grid, title)
+    }
+    /// parts' `open_at_lack`.
+    pub(crate) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
+        self.lens_mut::<parts::State>().open_at_lack(lack, origin)
+    }
+    /// parts' `open_report_map`.
+    pub(in crate::shell) fn open_report_map(
         &mut self,
-        name: &str,
-        input: ImportInput,
-        terms: bool,
-        read: Result<EplanRead, String>,
+        path: PathBuf,
+        input: &catalog::ImportInput,
     ) -> Outcome {
-        ShellModel::eplan_set_read(&mut self.shell, name, input, terms, read)
+        self.lens_mut::<parts::State>().open_report_map(path, input)
+    }
+    /// parts' `open_stock_place`.
+    pub fn open_stock_place(&self) -> Option<StockPlace> {
+        self.lens::<parts::State>().open_stock_place()
+    }
+    /// parts' `page_words`.
+    pub(crate) fn page_words(&self, page: Uuid) -> Option<String> {
+        self.lens::<parts::State>().page_words(page)
+    }
+    /// parts' `part_bus_symbol`.
+    pub fn part_bus_symbol(&self, sheet: &PartSheet) -> Option<ew_api::output::PartBusSymbol> {
+        self.lens::<parts::State>().part_bus_symbol(sheet)
+    }
+    /// parts' `part_card`.
+    pub fn part_card(&self, part: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
+        self.lens::<parts::State>().part_card(part)
+    }
+    /// parts' `part_menu`.
+    pub fn part_menu(&self) -> Option<PartMenu> {
+        self.lens::<parts::State>().part_menu()
+    }
+    /// parts' `part_replace_words`.
+    pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
+        self.lens::<parts::State>().part_replace_words(i)
+    }
+    /// parts' `part_schematic`.
+    pub fn part_schematic(
+        &self,
+        sheet: &PartSheet,
+        mark: Option<(usize, ew_dl::Color)>,
+    ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
+        self.lens::<parts::State>().part_schematic(sheet, mark)
+    }
+    /// parts' `parts_map`.
+    pub fn parts_map(&self) -> Option<&PartsMap> {
+        self.lens::<parts::State>().parts_map()
+    }
+    /// parts' `parts_place`.
+    pub fn parts_place(&self) -> Option<&PartsPlace> {
+        self.lens::<parts::State>().parts_place()
+    }
+    /// parts' `parts_without_project`.
+    pub fn parts_without_project(&self) -> bool {
+        self.lens::<parts::State>().parts_without_project()
+    }
+    /// parts' `reads_as_parts_table`.
+    pub(in crate::shell) fn reads_as_parts_table(
+        &self,
+        path: &std::path::Path,
+        input: &catalog::ImportInput,
+    ) -> bool {
+        self.lens::<parts::State>().reads_as_parts_table(path, input)
+    }
+    /// parts' `remove_part_use`.
+    pub(crate) fn remove_part_use(&mut self, index: usize) -> Outcome {
+        self.lens_mut::<parts::State>().remove_part_use(index)
+    }
+    /// parts' `stock_offers`.
+    pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
+        self.lens::<parts::State>().stock_offers(kind)
+    }
+    /// parts' `stock_place_of`.
+    pub fn stock_place_of(&self, copy: ew_api::output::Uuid) -> Option<(usize, usize)> {
+        self.lens::<parts::State>().stock_place_of(copy)
+    }
+    /// parts' `symbol_editor`.
+    pub fn symbol_editor(&self) -> Option<&SymbolEditor> {
+        self.lens::<parts::State>().symbol_editor()
+    }
+    /// parts' `symbol_on_page_grid`.
+    pub(in crate::shell) fn symbol_on_page_grid(
+        &mut self,
+        source: &str,
+        grid: (u64, u64),
+    ) -> Result<String, String> {
+        self.lens_mut::<parts::State>().symbol_on_page_grid(source, grid)
+    }
+    /// parts' `symbol_sheet`.
+    pub fn symbol_sheet(&self) -> Option<Sheet> {
+        self.lens::<parts::State>().symbol_sheet()
+    }
+    /// parts' `symbol_text_styles`.
+    pub fn symbol_text_styles(&self) -> symbols::TextStyleTable {
+        self.lens::<parts::State>().symbol_text_styles()
     }
 }

@@ -18,6 +18,7 @@ use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
 use crate::shell::ShellModel;
 use crate::shell::cabinet;
+use crate::shell::parts;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -122,7 +123,7 @@ impl Tab {
 /// Why `tab` is greyed in the state of `model` (no project is open for a tab that needs one; over the symbol editor,
 /// whose bar has its one tab, none is greyed); `None` while it can be chosen.
 pub fn tab_reason(model: &ShellModel, tab: Tab) -> Option<&'static str> {
-    (tab.needs_project() && !model.has_project() && model.symbol_editor().is_none())
+    (tab.needs_project() && !model.has_project() && model.lens::<parts::State>().symbol_editor().is_none())
         .then(|| strings::text(key!("reason-tab-needs-project")))
 }
 
@@ -655,19 +656,16 @@ fn button_of(
     } else if meta.id == "parts.new_symbol" {
         // New symbol's menu: its starts, each the same action with its `like`.
         let mut starts = vec![item.clone()];
-        starts.extend(
-            model
-                .new_symbol_starts()
-                .into_iter()
-                .map(|(like, label, reason)| actions::ActionItem {
-                    params: serde_json::json!({ "like": like }),
-                    label,
-                    shortcut: String::new(),
-                    enabled: reason.is_none(),
-                    reason,
-                    ..item.clone()
-                }),
-        );
+        starts.extend(model.lens::<parts::State>().new_symbol_starts().into_iter().map(
+            |(like, label, reason)| actions::ActionItem {
+                params: serde_json::json!({ "like": like }),
+                label,
+                shortcut: String::new(),
+                enabled: reason.is_none(),
+                reason,
+                ..item.clone()
+            },
+        ));
         ButtonKind::Split(starts)
     } else if let Some((_, entries)) = MENUS.iter().find(|(id, _)| *id == meta.id) {
         ButtonKind::Menu(
@@ -787,8 +785,8 @@ pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
         bar.tabs.clear();
         bar.workspaces.clear();
         bar.place_tabs = Some(PlaceTabs {
-            drawing: model.symbol_editor().is_some(),
-            drawing_reason: (model.kept_symbol_editor().is_none())
+            drawing: model.lens::<parts::State>().symbol_editor().is_some(),
+            drawing_reason: (model.lens::<parts::State>().kept_symbol_editor().is_none())
                 .then(|| strings::text(key!("reason-no-drawing-in-hand")).to_owned()),
         });
     }
@@ -798,7 +796,8 @@ pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
 /// Whether the command bar the window shows is collapsed to its tab row: the project's bar's collapse, never over
 /// Parts ([`shown_command_bar`]).
 pub fn shown_collapsed(model: &ShellModel) -> bool {
-    model.lens::<start::State>().command_bar_collapsed() && model.parts_place().is_none()
+    model.lens::<start::State>().command_bar_collapsed()
+        && model.lens::<parts::State>().parts_place().is_none()
 }
 
 /// The Draw tab's groups whose commands act on the selection: the canvas context menu offers them.
@@ -1212,7 +1211,10 @@ pub fn navigator_row_menu(
         .into_iter()
         .collect(),
         (NavKind::Strips, NavRole::Strip, Some(strip)) => {
-            let bare = model.strip_terminals_without_part(*strip).len();
+            let bare = model
+                .lens::<parts::State>()
+                .strip_terminals_without_part(*strip)
+                .len();
             let strip = serde_json::json!({ "strip": strip.to_string() });
             let choose = item("part.choose", strip.clone(), key!("action-part-choose")).map(|mut choose| {
                 choose.label = strings::format_count(crate::count_key!("canvas-choose-part-strip"), bare);
@@ -1236,7 +1238,7 @@ pub fn navigator_row_menu(
                 .records
                 .get(1)
                 .copied()
-                .or_else(|| model.device_part(*device))
+                .or_else(|| model.lens::<parts::State>().device_part(*device))
             {
                 Some(copy) => item(
                     "parts.open",

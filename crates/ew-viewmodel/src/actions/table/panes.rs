@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::parts;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -483,7 +484,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             grp(Group::Place),
-            |s, p| s.act_macros_insert(p),
+            |s, p| s.lens_mut::<parts::State>().act_macros_insert(p),
         )),
     ),
     with_params(
@@ -495,7 +496,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_macros_place(p),
+            |s, p| s.lens_mut::<parts::State>().act_macros_place(p),
         ))),
     ),
     with_params(
@@ -507,7 +508,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_macros_value_set(p),
+            |s, p| s.lens_mut::<parts::State>().act_macros_value_set(p),
         )),
     ),
     // An ad-hoc value of the macro card's variable `name` (empty or absent `value`: none).
@@ -520,7 +521,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_macros_value(p),
+            |s, p| s.lens_mut::<parts::State>().act_macros_value(p),
         )),
     ),
     with_params(
@@ -537,7 +538,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 macro_scope_shown,
                 slot(Menu::Edit),
-                |s, p| s.act_macros_save(p),
+                |s, p| s.lens_mut::<parts::State>().act_macros_save(p),
             ),
         )),
     ),
@@ -553,7 +554,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 libraries_updatable,
                 slot(Menu::Project),
-                |s, p| s.act_libraries_update(p),
+                |s, p| s.lens_mut::<parts::State>().act_libraries_update(p),
             ),
         )),
     ),
@@ -566,7 +567,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_make_variable(p),
+            |s, p| s.lens_mut::<parts::State>().act_props_make_variable(p),
         ))),
     ),
     // A channel row dropped on the canvas (FR-PLC-020) binds the channel to the connection point under

@@ -12,6 +12,7 @@
 //! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_editor`); the list's
 //! Symbols shelf lists the symbols to open.
 
+use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::commands::KeepPart;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
@@ -27,8 +28,8 @@ use crate::shell::Frame;
 use crate::shell::parts_place::{
     Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, field_label, lives_word,
 };
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
 use ew_api::commands::DeletePartCopy;
 
@@ -188,7 +189,7 @@ pub struct PartMenu {
     pub unused: Option<String>,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The right-click menu of the open part in the list of Parts (doc 07 §5.3): a right-click opens the row's part
     /// first, as a click does, and the menu offers for it what the toolbar offers, and the devices that use it.
     /// `None` without an open part.
@@ -525,8 +526,8 @@ impl ShellModel {
         let proposed_category = session.proposed_category(&sheet);
         // The libraries alone are his to write; a project only where it can be written.
         let read_only = !self.parts_without_project() && !self.is_writable();
-        self.areas.parts.parts_opened = self.areas.parts.parts_opened.wrapping_add(1);
-        let opened = self.areas.parts.parts_opened;
+        self.state_mut().parts_opened = self.state().parts_opened.wrapping_add(1);
+        let opened = self.state().parts_opened;
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.asking = None;
             place.many = None;
@@ -1283,6 +1284,22 @@ impl ShellModel {
         out
     }
 
+    /// Closing step of a dispatch: Parts gives way when the command that ran, one of the project's window, changed what
+    /// the window shows behind it. `behind` is what it showed before the command ([`Whole::behind_parts`](crate::shell::whole::Whole::behind_parts)); with changes
+    /// not saved, Back asks first.
+    pub(in crate::shell) fn give_way(
+        &mut self,
+        outcome: &Outcome,
+        behind: Option<(Vec<crate::layout::PaneKind>, &'static str, usize)>,
+    ) {
+        if *outcome == Outcome::Done
+            && let Some(before) = behind
+            && self.behind_parts().is_some_and(|now| now != before)
+        {
+            let _ = self.act_parts_back(&Map::new());
+        }
+    }
+
     /// `parts.back {save?, discard?, show?}`: returns to where the person came from: the part dialog with the open part
     /// under its cursor, the form that asked for a part, else the project's window; with `show`, that device on its page
     /// (the heading's "-102Q1 uses it"). While the open part has changes not saved the window asks Save, Discard or
@@ -1771,7 +1788,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The schematic picture of the open sheet's part as its texts give it now (doc 07 §5.6): its pieces drawn by
     /// their functions' symbols, the piece `mark` names in its colour; while the texts do not read, as they last read.
     pub fn part_schematic(

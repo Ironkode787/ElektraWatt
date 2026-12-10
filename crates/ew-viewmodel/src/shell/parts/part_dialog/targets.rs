@@ -7,16 +7,18 @@ use super::{Target, parse_items};
 use crate::key;
 use crate::navigators::table::{accessory_index, strip_route};
 use crate::shell::Frame;
+use crate::shell::parts::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use crate::shell::what_picker::purposes;
-use crate::shell::{Dialog, Outcome, ShellModel, failed};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::output::{NavKind, NavRole, Uuid, accessory_part_kinds};
 use ew_api::{AssignMode, PartOffer, PartTarget};
 use serde_json::Value;
 
-impl ShellModel {
+impl Area<State> {
     /// The strip editor's target of `part.choose` (`bridge_part`, `accessory_part`, or the Part cell of marked
     /// terminal rows for `parts`), from its cursor and marks; `None` when the strip editor does not offer it.
     pub(super) fn strip_part_target(&self, want: Option<&str>) -> Option<Target> {

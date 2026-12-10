@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::outputs;
+use crate::shell::parts;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -174,7 +175,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         in_symbol_editor(with_icon(
             "database-import",
             act("parts.import", Command, Menu::Edit, &[], always, None, |s, p| {
-                s.act_parts_import(p)
+                s.lens_mut::<parts::State>().act_parts_import(p)
             }),
         )),
     ),
@@ -188,7 +189,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             slot(Menu::Project),
-            |s, _| s.act_workshop_add_generic(),
+            |s, _| s.lens_mut::<parts::State>().act_workshop_add_generic(),
         ),
     ),
     // Project, Edit stock…: the Workshop stock view of Parts (doc 07 §5.10); with `op` a change of the stock there: the
@@ -205,7 +206,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 slot(Menu::Project),
-                |s, p| s.act_parts_stock(p),
+                |s, p| s.lens_mut::<parts::State>().act_parts_stock(p),
             ),
         ),
     ),
@@ -220,7 +221,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             mapping_open,
             None,
-            |s, p| s.act_parts_map(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_map(p),
         )),
     ),
     with_params(
@@ -232,7 +233,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             parts_map_open,
             None,
-            |s, p| s.act_parts_map_import(p),
+            |s, p| s.lens_mut::<parts::State>().act_parts_map_import(p),
         )),
     ),
     with_icon(

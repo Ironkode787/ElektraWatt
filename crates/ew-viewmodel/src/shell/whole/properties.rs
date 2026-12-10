@@ -4,10 +4,12 @@
 //! The properties area's face: what it offers the frame, the other areas and the window, one forward each (ADR-0035
 //! amendment 5, decision 6). Until properties is converted, a forward goes through `ShellModel`.
 
+use ew_api::DynCommand;
 use ew_api::output::Uuid;
+use serde_json::{Map, Value};
 
 use super::Whole;
-use crate::properties::PropertiesState;
+use crate::properties::{PropRow, PropertiesState, SheetSection};
 use crate::shell::{Outcome, ShellModel};
 
 impl Whole {
@@ -34,5 +36,25 @@ impl Whole {
     /// [`ShellModel::tag_rename_sheet`].
     pub(in crate::shell) fn tag_rename_sheet(&mut self, device: Uuid) -> Option<String> {
         ShellModel::tag_rename_sheet(&mut self.shell, device)
+    }
+    /// [`ShellModel::notice_sentences`].
+    pub(in crate::shell) fn notice_sentences(&self) -> Vec<String> {
+        ShellModel::notice_sentences(&self.shell)
+    }
+    /// [`ShellModel::props_find`].
+    pub(in crate::shell) fn props_find(&self, key: &str) -> Option<(SheetSection, PropRow)> {
+        ShellModel::props_find(&self.shell, key)
+    }
+    /// [`ShellModel::props_row_param`].
+    pub(in crate::shell) fn props_row_param(&self, p: &Map<String, Value>) -> Result<String, Outcome> {
+        ShellModel::props_row_param(&self.shell, p)
+    }
+    /// [`ShellModel::run_logged_or_commit`].
+    pub(in crate::shell) fn run_logged_or_commit(
+        &mut self,
+        cmd: &dyn DynCommand,
+        section: Option<&SheetSection>,
+    ) -> (Outcome, Vec<String>) {
+        ShellModel::run_logged_or_commit(&mut self.shell, cmd, section)
     }
 }

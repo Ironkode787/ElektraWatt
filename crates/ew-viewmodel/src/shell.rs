@@ -1185,7 +1185,11 @@ impl ShellModel {
             log.len() - 1
         });
         self.dispatch_depth += 1;
-        let page_toasts = self.symbol_editor().is_none().then(|| self.notes.newest_serial());
+        let page_toasts = self
+            .lens::<parts::State>()
+            .symbol_editor()
+            .is_none()
+            .then(|| self.notes.newest_serial());
         let (epoch, rev, released) = (self.project_epoch(), self.revision(), self.released_label());
         // A command of the project's window (any but the place's own, `parts.*`, and its card's, `preview.*`) run while
         // Parts shows over it (from the command search, a key, a script): where it changed what the window shows (a
@@ -1193,12 +1197,7 @@ impl ShellModel {
         // changes not saved, Back asks first.
         let behind = (!belongs_to_parts(action)).then(|| self.behind_parts()).flatten();
         let outcome = self.dispatch_unlogged(action, params);
-        if outcome == Outcome::Done
-            && let Some(before) = behind
-            && self.behind_parts().is_some_and(|now| now != before)
-        {
-            let _ = self.act_parts_back(&Map::new());
-        }
+        self.lens_mut::<parts::State>().give_way(&outcome, behind);
         // The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of
         // the same project (another project opened, or this one opened again, is a new epoch and says nothing).
         if let Some(last) = released
@@ -1213,7 +1212,7 @@ impl ShellModel {
         // The page's toasts leave the screen when the symbol editor takes the window: they speak of the page,
         // and their Undo would act there; the log keeps them.
         if let Some(last) = page_toasts
-            && self.symbol_editor().is_some()
+            && self.lens::<parts::State>().symbol_editor().is_some()
         {
             self.notes.clear_visible_to(last);
         }
@@ -1238,12 +1237,14 @@ impl ShellModel {
         }
         outcome
     }
+}
 
+impl Whole {
     /// What the project's window shows that Parts hides while it shows its list and sheet: the panes in front (each
     /// pane the layout holds that is shown in its place, not the tabs behind it nor their order), the tool and the
     /// page; `None` while Parts does not show, or shows a drawing (which refuses the window's other commands itself).
-    fn behind_parts(&self) -> Option<(Vec<PaneKind>, &'static str, usize)> {
-        (self.screen() == Screen::Parts && self.symbol_editor().is_none()).then(|| {
+    pub(in crate::shell) fn behind_parts(&self) -> Option<(Vec<PaneKind>, &'static str, usize)> {
+        (self.screen() == Screen::Parts && self.lens::<parts::State>().symbol_editor().is_none()).then(|| {
             let layout = &self.panes.layout;
             let mut shown: Vec<PaneKind> = (layout.panes().into_iter())
                 .filter(|p| layout.shown_in_place_of(*p) == Some(*p))
@@ -1330,8 +1331,8 @@ impl ShellModel {
         // A check toast whose revision is gone is taken off the screen.
         self.sync_check_toast();
         // The Macros navigator's detail follows its cursor.
-        self.sync_macros();
-        self.sync_library_copy();
+        self.lens_mut::<parts::State>().sync_macros();
+        self.lens_mut::<parts::State>().sync_library_copy();
         // The live region's selection words follow the revision.
         self.sync_selection_announcement();
         outcome
@@ -1506,8 +1507,10 @@ impl ShellModel {
 
     /// Undoes the last step of the history, or redoes the one undone when `redo`; the symbol editor has its own.
     fn step_history(&mut self, redo: bool) -> Outcome {
-        if self.symbol_editor().is_some() {
-            return self.act_symbol(if redo { "redo" } else { "undo" }, &Map::new());
+        if self.lens::<parts::State>().symbol_editor().is_some() {
+            return self
+                .lens_mut::<parts::State>()
+                .act_symbol(if redo { "redo" } else { "undo" }, &Map::new());
         }
         // With something in flight on the pointer, the first Undo puts it away as Esc does and undoes nothing (it must not undo a
         // step on another page while the box still hangs there, and say nothing).
@@ -1580,7 +1583,7 @@ impl ShellModel {
                 }
                 self.refresh_rows();
                 // Parts' list follows the step (the stock's order, a part the project holds).
-                self.parts_refresh();
+                self.lens_mut::<parts::State>().parts_refresh();
                 // The tool's marks belong to the revision undone or redone (window check): the overlay
                 // and the preview go; the next pointer or cursor move draws them again.
                 self.tools.overlay = crate::tools::Overlay::default();
@@ -1619,7 +1622,7 @@ impl ShellModel {
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
         // changes not saved.
         if self.dialog.is_none() && self.palette().is_none() && self.screen() == Screen::Parts {
-            return self.act_parts_back(&Map::new());
+            return self.lens_mut::<parts::State>().act_parts_back(&Map::new());
         }
         // Escape in the confirmation that Discard… opened returns to the recovery dialog.
         // And Escape in the unsaved-changes question of the import card's Apply returns to the card.
@@ -1782,7 +1785,7 @@ impl ShellModel {
                     }
                     self.dispatch(pending.action, &params)
                 }
-                ConfirmAnswer::Save => match self.symbol_save_checked() {
+                ConfirmAnswer::Save => match self.lens_mut::<parts::State>().symbol_save_checked() {
                     Ok(_) => self.dispatch(pending.action, &params),
                     // The refusal shows on the drawing.
                     Err(message) => {
@@ -1893,9 +1896,9 @@ impl ShellModel {
             }
             // The one line's command error as every other shell path shows it; a malformed line or an
             // unresolved reference as the log prints it.
-            Err(CmdLogError::Failed { error, .. } | CmdLogError::Refused { error, .. }) => {
-                self.command_refused(&error, tools::command_failed(&error, &params))
-            }
+            Err(CmdLogError::Failed { error, .. } | CmdLogError::Refused { error, .. }) => self
+                .lens_mut::<parts::State>()
+                .command_refused(&error, tools::command_failed(&error, &params)),
             // An unresolved reference by its reason in the window's language.
             Err(CmdLogError::Reference { text: Some(why), .. }) => {
                 failed(key!("error-command"), &[&tools::rejected_words(&why)])

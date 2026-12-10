@@ -11,8 +11,10 @@ use ew_api::parts::{Lives, PartFound, PartScope};
 use ew_api::stock::StockChange;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use super::parts_place::Named;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, string_param};
 use crate::{key, strings};
 
 /// Where the open part stands in the project's workshop stock.
@@ -59,12 +61,7 @@ fn stock_kind_count(session: &ew_api::Session, kind: &str) -> usize {
         .len()
 }
 
-impl ShellModel {
-    /// How many parts the project's workshop stock holds (the project's Properties say so beside Edit stock…).
-    pub fn workshop_stock_count(&self) -> Option<usize> {
-        Some(self.project.as_ref()?.session.stock().len())
-    }
-
+impl Area<State> {
     /// Where the open part of Parts stands in the open project's workshop stock; `None` without a project, or for a part
     /// of a kind the stock does not hold.
     pub fn open_stock_place(&self) -> Option<StockPlace> {

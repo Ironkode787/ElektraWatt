@@ -27,13 +27,13 @@ use ew_api::import::Said;
 use ew_api::parts_set::{PartsSet, SetRefusal, SetStatus};
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
 use crate::shell::parts_place::ImportSet;
-use crate::shell::read_jobs::Finish;
 use crate::shell::refusals::catalog_error_words;
-use crate::shell::whole::Whole;
-use crate::shell::{Dialog, EplanStep, Outcome, Prompt, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
 
 /// Why a row of the set makes no part, in words (the end of the sentence that names the row).
@@ -190,7 +190,7 @@ pub fn row_chip(status: &SetStatus) -> &'static str {
     })
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The EPLAN report's column mapping card while it is open.
     pub fn parts_map(&self) -> Option<&PartsMap> {
         self.parts_map.as_ref()
@@ -421,21 +421,21 @@ impl ShellModel {
         let name = file.clone();
         self.start_read(&file, move |_| {
             let Ok(input) = catalog::read_input(&path, &catalog::table_limits()) else {
-                return Ok(
-                    Box::new(move |_: &mut Whole| failed(key!("error-import-read"), &[&name])) as Finish,
-                );
+                return Ok(Area::<State>::later(move |_| {
+                    failed(key!("error-import-read"), &[&name])
+                }));
             };
             // The notice belongs to an EDZ whatever the file is called.
             let edz = eplan::is_edz(input.bytes());
             if edz && !terms_seen && !terms {
                 let shown = path.to_string_lossy().into_owned();
-                return Ok(Box::new(move |s: &mut Whole| {
+                return Ok(Area::<State>::later(move |s| {
                     s.open_dialog(Dialog::ImportEplan {
                         path: shown,
                         name,
                         step: EplanStep::Terms,
                     })
-                }) as Finish);
+                }));
             }
             let read = eplan::fndef_map(config_dir.as_deref()).and_then(|fndefs| {
                 let mut set = at
@@ -448,7 +448,9 @@ impl ShellModel {
                 let held = project.and_then(|p| p.run(&input, &fndefs).ok());
                 Ok(EplanRead { set, held, fndefs })
             });
-            Ok(Box::new(move |s: &mut Whole| s.eplan_set_read(&name, input, edz && terms, read)) as Finish)
+            Ok(Area::<State>::later(move |s| {
+                s.eplan_set_read(&name, input, edz && terms, read)
+            }))
         })
     }
 
@@ -860,7 +862,7 @@ pub(in crate::shell) struct EplanRead {
     fndefs: eplan::FndefMap,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The card of part copy `part` (held or of an installed library, F22); `None` without a project or such a part.
     pub fn part_card(&self, part: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
         let card = self.project.as_ref()?.session.part_card(part)?;
