@@ -5,7 +5,8 @@
 //! operation on a library item ([`api_refusal`], [`library_item_refusal`]), a parts table's error
 //! ([`catalog_error_words`]). They build on the wording of a command's refusal ([`super::tools::command_failed`]), and
 //! the part dialog, the clipboard's paste, the macros, the strip editor and the table files all say a refusal through
-//! them.
+//! them. The records a refusal of the property grid, the tables or Find names are said by their words
+//! ([`replace_uuids`], for `PreviewRefusal`).
 
 use serde_json::Value;
 
@@ -73,4 +74,29 @@ pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -
         ew_api::catalog::CatalogError::Library(library) => super::symbol_document::library_error(library),
         other => other.said(strings::rule_language()),
     }
+}
+
+/// `text` with every hyphenated UUID replaced by `name(uuid)` (no UUID reaches the transcript).
+pub(in crate::shell) fn replace_uuids(text: &str, name: &dyn Fn(&str) -> String) -> String {
+    let b = text.as_bytes();
+    let is_uuid = |w: &[u8]| {
+        w.len() == 36
+            && w.iter().enumerate().all(|(k, c)| match k {
+                8 | 13 | 18 | 23 => *c == b'-',
+                _ => c.is_ascii_hexdigit(),
+            })
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < b.len() {
+        if i + 36 <= b.len() && is_uuid(&b[i..i + 36]) && text.is_char_boundary(i + 36) {
+            out.push_str(&name(&text[i..i + 36]));
+            i += 36;
+        } else {
+            let ch = text[i..].chars().next().unwrap_or(' ');
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
 }

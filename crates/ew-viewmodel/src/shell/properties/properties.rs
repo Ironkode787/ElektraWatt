@@ -42,31 +42,6 @@ mod commit;
 
 mod rows;
 
-/// `text` with every hyphenated UUID replaced by `name(uuid)` (no UUID reaches the transcript).
-pub(in crate::shell) fn replace_uuids(text: &str, name: &dyn Fn(&str) -> String) -> String {
-    let b = text.as_bytes();
-    let is_uuid = |w: &[u8]| {
-        w.len() == 36
-            && w.iter().enumerate().all(|(k, c)| match k {
-                8 | 13 | 18 | 23 => *c == b'-',
-                _ => c.is_ascii_hexdigit(),
-            })
-    };
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < b.len() {
-        if i + 36 <= b.len() && is_uuid(&b[i..i + 36]) && text.is_char_boundary(i + 36) {
-            out.push_str(&name(&text[i..i + 36]));
-            i += 36;
-        } else {
-            let ch = text[i..].chars().next().unwrap_or(' ');
-            out.push(ch);
-            i += ch.len_utf8();
-        }
-    }
-    out
-}
-
 /// The key of a terminal's Group row and of its Printed label row.
 const GROUP_ROW: &str = "device/derived.group";
 /// A panel page's Surface view row: its choices are the surfaces by ID.

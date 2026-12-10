@@ -45,7 +45,7 @@ pub enum At {
     Only(&'static str),
     /// Every row of a category.
     Category(Category),
-    /// The fields of the project's own and the row that makes one (`crate::shell::properties::own_fields::is_own_row`).
+    /// The fields of the project's own and the row that makes one (`crate::properties::is_own_row`).
     Own,
 }
 
@@ -539,7 +539,7 @@ pub static PROJECT: Face = Face {
         Line::topic("workshop", At::Row("project/settings.workshop")),
         // New field of your own… is in "⋯" and the Project menu; its row waits in More, so the topic stands only while
         // the project has fields of its own.
-        Line::more(At::Only(crate::shell::properties::own_fields::OWN_NEW_ROW)),
+        Line::more(At::Only(crate::properties::OWN_NEW_ROW)),
         Line::topic("own_fields", At::Own),
     ],
 };
@@ -849,7 +849,7 @@ fn names(line: &Line, sheet: &PropertySheet, row: &PropRow, key: &str) -> bool {
         At::Row(base) => under(key, base),
         At::Only(base) => key == base,
         At::Category(c) => row.category == c,
-        At::Own => crate::shell::properties::own_fields::is_own_row(row),
+        At::Own => crate::properties::is_own_row(row),
     }
 }
 

@@ -181,6 +181,17 @@ pub(crate) const ADOPT_ROW: &str = "frame/frame.adopt";
 /// The row key of Frame of the lists in the project's Properties.
 pub(crate) const LISTS_FRAME_ROW: &str = "project/lists.form";
 
+/// The row path of a field of the project's own: `own.<key>`.
+pub const OWN: &str = "own.";
+
+/// The row of Project properties ▸ Fields of your own that makes a new field.
+pub const OWN_NEW_ROW: &str = "project/own.new";
+
+/// Whether `row` is a field of the project's own or the row that makes one.
+pub fn is_own_row(row: &PropRow) -> bool {
+    row.path.starts_with(OWN)
+}
+
 /// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles).
 pub fn opens_choices(row: &PropRow) -> bool {
     // A tagged value that is one of its words, or that holds none (a device numbered by the default scheme), offers

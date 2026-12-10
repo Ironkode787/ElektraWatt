@@ -10,29 +10,20 @@ use ew_api::commands::SetManyFields;
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use crate::properties::{EditRoute, FieldType, PropRow, PropertySheet, RowAction, RowLabel, RowValue};
+use crate::properties::{
+    EditRoute, FieldType, OWN, OWN_NEW_ROW, PropRow, PropertySheet, RowAction, RowLabel, RowValue,
+};
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use ew_api::commands::DefineUserProp;
 use ew_api::commands::RemoveUserProp;
 use ew_api::commands::RenameUserProp;
 
-/// The row path of a field of the project's own: `own.<key>`.
-pub const OWN: &str = "own.";
-
-/// The row of Project properties ▸ Fields of your own that makes a new field.
-pub const OWN_NEW_ROW: &str = "project/own.new";
-
 /// New field of your own…'s action.
 const FIELD_NEW: &str = "field.new";
 
 /// Rename…'s action.
 const FIELD_RENAME: &str = "field.rename";
-
-/// Whether `row` is a field of the project's own or the row that makes one.
-pub fn is_own_row(row: &PropRow) -> bool {
-    row.path.starts_with(OWN)
-}
 
 /// The key of the field of the project's own that row `key` shows (`page/own.order` → `order`); `None` for another row
 /// and for the row that makes one.

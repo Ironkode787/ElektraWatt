@@ -712,7 +712,7 @@ fn field_help_keys(kind: &str, path: &str) -> [String; 2] {
     }
     // A field of the project's own is one row of every name (`own.<key>`), and the row that makes one is `own.new`;
     // a strip's accessory rows share one explanation, which names no kind (their labels do).
-    let generic = match path.strip_prefix(crate::shell::properties::own_fields::OWN) {
+    let generic = match path.strip_prefix(crate::properties::OWN) {
         Some("new") => "own.new".to_owned(),
         Some(_) => "own".to_owned(),
         None if path.starts_with("derived.accessory.") => "derived.accessory".to_owned(),
