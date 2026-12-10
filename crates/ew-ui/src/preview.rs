@@ -25,6 +25,7 @@ use egui::text::LayoutJob;
 use egui::{Align, Layout, RichText, Ui};
 use ew_viewmodel::key;
 use ew_viewmodel::preview::PreviewNotice;
+use ew_viewmodel::properties::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::var_type_word;
@@ -1005,7 +1006,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         if let CardOrigin::Macro(m) = &card.origin {
             inset(ui, &mut |ui| macro_block(ui, m, events));
         }
-        if let CardOrigin::Part(p) = &card.origin {
+        if let CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {
             inset(ui, &mut |ui| part_block(ui, p));
         }
         ui.add_space(t.space_2);
@@ -1018,11 +1019,11 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             .show(ui, |ui| {
                 // An Arrange and route card's figures and rows scroll with the lists (wheel and bar), so that the
                 // pane keeps its height and leaves the page in view.
-                if let CardOrigin::Arrange(a) = &card.origin {
+                if let CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {
                     inset(ui, &mut |ui| arrange_block(ui, a, events));
                     ui.add_space(t.space_2);
                 }
-                if let CardOrigin::Cabinet(c) = &card.origin {
+                if let CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
                     inset(ui, &mut |ui| cabinet_block(ui, c, events));
                     ui.add_space(t.space_2);
                 }

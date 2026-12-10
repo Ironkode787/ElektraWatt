@@ -5,6 +5,7 @@
 //! cabinet's other part, Auto-fill rail and Give location, each a dialog whose refusal reads as a sentence.
 
 use super::*;
+use crate::properties::CabinetOrigin;
 use crate::shell::forms::{NEW_LOCATION, new_location_field};
 use ew_api::AnyCommand;
 use ew_api::commands::SetFields;
@@ -684,7 +685,7 @@ impl ShellModel {
         self.preview_host_card_as(
             &plan.command,
             key!("reason-enclosure-set-part"),
-            crate::shell::CardOrigin::Part(Box::new(card)),
+            crate::shell::CardOrigin::Cabinet(CabinetOrigin::Part(Box::new(card))),
         )
     }
 

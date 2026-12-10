@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
-use crate::properties::{ArrangeCard, ArrangeRow, Card};
+use crate::properties::{ArrangeCard, ArrangeRow, CabinetOrigin, Card};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::{Outcome, ShellModel};
@@ -107,7 +107,7 @@ impl ShellModel {
         let out = self.preview_host_card_as(
             &params,
             key!("reason-arrange"),
-            CardOrigin::Arrange(Box::new(card)),
+            CardOrigin::Cabinet(CabinetOrigin::Arrange(Box::new(card))),
         );
         self.tools.arranged = self.forked_page(&folio);
         out
@@ -136,7 +136,7 @@ impl ShellModel {
     /// The open Arrange and route card, while it is current.
     fn arrange_card(&self) -> Option<&ArrangeCard> {
         let card = self.property_grid.card.as_ref()?;
-        let CardOrigin::Arrange(a) = &card.origin else {
+        let CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin else {
             return None;
         };
         (self.revision() == Some(card.preview.base_rev)).then_some(a.as_ref())
@@ -178,7 +178,7 @@ impl ShellModel {
     /// changes). Refused without an Arrange and route card or with neither parameter.
     pub(crate) fn act_layout_arrange_tick(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(card) = self.property_grid.card.as_ref().and_then(|c| match &c.origin {
-            CardOrigin::Arrange(a) => Some(a.as_ref().clone()),
+            CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) => Some(a.as_ref().clone()),
             _ => None,
         }) else {
             return Outcome::refused(key!("reason-arrange-tick"));
@@ -236,7 +236,7 @@ impl ShellModel {
     /// toast says what moved and what was routed.
     pub(in crate::shell) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
         let toast = match &card.origin {
-            CardOrigin::Arrange(a) => strings::format(
+            CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) => strings::format(
                 key!("toast-arrange-applied"),
                 &[
                     &strings::render(&crate::shell::wiring::route_folio(&a.folio)),

@@ -13,6 +13,7 @@ use crate::common;
 use common::{Tmp, done, select_ids};
 use ew_viewmodel::ew_api::Text;
 use ew_viewmodel::navigators::table::GestureCellText;
+use ew_viewmodel::properties::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;
@@ -45,7 +46,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
         // The notices and the rows are in the lines above.
         CardOrigin::Reorder { .. } | CardOrigin::Bulk { .. } => {}
         CardOrigin::Macro(m) => out.extend(m.conflict_lines()),
-        CardOrigin::Part(p) => {
+        CardOrigin::Cabinet(CabinetOrigin::Part(p)) => {
             out.push(strings::render(&p.title));
             out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));
             out.extend(p.pins.iter().map(|(_, line)| strings::render(line)));
@@ -59,7 +60,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
             out.push(strings::render(lead));
             out.extend(words(rows));
         }
-        CardOrigin::Arrange(a) => {
+        CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) => {
             out.extend(words(&[a.lead.clone(), a.now.clone(), a.then.clone()]));
             out.extend(
                 a.parts
@@ -70,7 +71,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
             );
             out.extend(words(&a.ways));
         }
-        CardOrigin::Cabinet(c) => out.push(strings::render(&c.lead)),
+        CardOrigin::Cabinet(CabinetOrigin::Route(c)) => out.push(strings::render(&c.lead)),
         CardOrigin::Wires(w) => {
             out.extend(w.lead.iter().map(strings::render));
             out.extend(words(&w.lines));
@@ -184,7 +185,7 @@ fn a_cabinet_route_card_follows_the_language() {
     done(&mut s, "layout.route", json!({}));
     assert!(matches!(
         s.property_grid().card().map(|c| &c.origin),
-        Some(CardOrigin::Cabinet(_))
+        Some(CardOrigin::Cabinet(CabinetOrigin::Route(_)))
     ));
     follows_the_language(&mut s, 1);
 }

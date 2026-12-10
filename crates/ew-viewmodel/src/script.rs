@@ -989,12 +989,10 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         CardOrigin::Bulk { .. }
         | CardOrigin::Table { .. }
         | CardOrigin::Macro(_)
-        | CardOrigin::Part(_)
         | CardOrigin::PasteVersions(_)
         | CardOrigin::PasteUpdate { .. }
         | CardOrigin::TableImport(_)
         | CardOrigin::Route { .. }
-        | CardOrigin::Arrange(_)
         | CardOrigin::Cabinet(_)
         | CardOrigin::Wires(_)
         | CardOrigin::PageCopy { .. } => format!(

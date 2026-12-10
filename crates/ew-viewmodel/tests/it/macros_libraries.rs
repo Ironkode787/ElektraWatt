@@ -17,6 +17,7 @@ use common::{Tmp, done, refused, row_key, user_library};
 use ew_api::library::{LibraryTiers, Registry};
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::{NavKind, NavRole};
+use ew_viewmodel::properties::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use ew_viewmodel::strings;
@@ -810,7 +811,7 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
 fn card_said(shell: &ShellModel) -> Vec<String> {
     let mut out = vec![ew_viewmodel::script::card_summary(shell).expect("the card's line")];
     out.extend(shell.preview_pane().notices().iter().map(|n| n.text()));
-    if let Some(CardOrigin::Part(p)) = shell.property_grid().card().map(|c| &c.origin) {
+    if let Some(CardOrigin::Cabinet(CabinetOrigin::Part(p))) = shell.property_grid().card().map(|c| &c.origin) {
         out.push(strings::render(&p.title));
         out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));
         out.extend(p.boxes.iter().chain(&p.drawn).map(strings::render));
@@ -893,7 +894,7 @@ fn a_part_card_follows_the_language() {
     assert!(
         matches!(
             shell.property_grid().card().map(|c| &c.origin),
-            Some(CardOrigin::Part(_))
+            Some(CardOrigin::Cabinet(CabinetOrigin::Part(_)))
         ),
         "the cabinet's card: {:?}",
         shell.property_grid().card().map(|c| &c.origin)

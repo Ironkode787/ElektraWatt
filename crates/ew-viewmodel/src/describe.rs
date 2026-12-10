@@ -20,7 +20,7 @@ use crate::canvas::{CanvasPage, mm3, round_tenth};
 use crate::key;
 use crate::navigator::RowKind;
 use crate::navigators::table::GestureCellText;
-use crate::properties::{Provenance, RowValue};
+use crate::properties::{CabinetOrigin, Provenance, RowValue};
 use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
@@ -762,7 +762,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     }
                 }
                 // A cabinet's Route card names its origin, its lead and its rows by group.
-                if let crate::shell::CardOrigin::Cabinet(c) = &card.origin {
+                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
                     line.push_str(&format!(" cabinet \"{}\"", user(&strings::render(&c.lead))));
                     for g in c.columns().groups() {
                         if !g.heading.is_empty() {
@@ -777,7 +777,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     }
                 }
                 // The Arrange and route card names its origin, its lead, its figures and its rows.
-                if let crate::shell::CardOrigin::Arrange(a) = &card.origin {
+                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {
                     let said = |t: &ew_api::Text| strings::render(t);
                     line.push_str(&format!(
                         " arrange \"{}\" \"{}\" \"{}\"",
@@ -815,7 +815,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 lines.push(line);
                 // The part card names its origin, the field diff, the devices, the BOM
                 // rows and a fork's note.
-                if let crate::shell::CardOrigin::Part(p) = &card.origin {
+                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {
                     if let Some(last) = lines.last_mut() {
                         last.push_str(" part");
                     }

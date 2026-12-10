@@ -25,7 +25,7 @@ use crate::canvas::{CanvasBackend, HEADLESS_PANE};
 use crate::key;
 use crate::layout::{Layout, PaneKind};
 use crate::navigator::PageNavigator;
-use crate::properties::{ArrangeCard, MacroInsert, PartCard, PasteChoice, TableImportCard, WiresCard};
+use crate::properties::{CabinetOrigin, MacroInsert, PasteChoice, TableImportCard, WiresCard};
 use crate::settings::{self, Settings};
 use crate::status;
 use crate::strings;
@@ -492,10 +492,6 @@ pub enum CardOrigin {
     /// A macro's insertion from the Macros navigator (`macro.insert`, FR-MAC-005): the card in the Preview tab
     /// with the conflicts the user decides on before Apply; a refused preview (a prevent rule) still shows them.
     Macro(Box<MacroInsert>),
-    /// Another cabinet for an enclosure's device (`layout.enclosure.set_part`): the card in the Preview tab with
-    /// each surface whose size changes, what then lies outside its surface, where the datum stays and whether the
-    /// plate stays. (The sheet's Save and Save of his parts ask in `Dialog::SavePart`, not in a card.)
-    Part(Box<PartCard>),
     /// The paste choice: a paste whose fragment carries another version of a held library copy; the card in
     /// the Preview tab lists the copies and offers Use the project's copy and Update the project's copy (`paste.resolve`).
     /// It previews nothing: its result is the refusal, so Apply stays blocked.
@@ -509,9 +505,6 @@ pub enum CardOrigin {
     /// A table round trip's file read against a navigator's table (`navigator.import_table`): the card in the Preview tab with the counts and the per-cell list; Apply commits the import's one
     /// `fields.set_many`.
     TableImport(Box<TableImportCard>),
-    /// Arrange and route (`layout.arrange`, docs/design/06a-drafting.md §7.3): the card in the Preview tab with the plan's
-    /// rows; Apply commits the plan's `layout.apply`.
-    Arrange(Box<ArrangeCard>),
     /// Route (`layout.route`) over routes a person drew: the card in the Preview tab with the plan's
     /// lead line and one row per connection left unrouted; Apply commits the plan's `layout.apply`.
     Route {
@@ -527,9 +520,9 @@ pub enum CardOrigin {
         /// read once from the plan's `layout.apply` where the card is made.
         ghost: Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)>,
     },
-    /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
-    /// commits its one `layout.route`.
-    Cabinet(Box<crate::properties::CabinetCard>),
+    /// A card that cabinet alone opens: Route on a panel page, Arrange and route, another cabinet for an enclosure's
+    /// device.
+    Cabinet(CabinetOrigin),
     /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
     /// which plan it again, its lines and its lead; Apply commits the one renumber.
     Wires(Box<WiresCard>),
@@ -557,13 +550,11 @@ impl CardOrigin {
             CardOrigin::Bulk { .. } => "bulk",
             CardOrigin::Table { .. } => "table",
             CardOrigin::Macro(_) => "macro",
-            CardOrigin::Part(_) => "part",
             CardOrigin::PasteVersions(_) => "paste",
             CardOrigin::PasteUpdate { .. } => "update",
             CardOrigin::TableImport(_) => "table-import",
             CardOrigin::Route { .. } => "route",
-            CardOrigin::Arrange(_) => "arrange",
-            CardOrigin::Cabinet(_) => "cabinet",
+            CardOrigin::Cabinet(origin) => origin.word(),
             CardOrigin::Wires(_) => "wires",
             CardOrigin::PageCopy { .. } => "page-copy",
         }

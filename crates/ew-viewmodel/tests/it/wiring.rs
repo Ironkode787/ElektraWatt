@@ -15,6 +15,7 @@ use common::{
     Tmp, actual_size, at, canvas, click_at, cursor, describe_line, done, grid_point, refused, sheet, tables,
 };
 use ew_api::output::{PageTables, TableConnection, TableCp, TableEnd};
+use ew_viewmodel::properties::CabinetOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::tools::route_edit::GripMove;
 use ew_viewmodel::tools::{MarkerKind, OverlayItem, WireKind};
@@ -1933,7 +1934,7 @@ fn an_arrange_card_follows_the_language() {
     let mut s = coils_out_of_line(&tmp);
     done(&mut s, "layout.arrange", json!({}));
     let said = |s: &ShellModel| {
-        let Some(CardOrigin::Arrange(a)) = s.property_grid().card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Cabinet(CabinetOrigin::Arrange(a))) = s.property_grid().card().map(|c| c.origin.clone()) else {
             panic!("an Arrange and route card")
         };
         let render = ew_viewmodel::strings::render;

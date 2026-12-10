@@ -33,7 +33,7 @@ use super::tools::Kept;
 use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::layout::PaneKind;
 use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
-use crate::properties::{Card, PendingEdit};
+use crate::properties::{CabinetOrigin, Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::strings;
@@ -115,10 +115,10 @@ impl Frame {
         if let crate::shell::CardOrigin::Route { lead, .. } = &card.origin {
             return Some(strings::render(lead));
         }
-        if let crate::shell::CardOrigin::Arrange(a) = &card.origin {
+        if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {
             return Some(strings::render(&a.lead));
         }
-        if let crate::shell::CardOrigin::Cabinet(c) = &card.origin {
+        if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
             return Some(strings::render(&c.lead));
         }
         if let crate::shell::CardOrigin::PageCopy { lead, .. } = &card.origin {

@@ -5,8 +5,8 @@
 
 use crate::key;
 use crate::properties::{
-    Card, ChoiceKind, Choices, EditBuffer, PendingEdit, Popup, PropRow, Provenance, RowAction, RowMenuItem,
-    RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
+    CabinetOrigin, Card, ChoiceKind, Choices, EditBuffer, PendingEdit, Popup, PropRow, Provenance, RowAction,
+    RowMenuItem, RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
 };
 use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
@@ -804,7 +804,7 @@ impl ShellModel {
             return self.apply_paste_update_card(card);
         }
         // A cabinet's Route card stores its ways and says how many.
-        if matches!(card.origin, CardOrigin::Cabinet(_)) {
+        if matches!(card.origin, CardOrigin::Cabinet(CabinetOrigin::Route(_))) {
             return self.apply_cabinet_card(card);
         }
         // A route card commits its plan and says what it routed.
@@ -812,14 +812,14 @@ impl ShellModel {
             return self.apply_route_card(card);
         }
         // An Arrange and route card commits its plan and says what moved and what it routed.
-        if matches!(card.origin, CardOrigin::Arrange(_)) {
+        if matches!(card.origin, CardOrigin::Cabinet(CabinetOrigin::Arrange(_))) {
             return self.apply_arrange_card(card);
         }
         // A bulk card is a renumber dialog's, Renumber wires…'s and Copy pages…'s.
         if matches!(
             card.origin,
             CardOrigin::Bulk { .. }
-                | CardOrigin::Part(_)
+                | CardOrigin::Cabinet(CabinetOrigin::Part(_))
                 | CardOrigin::PageCopy { .. }
                 | CardOrigin::Wires(_)
         ) {

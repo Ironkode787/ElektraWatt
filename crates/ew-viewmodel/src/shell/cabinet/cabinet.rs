@@ -9,7 +9,7 @@
 use ew_api::output::Uuid;
 use serde_json::{Map, Value};
 
-use crate::properties::{CabinetCard, Card, chip_words};
+use crate::properties::{CabinetCard, CabinetOrigin, Card, chip_words};
 
 use crate::shell::CardOrigin;
 use crate::shell::{Outcome, ShellModel};
@@ -86,12 +86,12 @@ impl ShellModel {
         self.preview_host_card_as(
             &command,
             key!("reason-route"),
-            CardOrigin::Cabinet(Box::new(CabinetCard {
+            CardOrigin::Cabinet(CabinetOrigin::Route(Box::new(CabinetCard {
                 route,
                 folio: folio.to_owned(),
                 lead,
                 picked: None,
-            })),
+            }))),
         )
     }
 
@@ -103,7 +103,7 @@ impl ShellModel {
             .card
             .as_mut()
             .and_then(|c| match &mut c.origin {
-                CardOrigin::Cabinet(c) => Some(c),
+                CardOrigin::Cabinet(CabinetOrigin::Route(c)) => Some(c),
                 _ => None,
             })
         else {
@@ -125,7 +125,7 @@ impl ShellModel {
     /// Apply on a cabinet card: the plan is stored in one step, and the toast says what it routed, or the ways it
     /// removed when it routed nothing.
     pub(in crate::shell) fn apply_cabinet_card(&mut self, card: Card) -> Outcome {
-        let CardOrigin::Cabinet(c) = &card.origin else {
+        let CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin else {
             return Outcome::Done;
         };
         let routed = c.route.laid().count();
@@ -179,7 +179,7 @@ impl ShellModel {
             .property_grid
             .card
             .as_ref()
-            .is_some_and(|c| matches!(c.origin, CardOrigin::Cabinet(_)))
+            .is_some_and(|c| matches!(c.origin, CardOrigin::Cabinet(CabinetOrigin::Route(_))))
         {
             return Vec::new();
         }
@@ -235,7 +235,7 @@ impl ShellModel {
     pub fn cabinet_way_wire(&self, group: usize, i: usize) -> Option<Uuid> {
         let _ = group;
         match &self.property_grid.card.as_ref()?.origin {
-            CardOrigin::Cabinet(c) => c.route.ways.get(i).map(|w| w.wire),
+            CardOrigin::Cabinet(CabinetOrigin::Route(c)) => c.route.ways.get(i).map(|w| w.wire),
             _ => None,
         }
     }
@@ -249,7 +249,7 @@ impl ShellModel {
             .as_ref()
             .filter(|c| self.revision() == Some(c.preview.base_rev))
             .and_then(|card| match &card.origin {
-                CardOrigin::Cabinet(c) => Some((card, c)),
+                CardOrigin::Cabinet(CabinetOrigin::Route(c)) => Some((card, c)),
                 _ => None,
             })
         else {

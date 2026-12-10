@@ -342,6 +342,33 @@ pub(crate) fn chip_words(percent: i128, limit: u8, over: bool) -> String {
     }
 }
 
+/// The cards that cabinet alone opens, held by `CardOrigin::Cabinet` (ADR-0035 amendment 5, decision 4). They stand in
+/// the frame with the cards they hold, as the frame names them: a card's lead, its title and its Apply.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CabinetOrigin {
+    /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
+    /// commits its one `layout.route`.
+    Route(Box<CabinetCard>),
+    /// Arrange and route (`layout.arrange`, docs/design/06a-drafting.md §7.3): the card in the Preview tab with the plan's
+    /// rows; Apply commits the plan's `layout.apply`.
+    Arrange(Box<ArrangeCard>),
+    /// Another cabinet for an enclosure's device (`layout.enclosure.set_part`): the card in the Preview tab with
+    /// each surface whose size changes, what then lies outside its surface, where the datum stays and whether the
+    /// plate stays. (The sheet's Save and Save of his parts ask in `Dialog::SavePart`, not in a card.)
+    Part(Box<PartCard>),
+}
+
+impl CabinetOrigin {
+    /// The transcript's word (`cabinet`, `arrange`, `part`).
+    pub fn word(&self) -> &'static str {
+        match self {
+            CabinetOrigin::Route(_) => "cabinet",
+            CabinetOrigin::Arrange(_) => "arrange",
+            CabinetOrigin::Part(_) => "part",
+        }
+    }
+}
+
 /// What a table import card shows and commits.
 #[derive(Clone, PartialEq, Debug)]
 pub struct TableImportCard {
@@ -656,8 +683,8 @@ impl Card {
     pub fn command(&self) -> &str {
         match &self.origin {
             CardOrigin::Route { .. } => strings::text(key!("action-layout-route")),
-            CardOrigin::Arrange(_) => strings::text(key!("action-layout-arrange")),
-            CardOrigin::Cabinet(_) => strings::text(key!("action-layout-route")),
+            CardOrigin::Cabinet(CabinetOrigin::Arrange(_)) => strings::text(key!("action-layout-arrange")),
+            CardOrigin::Cabinet(CabinetOrigin::Route(_)) => strings::text(key!("action-layout-route")),
             CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
             _ => strings::command_title(&self.preview.name),
         }
