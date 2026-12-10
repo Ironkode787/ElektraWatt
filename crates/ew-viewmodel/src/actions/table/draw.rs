@@ -40,7 +40,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["I"],
             editable_page,
             None,
-            |s, _| s.act_open_picker(crate::tools::PickerMode::Place),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_open_picker(crate::tools::PickerMode::Place)
+            },
         ),
     ))),
     keeps_banner(in_canvas(placed(
@@ -53,7 +56,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+I"],
             device_page,
             None,
-            |s, _| s.act_open_picker(crate::tools::PickerMode::Parts),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_open_picker(crate::tools::PickerMode::Parts)
+            },
         ),
     ))),
     // Draw ▸ Place ▸ Terminal…: its own small form (strip, kind, part, how many, from which number, a new strip's tag),

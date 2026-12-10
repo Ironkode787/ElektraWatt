@@ -1079,7 +1079,9 @@ pub(super) fn two_strip_terminals(m: &ShellModel) -> Result<(), Text> {
 /// (headless: open).
 pub(super) fn strips_editor(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    m.strip_editor_shown().map_err(Into::into)
+    m.lens::<schematic::State>()
+        .strip_editor_shown()
+        .map_err(Into::into)
 }
 
 /// Swap cores: a writable project with the Cables navigator open and focused (headless: open).
