@@ -108,7 +108,7 @@ HUD; chips avoid it (§7.4).
    (EW-POT-013)").
    A reason (`reason-*`, the words a refused or disabled
    command shows in the status line, a tooltip or a menu) ends without a full stop, also when it holds two clauses
-   ("That action does not apply to this row; its menu shows the ones that do"); an error message (`error-*`), a toast
+   ("This row is a heading: its members are set in the rows under it"); an error message (`error-*`), a toast
    and a banner are sentences and end with one. A command's words are lower-case, to stand after a title; a refusal
    shown alone (in a banner, a toast, the status line, beside a dialog's buttons, under a form's fields or at the
    foot of a part's sheet) starts as a sentence, where the window draws it (`strings::sentence_start`). A line that
