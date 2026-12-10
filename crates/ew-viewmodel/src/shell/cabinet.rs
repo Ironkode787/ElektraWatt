@@ -3,6 +3,8 @@
 
 //! The cabinet area: the layout and its tools.
 
+// The sections of the describe text that read this area alone.
+mod describe;
 // Placing on a panel page.
 pub(in crate::shell) mod layout;
 // Surface…: the page of a face of a cabinet.

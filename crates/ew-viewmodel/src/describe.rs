@@ -20,7 +20,8 @@ use crate::canvas::{CanvasPage, mm3, round_tenth};
 use crate::key;
 use crate::navigator::RowKind;
 use crate::navigators::table::GestureCellText;
-use crate::properties::{CabinetOrigin, Provenance, RowValue};
+use crate::properties::{Provenance, RowValue};
+use crate::shell::cabinet;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
@@ -761,48 +762,9 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                         line.push_str(&format!(" \"{}\"", user(&strings::render(r))));
                     }
                 }
-                // A cabinet's Route card names its origin, its lead and its rows by group.
-                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
-                    line.push_str(&format!(" cabinet \"{}\"", user(&strings::render(&c.lead))));
-                    for g in c.columns().groups() {
-                        if !g.heading.is_empty() {
-                            line.push_str(&format!(" \"{}\"", user(&g.heading)));
-                        }
-                        for r in &g.rows {
-                            line.push_str(&format!(" \"{}\"", user(&r.cells.join(" · "))));
-                        }
-                        if let Some(t) = &g.tick {
-                            line.push_str(&format!(" \"{}\"", user(&t.words)));
-                        }
-                    }
-                }
-                // The Arrange and route card names its origin, its lead, its figures and its rows.
-                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {
-                    let said = |t: &ew_api::Text| strings::render(t);
-                    line.push_str(&format!(
-                        " arrange \"{}\" \"{}\" \"{}\"",
-                        user(&said(&a.lead)),
-                        user(&said(&a.now)),
-                        user(&said(&a.then))
-                    ));
-                    for r in a.parts.iter().chain(&a.wires) {
-                        let tick = if r.ticked { "[x]" } else { "[ ]" };
-                        line.push_str(&format!(
-                            " {tick} \"{}\" \"{}\"",
-                            user(&said(&r.name)),
-                            user(&said(&r.words))
-                        ));
-                    }
-                    for r in &a.left {
-                        line.push_str(&format!(
-                            " left \"{}\" \"{}\"",
-                            user(&said(&r.name)),
-                            user(&said(&r.words))
-                        ));
-                    }
-                    for w in &a.ways {
-                        line.push_str(&format!(" \"{}\"", user(&said(w))));
-                    }
+                // A cabinet's cards name their origin, and Route and Arrange and route their lead and rows.
+                if let crate::shell::CardOrigin::Cabinet(origin) = &card.origin {
+                    model.lens::<cabinet::State>().card_line(origin, &mut line);
                 }
                 // The quick-fix card names its origin and the finding's rule.
                 if let crate::shell::CardOrigin::QuickFix { rule } = &card.origin {
@@ -815,45 +777,8 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 lines.push(line);
                 // The part card names its origin, the field diff, the devices, the BOM
                 // rows and a fork's note.
-                if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {
-                    if let Some(last) = lines.last_mut() {
-                        last.push_str(" part");
-                    }
-                    for (member, old, new) in &p.fields {
-                        lines.push(format!(
-                            "  field \"{}\" \"{}\" \"{}\"",
-                            user(&strings::render(member)),
-                            user(&strings::render(old)),
-                            user(&strings::render(new))
-                        ));
-                    }
-                    for d in &p.devices {
-                        lines.push(format!("  device \"{}\"", user(d)));
-                    }
-                    for r in &p.removed {
-                        lines.push(format!("  removed \"{}\"", user(&strings::render(r))));
-                    }
-                    for r in &p.added {
-                        lines.push(format!("  added \"{}\"", user(&strings::render(r))));
-                    }
-                    for r in &p.changed {
-                        lines.push(format!("  changed \"{}\"", user(&strings::render(r))));
-                    }
-                    for r in &p.lost {
-                        lines.push(format!("  lost \"{}\"", user(r)));
-                    }
-                    for r in &p.kept {
-                        lines.push(format!("  kept \"{}\"", user(r)));
-                    }
-                    for r in p.drawn.iter().chain(&p.boxes) {
-                        lines.push(format!("  box \"{}\"", user(&strings::render(r))));
-                    }
-                    if p.fork {
-                        lines.push(format!(
-                            "  note \"{}\"",
-                            strings::text(key!("part-edit-fork-note"))
-                        ));
-                    }
+                if let crate::shell::CardOrigin::Cabinet(origin) = &card.origin {
+                    model.lens::<cabinet::State>().part_card_lines(origin, lines);
                 }
             }
         }
