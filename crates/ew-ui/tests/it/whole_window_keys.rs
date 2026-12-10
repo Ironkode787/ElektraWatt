@@ -169,3 +169,25 @@ fn escape_leaves_parts_opened_from_the_start_page() {
     assert_eq!(h.state().shell().screen(), Screen::Start, "Escape is Parts' Back");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Tab passes the window's bar (the app menu, quick access, the tabs, the command search) on its way to the wizard:
+/// each control it stops on shows its focus ring, enabled or not, where the first dozen presses showed nothing.
+#[test]
+fn every_stop_of_tab_on_the_way_to_the_wizard_shows_its_ring() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    // The bar's foot: the first stop below it is the wizard's.
+    let bar = h.get_by_label(strings::text(key!("commandbar-search"))).rect().bottom();
+    for _ in 0..40 {
+        press(&mut h, Modifiers::NONE, Key::Tab);
+        let (label, rect) = focused(&h).expect("Tab gave the focus to a control");
+        assert!(ringed(&h, rect), "{label} has the focus and shows no ring");
+        if rect.top() > bar {
+            h.state_mut().shell_mut().shutdown();
+            return;
+        }
+    }
+    panic!("Tab never reached the wizard's first step");
+}

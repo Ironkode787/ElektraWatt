@@ -262,7 +262,8 @@ click). Focus is visible and moves in a logical order: menu → toolbar → left
 dock → status bar (F6). Nothing traps focus, and Escape closes every dialog (NFR-A11Y-01). A screen that takes the
 whole window as a flow of its own (the first run, the company-standard wizard) is modal as a dialog is: every key is its
 own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
-page). Every button shows the focus ring while it has the keyboard.
+page). Every button shows the focus ring while it has the keyboard, the bar's own controls too (the app menu, quick
+access, the tabs, a greyed one included, and the command search), which Tab passes before the window below.
 
 ### 10.3 Colour, patterns and icons
 

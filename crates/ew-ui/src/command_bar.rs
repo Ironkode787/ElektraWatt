@@ -431,6 +431,13 @@ pub(crate) fn state_overlay(ui: &Ui, t: &Tokens, response: &Response, enabled: b
         .rect_filled(response.rect, theme::radius(radius), colour.color32());
 }
 
+/// The states of a control of the bar: hover or pressed on an enabled one ([`state_overlay`]), and the keyboard focus
+/// ring on the focused one, enabled or not (doc 16a §6.1): Tab passes every one of them on its way to the window below.
+fn bar_state(ui: &Ui, t: &Tokens, response: &Response, enabled: bool, radius: f32) {
+    state_overlay(ui, t, response, enabled, radius);
+    crate::components::focus_ring(ui, response, radius);
+}
+
 /// Paints the icon named `key` (a registry key) in `rect`.
 pub(crate) fn paint_icon(ui: &Ui, key: &str, rect: Rect, colour: egui::Color32, stroke: f32) {
     if let Some(id) = IconId::from_key(key) {
@@ -487,9 +494,9 @@ fn command_button(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect) -> (Respon
         ui.painter()
             .rect_filled(rect, theme::radius(t.radius_md), t.accent_subtle.color32());
     }
-    state_overlay(ui, t, &response, b.enabled, t.radius_md);
+    bar_state(ui, t, &response, b.enabled, t.radius_md);
     if let Some(c) = &chevron {
-        state_overlay(ui, t, c, b.enabled, t.radius_md);
+        bar_state(ui, t, c, b.enabled, t.radius_md);
     }
     let (icon_colour, text_colour) = if !b.enabled {
         (t.text_disabled, t.text_disabled)
@@ -649,7 +656,7 @@ fn menu_button(ui: &Ui, t: &Tokens, id: Id, rect: Rect, label: &str, icon: &str)
             sense: Sense::click(),
         },
     );
-    state_overlay(ui, t, &response, true, t.radius_md);
+    bar_state(ui, t, &response, true, t.radius_md);
     let colour = t.text_primary.color32();
     let icon_rect = Rect::from_min_size(
         pos2(rect.left() + t.space_icon, rect.center().y - t.icon_sm / 2.0),
@@ -696,7 +703,7 @@ fn tab_button(
     // A tab is selected, not toggled (egui maps `selected` to AccessKit's toggled state).
     ui.ctx()
         .accesskit_node_builder(response.id, |n| n.set_selected(active));
-    state_overlay(ui, t, &response, enabled, t.radius_md);
+    bar_state(ui, t, &response, enabled, t.radius_md);
     let (font, colour) = if active {
         (theme::font(&t.type_body_strong), t.text_primary)
     } else if enabled {
@@ -894,7 +901,7 @@ impl CommandBarHost {
             n.set_has_popup(egui::accesskit::HasPopup::Menu);
             n.set_expanded(open);
         });
-        state_overlay(ui, t, &response, true, t.radius_md);
+        bar_state(ui, t, &response, true, t.radius_md);
         let mark = Rect::from_min_size(
             pos2(app.left() + t.space_3, cy - t.icon_sm / 2.0),
             Vec2::splat(t.icon_sm),
@@ -965,7 +972,7 @@ impl CommandBarHost {
             )
             .tip(tooltip(b));
             offer_help(&response, b);
-            state_overlay(ui, t, &response, b.enabled, t.radius_sm);
+            bar_state(ui, t, &response, b.enabled, t.radius_sm);
             let colour = if b.enabled {
                 t.text_secondary
             } else {
@@ -1213,7 +1220,7 @@ fn workspace_switch(
                 .rect_filled(rect, theme::radius(t.radius_sm), t.surface_panel.color32());
             (chosen_font.clone(), t.text_primary)
         } else {
-            state_overlay(ui, t, &response, true, t.radius_sm);
+            bar_state(ui, t, &response, true, t.radius_sm);
             (theme::font(&t.type_small), t.text_secondary)
         };
         ui.painter().text(
@@ -1336,6 +1343,7 @@ fn next_step(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect, labelled: bool,
     )
     .tip(tooltip(b));
     offer_help(&response, b);
+    crate::components::focus_ring(ui, &response, t.radius_md);
     let (fill, text) = if !b.enabled {
         (t.border_subtle, t.text_disabled)
     } else if response.hovered() {
