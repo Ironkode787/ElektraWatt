@@ -445,16 +445,6 @@ impl ShellModel {
         }
     }
 
-    /// The extensions File ▸ Import… takes, its file dialog's filter: a QElectroTech project, a project archive, the
-    /// drawings and EPLAN's data.
-    pub fn import_extensions() -> Vec<&'static str> {
-        ["qet", "ewz"]
-            .into_iter()
-            .chain(crate::shell::DrawingKind::EXTENSIONS.iter().map(|(e, _)| *e))
-            .chain(crate::shell::EplanKind::EXTENSIONS.iter().map(|(e, _)| *e))
-            .collect()
-    }
-
     pub(crate) fn act_import_qet(&mut self, p: &Map<String, Value>) -> Outcome {
         if self.has_project()
             && let Some(outcome) = self.guard_unsaved("file.import_qet", p)

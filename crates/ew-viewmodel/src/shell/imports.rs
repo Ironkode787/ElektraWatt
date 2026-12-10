@@ -221,3 +221,13 @@ pub enum EplanStep {
         saved: bool,
     },
 }
+
+/// The extensions File ▸ Import… takes, its file dialog's filter: a QElectroTech project, a project archive, the
+/// drawings and EPLAN's data.
+pub(super) fn import_extensions() -> Vec<&'static str> {
+    ["qet", "ewz"]
+        .into_iter()
+        .chain(DrawingKind::EXTENSIONS.iter().map(|(e, _)| *e))
+        .chain(EplanKind::EXTENSIONS.iter().map(|(e, _)| *e))
+        .collect()
+}

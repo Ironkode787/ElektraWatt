@@ -5,7 +5,7 @@
 //! save starts with and its filters. The desktop program builds its native dialog from it; the window says nothing of
 //! its own.
 
-use super::ShellModel;
+use super::imports::import_extensions;
 use crate::key;
 use crate::strings;
 
@@ -235,7 +235,7 @@ impl Prompt {
                 None,
                 vec![filter(
                     strings::text(key!("prompt-import-filter")),
-                    &ShellModel::import_extensions(),
+                    &import_extensions(),
                 )],
             ),
             // A DWG import's converter: any program file.
