@@ -16,6 +16,7 @@ use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::fluid;
 use crate::shell::outputs;
+use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::start;
@@ -61,7 +62,7 @@ pub(super) fn writable_page(m: &ShellModel) -> Result<(), Text> {
 /// The project can be written and shows a page of a list (List columns…, Rows of your own…).
 pub(super) fn writable_list(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.shows_list() {
+    if m.lens::<pages::State>().shows_list() {
         Ok(())
     } else {
         Err(key!("reason-no-list-page").into())
@@ -71,7 +72,7 @@ pub(super) fn writable_list(m: &ShellModel) -> Result<(), Text> {
 /// The project can be written and shows a page of a list, or a legend is selected on its page (List columns…).
 pub(super) fn writable_columns(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.shows_list() || m.selected_legend().is_some() {
+    if m.lens::<pages::State>().shows_list() || m.lens::<pages::State>().selected_legend().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-list-or-legend").into())
@@ -89,7 +90,7 @@ pub(super) fn writable_columns_named(m: &ShellModel, p: &Map<String, Value>) -> 
 /// A list page is on show (Export list…), else why not in words.
 pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
-    if m.shows_list() {
+    if m.lens::<pages::State>().shows_list() {
         Ok(())
     } else {
         Err(key!("reason-no-list-page").into())
@@ -209,7 +210,7 @@ pub(super) fn open_ports_selected(m: &ShellModel) -> Result<(), Text> {
 /// The project can be written and has an open revision (Approve, Release, Set author).
 pub(super) fn open_revision(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.open_revision_label().is_some() {
+    if m.lens::<pages::State>().open_revision_label().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-open-revision").into())
@@ -235,7 +236,7 @@ pub(super) fn bridged_terminals(m: &ShellModel) -> Result<(), Text> {
 /// The project can be written and has a released revision that is not withdrawn (Withdraw).
 pub(super) fn released_revision(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.released_labels().is_empty() {
+    if m.lens::<pages::State>().released_labels().is_empty() {
         Err(key!("reason-no-released-revision").into())
     } else {
         Ok(())
@@ -245,7 +246,7 @@ pub(super) fn released_revision(m: &ShellModel) -> Result<(), Text> {
 /// An incomplete release was found when the project opened and is not settled yet.
 pub(super) fn incomplete_release(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.has_incomplete_release() {
+    if m.lens::<pages::State>().has_incomplete_release() {
         Ok(())
     } else {
         Err(key!("reason-no-incomplete-release").into())
@@ -1722,7 +1723,7 @@ pub(super) fn frame_editable(m: &ShellModel) -> Result<(), Text> {
     if m.canvas().is_none() {
         return Err(key!("reason-frame-open-page").into());
     }
-    if m.frame_facts().is_some() {
+    if m.lens::<pages::State>().frame_facts().is_some() {
         Ok(())
     } else {
         Err(key!("reason-frame-none").into())

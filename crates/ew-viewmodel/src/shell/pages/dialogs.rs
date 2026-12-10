@@ -8,11 +8,12 @@
 
 use serde_json::json;
 
+use super::State;
 use super::text_styles::{TextStylesDialog, face_words, group_words};
 use crate::describe::user;
 use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec, close, small};
 use crate::key;
-use crate::shell::ShellModel;
+use crate::shell::whole::Area;
 use crate::strings::{self, Key};
 
 /// A dialog that pages alone opens.
@@ -71,7 +72,7 @@ impl PagesCardOrigin {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The specification of pages' dialog `dialog` (`dialogs::spec`).
     pub(crate) fn dialog_spec(&self, dialog: &PagesDialog) -> DialogSpec {
         match dialog {
@@ -90,7 +91,7 @@ impl ShellModel {
 }
 
 /// Text styles: Standard sizes and Reset all beside Close; the table is the dialog's own.
-fn text_styles_spec(model: &ShellModel) -> DialogSpec {
+fn text_styles_spec(model: &Area<State>) -> DialogSpec {
     let writable = model.is_writable();
     let act = |key: Key<'_>, action: &'static str| DialogButton {
         disabled: (!writable).then(|| strings::text(key!("reason-read-only")).to_owned()),
@@ -111,7 +112,7 @@ fn text_styles_spec(model: &ShellModel) -> DialogSpec {
 }
 
 /// The lines of the Text styles dialog.
-fn text_styles_dialog_lines(model: &ShellModel, d: &TextStylesDialog, lines: &mut Vec<String>) {
+fn text_styles_dialog_lines(model: &Area<State>, d: &TextStylesDialog, lines: &mut Vec<String>) {
     for row in model.text_style_rows() {
         lines.push(format!(
             "  style \"{}\"{} {}: {} mm, {}{}{}",

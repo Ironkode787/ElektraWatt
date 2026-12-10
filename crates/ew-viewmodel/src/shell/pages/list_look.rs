@@ -27,12 +27,13 @@ use ew_api::output::{
 };
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::properties::LISTS_FRAME_ROW;
 use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::whole::Area;
 use crate::shell::{
-    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
-    string_param,
+    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, TICK, TICKED, failed, string_param,
 };
 use crate::strings::{self, Key};
 use ew_api::commands::SetManyFields;
@@ -118,7 +119,7 @@ fn text_or_null(text: &str) -> Value {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Whether the page on show is a page of a list (a generated page).
     pub(crate) fn shows_list(&self) -> bool {
         self.page_rows()
@@ -579,7 +580,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The lists that print on pages of their own (the page-oriented report blocks), each with its form.
     fn list_blocks(&self) -> Vec<(ew_api::output::Uuid, ew_api::output::Uuid)> {
         let Some(project) = &self.project else {

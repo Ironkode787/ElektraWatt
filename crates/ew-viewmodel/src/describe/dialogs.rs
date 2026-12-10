@@ -3,8 +3,9 @@
 
 //! The describe text's lines of the dialog on show, one step per dialog that needs more than a few.
 
-#[allow(clippy::wildcard_imports)]
 use super::*;
+#[allow(clippy::wildcard_imports)]
+use crate::shell::pages;
 
 pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
     let Some(d) = model.dialog() else {
@@ -105,7 +106,7 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
             .lens::<crate::shell::start::State>()
             .dialog_lines(d, &spec, lines),
         // A dialog of pages': its own read.
-        Dialog::Pages(d) => model.dialog_lines(d, lines),
+        Dialog::Pages(d) => model.lens::<pages::State>().dialog_lines(d, lines),
     }
     for b in spec.buttons() {
         match &b.disabled {
@@ -147,7 +148,7 @@ fn form_dialog_lines(
         lines.push(format!("  label \"{}\"", user(line)));
     }
     if form.action.starts_with("revision.") {
-        for item in model.revision_list() {
+        for item in model.lens::<pages::State>().revision_list() {
             lines.push(format!("  item \"{}\"", user(item)));
         }
     }

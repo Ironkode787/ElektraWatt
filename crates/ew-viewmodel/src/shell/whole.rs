@@ -238,6 +238,10 @@ impl Whole {
     pub(in crate::shell) fn sync_views(&mut self) {
         ShellModel::sync_views(&mut self.shell)
     }
+    /// [`ShellModel::dismiss_tool`].
+    pub(in crate::shell) fn dismiss_tool(&mut self) -> Outcome {
+        ShellModel::dismiss_tool(&mut self.shell)
+    }
 }
 
 impl Whole {

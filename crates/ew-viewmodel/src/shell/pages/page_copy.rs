@@ -10,11 +10,13 @@
 use super::dialogs::PagesCardOrigin;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::properties::Card;
 use crate::shell::CardOrigin;
 use crate::shell::forms::{COPY_PAGES, FormDialog, FormField, FormTable};
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
 use crate::strings;
 use ew_api::commands::{Command as _, CopyPages};
 
@@ -62,7 +64,7 @@ fn copy_refused(out: Outcome) -> Outcome {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The structure nodes the form offers to replace: those the copied `pages` and their devices stand in (their own or
     /// their section's, `Session::copied_page_nodes`), each by its ID and full designation (`=PLANT.P01`), in the one
     /// order of the structure, after "none: the copies keep their function and location".

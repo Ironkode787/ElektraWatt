@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::key;
 use crate::shell::cabinet;
+use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
@@ -192,7 +193,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // A dialog of start's: its own read.
         Dialog::Start(d) => model.lens::<crate::shell::start::State>().dialog_spec(d),
         // A dialog of pages': its own read.
-        Dialog::Pages(d) => model.dialog_spec(d),
+        Dialog::Pages(d) => model.lens::<pages::State>().dialog_spec(d),
         // A dialog of outputs': its own read.
         Dialog::Outputs(d) => model.lens::<crate::shell::outputs::State>().dialog_spec(d),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
@@ -672,7 +673,7 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
                         )
                         .collect()
                 }
-                "page.title_block" => model.title_block_notes(),
+                "page.title_block" => model.lens::<pages::State>().title_block_notes(),
                 "project.check_level" => vec![strings::text(key!("check-level-purpose")).to_owned()],
                 "project.save_as_template" => vec![strings::text(key!("save-template-text")).to_owned()],
                 _ => Vec::new(),
@@ -690,6 +691,7 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
 /// action with `confirm` (the window adds the date it reads).
 fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec {
     let (body, label, can_confirm) = model
+        .lens::<pages::State>()
         .revision_dialog()
         .map_or((Vec::new(), String::new(), false), |(b, l, c)| {
             (b.to_vec(), l.to_owned(), c)
@@ -710,7 +712,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogS
     if form.action == "revision.incomplete" {
         // Completing an incomplete release asks, like a release: the confirmation of
         // Complete release or Discard archive has Cancel as the Primary and its act as the danger button.
-        if let Some(how) = model.settle_stage() {
+        if let Some(how) = model.lens::<pages::State>().settle_stage() {
             return DialogSpec {
                 primary: cancel(),
                 danger: Some(DialogButton::new(
@@ -720,7 +722,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogS
                 ..base
             };
         }
-        let (complete, discard) = model.incomplete_choices();
+        let (complete, discard) = model.lens::<pages::State>().incomplete_choices();
         let mut secondary = Vec::new();
         if complete {
             secondary.push(DialogButton::new(
@@ -742,7 +744,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogS
     }
     if !can_confirm {
         // A dialog that names its step offers it: Save and go on, Set revision author….
-        return match model.revision_step() {
+        return match model.lens::<pages::State>().revision_step() {
             Some(crate::shell::RevisionStep::Save) => DialogSpec {
                 primary: DialogButton::new(
                     key!("dialog-save-go-on"),

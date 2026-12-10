@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::pages;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -32,7 +33,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 open_revision,
                 None,
-                |s, p| s.act_revision_set_author(p),
+                |s, p| s.lens_mut::<pages::State>().act_revision_set_author(p),
             ),
         ),
     ),
@@ -53,7 +54,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 open_revision,
                 None,
-                |s, p| s.act_revision_approve(p),
+                |s, p| s.lens_mut::<pages::State>().act_revision_approve(p),
             ),
         ),
     ),
@@ -74,7 +75,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 open_revision,
                 None,
-                |s, p| s.act_revision_release(p),
+                |s, p| s.lens_mut::<pages::State>().act_revision_release(p),
             ),
         ),
     ),
@@ -90,7 +91,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, _| s.act_lists_revisions(),
+            |s, _| s.lens_mut::<pages::State>().act_lists_revisions(),
         ),
     ),
     with_params(
@@ -102,7 +103,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             released_revision,
             grp(Group::Revision),
-            |s, p| s.act_revision_withdraw(p),
+            |s, p| s.lens_mut::<pages::State>().act_revision_withdraw(p),
         ),
     ),
     with_params(
@@ -114,7 +115,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             incomplete_release,
             grp(Group::Revision),
-            |s, p| s.act_revision_incomplete(p),
+            |s, p| s.lens_mut::<pages::State>().act_revision_incomplete(p),
         ),
     ),
     keeps_banner(act(

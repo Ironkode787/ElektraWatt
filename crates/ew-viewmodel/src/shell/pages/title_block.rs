@@ -12,9 +12,11 @@
 use ew_api::AnyCommand;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::shell::title_block_paths::{FIELDS, PEOPLE, Source, people};
-use crate::shell::{Dialog, FormDialog, FormField, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, FormDialog, FormField, Outcome, failed, string_param};
 use crate::strings::{self, Key};
 use ew_api::DynCommand;
 use ew_api::commands::Command as _;
@@ -103,7 +105,7 @@ fn name_party(parties: &mut Vec<Value>, role: &str, text: String) {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// A name typed into a person's row: the party of that role named so, in one `fields.set` of the parties.
     pub(in crate::shell) fn commit_person(&mut self, key: &str, text: &str) -> Option<Outcome> {
         let role = key.strip_prefix(PEOPLE)?;
@@ -139,7 +141,7 @@ fn edit(kind: KindName, target: Uuid, path: &str, value: Value) -> SetFields {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Whether this session may name a revision's author (`revision.set_author` is a person's step at the window).
     fn may_set_author(&self) -> bool {
         let origin = self.origin();

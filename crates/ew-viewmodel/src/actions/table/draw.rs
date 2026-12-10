@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::cabinet;
+use crate::shell::pages;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -116,7 +117,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 has_pages,
                 None,
-                |s, p| s.act_structure_show(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_show(p),
             ),
         ),
     )),
@@ -147,7 +148,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             has_pages,
             None,
-            |s, p| s.act_structure_more_aspects(p),
+            |s, p| s.lens_mut::<pages::State>().act_structure_more_aspects(p),
         )),
     )),
     with_params(
@@ -161,7 +162,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_structure_assign(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_assign(p),
             ),
         )),
     ),
@@ -176,7 +177,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_structure_move_node(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_move_node(p),
             ),
         )),
     ),
@@ -191,7 +192,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_structure_merge(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_merge(p),
             ),
         )),
     ),
@@ -206,7 +207,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_structure_delete(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_delete(p),
             ),
         )),
     ),
@@ -221,7 +222,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_structure_move_layout(p),
+                |s, p| s.lens_mut::<pages::State>().act_structure_move_layout(p),
             ),
         )),
     ),
@@ -664,7 +665,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             has_pages,
             None,
-            |s, p| s.act_frame_cell_shows(p),
+            |s, p| s.lens_mut::<pages::State>().act_frame_cell_shows(p),
         )),
     )),
     // The Wire tool, the proposals' Tab, route edit, the junction sequence editor and
@@ -2207,7 +2208,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 None,
-                |s, p| s.act_text_styles_open(p),
+                |s, p| s.lens_mut::<pages::State>().act_text_styles_open(p),
             ),
         ),
     ),

@@ -18,6 +18,7 @@ use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
 use crate::shell::ShellModel;
 use crate::shell::cabinet;
+use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::start;
 use crate::strings;
@@ -868,7 +869,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         }));
         items.extend(item("page.new"));
         // A list's page exports its list as a file (doc 13-workshop-lists).
-        if model.shows_list() {
+        if model.lens::<pages::State>().shows_list() {
             items.extend(item("lists.export"));
         }
         if model.canvas().is_some_and(|c| c.page().panel.is_none()) {
@@ -1087,7 +1088,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         items.extend(item("rep.reset_texts"));
     }
     // A legend chooses its printed columns as a list does (doc 09 §3.8).
-    if model.selected_legend().is_some() {
+    if model.lens::<pages::State>().selected_legend().is_some() {
         items.extend(item("report_block.columns"));
         // An embedded legend becomes its layout's legend page (doc 12 §5.4).
         items.extend(item("report_block.legend_to_page"));
@@ -1563,8 +1564,11 @@ pub fn hud(model: &ShellModel) -> HudModel {
     };
     // Edit frame: the card's sentence as its target, and its HUD's Split, Join, Picture… and Done.
     if name == "frame" {
-        target = model.frame_facts().map(|f| model.frame_card(&f));
-        buttons.extend(model.frame_hud_buttons());
+        target = model
+            .lens::<pages::State>()
+            .frame_facts()
+            .map(|f| model.lens::<pages::State>().frame_card(&f));
+        buttons.extend(model.lens::<pages::State>().frame_hud_buttons());
     }
     HudModel {
         tool: action,

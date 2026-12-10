@@ -15,13 +15,14 @@ use ew_api::output::{FrameFacts, Id};
 use ew_api::symbols::schema::Counting;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::properties::{
     Category, EditRoute, FRAME_KIND, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction,
     RowValue,
 };
-use crate::shell::whole::run_handler;
-use crate::shell::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{FormField, Mode, Outcome, Prompt, failed, string_param};
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
 use ew_api::commands::EditForm;
@@ -87,7 +88,7 @@ fn template_path(template: &str) -> Option<&str> {
     (!path.is_empty() && !path.contains(['{', '}'])).then_some(path)
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The frame of the page in view, as the canvas holds it.
     pub fn frame_facts(&self) -> Option<Arc<FrameFacts>> {
         self.canvas().and_then(|c| c.page().frame.clone())
@@ -905,7 +906,7 @@ impl ShellModel {
         Some(match row {
             // The cell waits for the field New field of your own… makes: its form in the window, `field.new` in a script.
             SHOWS_ROW if text == SHOWS_NEW_FIELD => {
-                self.areas.pages.frame_field_cell = cells.first().copied();
+                self.state_mut().frame_field_cell = cells.first().copied();
                 match self.mode {
                     Mode::Gui => run_handler!(self, "field.new", &Map::new()),
                     Mode::Headless => Outcome::Done,
@@ -951,7 +952,7 @@ impl ShellModel {
         scope: &str,
         value: &str,
     ) -> Option<Outcome> {
-        let cell = self.areas.pages.frame_field_cell.take()?;
+        let cell = self.state_mut().frame_field_cell.take()?;
         let mut field = json!({"cell": cell, "label": name, "scope": scope});
         if !value.is_empty() {
             field["value"] = json!(value);
@@ -1131,7 +1132,7 @@ fn put_axis(grid: &mut SetFrameGrid, axis: &str, set: GridAxis) {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The open Columns and rows card's command (`frame.set_grid`), if one is open. It was previewed, so it reads.
     fn grid_pending(&self) -> Option<SetFrameGrid> {
         let card =
@@ -1375,7 +1376,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Title block ▸ Its own (`own`): a copy of the block for this frame alone (`form.make_own`, the frame forked first
     /// when it is not the project's own); Shared with the other frames: the frame names the block the frame defaults
     /// share again (`form.edit`), the copy staying unused until purged.

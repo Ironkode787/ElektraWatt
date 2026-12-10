@@ -22,6 +22,10 @@ impl Whole {
     ) -> Option<R> {
         ShellModel::with_tool(&mut self.shell, f)
     }
+    /// [`ShellModel::terminal_part_note`].
+    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
+        ShellModel::terminal_part_note(&self.shell)
+    }
     /// [`ShellModel::catalogue`].
     pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
         ShellModel::catalogue(&mut self.shell)

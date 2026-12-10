@@ -28,12 +28,13 @@ use ew_api::{
 };
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::revision_state::{RevisionState, RevisionStep};
 use crate::shell::tools::command_failed;
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -293,7 +294,7 @@ fn release_words(e: &ReleaseError, paths: &[PathBuf]) -> String {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // Reading
 
@@ -320,9 +321,25 @@ impl ShellModel {
         }
     }
 
+    /// The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of the
+    /// same project (another project opened, or this one opened again, is a new epoch and says nothing). The three values
+    /// are the project's epoch, its revision and [`Self::released_label`], all read before the action.
+    pub(in crate::shell) fn say_revision_opened(
+        &mut self,
+        (epoch, rev, released): (Option<u64>, Option<u64>, Option<String>),
+    ) {
+        if let Some(last) = released
+            && self.project_epoch() == epoch
+            && self.revision() != rev
+            && let Some(open) = self.open_revision_label()
+        {
+            self.notify_revision_opened(&open, &last);
+        }
+    }
+
     /// The toast of the change that opened revision `open` after the release `last`: "This change opens revision
     /// V2.0: V1.0 stays as released", with Revisions.
-    pub(in crate::shell) fn notify_revision_opened(&mut self, open: &str, last: &str) {
+    fn notify_revision_opened(&mut self, open: &str, last: &str) {
         let text = strings::format(key!("toast-revision-opened"), &[open, last]);
         let offer = self.session_validity().map(|v| {
             crate::notifications::Offer::steps(
@@ -1154,7 +1171,7 @@ impl ShellModel {
 
     /// Opens the offer of the incomplete release in hand.
     fn open_incomplete(&mut self) -> Outcome {
-        let Some(found) = &self.frame.revision.incomplete else {
+        let Some(found) = &self.revision.incomplete else {
             return Outcome::Done;
         };
         let mut body = vec![strings::format(
@@ -1172,8 +1189,10 @@ impl ShellModel {
         if found.unproven.is_some() {
             body.push(strings::text(key!("revision-incomplete-unproven")).to_owned());
         }
-        self.frame.revision.label = found.label.clone();
-        self.frame.revision.blocked = found.refusal.is_some() && found.unproven.is_some();
+        let label = found.label.clone();
+        let blocked = found.refusal.is_some() && found.unproven.is_some();
+        self.revision.label = label;
+        self.revision.blocked = blocked;
         self.revision.body = body;
         self.revision.list = Vec::new();
         self.open_revision_form(

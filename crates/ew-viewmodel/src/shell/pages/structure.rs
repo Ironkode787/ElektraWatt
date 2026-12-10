@@ -12,13 +12,15 @@ use ew_api::output::{Id, Uuid};
 use ew_api::symbols::schema::StructureNode;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
 use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, structure_node_options};
 use crate::shell::forms::{FormDialog, FormField};
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, failed, gated, string_param};
 use crate::strings;
 use ew_api::commands::MergeStructureNodes;
 use ew_api::commands::MoveStructureNode;
@@ -65,7 +67,7 @@ fn layout_spaces_of(session: &ew_api::Session) -> Vec<(Uuid, String, Option<Uuid
     session.layout_spaces()
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Whether the Structure navigator shows secondary (unpopulated) aspects as well as Function & Location.
     pub fn structure_show_all_aspects(&self) -> bool {
         self.structure_show_all_aspects

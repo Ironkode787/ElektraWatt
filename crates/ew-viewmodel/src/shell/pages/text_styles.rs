@@ -30,8 +30,10 @@ use ew_api::output::TypefaceState;
 use ew_units::Nm;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
-use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Outcome, Prompt, failed, string_param};
 use crate::strings::{self, Key};
 use ew_api::commands::SetProjectSettings;
 use ew_api::commands::SetTypeface;
@@ -193,7 +195,7 @@ pub fn rows_of(styles: &[EffectiveStyle]) -> Vec<TextStyleRow> {
     rows
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The open project's text styles as the page lists them; empty without a project.
     pub fn text_style_rows(&self) -> Vec<TextStyleRow> {
         let Some(p) = &self.project else {
@@ -348,7 +350,7 @@ impl ShellModel {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let limit = ew_api::MAX_TYPEFACE_BYTES;
-        let too_large = |me: &mut ShellModel| {
+        let too_large = |me: &mut Self| {
             me.text_styles_refused(strings::format(
                 key!("error-typeface-too-large"),
                 &[&name, &(limit / 1024).to_string()],

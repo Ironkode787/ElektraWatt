@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::cabinet;
+use crate::shell::pages;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Page, New page.
@@ -53,7 +54,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             frame_editable,
             None,
-            |s, _| s.act_frame_edit(),
+            |s, _| s.lens_mut::<pages::State>().act_frame_edit(),
         ),
     ),
     // The Edit frame tool's choice, its HUD's Split, Join, Picture… and Del's Clear.
@@ -66,7 +67,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable_page,
             None,
-            |s, p| s.act_frame_choose(p),
+            |s, p| s.lens_mut::<pages::State>().act_frame_choose(p),
         )),
     ),
     with_params(
@@ -78,7 +79,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable_page,
             None,
-            |s, p| s.act_frame_split(p),
+            |s, p| s.lens_mut::<pages::State>().act_frame_split(p),
         )),
     ),
     hidden(act(
@@ -88,7 +89,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable_page,
         None,
-        |s, _| s.act_frame_join(),
+        |s, _| s.lens_mut::<pages::State>().act_frame_join(),
     )),
     hidden(act(
         "frame.clear",
@@ -97,7 +98,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable_page,
         None,
-        |s, _| s.act_frame_clear(),
+        |s, _| s.lens_mut::<pages::State>().act_frame_clear(),
     )),
     hidden(act(
         "frame.own_page",
@@ -106,7 +107,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable_page,
         None,
-        |s, _| s.act_frame_own_page(),
+        |s, _| s.lens_mut::<pages::State>().act_frame_own_page(),
     )),
     // Use the frames of a template…: the frame's Properties row, and the palette.
     with_params(
@@ -118,7 +119,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             slot(Menu::Page),
-            |s, p| s.act_frame_adopt(p),
+            |s, p| s.lens_mut::<pages::State>().act_frame_adopt(p),
         ),
     ),
     with_params(
@@ -130,7 +131,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable_page,
             None,
-            |s, p| s.act_frame_picture(p),
+            |s, p| s.lens_mut::<pages::State>().act_frame_picture(p),
         )),
     ),
     // Page ▸ Frame ▸ Title block fields…: the focused page's title-block fields in one form, for the title block's
@@ -146,7 +147,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable_page,
             None,
-            |s, p| s.act_page_title_block(p),
+            |s, p| s.lens_mut::<pages::State>().act_page_title_block(p),
         ),
     ),
     // Page, Connection grid…: the page's grid, asked and fitted where it holds items.
@@ -259,7 +260,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             place(Group::Order, 4, CommandSize::Small, None),
             "copy",
             act("pages.copy", Command, Menu::Page, &[], writable, None, |s, p| {
-                s.act_pages_copy(p)
+                s.lens_mut::<pages::State>().act_pages_copy(p)
             }),
         ),
     ),

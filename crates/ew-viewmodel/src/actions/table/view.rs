@@ -10,6 +10,7 @@ use super::super::enabled::*;
 use super::super::*;
 use crate::shell::cabinet;
 use crate::shell::outputs;
+use crate::shell::pages;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -311,7 +312,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     writable_columns,
                     None,
-                    |s, p| s.act_report_block_columns(p),
+                    |s, p| s.lens_mut::<pages::State>().act_report_block_columns(p),
                 ),
             ),
         ),
@@ -328,7 +329,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable_list,
                 None,
-                |s, p| s.act_report_block_rows(p),
+                |s, p| s.lens_mut::<pages::State>().act_report_block_rows(p),
             ),
         ),
     ),
@@ -469,7 +470,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     list_shown,
                     None,
-                    |s, p| s.act_list_export(p),
+                    |s, p| s.lens_mut::<pages::State>().act_list_export(p),
                 ),
             ),
         ),

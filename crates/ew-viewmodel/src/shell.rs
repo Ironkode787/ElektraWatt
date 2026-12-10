@@ -1193,7 +1193,11 @@ impl ShellModel {
             .symbol_editor()
             .is_none()
             .then(|| self.notes.newest_serial());
-        let (epoch, rev, released) = (self.project_epoch(), self.revision(), self.released_label());
+        let before = (
+            self.project_epoch(),
+            self.revision(),
+            self.lens::<pages::State>().released_label(),
+        );
         // A command of the project's window (any but the place's own, `parts.*`, and its card's, `preview.*`) run while
         // Parts shows over it (from the command search, a key, a script): where it changed what the window shows (a
         // pane in front, the tool, the page), which Parts hides, Parts gives way and the window shows what it did; with
@@ -1205,13 +1209,7 @@ impl ShellModel {
         self.lens_mut::<parts::State>().give_way(&outcome, behind);
         // The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of
         // the same project (another project opened, or this one opened again, is a new epoch and says nothing).
-        if let Some(last) = released
-            && self.project_epoch() == epoch
-            && self.revision() != rev
-            && let Some(open) = self.open_revision_label()
-        {
-            self.notify_revision_opened(&open, &last);
-        }
+        self.lens_mut::<pages::State>().say_revision_opened(before);
         // A package fix's card gone, its dialog comes back.
         self.lens_mut::<outputs::State>().return_to_package();
         // The page's toasts leave the screen when the symbol editor takes the window: they speak of the page,
@@ -1335,7 +1333,7 @@ impl ShellModel {
         } else if idle && self.rename_pin_at_pointer() {
             // A double click on a pin of a drawn box renames it in place.
             Outcome::Done
-        } else if idle && self.pointer_on_frame() {
+        } else if idle && self.lens::<pages::State>().pointer_on_frame() {
             // A double click on the title block or the rulers changes the frame on the page (doc 09 §3.9).
             crate::shell::whole::run_handler!(self, "frame.edit", &Map::new())
         } else {

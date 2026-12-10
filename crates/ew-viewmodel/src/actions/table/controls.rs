@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::start;
 
@@ -329,7 +330,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_text_styles_set(p),
+            |s, p| s.lens_mut::<pages::State>().act_text_styles_set(p),
         )),
     ),
     with_params(
@@ -341,7 +342,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_text_styles_reset(p),
+            |s, p| s.lens_mut::<pages::State>().act_text_styles_reset(p),
         )),
     ),
     hidden(act(
@@ -351,7 +352,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, _| s.act_text_styles_standard(),
+        |s, _| s.lens_mut::<pages::State>().act_text_styles_standard(),
     )),
     // The Standard typeface's font file (doc 09 §4.8).
     with_params(
@@ -363,7 +364,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_text_styles_typeface(p),
+            |s, p| s.lens_mut::<pages::State>().act_text_styles_typeface(p),
         )),
     ),
     hidden(act(
@@ -373,7 +374,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, _| s.act_text_styles_typeface_clear(),
+        |s, _| s.lens_mut::<pages::State>().act_text_styles_typeface_clear(),
     )),
     // The property grid's own controls: the window and the headless mode dispatch them.
     keeps_banner(with_params(
