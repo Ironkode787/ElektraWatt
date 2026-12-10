@@ -366,8 +366,8 @@ fn the_dialogs_refuse_in_place_and_headless_names_the_missing_parameter() {
     s.shutdown();
 }
 
-/// PV3: every card origin opens in the Preview tab (the focus stays), its `card` line unchanged; a commit while it
-/// is open makes it stale; closing the tab cancels the card.
+/// PV3: every card origin but the find pane's replace opens in the Preview tab (the focus stays), its `card` line
+/// unchanged; a commit while it is open makes it stale; closing the tab cancels the card.
 #[test]
 fn every_origin_opens_the_tab_and_closing_it_cancels() {
     let tmp = Tmp::new("pv3");
@@ -423,7 +423,7 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     let closed = shell.layout().without(PaneKind::Preview);
     shell.set_layout(closed, 1.0);
     assert!(shell.property_grid().card().is_none(), "closed in the window");
-    // Find: a replace card.
+    // Find: a replace card is the find pane's (doc 16-panels §7.6): it opens no tab, and closing a tab does not cancel it.
     done(&mut shell, "find.open_replace", json!({}));
     done(&mut shell, "find.text", json!({"text": "Spare"}));
     done(&mut shell, "find.replacement", json!({"text": "Reserve"}));
@@ -432,11 +432,14 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     done(&mut shell, "find.run", json!({}));
     done(&mut shell, "find.replace_all", json!({}));
     assert_eq!(state(&shell)["card"]["origin"], "find");
-    assert!(shell.preview_shown());
+    assert!(!shell.preview_shown(), "the replace card opens no tab");
+    assert!(preview_section(&shell).is_empty());
     assert_eq!(
         lines_with(&shell, "card ")[0],
         "card ready \"fields.set_many\" targets 2 changes 2 tags 0 xrefs 0"
     );
+    // A tab the person opens shows the card's lists as it does for every card.
+    done(&mut shell, "preview.show", json!({"on": true}));
     assert!(
         preview_section(&shell)
             .iter()
@@ -447,9 +450,13 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     // The 2 entities print without a `more` line; the page closes the section.
     assert!(!preview_section(&shell).iter().any(|l| l.starts_with("  more ")));
     assert_eq!(preview_section(&shell).last().unwrap(), "  page \"201\"");
+    done(&mut shell, "preview.show", json!({"on": false}));
+    assert!(
+        shell.property_grid().card().is_some(),
+        "closing the tab leaves the replace card"
+    );
     done(&mut shell, "preview.cancel", json!({}));
-    // The card opened the tab, so the tab closes with it.
-    assert!(!shell.preview_shown(), "the tab the card opened closes");
+    assert!(!shell.preview_shown());
     assert!(preview_section(&shell).is_empty());
     done(&mut shell, "find.close", json!({}));
     // Reorder: the Pages navigator's card.

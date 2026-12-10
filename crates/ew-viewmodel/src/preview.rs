@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Preview tab (FR-UI-022): the one card of the window (every origin: the property
-//! grid's, the find pane's replace, the parts import's, the Pages navigator's reorder and the renumber dialogs' `bulk`)
-//! shown in a dockable tab of the bottom dock, with its Summary, Entities, Tags, Xrefs and Pages.
+//! grid's, the parts import's, the Pages navigator's reorder and the renumber dialogs' `bulk`) shown in a dockable tab
+//! of the bottom dock, with its Summary, Entities, Tags, Xrefs and Pages; but the find pane's replace, whose card shows
+//! inside the find pane (doc 16-panels §7.6) and opens no tab.
 //!
 //! **One preview, one model.** The card stays the property grid's state ([`crate::properties::Card`]); this module
 //! keeps only what the tab adds: the card's labelled records (`Session::preview_entities`, one call per card, kept with

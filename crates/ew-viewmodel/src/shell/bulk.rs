@@ -162,9 +162,11 @@ impl Frame {
 
     /// The Preview tab follows the card (module documentation): a new card fetches its lists and shows the tab; a card
     /// whose tab was closed is cancelled; no card forgets the lists and, when the card chain opened the tab, closes it
-    /// (a tab the user opened by hand stays; a fitted, untouched view refits to the freed space).
+    /// (a tab the user opened by hand stays; a fitted, untouched view refits to the freed space). A find and replace's
+    /// card is the exception (doc 16-panels §7.6): it shows inside the find pane, so it neither opens the tab nor is
+    /// cancelled with it; its lists are fetched for a tab the person opens.
     pub(super) fn sync_preview(&mut self) {
-        let Some(key) = self.property_grid.card().map(card_key) else {
+        let Some(card) = self.property_grid.card() else {
             let close = self.preview.key.is_some() && self.preview.opened_by_card;
             self.preview.clear();
             if close && self.preview_shown() {
@@ -216,7 +218,11 @@ impl Frame {
             return;
         };
         bump(calls, |c| c.preview_entities += 1);
-        self.preview.entities = project.session.preview_entities(preview);
+        self.preview.entities = crate::preview::item_entities(
+            &card.preview.name,
+            preview,
+            project.session.preview_entities(preview),
+        );
         // A copy of pages says first what it leaves out and what continues outside it; a move what stays; an update
         // what changes.
         self.preview.notices = match &card.origin {
@@ -421,7 +427,7 @@ impl Frame {
             Err(e) => return super::tools::command_failed(&e, &command.params),
         };
         let derived = project.session.derived_diff(&preview);
-        let changes = preview.diff().len();
+        let changes = crate::preview::item_count(&command.name, &preview);
         let edit = PendingEdit::for_command(command.clone());
         self.property_grid.card = Some(Card {
             preview: PreviewState {
