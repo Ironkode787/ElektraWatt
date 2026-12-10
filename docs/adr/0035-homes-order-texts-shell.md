@@ -337,8 +337,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
      functions that their areas offer (test 6; from frame files 156, from other areas 113, counted with test 2's
      functions in their areas, so the handler of `bus.put_station` and `put_station_here` call schematic from
      plc). Not in that count: 61 paths that name an area's type, constant or free function from frame files (44)
-     and other areas (17), each by test 5; and about 38 reads of an area's state by its field, from frame files
-     (start's 18, schematic's 4, pages' 3) and other areas (pages' by outputs 8 and by start 5), each a function
+     and other areas (17), each by test 5; and about 33 reads of an area's state by its field, from frame files
+     (start's 18, schematic's 4, pages' 3) and other areas (pages' by outputs 8; start reads none of pages', only the
+     frame's `revision` and `symbol_editor`, whose types pages and parts take down by test 5), each a function
      the owning area offers. The window (`ew-ui` and the program) reads 88 functions of the areas, the tests 103,
      34 of them the tests alone; 102 are not in a face already. These count a name defined once in the sources;
      21 more names the window or the tests call are defined elsewhere too, and each area's package counts its own
