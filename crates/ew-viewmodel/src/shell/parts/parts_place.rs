@@ -23,13 +23,14 @@ use serde_json::{Map, Value};
 
 use super::part_dialog::{card_fields, draft_refusal, matches_text, plug_description};
 use crate::key;
+use crate::layout::PaneKind;
 use crate::properties::PartCard;
 use crate::shell::Frame;
 use crate::shell::parts_place::{
     Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, field_label, lives_word,
 };
 use crate::shell::whole::{Area, run_handler};
-use crate::shell::{Dialog, Outcome, Prompt, failed, flag, string_param};
+use crate::shell::{Dialog, Outcome, Prompt, Screen, failed, flag, string_param};
 use crate::strings;
 use ew_api::commands::DeletePartCopy;
 
@@ -1284,9 +1285,23 @@ impl Area<State> {
         out
     }
 
+    /// What the project's window shows that Parts hides while it shows its list and sheet: the panes in front (each
+    /// pane the layout holds that is shown in its place, not the tabs behind it nor their order), the tool and the
+    /// page; `None` while Parts does not show, or shows a drawing (which refuses the window's other commands itself).
+    pub(in crate::shell) fn behind_parts(&self) -> Option<(Vec<PaneKind>, &'static str, usize)> {
+        (self.screen() == Screen::Parts && self.symbol_editor().is_none()).then(|| {
+            let layout = &self.panes.layout;
+            let mut shown: Vec<PaneKind> = (layout.panes().into_iter())
+                .filter(|p| layout.shown_in_place_of(*p) == Some(*p))
+                .collect();
+            shown.sort_by_key(|p| p.key());
+            (shown, self.tool().name(), self.page_index())
+        })
+    }
+
     /// Closing step of a dispatch: Parts gives way when the command that ran, one of the project's window, changed what
-    /// the window shows behind it. `behind` is what it showed before the command ([`Whole::behind_parts`](crate::shell::whole::Whole::behind_parts)); with changes
-    /// not saved, Back asks first.
+    /// the window shows behind it. `behind` is what it showed before the command ([`Self::behind_parts`]); with
+    /// changes not saved, Back asks first.
     pub(in crate::shell) fn give_way(
         &mut self,
         outcome: &Outcome,
@@ -1299,7 +1314,16 @@ impl Area<State> {
             let _ = self.act_parts_back(&Map::new());
         }
     }
+}
 
+/// Whether the action `id` is one of the Parts place's own, by its namespace: the place's (`parts.*`) and its card's
+/// (`preview.*`, the card of a Save stands beside the sheet). Such a command stays in Parts whatever it changes in the
+/// project's window ([`ShellModel::dispatch`](crate::shell::ShellModel::dispatch)).
+pub(in crate::shell) fn belongs_to_parts(id: &str) -> bool {
+    id.starts_with("parts.") || id.starts_with("preview.")
+}
+
+impl Area<State> {
     /// `parts.back {save?, discard?, show?}`: returns to where the person came from: the part dialog with the open part
     /// under its cursor, the form that asked for a part, else the project's window; with `show`, that device on its page
     /// (the heading's "-102Q1 uses it"). While the open part has changes not saved the window asks Save, Discard or

@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 use crate::actions;
 use crate::canvas::{CanvasBackend, HEADLESS_PANE};
 use crate::key;
-use crate::layout::{Layout, PaneKind};
+use crate::layout::Layout;
 use crate::navigator::PageNavigator;
 use crate::properties::{MacroInsert, PasteChoice, TableImportCard, WiresCard};
 use crate::settings::{self, Settings};
@@ -693,13 +693,6 @@ pub struct DispatchEntry {
 #[cfg(debug_assertions)]
 pub type IdSourceFactory = fn() -> Box<dyn IdSource + Send>;
 
-/// Whether the action `id` is one of the Parts place's own, by its namespace: the place's (`parts.*`) and its card's
-/// (`preview.*`, the card of a Save stands beside the sheet). Such a command stays in Parts whatever it changes in the
-/// project's window ([`ShellModel::dispatch`]).
-fn belongs_to_parts(id: &str) -> bool {
-    id.starts_with("parts.") || id.starts_with("preview.")
-}
-
 /// The directory's own name, never its path.
 fn dir_name(dir: &Path) -> String {
     dir.file_name()
@@ -1195,7 +1188,9 @@ impl ShellModel {
         // Parts shows over it (from the command search, a key, a script): where it changed what the window shows (a
         // pane in front, the tool, the page), which Parts hides, Parts gives way and the window shows what it did; with
         // changes not saved, Back asks first.
-        let behind = (!belongs_to_parts(action)).then(|| self.behind_parts()).flatten();
+        let behind = (!parts::parts_place::belongs_to_parts(action))
+            .then(|| self.lens::<parts::State>().behind_parts())
+            .flatten();
         let outcome = self.dispatch_unlogged(action, params);
         self.lens_mut::<parts::State>().give_way(&outcome, behind);
         // The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of
@@ -1236,22 +1231,6 @@ impl ShellModel {
             };
         }
         outcome
-    }
-}
-
-impl Whole {
-    /// What the project's window shows that Parts hides while it shows its list and sheet: the panes in front (each
-    /// pane the layout holds that is shown in its place, not the tabs behind it nor their order), the tool and the
-    /// page; `None` while Parts does not show, or shows a drawing (which refuses the window's other commands itself).
-    pub(in crate::shell) fn behind_parts(&self) -> Option<(Vec<PaneKind>, &'static str, usize)> {
-        (self.screen() == Screen::Parts && self.lens::<parts::State>().symbol_editor().is_none()).then(|| {
-            let layout = &self.panes.layout;
-            let mut shown: Vec<PaneKind> = (layout.panes().into_iter())
-                .filter(|p| layout.shown_in_place_of(*p) == Some(*p))
-                .collect();
-            shown.sort_by_key(|p| p.key());
-            (shown, self.tool().name(), self.page_index())
-        })
     }
 }
 

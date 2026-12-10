@@ -298,7 +298,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
       `act_bus_put_station` (the handler of `bus.put_station`) and `put_station_here` are plc's;
       `act_export_pdf` and `act_export_pdf_set` in `jobs.rs` are outputs'; `act_fluid_valve_terminal` and
       `electrical_page_for` in `creation/forms.rs` are fluid's (the latter called by fluid's draw handlers alone, for
-      their two forms; ruled in fluid's package). Each moves into its area's folder in that area's package, and a
+      their two forms; ruled in fluid's package); `behind_parts` and `belongs_to_parts` in `shell.rs` are parts' (what
+      its closing step `give_way` compares, read by `dispatch`; ruled in parts' package). Each moves into its area's
+      folder in that area's package, and a
       private function that it alone calls moves with it (`put_on_electrical_page` with `act_bus_put_station`). The
       functions named here, and no other, are an
       area's own standing in a frame file: every other function of a frame file stays in its file and reaches an
