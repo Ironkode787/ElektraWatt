@@ -18,9 +18,10 @@
 //!   Medium: entries and New medium…, the medium another fluid device's ports carry, Add valve, Generate overview…, Plug
 //!   port).
 //!
-//! [`crate::command_bar::canvas_menu`] puts them first, then the bar's selection commands and the general ones. A
-//! navigator's row offers what the same thing offers on the page from the same functions
-//! ([`Whole::row_fits`]).
+//! [`crate::command_bar::canvas_menu`] puts them first, then the bar's selection commands and the general ones. What a
+//! thing (a device, a configuration project, a PLC channel) offers is built in one place, [`Whole::thing_fits`],
+//! wherever a person meets it: on its symbol here, on its navigator row ([`Whole::row_fits`], which adds the row's own
+//! Go to, Place here and Properties) and in the palette for the selection's thing ([`Whole::selection_fits`]).
 
 use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, TableRep, Uuid};
 use serde_json::{Value, json};
@@ -41,8 +42,18 @@ use ew_api::commands::{Command as _, FixAll, SetValveOccupancy, Unlock};
 /// interruption point's to its partner stand beside it.
 const LINK_REACH: i64 = 6_000_000;
 
-/// A device as the menu meets it: on the page, the symbol under the pointer; on a navigator's row, the device with its
-/// first placement.
+/// A thing whose entries the menus and the palette offer ([`Whole::thing_fits`]), wherever a person meets it.
+enum Thing<'a> {
+    /// A device; on the page, with the point under the pointer.
+    Device(DeviceThing<'a>, Option<(i64, i64)>),
+    /// A PLC configuration project.
+    ConfigProject(Uuid),
+    /// A PLC channel.
+    Channel(Uuid),
+}
+
+/// A device as the menu meets it: on the page, the symbol under the pointer; on a navigator's row or selected by its
+/// record, the device with its first placement.
 struct DeviceThing<'a> {
     device: Uuid,
     /// The function the symbol draws: a coil offers its device's free contacts, a contact its coil.
@@ -174,7 +185,13 @@ impl Whole {
                     } else if rep.terminal {
                         self.terminal_fits(rep, &mut out);
                     } else if rep.device.is_some() {
-                        self.device_fits(rep, at, &mut out);
+                        let device = DeviceThing {
+                            device: rep.device.unwrap_or_default(),
+                            function: rep.functions.first().copied(),
+                            symbol: Some(rep.symbol),
+                            here: Some(rep),
+                        };
+                        self.thing_fits(&Thing::Device(device, at), &mut out);
                         // Route its wires, or arrange it and route (docs/design/06a-drafting.md §7.1).
                         out.extend(self.menu_item("layout.route"));
                         out.extend(self.menu_item("layout.arrange"));
@@ -405,52 +422,108 @@ impl Whole {
 }
 
 impl Whole {
-    /// The symbol of a device on the page: [`Self::device_entries`] of its device, function and symbol.
-    fn device_fits(&self, rep: &TableRep, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
-        let thing = DeviceThing {
-            device: rep.device.unwrap_or_default(),
-            function: rep.functions.first().copied(),
-            symbol: Some(rep.symbol),
-            here: Some(rep),
+    /// What fits `thing`: the one builder of a thing's entries, wherever it is met (the module documentation).
+    ///
+    /// - **A device:** [`Self::device_entries`]; on its symbol, Define potential at the pin under the pointer; its PLC
+    ///   entries (Rack… on a station that is no network switch, its PLC or Add to PLC); a station's own and a module's
+    ///   ([`Self::plc_role_entries`]); on a valve terminal's box its positions; its fluid actions.
+    /// - **A configuration project:** its addressing commands, Symbol policy…, Unlock `<group>`, Import instrument
+    ///   list….
+    /// - **A PLC channel:** Channel settings….
+    fn thing_fits(&self, thing: &Thing<'_>, out: &mut Vec<ActionItem>) {
+        match thing {
+            Thing::Device(device, at) => self.device_fits(device, *at, out),
+            Thing::ConfigProject(cfg) => {
+                self.lens::<plc::State>()
+                    .addressing_entries(json!({ "config_project": cfg.to_string() }), out);
+                self.config_entries(*cfg, out);
+            }
+            Thing::Channel(channel) => {
+                let label = strings::text(key!("action-plc-channel-settings")).to_owned();
+                out.extend(self.aimed(
+                    "plc.channel_settings",
+                    json!({ "channel": channel.to_string() }),
+                    label,
+                ));
+            }
+        }
+    }
+
+    /// What fits the selection's thing, the palette's way to the target an action needs: on the page shown, what the
+    /// page's menu offers ([`Self::menu_fits`]); else, for one record selected (a device from a navigator's row, the
+    /// palette's object entry or a row while another page shows; a configuration project; a PLC channel), what
+    /// [`Self::thing_fits`] offers of it. Empty for anything else.
+    pub(crate) fn selection_fits(&self) -> Vec<ActionItem> {
+        let on_page = self
+            .canvas()
+            .is_some_and(|c| !selection_kinds(&self.tools.selection, &c.page().tables).is_empty());
+        if on_page {
+            return self.menu_fits(None);
+        }
+        let (Some(session), [one]) = (self.project_session(), self.tools.selection.items.as_slice()) else {
+            return Vec::new();
         };
-        self.device_entries(&thing, out);
+        let id = one.0;
+        let thing = if session.device_natures(id).is_some() {
+            Thing::Device(self.row_device(id, None), None)
+        } else if session.plc_config_projects().iter().any(|(c, _)| *c == id) {
+            Thing::ConfigProject(id)
+        } else if session.channel_row(id).is_some() {
+            Thing::Channel(id)
+        } else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        self.thing_fits(&thing, &mut out);
+        out
+    }
+
+    /// A device's entries ([`Self::thing_fits`]): on its symbol (`thing.here`) with the pin under the pointer `at`
+    /// and the positions of a valve terminal's box as well.
+    fn device_fits(&self, thing: &DeviceThing<'_>, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
+        self.device_entries(thing, out);
         // The pin under the pointer, where no wire is there to select (pins that touch a terminal directly): Define
         // potential at it.
-        if let Some(pin) = at.and_then(|at| self.pin_at(rep, at)) {
+        if let Some(rep) = thing.here
+            && let Some(pin) = at.and_then(|at| self.pin_at(rep, at))
+        {
             let label = strings::format(key!("canvas-define-potential-pin"), &[&pin]);
             out.extend(self.aimed("potential.draw", json!({ "at": pin }), label));
         }
         self.lens::<plc::State>().plc_entries(thing.device, out);
-        // A valve terminal's box offers Add valve and Generate overview….
-        let coil = match rep.functions.as_slice() {
+        self.plc_role_entries(thing.device, out);
+        // On its symbol, a valve terminal's box offers Add valve and Generate overview….
+        let coil = thing.here.and_then(|rep| match rep.functions.as_slice() {
             [f] => Some(*f),
             _ => None,
-        };
-        // A valve terminal's box: the cell under the pointer when it is drawn as its positions, else Draw as slots. The
-        // terminal's own supply in its supply end is the box's body.
-        let own_box = rep
-            .black_box
-            .is_none()
-            .then(|| self.canvas())
-            .flatten()
-            .and_then(|c| {
-                c.page()
-                    .tables
-                    .reps
-                    .iter()
-                    .find(|r| {
-                        r.device.is_some()
-                            && r.device == rep.device
-                            && r.black_box
-                                .as_ref()
-                                .is_some_and(|b| b.valve_terminal && !b.cells.is_empty())
-                    })
-                    .cloned()
-            });
-        let slotted = match &own_box {
-            Some(b) => self.terminal_box_entries(b, None, out),
-            None => self.terminal_box_entries(rep, at, out),
-        };
+        });
+        let slotted = thing.here.is_some_and(|rep| {
+            // A valve terminal's box: the cell under the pointer when it is drawn as its positions, else Draw as
+            // slots. The terminal's own supply in its supply end is the box's body.
+            let own_box = rep
+                .black_box
+                .is_none()
+                .then(|| self.canvas())
+                .flatten()
+                .and_then(|c| {
+                    c.page()
+                        .tables
+                        .reps
+                        .iter()
+                        .find(|r| {
+                            r.device.is_some()
+                                && r.device == rep.device
+                                && r.black_box
+                                    .as_ref()
+                                    .is_some_and(|b| b.valve_terminal && !b.cells.is_empty())
+                        })
+                        .cloned()
+                });
+            match &own_box {
+                Some(b) => self.terminal_box_entries(b, None, out),
+                None => self.terminal_box_entries(rep, at, out),
+            }
+        });
         self.fluid_entries(thing.device, coil, !slotted, out);
     }
 
@@ -502,6 +575,27 @@ impl Whole {
             self.position_entries(terminal, cell, out);
         }
         true
+    }
+
+    /// A PLC station's own entries ([`Self::station_entries`]), or a module's: Attach to `<station>` while it waits for
+    /// one, its addressing commands and Module safety….
+    fn plc_role_entries(&self, device: Uuid, out: &mut Vec<ActionItem>) {
+        let Some(natures) = self.project_session().and_then(|s| s.device_natures(device)) else {
+            return;
+        };
+        if natures.station.is_some() {
+            self.station_entries(device, out);
+        } else if natures.module {
+            self.lens::<plc::State>().attach_entries(device, out);
+            self.lens::<plc::State>()
+                .addressing_entries(json!({ "modules": [device.to_string()] }), out);
+            let label = strings::text(key!("action-plc-module-safety")).to_owned();
+            out.extend(self.aimed(
+                "plc.module_safety",
+                json!({ "module": device.to_string() }),
+                label,
+            ));
+        }
     }
 }
 
@@ -680,43 +774,23 @@ impl Whole {
                     self.lens::<plc::State>().place_here_entry(device, &mut out);
                 }
                 self.go_to(kind, Some(node), &mut out);
-                self.device_entries(&self.row_device(device, node), &mut out);
+                self.thing_fits(&Thing::Device(self.row_device(device, Some(node)), None), &mut out);
                 out.extend(self.menu_item("props.focus"));
                 if kind == NavKind::Devices {
                     out.extend(self.menu_item("devices.set_location"));
-                    self.lens::<plc::State>().plc_entries(device, &mut out);
                     self.device_delete_entry(device, &mut out);
                 }
-                match node.role {
-                    NavRole::Station => self.station_entries(device, &mut out),
-                    NavRole::Module => {
-                        self.lens::<plc::State>().attach_entries(device, &mut out);
-                        self.lens::<plc::State>()
-                            .addressing_entries(json!({ "modules": [device.to_string()] }), &mut out);
-                        let label = strings::text(key!("action-plc-module-safety")).to_owned();
-                        out.extend(self.aimed(
-                            "plc.module_safety",
-                            json!({ "module": device.to_string() }),
-                            label,
-                        ));
-                    }
-                    _ => {}
-                }
-                self.fluid_entries(device, None, true, &mut out);
             }
-            // A fluid navigator's device: its fluid actions (doc 11 §7).
+            // A fluid navigator's device: what it offers, its fluid actions among them (doc 11 §7).
             (NavKind::Fluid, NavRole::Device, Some(device)) => {
                 self.go_to(kind, Some(node), &mut out);
-                self.device_entries(&self.row_device(device, node), &mut out);
+                self.thing_fits(&Thing::Device(self.row_device(device, Some(node)), None), &mut out);
                 out.extend(self.menu_item("props.focus"));
-                self.fluid_entries(device, None, true, &mut out);
             }
-            // A configuration project's addressing commands (FR-PLC-014, FR-PLC-015), each previewed.
+            // A configuration project's addressing commands (FR-PLC-014, FR-PLC-015), each previewed, and its own.
             (NavKind::Plc | NavKind::PlcGrid, NavRole::ConfigProject, Some(cfg)) => {
-                self.lens::<plc::State>()
-                    .addressing_entries(json!({ "config_project": cfg.to_string() }), &mut out);
+                self.thing_fits(&Thing::ConfigProject(cfg), &mut out);
                 out.extend(self.menu_item("props.focus"));
-                self.config_entries(cfg, &mut out);
             }
             (NavKind::Plc | NavKind::PlcGrid, NavRole::Channel, channel) => {
                 // A channel's card, not drawn yet; a channel no page draws whose card is drawn says why in its menu.
@@ -732,15 +806,10 @@ impl Whole {
                     self.lens::<plc::State>().place_entry(card, Err(why), &mut out);
                 }
                 self.go_to(kind, Some(node), &mut out);
-                out.extend(self.menu_item("props.focus"));
                 if let Some(channel) = channel {
-                    let label = strings::text(key!("action-plc-channel-settings")).to_owned();
-                    out.extend(self.aimed(
-                        "plc.channel_settings",
-                        json!({ "channel": channel.to_string() }),
-                        label,
-                    ));
+                    self.thing_fits(&Thing::Channel(channel), &mut out);
                 }
+                out.extend(self.menu_item("props.focus"));
             }
             // A bus port no page draws: its station's bus ports, on a bus page.
             (NavKind::Plc | NavKind::PlcGrid, NavRole::BusPort, Some(function)) => {
@@ -1053,9 +1122,10 @@ impl Whole {
         }
     }
 
-    /// A station row's PLC entries: Place port `<interface>` for each port of its part not drawn yet (the Place
-    /// tool armed with the bus port symbol, joined to the station), Rack and slots… (FR-PLC-028), Attach cards without
-    /// a CPU, disabled with its reason while no card waits for one.
+    /// A station's own entries: Place port `<interface>` for each port of its part not drawn yet (the Place tool armed
+    /// with the bus port symbol, joined to the station), Draw on a fluid page… for a valve terminal no fluid page draws,
+    /// Attach cards without a CPU, disabled with its reason while no card waits for one. Rack… is among its PLC entries
+    /// (`plc_entries`).
     fn station_entries(&self, station: Uuid, out: &mut Vec<ActionItem>) {
         if let Some(session) = self.project_session() {
             // On a bus-topology page each interface not drawn there yet is a box with its sockets (doc 10 §2.7);
@@ -1087,12 +1157,6 @@ impl Whole {
                 out.extend(self.aimed("fluid.draw_terminal", params, label));
             }
         }
-        let label = strings::text(key!("action-plc-rack-editor")).to_owned();
-        out.extend(self.aimed(
-            "plc.rack_editor",
-            json!({ "station": station.to_string() }),
-            label,
-        ));
         let label = strings::text(key!("action-plc-attach-cards")).to_owned();
         out.extend(self.aimed(
             "plc.attach_cards",
@@ -1646,11 +1710,11 @@ impl Whole {
 }
 
 impl Frame {
-    /// The device of a navigator row: its first placement's function and symbol (the main function's first), else its
-    /// main function.
-    fn row_device<'a>(&self, device: Uuid, node: &NavNode) -> DeviceThing<'a> {
+    /// The device of a navigator row (`None`: the device selected by its record): its row's first placement's function
+    /// and symbol (the main function's first), else its main function.
+    fn row_device<'a>(&self, device: Uuid, node: Option<&NavNode>) -> DeviceThing<'a> {
         let session = self.project.as_ref().map(|p| &p.session);
-        let first = session.zip(node.drawables.first()).and_then(|(s, d)| {
+        let first = session.zip(node.and_then(|n| n.drawables.first())).and_then(|(s, d)| {
             let q = s.query();
             let rep = q.reps().get(d.record.to_string().parse().ok()?)?;
             Some((rep.functions.first().map(|f| f.as_uuid()), rep.symbol.as_uuid()))

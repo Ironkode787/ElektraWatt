@@ -93,8 +93,9 @@ before the pages of that title. Then it lists the devices, terminal strips and c
   "message management" opens the messages panel, "CDP" finds *Insert wire annotation*. "Update reports" finds an
   explanation entry, "Reports are always current", that links to its documentation page.
 - **Disabled actions** are listed after the enabled ones of their class (§15.1), greyed, with their reason. An action
-  that needs its target runs on the one the selection on the page gives it, enabled as its entry in the selection's
-  right-click menu is (Rack… with a station selected); where the selection gives none, or several (a fluid line's
+  that needs its target runs on the one the selection gives it, however it was selected (its symbol on the page, its
+  row in a panel, its `@` entry), enabled as its entry in that thing's menu is (Rack… with a station selected; doc 16a
+  §6.13, the one function that decides a thing's entries); where the selection gives none, or several (a fluid line's
   media), it is greyed "Needs a file or a selection: use its menu".
 - **Parameters.** An action with a parameter schema opens an inline form generated from its JSON Schema and
   pre-filled from the context. Example `numbering.renumber`: scope (selection, pages, structure, project; the

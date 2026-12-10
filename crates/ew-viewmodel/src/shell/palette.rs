@@ -338,11 +338,11 @@ impl Whole {
 }
 
 impl Whole {
-    /// The entry of `meta` that the selection on the page shown aims, for an action the palette greys as needing a
-    /// file or a selection ([`form_plan`]): the one entry of that action among those that fit the selection
-    /// ([`Whole::menu_fits`], read once into `fits`), with its parameters and whether it can run; `None` for any other
-    /// action and where no entry or several fit (a fluid line offers each medium), and the palette says to use its
-    /// menu.
+    /// The entry of `meta` that the selection aims, for an action the palette greys as needing a file or a selection
+    /// ([`form_plan`]): the one entry of that action among those that fit the selection's thing, on the page shown or
+    /// selected by its record ([`Whole::selection_fits`], read once into `fits`), with its parameters and whether it
+    /// can run; `None` for any other action and where no entry or several fit (a fluid line offers each medium), and
+    /// the palette says to use its menu.
     fn aimed_by_selection(
         &self,
         fits: &std::cell::OnceCell<Vec<ActionItem>>,
@@ -352,7 +352,7 @@ impl Whole {
             return None;
         }
         let mut of = fits
-            .get_or_init(|| self.menu_fits(None))
+            .get_or_init(|| self.selection_fits())
             .iter()
             .filter(|i| i.id == meta.id);
         match (of.next(), of.next()) {

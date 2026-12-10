@@ -453,13 +453,16 @@ After an object's own entries come the general ones, where they can apply:
 | Wires, a junction, a text or a frame without a symbol | Cut, Copy, Paste, Paste in place, Delete, Properties of selection (nothing turns or mirrors) |
 
 A navigator's row offers what the same thing offers on the page, from the one function that decides a thing's
-entries; the right-click selects the row first, as a click does (a page row: opens its page), unless it is marked
-already. Each entry that cannot run is disabled with its reason.
+entries (a device, a configuration project, a PLC channel: the same entries on its symbol, on each of its rows and in
+the command search); the right-click selects the row first, as a click does (a page row: opens its page), unless it is
+marked already. Each entry that cannot run is disabled with its reason. The command search reads the same function for
+the thing the selection holds, however it was selected (its symbol, its row, its `@` entry), so an action that needs
+its target runs on it: Rack… on a selected station, Safety data… on a selected card.
 
 | Row | Entries |
 |---|---|
-| A device (Devices, the Project pane's Devices list; a PLC station or module) | Go to its first placement (`101-E4`; disabled when it is not placed), the device's entries of the table above for its first placement (Add contact, Choose part…, Edit symbol, Copy and edit), Properties of selection |
-| A PLC channel | Go to its place, Properties of selection |
+| A device (Devices, the Project pane's Devices list; a PLC station or module) | Go to its first placement (`101-E4`; disabled when it is not placed), the device's entries of the table above for its first placement (Add contact, Choose part…, Edit symbol, Copy and edit), its PLC entries (a station's Rack…, its ports, Attach modules without a station; a module's Attach to, its addressing, Safety data…) and its fluid actions, Properties of selection |
+| A PLC channel | Go to its place, Channel settings…, Properties of selection |
 | A cable | Cable… on the cable's wires (shows the page of its first wire, its wires there selected; disabled while no wire is a core), Go to its first wire |
 | A page (Pages tree and table) | Open page in a new tab, Title block fields…, Page properties, New page…, Delete page |
 | A section of the Pages tree | New page…, New section… |

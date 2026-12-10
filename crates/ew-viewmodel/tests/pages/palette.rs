@@ -674,3 +674,82 @@ fn rack_leads_its_query_and_runs_on_the_selected_station() {
     );
     s.shutdown();
 }
+
+/// Rack… runs from the palette on the station the selection gives, whichever way the station was selected: its
+/// symbol on the page shown, its record (`select.set`, the palette's `@` entry), its row of the PLC panel opened, its
+/// row of Devices while another page shows. What fits a thing is built in one place, so the palette offers what the
+/// thing's own menu offers wherever the selection met it.
+#[test]
+fn rack_runs_on_the_station_however_it_is_selected() {
+    use ew_viewmodel::ew_api::output::NavRole;
+    use ew_viewmodel::navigators::NavKind;
+    fn rack_runs(s: &mut ShellModel, how: &str) {
+        let entries = query(s, "rack");
+        assert_eq!(entries[0].id, "plc.rack_editor", "{how}: {:?}", ids(&entries));
+        assert!(entries[0].enabled, "{how}: {:?}", entries[0].reason);
+        assert_eq!(s.run_palette_selection(), Outcome::Done, "{how}");
+        assert!(s.station_page_folio().is_some(), "{how}: the station's view");
+        done(s, "ui.dismiss", json!({}));
+    }
+    let tmp = Tmp::new("pal-rack-ways");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    // Its record, by its tag.
+    done(&mut s, "select.set", json!({"refs": ["tag:-104A1"]}));
+    let station = s.selection().items[0].0.to_string();
+    rack_runs(&mut s, "the record");
+    // The palette's object entry.
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    done(&mut s, "select.set", json!({"ids": []}));
+    let entries = query(&mut s, "@-104A1");
+    let at = entries
+        .iter()
+        .position(|e| matches!(&e.run, PaletteRun::Object { record, .. } if *record == station))
+        .expect("the station's object entry");
+    s.select_palette_entry(at);
+    assert_eq!(s.run_palette_selection(), Outcome::Done);
+    rack_runs(&mut s, "the palette's object entry");
+    let row_of = |s: &ShellModel, kind: NavKind, role: NavRole| {
+        let t = s.nav(kind).and_then(|n| n.table()).expect("the rows");
+        t.nodes
+            .iter()
+            .find(|n| n.role == role && n.records.first().map(ToString::to_string).as_deref() == Some(station.as_str()))
+            .map(|n| n.key.clone())
+            .expect("the station's row")
+    };
+    // Its row of the PLC panel, opened.
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "navigator.show", json!({"kind": "plc"}));
+    let row = row_of(&s, NavKind::Plc, NavRole::Station);
+    done(&mut s, "navigator.open", json!({"kind": "plc", "key": row}));
+    rack_runs(&mut s, "the PLC row");
+    // Its row of Devices while page 101 shows.
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "navigator.show", json!({"kind": "devices"}));
+    let row = row_of(&s, NavKind::Devices, NavRole::Device);
+    done(&mut s, "navigator.select", json!({"kind": "devices", "keys": [row]}));
+    assert_eq!(s.current_folio(), Some("101"), "another page shows");
+    rack_runs(&mut s, "the Devices row");
+    s.shutdown();
+}
+
+/// Attach modules without a station, with the station selected, is aimed at it and says the station's own reason (no card waits), where it
+/// said to use its menu; Safety data… (`plc.module_safety`) with a card selected runs on the card.
+#[test]
+fn attach_cards_and_module_safety_take_the_selected_station_and_card() {
+    let tmp = Tmp::new("pal-plc-aimed");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    done(&mut s, "select.set", json!({"refs": ["tag:-104A1"]}));
+    let entries = query(&mut s, "attach modules");
+    let attach = entries.iter().find(|e| e.id == "plc.attach_cards").expect("Attach modules without a station");
+    let needs = strings::text(key!("reason-palette-needs-file"));
+    assert!(!attach.enabled);
+    assert!(attach.reason.as_deref().is_some_and(|r| r != needs), "{:?}", attach.reason);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-104A1-A1"]}));
+    let entries = query(&mut s, "safety data");
+    assert_eq!(entries[0].id, "plc.module_safety", "{:?}", ids(&entries));
+    assert!(entries[0].enabled, "{:?}", entries[0].reason);
+    assert_eq!(s.run_palette_selection(), Outcome::Done);
+    assert!(s.palette().is_none());
+    s.shutdown();
+}
