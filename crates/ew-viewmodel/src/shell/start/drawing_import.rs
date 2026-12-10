@@ -11,7 +11,6 @@
 //! the Jobs pane with Cancel (which also stops the converter); its end opens the dialog or makes the page or the
 //! underlay on the window's thread, since the session never leaves it. A script waits for the job.
 
-use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::dxf::{DxfOptions, Unit};
@@ -19,15 +18,17 @@ use ew_api::import::Said;
 use ew_api::output::UnderlaySource;
 use serde_json::{Map, Value};
 
+use super::State;
+use super::dialogs::StartDialog;
 use crate::key;
 use crate::shell::imports::{AfterDrawing, Apply, DrawingError, DrawingJob, DrawingKind, Drawn};
 use crate::shell::read_jobs::read_limited;
 use crate::shell::said::Banner;
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
 
-impl ShellModel {
+impl Area<State> {
     /// `file.import_drawing`: without `as`, the dialog; with `as` (`page`, or `underlay` on the shown page, `embed` for
     /// an embedded source), the import, one undo step. `units` reads a drawing whose header names none; `converter`
     /// is the ODA File Converter's program, kept in the settings.
@@ -89,7 +90,7 @@ impl ShellModel {
     }
 
     /// Reads (and probes, or converts) the drawing as a job: an entry of the Jobs pane with Cancel, off the
-    /// window's thread; its end ([`ShellModel::finish_drawing`]) opens the dialog or makes the page or the underlay. A
+    /// window's thread; its end ([`Area::finish_drawing`]) opens the dialog or makes the page or the underlay. A
     /// script waits for it.
     fn start_drawing_job(
         &mut self,

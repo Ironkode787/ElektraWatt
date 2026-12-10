@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::outputs;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
@@ -20,7 +21,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+N"],
             always,
             slot(Menu::File),
-            |s, p| s.act_new(p),
+            |s, p| s.lens_mut::<start::State>().act_new(p),
         ),
     ),
     with_params(
@@ -32,7 +33,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+O"],
             always,
             slot(Menu::File),
-            |s, p| s.act_open(p),
+            |s, p| s.lens_mut::<start::State>().act_open(p),
         ),
     ),
     // File ▸ Import…, beside Open: a QElectroTech project starts the import, an `.ewz` its Open .ewz dialog.
@@ -48,7 +49,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             slot(Menu::File),
-            |s, p| s.act_import(p),
+            |s, p| s.lens_mut::<start::State>().act_import(p),
         ),
     ),
     // A DXF, DWG or PDF drawing as a new page or an underlay of the shown page; File ▸ Import… reaches it.
@@ -61,7 +62,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_import_drawing(p),
+            |s, p| s.lens_mut::<start::State>().act_import_drawing(p),
         ),
     ),
     // An EDZ, a parts XML or a report spreadsheet of EPLAN; File ▸ Import… reaches it.
@@ -74,14 +75,14 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_import_eplan(p),
+            |s, p| s.lens_mut::<start::State>().act_import_eplan(p),
         ),
     ),
     // An `.ewz`, asking Extract and open or Open read-only; File ▸ Import… reaches it.
     with_params(
         "path?:path, how?:enum(extract|read_only), discard?:bool",
         act("file.open_ewz", Command, Menu::File, &[], always, None, |s, p| {
-            s.act_open_ewz(p)
+            s.lens_mut::<start::State>().act_open_ewz(p)
         }),
     ),
     with_params(
@@ -93,7 +94,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             has_recent,
             sub(Menu::File, Submenu::OpenRecent, false),
-            |s, p| s.act_open_recent(p),
+            |s, p| s.lens_mut::<start::State>().act_open_recent(p),
         ),
     ),
     with_params(
@@ -105,7 +106,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             sample_present,
             slot(Menu::File),
-            |s, p| s.act_open_sample(p),
+            |s, p| s.lens_mut::<start::State>().act_open_sample(p),
         ),
     ),
     with_params(
@@ -120,7 +121,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 always,
                 // File ▸ Import… reaches it; the command search finds it by its name.
                 None,
-                |s, p| s.act_import_qet(p),
+                |s, p| s.lens_mut::<start::State>().act_import_qet(p),
             ),
         ),
     ),
@@ -134,7 +135,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_import_qet_apply(p),
+            |s, p| s.lens_mut::<start::State>().act_import_qet_apply(p),
         )),
     ),
     // Project, Import, Re-import QElectroTech project (the open project's earlier import), its
@@ -152,7 +153,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 slot(Menu::Project),
-                |s, p| s.act_reimport_qet(p),
+                |s, p| s.lens_mut::<start::State>().act_reimport_qet(p),
             ),
         ),
     ),
@@ -163,7 +164,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         project_open,
         None,
-        |s, _| s.act_reimport_qet_apply(),
+        |s, _| s.lens_mut::<start::State>().act_reimport_qet_apply(),
     )),
     // Import… of Parts (doc 07 §3.6): a table, an EPLAN parts file, an outline drawing for the open part, a symbol file
     // on the Symbols shelf; File ▸ Import… goes on to it for a file of parts. `index` takes another drawing of the symbol
@@ -243,7 +244,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+S"],
             writable,
             slot_sep(Menu::File),
-            |s, _| s.act_save(),
+            |s, _| s.lens_mut::<start::State>().act_save(),
         ),
     ),
     // While the symbol editor shows, Save is the symbol's and the File menu keeps Save project.
@@ -254,7 +255,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         writable,
         None,
-        |s, _| s.act_save_project(),
+        |s, _| s.lens_mut::<start::State>().act_save_project(),
     )),
     with_params(
         "dir?:path",
@@ -265,7 +266,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+Shift+S"],
             project_open,
             slot(Menu::File),
-            |s, p| s.act_save_as(p),
+            |s, p| s.lens_mut::<start::State>().act_save_as(p),
         ),
     ),
     answers_recovery(keeps_banner(with_params(
@@ -277,7 +278,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             can_discard_journal,
             slot(Menu::File),
-            |s, p| s.act_discard_journal(p),
+            |s, p| s.lens_mut::<start::State>().act_discard_journal(p),
         ),
     ))),
     // The export runs as a job of the pages its range chooses (Print…'s, the whole project by default); `replace`
@@ -340,7 +341,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             slot(Menu::File),
-            |s, p| s.act_export_ewz(p),
+            |s, p| s.lens_mut::<start::State>().act_export_ewz(p),
         ),
     ),
     // An external change now, as the window's poll finds it; the upgrade dialog's Upgrade
@@ -352,7 +353,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         project_open,
         slot(Menu::File),
-        |s, _| s.act_check_disk(),
+        |s, _| s.lens_mut::<start::State>().act_check_disk(),
     )),
     hidden(act(
         "file.upgrade",
@@ -361,7 +362,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         project_open,
         None,
-        |s, _| s.act_upgrade(),
+        |s, _| s.lens_mut::<start::State>().act_upgrade(),
     )),
     keeps_banner(with_params(
         "take?:enum(mine|theirs)",
@@ -372,7 +373,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_external_apply(p),
+            |s, p| s.lens_mut::<start::State>().act_external_apply(p),
         )),
     )),
     keeps_banner(hidden(act(
@@ -382,7 +383,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         project_open,
         None,
-        |s, _| s.act_external_review(),
+        |s, _| s.lens_mut::<start::State>().act_external_review(),
     ))),
     // The damaged-copy banner's Update from library.
     hidden(act(
@@ -392,7 +393,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         damaged_update_offered,
         None,
-        |s, _| s.act_update_damaged(),
+        |s, _| s.lens_mut::<start::State>().act_update_damaged(),
     )),
     keeps_banner(with_params(
         "row:uint, take:enum(mine|theirs)",
@@ -403,7 +404,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_external_choose(p),
+            |s, p| s.lens_mut::<start::State>().act_external_choose(p),
         )),
     )),
     with_params(
@@ -415,7 +416,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             slot(Menu::Project),
-            |s, p| s.act_git_setup(p),
+            |s, p| s.lens_mut::<start::State>().act_git_setup(p),
         ),
     ),
     // The print pre-dialog, its options settable at once; it builds its
@@ -483,7 +484,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+Shift+W"],
             project_open,
             slot_sep(Menu::File),
-            |s, p| s.act_close(p),
+            |s, p| s.lens_mut::<start::State>().act_close(p),
         ),
     ),
     answers_recovery(in_symbol_editor(with_params(
@@ -495,7 +496,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+Q"],
             always,
             slot(Menu::File),
-            |s, p| s.act_quit(p),
+            |s, p| s.lens_mut::<start::State>().act_quit(p),
         ),
     ))),
 ];

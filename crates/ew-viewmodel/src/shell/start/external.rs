@@ -3,7 +3,7 @@
 
 //! The driver status: the window's half of collaboration.
 //!
-//! - **External change** (doc 05 §9, §16): [`ShellModel::poll_disk`] polls the project on disk (the window every
+//! - **External change** (doc 05 §9, §16): [`Area::poll_disk`] polls the project on disk (the window every
 //!   [`ew_api::external::POLL_EVERY`] and when it regains the focus, never during a gesture; `project.check_disk` at
 //!   once). An applied change is a toast "External change applied: …" with Undo and Show changes; a collision opens the
 //!   collision dialog (mine or theirs per field, All mine, All theirs, Decide later) and a banner says saves wait; an
@@ -18,19 +18,21 @@
 //!   worktree without `merge.elektrawatt.driver`; "Set up merge driver" (`git.setup`) asks, then writes the
 //!   configuration and the managed blocks as `ew git setup` does.
 
-use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::external::{QUIESCENCE, Take};
 use ew_api::{DiskPoll, ExternalApplied, ExternalError};
 use serde_json::{Map, Value, json};
 
+use super::State;
+use super::dialogs::StartDialog;
 use crate::key;
 use crate::notifications::{Note, Offer, Validity};
 use crate::shell::Frame;
 use crate::shell::jobs::bool_param;
 use crate::shell::said::Banner;
-use crate::shell::{Dialog, Outcome, Prompt, RecordedCommand, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Outcome, Prompt, RecordedCommand, failed, string_param};
 use crate::strings;
 
 /// One colliding field in the collision dialog.
@@ -98,7 +100,7 @@ fn value_text(v: Option<&Value>) -> String {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Polls the open project for an external change: the window calls it every
     /// [`ew_api::external::POLL_EVERY`], when it regains the focus and, while it answers `true`, again after
     /// [`QUIESCENCE`]; never during a gesture. `true` while a change is settling.

@@ -15,6 +15,7 @@ use crate::shell::ShellModel;
 use crate::shell::fluid;
 use crate::shell::outputs;
 use crate::shell::plc;
+use crate::shell::start;
 use crate::strings;
 use ew_api::Text;
 
@@ -342,7 +343,7 @@ pub(super) fn has_recent(m: &ShellModel) -> Result<(), Text> {
 
 /// A recent project whose folder the last look did not find (the start page's Not found line).
 pub(super) fn has_missing_recent(m: &ShellModel) -> Result<(), Text> {
-    if m.has_missing_recent() {
+    if m.lens::<start::State>().has_missing_recent() {
         Ok(())
     } else {
         Err(key!("reason-no-missing-recent").into())
@@ -437,7 +438,7 @@ pub(super) fn back_in_group(m: &ShellModel, p: &Map<String, Value>) -> Result<()
 
 /// The sample project is installed (File ▸ Open sample).
 pub(super) fn sample_present(m: &ShellModel) -> Result<(), Text> {
-    if m.has_sample() {
+    if m.lens::<start::State>().has_sample() {
         Ok(())
     } else {
         Err(key!("error-no-sample").into())
@@ -825,7 +826,7 @@ impl ActionMeta {
 
 /// The command bar's collapse: a screen with no project keeps the bar at its tab row.
 pub(super) fn bar_choosable(m: &ShellModel) -> Result<(), Text> {
-    if m.bar_without_project() {
+    if m.lens::<start::State>().bar_without_project() {
         Err(key!("reason-bar-needs-project").into())
     } else {
         Ok(())
@@ -1156,7 +1157,7 @@ pub(super) fn can_discard_journal(m: &ShellModel) -> Result<(), Text> {
 
 /// Update from library needs the damaged-copy banner that offers it.
 pub(super) fn damaged_update_offered(m: &ShellModel) -> Result<(), Text> {
-    if m.damaged_update_offered() {
+    if m.lens::<start::State>().damaged_update_offered() {
         Ok(())
     } else {
         Err(key!("reason-no-damaged-copy-update").into())

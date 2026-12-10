@@ -24,6 +24,7 @@ use crate::navigators::table::GestureCellText;
 use crate::properties::{Provenance, RowValue};
 use crate::settings::{KEYMAPS, LANGUAGES, THEMES};
 use crate::shell::plc;
+use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
 use crate::strings::Key;
@@ -94,7 +95,7 @@ fn start_page(model: &ShellModel, lines: &mut Vec<String>) {
         let label = actions::find(id).map_or("", |a| a.label());
         format!("  button \"{label}\"")
     };
-    let page = model.start_page();
+    let page = model.lens::<start::State>().start_page();
     lines.push("start page".to_owned());
     lines.push(action("file.open"));
     lines.push(action("file.new"));
@@ -225,10 +226,10 @@ fn wizard(model: &ShellModel, lines: &mut Vec<String>) {
         lines.push(format!(
             "  field \"{}\": \"{}\"",
             strings::text(key!("form-name")),
-            model.wizard_name().unwrap_or_default()
+            model.lens::<start::State>().wizard_name().unwrap_or_default()
         ));
         if w.finished_dir().is_none()
-            && let Some(folder) = model.wizard_folder()
+            && let Some(folder) = model.lens::<start::State>().wizard_folder()
         {
             lines.push(format!(
                 "  field \"{}\": \"{}\"",

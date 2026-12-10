@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::first_run::{self, FirstRun, FirstRunStep};
 use crate::help;
 use crate::key;
@@ -20,9 +21,8 @@ use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
 use crate::shell::Frame;
 use crate::shell::jobs::encode_path;
-use crate::shell::{
-    DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
-};
+use crate::shell::whole::Area;
+use crate::shell::{DocRequest, Mode, Outcome, Prompt, dir_name, failed, open_error_key, string_param};
 use crate::strings;
 use crate::wizard::{
     CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
@@ -53,7 +53,7 @@ fn bool_value(v: &Value) -> Option<bool> {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // Settings and help
 
@@ -127,7 +127,7 @@ impl ShellModel {
     /// The command bar's active tab: without a project, Project in place of a tab that needs one (the start page's
     /// bar shows what can be done there); the chosen tab comes back with a project.
     pub fn command_tab(&self) -> crate::command_bar::Tab {
-        if crate::command_bar::tab_reason(self, self.chrome.tab).is_some() {
+        if self.tab_reason(self.chrome.tab).is_some() {
             crate::command_bar::Tab::Project
         } else {
             self.chrome.tab
@@ -247,7 +247,7 @@ impl ShellModel {
             Ok(Some(_)) => return failed(key!("error-bad-param"), &["topic"]),
             // F1 with the pointer on nothing the window names, and Help ▸ What is this?: the focus, the selection,
             // the tool, the screen (a finding's row of the Messages pane its rule's page).
-            Ok(None) => help::context_topic(self),
+            Ok(None) => self.context_topic(),
         };
         self.request_doc(&topic);
         Outcome::Done
@@ -671,7 +671,7 @@ impl ShellModel {
     }
 
     /// The name of the template being made: the name typed on the last step, else the name of the folder Create makes
-    /// ([`ShellModel::wizard_target`]), else the company's name; `None` without a wizard.
+    /// ([`Area::wizard_target`]), else the company's name; `None` without a wizard.
     pub fn wizard_name(&self) -> Option<String> {
         let w = self.onboarding.wizard.as_ref()?;
         if let Some(done) = &w.finished {
@@ -684,7 +684,7 @@ impl ShellModel {
 
     /// Where Create makes the template now: a folder of the name typed on the last step, else one named after its
     /// company (else a name in words) with a number after the name when a folder of that name holds something already,
-    /// so a full folder is never a dead end; in [`ShellModel::wizard_folder`]. `None` without a wizard, or without a
+    /// so a full folder is never a dead end; in [`Area::wizard_folder`]. `None` without a wizard, or without a
     /// folder chosen and a projects folder.
     pub fn wizard_target(&self) -> Option<PathBuf> {
         let w = self.onboarding.wizard.as_ref()?;

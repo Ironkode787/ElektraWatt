@@ -17,6 +17,7 @@
 use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{self, Ghost};
@@ -753,8 +754,8 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
     });
     CommandBarModel {
         tab,
-        collapsed: model.command_bar_collapsed(),
-        collapsible: !model.bar_without_project(),
+        collapsed: model.lens::<start::State>().command_bar_collapsed(),
+        collapsible: !model.lens::<start::State>().bar_without_project(),
         tabs: Tab::ALL
             .into_iter()
             .map(|t| (t, strings::text(t.label_key()).to_owned()))
@@ -772,7 +773,7 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
 
 /// The command bar of the shell's active tab.
 pub fn command_bar(model: &ShellModel) -> CommandBarModel {
-    command_bar_of(model, model.command_tab())
+    command_bar_of(model, model.lens::<start::State>().command_tab())
 }
 
 /// The command bar the window shows for the screen (`Frame::screen`): [`command_bar`], but over Parts, which has
@@ -796,7 +797,7 @@ pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
 /// Whether the command bar the window shows is collapsed to its tab row: the project's bar's collapse, never over
 /// Parts ([`shown_command_bar`]).
 pub fn shown_collapsed(model: &ShellModel) -> bool {
-    model.command_bar_collapsed() && model.parts_place().is_none()
+    model.lens::<start::State>().command_bar_collapsed() && model.parts_place().is_none()
 }
 
 /// The Draw tab's groups whose commands act on the selection: the canvas context menu offers them.

@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
@@ -19,7 +20,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             first_run_open,
             None,
-            |s, p| s.act_first_run_set(p),
+            |s, p| s.lens_mut::<start::State>().act_first_run_set(p),
         )),
     ),
     hidden(act(
@@ -29,7 +30,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         first_run_open,
         None,
-        |s, _| s.act_first_run_step(1),
+        |s, _| s.lens_mut::<start::State>().act_first_run_step(1),
     )),
     hidden(act(
         "first_run.back",
@@ -38,7 +39,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         first_run_open,
         None,
-        |s, _| s.act_first_run_step(-1),
+        |s, _| s.lens_mut::<start::State>().act_first_run_step(-1),
     )),
     hidden(act(
         "first_run.finish",
@@ -47,7 +48,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         first_run_open,
         None,
-        |s, _| s.act_first_run_finish(),
+        |s, _| s.lens_mut::<start::State>().act_first_run_finish(),
     )),
     with_params(
         "field:text, value:text",
@@ -58,7 +59,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_set(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_set(p),
         )),
     ),
     with_params(
@@ -70,7 +71,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_set_colour_row(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_set_colour_row(p),
         )),
     ),
     with_params(
@@ -82,7 +83,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_reset_colours(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_reset_colours(p),
         )),
     ),
     hidden(act(
@@ -92,7 +93,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         wizard_open,
         None,
-        |s, _| s.act_wizard_step(1),
+        |s, _| s.lens_mut::<start::State>().act_wizard_step(1),
     )),
     hidden(act(
         "wizard.back",
@@ -101,7 +102,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         wizard_open,
         None,
-        |s, _| s.act_wizard_step(-1),
+        |s, _| s.lens_mut::<start::State>().act_wizard_step(-1),
     )),
     with_params(
         "step:uint",
@@ -112,7 +113,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_goto(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_goto(p),
         )),
     ),
     hidden(act(
@@ -122,7 +123,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         wizard_open,
         None,
-        |s, _| s.act_wizard_reset(),
+        |s, _| s.lens_mut::<start::State>().act_wizard_reset(),
     )),
     with_params(
         "answer?:enum(keep|discard|stay)",
@@ -133,7 +134,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_cancel(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_cancel(p),
         )),
     ),
     with_params(
@@ -145,7 +146,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_folder(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_folder(p),
         )),
     ),
     with_params(
@@ -157,7 +158,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_logo(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_logo(p),
         )),
     ),
     with_params(
@@ -169,7 +170,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             wizard_open,
             None,
-            |s, p| s.act_wizard_finish(p),
+            |s, p| s.lens_mut::<start::State>().act_wizard_finish(p),
         )),
     ),
     // The New project dialog's fields, its Browse… and its Another project….
@@ -182,7 +183,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_new_project_set(p),
+            |s, p| s.lens_mut::<start::State>().act_new_project_set(p),
         )),
     ),
     with_params(
@@ -194,7 +195,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_new_project_browse(p),
+            |s, p| s.lens_mut::<start::State>().act_new_project_browse(p),
         )),
     ),
     with_params(
@@ -206,7 +207,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_new_project_other(p),
+            |s, p| s.lens_mut::<start::State>().act_new_project_other(p),
         )),
     ),
     // The Templates dialog's choice of what new projects start from and the actions of its rows.
@@ -219,7 +220,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_use(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_use(p),
         )),
     ),
     with_params(
@@ -231,7 +232,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_edit(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_edit(p),
         )),
     ),
     with_params(
@@ -243,7 +244,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_rename(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_rename(p),
         )),
     ),
     with_params(
@@ -255,7 +256,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_remove(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_remove(p),
         )),
     ),
     with_params(
@@ -267,7 +268,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_add(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_add(p),
         )),
     ),
     with_params(
@@ -279,7 +280,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_templates_show(p),
+            |s, p| s.lens_mut::<start::State>().act_templates_show(p),
         )),
     ),
     // The start page's recent projects: a row's Show in folder and Remove from the list, and the Not found line's
@@ -293,7 +294,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_recent_remove(p),
+            |s, p| s.lens_mut::<start::State>().act_recent_remove(p),
         )),
     ),
     with_params(
@@ -305,7 +306,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_recent_show(p),
+            |s, p| s.lens_mut::<start::State>().act_recent_show(p),
         )),
     ),
     hidden(act(
@@ -315,7 +316,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         has_missing_recent,
         None,
-        |s, _| s.act_recent_forget(),
+        |s, _| s.lens_mut::<start::State>().act_recent_forget(),
     )),
     // The Text styles page's controls: a style's height, typeface and bold, Reset, Standard sizes.
     with_params(
@@ -807,7 +808,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_startup_recover(p),
+            |s, p| s.lens_mut::<start::State>().act_startup_recover(p),
         )),
     ),
     keeps_banner(hidden(act(
@@ -817,7 +818,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, _| s.act_startup_open_log_folder(),
+        |s, _| s.lens_mut::<start::State>().act_startup_open_log_folder(),
     ))),
     keeps_banner(hidden(act(
         "startup.delete_log",
@@ -826,7 +827,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, _| s.act_startup_delete_log(),
+        |s, _| s.lens_mut::<start::State>().act_startup_delete_log(),
     ))),
     keeps_banner(hidden(act(
         "startup.dismiss",
@@ -835,7 +836,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         always,
         None,
-        |s, _| s.act_startup_dismiss(),
+        |s, _| s.lens_mut::<start::State>().act_startup_dismiss(),
     ))),
     // The find pane's own controls; the pane handles Enter, Up and Down itself.
     keeps_banner(hidden(in_find(act(

@@ -18,6 +18,7 @@ use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
 use crate::shell::ShellModel;
 use crate::shell::plc;
+use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Ghost, GraphicShape};
@@ -222,7 +223,7 @@ pub(crate) fn switch_on(model: &ShellModel, id: &str) -> Option<bool> {
         "project.plc_addresses_at_terminals" => model.plc_addresses_at_terminals_on(),
         "rep.keep_in_place" => model.selection_kept_in_place(),
         // The command bar's collapse.
-        "view.command_bar" => model.command_bar_collapsed(),
+        "view.command_bar" => model.lens::<start::State>().command_bar_collapsed(),
         "props.show_advanced" => model.properties_show_advanced(),
         // The PLC and Fluid tabs' workspaces and panels.
         "plc.workspace" => model.workspace() == "PLC",
@@ -315,7 +316,7 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) ->
                 item.label = strings::text(tab.label_key()).to_owned();
                 item.params = json!({ "tab": tab.word() });
                 item.shortcut = String::new();
-                item.checked = model.command_tab() == tab;
+                item.checked = model.lens::<start::State>().command_tab() == tab;
                 item
             })
             .collect(),
@@ -500,7 +501,7 @@ fn workspace_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem>
 
 /// The recent projects the start page lists, most recent first.
 fn recent_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
-    let rows = model.start_page().recent;
+    let rows = model.lens::<start::State>().start_page().recent;
     if rows.is_empty() {
         let mut item = item_of(meta, model);
         item.label = strings::text(key!("menu-no-recent")).to_owned();

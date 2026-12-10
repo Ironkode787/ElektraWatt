@@ -36,6 +36,7 @@ use crate::layout::PaneKind;
 use crate::navigators::NavKind;
 use crate::properties::LabelPath as _;
 use crate::shell::plc;
+use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
 use crate::tools::EntityKind;
@@ -1022,7 +1023,7 @@ fn focus_topic(model: &ShellModel) -> Option<String> {
         }
         Focus::Find => pane_topic(PaneKind::Find).to_owned(),
         Focus::History => pane_topic(PaneKind::History).to_owned(),
-        Focus::CommandBar => match model.command_tab() {
+        Focus::CommandBar => match model.lens::<start::State>().command_tab() {
             crate::command_bar::Tab::Plc => "guide-plc",
             crate::command_bar::Tab::Fluid => "guide-fluid",
             _ => "command-bar",

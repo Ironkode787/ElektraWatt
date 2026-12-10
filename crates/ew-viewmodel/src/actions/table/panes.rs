@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
@@ -964,7 +965,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, p| s.act_settings_set(p),
+            |s, p| s.lens_mut::<start::State>().act_settings_set(p),
         )),
     ),
 ];

@@ -1242,7 +1242,7 @@ impl ShellModel {
             self.notes.clear_visible_to(last);
         }
         // A state banner follows its state, and the UI language.
-        self.refresh_state_banner();
+        self.lens_mut::<start::State>().refresh_state_banner();
         // A preview card open over a panel page shows the page's surface whole.
         self.sync_card_view();
         // The browser's picture follows its current row.
@@ -1757,7 +1757,7 @@ impl ShellModel {
     /// The banner's own button.
     pub fn dismiss_banner(&mut self) {
         if self.banner.take().is_none() {
-            self.dismiss_state_banner();
+            self.lens_mut::<start::State>().dismiss_state_banner();
         }
     }
 
@@ -1832,7 +1832,7 @@ impl ShellModel {
                 params.insert("discard".to_owned(), Value::Bool(true));
                 self.dispatch(pending.action, &Value::Object(params))
             }
-            ConfirmAnswer::Save => match self.save_project() {
+            ConfirmAnswer::Save => match self.lens_mut::<start::State>().save_project() {
                 Outcome::Done => self.dispatch(pending.action, &Value::Object(params)),
                 other => other,
             },

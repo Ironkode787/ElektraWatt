@@ -22,6 +22,7 @@ use crate::key;
 // The faces: what each area offers the frame, the other areas and the window, one forward each (decision 6).
 mod fluid;
 mod outputs;
+mod pages;
 mod parts;
 mod plc;
 mod properties;
@@ -112,6 +113,21 @@ impl Whole {
     /// `status::selection_text` and reaches no area.
     pub(in crate::shell) fn announce_selection(&mut self) {
         ShellModel::announce_selection(&mut self.shell)
+    }
+
+    /// [`crate::command_bar::tab_reason`], for an area's command tab: it hands the shell to the tab's gate.
+    pub(in crate::shell) fn tab_reason(&self, tab: crate::command_bar::Tab) -> Option<&'static str> {
+        crate::command_bar::tab_reason(&self.shell, tab)
+    }
+
+    /// [`crate::help::context_topic`], for an area's F1: it hands the shell to the topic of what is under the pointer.
+    pub(in crate::shell) fn context_topic(&self) -> String {
+        crate::help::context_topic(&self.shell)
+    }
+
+    /// [`crate::actions::save_front`], for an area's save: it hands the shell to the gate of what is in front.
+    pub(in crate::shell) fn save_front(&self) -> actions::SaveFront {
+        actions::save_front(&self.shell)
     }
 }
 

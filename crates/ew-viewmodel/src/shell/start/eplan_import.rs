@@ -18,15 +18,14 @@ use ew_api::eplan::{self, ReportMap};
 use ew_api::import::Said;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::shell::imports::{EplanKind, EplanStep};
-use crate::shell::read_jobs::Finish;
-use crate::shell::whole::Whole;
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
 
-impl ShellModel {
+impl Area<State> {
     /// `file.import_eplan {file?, how?, preset?, terms?, dir?, discard?}`: a file of parts goes on to Parts
     /// (`parts.import`, with `terms`); a report without `how` opens the dialog of the file, with it the report's import
     /// (`report`), its column mapper (`map`) or Parts for the table as a parts table (`parts`).
@@ -171,7 +170,9 @@ impl ShellModel {
         self.start_read(name, move |_| {
             let batch =
                 eplan::report_batch(&input, &map, &key_name).map_err(|e| e.said(strings::rule_language()));
-            Ok(Box::new(move |s: &mut Whole| s.report_read(&owned, &dir, batch, &asked)) as Finish)
+            Ok(Area::<State>::later(move |s| {
+                s.report_read(&owned, &dir, batch, &asked)
+            }))
         })
     }
 
@@ -236,7 +237,7 @@ impl ShellModel {
     }
 }
 
-/// What a report import was started with, for its end ([`ShellModel::report_read`]): the action and its parameters
+/// What a report import was started with, for its end ([`Area::report_read`]): the action and its parameters
 /// that run it again, and the open project's revision when the unsaved-changes question was last answered.
 pub(in crate::shell) struct ReportAsked {
     action: &'static str,
@@ -244,13 +245,13 @@ pub(in crate::shell) struct ReportAsked {
     rev: Option<u64>,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// File ▸ Import… of a file of parts: Parts on its Parts shelf, its Import… with the file.
     fn parts_from_file_import(&mut self, file: &std::path::Path) -> Outcome {
         self.parts_from_file_import_with(&path_params(file))
     }
 
-    /// [`ShellModel::parts_from_file_import`] with `parts.import`'s parameters `p`.
+    /// [`Area::parts_from_file_import`] with `parts.import`'s parameters `p`.
     fn parts_from_file_import_with(&mut self, p: &Map<String, Value>) -> Outcome {
         self.enter_place();
         if let Some(place) = self.parts_place.as_deref_mut() {

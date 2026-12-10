@@ -11,9 +11,16 @@ use serde_json::Value;
 
 use super::Whole;
 use crate::shell::{Outcome, ShellModel};
-use crate::tools::PickerMode;
+use crate::tools::{PickerMode, Tool, ToolCx};
 
 impl Whole {
+    /// [`ShellModel::with_tool`].
+    pub(in crate::shell) fn with_tool<R>(
+        &mut self,
+        f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R,
+    ) -> Option<R> {
+        ShellModel::with_tool(&mut self.shell, f)
+    }
     /// [`ShellModel::catalogue`].
     pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
         ShellModel::catalogue(&mut self.shell)

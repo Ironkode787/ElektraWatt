@@ -13,7 +13,6 @@
 //! Not here: the shell's state and its dispatch are in `shell.rs`; Undo and Redo there too; the import of a drawing
 //! and of EPLAN data in `shell/start/drawing_import.rs` and `shell/start/eplan_import.rs`.
 
-use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions};
@@ -27,16 +26,16 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
+use super::State;
+use super::dialogs::StartDialog;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::Frame;
 use crate::shell::imports::{ImportJob, PendingImport, ReimportFound, ReimportJob};
-use crate::shell::pages::revision;
-use crate::shell::parts::symbol_editor;
 use crate::shell::said::Banner;
-use crate::shell::whole::run_handler;
+use crate::shell::whole::{Area, run_handler};
 use crate::shell::{
-    AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
+    AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record,
     damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
 };
 use crate::strings;
@@ -109,7 +108,7 @@ pub(crate) fn refusal_banner(file: &str, refusal: &Refusal) -> Banner {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The template of a new project: the `template` parameter (`builtin`, or empty as New project's Create sends it,
     /// or a directory), else the template the settings use for new projects when it still is a directory, else the
     /// built-in one.
@@ -229,7 +228,7 @@ impl ShellModel {
         out
     }
 
-    /// Makes the project of [`ShellModel::act_new`] in `dir` and opens it.
+    /// Makes the project of [`Area::act_new`] in `dir` and opens it.
     fn new_project_in(
         &mut self,
         dir: &Path,
@@ -1099,7 +1098,7 @@ fn save_error_key(e: &SaveError) -> Key<'static> {
     Key::run_time(ew_api::save_error_text(e).key())
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The unsaved-changes guard of Open, Close and Quit: `Some` when the action must not go on now.
     pub(in crate::shell) fn guard_unsaved(
         &mut self,
@@ -1427,7 +1426,7 @@ impl ShellModel {
         self.preview.clear();
         self.history.clear();
         // The revision dialogs' state and the release's warnings are the project's.
-        self.revision = revision::RevisionState::default();
+        self.revision = Default::default();
         self.messages.release_notes = None;
         // The migration report is the choice of the project it was made for.
         self.messages.migration = false;
@@ -1440,7 +1439,7 @@ impl ShellModel {
     /// ([`crate::actions::save_front`]): Parts' Save for the drawing or a part with something to save, with its one
     /// sentence or its question; else the project.
     pub(crate) fn act_save(&mut self) -> Outcome {
-        match crate::actions::save_front(self) {
+        match self.save_front() {
             crate::actions::SaveFront::Drawing | crate::actions::SaveFront::Part => {
                 run_handler!(self, "parts.save", &serde_json::Map::new())
             }
@@ -1616,11 +1615,7 @@ impl ShellModel {
 
     pub(crate) fn act_quit(&mut self, p: &Map<String, Value>) -> Outcome {
         // An unsaved symbol draft asks Save symbol, Discard or Cancel; `discard` discards it.
-        if self
-            .symbol_editor
-            .as_ref()
-            .is_some_and(symbol_editor::SymbolEditor::dirty)
-        {
+        if self.symbol_editor.as_ref().is_some_and(|e| e.dirty()) {
             if flag(p, "discard") {
                 self.symbol_editor = None;
             } else {
@@ -1649,7 +1644,7 @@ impl ShellModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shell::ShellConfig;
+    use crate::shell::{ShellConfig, ShellModel};
 
     /// A cancelled import job shows its own text, not T1's internal error.
     #[test]

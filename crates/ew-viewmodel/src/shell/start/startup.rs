@@ -4,7 +4,7 @@
 //! The start-up offer (NFR-REL-13's "offer recovery at the next start", FR-UI-050's 0.1.0 part,
 //! doc 05 §8.3's start-up half).
 //!
-//! At start (the window and the headless mode, not the smoke run) [`ShellModel::start_up`] makes the configuration
+//! At start (the window and the headless mode, not the smoke run) [`Area::start_up`] makes the configuration
 //! directory, the state directory, its `journal/` and its `crashes/` user-only, prunes the crash logs (older than 30
 //! days, or beyond the 20 newest) and every project's leftover journals older than 30 days, and lists (a) the projects
 //! whose leftover journals hold unsaved transactions, skipping a project whose lock is live, and (b) the newest crash
@@ -20,9 +20,11 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec};
 use crate::key;
-use crate::shell::{Mode, Outcome, ShellModel, failed};
+use crate::shell::whole::Area;
+use crate::shell::{Mode, Outcome, failed};
 use crate::strings;
 
 /// The directory of the crash logs under the state directory.
@@ -232,10 +234,10 @@ fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The start of the window and the headless mode (module documentation): the directories made user-only, the
     /// pruning, and the offer when there is something to offer. The look for the recent projects' folders is the start
-    /// page's (`ShellModel::look_for_recent`, when the window shows it): a start without the page does not wait on it.
+    /// page's (`Area::look_for_recent`, when the window shows it): a start without the page does not wait on it.
     pub fn start_up(&mut self) {
         if let Some(dir) = &self.config.config_dir {
             crate::settings::user_only_dir(dir);

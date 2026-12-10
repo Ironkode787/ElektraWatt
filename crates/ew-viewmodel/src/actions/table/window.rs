@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Check ▸ Revision, the revision dialogs; each answered by its own action with parameters
@@ -173,7 +174,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["F1"],
             always,
             slot(Menu::Help),
-            |s, p| s.act_documentation(p),
+            |s, p| s.lens_mut::<start::State>().act_documentation(p),
         ),
     ))),
     with_params(
@@ -185,7 +186,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             sub(Menu::Help, Submenu::Tutorials, false),
-            |s, p| s.act_tutorials(p),
+            |s, p| s.lens_mut::<start::State>().act_tutorials(p),
         ),
     ),
     // Help ▸ Guides: a how-to guide's page (F5).
@@ -198,7 +199,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             sub(Menu::Help, Submenu::Guides, false),
-            |s, p| s.act_help_guide(p),
+            |s, p| s.lens_mut::<start::State>().act_help_guide(p),
         ),
     )),
     with_params(
@@ -210,7 +211,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             slot_sep(Menu::Help),
-            |s, p| s.act_first_run_open(p),
+            |s, p| s.lens_mut::<start::State>().act_first_run_open(p),
         ),
     ),
     keeps_banner(act(

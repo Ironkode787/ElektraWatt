@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(placed(
@@ -2116,7 +2117,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             slot(Menu::Project),
-            |s, _| s.act_wizard_open(),
+            |s, _| s.lens_mut::<start::State>().act_wizard_open(),
         ),
     ),
     // Project ▸ Templates: the list of templates, and the open project made a template.
@@ -2135,7 +2136,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             None,
-            |s, _| s.act_templates_open(),
+            |s, _| s.lens_mut::<start::State>().act_templates_open(),
         ),
     ),
     with_params(
@@ -2155,7 +2156,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 None,
-                |s, p| s.act_save_as_template(p),
+                |s, p| s.lens_mut::<start::State>().act_save_as_template(p),
             ),
         ),
     ),
@@ -2177,7 +2178,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_check_level(p),
+                |s, p| s.lens_mut::<start::State>().act_check_level(p),
             ),
         ),
     ),

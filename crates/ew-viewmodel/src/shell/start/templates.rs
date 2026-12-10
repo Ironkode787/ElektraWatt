@@ -15,24 +15,24 @@
 //! wizard) and Add from a folder…. **Save as template…** (`project.save_as_template`)
 //! makes a template of the open project: its settings, frames, text styles, sections and structure always, its pages
 //! and their devices only when asked. An open template says so in a band across the window
-//! ([`ShellModel::editing_template`]) and in the title bar, and it is no recent project.
+//! ([`Area::editing_template`]) and in the title bar, and it is no recent project.
 //!
 //! **Check level…** (`project.check_level`) sets how strictly the drawings are checked before they go out, in the
 //! words of the wizard's step. Its command is `HumanOnly`: the window sets it, a script is refused.
 
-use super::dialogs::StartDialog;
 use std::path::{Path, PathBuf};
 
 use ew_api::{AnyCommand, TemplateSummary, template_summary};
 use serde_json::{Map, Value, json};
 
+use super::State;
+use super::dialogs::StartDialog;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::TemplateEntry;
 use crate::shell::forms::{FormDialog, FormField};
-use crate::shell::{
-    Dialog, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
-};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, Prompt, dir_name, failed, open_error_key, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::wizard::CHECK_LEVELS;
@@ -141,7 +141,7 @@ pub struct NewProjectDialog {
 
 /// The file system read for the New project dialog's fields (name, folder, chosen line and its folder): what Create cannot do, and
 /// what it does besides, in words. The dialog asks every frame; the folders are read again only when a field changes,
-/// when the window regains the focus and once a second ([`ShellModel::recheck_new_project`]; a frame must not read a
+/// when the window regains the focus and once a second ([`Area::recheck_new_project`]; a frame must not read a
 /// folder four times). Not part of the dialog's state: a copy starts empty, and two dialogs
 /// are equal whatever each read.
 #[derive(Default, Debug)]
@@ -393,7 +393,7 @@ const SAVE_AS_TEMPLATE: &str = "project.save_as_template";
 /// The action of Check level…'s form.
 const CHECK_LEVEL: &str = "project.check_level";
 
-impl ShellModel {
+impl Area<State> {
     /// The user's templates folder, `Templates` in the projects folder: where Save as template… and the wizard make
     /// a template's folder unless the person chooses another.
     pub(in crate::shell) fn templates_dir(&self) -> Option<PathBuf> {
@@ -469,6 +469,7 @@ impl ShellModel {
             })
             .find(|n| folder.is_empty() || !taken(&Path::new(&folder).join(n)))
             .unwrap_or_else(|| base.to_owned());
+        let projects = self.config.projects_dir.clone();
         self.open_dialog(Dialog::Start(StartDialog::NewProject(Box::new(
             NewProjectDialog {
                 name,
@@ -478,7 +479,7 @@ impl ShellModel {
                 pages: false,
                 wire_numbers_set: None,
                 discard,
-                projects: self.config.projects_dir.clone(),
+                projects,
                 error: None,
                 checked: Checked::default(),
             },
@@ -643,9 +644,8 @@ impl ShellModel {
 
     /// `templates.open` (Templates… on the start page and the Project tab).
     pub(crate) fn act_templates_open(&mut self) -> Outcome {
-        self.open_dialog(Dialog::Start(StartDialog::Templates(Box::new(
-            self.templates_dialog(None),
-        ))))
+        let dialog = self.templates_dialog(None);
+        self.open_dialog(Dialog::Start(StartDialog::Templates(Box::new(dialog))))
     }
 
     /// The template of a 1-based `index` parameter: its 0-based index and entry.

@@ -637,7 +637,7 @@ impl ShellModel {
         self.symbol_editor.as_ref()
     }
 
-    /// The tiers a symbol is saved through: the sessions' ([`ShellModel::configured_libraries`]), else the user's;
+    /// The tiers a symbol is saved through: the sessions' (start's `configured_libraries`), else the user's;
     /// never tiers or an index in the working directory or beside the library.
     fn symbol_tiers(&self) -> Option<ew_api::library::LibraryTiers> {
         self.configured_libraries()

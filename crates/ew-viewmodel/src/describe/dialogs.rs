@@ -3,8 +3,9 @@
 
 //! The describe text's lines of the dialog on show, one step per dialog that needs more than a few.
 
-#[allow(clippy::wildcard_imports)]
 use super::*;
+#[allow(clippy::wildcard_imports)]
+use crate::shell::start;
 
 pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
     let Some(d) = model.dialog() else {
@@ -203,7 +204,7 @@ fn text_styles_dialog_lines(
 /// The start-up offer's lines: its title, the crash line, one row per project, the refusal of the last
 /// answer and the buttons, as the window's dialog shows them.
 pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(offer) = model.startup_offer() else {
+    let Some(offer) = model.lens::<start::State>().startup_offer() else {
         return;
     };
     let spec = offer.spec();

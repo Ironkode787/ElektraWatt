@@ -18,7 +18,7 @@ pub(crate) struct CollabState {
     pub(crate) ew_exe: Option<PathBuf>,
     /// Whether the open project is in a git worktree whose git configuration has no merge driver.
     pub(crate) driver_missing: bool,
-    /// The banner of a state that holds ([`ShellModel::refresh_state_banner`](super::ShellModel::refresh_state_banner)): saves held by a change on disk, or the
+    /// The banner of a state that holds (start's `refresh_state_banner`): saves held by a change on disk, or the
     /// cloud-synced folder. It shows under a message banner and stays while its state holds.
     pub(crate) state_banner: Option<Banner>,
     /// Whether the user dismissed the cloud folder's banner (until the next open).

@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::outputs;
+use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
@@ -948,7 +949,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 always,
                 sub(Menu::View, Submenu::Theme, false),
-                |s, p| s.act_view_setting("theme", p),
+                |s, p| s.lens_mut::<start::State>().act_view_setting("theme", p),
             ),
         ),
     ),
@@ -964,7 +965,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 always,
                 sub(Menu::View, Submenu::Density, false),
-                |s, p| s.act_view_setting("density", p),
+                |s, p| s.lens_mut::<start::State>().act_view_setting("density", p),
             ),
         ),
     ),
@@ -982,7 +983,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 always,
                 sub(Menu::View, Submenu::Language, true),
-                |s, p| s.act_view_setting("language", p),
+                |s, p| s.lens_mut::<start::State>().act_view_setting("language", p),
             ),
         ),
     ),
@@ -999,7 +1000,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 always,
                 grp_sub(Group::Layout, Submenu::CommandTab),
-                |s, p| s.act_command_tab(p),
+                |s, p| s.lens_mut::<start::State>().act_command_tab(p),
             ),
         ),
     )),
@@ -1012,7 +1013,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+F1"],
             bar_choosable,
             grp(Group::Layout),
-            |s, p| s.act_command_bar(p),
+            |s, p| s.lens_mut::<start::State>().act_command_bar(p),
         ),
     )),
     with_params(
