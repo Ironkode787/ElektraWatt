@@ -8,7 +8,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{CardSteps, Held, Kind, Lead, Sketch};
-use crate::consts::{ROW_GAP, STUB, TICKS_PER_STEP};
+use crate::consts::{LAYOUT_REACH, ROW_GAP, STUB, TICKS_PER_STEP};
 use crate::model::{LabelKind, Owner, PartId, Pt, Rect, Role, Side, Tick, grid_away, grid_down};
 
 impl<'a> Sketch<'a> {
@@ -143,7 +143,9 @@ impl<'a> Sketch<'a> {
             .collect();
         let chans: Vec<usize> = (0..members.len()).filter(|i| column[*i].is_some()).collect();
         let col = |i: usize| column[i].unwrap_or(0);
-        let steps = |n: usize| Tick::try_from(n).unwrap_or(Tick::MAX / 2);
+        // Counts and the products of a count and a distance in `i64`: a strip of a thousand terminals a reach apart
+        // passes `i32` (§2.1).
+        let steps = |n: usize| i64::try_from(n).unwrap_or(i64::from(Tick::MAX));
         // The least pitch between two terminals: their bodies a row's gap apart (two steps for a terminal), or the
         // strip's own where that is less.
         let width = members
@@ -160,7 +162,8 @@ impl<'a> Sketch<'a> {
             for j in 0..chans.len() {
                 for i in 0..j {
                     let (a, b) = (chans[i], chans[j]);
-                    let fits = col(b) - col(a) >= if room { steps(b - a) * least } else { 1 };
+                    let fits =
+                        i64::from(col(b) - col(a)) >= if room { steps(b - a) * i64::from(least) } else { 1 };
                     if fits && best[i].0 + 1 > best[j].0 {
                         best[j] = (best[i].0 + 1, Some(i));
                     }
@@ -200,23 +203,31 @@ impl<'a> Sketch<'a> {
             col(first) - reach(first).map_or(0, |r| grid_away((col(first) - r.x0).max(0))),
             col(last) + reach(last).map_or(0, |r| grid_away((r.x1 - col(last) - width).max(0))),
         ];
+        // A place beyond the layout's reach is none: the strip has no room there.
+        let within = |v: i64| {
+            Tick::try_from(v)
+                .ok()
+                .filter(|t| (-LAYOUT_REACH..=LAYOUT_REACH).contains(t))
+        };
         let mut place: Vec<Tick> = (0..members.len())
             .map(|i| {
                 if i < first {
-                    near[0] - pitch * steps(first - i)
+                    within(i64::from(near[0]) - i64::from(pitch) * steps(first - i))
                 } else if i > last {
-                    near[1] + pitch * steps(i - last)
+                    within(i64::from(near[1]) + i64::from(pitch) * steps(i - last))
                 } else {
-                    col(i)
+                    Some(col(i))
                 }
             })
-            .collect();
+            .collect::<Option<_>>()
+            .ok_or(Held::Room)?;
         for w in anchors.windows(2) {
             let (a, b) = (w[0], w[1]);
             let gaps = steps(b - a);
             for (i, at) in place.iter_mut().enumerate().take(b).skip(a + 1) {
-                let even = (col(b) - col(a)) * steps(i - a) / gaps;
-                *at = col(a) + grid_down(even);
+                // (Less than the distance between the two, so a tick.)
+                let even = i64::from(col(b) - col(a)) * steps(i - a) / gaps;
+                *at = col(a) + grid_down(Tick::try_from(even).map_err(|_| Held::Room)?);
             }
         }
         if !place.windows(2).all(|w| w[0] + least <= w[1]) {
