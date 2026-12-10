@@ -39,7 +39,7 @@ use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::start;
-use crate::shell::{Dialog, Focus, ShellModel, Whole};
+use crate::shell::{Dialog, Focus, Frame, Whole};
 use crate::strings;
 use crate::tools::EntityKind;
 
@@ -569,7 +569,7 @@ impl Thing {
 /// (its handles stand on it). A device by what it is (a terminal, a PLC card, a valve, …), a connection by its kind,
 /// a page item by its kind; an entity the page tables do not hold is what the program draws itself: on a generated
 /// page the list, else a device (an assembly overview's).
-pub fn thing_at(model: &Whole, page: &CanvasPage, e: ew_dl::EntityRef, pointer: bool) -> Thing {
+pub fn thing_at(model: &Frame, page: &CanvasPage, e: ew_dl::EntityRef, pointer: bool) -> Thing {
     let tables = &page.tables;
     match crate::tools::page_entity_kind(page, e) {
         Some(EntityKind::Rep) => {
@@ -638,7 +638,7 @@ pub fn thing_at(model: &Whole, page: &CanvasPage, e: ew_dl::EntityRef, pointer: 
 
 /// What the pointer at the sheet point `p` of `page` is where it is on no thing: on a generated page the list, on the
 /// sheet outside the frame's cells (its bands and the title block) the frame; `None` on the empty drawing area.
-fn off_things(model: &Whole, page: &CanvasPage, p: (i64, i64)) -> Option<Thing> {
+fn off_things(model: &Frame, page: &CanvasPage, p: (i64, i64)) -> Option<Thing> {
     if generated(model, page) {
         return Some(Thing::List);
     }
@@ -648,7 +648,7 @@ fn off_things(model: &Whole, page: &CanvasPage, p: (i64, i64)) -> Option<Thing> 
 }
 
 /// Whether `page` is a generated page (a list the program writes).
-fn generated(model: &Whole, page: &CanvasPage) -> bool {
+fn generated(model: &Frame, page: &CanvasPage) -> bool {
     model
         .page_rows()
         .iter()
@@ -656,7 +656,7 @@ fn generated(model: &Whole, page: &CanvasPage) -> bool {
 }
 
 /// What the device `device` is, by its natures; `None` for an ID that names no device.
-fn device_thing(model: &Whole, device: ew_api::output::Uuid) -> Option<Thing> {
+fn device_thing(model: &Frame, device: ew_api::output::Uuid) -> Option<Thing> {
     let session = model.project_session()?;
     let n = session.device_natures(device)?;
     Some(if session.terminal_kind(device).is_some() {
@@ -693,7 +693,7 @@ fn list_thing(kind: NavKind) -> Option<Thing> {
 /// What F1 opens for the row `key` of the list `kind` (`label` its words): a finding's or a rule's row its rule's
 /// page, a device's row the device by what it is ([`Thing`]), any other row the kind of thing its list holds, else the
 /// list's section.
-pub fn row_help(model: &Whole, kind: NavKind, key: &str, label: &str) -> HelpUnder {
+pub fn row_help(model: &Frame, kind: NavKind, key: &str, label: &str) -> HelpUnder {
     let node = model.nav(kind).and_then(|n| n.node_of(key)).map(|(_, n)| n);
     let rule = (kind == NavKind::Messages)
         .then(|| node.and_then(crate::navigators::messages::rule_of))
@@ -861,7 +861,7 @@ pub fn symbol_editor_part(
 }
 
 /// A station's view: a valve terminal's the guide's valve terminals, any other the rack's section.
-fn station_topic(model: &Whole, tab: &crate::area::StationTab) -> &'static str {
+fn station_topic(model: &Frame, tab: &crate::area::StationTab) -> &'static str {
     match station_thing(model, tab) {
         Thing::ValveTerminal => Thing::ValveTerminal.topic(),
         _ => "dialog-rack",
@@ -871,7 +871,7 @@ fn station_topic(model: &Whole, tab: &crate::area::StationTab) -> &'static str {
 /// What F1 opens over a card or a cell of a station's view, and its words (a rack's card opened the page about
 /// things on a page): a valve terminal's position its own place in the valve terminals' section, a PLC card the rack's
 /// section.
-pub fn station_card_help(model: &ShellModel, tab: &crate::area::StationTab) -> (&'static str, &'static str) {
+pub fn station_card_help(model: &Frame, tab: &crate::area::StationTab) -> (&'static str, &'static str) {
     match station_thing(model, tab) {
         Thing::ValveTerminal => (
             "valve-terminal-positions",
@@ -882,7 +882,7 @@ pub fn station_card_help(model: &ShellModel, tab: &crate::area::StationTab) -> (
 }
 
 /// What the cards and cells of a station's view are: a valve terminal's cells, else PLC cards.
-pub fn station_thing(model: &Whole, tab: &crate::area::StationTab) -> Thing {
+pub fn station_thing(model: &Frame, tab: &crate::area::StationTab) -> Thing {
     let valve_terminal = tab
         .station
         .zip(model.project_session())
@@ -903,7 +903,7 @@ fn selection_topic(model: &Whole) -> Option<String> {
 
 /// The guide of the page on show where its type has one: a bus-topology page the bus part of the PLC guide, a fluid
 /// page the fluid guide, a panel layout page the panel layout guide.
-fn page_topic(model: &Whole) -> Option<&'static str> {
+fn page_topic(model: &Frame) -> Option<&'static str> {
     match model.page_rows().get(model.page_index())?.kind {
         ew_api::PageType::BusTopology => Some("guide-bus"),
         ew_api::PageType::Fluid => Some("guide-fluid"),

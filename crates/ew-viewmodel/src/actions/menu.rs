@@ -16,7 +16,6 @@ use super::{ACTIONS, ActionMeta, Menu, Submenu, find, guides, tutorials};
 use crate::command_bar::Group;
 use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
-use crate::shell::ShellModel;
 use crate::shell::Whole;
 use crate::shell::cabinet;
 use crate::shell::parts;
@@ -33,7 +32,7 @@ use crate::tools::{Ghost, GraphicShape};
 /// with its short label for the view's own bar (`bar-plc-module-…`, else its registry label) and as a menu entry.
 /// A command that takes a part (Replace) is a submenu of the parts that fit, one that takes a folio (Draw on a page)
 /// of the schematic pages. The view's bar and a right click on a card show them.
-pub fn station_tools(model: &ShellModel) -> Vec<(String, MenuEntry)> {
+pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
     // On a valve terminal's position the entries speak of the valve (`valve-plc-module-…`).
     let on_valve = on_valve_position(model);
     ACTIONS

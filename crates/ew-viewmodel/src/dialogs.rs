@@ -19,7 +19,7 @@ use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::properties;
 use crate::shell::schematic;
-use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, Whole};
+use crate::shell::{ConfirmAnswer, Dialog, Frame, PURGE_LISTED, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -250,7 +250,7 @@ pub fn spec(dialog: &Dialog, model: &Whole) -> DialogSpec {
 }
 
 /// About: the program's lines, Close, and the privacy statement, the notices and the documentation beside it.
-fn about_spec(model: &Whole) -> DialogSpec {
+fn about_spec(model: &Frame) -> DialogSpec {
     DialogSpec {
         secondary: vec![
             DialogButton::new(key!("about-privacy-button"), DialogAnswer::OpenPrivacy),
@@ -335,7 +335,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &Whole) -> Dialog
 }
 
 /// The project's unsaved changes: Save, Cancel, and Don't save apart.
-fn discard_spec(model: &Whole) -> DialogSpec {
+fn discard_spec(model: &Frame) -> DialogSpec {
     DialogSpec {
         title: strings::format(key!("confirm-title"), &[model.project_name().unwrap_or("")]),
         body: vec![strings::text(key!("confirm-text")).to_owned()],

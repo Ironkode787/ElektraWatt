@@ -368,10 +368,12 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
   holds every field but the areas' states, `Areas` one `State` per area. `Whole` and `Area<S>` (`shell/whole.rs`)
   are views of the same `ShellModel`; `ShellModel` derefs to `Whole`, `Whole` to `Frame`, `Area<S>` to `Whole`, and
   nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; every other method of a frame or
-  a whole file is `Whole`'s, in its file. A helper takes the level it reads: `&Frame` (`command_bar::key_name`) or
-  `&Whole` (a row's gate, `status::fields`, `rail::rail`). `ShellModel` keeps, in `shell.rs`, what needs the shell
-  itself: its constructors, `dispatch`, `dispatch_unlogged` and `run_said`, which hands an act the shell. `Frame`
-  cannot call an area: it has no field of `Areas`, no lens and no face, so such a call does not compile. `Whole`
+  a whole file is `Whole`'s, in its file. A helper takes the level it reads: `&Frame` (`command_bar::key_name`,
+  `rail::rail`, `script::tool_json`) or `&Whole` (a row's gate, `status::fields`, `command_bar::canvas_menu`), and
+  `&mut ShellModel` only where it runs an act through `run_said` (the script runner's steps). `ShellModel` keeps, in
+  `shell.rs`, what needs the shell itself: its constructors, `dispatch`, `dispatch_unlogged` and `run_said`, which
+  hands an act the shell. `Frame` cannot call an area: it has no field of `Areas`, no lens and no face, so such a
+  call does not compile. `Whole`
   adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.

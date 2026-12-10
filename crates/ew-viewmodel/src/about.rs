@@ -16,8 +16,7 @@
 //! setting.
 
 use crate::key;
-use crate::shell::ShellModel;
-use crate::shell::Whole;
+use crate::shell::Frame;
 use crate::strings;
 
 /// Where `PRIVACY.md` is read: the file on the repository's default branch, opened in the system browser by the
@@ -27,7 +26,7 @@ pub const PRIVACY_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/blob/main/
 
 /// What the privacy buttons open: the bundled `PRIVACY.md` as a `file://` URL when the
 /// installation has it ([`crate::shell::Resources::privacy_file`]), offline; else [`PRIVACY_URL`].
-pub fn privacy_target(model: &ShellModel) -> String {
+pub fn privacy_target(model: &Frame) -> String {
     model
         .config()
         .resources
@@ -40,7 +39,7 @@ pub fn privacy_target(model: &ShellModel) -> String {
 pub const NOTICE: &str = include_str!("../../../NOTICE");
 
 /// The lines of the About dialog, in order (the title is the dialog's).
-pub fn about_lines(model: &Whole) -> Vec<String> {
+pub fn about_lines(model: &Frame) -> Vec<String> {
     // This version has no update check, whatever the stored setting says.
     let privacy = strings::text(key!("about-privacy"));
     vec![
@@ -57,7 +56,7 @@ pub fn about_lines(model: &Whole) -> Vec<String> {
 
 /// The text of the third-party notices: the repository's `NOTICE`, then the generated notices of the crates when
 /// the installation has them, else the sentence that says where they come from.
-pub fn notices_text(model: &Whole) -> String {
+pub fn notices_text(model: &Frame) -> String {
     let generated = model
         .config()
         .resources

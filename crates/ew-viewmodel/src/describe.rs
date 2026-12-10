@@ -26,7 +26,7 @@ use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::schematic;
 use crate::shell::start;
-use crate::shell::{Dialog, Focus, ShellModel, Whole};
+use crate::shell::{Dialog, Focus, Frame, Whole};
 use crate::strings;
 
 mod dialogs;
@@ -64,7 +64,7 @@ fn item_line(indent: &str, item: &ActionItem) -> String {
 /// The text of `ui.actions`: every action of the registry, one line each in registry order, as the describe text
 /// prints a menu item (its ID, label, shortcut, and whether it runs now, with the reason when not), then its
 /// parameters as `name[?]:type`, when it has any.
-pub fn actions(model: &ShellModel) -> String {
+pub fn actions(model: &Whole) -> String {
     let mut out = String::new();
     for meta in crate::actions::ACTIONS {
         out.push_str(&item_line("", &crate::actions::item_of(meta, model)));
@@ -85,7 +85,7 @@ fn window_start(n: usize, cursor: Option<usize>) -> usize {
 }
 
 /// The navigator lines: the header, then one line per row on show; with more than 50 rows the header ends with `showing <a> to <b>` and only the window around the cursor is printed.
-fn navigator_lines(model: &Whole, lines: &mut Vec<String>) {
+fn navigator_lines(model: &Frame, lines: &mut Vec<String>) {
     let nav = model.navigator();
     let all = model.navigator_rows();
     let cursor = model.navigator_row_key();
@@ -149,7 +149,7 @@ fn navigator_lines(model: &Whole, lines: &mut Vec<String>) {
 
 /// The lines of every open navigator other than Pages: the header with the kind, the view, the sort, the
 /// filter, the row count and the window, then one line per row of the window around the cursor.
-fn other_navigator_lines(model: &Whole, lines: &mut Vec<String>) {
+fn other_navigator_lines(model: &Frame, lines: &mut Vec<String>) {
     let pages = crate::navigators::NavKind::Pages;
     let kinds = model
         .nav(pages)
@@ -280,7 +280,7 @@ fn other_navigator_lines(model: &Whole, lines: &mut Vec<String>) {
 /// "<text>" …` with the first five texts, or `invalid "<message>"`).
 #[allow(clippy::too_many_arguments)]
 fn table_lines(
-    model: &Whole,
+    model: &Frame,
     kind: crate::navigators::NavKind,
     nav: &crate::navigators::Navigator,
     mode: &crate::navigators::table::TableMode,
@@ -673,7 +673,7 @@ fn action_words(model: &Whole, n: &crate::notifications::Notification) -> String
 
 /// The Jobs pane while it is open (doc 16 §8.3): `jobs running <k>`, then one line per entry, oldest first. A running job
 /// prints no number (they depend on timing).
-fn jobs_lines(model: &Whole, lines: &mut Vec<String>) {
+fn jobs_lines(model: &Frame, lines: &mut Vec<String>) {
     if !model.jobs_shown() {
         return;
     }
@@ -790,7 +790,7 @@ fn preview_lines(model: &Whole, lines: &mut Vec<String>) {
 
 /// The glossary pane while it is open: `glossary filter "<text>" rows <n>`, then one line per row on show,
 /// `  term "<term>" eplan "<terms>" qet "<terms>"` and the actions it offers.
-fn glossary_lines(model: &Whole, lines: &mut Vec<String>) {
+fn glossary_lines(model: &Frame, lines: &mut Vec<String>) {
     if !model.glossary_shown() {
         return;
     }
@@ -820,7 +820,7 @@ fn glossary_lines(model: &Whole, lines: &mut Vec<String>) {
 /// The history panel while it is open (doc 16 §8.1): `history entries <n> cursor <c>`, then its lines newest first (entries
 /// numbered from 1, the markers after their revision's entry); the row cursor's entry ends with `cursor`. Show changes
 /// follows as `  changes entry <n> records <k>` and at most [`crate::undo_history::MAX_CHANGES`] entity lines.
-fn history_lines(model: &Whole, lines: &mut Vec<String>) {
+fn history_lines(model: &Frame, lines: &mut Vec<String>) {
     use crate::undo_history::HistoryLine;
     if !model.history_shown() {
         return;
@@ -1450,7 +1450,7 @@ fn proposals_line(proposals: &[(String, Option<String>)]) -> String {
 
 /// The lines of the wiring: the route the Wire tool draws, the junction sequence editor while open (one
 /// line, then one line per physical wire) and the crossings setting when it draws hops.
-fn wiring_lines(model: &Whole, lines: &mut Vec<String>) {
+fn wiring_lines(model: &Frame, lines: &mut Vec<String>) {
     if let Some(r) = model.tool().route_info() {
         let mut line = format!(
             "canvas route from \"{}\" bends {} points {}",

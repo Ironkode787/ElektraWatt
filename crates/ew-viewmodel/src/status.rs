@@ -20,7 +20,7 @@
 use ew_api::output::{SelectionWords, WireEnd};
 
 use crate::canvas::{GridLabel, grid_label, mm1, zoom_percent_text};
-use crate::shell::{AccessMode, Screen, ShellModel, Whole};
+use crate::shell::{AccessMode, Frame, Screen, Whole};
 use crate::strings;
 use crate::{count_key, key};
 
@@ -171,7 +171,7 @@ pub struct CanvasNodeText {
 }
 
 /// The accessible texts of group `group`'s canvas; `None` without a canvas there.
-pub fn canvas_node(model: &ShellModel, group: usize) -> Option<CanvasNodeText> {
+pub fn canvas_node(model: &Whole, group: usize) -> Option<CanvasNodeText> {
     let c = model.canvas_of(group)?;
     let page = c.page();
     let mut description = strings::format(
@@ -219,7 +219,7 @@ pub fn canvas_node(model: &ShellModel, group: usize) -> Option<CanvasNodeText> {
 /// The hint of a link to `label` that action `action` follows (`nav.follow` on the canvas, `props.follow` in
 /// Properties): "Click or F: go to -201U7", the key from the keymap; with no key, `nav.follow` by its menu
 /// path, as `link-preview-go-none` names it, and any other action without one.
-pub fn follow_hint(model: &Whole, label: &str, action: &str) -> String {
+pub fn follow_hint(model: &Frame, label: &str, action: &str) -> String {
     let key = crate::command_bar::key_of(model, action);
     if !key.is_empty() {
         strings::format(key!("status-hint-follow"), &[label, &key])
@@ -402,7 +402,7 @@ pub struct StatusField {
 /// pending and the waived ones, as the check's toast and the Messages tab's chip count them), and the pending ones
 /// follow as their own part (`6 warnings · 2 pending on this page`), so leaving the page, which ends them, is
 /// explained.
-fn findings(model: &Whole) -> Option<(String, Tone)> {
+fn findings(model: &Frame) -> Option<(String, Tone)> {
     findings_text(model.status_counts()?)
 }
 
@@ -677,7 +677,7 @@ pub fn bar(model: &Whole, hide_job: bool) -> Vec<StatusField> {
 
 /// The job field of a running job: its kind's label and, in the window, the per cent done (`done × 100 / total`,
 /// integer; the phase text while indeterminate).
-pub fn job_field(model: &Whole, job: &crate::jobs::JobEntry) -> String {
+pub fn job_field(model: &Frame, job: &crate::jobs::JobEntry) -> String {
     let label = strings::text(job.kind.label_key());
     if model.mode() == crate::shell::Mode::Headless {
         return label.to_owned();

@@ -21,7 +21,7 @@ use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::schematic;
 use crate::shell::start;
-use crate::shell::{Frame, ShellModel, Whole};
+use crate::shell::{Frame, Whole};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{self, Ghost};
@@ -563,7 +563,7 @@ pub struct WorkspaceChoice {
 
 /// The workspace switch of `model`: the built-in workspaces in their order, then the active workspace when it is a
 /// saved one; none without a project (a workspace lays out the project view).
-pub fn workspace_choices(model: &Whole) -> Vec<WorkspaceChoice> {
+pub fn workspace_choices(model: &Frame) -> Vec<WorkspaceChoice> {
     if !model.has_project() {
         return Vec::new();
     }
@@ -855,7 +855,7 @@ pub fn menu_spot(canvas: &crate::canvas::CanvasModel, over: Option<ew_dl::Entity
 /// An entry that cannot run now is disabled and carries its reason, as the bar's button does. `at` is the sheet point
 /// the menu was opened at (a right-click's; `None` from the keyboard): a valve terminal's cell there offers its own
 /// entries. No action of its own.
-pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec<ActionItem> {
+pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec<ActionItem> {
     let item = |id: &str| model.menu_item(id);
     if spot != MenuSpot::Object {
         let mut items = Vec::new();
@@ -1112,7 +1112,7 @@ pub const PASTE: [&str; 2] = ["edit.paste_clip", "edit.paste_in_place"];
 /// (`Whole::page_row_fits`); elsewhere what the project can gain there, New page… (its folio proposed after the
 /// row's section's last page) and New section…. Each
 /// in the state of `model` (disabled with its reason in a read-only project).
-pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<ActionItem> {
+pub fn pages_tree_menu(model: &Whole, row: &crate::shell::ShownRow) -> Vec<ActionItem> {
     if row.role == crate::navigators::NavRole::Page.word() {
         let mut items = Vec::new();
         model.page_row_fits(&row.key, &mut items);
@@ -1149,7 +1149,7 @@ pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<
 /// cable's and a page's row their entries (`Whole::row_fits`). Each disabled with its reason where it
 /// cannot run. Empty when the row offers nothing: the window then opens no menu.
 pub fn navigator_row_menu(
-    model: &ShellModel,
+    model: &Whole,
     kind: crate::navigators::NavKind,
     node: &crate::navigators::NavNode,
 ) -> Vec<ActionItem> {
@@ -1553,7 +1553,7 @@ pub fn hud(model: &Whole) -> HudModel {
 /// name field holds the keys.
 #[allow(clippy::too_many_arguments)]
 fn ip_prompt(
-    model: &Whole,
+    model: &Frame,
     target: &mut Option<String>,
     field_prompt: &mut Option<String>,
     name: String,
@@ -1975,6 +1975,7 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shell::ShellModel;
 
     #[test]
     fn every_group_belongs_to_one_tab_in_order() {

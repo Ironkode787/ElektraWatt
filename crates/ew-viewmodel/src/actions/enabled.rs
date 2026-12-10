@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 use super::{ActionKind, ActionMeta};
 use crate::key;
+use crate::shell::Frame;
 use crate::shell::Whole;
 use crate::shell::cabinet;
 use crate::shell::fluid;
@@ -638,7 +639,7 @@ pub(super) fn panel_selection(m: &Whole) -> Result<(), Text> {
 /// Why the page on show takes no symbols or wires, by its type, its kind in the commands' words (a panel layout
 /// page says where its devices come from instead); `None` for a page that takes them. One mapping for the refusal of
 /// the editing tools and the canvas HUD's prompt.
-pub(crate) fn page_type_reason(m: &Whole) -> Option<Text> {
+pub(crate) fn page_type_reason(m: &Frame) -> Option<Text> {
     use ew_api::PageType;
     let kind = &m.page_rows().get(m.page_index())?.kind;
     match kind {

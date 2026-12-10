@@ -304,7 +304,7 @@ pub fn context_of_word(word: &str) -> Option<Context> {
 /// The contexts whose bindings take a key press now, the first first on a tie of modifiers: the supply marks' panel
 /// while it is open, the symbol editor while it shows (with the canvas's keys it takes,
 /// [`context_takes`]), else the focus's context, then the global one.
-pub fn key_contexts(shell: &crate::shell::ShellModel) -> Vec<Context> {
+pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
     use crate::shell::Focus;
     let mut out = Vec::new();
     if shell.supply_panel().is_some() {

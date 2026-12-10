@@ -243,7 +243,7 @@ use crate::pointer::HOVER_SLOP_PT;
 /// picks,; doc 16a §6.25); none on a selected entity (doc 16a §7.1: the selection only) and none on a line,
 /// which shows its band ([`hover_path`]). While the Join chooser is open, its active row's object instead (doc 16a
 /// §6.22).
-pub fn hover_rect(shell: &crate::shell::ShellModel, group: usize, c: &CanvasModel) -> Option<Rect> {
+pub fn hover_rect(shell: &crate::shell::Whole, group: usize, c: &CanvasModel) -> Option<Rect> {
     if shell.chooser().is_some() {
         let object = shell.chooser_object()?;
         return c
@@ -268,7 +268,7 @@ pub fn hover_rect(shell: &crate::shell::ShellModel, group: usize, c: &CanvasMode
 
 /// The hovered line's band (sheet nm), where [`hover_rect`] draws none: a wire or a fluid line under the pointer that is
 /// not selected, while the active tool shows the hover and no link or chooser row is hovered.
-pub fn hover_path(shell: &crate::shell::ShellModel, c: &CanvasModel) -> Option<Vec<(i64, i64)>> {
+pub fn hover_path(shell: &crate::shell::Whole, c: &CanvasModel) -> Option<Vec<(i64, i64)>> {
     if shell.chooser().is_some() || !shell.tool().wants_hover() || c.hovered_link().is_some() {
         return None;
     }

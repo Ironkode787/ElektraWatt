@@ -76,7 +76,7 @@ use serde_json::{Map, Value};
 
 use crate::actions;
 use crate::key;
-use crate::shell::{AccessMode, Focus, Outcome, ShellModel, Whole};
+use crate::shell::{AccessMode, Focus, Frame, Outcome, ShellModel, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -315,7 +315,7 @@ pub fn transcript_header(version: &str) -> String {
 
 /// The observable state of the shell as the `state` object of a transcript step, members in the order of the
 /// module documentation.
-pub fn state_json(shell: &ShellModel) -> String {
+pub fn state_json(shell: &Whole) -> String {
     let opt = |s: Option<&str>| s.map_or(Value::Null, Value::from);
     let access = match shell.access() {
         None => Value::Null,
@@ -370,7 +370,7 @@ pub fn state_json(shell: &ShellModel) -> String {
 
 /// The `clipboard` member: `null` while empty, `{"kind": "fragment", "records", "copies"}` or `{"kind": "text",
 /// "lines"}`. Never the text: a fragment holds real record IDs (data, not machine text).
-fn clipboard_json(shell: &ShellModel) -> String {
+fn clipboard_json(shell: &Frame) -> String {
     use crate::clipboard::ClipKind;
     match shell.clipboard().kind() {
         None => "null".to_owned(),
@@ -387,7 +387,7 @@ fn clipboard_json(shell: &ShellModel) -> String {
 }
 
 /// The `find` member: `null` while the find pane is closed.
-fn find_json(shell: &ShellModel) -> String {
+fn find_json(shell: &Whole) -> String {
     if !shell.find_shown() {
         return "null".to_owned();
     }
@@ -436,7 +436,7 @@ fn find_json(shell: &ShellModel) -> String {
 }
 
 /// The `properties` member: `null` without a project or while the pane is closed.
-fn properties_json(shell: &ShellModel) -> String {
+fn properties_json(shell: &Whole) -> String {
     let props = shell.property_grid();
     let (true, Some(sheet)) = (shell.properties_shown(), props.sheet()) else {
         return "null".to_owned();
@@ -498,7 +498,7 @@ fn properties_json(shell: &ShellModel) -> String {
 }
 
 /// The `card` member: the inline preview card or `null`.
-fn card_json(shell: &ShellModel) -> String {
+fn card_json(shell: &Whole) -> String {
     let (Some(card), Some(rev)) = (shell.property_grid().card(), shell.revision()) else {
         return "null".to_owned();
     };
@@ -515,7 +515,7 @@ fn card_json(shell: &ShellModel) -> String {
 
 /// The `toast` member: the newest visible toast or `null`; `undo` says whether it offers Undo (the describe
 /// text lists every visible toast with its action's validity).
-fn toast_json(shell: &ShellModel) -> String {
+fn toast_json(shell: &Frame) -> String {
     match shell.toast() {
         None => "null".to_owned(),
         Some(t) => object(vec![
@@ -527,7 +527,7 @@ fn toast_json(shell: &ShellModel) -> String {
 
 /// The `canvas` member of the state as JSON text, members in the documented order (see the module
 /// documentation).
-fn canvas_json(shell: &ShellModel) -> String {
+fn canvas_json(shell: &Whole) -> String {
     let Some(c) = shell.canvas() else {
         return "null".to_owned();
     };
@@ -597,7 +597,7 @@ fn canvas_json(shell: &ShellModel) -> String {
 }
 
 /// The `route` member of the canvas: `null`, or `{"from", "bends", "points", "end"}`.
-fn route_json(shell: &ShellModel) -> String {
+fn route_json(shell: &Frame) -> String {
     match shell.tool().route_info() {
         None => "null".to_owned(),
         Some(r) => object(vec![
@@ -611,7 +611,7 @@ fn route_json(shell: &ShellModel) -> String {
 
 /// The `junction_editor` member of the canvas: `null`, or `{"junction" (its frame cell), "style",
 /// "wiring", "sequence"}`.
-fn junction_editor_json(shell: &ShellModel) -> String {
+fn junction_editor_json(shell: &Frame) -> String {
     match shell.junction_editor() {
         None => "null".to_owned(),
         Some(e) => object(vec![
@@ -627,7 +627,7 @@ fn junction_editor_json(shell: &ShellModel) -> String {
 /// "rep_type", "at_nm", "target", "tag", "hints", "wires"}` (`wires` the proposals the commit connects),
 /// `{"kind": "move", "count", "steps"}` or `{"kind": "exchange", "symbol", "unmapped"}`, and the part 4b forms
 /// (`text`, `graphic`, `marker`, `structure_box`) and part 5's `image`.
-fn ghost_json(shell: &ShellModel) -> String {
+fn ghost_json(shell: &Whole) -> String {
     use crate::tools::Ghost;
     match shell.tool_ghost() {
         None => "null".to_owned(),
@@ -813,7 +813,7 @@ fn ghost_json(shell: &ShellModel) -> String {
 }
 
 /// The `picker` member of the canvas: `null`, or `{"mode", "filter", "rows", "row"}`.
-fn picker_json(shell: &ShellModel) -> String {
+fn picker_json(shell: &Whole) -> String {
     match shell.picker() {
         None => "null".to_owned(),
         Some(p) => object(vec![
@@ -826,7 +826,7 @@ fn picker_json(shell: &ShellModel) -> String {
 }
 
 /// The `tool` member of the canvas: `{"name", "state"}`.
-fn tool_json(shell: &ShellModel) -> String {
+fn tool_json(shell: &Frame) -> String {
     let tool = shell.tool();
     object(vec![
         member("name", &Value::from(tool.name())),
@@ -835,7 +835,7 @@ fn tool_json(shell: &ShellModel) -> String {
 }
 
 /// The `snap` member of the canvas: the snap indicator `{"kind", "at_nm", "label"}` or `null`.
-fn snap_json(shell: &ShellModel) -> String {
+fn snap_json(shell: &Whole) -> String {
     match shell.snap_indicator() {
         None => "null".to_owned(),
         Some(s) => object(vec![
@@ -847,7 +847,7 @@ fn snap_json(shell: &ShellModel) -> String {
 }
 
 /// The `preview` member of the canvas: `{"command", "state", "tags", "xrefs"}` or `null`.
-fn preview_json(shell: &ShellModel) -> String {
+fn preview_json(shell: &Frame) -> String {
     match (shell.preview_state(), shell.preview_status()) {
         (Some(p), Some(status)) => object(vec![
             member("command", &Value::from(p.name.as_str())),
@@ -861,7 +861,7 @@ fn preview_json(shell: &ShellModel) -> String {
 
 /// The `tabs` member as JSON text: `null` without a project, else `{"focused": [g, i], "groups": [[{"id", "folio",
 /// "back", "forward"}, …], …]}` with the members in this order.
-fn tabs_json(shell: &ShellModel) -> String {
+fn tabs_json(shell: &Frame) -> String {
     let Some(area) = shell.area() else {
         return "null".to_owned();
     };
@@ -900,7 +900,7 @@ fn tabs_json(shell: &ShellModel) -> String {
 
 /// The `navigator` member as JSON text: `null` without a project, else `{"mode", "sort", "filter", "row"}`; `row` is
 /// the key the row cursor was moved to, `null` while it follows the current page.
-fn navigator_json(shell: &ShellModel) -> String {
+fn navigator_json(shell: &Frame) -> String {
     if !shell.has_project() {
         return "null".to_owned();
     }
@@ -917,14 +917,14 @@ fn navigator_json(shell: &ShellModel) -> String {
 }
 
 /// The `canvas_backend` setting as the transcript and the describe text name it: `auto` or `cpu`.
-pub fn renderer_word(shell: &Whole) -> &'static str {
+pub fn renderer_word(shell: &Frame) -> &'static str {
     if shell.cpu_canvas_setting() { "cpu" } else { "auto" }
 }
 
 /// The summary line of the open preview card as the window shows it (the card's own summary string), or `None`
 /// without a card: a failed card prints its failure; a bulk or table card, which the window shows only in the Preview
 /// tab, prints that tab's title and summary line, `<title> · <summary>` (`Whole::preview_summary`).
-pub fn card_summary(shell: &ShellModel) -> Option<String> {
+pub fn card_summary(shell: &Whole) -> Option<String> {
     use crate::shell::CardOrigin;
     let card = shell.property_grid().card()?;
     // A macro card's line ends with its conflicts, also when a prevent rule refused it.
@@ -1317,7 +1317,7 @@ pub fn run_stream(
 
 /// The `ew.cmdlog/1` text of the committed `command.run` steps of the shell (`--record`): a header labelled
 /// `recorded by elektrawatt <version>`, then one `{"cmd":..,"params":..}` line per step in commit order.
-pub fn record_log(shell: &ShellModel) -> String {
+pub fn record_log(shell: &Frame) -> String {
     let mut out = String::new();
     out.push_str(&object(vec![
         member("$schema", &Value::from(ew_api::CMDLOG_SCHEMA)),
