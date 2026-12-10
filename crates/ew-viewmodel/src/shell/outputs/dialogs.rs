@@ -6,6 +6,7 @@
 
 use serde_json::json;
 
+use super::State;
 use super::labels::{LabelsDialog, Which};
 use super::package::PackageDialog;
 use super::print::{PageChoice, PrintBuild, PrintDialog, PrintRange};
@@ -14,7 +15,7 @@ use crate::describe::user;
 use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec, cancel, close, small};
 use crate::help::action_topic;
 use crate::key;
-use crate::shell::ShellModel;
+use crate::shell::whole::Area;
 use crate::strings;
 
 /// A dialog that outputs alone opens.
@@ -54,7 +55,7 @@ impl OutputsDialog {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The specification of outputs' dialog `dialog` (`dialogs::spec`).
     pub(crate) fn dialog_spec(&self, dialog: &OutputsDialog) -> DialogSpec {
         match dialog {
@@ -254,7 +255,7 @@ fn package_spec(d: &PackageDialog) -> DialogSpec {
 }
 
 /// Print: a form with Print…, Open in PDF viewer and Cancel.
-fn print_spec(model: &ShellModel) -> DialogSpec {
+fn print_spec(model: &Area<State>) -> DialogSpec {
     let reason = model.print_disabled_reason();
     let mut print = DialogButton::new(
         key!("print-button"),
@@ -364,7 +365,7 @@ fn choice_lines(c: &PageChoice, lines: &mut Vec<String>) {
 }
 
 /// The print pre-dialog's lines: its choice of pages, `paper`, the two check boxes, then the preview.
-fn print_lines(model: &ShellModel, d: &PrintDialog, lines: &mut Vec<String>) {
+fn print_lines(model: &Area<State>, d: &PrintDialog, lines: &mut Vec<String>) {
     choice_lines(&d.choice, lines);
     lines.push(format!(
         "  field \"{}\": \"{}\"",

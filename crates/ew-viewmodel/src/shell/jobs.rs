@@ -233,7 +233,7 @@ impl Frame {
 
     /// Holds the jobs from now on, as a session record's replay runs (doc 16 §3.11): every export waits before it
     /// writes its file, and no poll takes a print build's end, until the record's wait line that names it takes it
-    /// ([`Frame::take_job_ends`], [`ShellModel::take_print_end`]). A cancel before then is seen as the window saw
+    /// ([`Frame::take_job_ends`], `Whole::take_print_end`). A cancel before then is seen as the window saw
     /// it.
     pub fn hold_jobs(&mut self) {
         self.jobs.hold();

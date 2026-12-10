@@ -1319,7 +1319,7 @@ impl ShellModel {
             self.notify_revision_opened(&open, &last);
         }
         // A package fix's card gone, its dialog comes back.
-        self.return_to_package();
+        self.lens_mut::<outputs::State>().return_to_package();
         // The page's toasts leave the screen when the symbol editor takes the window: they speak of the page,
         // and their Undo would act there; the log keeps them.
         if let Some(last) = page_toasts
@@ -1586,7 +1586,7 @@ impl ShellModel {
             let _ = self.finish_job(number, end);
         }
         // A print set still building is cancelled and waited for; it wrote no file.
-        self.stop_print();
+        self.lens_mut::<outputs::State>().stop_print();
         match self.project.take() {
             Some(p) if p.session.is_dirty() => drop(p),
             Some(p) => p.session.close(),
@@ -1763,7 +1763,7 @@ impl ShellModel {
                 Some(Dialog::Outputs(outputs::dialogs::OutputsDialog::Print(_)))
             )
         {
-            self.drop_print();
+            self.lens_mut::<outputs::State>().drop_print();
         }
         if self.palette.take().is_some()
             || self.dialog.take().is_some()

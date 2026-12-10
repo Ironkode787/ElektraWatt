@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use super::{ActionKind, ActionMeta};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::outputs;
 use crate::shell::plc;
 use crate::strings;
 use ew_api::Text;
@@ -1399,7 +1400,7 @@ pub(super) fn export_pdf_dialog_open(m: &ShellModel) -> Result<(), Text> {
 /// The print pre-dialog's own steps.
 pub(super) fn print_dialog_open(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
-    if m.print_dialog().is_some() {
+    if m.lens::<outputs::State>().print_dialog().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-print-dialog").into())

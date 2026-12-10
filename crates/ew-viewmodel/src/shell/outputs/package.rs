@@ -9,18 +9,20 @@
 //! Primary writes the package as a job (Write draft package, Write package), as Export PDF runs; a file of that name
 //! asks first.
 
-use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::PackageMember;
 use ew_api::checks::Severity;
 use serde_json::{Map, Value, json};
 
+use super::State;
+use super::dialogs::OutputsDialog;
 use crate::jobs::JobKind;
 use crate::key;
 use crate::shell::jobs::{absolute_target, bool_param, inside};
 use crate::shell::said::Banner;
-use crate::shell::{Dialog, Mode, Outcome, Prompt, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, Prompt, failed, string_param};
 use crate::strings;
 
 /// One member the dialog offers.
@@ -166,7 +168,7 @@ fn member_param(p: &Map<String, Value>) -> Result<PackageMember, Outcome> {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The ask of a package from the dialog's or a script's parameters: `leave_out` (the members' kinds), `personal`
     /// (without personal data), the date the project's model gives.
     fn package_ask(&self, p: &Map<String, Value>) -> Result<ew_api::PackageAsk, Outcome> {
@@ -516,7 +518,7 @@ impl ShellModel {
 
     /// `package.fix {key}`: runs the quick fix of the release check's finding `key`, as Messages' fix runs it. The fix's
     /// card (Mark not used) stands in front of the dialog; once it is applied or cancelled the dialog comes back, read
-    /// again: the finding the fix mended is gone, the choices made stay ([`ShellModel::return_to_package`]). A fix that
+    /// again: the finding the fix mended is gone, the choices made stay ([`Self::return_to_package`]). A fix that
     /// leads elsewhere (Edit part… to Parts, Route's card of the cabinet) closes the dialog.
     pub(crate) fn act_package_fix(&mut self, p: &Map<String, Value>) -> Outcome {
         let key = match string_param(p, "key") {
@@ -554,7 +556,7 @@ impl ShellModel {
             .card()
             .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         if out == Outcome::Done && fix_card {
-            self.areas.outputs.package_after_fix = self.project_epoch().zip(old);
+            self.state_mut().package_after_fix = self.project_epoch().zip(old);
         }
         out
     }
@@ -568,14 +570,14 @@ impl ShellModel {
             .is_some_and(|c| matches!(c.origin, crate::shell::CardOrigin::QuickFix { .. }));
         // The dialog belongs to the project it was opened on: another project (or this one opened again, a new epoch)
         // drops it.
-        if self.areas.outputs.package_after_fix.as_ref().map(|(e, _)| *e) != self.project_epoch() {
-            self.areas.outputs.package_after_fix = None;
+        if self.state().package_after_fix.as_ref().map(|(e, _)| *e) != self.project_epoch() {
+            self.state_mut().package_after_fix = None;
             return;
         }
         if card || self.dialog.is_some() {
             return;
         }
-        let Some((_, old)) = self.areas.outputs.package_after_fix.take() else {
+        let Some((_, old)) = self.state_mut().package_after_fix.take() else {
             return;
         };
         let reopened = self

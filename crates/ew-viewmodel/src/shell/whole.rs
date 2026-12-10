@@ -21,6 +21,7 @@ use crate::key;
 
 // The faces: what each area offers the frame, the other areas and the window, one forward each (decision 6).
 mod fluid;
+mod outputs;
 mod parts;
 mod plc;
 mod properties;
@@ -47,10 +48,6 @@ pub(crate) trait AreaState {
     /// The area's state among `areas`.
     fn of(areas: &Areas) -> &Self;
     /// The area's state among `areas`, to change.
-    #[expect(
-        dead_code,
-        reason = "plc's state is caches it changes behind a shared reference: outputs' package (WP-20) changes the first"
-    )]
     fn of_mut(areas: &mut Areas) -> &mut Self;
 }
 
@@ -121,6 +118,10 @@ impl Whole {
 /// The frame-file functions a converted area calls that still reach another area, one forward each (decision 6, test
 /// 6): each goes when the areas it reaches are converted and it becomes the whole's where it stands.
 impl Whole {
+    /// [`ShellModel::run_finding_fix`].
+    pub(in crate::shell) fn run_finding_fix(&mut self, finding: ew_api::checks::Finding) -> Outcome {
+        ShellModel::run_finding_fix(&mut self.shell, finding)
+    }
     /// [`ShellModel::run_commit`].
     pub(in crate::shell) fn run_commit(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
         ShellModel::run_commit(&mut self.shell, cmd)
@@ -174,10 +175,6 @@ impl<S: AreaState> Area<S> {
     }
 
     /// The area's own state, to change.
-    #[expect(
-        dead_code,
-        reason = "plc's state is caches it changes behind a shared reference: outputs' package (WP-20) changes the first"
-    )]
     pub(crate) fn state_mut(&mut self) -> &mut S {
         S::of_mut(&mut self.shell.areas)
     }

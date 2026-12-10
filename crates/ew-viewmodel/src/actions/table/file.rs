@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::outputs;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
@@ -294,7 +295,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &["Ctrl+Shift+E"],
                 has_pages,
                 None,
-                |s, p| s.act_export_pdf(p),
+                |s, p| s.lens_mut::<outputs::State>().act_export_pdf(p),
             ),
         ),
     ),
@@ -308,7 +309,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             export_pdf_dialog_open,
             None,
-            |s, p| s.act_export_pdf_set(p),
+            |s, p| s.lens_mut::<outputs::State>().act_export_pdf_set(p),
         )),
     ),
     // Export DXF…, beside Export PDF on the Output tab: the pages as a DXF set in a folder, as a job (doc 09 §4.9).
@@ -432,7 +433,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &["Ctrl+P"],
                 has_pages,
                 None,
-                |s, p| s.act_file_print(p),
+                |s, p| s.lens_mut::<outputs::State>().act_file_print(p),
             ),
         ),
     ),
@@ -446,7 +447,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             print_dialog_open,
             None,
-            |s, p| s.act_print_set(p),
+            |s, p| s.lens_mut::<outputs::State>().act_print_set(p),
         )),
     ),
     with_params(
@@ -458,7 +459,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             print_dialog_open,
             None,
-            |s, p| s.act_print_page(p),
+            |s, p| s.lens_mut::<outputs::State>().act_print_page(p),
         )),
     ),
     with_params(
@@ -470,7 +471,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             print_dialog_open,
             None,
-            |s, p| s.act_print_send(p),
+            |s, p| s.lens_mut::<outputs::State>().act_print_send(p),
         )),
     ),
     with_params(

@@ -6,14 +6,16 @@
 //! archive file a person chooses, counts the work in one line, lists the rows and exports them as XLSX or CSV. Without a
 //! release it says how to get one. Nothing is committed: the list reads a file outside the project.
 
-use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::{ReworkAction, ReworkBase, ReworkError, ReworkRelease};
 use serde_json::{Map, Value};
 
+use super::State;
+use super::dialogs::OutputsDialog;
 use crate::key;
-use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Outcome, Prompt, failed, string_param};
 use crate::strings;
 
 /// The Rework list… dialog.
@@ -181,7 +183,7 @@ pub(in crate::shell) fn reason(e: &ReworkError) -> String {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// `rework.show {revision?}` (Output ▸ Workshop ▸ Rework list…): opens the dialog comparing with the release
     /// labelled `revision`, else the newest release whose archive is found; the open dialog changes what it compares
     /// with. Without such a release the dialog says how to get one.

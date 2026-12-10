@@ -9,17 +9,17 @@
 //! ticked files, each whole, and a toast names the folder with Show in folder. Workshop settings shows the project's
 //! Properties at its Workshop rows.
 
-use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::{LabelScope, ReworkBase, ReworkRelease};
 use serde_json::{Map, Value};
 
+use super::State;
+use super::dialogs::OutputsDialog;
 use crate::key;
-use crate::shell::whole::run_handler;
+use crate::shell::whole::{Area, run_handler};
 use crate::shell::{
-    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
-    string_param,
+    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, TICK, TICKED, failed, string_param,
 };
 use crate::strings;
 use ew_api::commands::SetProjectSettings;
@@ -228,7 +228,7 @@ const WORKSHOP_ROW: &str = "project/settings.workshop.ferrules";
 /// Label file…'s action.
 const COLUMNS: &str = "labels.columns";
 
-impl ShellModel {
+impl Area<State> {
     /// `workshop.settings` (Output ▸ Workshop ▸ Workshop settings): the project's Properties at its Workshop rows.
     pub(crate) fn act_workshop_settings(&mut self) -> Outcome {
         match run_handler!(self, "props.project", &Map::new()) {
@@ -434,7 +434,7 @@ impl ShellModel {
             return Outcome::Done;
         }
         if p.is_empty() && !self.in_form_of(COLUMNS) {
-            self.areas.outputs.labels_under = match self.dialog.take() {
+            self.state_mut().labels_under = match self.dialog.take() {
                 Some(
                     d @ (Dialog::Outputs(OutputsDialog::Labels(_))
                     | Dialog::Outputs(OutputsDialog::Package(_))),
@@ -553,7 +553,7 @@ impl ShellModel {
         // The Labels… or Package… dialog the form was opened from shows again, with the new profile.
         if out == Outcome::Done
             && self.dialog.is_none()
-            && let Some(under) = self.areas.outputs.labels_under.take()
+            && let Some(under) = self.state_mut().labels_under.take()
         {
             self.dialog = Some(match *under {
                 Dialog::Outputs(OutputsDialog::Labels(mut d)) => {

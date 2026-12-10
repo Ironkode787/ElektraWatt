@@ -191,7 +191,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         Dialog::Templates(d) => templates_spec(d),
         Dialog::TextStyles(_) => text_styles_spec(model),
         // A dialog of outputs': its own read.
-        Dialog::Outputs(d) => model.dialog_spec(d),
+        Dialog::Outputs(d) => model.lens::<crate::shell::outputs::State>().dialog_spec(d),
         Dialog::ConfirmJournalDiscard => journal_discard_spec(),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
         Dialog::ConfirmRemovePart { number } => remove_part_spec(number),

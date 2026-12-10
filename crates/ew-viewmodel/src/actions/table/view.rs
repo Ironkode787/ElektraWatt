@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::outputs;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     keeps_banner(with_params(
@@ -487,7 +488,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     project_open,
                     None,
-                    |s, p| s.act_rework_show(p),
+                    |s, p| s.lens_mut::<outputs::State>().act_rework_show(p),
                 ),
             ),
         ),
@@ -506,7 +507,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 None,
-                |s, p| s.act_labels_show(p),
+                |s, p| s.lens_mut::<outputs::State>().act_labels_show(p),
             ),
         ),
     ),
@@ -519,7 +520,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_labels_tick(p),
+            |s, p| s.lens_mut::<outputs::State>().act_labels_tick(p),
         )),
     ),
     with_params(
@@ -531,7 +532,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_labels_misfits(p),
+            |s, p| s.lens_mut::<outputs::State>().act_labels_misfits(p),
         )),
     ),
     with_params(
@@ -543,7 +544,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_labels_write(p),
+            |s, p| s.lens_mut::<outputs::State>().act_labels_write(p),
         )),
     ),
     with_params(
@@ -555,7 +556,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_labels_columns(p),
+            |s, p| s.lens_mut::<outputs::State>().act_labels_columns(p),
         )),
     ),
     // Output ▸ Workshop ▸ Hole tables opens the project's hole table, else Report block… on that kind (doc 13 §9).
@@ -603,7 +604,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 has_pages,
                 None,
-                |s, p| s.act_package_export(p),
+                |s, p| s.lens_mut::<outputs::State>().act_package_export(p),
             ),
         ),
     ),
@@ -616,7 +617,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_package_tick(p),
+            |s, p| s.lens_mut::<outputs::State>().act_package_tick(p),
         )),
     ),
     with_params(
@@ -628,7 +629,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_package_personal(p),
+            |s, p| s.lens_mut::<outputs::State>().act_package_personal(p),
         )),
     ),
     with_params(
@@ -640,7 +641,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_package_show_finding(p),
+            |s, p| s.lens_mut::<outputs::State>().act_package_show_finding(p),
         )),
     ),
     with_params(
@@ -652,7 +653,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_package_fix(p),
+            |s, p| s.lens_mut::<outputs::State>().act_package_fix(p),
         )),
     ),
     hidden(act(
@@ -662,7 +663,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         project_open,
         None,
-        |s, _| s.act_package_messages(),
+        |s, _| s.lens_mut::<outputs::State>().act_package_messages(),
     )),
     with_params(
         "path?:path",
@@ -673,7 +674,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_package_file(p),
+            |s, p| s.lens_mut::<outputs::State>().act_package_file(p),
         )),
     ),
     // Output ▸ Workshop ▸ Workshop settings: the project's Properties at its Workshop rows (doc 13 §12).
@@ -687,7 +688,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, _| s.act_workshop_settings(),
+            |s, _| s.lens_mut::<outputs::State>().act_workshop_settings(),
         ),
     ),
     with_params(
@@ -699,7 +700,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_rework_archive(p),
+            |s, p| s.lens_mut::<outputs::State>().act_rework_archive(p),
         )),
     ),
     with_params(
@@ -711,7 +712,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, p| s.act_rework_export(p),
+            |s, p| s.lens_mut::<outputs::State>().act_rework_export(p),
         )),
     ),
     keeps_banner(with_params(

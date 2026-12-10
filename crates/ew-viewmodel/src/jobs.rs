@@ -422,7 +422,7 @@ impl JobsState {
 
     /// Adds the running entry of a job of `kind` that writes no file (a print the window hands to its platform, a
     /// drawing import): `name` its title, `cancel` its signal, which the entry's Cancel sets. Its end removes it
-    /// ([`crate::shell::ShellModel::print_done`], the drawing import's end), and a toast or a dialog tells it. Returns
+    /// (`Whole::print_done`, the drawing import's end), and a toast or a dialog tells it. Returns
     /// its number.
     pub(crate) fn start_flagged(
         &mut self,

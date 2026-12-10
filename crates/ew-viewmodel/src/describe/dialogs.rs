@@ -144,7 +144,9 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // detail.
         Dialog::PartChoose(c) => part_choose_lines(c, lines),
         // A dialog of outputs': its own read.
-        Dialog::Outputs(d) => model.dialog_lines(d, &spec, lines),
+        Dialog::Outputs(d) => model
+            .lens::<crate::shell::outputs::State>()
+            .dialog_lines(d, &spec, lines),
         // A creation dialog, one `field` line per field in order; the refusal of the last attempt
         // follows the fields as an `error:` line.
         Dialog::Form(form) => form_dialog_lines(model, form, &spec, lines),
