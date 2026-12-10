@@ -110,6 +110,12 @@ impl Whole {
     pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<actions::ActionItem> {
         self.shell.aimed(id, params, label)
     }
+
+    /// [`ShellModel::announce_selection`], for an area's act that changes the selection: it hands the shell to
+    /// `status::selection_text` and reaches no area.
+    pub(in crate::shell) fn announce_selection(&mut self) {
+        ShellModel::announce_selection(&mut self.shell)
+    }
 }
 
 /// The frame-file functions a converted area calls that still reach another area, one forward each (decision 6, test
@@ -130,10 +136,6 @@ impl Whole {
     /// [`ShellModel::act_press`].
     pub(in crate::shell) fn act_press(&mut self, p: &Map<String, Value>, release: bool) -> Outcome {
         ShellModel::act_press(&mut self.shell, p, release)
-    }
-    /// [`ShellModel::announce_selection`].
-    pub(in crate::shell) fn announce_selection(&mut self) {
-        ShellModel::announce_selection(&mut self.shell)
     }
     /// [`ShellModel::form_missing`].
     pub(in crate::shell) fn form_missing(
