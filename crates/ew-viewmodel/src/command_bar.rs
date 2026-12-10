@@ -20,6 +20,7 @@ use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
+use crate::shell::properties;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -1164,7 +1165,9 @@ pub fn cp_menu(model: &ShellModel, cp: ew_api::output::Uuid) -> Vec<ActionItem> 
         out.push(item);
     }
     if let Some(meta) = actions::find("cp.unused") {
-        let unused = model.cp_unused(point.function, point.idx);
+        let unused = model
+            .lens::<properties::State>()
+            .cp_unused(point.function, point.idx);
         let mut item = actions::item_of(meta, model);
         item.params = serde_json::json!({
             "function": point.function.to_string(),

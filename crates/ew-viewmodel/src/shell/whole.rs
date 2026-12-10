@@ -121,6 +121,11 @@ impl Whole {
         ShellModel::announce_selection(&mut self.shell)
     }
 
+    /// [`actions::ActionMeta::enabled_now`], for an area's menu entries: it hands the shell to the action's gate.
+    pub(in crate::shell) fn enabled_now(&self, meta: &actions::ActionMeta) -> Result<(), ew_api::Text> {
+        meta.enabled_now(&self.shell)
+    }
+
     /// [`crate::command_bar::tab_reason`], for an area's command tab: it hands the shell to the tab's gate.
     pub(in crate::shell) fn tab_reason(&self, tab: crate::command_bar::Tab) -> Option<&'static str> {
         crate::command_bar::tab_reason(&self.shell, tab)
@@ -241,6 +246,58 @@ impl Whole {
     /// [`ShellModel::dismiss_tool`].
     pub(in crate::shell) fn dismiss_tool(&mut self) -> Outcome {
         ShellModel::dismiss_tool(&mut self.shell)
+    }
+    /// [`ShellModel::set_standard`].
+    pub(in crate::shell) fn set_standard(
+        &mut self,
+        cmd: &dyn ew_api::DynCommand,
+        reason: crate::strings::Key<'static>,
+    ) -> Outcome {
+        ShellModel::set_standard(&mut self.shell, cmd, reason)
+    }
+    /// [`ShellModel::commit_wire_numbers_row`].
+    pub(in crate::shell) fn commit_wire_numbers_row(&mut self, key: &str, text: &str) -> Option<Outcome> {
+        ShellModel::commit_wire_numbers_row(&mut self.shell, key, text)
+    }
+    /// [`ShellModel::grid_question`].
+    pub(in crate::shell) fn grid_question(
+        &mut self,
+        page: ew_api::output::Uuid,
+        word: &str,
+    ) -> Option<Outcome> {
+        ShellModel::grid_question(&mut self.shell, page, word)
+    }
+    /// [`ShellModel::follow_row_link`].
+    pub(in crate::shell) fn follow_row_link(&mut self, key: &str) -> Outcome {
+        ShellModel::follow_row_link(&mut self.shell, key)
+    }
+    /// [`ShellModel::apply_table_import_card`].
+    pub(in crate::shell) fn apply_table_import_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_table_import_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_find_card`].
+    pub(in crate::shell) fn apply_find_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_find_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_reorder_card`].
+    pub(in crate::shell) fn apply_reorder_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_reorder_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_fix_card`].
+    pub(in crate::shell) fn apply_fix_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_fix_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_paste_update_card`].
+    pub(in crate::shell) fn apply_paste_update_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_paste_update_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_route_card`].
+    pub(in crate::shell) fn apply_route_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_route_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::apply_table_card`].
+    pub(in crate::shell) fn apply_table_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_table_card(&mut self.shell, card)
     }
 }
 

@@ -37,6 +37,7 @@ use crate::navigators::NavKind;
 use crate::properties::LabelPath as _;
 use crate::shell::parts;
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
@@ -1032,7 +1033,7 @@ fn focus_topic(model: &ShellModel) -> Option<String> {
 
 /// The topic of the cursor row of Properties.
 fn property_cursor_topic(model: &ShellModel) -> Option<String> {
-    let props = model.property_grid();
+    let props = model.lens::<properties::State>().property_grid();
     let key = props.row.as_deref()?;
     props.sheet()?.sections.iter().find_map(|s| {
         s.rows

@@ -1310,7 +1310,7 @@ impl ShellModel {
         self.sync_box_grips();
         // The navigators follow the revision, the page and the selection.
         self.sync_navigators();
-        self.sync_properties();
+        self.lens_mut::<properties::State>().sync_properties();
         self.sync_find();
         // The Preview tab follows the card, the history panel the revision.
         self.sync_preview();
@@ -1669,7 +1669,7 @@ impl ShellModel {
             self.leave_station(g);
             return Outcome::Done;
         }
-        if let Some(outcome) = self.dismiss_properties() {
+        if let Some(outcome) = self.lens_mut::<properties::State>().dismiss_properties() {
             return outcome;
         }
         // Escape in a navigator's table ends the cell edit or the pattern dialog, then the table card.

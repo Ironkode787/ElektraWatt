@@ -20,6 +20,7 @@ use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::parts;
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -226,7 +227,7 @@ pub(crate) fn switch_on(model: &ShellModel, id: &str) -> Option<bool> {
         "rep.keep_in_place" => model.lens::<cabinet::State>().selection_kept_in_place(),
         // The command bar's collapse.
         "view.command_bar" => model.lens::<start::State>().command_bar_collapsed(),
-        "props.show_advanced" => model.properties_show_advanced(),
+        "props.show_advanced" => model.lens::<properties::State>().properties_show_advanced(),
         // The PLC and Fluid tabs' workspaces and panels.
         "plc.workspace" => model.workspace() == "PLC",
         "fluid.workspace" => model.workspace() == "Fluid",

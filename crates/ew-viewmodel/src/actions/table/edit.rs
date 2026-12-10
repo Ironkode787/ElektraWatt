@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::properties;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     in_symbol_editor(with_icon(
@@ -75,7 +76,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["E", "Alt+Enter"],
             project_open,
             slot_sep(Menu::Edit),
-            |s, _| s.act_props_focus(),
+            |s, _| s.lens_mut::<properties::State>().act_props_focus(),
         ),
     ))),
     keeps_banner(placed(
@@ -93,7 +94,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, _| s.act_props_project(),
+            |s, _| s.lens_mut::<properties::State>().act_props_project(),
         ),
     )),
     // Edit, Find…, Find and replace… and Replace all. macOS's ⌥⌘F (doc 16 §4.4) needs a

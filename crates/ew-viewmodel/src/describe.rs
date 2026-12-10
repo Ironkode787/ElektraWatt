@@ -24,6 +24,7 @@ use crate::properties::{Provenance, RowValue};
 use crate::shell::cabinet;
 use crate::shell::parts;
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
@@ -434,8 +435,11 @@ fn provenance_words(p: &Provenance) -> String {
 
 /// The property grid's lines, after the navigator's; none while the pane is closed.
 fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let props = model.property_grid();
-    let (true, Some(sheet)) = (model.properties_shown(), props.sheet()) else {
+    let props = model.lens::<properties::State>().property_grid();
+    let (true, Some(sheet)) = (
+        model.lens::<properties::State>().properties_shown(),
+        props.sheet(),
+    ) else {
         return;
     };
     let kinds: Vec<String> = sheet
@@ -484,7 +488,7 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
     // and its rows while it is open, More, the Advanced rows only while they are shown; under a filter the rows found,
     // each topic's under its caption.
     lines.push(format!("  face {}", crate::properties::face_of(sheet).id));
-    for block in model.properties_layout() {
+    for block in model.lens::<properties::State>().properties_layout() {
         match block {
             crate::properties::Block::Divider(title) => {
                 lines.push(format!("  section \"{}\"", user(&title)));
@@ -507,16 +511,17 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
             }
         }
     }
-    let advanced = crate::properties::advanced_count(sheet, model.properties_filter());
+    let advanced =
+        crate::properties::advanced_count(sheet, model.lens::<properties::State>().properties_filter());
     if advanced > 0 {
-        let state = if model.properties_show_advanced() {
+        let state = if model.lens::<properties::State>().properties_show_advanced() {
             "shown"
         } else {
             "hidden"
         };
         lines.push(format!("  advanced {advanced} {state}"));
     }
-    if let Some(row) = model.properties_row() {
+    if let Some(row) = model.lens::<properties::State>().properties_row() {
         lines.push(format!("  focus row \"{}\"", user(&row)));
     }
     if let Some(e) = props.edit() {
@@ -662,7 +667,7 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
 /// The inline preview card and the toast, after the panes' lines: the card of the property grid or of
 /// the find pane's replace.
 fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let props = model.property_grid();
+    let props = model.lens::<properties::State>().property_grid();
     if let (Some(card), Some(rev)) = (props.card(), model.revision()) {
         match &card.preview.result {
             // The table import card prints its counts, its cells and its missing rows, also when no
@@ -864,7 +869,10 @@ fn preview_lines(model: &ShellModel, lines: &mut Vec<String>) {
     if !model.preview_shown() {
         return;
     }
-    let (Some(card), Some(rev)) = (model.property_grid().card(), model.revision()) else {
+    let (Some(card), Some(rev)) = (
+        model.lens::<properties::State>().property_grid().card(),
+        model.revision(),
+    ) else {
         lines.push("preview none".to_owned());
         return;
     };

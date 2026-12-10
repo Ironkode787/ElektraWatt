@@ -9,11 +9,13 @@ use ew_api::AnyCommand;
 use ew_api::commands::SetManyFields;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::properties::{
     EditRoute, FieldType, OWN, OWN_NEW_ROW, PropRow, PropertySheet, RowAction, RowLabel, RowValue,
 };
-use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, failed, string_param};
 use crate::strings;
 use ew_api::commands::DefineUserProp;
 use ew_api::commands::RemoveUserProp;
@@ -37,7 +39,7 @@ fn words(ml: ew_api::TextArg) -> String {
     strings::render(&ew_api::Text::bare(ml))
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The project's sheet gets a row per field of the whole project with its value, and the row New field of your
     /// own…; a page's sheet a row per field of each page with the page's value (the value of several pages when it is
     /// the same, else that they differ). Both stand in the group Fields of your own.
@@ -219,7 +221,7 @@ impl ShellModel {
             Err(e) => return e,
             Ok(Some(k)) => k.to_owned(),
             // The open form renames the field it was opened for.
-            Ok(None) => match self.areas.properties.field_renamed.clone() {
+            Ok(None) => match self.state().field_renamed.clone() {
                 Some(f) if in_form => f,
                 _ => return failed(key!("error-missing-param"), &["key"]),
             },
@@ -239,7 +241,7 @@ impl ShellModel {
             let Some(now) = now else {
                 return Outcome::refused(key!("reason-field-gone"));
             };
-            self.areas.properties.field_renamed = Some(field);
+            self.state_mut().field_renamed = Some(field);
             return self.open_dialog(Dialog::Form(FormDialog {
                 action: FIELD_RENAME,
                 title_key: key!("action-field-rename"),
@@ -255,7 +257,7 @@ impl ShellModel {
             Outcome::Done => {
                 if in_form {
                     self.dialog = None;
-                    self.areas.properties.field_renamed = None;
+                    self.state_mut().field_renamed = None;
                 }
                 Outcome::Done
             }

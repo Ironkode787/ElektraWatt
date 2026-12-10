@@ -10,6 +10,7 @@ use super::super::enabled::*;
 use super::super::*;
 use crate::shell::cabinet;
 use crate::shell::pages;
+use crate::shell::properties;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -603,7 +604,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Ctrl+A"],
         page_shown,
         slot(Menu::Edit),
-        |s, _| s.act_select_all(),
+        |s, _| s.lens_mut::<properties::State>().act_select_all(),
     )),
     with_params(
         "text:text",
@@ -2267,7 +2268,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             slot(Menu::Project),
-            |s, p| s.act_field_new(p),
+            |s, p| s.lens_mut::<properties::State>().act_field_new(p),
         ),
     ),
     // A field's Rename… and Remove, its row's menu in Project or Page properties.
@@ -2280,7 +2281,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_field_rename(p),
+            |s, p| s.lens_mut::<properties::State>().act_field_rename(p),
         )),
     ),
     with_params(
@@ -2292,7 +2293,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_field_remove(p),
+            |s, p| s.lens_mut::<properties::State>().act_field_remove(p),
         )),
     ),
 ];

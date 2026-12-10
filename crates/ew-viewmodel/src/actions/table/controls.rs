@@ -10,6 +10,7 @@ use super::super::enabled::*;
 use super::super::*;
 use crate::shell::pages;
 use crate::shell::parts;
+use crate::shell::properties;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -382,7 +383,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         hidden(with_aliases(
             &[("ids", ParamForm::List), ("refs", ParamForm::RefList)],
             act("select.set", View, Menu::Edit, &[], project_open, None, |s, p| {
-                s.act_select_set(p)
+                s.lens_mut::<properties::State>().act_select_set(p)
             }),
         )),
     )),
@@ -395,7 +396,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_row(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_row(p),
         ))),
     )),
     // Doc 16a §6.8: the filter field of the header, which searches every topic, a closed one too.
@@ -408,7 +409,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_filter(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_filter(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -420,7 +421,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_category(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_category(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -433,7 +434,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["F2"],
             grid_shown,
             None,
-            |s, p| s.act_props_edit(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_edit(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -441,7 +442,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         hidden(in_properties(with_aliases(
             &[("text", ParamForm::IdRef)],
             act("props.input", View, Menu::Edit, &[], grid_shown, None, |s, p| {
-                s.act_props_input(p)
+                s.lens_mut::<properties::State>().act_props_input(p)
             }),
         ))),
     )),
@@ -454,7 +455,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_writable,
             None,
-            |s, p| s.act_props_commit(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_commit(p),
         ))),
     )),
     keeps_banner(hidden(in_properties(act(
@@ -464,7 +465,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         grid_shown,
         None,
-        |s, _| s.act_props_cancel(),
+        |s, _| s.lens_mut::<properties::State>().act_props_cancel(),
     )))),
     keeps_banner(with_params(
         "row?:text, value?:text, choice?:uint",
@@ -479,7 +480,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     grid_writable,
                     None,
-                    |s, p| s.act_props_set(p),
+                    |s, p| s.lens_mut::<properties::State>().act_props_set(p),
                 ),
             ),
         )),
@@ -491,7 +492,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         grid_writable,
         None,
-        |s, _| s.act_props_accept_tag_proposal(),
+        |s, _| s.lens_mut::<properties::State>().act_props_accept_tag_proposal(),
     ))),
     keeps_banner(with_params(
         "index?:uint, step?:int",
@@ -502,7 +503,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_choose(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_choose(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -514,7 +515,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+F10"],
             grid_shown,
             None,
-            |s, p| s.act_props_row_menu(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_row_menu(p),
         ))),
     )),
     // F (or a click) on a link row of the grid follows it, as F follows a link on the canvas.
@@ -539,7 +540,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_shown,
             None,
-            |s, p| s.act_props_action(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_action(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -551,7 +552,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             grid_writable,
             None,
-            |s, p| s.act_props_list(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_list(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -563,7 +564,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+Enter"],
             grid_shown,
             None,
-            |s, p| s.act_props_mltext(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_mltext(p),
         ))),
     )),
     // A connection point marked not used, or used again, from its Properties row and from the right-click menu
@@ -573,7 +574,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         hidden(with_icon(
             "circle-x",
             act("cp.unused", Command, Menu::Edit, &[], writable, None, |s, p| {
-                s.act_cp_unused(p)
+                s.lens_mut::<properties::State>().act_cp_unused(p)
             }),
         )),
     ),
@@ -582,7 +583,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         hidden(with_icon(
             "pencil",
             act("cp.rename", Command, Menu::Edit, &[], writable, None, |s, p| {
-                s.act_cp_rename(p)
+                s.lens_mut::<properties::State>().act_cp_rename(p)
             }),
         )),
     ),
@@ -593,7 +594,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Ctrl+Enter"],
         card_writable,
         None,
-        |s, _| s.act_preview_apply(),
+        |s, _| s.lens_mut::<properties::State>().act_preview_apply(),
     ))),
     keeps_banner(hidden(act(
         "preview.cancel",
@@ -602,7 +603,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         card_shown,
         None,
-        |s, _| s.act_preview_cancel(),
+        |s, _| s.lens_mut::<properties::State>().act_preview_cancel(),
     ))),
     with_params(
         "profile?:text, csa_control?:text, csa_mains?:text",
@@ -613,7 +614,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_project_size_profile(p),
+            |s, p| s.lens_mut::<properties::State>().act_project_size_profile(p),
         )),
     ),
     with_params(
@@ -625,7 +626,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_project_colour_profile(p),
+            |s, p| s.lens_mut::<properties::State>().act_project_colour_profile(p),
         )),
     ),
     with_params(
@@ -637,7 +638,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_project_numbering(p),
+            |s, p| s.lens_mut::<properties::State>().act_project_numbering(p),
         )),
     ),
     // The table import card's switch "Take the file's values".

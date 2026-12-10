@@ -23,15 +23,17 @@ use ew_api::{AnyCommand, CmdError};
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::navigators::NavKind;
 use crate::properties::{
-    Block, Face, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
+    Block, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
     TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, place_of, rows_on_show,
 };
 use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewRefusal;
@@ -116,7 +118,7 @@ fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> St
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// A command refusal as the grid shows it ([`PreviewRefusal::on_records`]) with the target named by its label (the
     /// header's title for one target, else the title of that record's own sheet: one `Session::property_sheet` call,
     /// on a refusal only), page IDs as folios and other IDs left out.
@@ -223,11 +225,6 @@ impl ShellModel {
                 .layout()
                 .panes()
                 .contains(&crate::layout::PaneKind::Properties)
-    }
-
-    /// The face of the sheet on show (doc 16 §6.1); `None` without a sheet.
-    pub fn properties_face(&self) -> Option<&'static Face> {
-        self.property_grid.sheet().map(face_of)
     }
 
     /// The Properties topics a person opened or closed against their faces' defaults (`[properties] toggled`).
@@ -973,7 +970,7 @@ pub(in crate::shell) mod tests {
 
     use super::*;
     use crate::properties::{EditRoute, PendingEdit};
-    use crate::shell::Mode;
+    use crate::shell::{Mode, ShellModel};
 
     /// A strip edit whose command cannot be kept is refused as every refused command is, in the window's language
     /// (it was a bare English sentence in both).
@@ -1057,7 +1054,7 @@ pub(in crate::shell) mod tests {
             label: ew_api::Text::bare("Checks"),
         };
         assert_eq!(
-            shell.run_edit(edit, false),
+            shell.lens_mut::<State>().run_edit(edit, false),
             Outcome::refused(key!("reason-human-only"))
         );
         let after = shell.session_calls();

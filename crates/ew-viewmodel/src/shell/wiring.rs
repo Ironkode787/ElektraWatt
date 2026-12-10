@@ -559,7 +559,7 @@ impl Frame {
 
     /// The project's sheet gets Show wire numbers on the pages as a checkbox, which the project's face puts under
     /// Drawing, open (the switch looked for there and under the filter "wire"); ticking it runs `project.wire_numbers`
-    /// ([`ShellModel::commit_text`]).
+    /// (properties' `commit_text`).
     pub(super) fn wire_numbers_in_row(&self, sheet: &mut PropertySheet) {
         let on = self.wire_numbers_on();
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "project") {

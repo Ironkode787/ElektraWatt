@@ -11,6 +11,7 @@ use super::super::*;
 use crate::shell::cabinet;
 use crate::shell::outputs;
 use crate::shell::pages;
+use crate::shell::properties;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -210,7 +211,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             place(Group::Panels, 2, CommandSize::Small, None),
             "layout-sidebar-right",
             act("props.show", View, Menu::View, &[], project_open, None, |s, p| {
-                s.act_props_show(p)
+                s.lens_mut::<properties::State>().act_props_show(p)
             }),
         ),
     )),
@@ -224,7 +225,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             always,
             grp(Group::Panels),
-            |s, p| s.act_props_show_advanced(p),
+            |s, p| s.lens_mut::<properties::State>().act_props_show_advanced(p),
         ),
     ),
     // Ctrl+1 to Ctrl+9: the left rail's entry at that position, each key the next entry (doc 16a §5.4).

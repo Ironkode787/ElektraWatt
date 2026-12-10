@@ -378,7 +378,7 @@ impl PropertiesState {
         &self.notes
     }
 
-    /// The text of the filter field; `ShellModel::properties_filter` is the filter in force.
+    /// The text of the filter field; `Whole::properties_filter` is the filter in force.
     pub fn filter(&self) -> &str {
         &self.filter
     }

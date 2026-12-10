@@ -13,10 +13,11 @@ use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::navigation::bump;
+use crate::shell::properties::State;
 use crate::shell::properties::dialogs::PropertiesCardOrigin;
 use crate::shell::tools::Kept;
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -32,7 +33,7 @@ use ew_api::{AnyCommand, DynCommand, Exposure};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
-impl ShellModel {
+impl Area<State> {
     /// Parses `text` for row `key` and commits it (a choice index picks an ambiguous reading).
     pub(super) fn commit_text(&mut self, key: &str, text: &str, choice: Option<usize>) -> Outcome {
         let Some((section, row)) = self.props_find(key) else {
@@ -741,7 +742,7 @@ impl ShellModel {
         }
     }
 
-    /// Commits a kept, fresh preview of `edit` ([`ShellModel::commit`]); a commit with several targets shows the
+    /// Commits a kept, fresh preview of `edit` (`Whole::commit`); a commit with several targets shows the
     /// toast.
     pub(super) fn commit_edit(&mut self, state: PreviewState, edit: &PendingEdit) -> Outcome {
         let section = self.props_find(&edit.row).map(|(s, _)| s);
@@ -973,7 +974,7 @@ impl ShellModel {
     /// that changes only the letter or only the counter of the tag on show goes to the Letter or the Counter row
     /// (FR-NUM-029: a counter collision on the page is refused, a letter edit with the next free counter proposed);
     /// any other text goes to the Tag row (the typed tag frozen). The refusal and the proposal stay in the grid's state
-    /// ([`ShellModel::nav_rename_error`] shows them under the inline field).
+    /// ([`Self::nav_rename_error`] shows them under the inline field).
     pub(in crate::shell) fn tag_rename_commit(
         &mut self,
         device: ew_api::output::Uuid,
@@ -1043,7 +1044,7 @@ impl ShellModel {
         })
     }
 
-    /// One command through the grid's commit path: a fresh preview, then [`ShellModel::commit`]; with the
+    /// One command through the grid's commit path: a fresh preview, then `Whole::commit`; with the
     /// notices of the command's outcome (what it dropped instead of refusing), read on its preview.
     pub(in crate::shell) fn run_logged_or_commit(
         &mut self,

@@ -18,6 +18,7 @@ use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
 use crate::strings;
 use crate::strings::Key;
@@ -652,7 +653,7 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
             match form.action {
                 "layout.surface_page" => model.lens::<cabinet::State>().surface_chooser_title(),
                 "layout.feature_add" => model.lens::<cabinet::State>().feature_form_title(),
-                "cp.rename" => model.cp_rename_title(),
+                "cp.rename" => model.lens::<properties::State>().cp_rename_title(),
                 _ => strings::text(form.title_key).to_owned(),
             },
             // The Auto-fill rail dialog says which devices it fills with, and why there are none.

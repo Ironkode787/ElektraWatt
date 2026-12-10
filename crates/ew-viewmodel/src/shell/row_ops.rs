@@ -50,7 +50,7 @@ pub struct NavRename {
     /// The label's text when the editor opened (after a refused tag, the text as typed).
     pub text: String,
     /// The row is a device whose tag goes through the Properties Tag field's path; its refusal and proposal
-    /// are [`ShellModel::nav_rename_error`].
+    /// are `Whole::nav_rename_error`.
     pub tag: bool,
 }
 
@@ -561,8 +561,8 @@ impl Frame {
 impl ShellModel {
     /// F2 on a device row. Without `text` it opens the inline field on the whole tag (`-K12`, the
     /// Properties grid showing the device); with `text` the typed tag goes through the Properties Tag field's own
-    /// path (`ShellModel::tag_rename_commit`): committed, the field closes; refused, it stays open on the typed text
-    /// with the grid's refusal and proposal under it ([`ShellModel::nav_rename_error`]).
+    /// path (`Whole::tag_rename_commit`): committed, the field closes; refused, it stays open on the typed text
+    /// with the grid's refusal and proposal under it (`Whole::nav_rename_error`).
     fn rename_tag(&mut self, kind: NavKind, key: String, device: Uuid, text: Option<String>) -> Outcome {
         let Some(text) = text else {
             let Some(label) = self.tag_rename_sheet(device) else {

@@ -10,8 +10,9 @@ use crate::properties::{
 };
 use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::properties::State;
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
@@ -23,7 +24,7 @@ use serde_json::{Map, Value, json};
 /// The row whose menu offers Next free address: a bus port's Address (a function's row of this path).
 const NEXT_FREE_ADDRESS_ROW: &str = "bus_port.address";
 
-impl ShellModel {
+impl Area<State> {
     /// The entries of the actions menu of the row `key`: the row's actions and the link beside its value, then Make variable
     /// when the row can be a macro variable (a row of one record with an action, not a derived value), then on a
     /// Parts row Choose part…, Type not known yet…, Add part… and Edit part…; then Go to source on a row whose value has a source to go to,
@@ -120,7 +121,7 @@ impl ShellModel {
         // A device's Function text: Function text over its path, which prints it on the page, while one of its
         // symbols is selected (the symbol's right-click menu has it too).
         if row.key == "device/function_text"
-            && crate::actions::find("text.function_over_path").is_some_and(|m| m.enabled_now(self).is_ok())
+            && crate::actions::find("text.function_over_path").is_some_and(|m| self.enabled_now(m).is_ok())
         {
             out.push(RowMenuItem::FunctionOverPath);
         }
@@ -351,8 +352,7 @@ impl ShellModel {
     /// Title of the open `cp.rename` form (`Rename connection point <label>`).
     pub(crate) fn cp_rename_title(&self) -> String {
         let label = self
-            .areas
-            .properties
+            .state()
             .cp_renamed
             .as_ref()
             .map_or("", |(_, _, l)| l.as_str());
@@ -382,7 +382,7 @@ impl ShellModel {
                 };
                 (id, idx)
             }
-            (Ok(None), None) if in_form => match self.areas.properties.cp_renamed {
+            (Ok(None), None) if in_form => match self.state().cp_renamed {
                 Some((id, idx, _)) => (id, idx),
                 None => return failed(key!("error-missing-param"), &["function"]),
             },
@@ -400,7 +400,7 @@ impl ShellModel {
             let Some((label, current)) = project.session.cp_info(id, idx) else {
                 return Outcome::refused(key!("reason-action-not-offered"));
             };
-            self.areas.properties.cp_renamed = Some((id, idx, label));
+            self.state_mut().cp_renamed = Some((id, idx, label));
             return self.open_dialog(crate::shell::Dialog::Form(crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("props-cp-rename-title"),
@@ -423,7 +423,7 @@ impl ShellModel {
                 let out = self.commit_from_host(&cmd);
                 let out = self.form_done(ACTION, out);
                 if out == Outcome::Done {
-                    self.areas.properties.cp_renamed = None;
+                    self.state_mut().cp_renamed = None;
                 }
                 out
             }

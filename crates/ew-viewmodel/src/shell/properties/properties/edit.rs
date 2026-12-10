@@ -10,14 +10,15 @@ use crate::properties::{
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::properties::State;
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use ew_api::commands::SetProjectSettings;
 use ew_api::commands::{Command as _, DefineMedium, SetProfile};
 use serde_json::{Map, Value, json};
 
-impl ShellModel {
+impl Area<State> {
     /// `props.edit`: opens the editor of `row` (else the focused row) with its value's text.
     pub(crate) fn act_props_edit(&mut self, p: &Map<String, Value>) -> Outcome {
         // With `record` (its ID: a finding's Type the length…) the sheet shows that record first.
@@ -764,7 +765,7 @@ impl ShellModel {
     }
 
     /// `project.size_profile {profile?, csa_control, csa_mains}`: validates canonical dot-decimal `Dec3`
-    /// cross-sections and sets `project.settings.set { member: "size_profile" }` ([`ShellModel::set_standard`]),
+    /// cross-sections and sets `project.settings.set { member: "size_profile" }` (`Whole::set_standard`),
     /// preserving all other rows, rules, and unknown additive members.
     pub(crate) fn act_project_size_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.size_profile";
@@ -812,7 +813,7 @@ impl ShellModel {
     }
 
     /// `project.colour_profile {profile}`: sets `project.settings.set { member: "colour_profile" }`
-    /// ([`ShellModel::set_standard`]), preserving custom profiles when selected and carrying forward unknown top-level
+    /// (`Whole::set_standard`), preserving custom profiles when selected and carrying forward unknown top-level
     /// additive members.
     pub(crate) fn act_project_colour_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.colour_profile";
@@ -851,7 +852,7 @@ impl ShellModel {
     }
 
     /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and sets
-    /// `project.settings.set { member: "numbering" }` ([`ShellModel::set_standard`]: a format that renames devices
+    /// `project.settings.set { member: "numbering" }` (`Whole::set_standard`: a format that renames devices
     /// shows its card), patching only the default scheme's format and its strip rule.
     pub(crate) fn act_project_numbering(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.numbering";

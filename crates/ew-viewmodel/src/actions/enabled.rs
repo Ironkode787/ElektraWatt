@@ -19,6 +19,7 @@ use crate::shell::outputs;
 use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::start;
 use crate::strings;
 use ew_api::Text;
@@ -1206,7 +1207,7 @@ pub(super) fn first_run_open(m: &ShellModel) -> Result<(), Text> {
 /// The property grid's actions need a project; the grid's own controls also need the pane.
 pub(super) fn grid_shown(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
-    if m.properties_shown() {
+    if m.lens::<properties::State>().properties_shown() {
         Ok(())
     } else {
         Err(key!("reason-no-sheet").into())
@@ -1240,7 +1241,11 @@ pub(super) fn find_writable(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn card_shown(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
     // The Preview tab shows every card: a table card is in its navigator.
-    if m.properties_shown() || m.find_shown() || m.preview_shown() || m.table_gesture().is_some() {
+    if m.lens::<properties::State>().properties_shown()
+        || m.find_shown()
+        || m.preview_shown()
+        || m.table_gesture().is_some()
+    {
         Ok(())
     } else {
         Err(key!("reason-no-sheet").into())
@@ -1257,14 +1262,18 @@ pub(super) fn card_writable(m: &ShellModel) -> Result<(), Text> {
 /// quick-fix card or a navigator's table card on show.
 pub(super) fn reorder_card(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.property_grid().card().is_some_and(|c| {
-        matches!(
-            c.origin,
-            crate::shell::CardOrigin::Reorder { .. }
-                | crate::shell::CardOrigin::QuickFix { .. }
-                | crate::shell::CardOrigin::Table { .. }
-        )
-    }) {
+    if m.lens::<properties::State>()
+        .property_grid()
+        .card()
+        .is_some_and(|c| {
+            matches!(
+                c.origin,
+                crate::shell::CardOrigin::Reorder { .. }
+                    | crate::shell::CardOrigin::QuickFix { .. }
+                    | crate::shell::CardOrigin::Table { .. }
+            )
+        })
+    {
         Ok(())
     } else {
         Err(key!("reason-no-card").into())
@@ -1398,7 +1407,10 @@ pub(super) fn keymap_editor_open(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
     if matches!(
-        m.property_grid().card().map(|c| &c.origin),
+        m.lens::<properties::State>()
+            .property_grid()
+            .card()
+            .map(|c| &c.origin),
         Some(crate::shell::CardOrigin::PasteVersions(_))
     ) {
         Ok(())
