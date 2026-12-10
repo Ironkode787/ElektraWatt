@@ -249,6 +249,13 @@ fn a_starred_point_is_named_the_star_source_alone_in_every_direction() {
     done(&mut s, "tool.star_source", json!({}));
     assert_eq!(ghost(&s)["direction"], "undirected");
     assert_eq!(ghost_label(&s), "0V undirected");
+    // The label reads in the window's language (drawn again at the tool's next step).
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    done(&mut s, "tool.ip_direction", json!({"direction": "undirected"}));
+    assert_eq!(ghost_label(&s), "0V zonder richting");
+    done(&mut s, "tool.ip_direction", json!({"direction": "source"}));
+    assert_eq!(ghost_label(&s), "0V bron");
+    done(&mut s, "view.language", json!({"value": "en"}));
 }
 
 /// The first shortcut of action `id` as the window's chips show it.

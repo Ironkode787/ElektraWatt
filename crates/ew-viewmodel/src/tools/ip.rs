@@ -1021,7 +1021,12 @@ impl IpTool {
             text: if self.star {
                 crate::strings::format(key!("ghost-ip-star"), &[&name])
             } else {
-                format!("{name} {}", direction.word())
+                let label = match direction {
+                    IpDir::Source => key!("ghost-ip-source"),
+                    IpDir::Target => key!("ghost-ip-target"),
+                    IpDir::Undirected => key!("ghost-ip-undirected"),
+                };
+                crate::strings::format(label, &[&name])
             },
             anchor: Anchor::Beside,
         });
