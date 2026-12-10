@@ -15,6 +15,7 @@ use ew_api::{LabelScope, ReworkBase, ReworkRelease};
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::whole::run_handler;
 use crate::shell::{
     Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
     string_param,
@@ -229,7 +230,7 @@ const COLUMNS: &str = "labels.columns";
 impl ShellModel {
     /// `workshop.settings` (Output ▸ Workshop ▸ Workshop settings): the project's Properties at its Workshop rows.
     pub(crate) fn act_workshop_settings(&mut self) -> Outcome {
-        match self.act_props_project() {
+        match run_handler!(self, "props.project", &Map::new()) {
             Outcome::Done => {}
             other => return other,
         }
@@ -238,7 +239,7 @@ impl ShellModel {
         self.ensure_row_visible(WORKSHOP_ROW, false);
         let mut p = Map::new();
         p.insert("to".into(), Value::String(WORKSHOP_ROW.into()));
-        self.act_props_row(&p)
+        run_handler!(self, "props.row", &p)
     }
 
     /// `labels.show {since?, archive?}` (Output ▸ Workshop ▸ Labels…; Labels for these changes… of the Rework list… with
