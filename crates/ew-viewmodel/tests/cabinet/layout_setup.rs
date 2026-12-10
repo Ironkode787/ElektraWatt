@@ -519,8 +519,9 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
 /// page coordinates (140.229167, 89.958333 mm: a header band of 15.875/3 mm, 17 columns of 15.875 mm, 8 rows of
 /// 63.5/3 mm; not mapped through the frame's page-to-sheet map again) less the 600 × 800 mm enclosure's centre
 /// in the plate's frame (offset 40 mm) at 1:5 (52 mm printed, 52.723227 mm on the page at the map's 0.986282578) in x,
-/// plus it (72 mm printed, 73.001391 mm on the page) in y.
-const NEW_PROJECT_DATUM: &str = "87.50594, 162.959724 mm";
+/// plus it (72 mm printed, 73.001391 mm on the page) in y: 87.50594 and 162.959724 mm, which the row shows to the
+/// hundredth.
+const NEW_PROJECT_DATUM: &str = "87.51, 162.96 mm";
 
 /// The fitting scale of the new plate on folio 950.
 const PS1_SCALE: &str = "1:5";
