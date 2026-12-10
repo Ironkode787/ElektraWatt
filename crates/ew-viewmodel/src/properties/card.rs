@@ -359,6 +359,16 @@ pub enum CabinetOrigin {
 }
 
 impl CabinetOrigin {
+    /// What the card's title names: the button that opened it, Route or Arrange and route; `None` for the part card,
+    /// whose title is its command's.
+    pub fn command(&self) -> Option<&str> {
+        match self {
+            CabinetOrigin::Route(_) => Some(strings::text(key!("action-layout-route"))),
+            CabinetOrigin::Arrange(_) => Some(strings::text(key!("action-layout-arrange"))),
+            CabinetOrigin::Part(_) => None,
+        }
+    }
+
     /// The transcript's word (`cabinet`, `arrange`, `part`).
     pub fn word(&self) -> &'static str {
         match self {
@@ -683,8 +693,9 @@ impl Card {
     pub fn command(&self) -> &str {
         match &self.origin {
             CardOrigin::Route { .. } => strings::text(key!("action-layout-route")),
-            CardOrigin::Cabinet(CabinetOrigin::Arrange(_)) => strings::text(key!("action-layout-arrange")),
-            CardOrigin::Cabinet(CabinetOrigin::Route(_)) => strings::text(key!("action-layout-route")),
+            CardOrigin::Cabinet(origin) => origin
+                .command()
+                .unwrap_or_else(|| strings::command_title(&self.preview.name)),
             CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
             _ => strings::command_title(&self.preview.name),
         }

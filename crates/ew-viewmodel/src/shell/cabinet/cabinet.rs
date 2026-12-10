@@ -126,7 +126,7 @@ impl Area<State> {
 
     /// Apply on a cabinet card: the plan is stored in one step, and the toast says what it routed, or the ways it
     /// removed when it routed nothing.
-    pub(in crate::shell) fn apply_cabinet_card(&mut self, card: Card) -> Outcome {
+    pub(super) fn apply_cabinet_card(&mut self, card: Card) -> Outcome {
         let CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin else {
             return Outcome::Done;
         };

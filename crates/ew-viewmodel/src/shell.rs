@@ -480,7 +480,7 @@ pub enum CardOrigin {
         /// What the command leaves as it stands, or what it changes, one notice each.
         rows: Vec<crate::preview::PreviewNotice>,
         /// What the command does, which the summary leads with, then what its count of items is made of; a keyed text,
-        /// worded where the summary is drawn ([`Frame::preview_summary`](crate::shell::Frame::preview_summary)).
+        /// worded where the summary is drawn ([`Whole::preview_summary`]).
         lead: Option<ew_api::Text>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that

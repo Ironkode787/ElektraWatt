@@ -11,12 +11,12 @@ use ew_api::output::{PanelPlacement, PanelTables, SurfaceOffer, Uuid};
 use super::Whole;
 use crate::canvas::CanvasPage;
 use crate::properties::Card;
-use crate::shell::Outcome;
 use crate::shell::cabinet;
 use crate::shell::cabinet::features::GlandNote;
 use crate::shell::cabinet::layout::PlaceCard;
 use crate::shell::cabinet::surfaces::SurfaceRows;
 use crate::shell::cabinet::{CabinetMarks, DuctPieceMark};
+use crate::shell::{CardOrigin, Outcome};
 use crate::tools::LayoutOptions;
 use crate::tools::layout::Waiting;
 
@@ -29,13 +29,9 @@ impl Whole {
     pub(in crate::shell) fn after_layout_commit(&mut self) {
         self.lens_mut::<cabinet::State>().after_layout_commit()
     }
-    /// cabinet's `apply_arrange_card`.
-    pub(in crate::shell) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
-        self.lens_mut::<cabinet::State>().apply_arrange_card(card)
-    }
-    /// cabinet's `apply_cabinet_card`.
-    pub(in crate::shell) fn apply_cabinet_card(&mut self, card: Card) -> Outcome {
-        self.lens_mut::<cabinet::State>().apply_cabinet_card(card)
+    /// cabinet's `apply_cabinet_origin`.
+    pub(in crate::shell) fn apply_cabinet_origin(&mut self, card: Card) -> Outcome {
+        self.lens_mut::<cabinet::State>().apply_cabinet_origin(card)
     }
     /// cabinet's `arrange_moves`.
     pub fn arrange_moves(&self, group: usize) -> Vec<([i64; 4], [i64; 4])> {
@@ -57,6 +53,10 @@ impl Whole {
     ) -> Outcome {
         self.lens_mut::<cabinet::State>()
             .bind_surface_to_current_page(given, prior_steps)
+    }
+    /// cabinet's `cabinet_card_lead`.
+    pub(in crate::shell) fn cabinet_card_lead<'a>(&self, origin: &'a CardOrigin) -> Option<&'a ew_api::Text> {
+        self.lens::<cabinet::State>().cabinet_card_lead(origin)
     }
     /// cabinet's `cabinet_marks`.
     pub fn cabinet_marks(&self, group: usize) -> CabinetMarks {

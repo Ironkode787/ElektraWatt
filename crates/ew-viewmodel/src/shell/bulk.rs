@@ -33,9 +33,10 @@ use super::tools::Kept;
 use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::layout::PaneKind;
 use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
-use crate::properties::{CabinetOrigin, Card, PendingEdit};
+use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -104,7 +105,9 @@ impl Frame {
     pub fn preview_pane(&self) -> &PreviewPane {
         &self.preview
     }
+}
 
+impl Whole {
     /// The Preview tab's summary line of the open card: its records, tags, cross-reference texts and pages
     /// (zero counts left out), or `None` without a card. The window paints it under the tab's header; the text interface
     /// prints it for a bulk or table card, which has no inline card of its own.
@@ -115,11 +118,8 @@ impl Frame {
         if let crate::shell::CardOrigin::Route { lead, .. } = &card.origin {
             return Some(strings::render(lead));
         }
-        if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) = &card.origin {
-            return Some(strings::render(&a.lead));
-        }
-        if let crate::shell::CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
-            return Some(strings::render(&c.lead));
+        if let Some(lead) = self.cabinet_card_lead(&card.origin) {
+            return Some(strings::render(lead));
         }
         if let crate::shell::CardOrigin::PageCopy { lead, .. } = &card.origin {
             return Some(strings::render(lead));
@@ -151,7 +151,9 @@ impl Frame {
             " \u{b7} ",
         ))
     }
+}
 
+impl Frame {
     /// Whether the Preview tab is in the layout.
     pub fn preview_shown(&self) -> bool {
         self.panes.layout.panes().contains(&PaneKind::Preview)

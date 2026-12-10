@@ -19,7 +19,7 @@ cross-reference texts before and after (`Session::derived_diff`), the wire numbe
 (`Session::preview_wire_ends`), the pages (`Preview::affected_pages`, each with the folio the card gives it,
 `Session::preview_folios`) and the command's notices (keyed texts of its outcome). A card without a lead of its own
 leads with the counts of these lists: "12 items · 3 tags · 2 cross-reference texts · 2 pages"
-(`Frame::preview_summary`, worded when it is drawn). The tables below say what each card says besides them.
+(`Whole::preview_summary`, worded when it is drawn). The tables below say what each card says besides them.
 
 **The rule.** A statement of a card (its lead, its rows, the sentence after Apply) is made in the session from the
 `Preview` of the command the card commits: from its difference (`Preview::diff`), its derived difference

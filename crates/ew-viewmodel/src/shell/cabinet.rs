@@ -3,6 +3,8 @@
 
 //! The cabinet area: the layout and its tools.
 
+// The cards this area alone opens, held by `CardOrigin::Cabinet`.
+mod dialogs;
 // The sections of the describe text that read this area alone.
 mod describe;
 // Placing on a panel page.

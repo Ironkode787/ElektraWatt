@@ -236,7 +236,7 @@ impl Area<State> {
 
     /// Apply on an Arrange and route card: the plan's `layout.apply` commits as a bulk card's command does, and the
     /// toast says what moved and what was routed.
-    pub(in crate::shell) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
+    pub(super) fn apply_arrange_card(&mut self, card: Card) -> Outcome {
         let toast = match &card.origin {
             CardOrigin::Cabinet(CabinetOrigin::Arrange(a)) => strings::format(
                 key!("toast-arrange-applied"),

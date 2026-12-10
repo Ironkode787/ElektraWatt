@@ -923,7 +923,7 @@ pub fn renderer_word(shell: &ShellModel) -> &'static str {
 
 /// The summary line of the open preview card as the window shows it (the card's own summary string), or `None`
 /// without a card: a failed card prints its failure; a bulk or table card, which the window shows only in the Preview
-/// tab, prints that tab's title and summary line, `<title> · <summary>` (`Frame::preview_summary`).
+/// tab, prints that tab's title and summary line, `<title> · <summary>` (`Whole::preview_summary`).
 pub fn card_summary(shell: &ShellModel) -> Option<String> {
     use crate::shell::CardOrigin;
     let card = shell.property_grid().card()?;
