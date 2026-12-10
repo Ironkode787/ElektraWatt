@@ -441,6 +441,10 @@ fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
         ),
         "the station chooser"
     );
+    // Its describe lines, schematic's read of its lens: the paragraph as a label.
+    let paragraph = ew_viewmodel::strings::text(ew_viewmodel::key!("choose-station-text"));
+    let text = d.shell_mut().describe();
+    assert!(text.contains(&format!("  label \"{paragraph}\"")), "{text}");
     assert_eq!(d.shell_mut().dispatch("ui.dismiss", &json!({})), Outcome::Done);
     d.settle();
     // The PLC panel: the waiting card's row dragged onto the head station's row.
