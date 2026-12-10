@@ -18,7 +18,6 @@ use crate::shell::cabinet::surfaces::SurfaceRows;
 use crate::shell::cabinet::{CabinetMarks, DuctPieceMark};
 use crate::shell::{CardOrigin, Outcome};
 use crate::tools::LayoutOptions;
-use crate::tools::layout::Waiting;
 
 impl Whole {
     /// cabinet's `add_view_legend`.
@@ -246,9 +245,5 @@ impl Whole {
     ) -> Option<String> {
         self.lens::<cabinet::State>()
             .typed_position_said(panel, before, typed)
-    }
-    /// cabinet's `waiting_here`.
-    pub fn waiting_here(&self) -> Vec<Waiting> {
-        self.lens::<cabinet::State>().waiting_here()
     }
 }

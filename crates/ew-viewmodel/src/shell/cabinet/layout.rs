@@ -450,7 +450,7 @@ impl Area<State> {
 
     /// What waits for the face of the panel page shown (doc 12-3d §12.7), in the order of Unplaced devices: the devices
     /// whose part goes on the face itself or on a rail of it, then the cable glands of a side, the top or the bottom.
-    pub fn waiting_here(&self) -> Vec<Waiting> {
+    pub(crate) fn waiting_here(&self) -> Vec<Waiting> {
         let Some(t) = self.panel_tables() else {
             return Vec::new();
         };
