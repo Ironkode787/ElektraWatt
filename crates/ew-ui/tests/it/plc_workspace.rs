@@ -865,7 +865,9 @@ fn the_plc_exchange_exports_and_previews_an_import() {
     h.get_by_label("Nothing in this tab.");
     h.get_by_label_contains("Removed (").click();
     settle(&mut h);
-    assert!(matches!(h.state().shell().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(c))) if c.tab.word() == "removed"));
+    assert!(
+        matches!(h.state().shell().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(c))) if c.tab.word() == "removed")
+    );
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
     assert!(h.state().shell().dialog().is_none());
@@ -1069,7 +1071,10 @@ fn a_conflict_shows_its_default_and_never_offers_what_cannot_be_taken() {
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
     assert!(
-        !matches!(h.state().shell().dialog(), Some(Dialog::Plc(PlcDialog::PlcImport(_)))),
+        !matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Plc(PlcDialog::PlcImport(_)))
+        ),
         "applied"
     );
     h.state_mut().shell_mut().shutdown();
