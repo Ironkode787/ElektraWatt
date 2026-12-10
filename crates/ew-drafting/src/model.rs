@@ -9,15 +9,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Uuid;
 
-use crate::consts::TICKS_PER_STEP;
+use crate::consts::{LAYOUT_REACH, TICKS_PER_STEP};
 
 /// A coordinate in ticks.
 pub type Tick = i32;
 
-/// A tick of a wider integer as the model's `i32`, saturating.
+/// A tick of a wider integer as the model's, saturating at the layout's reach ([`LAYOUT_REACH`]): a point the format
+/// allows that lies further out on its page's grid (a far coordinate, a grid of a few nanometres) stands at the reach's
+/// edge.
 pub fn saturating_tick(v: impl Into<i128>) -> Tick {
     let v: i128 = v.into();
-    Tick::try_from(v).unwrap_or(if v < 0 { Tick::MIN } else { Tick::MAX })
+    let reach = i128::from(LAYOUT_REACH);
+    Tick::try_from(v.clamp(-reach, reach)).unwrap_or_default()
 }
 
 /// `v` rounded down to a whole step (towards negative infinity).

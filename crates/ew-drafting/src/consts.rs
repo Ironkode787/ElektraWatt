@@ -12,6 +12,11 @@ use crate::model::Tick;
 
 /// The unit of the model: a grid step is 16 ticks, a half step 8 (§2.1).
 pub const TICKS_PER_STEP: Tick = 16;
+/// The layout's reach: every coordinate of the model lies within ± this many ticks, 2¹⁶ grid steps (173 m on the QET
+/// grid, 262 m on the 4 mm grid; an A0 sheet spans under 2¹³ ticks). The one conversion sets a coordinate further out
+/// at this edge ([`crate::saturating_tick`]), so that a size is at most twice it and a sum of a coordinate, a few
+/// sizes and the clearances stays far inside `i32` (2¹¹ times this) on every grid the format allows (§2.1).
+pub const LAYOUT_REACH: Tick = 1 << 20;
 /// Half a grid step: the spacing of the router's nodes, the half grid (§2.1, §3.3).
 pub const HALF: Tick = TICKS_PER_STEP / 2;
 

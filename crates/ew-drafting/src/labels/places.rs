@@ -678,3 +678,30 @@ pub(super) fn candidates(
     list.retain(|c| seen.insert(*c));
     list
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::saturating_tick;
+
+    /// A pin as far out as the format allows, converted, takes its number's places beside it with a text as large as
+    /// the conversion makes one: within the layout's reach the sums stay inside `i32`. Before, the conversion gave such a
+    /// pin `i32::MAX` and the place right of it overflowed (the command fuzzer's long run, a page given a grid of one
+    /// nanometre).
+    #[test]
+    fn a_pin_beyond_the_reach_takes_its_numbers_places() {
+        let (lo, hi) = (saturating_tick(i64::MIN), saturating_tick(i64::MAX));
+        let size = (hi - lo, hi - lo);
+        for q in [Pt::new(hi, hi), Pt::new(lo, lo)] {
+            for side in [
+                None,
+                Some(Side::Up),
+                Some(Side::Down),
+                Some(Side::Left),
+                Some(Side::Right),
+            ] {
+                assert_eq!(pin_places(q, side, size).len(), 2);
+            }
+        }
+    }
+}

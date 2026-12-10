@@ -290,6 +290,14 @@ the page's kind, the supply ranks, the roles and the parts a structure box holds
 carries, which `ew-api` reads from the records), and `ew-api` converts a plan back into nanometres once.
 Inside the crate no nanometre exists, so two numbers for one grid position cannot meet.
 
+**The layout's reach.** The format allows a point up to ±(2⁵³ − 1) nm and a grid as fine as a nanometre; in ticks
+that reaches far past `i32`. The layout reaches ±2²⁰ ticks, 2¹⁶ grid steps (`LAYOUT_REACH`: 173 m on the QET grid,
+an A0 sheet spans under 2¹³ ticks), and the one conversion sets a coordinate further out at that edge. So no page the
+format allows overflows the layout: a size is at most 2²¹ ticks, and a place the text placer forms (a coordinate, a
+few sizes and the clearances) stays far inside `i32`, which holds 2¹¹ times the reach. What stands beyond it is laid
+out as if it stood at the edge: a page of a grid of a few nanometres, or a part kilometres off its sheet, draws, its
+texts beside their own places.
+
 **A box in ticks.** On the QET grid, whose step is no whole number of nanometres, a grid point is up to half a
 nanometre off its own line and a symbol's offset is rounded to a whole nanometre, so an edge set on a tick of its
 symbol lies up to about a nanometre beside that tick, on one side or the other according to where the symbol
