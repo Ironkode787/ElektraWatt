@@ -1273,7 +1273,7 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                         3,
                         &format!(
                             "a file that is neither {a}'s nor the whole's {how}: call it through {a}'s face on `Whole` \
-                             (shell/whole/{a}.rs)"
+                             (shell/whole/{a}.rs), or take a model-free item down into the frame (decision 6, test 5)"
                         ),
                     ));
                 }
