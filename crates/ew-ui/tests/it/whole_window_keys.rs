@@ -197,3 +197,59 @@ fn every_stop_of_tab_on_the_way_to_the_wizard_shows_its_ring() {
     }
     panic!("Tab never reached the wizard's first step");
 }
+
+/// Clicks the text field named `name` and types `text` into it, a frame per key.
+fn type_into(h: &mut Harness<'_, App>, name: &str, text: &str) {
+    h.get_by_label(name).click();
+    settle(h);
+    for c in text.chars() {
+        h.event(egui::Event::Text(c.to_string()));
+        h.run_ok();
+    }
+    settle(h);
+}
+
+/// The value of the text field named `name`.
+fn value_of(h: &Harness<'_, App>, name: &str) -> Option<String> {
+    h.get_by_label(name).accesskit_node().value()
+}
+
+/// Escape in a text field of a whole-window screen leaves the field and nothing more (egui drops the field's focus on
+/// it before the frame, so the window's routing took it): typed "Ab" in the wizard's Company name, Escape keeps the
+/// wizard open with "Ab"; the next Escape is its Close, which asks because something was typed.
+#[test]
+fn escape_in_a_wizard_field_leaves_the_field_and_keeps_what_was_typed() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    let field = strings::text(key!("wizard-field-company-name"));
+    type_into(&mut h, field, "Ab");
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    let wizard = h.state().shell().wizard().expect("the wizard stays open");
+    assert!(!wizard.closing(), "Escape left the field, not the wizard");
+    assert_eq!(value_of(&h, field).as_deref(), Some("Ab"));
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(
+        h.state().shell().wizard().is_some_and(|w| w.closing()),
+        "the next Escape is Close, which asks"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// So in Parts' search: typed "re" and Escape, Parts stays with "re"; the next Escape is its Back.
+#[test]
+fn escape_in_parts_search_leaves_the_field_and_keeps_what_was_typed() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    let field = strings::text(key!("parts-search-name"));
+    type_into(&mut h, field, "re");
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(h.state().shell().screen(), Screen::Parts, "Escape left the field, not Parts");
+    assert_eq!(value_of(&h, field).as_deref(), Some("re"));
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(h.state().shell().screen(), Screen::Start, "the next Escape is Back");
+    h.state_mut().shell_mut().shutdown();
+}

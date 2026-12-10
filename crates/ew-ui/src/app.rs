@@ -319,6 +319,9 @@ pub struct App {
     /// Whether a field of the tool options card held the keys at the end of the last frame: Escape is then the
     /// field's, which leaves it without committing, and the tool stays.
     options_typing: bool,
+    /// The text field that held the keyboard at the end of the last frame and was typed in since it took it: egui
+    /// drops a field's focus on Escape before the frame, so this says that Escape is the field's ([`App::route_keys`]).
+    typed_in: Option<egui::Id>,
     /// Whether the window had the operating system's focus in the last frame.
     window_focused: Option<bool>,
     /// How many times the window regained the focus and asked for the frames that repaint it (tests).
@@ -408,6 +411,7 @@ impl App {
             hud_rect: None,
             options_rect: None,
             options_typing: false,
+            typed_in: None,
             window_focused: None,
             focus_repaints: 0,
             new_project_checked: 0.0,

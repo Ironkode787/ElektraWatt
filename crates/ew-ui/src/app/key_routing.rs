@@ -14,6 +14,12 @@ impl App {
     pub(super) fn route_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) {
         // The platform answers the last frame's request for the clipboard in this frame, or not at all.
         let pasting = self.pasting.take();
+        // What is typed into the field that holds the keyboard marks it as typed in (`typed_in`).
+        if let Some(field) = ctx.text_edit_focused().then(|| ctx.memory(|m| m.focused())).flatten()
+            && ctx.input(|i| i.events.iter().any(edits_text))
+        {
+            self.typed_in = Some(field);
+        }
         let palette_open = self.shell.palette().is_some();
         if self.popup_keys(ctx, palette_open, events) || self.pane_keys(ctx, palette_open, events) {
             return;
@@ -69,6 +75,18 @@ impl App {
             events.push(Event::Action("ui.dismiss", Value::Null));
             return true;
         }
+        // Escape in a text field typed in, on a screen that takes the whole window (the first run, the wizard, Parts),
+        // leaves the field and does nothing more: egui drops the field's focus on it before the frame, so the field
+        // the last frame left typed in says it was the field's. What was typed stays, and so does the screen: the next
+        // Escape is the wizard's Close, Parts' Back, as it is at once from a field nothing was typed in (the first
+        // field of a new part). A dialog's, a popup's and the palette's Escape is their Cancel, field or not, as an
+        // editor's in a pane is (a table cell's, the tool options card's: [`App::pane_keys`]).
+        if self.typed_in.is_some()
+            && matches!(self.shell.screen(), Screen::FirstRun | Screen::Wizard | Screen::Parts)
+            && ctx.input(|i| i.key_pressed(Key::Escape))
+        {
+            return true;
+        }
         // The start-up offer is modal; Escape is its Not now.
         if self.shell.startup_offer().is_some() {
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
@@ -79,9 +97,9 @@ impl App {
         // A screen that takes the whole window as a flow of its own (the first run, the company-standard wizard) is
         // modal too: its keys stay with its controls (Tab moves the focus, Enter presses the focused one), never a
         // shortcut of the window behind it, and Escape is `ui.dismiss` (the wizard's Close), once a field of it has
-        // had its own Escape (doc 16a §6.8).
+        // had its own Escape (above; doc 16a §6.8).
         if matches!(self.shell.screen(), Screen::FirstRun | Screen::Wizard) {
-            if !ctx.text_edit_focused() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 events.push(Event::Action("ui.dismiss", Value::Null));
             }
             return true;
@@ -468,6 +486,20 @@ fn candidates<'b>(bindings: &'b [Binding], physical: bool, contexts: &[Context])
         )
     });
     candidates.into_iter().map(|(_, b)| b).collect()
+}
+
+/// Whether `e` changes the text of the field that has the keyboard: typed text, a paste, Backspace or Delete.
+fn edits_text(e: &egui::Event) -> bool {
+    matches!(
+        e,
+        egui::Event::Text(_)
+            | egui::Event::Paste(_)
+            | egui::Event::Key {
+                key: Key::Backspace | Key::Delete,
+                pressed: true,
+                ..
+            }
+    )
 }
 
 /// Takes the first of the frame's input events that `wanted` picks (a clipboard event), the others left in place.
