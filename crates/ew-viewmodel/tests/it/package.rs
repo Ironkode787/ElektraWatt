@@ -6,6 +6,7 @@
 //! a way that no longer holds first, whose fix closes the dialog and opens Route's card; a member without content has
 //! no tick, and a file that exists is asked about first. A line about a part's missing field offers Edit part… at it.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
 
 use common::{Tmp, done, refused};
@@ -16,7 +17,7 @@ use serde_json::json;
 
 fn package(s: &ew_viewmodel::shell::ShellModel) -> &PackageDialog {
     match s.dialog() {
-        Some(Dialog::Package(d)) => d,
+        Some(Dialog::Outputs(OutputsDialog::Package(d))) => d,
         other => panic!("no Package… dialog: {other:?}"),
     }
 }
@@ -311,7 +312,7 @@ fn the_dialog_comes_back_after_a_fix_without_the_finding_it_mended() {
     assert!(s.dialog().is_none(), "the card stands in front");
     done(&mut s, "preview.apply", json!({}));
     assert!(
-        matches!(s.dialog(), Some(Dialog::Package(_))),
+        matches!(s.dialog(), Some(Dialog::Outputs(OutputsDialog::Package(_)))),
         "the dialog is back"
     );
     // What the fix mended reads as done: no open connection point of it left to mark.
@@ -355,7 +356,7 @@ fn the_dialog_left_for_a_fix_stays_with_its_project() {
     );
     done(&mut s, "page.goto", json!({ "folio": "101" }));
     assert!(
-        !matches!(s.dialog(), Some(Dialog::Package(_))),
+        !matches!(s.dialog(), Some(Dialog::Outputs(OutputsDialog::Package(_)))),
         "{:?}",
         s.dialog()
     );

@@ -7,6 +7,7 @@
 //! saying how many are saved, what waits and for what; (c) a terminal's sheet naming the assembly list for its width,
 //! and a ferrule brought in by a table without its cross-sections said to lack them where it is read, saved and used.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common::{Tmp, done};
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
@@ -381,7 +382,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "package.export", json!({}));
     let lines: Vec<String> = match s.dialog() {
-        Some(ew_viewmodel::shell::Dialog::Package(d)) => d
+        Some(ew_viewmodel::shell::Dialog::Outputs(OutputsDialog::Package(d))) => d
             .rows
             .iter()
             .flat_map(|r| &r.lacks)

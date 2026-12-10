@@ -143,10 +143,8 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // The query, the window of results (50 rows, never the total) and the active row's
         // detail.
         Dialog::PartChoose(c) => part_choose_lines(c, lines),
-        // The options, then the preview: its page and stamp, the progress, the empty state or the
-        // failure.
-        Dialog::Print(d) => print_lines(model, d, lines),
-        Dialog::ExportPdf(c) => choice_lines(c, lines),
+        // A dialog of outputs': its own read.
+        Dialog::Outputs(d) => model.dialog_lines(d, &spec, lines),
         // A creation dialog, one `field` line per field in order; the refusal of the last attempt
         // follows the fields as an `error:` line.
         Dialog::Form(form) => form_dialog_lines(model, form, &spec, lines),
@@ -159,107 +157,6 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // Text styles: each style by its group and name with its height, typeface, bold and the note of a small one;
         // the style it opened at, and the line after a change.
         Dialog::TextStyles(d) => text_styles_dialog_lines(model, d, lines),
-        // Rework list…: what it compares with, the work, the headings and the rows, or why there is no list.
-        Dialog::Rework(d) => rework_dialog_lines(d, lines),
-        // Package…: each member with its tick, what it holds and its form, what it lacks; the check's line and its
-        // findings (a shown one with its records); the revision; Without personal data; the file.
-        Dialog::Package(d) => {
-            for r in &d.rows {
-                let tick = if r.on { "[x]" } else { "[ ]" };
-                lines.push(format!(
-                    "  member {tick} {} \"{}\" \"{}\" \"{}\"",
-                    r.member.key(),
-                    r.words,
-                    r.holds,
-                    r.form
-                ));
-                // Each with its way: Edit part… at a part's field (`parts.open`), else Workshop stock… (`parts.stock`).
-                for lack in &r.lacks {
-                    let at = lack.action.1["field"]
-                        .as_str()
-                        .map(|f| format!(" at {f}"))
-                        .unwrap_or_default();
-                    lines.push(format!(
-                        "    lacks \"{}\" offers {}{at}",
-                        lack.text, lack.action.0
-                    ));
-                }
-            }
-            lines.push(format!("  check \"{}\"", d.ready));
-            for f in &d.findings {
-                lines.push(format!(
-                    "  finding {} {} \"{}\"",
-                    f.rule,
-                    f.severity.name(),
-                    f.message
-                ));
-                if f.shown {
-                    lines.push(format!("    shows \"{}\"", f.targets.join(", ")));
-                }
-            }
-            for l in &d.lengths {
-                lines.push(format!("  length \"{l}\""));
-            }
-            lines.push(format!("  revision \"{}\"", d.revision.0));
-            let personal = if d.personal { "[x]" } else { "[ ]" };
-            lines.push(format!("  personal {personal}"));
-            lines.push(format!("  file \"{}\"", user(&d.file_name())));
-            for line in &spec.body {
-                lines.push(format!("  label \"{line}\""));
-            }
-        }
-        // Labels…: which labels, the label file's profile, each file with its tick and count, or why there is none.
-        Dialog::Labels(d) => {
-            let which = match &d.which {
-                crate::shell::outputs::labels::Which::All => "all".to_owned(),
-                crate::shell::outputs::labels::Which::Release(i) => {
-                    format!(
-                        "since \"{}\"",
-                        d.releases.get(*i).map(|(r, _)| r.label.as_str()).unwrap_or("")
-                    )
-                }
-                crate::shell::outputs::labels::Which::File(_) => "since archive file".to_owned(),
-            };
-            lines.push(format!("  labels {which}"));
-            if let Some(note) = &d.since_note {
-                lines.push(format!("  note \"{note}\""));
-            }
-            lines.push(format!("  profile \"{}\"", d.profile));
-            match &d.files {
-                Ok(files) => {
-                    for f in files {
-                        lines.push(format!(
-                            "  file {} \"{}\" \"{}\" {} \"{}\"",
-                            if f.on { "[x]" } else { "[ ]" },
-                            f.set,
-                            f.marker_part,
-                            f.count,
-                            f.name
-                        ));
-                    }
-                    for (file, groups) in d.printed() {
-                        lines.push(format!("  prints \"{file}\""));
-                        for (why, labels) in groups {
-                            if !why.is_empty() {
-                                lines.push(format!("    why \"{why}\""));
-                            }
-                            for l in labels {
-                                lines.push(format!("    label \"{l}\""));
-                            }
-                        }
-                    }
-                    if !d.misfits.is_empty() {
-                        lines.push(format!("  misfits {}", d.misfits.len()));
-                    }
-                    if d.show_misfits {
-                        for m in &d.misfits {
-                            lines.push(format!("  misfit \"{m}\""));
-                        }
-                    }
-                }
-                Err(why) => lines.push(format!("  why \"{why}\"")),
-            }
-        }
     }
     for b in spec.buttons() {
         match &b.disabled {
@@ -421,47 +318,6 @@ fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<Str
     }
 }
 
-/// The lines of the Rework list… dialog.
-fn rework_dialog_lines(d: &crate::shell::outputs::rework::ReworkDialog, lines: &mut Vec<String>) {
-    use crate::shell::outputs::rework::Against;
-    let against = match &d.against {
-        Against::Nothing => String::new(),
-        Against::Release(i) => d.releases.get(*i).map(|(_, w)| user(w)).unwrap_or_default(),
-        Against::File(path) => user(
-            &path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        ),
-    };
-    lines.push(format!(
-        "  field \"{}\": \"{against}\"",
-        strings::text(key!("rework-compare-with"))
-    ));
-    match &d.list {
-        Ok(list) => {
-            lines.push(format!("  label \"{}\"", user(&list.work)));
-            if !list.rows.is_empty() {
-                lines.push(format!("  header \"{}\"", user(&list.header.join("\" \""))));
-            }
-            for row in &list.rows {
-                if row.heading {
-                    lines.push(format!("  heading \"{}\"", user(&row.cells.join(""))));
-                    continue;
-                }
-                lines.push(format!("  row \"{}\"", user(&row.cells.join("\" \""))));
-                if !row.because.is_empty() {
-                    lines.push(format!(
-                        "    label \"{}\"",
-                        user(&strings::format(key!("rework-because-line"), &[&row.because]))
-                    ));
-                }
-            }
-        }
-        Err(why) => lines.push(format!("  note \"{}\"", user(why))),
-    }
-}
-
 /// The lines of the Text styles dialog.
 fn text_styles_dialog_lines(
     model: &ShellModel,
@@ -513,78 +369,5 @@ pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
     for b in spec.buttons() {
         lines.push(format!("  button \"{}\"", b.label));
-    }
-}
-
-/// The lines of a choice of pages (Print…'s and Export PDF's): `range`, the selected pages, the section rows or the
-/// Pages field with its refusal.
-fn choice_lines(c: &crate::shell::outputs::print::PageChoice, lines: &mut Vec<String>) {
-    use crate::shell::outputs::print::PrintRange;
-    lines.push(format!(
-        "  field \"{}\": \"{}\"",
-        strings::text(key!("print-range")),
-        strings::text(c.range.label_key())
-    ));
-    if c.range == PrintRange::Selected {
-        lines.push(format!("  pages \"{}\"", user(&c.selected.join(", "))));
-    }
-    if c.range == PrintRange::Sections {
-        for s in &c.sections {
-            let tick = if s.ticked { "ticked" } else { "not ticked" };
-            lines.push(format!("  check \"{}\" {tick}", user(&s.label())));
-        }
-    }
-    if c.range == PrintRange::Pages {
-        lines.push(format!(
-            "  field \"{}\": \"{}\"",
-            strings::text(key!("print-range-pages")),
-            user(&c.pages)
-        ));
-        if let Some(e) = &c.pages_error {
-            lines.push(format!("  error: {}", user(e)));
-        }
-    }
-}
-
-/// The print pre-dialog's lines: its choice of pages, `paper`, the two check boxes, then the preview.
-fn print_lines(model: &ShellModel, d: &crate::shell::outputs::print::PrintDialog, lines: &mut Vec<String>) {
-    use crate::shell::outputs::print::{PrintBuild, PrintDialog};
-    choice_lines(&d.choice, lines);
-    lines.push(format!(
-        "  field \"{}\": \"{}\"",
-        strings::text(key!("print-paper")),
-        PrintDialog::paper_text(d.paper)
-    ));
-    for (key, on) in [(key!("print-fit"), d.fit), (key!("print-mono"), d.monochrome)] {
-        let tick = if on { "ticked" } else { "not ticked" };
-        lines.push(format!("  check \"{}\" {tick}", strings::text(key)));
-    }
-    match &d.build {
-        PrintBuild::Built { .. } => {
-            if let (Some(set), Some(caption)) = (model.print_set(), model.print_page_text()) {
-                let folio = set.pages.get(d.page).map_or("", |p| p.label.as_str());
-                let mut line = format!("  preview \"{caption}\" page {}", user(folio));
-                if let Some(Some(stamp)) = set.stamps.get(d.page) {
-                    line.push_str(&format!(" stamp \"{stamp}\""));
-                }
-                lines.push(line);
-            }
-        }
-        PrintBuild::Building => {
-            let text = model.print_progress_text().unwrap_or_default();
-            lines.push(format!(
-                "  preview {} \"{text}\"",
-                crate::jobs::JobKind::Print.word()
-            ));
-        }
-        PrintBuild::Empty => lines.push(format!(
-            "  preview \"{}\" \"{}\"",
-            strings::text(key!("print-empty-title")),
-            strings::text(key!("print-empty-text"))
-        )),
-        PrintBuild::Failed(cause) => lines.push(format!(
-            "  preview error: {}",
-            user(&strings::format(key!("print-failed"), &[cause]))
-        )),
     }
 }

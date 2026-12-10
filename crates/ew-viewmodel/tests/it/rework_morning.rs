@@ -13,6 +13,7 @@
 //! stock matches in words, the labels whose text is new or whose wire is new or replaced, and the rework list in the
 //! package.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
 
 use common::{Tmp, done, sheet, tables};
@@ -170,7 +171,7 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
 
     // The rework list: one row for the moved end, the rows in the order of work, the gone wire part in words.
     done(&mut s, "rework.show", json!({}));
-    let Some(Dialog::Rework(d)) = s.dialog() else {
+    let Some(Dialog::Outputs(OutputsDialog::Rework(d))) = s.dialog() else {
         panic!("no Rework list… dialog: {:?}", s.dialog());
     };
     let list = d.list.as_ref().expect("a list since V1.0");
@@ -223,7 +224,7 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
     // Labels… "Changed since V1.0": the markers of new and replaced wires and of a text that changed, not those of an
     // end only re-made.
     done(&mut s, "labels.show", json!({ "since": "V1.0" }));
-    let Some(Dialog::Labels(l)) = s.dialog() else {
+    let Some(Dialog::Outputs(OutputsDialog::Labels(l))) = s.dialog() else {
         panic!("no Labels… dialog");
     };
     let wires: Vec<String> = l
@@ -250,7 +251,7 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
 
     // The package holds the rework list, ticked.
     done(&mut s, "package.export", json!({}));
-    let Some(Dialog::Package(p)) = s.dialog() else {
+    let Some(Dialog::Outputs(OutputsDialog::Package(p))) = s.dialog() else {
         panic!("no Package… dialog");
     };
     let rework = p

@@ -15,6 +15,7 @@
 //!
 //! No step commits to disk: the dialogs are dismissed, the copies are dropped with their `Tmp`.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::support;
 
 use std::collections::BTreeSet;
@@ -361,8 +362,8 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ConfirmLeavePart { .. } => DialogKind::ConfirmLeavePart,
         Dialog::SavePart(_) => DialogKind::SavePart,
         Dialog::ConfirmReplaceDxf { .. } => DialogKind::ConfirmReplaceDxf,
-        Dialog::Print(_) => DialogKind::Print,
-        Dialog::ExportPdf(_) => DialogKind::ExportPdf,
+        Dialog::Outputs(OutputsDialog::Print(_)) => DialogKind::Print,
+        Dialog::Outputs(OutputsDialog::ExportPdf(_)) => DialogKind::ExportPdf,
         Dialog::ExternalChange { .. } => DialogKind::ExternalChange,
         Dialog::ConfirmUpgrade { .. } => DialogKind::ConfirmUpgrade,
         Dialog::OpenEwz { .. } => DialogKind::OpenEwz,
@@ -375,9 +376,9 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ImportQet { .. } => DialogKind::ImportQet,
         Dialog::ReimportMatch { .. } => DialogKind::ReimportMatch,
         Dialog::Reimport { .. } => DialogKind::Reimport,
-        Dialog::Rework(_) => DialogKind::Rework,
-        Dialog::Labels(_) => DialogKind::Labels,
-        Dialog::Package(_) => DialogKind::Package,
+        Dialog::Outputs(OutputsDialog::Rework(_)) => DialogKind::Rework,
+        Dialog::Outputs(OutputsDialog::Labels(_)) => DialogKind::Labels,
+        Dialog::Outputs(OutputsDialog::Package(_)) => DialogKind::Package,
     }
 }
 

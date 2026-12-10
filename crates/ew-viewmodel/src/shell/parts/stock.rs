@@ -12,7 +12,7 @@ use ew_api::stock::StockChange;
 use serde_json::{Map, Value, json};
 
 use super::parts_place::Named;
-use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
+use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::{key, strings};
 
 /// Where the open part stands in the project's workshop stock.
@@ -135,7 +135,7 @@ impl ShellModel {
         let change = match op.as_deref() {
             None => {
                 // The package dialog's Workshop stock… leads away from it.
-                if matches!(self.dialog, Some(Dialog::Package(_))) {
+                if self.package_dialog_shown() {
                     self.dialog = None;
                 }
                 self.enter_place();

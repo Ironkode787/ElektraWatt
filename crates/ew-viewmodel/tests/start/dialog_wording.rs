@@ -6,6 +6,7 @@
 //! the dialog specifications and the UI strings; the palette lists no action it cannot run from the window and
 //! gives each result its breadcrumb; the outcome words.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
 use ew_viewmodel::strings::Key;
 
@@ -104,7 +105,7 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
             json!({})
         };
         let _ = shell.dispatch(meta.id, &params);
-        if let Some(d @ (Dialog::Form(_) | Dialog::Print(_) | Dialog::NewProject(_) | Dialog::Templates(_))) =
+        if let Some(d @ (Dialog::Form(_) | Dialog::Outputs(OutputsDialog::Print(_)) | Dialog::NewProject(_) | Dialog::Templates(_))) =
             shell.dialog()
         {
             dialogs.push(d.clone());

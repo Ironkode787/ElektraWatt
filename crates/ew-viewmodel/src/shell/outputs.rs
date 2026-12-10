@@ -10,6 +10,8 @@ pub mod print;
 pub mod rework;
 // Output ▸ Workshop ▸ Package….
 pub mod package;
+// The dialogs outputs alone opens.
+pub mod dialogs;
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;

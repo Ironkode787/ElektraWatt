@@ -143,7 +143,7 @@ pub fn import_more_kinds(group: &crate::shell::ImportGroup) -> Option<String> {
     ))
 }
 
-fn close() -> DialogButton {
+pub(crate) fn close() -> DialogButton {
     DialogButton::new(key!("dialog-close"), DialogAnswer::Dismiss)
 }
 
@@ -190,9 +190,8 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         Dialog::NewProject(d) => new_project_spec(d),
         Dialog::Templates(d) => templates_spec(d),
         Dialog::TextStyles(_) => text_styles_spec(model),
-        Dialog::Rework(d) => rework_spec(d),
-        Dialog::Labels(d) => labels_spec(d),
-        Dialog::Package(d) => package_spec(d),
+        // A dialog of outputs': its own read.
+        Dialog::Outputs(d) => model.dialog_spec(d),
         Dialog::ConfirmJournalDiscard => journal_discard_spec(),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
         Dialog::ConfirmRemovePart { number } => remove_part_spec(number),
@@ -299,10 +298,6 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         },
         // A dialog of plc's: its own read.
         Dialog::Plc(d) => model.lens::<crate::shell::plc::State>().dialog_spec(d),
-        // Print… the Primary (Enter), Open in PDF viewer and Cancel; both print
-        // buttons disabled, with the reason, until the set is built.
-        Dialog::Print(_) => print_spec(model),
-        Dialog::ExportPdf(c) => export_pdf_spec(c),
         // Recover, Open read-only (also Escape), Discard… apart; after a failed recovery Open read-only leads.
         Dialog::Recovery {
             name,
@@ -474,79 +469,6 @@ fn text_styles_spec(model: &ShellModel) -> DialogSpec {
             vec![strings::text(key!("text-styles-text")).to_owned()],
             close(),
         )
-    }
-}
-
-/// Rework list…: Export… (greyed while there is no list) and Close; what it compares with, the work and the rows are
-/// the dialog's own.
-fn rework_spec(d: &crate::shell::outputs::rework::ReworkDialog) -> DialogSpec {
-    let export = DialogButton {
-        disabled: d.list.as_ref().err().cloned(),
-        ..DialogButton::new(
-            key!("rework-export"),
-            DialogAnswer::Action("rework.export", json!({})),
-        )
-    };
-    DialogSpec {
-        form: true,
-        secondary: vec![close()],
-        ..small(strings::text(key!("rework-title")).to_owned(), Vec::new(), export)
-    }
-}
-
-/// Labels…: Export the ticked files (greyed without one, with why), and Close.
-fn labels_spec(d: &crate::shell::outputs::labels::LabelsDialog) -> DialogSpec {
-    let none = !d.files.as_ref().is_ok_and(|f| f.iter().any(|f| f.on));
-    let export = DialogButton {
-        disabled: match &d.files {
-            Err(why) => Some(why.clone()),
-            Ok(_) if none => Some(strings::text(key!("reason-labels-none")).to_owned()),
-            Ok(_) => None,
-        },
-        ..DialogButton::new(
-            key!("labels-export"),
-            DialogAnswer::Action("labels.write", json!({})),
-        )
-    };
-    DialogSpec {
-        form: true,
-        secondary: vec![close()],
-        ..small(strings::text(key!("labels-title")).to_owned(), Vec::new(), export)
-    }
-}
-
-/// Package…: Write draft package (a draft) or Write package (a release), greyed with why while an error of the release
-/// check stands in a released revision; Replace once the file exists; Cancel. The panes are the dialog's own.
-fn package_spec(d: &crate::shell::outputs::package::PackageDialog) -> DialogSpec {
-    let (label, params) = if d.asks_replace {
-        (key!("package-replace"), d.export_params(true))
-    } else if d.draft {
-        (key!("package-write-draft"), d.export_params(false))
-    } else {
-        (key!("package-write"), d.export_params(false))
-    };
-    let write = DialogButton {
-        disabled: d.refused.clone(),
-        ..DialogButton::new(label, DialogAnswer::Action("package.export", params))
-    };
-    // The rework list among the files where the package offers it (a release behind the project).
-    let rework = d
-        .rows
-        .iter()
-        .any(|r| r.member == ew_api::PackageMember::Rework && r.content);
-    let text = if rework {
-        key!("package-text-rework")
-    } else {
-        key!("package-text")
-    };
-    let mut body = vec![strings::text(text).to_owned()];
-    if d.asks_replace {
-        body.push(strings::format(key!("package-exists"), &[&d.file_name()]));
-    }
-    DialogSpec {
-        form: true,
-        secondary: vec![cancel()],
-        ..small(strings::text(key!("package-title")).to_owned(), body, write)
     }
 }
 
@@ -1211,47 +1133,6 @@ fn git_setup_spec(folder: &str) -> DialogSpec {
                 key!("git-setup-button"),
                 DialogAnswer::Action("git.setup", json!({ "confirm": true })),
             ),
-        )
-    }
-}
-
-/// Print: a form with Print…, Open in PDF viewer and Cancel.
-fn print_spec(model: &ShellModel) -> DialogSpec {
-    let reason = model.print_disabled_reason();
-    let mut print = DialogButton::new(
-        key!("print-button"),
-        DialogAnswer::Action("print.send", json!({ "via": "printer" })),
-    );
-    let mut viewer = DialogButton::new(
-        key!("print-viewer-button"),
-        DialogAnswer::Action("print.send", json!({ "via": "viewer" })),
-    );
-    print.disabled.clone_from(&reason);
-    viewer.disabled = reason;
-    DialogSpec {
-        secondary: vec![viewer, cancel()],
-        form: true,
-        ..small(strings::text(key!("print-title")).to_owned(), Vec::new(), print)
-    }
-}
-
-/// Export PDF: the choice of pages ([`crate::shell::outputs::print::PageChoice`]), with Export… (the export of the
-/// pages chosen, which asks for the file; disabled while none is) and Cancel.
-fn export_pdf_spec(c: &crate::shell::outputs::print::PageChoice) -> DialogSpec {
-    let mut export = DialogButton::new(
-        key!("export-pdf-button"),
-        DialogAnswer::Action("file.export_pdf", c.params()),
-    );
-    if c.selection().is_none() {
-        export.disabled = Some(strings::text(key!("reason-print-no-pages")).to_owned());
-    }
-    DialogSpec {
-        secondary: vec![cancel()],
-        form: true,
-        ..small(
-            strings::text(key!("prompt-export-title")).to_owned(),
-            Vec::new(),
-            export,
         )
     }
 }

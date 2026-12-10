@@ -10,6 +10,7 @@
 //! own frame, and the CPU canvas turns it on while the setting is unset. Open and Export PDF's file choosers are the
 //! system's own dialogs, which the window does not draw.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::support;
 
 use egui::{Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase, Vec2};
@@ -129,7 +130,7 @@ fn print(size: Size) {
     support::wait_until(&mut h, "the print set's build", |s| s.print_set().is_some());
     assert!(h.state().shell().print_set().is_some(), "the print set was built");
     step(&mut h);
-    assert!(matches!(h.state().shell().dialog(), Some(Dialog::Print(_))));
+    assert!(matches!(h.state().shell().dialog(), Some(Dialog::Outputs(OutputsDialog::Print(_)))));
     h.state_mut().shell_mut().shutdown();
 }
 

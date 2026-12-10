@@ -362,15 +362,8 @@ pub enum Dialog {
     /// Project ▸ Text styles… (`text_styles.open`): the project's text styles by what they print, each with its height,
     /// typeface, bold and a sample; Standard sizes, Reset all, Close.
     TextStyles(Box<pages::text_styles::TextStylesDialog>),
-    /// Output ▸ Workshop ▸ Rework list… (`rework.show`): what it compares with, the work in one line, the rows;
-    /// Export… and Close.
-    Rework(Box<outputs::rework::ReworkDialog>),
-    /// Output ▸ Workshop ▸ Labels… (`labels.show`): which labels, the files with their ticks, the label file's profile
-    /// with Change…, the labels that do not fit; Export and Close.
-    Labels(Box<outputs::labels::LabelsDialog>),
-    /// Output ▸ Workshop ▸ Package… (`package.export`): what goes in, what stood in the release check, the revision,
-    /// Without personal data and the file; Write (draft) package and Cancel.
-    Package(Box<outputs::package::PackageDialog>),
+    /// A dialog that outputs alone opens.
+    Outputs(outputs::dialogs::OutputsDialog),
     /// View, Workspace, Save layout as: a name typed by the user.
     SaveWorkspace {
         /// The text of the field.
@@ -434,12 +427,6 @@ pub enum Dialog {
     /// Choose part…: the part selection dialog, a 640-px form with the search, the filters, the result list
     /// and Choose.
     PartChoose(Box<parts::part_dialog::PartChooser>),
-    /// Output ▸ Print…: the print pre-dialog, its options beside the preview of the print
-    /// set, which builds as a job; Print… and Open in PDF viewer hand the built set to the window's platform.
-    Print(Box<outputs::print::PrintDialog>),
-    /// Output ▸ Export PDF…: which pages, the Range of Print… ([`outputs::print::PageChoice`]), with Export…, which
-    /// asks for the file.
-    ExportPdf(Box<outputs::print::PageChoice>),
     /// The project changed on disk and the change collides with unsaved edits: each colliding field with its record
     /// in words, its base, mine and theirs, and the side chosen; Apply (the choices), All mine, All theirs, and Decide
     /// later (Escape: saves stay held, the banner says why).
@@ -1770,7 +1757,12 @@ impl ShellModel {
         }
         // Escape and Cancel in the print pre-dialog cancel its build and print
         // nothing.
-        if self.palette.is_none() && matches!(self.dialog, Some(Dialog::Print(_))) {
+        if self.palette.is_none()
+            && matches!(
+                self.dialog,
+                Some(Dialog::Outputs(outputs::dialogs::OutputsDialog::Print(_)))
+            )
+        {
             self.drop_print();
         }
         if self.palette.take().is_some()

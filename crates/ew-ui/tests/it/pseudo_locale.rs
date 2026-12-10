@@ -6,6 +6,7 @@
 //! wire, a terminal strip, renumber, export PDF), pass `assert_accessible` and `assert_fits` after each step. View ▸
 //! Language ▸ Nederlands switches the menus, the command bar and an open card without a restart, and back.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::support;
 use std::path::PathBuf;
 
@@ -280,7 +281,7 @@ fn what_a_member_holds_stands_on_one_line_in_every_language() {
         support::dispatch(&mut h, "package.export", json!({}));
         support::settle(&mut h);
         let rows: Vec<(String, bool, String)> = match h.state().shell().dialog() {
-            Some(ew_viewmodel::shell::Dialog::Package(d)) => d
+            Some(ew_viewmodel::shell::Dialog::Outputs(OutputsDialog::Package(d))) => d
                 .rows
                 .iter()
                 .map(|r| {

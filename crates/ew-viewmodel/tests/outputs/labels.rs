@@ -6,6 +6,7 @@
 //! file… changes the files' columns and form and comes back to the dialog; Export writes the ticked files into the folder, each whole, and the toast names the
 //! folder; Workshop settings shows the project's Properties at its Workshop rows.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
 
 use common::{Tmp, copy_dir, done, refused};
@@ -15,7 +16,7 @@ use serde_json::json;
 
 fn labels(s: &ew_viewmodel::shell::ShellModel) -> &LabelsDialog {
     match s.dialog() {
-        Some(Dialog::Labels(d)) => d,
+        Some(Dialog::Outputs(OutputsDialog::Labels(d))) => d,
         other => panic!("no Labels… dialog: {other:?}"),
     }
 }

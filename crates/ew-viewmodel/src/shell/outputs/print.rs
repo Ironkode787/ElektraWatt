@@ -3,10 +3,10 @@
 
 //! The print pre-dialog and its print job.
 //!
-//! **The dialog.** `file.print` (Output ▸ Print…, Ctrl+P) opens [`Dialog::Print`] with its options, which its own
+//! **The dialog.** `file.print` (Output ▸ Print…, Ctrl+P) opens [`OutputsDialog::Print`] with its options, which its own
 //! parameters may set at once: the Range ([`PageChoice`]: All, Current page, the pages selected in the Pages
 //! navigator, Sections with their check list, Pages with a text field), the Paper (Sheet or a size), Scale to fit and
-//! Monochrome. Export PDF asks the same Range ([`Dialog::ExportPdf`], `export_pdf.set`). `print.set` changes options, `print.page` moves the
+//! Monochrome. Export PDF asks the same Range ([`OutputsDialog::ExportPdf`], `export_pdf.set`). `print.set` changes options, `print.page` moves the
 //! preview, and `print.send` hands the built set to the window ([`ShellModel::take_print_request`]): Print… through
 //! the system's way to print, Open in PDF viewer through the viewer. Escape and Cancel cancel a running build and
 //! close the dialog, printing nothing.
@@ -21,6 +21,7 @@
 //! **Printing.** The window hands the request to its platform, which prints on a worker thread and reports a
 //! [`PrintEnd`]; [`ShellModel::print_done`] shows its one toast (printed, the fallback notice, or the failure).
 
+use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -367,7 +368,7 @@ pub enum PrintEnd {
     Unavailable,
 }
 
-/// The print job and what it built (the dialog's state is [`Dialog::Print`]).
+/// The print job and what it built (the dialog's state is [`OutputsDialog::Print`]).
 #[derive(Default)]
 pub(crate) struct PrintState {
     /// The running build: its generation and its job.
@@ -406,7 +407,7 @@ impl ShellModel {
     /// The print pre-dialog, when it is open.
     fn print_dialog_mut(&mut self) -> Option<&mut PrintDialog> {
         match &mut self.dialog {
-            Some(Dialog::Print(d)) => Some(d),
+            Some(Dialog::Outputs(OutputsDialog::Print(d))) => Some(d),
             _ => None,
         }
     }
@@ -414,7 +415,7 @@ impl ShellModel {
     /// The print pre-dialog's state, when it is open.
     pub fn print_dialog(&self) -> Option<&PrintDialog> {
         match &self.dialog {
-            Some(Dialog::Print(d)) => Some(d),
+            Some(Dialog::Outputs(OutputsDialog::Print(d))) => Some(d),
             _ => None,
         }
     }
@@ -572,12 +573,12 @@ impl ShellModel {
     /// `file.export_pdf {path?, range?, sections?, pages?, replace?, wait?}`: the export as a job writing `path` through
     /// its hidden sibling, of the pages the range chooses (Print…'s Range, [`PageChoice`];
     /// absent: the whole project). In the window, without a path and a range, it asks which pages first
-    /// ([`Dialog::ExportPdf`]), whose Export… asks for the file. Refused in words: no page chosen.
+    /// ([`OutputsDialog::ExportPdf`]), whose Export… asks for the file. Refused in words: no page chosen.
     pub(crate) fn act_export_pdf(&mut self, p: &Map<String, Value>) -> Outcome {
         // The pages: the open dialog's choice, else a new one, with what the step says of them.
-        let from_dialog = matches!(self.dialog, Some(Dialog::ExportPdf(_)));
+        let from_dialog = matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::ExportPdf(_))));
         let choice = match &self.dialog {
-            Some(Dialog::ExportPdf(c)) => Some((**c).clone()),
+            Some(Dialog::Outputs(OutputsDialog::ExportPdf(c))) => Some((**c).clone()),
             _ => self.page_choice(),
         };
         let Some(mut choice) = choice else {
@@ -591,7 +592,7 @@ impl ShellModel {
             Ok(Some(path)) => absolute_target(PathBuf::from(path)),
             // The window asks which pages first, then for the file.
             Ok(None) if self.mode == Mode::Gui && !from_dialog && !p.contains_key("range") => {
-                return self.open_dialog(Dialog::ExportPdf(Box::new(choice)));
+                return self.open_dialog(Dialog::Outputs(OutputsDialog::ExportPdf(Box::new(choice))));
             }
             // The native save dialog asks about an existing file itself, so its answer carries `replace`.
             Ok(None) => {
@@ -664,7 +665,7 @@ impl ShellModel {
 
     /// `export_pdf.set {range?, sections?, pages?}`: changes Export PDF's choice of pages while its dialog is open.
     pub(crate) fn act_export_pdf_set(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(Dialog::ExportPdf(choice)) = &mut self.dialog else {
+        let Some(Dialog::Outputs(OutputsDialog::ExportPdf(choice))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-no-export-pdf-dialog"));
         };
         match choice.set(p) {
@@ -680,7 +681,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-project"));
         };
         self.drop_print();
-        self.open_dialog(Dialog::Print(Box::new(PrintDialog {
+        self.open_dialog(Dialog::Outputs(OutputsDialog::Print(Box::new(PrintDialog {
             choice,
             paper: Paper::Sheet,
             fit: false,
@@ -688,7 +689,7 @@ impl ShellModel {
             page: 0,
             build: PrintBuild::Empty,
             generation: 0,
-        })));
+        }))));
         self.act_print_set(p)
     }
 

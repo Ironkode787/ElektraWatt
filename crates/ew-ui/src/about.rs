@@ -12,6 +12,7 @@
 use egui::{ScrollArea, TextEdit, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::{Dialog, FormDialog, ShellModel};
 use ew_viewmodel::strings;
@@ -130,15 +131,15 @@ pub fn show(
             | Dialog::Form(_)
             | Dialog::PartChoose(_)
             | Dialog::Shortcuts
-            | Dialog::Print(_)
-            | Dialog::ExportPdf(_)
+            | Dialog::Outputs(OutputsDialog::Print(_))
+            | Dialog::Outputs(OutputsDialog::ExportPdf(_))
             | Dialog::NewProject(_)
     );
     // The print pre-dialog is `size.dialog.preview` wide, growing with the window; a creation form of fields stops
     // growing at its width at the main resolution.
     let (t, window) = (crate::theme::current(ctx), ctx.content_rect().width());
     let width = match d {
-        Dialog::Print(_) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Outputs(OutputsDialog::Print(_)) => Some(crate::dialog::preview_width(&t, window)),
         Dialog::Form(f) if matches!(f.action, "report_block.new" | "report_block.wire_standard") => {
             Some(crate::dialog::preview_width(&t, window))
         }
@@ -148,12 +149,12 @@ pub fn show(
         // The table of text styles is a wide one: it grows with the window as the print pre-dialog does.
         Dialog::TextStyles(_) => Some(crate::dialog::preview_width(&t, window)),
         // The rework list's rows take the width a wide table needs, as the text styles do.
-        Dialog::Rework(_) => Some(crate::dialog::preview_width(&t, window)),
-        Dialog::Labels(_) => Some(crate::dialog::form_width(&t, window)),
+        Dialog::Outputs(OutputsDialog::Rework(_)) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Outputs(OutputsDialog::Labels(_)) => Some(crate::dialog::form_width(&t, window)),
         // The part dialog has two panes, the list and what follows (doc 16a §6.27), as wide as the print pre-dialog.
         Dialog::PartChoose(_) => Some(crate::dialog::preview_width(&t, window)),
         // Package… has two panes, as wide as the print pre-dialog (doc 13-package §8.5).
-        Dialog::Package(_) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Outputs(OutputsDialog::Package(_)) => Some(crate::dialog::preview_width(&t, window)),
         _ => None,
     };
     // Choose picks the list's active row, which the window keeps; until the person chooses one it waits.
@@ -170,9 +171,9 @@ pub fn show(
     let mut submit = false;
     // The print pre-dialog's first focus is its Primary, Print… (doc 16a §6.12), which is disabled
     // until the set is built: it takes the focus once it can, while no other widget holds it.
-    let focus_primary = if matches!(d, Dialog::Print(_)) {
+    let focus_primary = if matches!(d, Dialog::Outputs(OutputsDialog::Print(_))) {
         ctx.memory(|m| m.focused().is_none())
-    } else if matches!(d, Dialog::ExportPdf(_)) {
+    } else if matches!(d, Dialog::Outputs(OutputsDialog::ExportPdf(_))) {
         // Export PDF's first focus is Export…: Enter exports the whole project, as Export PDF did before it asked.
         just_opened
     } else if let Dialog::Form(form) = d {
@@ -378,12 +379,12 @@ pub fn show(
             Dialog::NewProject(d) => submit |= crate::templates::new_project(ui, d, just_opened, events),
             Dialog::Templates(d) => crate::templates::templates(ui, d, events),
             Dialog::TextStyles(d) => crate::text_styles::text_styles(ui, shell, d, just_opened, events),
-            Dialog::Rework(d) => crate::rework::body(ui, d, events),
-            Dialog::Labels(d) => crate::labels::body(ui, d, events),
-            Dialog::Package(d) => crate::package::body(ui, d, events),
+            Dialog::Outputs(OutputsDialog::Rework(d)) => crate::rework::body(ui, d, events),
+            Dialog::Outputs(OutputsDialog::Labels(d)) => crate::labels::body(ui, d, events),
+            Dialog::Outputs(OutputsDialog::Package(d)) => crate::package::body(ui, d, events),
             Dialog::PartChoose(c) => crate::part_dialog::chooser(ui, shell, c, just_opened, events),
-            Dialog::Print(p) => crate::print_dialog::body(ui, shell, p, events),
-            Dialog::ExportPdf(c) => crate::print_dialog::export_body(ui, c, events),
+            Dialog::Outputs(OutputsDialog::Print(p)) => crate::print_dialog::body(ui, shell, p, events),
+            Dialog::Outputs(OutputsDialog::ExportPdf(c)) => crate::print_dialog::export_body(ui, c, events),
             Dialog::ConfirmDiscard { .. }
             | Dialog::ConfirmJournalDiscard
             | Dialog::ConfirmRemovePart { .. }

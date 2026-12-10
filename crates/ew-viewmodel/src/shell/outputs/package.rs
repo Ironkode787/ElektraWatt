@@ -9,6 +9,7 @@
 //! Primary writes the package as a job (Write draft package, Write package), as Export PDF runs; a file of that name
 //! asks first.
 
+use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::PackageMember;
@@ -365,14 +366,14 @@ impl ShellModel {
             Err(e) => return e,
         };
         let old = match &self.dialog {
-            Some(Dialog::Package(d)) => Some((**d).clone()),
+            Some(Dialog::Outputs(OutputsDialog::Package(d))) => Some((**d).clone()),
             _ => None,
         };
         if p.is_empty() && self.mode == Mode::Gui && old.is_none() {
             let Some(d) = self.package_dialog(&ask, None, None) else {
                 return Outcome::refused(key!("reason-no-project"));
             };
-            return self.open_dialog(Dialog::Package(Box::new(d)));
+            return self.open_dialog(Dialog::Outputs(OutputsDialog::Package(Box::new(d))));
         }
         let (replace, wait) = match (bool_param(p, "replace", false), bool_param(p, "wait", true)) {
             (Ok(r), Ok(w)) => (r, w),
@@ -396,11 +397,11 @@ impl ShellModel {
         }
         if d.path.exists() && !replace {
             return match (&self.dialog, self.mode) {
-                (Some(Dialog::Package(_)), Mode::Gui) => {
-                    self.dialog = Some(Dialog::Package(Box::new(PackageDialog {
+                (Some(Dialog::Outputs(OutputsDialog::Package(_))), Mode::Gui) => {
+                    self.dialog = Some(Dialog::Outputs(OutputsDialog::Package(Box::new(PackageDialog {
                         asks_replace: true,
                         ..d
-                    })));
+                    }))));
                     Outcome::Done
                 }
                 _ => Outcome::refused(key!("reason-file-exists")),
@@ -423,7 +424,7 @@ impl ShellModel {
         };
         let (rev, epoch) = (project.session.world().rev.0, project.epoch);
         let name = d.file_name();
-        if matches!(self.dialog, Some(Dialog::Package(_))) {
+        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_)))) {
             self.dialog = None;
         }
         self.count(|c| c.export_job += 1);
@@ -448,7 +449,7 @@ impl ShellModel {
     /// The open dialog, mutably; `None` when Package… is not open.
     fn package_open(&mut self) -> Option<&mut PackageDialog> {
         match &mut self.dialog {
-            Some(Dialog::Package(d)) => Some(d),
+            Some(Dialog::Outputs(OutputsDialog::Package(d))) => Some(d),
             _ => None,
         }
     }
@@ -541,7 +542,7 @@ impl ShellModel {
             return failed(key!("error-bad-param"), &["key"]);
         };
         let old = match self.dialog.take() {
-            Some(Dialog::Package(d)) => Some(*d),
+            Some(Dialog::Outputs(OutputsDialog::Package(d))) => Some(*d),
             other => {
                 self.dialog = other;
                 None
@@ -582,16 +583,21 @@ impl ShellModel {
             .ok()
             .and_then(|ask| self.package_dialog(&ask, Some(old.path.clone()), Some(&old)));
         if let Some(d) = reopened {
-            self.dialog = Some(Dialog::Package(Box::new(PackageDialog {
+            self.dialog = Some(Dialog::Outputs(OutputsDialog::Package(Box::new(PackageDialog {
                 personal: old.personal,
                 ..d
-            })));
+            }))));
         }
+    }
+
+    /// Whether the package dialog is shown (Parts' Edit part… and Workshop stock… lead away from it).
+    pub(in crate::shell) fn package_dialog_shown(&self) -> bool {
+        matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_))))
     }
 
     /// `package.messages` (the dialog's Open Messages): closes the dialog and opens the Messages pane.
     pub(crate) fn act_package_messages(&mut self) -> Outcome {
-        if matches!(self.dialog, Some(Dialog::Package(_))) {
+        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_)))) {
             self.dialog = None;
         }
         self.act_messages_show(&Map::from_iter([("on".to_owned(), Value::Bool(true))]))

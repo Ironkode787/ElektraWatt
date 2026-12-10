@@ -6,6 +6,7 @@
 //! archive file a person chooses, counts the work in one line, lists the rows and exports them as XLSX or CSV. Without a
 //! release it says how to get one. Nothing is committed: the list reads a file outside the project.
 
+use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::{ReworkAction, ReworkBase, ReworkError, ReworkRelease};
@@ -216,7 +217,7 @@ impl ShellModel {
     /// `rework.export {path?}` (the dialog's Export…): writes the list on show to `path`, CSV for a `.csv` name, else
     /// XLSX, all or nothing; without a path the window asks for one. A toast names the file.
     pub(crate) fn act_rework_export(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(Dialog::Rework(d)) = &self.dialog else {
+        let Some(Dialog::Outputs(OutputsDialog::Rework(d))) = &self.dialog else {
             return Outcome::refused(key!("reason-rework-closed"));
         };
         let Some(base) = d.base() else {
@@ -315,10 +316,10 @@ impl ShellModel {
             };
         }
         // A choice in the open dialog keeps it open; the focus stays where it is.
-        if matches!(self.dialog, Some(Dialog::Rework(_))) {
-            self.dialog = Some(Dialog::Rework(Box::new(d)));
+        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Rework(_)))) {
+            self.dialog = Some(Dialog::Outputs(OutputsDialog::Rework(Box::new(d))));
             return Outcome::Done;
         }
-        self.open_dialog(Dialog::Rework(Box::new(d)))
+        self.open_dialog(Dialog::Outputs(OutputsDialog::Rework(Box::new(d))))
     }
 }

@@ -1198,7 +1198,7 @@ impl ShellModel {
             _ => None,
         };
         // The package dialog's Edit part… of a lack line leads away from it, as its Workshop stock… does.
-        if sheet.is_some() && matches!(self.dialog, Some(Dialog::Package(_))) {
+        if sheet.is_some() && self.package_dialog_shown() {
             self.dialog = None;
         }
         self.enter_place();

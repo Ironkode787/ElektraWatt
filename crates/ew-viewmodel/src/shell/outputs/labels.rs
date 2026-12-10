@@ -9,6 +9,7 @@
 //! ticked files, each whole, and a toast names the folder with Show in folder. Workshop settings shows the project's
 //! Properties at its Workshop rows.
 
+use super::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use ew_api::{LabelScope, ReworkBase, ReworkRelease};
@@ -249,10 +250,11 @@ impl ShellModel {
     pub(crate) fn act_labels_show(&mut self, p: &Map<String, Value>) -> Outcome {
         let releases = self.rework_releases();
         let open = match &self.dialog {
-            Some(Dialog::Labels(d)) => Some(d.which.clone()),
+            Some(Dialog::Outputs(OutputsDialog::Labels(d))) => Some(d.which.clone()),
             _ => None,
         };
-        let open_show = matches!(&self.dialog, Some(Dialog::Labels(d)) if d.show_misfits);
+        let open_show =
+            matches!(&self.dialog, Some(Dialog::Outputs(OutputsDialog::Labels(d))) if d.show_misfits);
         let which = match (string_param(p, "since"), string_param(p, "archive")) {
             (Err(e), _) | (_, Err(e)) => return e,
             (Ok(Some("")), _) => Which::All,
@@ -282,15 +284,15 @@ impl ShellModel {
             show_misfits: open_show,
         };
         let off = match &self.dialog {
-            Some(Dialog::Labels(old)) => unticked(old),
+            Some(Dialog::Outputs(OutputsDialog::Labels(old))) => unticked(old),
             _ => Vec::new(),
         };
         self.fill_labels(&mut d, &off);
-        if matches!(self.dialog, Some(Dialog::Labels(_))) {
-            self.dialog = Some(Dialog::Labels(Box::new(d)));
+        if matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Labels(_)))) {
+            self.dialog = Some(Dialog::Outputs(OutputsDialog::Labels(Box::new(d))));
             return Outcome::Done;
         }
-        self.open_dialog(Dialog::Labels(Box::new(d)))
+        self.open_dialog(Dialog::Outputs(OutputsDialog::Labels(Box::new(d))))
     }
 
     /// The files, the profile and the misfits of `d`, from the session; a file `off` names stays unticked.
@@ -336,7 +338,7 @@ impl ShellModel {
     /// `labels.misfits {on?}` (the dialog's Show and Hide): lists the labels that do not fit their marker part under
     /// their count, or counts them only; without `on` it switches.
     pub(crate) fn act_labels_misfits(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(Dialog::Labels(d)) = &mut self.dialog else {
+        let Some(Dialog::Outputs(OutputsDialog::Labels(d))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-labels-closed"));
         };
         d.show_misfits = p.get("on").and_then(Value::as_bool).unwrap_or(!d.show_misfits);
@@ -353,7 +355,7 @@ impl ShellModel {
         let Some(on) = p.get("on").and_then(Value::as_bool) else {
             return failed(key!("error-missing-param"), &["on"]);
         };
-        let Some(Dialog::Labels(d)) = &mut self.dialog else {
+        let Some(Dialog::Outputs(OutputsDialog::Labels(d))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-labels-closed"));
         };
         match d.files.iter_mut().flatten().find(|f| f.name == name) {
@@ -368,7 +370,7 @@ impl ShellModel {
     /// `labels.write {dir?}` (the dialog's Export): writes the ticked files into the folder `dir`, made where it is
     /// missing, each whole; without a folder the window asks for one. A toast names the folder with Show in folder.
     pub(crate) fn act_labels_write(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(Dialog::Labels(d)) = &self.dialog else {
+        let Some(Dialog::Outputs(OutputsDialog::Labels(d))) = &self.dialog else {
             return Outcome::refused(key!("reason-labels-closed"));
         };
         let wanted: Vec<String> = d
@@ -433,7 +435,10 @@ impl ShellModel {
         }
         if p.is_empty() && !self.in_form_of(COLUMNS) {
             self.areas.outputs.labels_under = match self.dialog.take() {
-                Some(d @ (Dialog::Labels(_) | Dialog::Package(_))) => Some(Box::new(d)),
+                Some(
+                    d @ (Dialog::Outputs(OutputsDialog::Labels(_))
+                    | Dialog::Outputs(OutputsDialog::Package(_))),
+                ) => Some(Box::new(d)),
                 other => {
                     self.dialog = other;
                     None
@@ -551,14 +556,14 @@ impl ShellModel {
             && let Some(under) = self.areas.outputs.labels_under.take()
         {
             self.dialog = Some(match *under {
-                Dialog::Labels(mut d) => {
+                Dialog::Outputs(OutputsDialog::Labels(mut d)) => {
                     let off = unticked(&d);
                     self.fill_labels(&mut d, &off);
-                    Dialog::Labels(d)
+                    Dialog::Outputs(OutputsDialog::Labels(d))
                 }
-                Dialog::Package(d) => match self.package_refreshed(&d) {
-                    Some(fresh) => Dialog::Package(Box::new(fresh)),
-                    None => Dialog::Package(d),
+                Dialog::Outputs(OutputsDialog::Package(d)) => match self.package_refreshed(&d) {
+                    Some(fresh) => Dialog::Outputs(OutputsDialog::Package(Box::new(fresh))),
+                    None => Dialog::Outputs(OutputsDialog::Package(d)),
                 },
                 other => other,
             });

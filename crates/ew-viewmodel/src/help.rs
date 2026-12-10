@@ -927,12 +927,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::NewProject(_) => "new-project",
         Dialog::Templates(_) => "templates",
         Dialog::TextStyles(_) => "text-styles",
-        // Rework list…: its button's section of the command bar page.
-        Dialog::Rework(_) => action_topic("rework.show").unwrap_or("dialog-form"),
-        // Labels…: its button's section of the command bar page.
-        Dialog::Labels(_) => action_topic("labels.show").unwrap_or("dialog-form"),
-        // Package…: its button's section of the command bar page.
-        Dialog::Package(_) => action_topic("package.export").unwrap_or("dialog-form"),
+        Dialog::Outputs(d) => d.help_topic(),
         Dialog::SaveWorkspace { .. } => "workspaces",
         Dialog::GotoPage { .. } => "dialog-goto-page",
         // A form opens the section of its action (Check level…, Cable…), else the forms' section.
@@ -948,9 +943,6 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ConfirmRemovePart { .. } | Dialog::ConfirmLeavePart { .. } | Dialog::SavePart(_) => {
             "guide-own-parts"
         }
-        Dialog::Print(_) => "dialog-print",
-        // Export PDF's choice of pages: the export's own section.
-        Dialog::ExportPdf(_) => action_topic("file.export_pdf").unwrap_or("dialog-print"),
         Dialog::ExternalChange { .. } => "dialog-external-change",
         Dialog::ConfirmUpgrade { .. } => "dialog-upgrade",
         Dialog::ImportQet { .. } => "import-qet",
@@ -1336,11 +1328,13 @@ mod tests {
                 step: crate::shell::EplanStep::Terms,
             },
             Dialog::DiscardStation,
-            Dialog::Rework(Box::new(crate::shell::outputs::rework::ReworkDialog {
-                releases: Vec::new(),
-                against: crate::shell::outputs::rework::Against::Nothing,
-                list: Err(text()),
-            })),
+            Dialog::Outputs(crate::shell::outputs::dialogs::OutputsDialog::Rework(Box::new(
+                crate::shell::outputs::rework::ReworkDialog {
+                    releases: Vec::new(),
+                    against: crate::shell::outputs::rework::Against::Nothing,
+                    list: Err(text()),
+                },
+            ))),
         ]
     }
 

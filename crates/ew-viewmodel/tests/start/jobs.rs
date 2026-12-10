@@ -6,6 +6,7 @@
 //! `set_job_panic_for_tests` (a debug build's). The byte checks against the sample's digest are `ew-api`'s
 //! `tests/export_job.rs` (JB2) and `bin/elektrawatt`'s headless test; here a one-page project keeps the jobs short.
 
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use std::path::Path;
 
 use crate::common::{Tmp, done, failed, job_wakes, poll_until, refused, state};
@@ -804,7 +805,7 @@ fn export_pdf_asks_which_pages() {
     }
     done(&mut s, "file.export_pdf", json!({}));
     assert!(s.take_prompt().is_none(), "the pages first, then the file");
-    let Some(Dialog::ExportPdf(choice)) = s.dialog() else {
+    let Some(Dialog::Outputs(OutputsDialog::ExportPdf(choice))) = s.dialog() else {
         panic!("Export PDF's choice of pages")
     };
     assert_eq!(choice.range, PrintRange::All, "the whole project by default");
