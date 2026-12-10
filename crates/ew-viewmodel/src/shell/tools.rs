@@ -514,32 +514,6 @@ impl ShellModel {
         self.tools.notice_sticky = true;
         self.tools.notice_at = Some((i64::MIN, i64::MIN));
     }
-
-    /// After an undo, a redo or any dispatch that commits (a Delete in a navigator): a black box armed before it whose records ([`crate::tools::black_box::BlackBoxTool::records`]) the step took
-    /// out of the project is escaped and ended, so that it is armed again from the project as it is (put
-    /// down, it named a symbol copy the Undo had taken). A tool whose records are all there stays armed.
-    pub(super) fn end_tool_without_records(&mut self) {
-        let records: Vec<String> = self
-            .tools
-            .tool
-            .as_any_mut()
-            .and_then(|a| a.downcast_mut::<crate::tools::black_box::BlackBoxTool>())
-            .map(|t| t.records().into_iter().map(str::to_owned).collect())
-            .unwrap_or_default();
-        let gone = self.project_session().is_some_and(|s| {
-            records
-                .iter()
-                .filter_map(|r| r.parse::<ew_api::output::Uuid>().ok())
-                .any(|id| !s.record_exists(id))
-        });
-        if !gone {
-            return;
-        }
-        if let Some(out) = self.run_tool(&CanvasEvent::Escape) {
-            let _ = self.apply_tool_output(out);
-        }
-        self.end_editing_tool();
-    }
 }
 
 impl Frame {
@@ -587,7 +561,7 @@ impl ShellModel {
     /// Hands `ev` to the active tool with the focused canvas's context; `None` without a canvas. A state change that
     /// changes the tool's hint is announced (`<tool>: <hint>`); one that leaves the hint as it was (Select's pressed
     /// and rubber-band states) is not, so a click or a drag does not repeat the hint to a screen reader.
-    fn run_tool(&mut self, ev: &CanvasEvent) -> Option<ToolOutput> {
+    pub(in crate::shell) fn run_tool(&mut self, ev: &CanvasEvent) -> Option<ToolOutput> {
         let (page, points_per_nm, pane) = self.focused_canvas()?;
         // The IP tool's proposal reads the project's source points of this revision.
         self.sync_ip_project();
@@ -1537,33 +1511,6 @@ impl Whole {
             })
             .collect();
         Some((tubes, list))
-    }
-}
-
-impl Whole {
-    /// After a committed placement of the schematic Place tool: the representations the page tables
-    /// hold now and did not before the commit are the selection, one selection change; the tool stays armed.
-    pub(super) fn after_place(&mut self) {
-        if !std::mem::take(&mut self.tools.placed) {
-            return;
-        }
-        let before = self.tools.before_commit.clone();
-        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
-            return;
-        };
-        let placed: Vec<EntityRef> = now
-            .reps
-            .iter()
-            .filter(|r| {
-                before
-                    .as_ref()
-                    .is_none_or(|b| !b.reps.iter().any(|o| o.id == r.id))
-            })
-            .map(|r| EntityRef(r.id))
-            .collect();
-        if !placed.is_empty() && self.tools.selection.apply(&SelectionChange::Replace(placed)) {
-            self.announce_selection();
-        }
     }
 }
 

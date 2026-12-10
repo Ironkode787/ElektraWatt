@@ -11,7 +11,7 @@ use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::{
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
-    ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, transform,
+    ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, tool_named, transform,
 };
 use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
@@ -926,6 +926,183 @@ impl ShellModel {
         if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
             self.announce_selection();
         }
+    }
+
+    /// After an undo, a redo or any dispatch that commits (a Delete in a navigator): a black box armed before it whose records ([`crate::tools::black_box::BlackBoxTool::records`]) the step took
+    /// out of the project is escaped and ended, so that it is armed again from the project as it is (put
+    /// down, it named a symbol copy the Undo had taken). A tool whose records are all there stays armed.
+    fn end_tool_without_records(&mut self) {
+        let records: Vec<String> = self
+            .tools
+            .tool
+            .as_any_mut()
+            .and_then(|a| a.downcast_mut::<crate::tools::black_box::BlackBoxTool>())
+            .map(|t| t.records().into_iter().map(str::to_owned).collect())
+            .unwrap_or_default();
+        let gone = self.project_session().is_some_and(|s| {
+            records
+                .iter()
+                .filter_map(|r| r.parse::<ew_api::output::Uuid>().ok())
+                .any(|id| !s.record_exists(id))
+        });
+        if !gone {
+            return;
+        }
+        if let Some(out) = self.run_tool(&CanvasEvent::Escape) {
+            let _ = self.apply_tool_output(out);
+        }
+        self.end_editing_tool();
+    }
+
+    /// After a committed placement of the schematic Place tool: the representations the page tables
+    /// hold now and did not before the commit are the selection, one selection change; the tool stays armed.
+    fn after_place(&mut self) {
+        if !std::mem::take(&mut self.tools.placed) {
+            return;
+        }
+        let before = self.tools.before_commit.clone();
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return;
+        };
+        let placed: Vec<EntityRef> = now
+            .reps
+            .iter()
+            .filter(|r| {
+                before
+                    .as_ref()
+                    .is_none_or(|b| !b.reps.iter().any(|o| o.id == r.id))
+            })
+            .map(|r| EntityRef(r.id))
+            .collect();
+        if !placed.is_empty() && self.tools.selection.apply(&SelectionChange::Replace(placed)) {
+            self.announce_selection();
+        }
+    }
+
+    /// After a committed paste: Select takes over with the pasted representations selected, one selection change.
+    /// The pasted representations are those the page tables hold now and did not before the commit; a paste fitted to the
+    /// page's grid has its wires routed and says so ([`Self::finish_fitted_paste`]).
+    fn after_paste(&mut self) {
+        if !std::mem::take(&mut self.tools.pasted) {
+            return;
+        }
+        let before = self.tools.before_commit.clone();
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return;
+        };
+        let pasted: Vec<EntityRef> = now
+            .reps
+            .iter()
+            .filter(|r| {
+                before
+                    .as_ref()
+                    .is_none_or(|b| !b.reps.iter().any(|o| o.id == r.id))
+            })
+            .map(|r| EntityRef(r.id))
+            .collect();
+        // A pasted interruption point keeps its name, an explicit act like a typed one, so it
+        // continues the points of that name; the toast says which, so nothing joins silently.
+        let continued: Vec<String> = now
+            .reps
+            .iter()
+            .filter(|r| pasted.contains(&EntityRef(r.id)))
+            .filter_map(|r| r.ip.as_ref())
+            .filter(|ip| !ip.continuation.is_empty())
+            .map(|ip| strings::format(key!("toast-paste-ip-continues"), &[&ip.name, &ip.continuation]))
+            .collect();
+        if !continued.is_empty() {
+            self.notify(continued.join("; "), true);
+        }
+        if let Some(select) = tool_named("select") {
+            self.activate_tool(select);
+        }
+        if let Some(fit) = self.tools.paste_fit.take() {
+            self.finish_fitted_paste(fit, &pasted, before.as_deref());
+        }
+        if self.tools.selection.apply(&SelectionChange::Replace(pasted)) {
+            self.announce_selection();
+        }
+    }
+
+    /// A paste fitted to the page's grid: the wires it brought are routed anew between the same ends, folded
+    /// into the paste's undo step, and a message says that the paste was fitted, how many of its symbols and junctions
+    /// moved onto the grid and that the wires were redrawn. `pasted` are the pasted representations, `before` the page
+    /// tables before the paste.
+    fn finish_fitted_paste(
+        &mut self,
+        fit: crate::tools::PasteFit,
+        pasted: &[EntityRef],
+        before: Option<&ew_api::output::PageTables>,
+    ) {
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return;
+        };
+        let new = |id: Uuid, old: &dyn Fn(&ew_api::output::PageTables) -> bool| {
+            before.is_none_or(|b| !old(b)) && !id.is_nil()
+        };
+        // Moved: the pasted symbols and junctions that do not stand where the fragment put them.
+        let moved = |unfitted: &[(i64, i64)], at: Vec<(i64, i64)>| {
+            let mut left = unfitted.to_vec();
+            at.into_iter()
+                .filter(|p| match left.iter().position(|q| q == p) {
+                    Some(i) => {
+                        left.swap_remove(i);
+                        false
+                    }
+                    None => true,
+                })
+                .count()
+        };
+        let reps: Vec<(i64, i64)> = now
+            .reps
+            .iter()
+            .filter(|r| pasted.contains(&EntityRef(r.id)))
+            .map(|r| r.pos)
+            .collect();
+        let junctions: Vec<(i64, i64)> = now
+            .junctions
+            .iter()
+            .filter(|j| new(j.id, &|b| b.junctions.iter().any(|o| o.id == j.id)))
+            .map(|j| j.at)
+            .collect();
+        let count = moved(&fit.reps, reps) + moved(&fit.junctions, junctions);
+        let mut ids: Vec<Uuid> = now
+            .connections
+            .iter()
+            .filter(|c| new(c.id, &|b| b.connections.iter().any(|o| o.id == c.id)))
+            .map(|c| c.id)
+            .collect();
+        ids.extend(pasted.iter().map(|e| e.0));
+        let plan = self.current_folio().map(str::to_owned).and_then(|folio| {
+            self.project
+                .as_ref()?
+                .session
+                .route_plan(&folio, &ew_api::routing::RouteScope::Selection(ids))
+        });
+        if let Some(params) = plan.as_ref().and_then(|p| p.params.clone()) {
+            let rev = self.revision();
+            let routed = self.run_commit(&params);
+            if routed == Outcome::Done
+                && self.revision() != rev
+                && let Some(p) = &mut self.project
+            {
+                p.session.fold_last_step();
+            }
+            // The canvas shows the routes (the end of the dispatch synchronised it before this commit).
+            self.sync_views();
+        }
+        let mut text = strings::format_counted(crate::count_key!("toast-paste-fitted"), count, &[&fit.grid]);
+        // The wires the router found no way for stay dashed: the message counts them and says what to do (it said
+        // the wires were redrawn while two were not).
+        let lost = plan.as_ref().map_or(0, |p| p.plan.unrouted.len());
+        if lost > 0 {
+            text.push(' ');
+            text.push_str(&strings::format_count(
+                crate::count_key!("toast-wires-unrouted"),
+                lost,
+            ));
+        }
+        self.notify(text, true);
     }
 
     /// A terminal drawn alone whose first wire, just drawn or made on placing, landed on the side it does not want
