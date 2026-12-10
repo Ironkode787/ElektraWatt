@@ -20,9 +20,10 @@ use ew_api::routing::{RoutePlan, RouteScope};
 use serde_json::{Map, Value};
 
 use super::State;
+use super::dialogs::CabinetOrigin;
 use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
-use crate::properties::{ArrangeCard, ArrangeRow, CabinetOrigin, Card};
+use crate::properties::{ArrangeCard, ArrangeRow, Card};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::Outcome;

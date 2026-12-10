@@ -403,8 +403,7 @@ the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
   (`shell/<area>/menus.rs`), called by the whole where its rows stand.
 - `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's
-  own enum (cabinet's, `CabinetOrigin`, stands in the frame with its cards, `properties/card.rs`, as the frame reads
-  them); `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
+  own enum; `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
   area's lens that the whole's match calls; its help topic is a method of the area's enum, as `help::dialog_topic`
   has no model to make a lens from.
 - The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens and the faces), the context menu's

@@ -46,8 +46,8 @@ The rule is the target. The tables say where each statement stands today. Their 
 
 ## The cards
 
-The `Arrange`, `Part` and `Cabinet` cards are the three variants of `CabinetOrigin` (`Arrange`, `Part` and `Route`), held
-by `CardOrigin::Cabinet`.
+The `Arrange`, `Part` and `Cabinet` cards are the three variants of cabinet's own enum, `CabinetOrigin` (`Arrange`,
+`Part` and `Route`, in `shell/cabinet/dialogs.rs`), held by `CardOrigin::Cabinet`.
 
 | Card (`CardOrigin`) | Opened by | What it says | Where it comes from today | From the preview | Shape | The audit |
 |---|---|---|---|---|---|---|

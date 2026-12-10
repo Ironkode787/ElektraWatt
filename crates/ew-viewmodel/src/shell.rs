@@ -25,7 +25,7 @@ use crate::canvas::{CanvasBackend, HEADLESS_PANE};
 use crate::key;
 use crate::layout::{Layout, PaneKind};
 use crate::navigator::PageNavigator;
-use crate::properties::{CabinetOrigin, MacroInsert, PasteChoice, TableImportCard, WiresCard};
+use crate::properties::{MacroInsert, PasteChoice, TableImportCard, WiresCard};
 use crate::settings::{self, Settings};
 use crate::status;
 use crate::strings;
@@ -522,7 +522,7 @@ pub enum CardOrigin {
     },
     /// A card that cabinet alone opens: Route on a panel page, Arrange and route, another cabinet for an enclosure's
     /// device.
-    Cabinet(CabinetOrigin),
+    Cabinet(cabinet::dialogs::CabinetOrigin),
     /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
     /// which plan it again, its lines and its lead; Apply commits the one renumber.
     Wires(Box<WiresCard>),

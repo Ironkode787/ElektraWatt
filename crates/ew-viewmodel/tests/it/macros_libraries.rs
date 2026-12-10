@@ -17,7 +17,7 @@ use common::{Tmp, done, refused, row_key, user_library};
 use ew_api::library::{LibraryTiers, Registry};
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::properties::CabinetOrigin;
+use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
 use ew_viewmodel::strings;

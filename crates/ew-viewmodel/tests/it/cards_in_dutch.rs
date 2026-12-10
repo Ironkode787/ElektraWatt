@@ -13,7 +13,7 @@ use crate::common;
 use common::{Tmp, done, select_ids};
 use ew_viewmodel::ew_api::Text;
 use ew_viewmodel::navigators::table::GestureCellText;
-use ew_viewmodel::properties::CabinetOrigin;
+use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;

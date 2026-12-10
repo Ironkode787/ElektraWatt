@@ -10,12 +10,12 @@ use crate::common;
 
 use common::{Tmp, done};
 use ew_viewmodel::command_bar::hud;
-use ew_viewmodel::properties::CabinetOrigin;
+use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
-fn cabinet_card(shell: &ShellModel) -> Option<ew_viewmodel::properties::CabinetCard> {
+fn cabinet_card(shell: &ShellModel) -> Option<ew_viewmodel::shell::cabinet::CabinetCard> {
     shell.property_grid().card().and_then(|c| match &c.origin {
         CardOrigin::Cabinet(CabinetOrigin::Route(c)) => Some(c.as_ref().clone()),
         _ => None,

@@ -6,9 +6,9 @@
 //! `describe` calls where the section stood, so the order of the text cannot change.
 
 use super::State;
+use super::dialogs::CabinetOrigin;
 use crate::describe::user;
 use crate::key;
-use crate::properties::CabinetOrigin;
 use crate::shell::whole::Area;
 use crate::strings;
 

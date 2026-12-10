@@ -4,7 +4,7 @@
 //! The cabinet area: the layout and its tools.
 
 // The cards this area alone opens, held by `CardOrigin::Cabinet`.
-mod dialogs;
+pub mod dialogs;
 // The sections of the describe text that read this area alone.
 mod describe;
 // Placing on a panel page.
@@ -20,7 +20,7 @@ mod arrange;
 // Route on a panel page: the card of a cabinet's plan (doc 12 §12.5)
 #[allow(clippy::module_inception)] // the unit has the area's name: shell/cabinet/cabinet.rs
 mod cabinet;
-pub use cabinet::{CabinetMarks, DuctPieceMark};
+pub use cabinet::{CabinetCard, CabinetMarks, DuctPieceMark};
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;
