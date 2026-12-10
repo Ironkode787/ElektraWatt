@@ -33,7 +33,7 @@ impl ShellModel {
         // The Potential row of a potential no definition names: Enter, F2 or a click is Define potential…, as the
         // wire's menu offers it.
         if self.row_menu(&key).contains(&RowMenuItem::DefinePotential) {
-            return self.act_potential_draw(&Map::new());
+            return run_handler!(self, "potential.draw", &Map::new());
         }
         // A derived row edits its authored partner: Enter or F2 is its Override.
         let overrides = self.props_find(&key).is_some_and(|(_, r)| {
@@ -119,7 +119,7 @@ impl ShellModel {
         }
         // A bus line's Cable and Plugs rows open its Cable form (doc 10 §2.7).
         if matches!(&row.route, crate::properties::EditRoute::Command { command } if command == "bus.cable") {
-            return self.act_bus_cable(&Map::new());
+            return run_handler!(self, "bus.cable", &Map::new());
         }
         // Structured editors for company-standard JSON settings (doc 16 §9.2): no raw JSON text editing.
         if key

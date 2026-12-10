@@ -39,7 +39,7 @@ use crate::key;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::SheetSection;
 use crate::shell::Frame;
-use crate::shell::whole::Whole;
+use crate::shell::whole::{Whole, run_handler};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -2060,7 +2060,7 @@ impl ShellModel {
             self.tools.notice = None;
             self.tools.notice_sticky = false;
             self.tools.notice_at = None;
-            return self.act_props_focus();
+            return run_handler!(self, "props.focus", &Map::new());
         }
         // A floating layout ghost or cable gland is placed where it stands (doc 12-3d §12.7), never at the grid cursor.
         if matches!(self.tools.tool.name(), "layout_place" | "gland_place") {

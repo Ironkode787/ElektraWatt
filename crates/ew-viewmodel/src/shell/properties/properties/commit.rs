@@ -1155,7 +1155,7 @@ impl ShellModel {
                 RowMenuItem::EditPart => run_handler!(self, "parts.open", &Map::new()),
                 RowMenuItem::Placeholder => run_handler!(self, "part.placeholder", &Map::new()),
                 RowMenuItem::GoToSource => self.props_go_to_source(&row),
-                RowMenuItem::DefinePotential => self.act_potential_draw(&Map::new()),
+                RowMenuItem::DefinePotential => run_handler!(self, "potential.draw", &Map::new()),
                 RowMenuItem::CpUnused { on } => {
                     let point = match self.props_find(&row).map(|(_, r)| r.value) {
                         Some(RowValue::One { json, .. }) => json,
@@ -1210,7 +1210,7 @@ impl ShellModel {
             })
         {
             self.property_grid.edit = None;
-            let out = self.act_fluid_medium_new(&Map::new());
+            let out = run_handler!(self, "fluid.medium_new", &Map::new());
             self.property_grid.medium_for = Some(choices.row.clone());
             return out;
         }

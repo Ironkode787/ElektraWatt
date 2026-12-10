@@ -2065,7 +2065,7 @@ impl ShellModel {
         }) {
             return Outcome::refused(key!("reason-no-card"));
         }
-        self.act_preview_apply()
+        run_handler!(self, "preview.apply", &Map::new())
     }
 }
 

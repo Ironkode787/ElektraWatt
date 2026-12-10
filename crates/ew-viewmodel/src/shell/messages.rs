@@ -899,8 +899,12 @@ impl ShellModel {
                 .map(|t| Value::String(t.id.as_uuid().to_string()))
                 .collect();
             if !ids.is_empty() {
-                let _ = self.act_select_set(&Map::from_iter([("ids".to_owned(), Value::Array(ids))]));
-                let _ = self.act_props_focus();
+                let _ = run_handler!(
+                    self,
+                    "select.set",
+                    &Map::from_iter([("ids".to_owned(), Value::Array(ids))])
+                );
+                let _ = run_handler!(self, "props.focus", &Map::new());
             }
             return self.dispatch(&fix.command, &fix.params);
         }
@@ -955,7 +959,7 @@ impl ShellModel {
             .as_ref()
             .map(|p| p.session.query().project().id.as_uuid());
         if finding.targets.iter().any(|t| Some(t.id.as_uuid()) == project) {
-            return self.act_props_project();
+            return run_handler!(self, "props.project", &Map::new());
         }
         if !finding.targets.is_empty() {
             let ids: Vec<Value> = finding
@@ -963,9 +967,13 @@ impl ShellModel {
                 .iter()
                 .map(|t| Value::String(t.id.as_uuid().to_string()))
                 .collect();
-            if self.act_select_set(&Map::from_iter([("ids".to_owned(), Value::Array(ids))])) == Outcome::Done
+            if run_handler!(
+                self,
+                "select.set",
+                &Map::from_iter([("ids".to_owned(), Value::Array(ids))])
+            ) == Outcome::Done
             {
-                return self.act_props_focus();
+                return run_handler!(self, "props.focus", &Map::new());
             }
         }
         if let Some(hint) = ew_api::checks::messages::hint(finding.rule, strings::rule_language()) {
