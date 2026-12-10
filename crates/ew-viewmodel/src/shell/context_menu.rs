@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 use super::{Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
 use crate::shell::plc;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
@@ -391,7 +392,9 @@ impl ShellModel {
             out.extend(self.menu_item("potential.draw"));
         }
     }
+}
 
+impl Whole {
     /// The pin of `rep` nearest the sheet point `at`, within 2 mm, as the page prints it (`-1A1:L+`); `None` elsewhere.
     fn pin_at(&self, rep: &TableRep, at: (i64, i64)) -> Option<String> {
         let c = self.canvas()?;
@@ -408,7 +411,9 @@ impl ShellModel {
             .min_by_key(|(d, x)| (*d, x.idx))
             .map(|(_, x)| x.label.clone())
     }
+}
 
+impl ShellModel {
     /// The symbol of a device on the page: [`Self::device_entries`] of its device, function and symbol.
     fn device_fits(&self, rep: &TableRep, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
         let thing = DeviceThing {
@@ -1642,7 +1647,9 @@ impl ShellModel {
             here: None,
         }
     }
+}
 
+impl Whole {
     /// The cross-reference printed beside `rep` (its own, nearest to its body's middle within [`LINK_REACH`]) as
     /// `nav.follow`'s parameters at its middle, and the cell or folio it leads to; `None` when none prints there.
     fn rep_link(&self, rep: &TableRep) -> Option<(Value, String)> {
