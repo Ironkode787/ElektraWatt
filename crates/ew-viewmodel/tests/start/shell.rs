@@ -411,9 +411,14 @@ fn palette_lists_disabled_entries_last_with_their_reason() {
         .expect("Save is listed");
     assert!(!save.enabled);
     assert_eq!(save.reason.as_deref(), Some("No project is open"));
-    // Disabled entries come after the enabled ones.
-    let first_disabled = entries.iter().position(|e| !e.enabled).unwrap();
-    assert!(entries[first_disabled..].iter().all(|e| !e.enabled));
+    // Disabled entries come after the enabled ones of their class (doc 16 §15.1): among those named by the query's
+    // start, as Save is.
+    let named: Vec<_> = entries
+        .iter()
+        .filter(|e| ew_viewmodel::palette::class("save", [e.label.as_str()]) == 0)
+        .collect();
+    let first_disabled = named.iter().position(|e| !e.enabled).unwrap();
+    assert!(named[first_disabled..].iter().all(|e| !e.enabled));
     // Matching is by label or ID, case-insensitively.
     shell.set_palette_query("FILE.OPEN");
     assert!(

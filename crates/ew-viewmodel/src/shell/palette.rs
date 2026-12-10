@@ -11,11 +11,11 @@ use ew_api::window::{FindField, FindQuery};
 use serde_json::{Map, Value, json};
 
 use super::{Outcome, PaletteState};
-use crate::actions::{self, ACTIONS, ActionMeta, Menu, PaletteEntry, PaletteRun, ParamSpec};
+use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu, PaletteEntry, PaletteRun, ParamSpec};
 use crate::glossary;
 use crate::key;
 use crate::palette::{
-    FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, form_plan, order, rank, score, split_prefix,
+    FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, class, form_plan, order, rank, score, split_prefix,
 };
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -37,17 +37,18 @@ pub(crate) struct SettingRow {
 /// points of a match's score.
 const SETTING_STEP: i64 = 100;
 
-/// An entry with its rank, before the order is applied.
+/// An entry with its class and its rank ([`class`], [`rank`]), before the order is applied.
 struct Ranked {
     entry: PaletteEntry,
+    class: u8,
     rank: i64,
 }
 
 fn sort(ranked: &mut [Ranked]) {
     ranked.sort_by(|a, b| {
         order(
-            (a.entry.enabled, a.rank, &a.entry.label, &a.entry.id),
-            (b.entry.enabled, b.rank, &b.entry.label, &b.entry.id),
+            (a.class, a.entry.enabled, a.rank, &a.entry.label, &a.entry.id),
+            (b.class, b.entry.enabled, b.rank, &b.entry.label, &b.entry.id),
         )
     });
 }
@@ -206,6 +207,8 @@ impl Whole {
         panels: bool,
     ) -> Vec<PaletteEntry> {
         let mut ranked: Vec<Ranked> = Vec::new();
+        // What fits the selection, read once, for the actions whose target it gives.
+        let fits = std::cell::OnceCell::new();
         for meta in ACTIONS
             .iter()
             .filter(|a| !a.headless_only && !a.hidden && keep(a))
@@ -224,20 +227,19 @@ impl Whole {
                 FormPlan::Disabled(reason) => Err(reason.into()),
                 FormPlan::Direct | FormPlan::Form(_) => meta.enabled_now(self),
             };
+            // An action that needs its target runs on the one the selection gives it (Rack… on the selected station),
+            // enabled as it is there.
+            let (enabled, reason) = match self.aimed_by_selection(&fits, meta) {
+                Some(item) => (item.enabled, item.reason),
+                None => (state.is_ok(), state.err().map(|k| strings::render(&k))),
+            };
             let uses = self.recents.uses(meta.id);
-            let own = rank(
-                query,
-                label,
-                aliases.iter().copied(),
-                meta.id,
-                uses,
-                state.is_ok(),
-            );
+            let own = rank(query, label, aliases.iter().copied(), meta.id, uses, enabled);
             // Report block… is found by the name of each list it makes ("tube list", "PLC card list"), weighed as
             // an ID is, below a label or an alias of the same match (so "PLC" still finds the PLC panel first), and by
             // each list's search words ("cable list").
             let lists = (meta.id == "report_block.new")
-                .then(|| super::creation::report_kind_found(query, uses, state.is_ok()).map(|(r, _)| r))
+                .then(|| super::creation::report_kind_found(query, uses, enabled).map(|(r, _)| r))
                 .flatten();
             let Some(rank) = own.max(lists) else {
                 continue;
@@ -259,10 +261,11 @@ impl Whole {
                     label: label.to_owned(),
                     id: meta.id.to_owned(),
                     shortcut: self.shortcut_text(meta),
-                    enabled: state.is_ok(),
-                    reason: state.err().map(|k| strings::render(&k)),
+                    enabled,
+                    reason,
                     breadcrumb,
                 },
+                class: class(query, std::iter::once(label).chain(aliases.iter().copied())),
                 rank,
             });
         }
@@ -291,6 +294,8 @@ impl Whole {
                     continue;
                 };
                 ranked.push(Ranked {
+                    // Read before the entry takes the panel's label.
+                    class: class(query, std::iter::once(button.label.as_str()).chain(aliases.iter().copied())),
                     entry: PaletteEntry {
                         run: PaletteRun::Panel(button.word),
                         label: button.label,
@@ -328,6 +333,24 @@ impl Whole {
     }
 }
 
+impl Whole {
+    /// The entry of `meta` that the selection on the page shown aims, for an action the palette greys as needing a
+    /// file or a selection ([`form_plan`]): the one entry of that action among those that fit the selection
+    /// ([`Whole::menu_fits`], read once into `fits`), with its parameters and whether it can run; `None` for any other
+    /// action and where no entry or several fit (a fluid line offers each medium), and the palette says to use its
+    /// menu.
+    fn aimed_by_selection(&self, fits: &std::cell::OnceCell<Vec<ActionItem>>, meta: &ActionMeta) -> Option<ActionItem> {
+        if form_plan(meta) != FormPlan::Disabled(key!("reason-palette-needs-file")) {
+            return None;
+        }
+        let mut of = fits.get_or_init(|| self.menu_fits(None)).iter().filter(|i| i.id == meta.id);
+        match (of.next(), of.next()) {
+            (Some(item), None) => Some(item.clone()),
+            _ => None,
+        }
+    }
+}
+
 impl Frame {
     /// The pages the search finds among its hits, ranked as an action is ([`page_hit`]).
     fn page_hits(&self, query: &str) -> Vec<Ranked> {
@@ -335,6 +358,7 @@ impl Frame {
             .iter()
             .filter_map(|row| page_hit(query, row))
             .map(|(score, entry)| Ranked {
+                class: class(query, [entry.label.as_str()]),
                 entry,
                 rank: score + 100,
             })
@@ -371,6 +395,7 @@ impl Whole {
                         reason: None,
                         breadcrumb: row.place.clone(),
                     },
+                    class: class(query, [row.label.as_str(), row.words.as_str()]),
                     rank,
                 })
             })
@@ -567,6 +592,7 @@ impl Frame {
                     reason: (!enabled).then(|| strings::text(key!("reason-no-project")).to_owned()),
                     breadcrumb: meta.pack().to_owned(),
                 },
+                class: class(query, [meta.id, rule_title.as_str()]),
                 rank: best,
             });
         }
@@ -595,6 +621,17 @@ impl Whole {
         if !entry.enabled {
             return match &entry.run {
                 PaletteRun::Action(id) => match actions::find(id) {
+                    // The target the selection gives refuses with its own reason.
+                    Some(meta)
+                        if let Some(item) = self.aimed_by_selection(&std::cell::OnceCell::new(), meta)
+                            && let Value::Object(p) = &item.params =>
+                    {
+                        Outcome::Refused {
+                            reason: actions::enabled_with(meta, self, p)
+                                .err()
+                                .unwrap_or_else(|| key!("reason-parameters-later").into()),
+                        }
+                    }
                     Some(meta) => match form_plan(meta) {
                         FormPlan::Disabled(reason_key) => Outcome::Refused {
                             reason: reason_key.into(),
@@ -623,11 +660,15 @@ impl Whole {
                     }
                     return Outcome::Done;
                 }
-                // Report block… found by a list's name rather than by its own opens its form on that list.
+                // Report block… found by a list's name rather than by its own opens its form on that list; an action
+                // that needs its target runs on the one the selection gives it.
+                let aimed = actions::find(id).and_then(|meta| self.aimed_by_selection(&std::cell::OnceCell::new(), meta));
                 let params = (id == "report_block.new")
                     .then(|| self.report_kind_searched())
                     .flatten()
-                    .map_or(Value::Null, |kind| json!({ "kind": kind }));
+                    .map(|kind| json!({ "kind": kind }))
+                    .or(aimed.map(|item| item.params))
+                    .unwrap_or(Value::Null);
                 self.palette = None;
                 self.recents.note(id);
                 self.dispatch(id, &params)

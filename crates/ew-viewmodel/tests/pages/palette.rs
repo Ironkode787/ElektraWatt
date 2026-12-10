@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The palette (FR-UI-012, NFR-UX-03), on the sample: ranking with the shortcut,
-//! determinism and the disabled tail, the glossary aliases (one row per NFR-DOC-05 term), the recents,
+//! The palette (FR-UI-012, NFR-UX-03), on the sample: ranking with the shortcut and the classes of a match,
+//! determinism and the disabled tail of a class, the glossary aliases (one row per NFR-DOC-05 term), the recents,
 //! the prefixes, the parameter forms, and the describe lines of an open form.
 
 use crate::common;
@@ -59,8 +59,14 @@ fn the_order_is_deterministic_ties_by_label_then_id_and_disabled_last() {
         let a = query(&mut shell, q);
         let b = query(&mut shell, q);
         assert_eq!(a, b, "{q}");
-        let first_disabled = a.iter().position(|e| !e.enabled).unwrap_or(a.len());
-        assert!(a[first_disabled..].iter().all(|e| !e.enabled), "{q}");
+        // Disabled after enabled within a class (doc 16 §15.1): among the entries whose name starts with the query,
+        // which are of the first class whatever their aliases (every entry, for the empty query).
+        let named: Vec<_> = a
+            .iter()
+            .filter(|e| ew_viewmodel::palette::class(q, [e.label.as_str()]) == 0)
+            .collect();
+        let first_disabled = named.iter().position(|e| !e.enabled).unwrap_or(named.len());
+        assert!(named[first_disabled..].iter().all(|e| !e.enabled), "{q}");
         assert!(
             a.iter().filter(|e| !e.enabled).all(|e| e.reason.is_some()),
             "{q}: a disabled entry carries its reason"
@@ -621,4 +627,46 @@ fn no_action_started_bare_from_the_command_search_answers_missing_parameter_shar
         bare_actions_that_answer_missing_parameter(3),
         Vec::<String>::new()
     );
+}
+
+/// "rack" lists Rack… first: its name starts with the query, where Rotate clockwise only holds its letters (doc 16
+/// §15.1). With a station selected Rack… runs on it, where it was greyed "use its menu"; without one it stays greyed
+/// with that reason.
+#[test]
+fn rack_leads_its_query_and_runs_on_the_selected_station() {
+    use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+    let tmp = Tmp::new("pal-rack");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    let entries = query(&mut s, "rack");
+    assert_eq!(entries[0].id, "plc.rack_editor", "{:?}", ids(&entries));
+    assert!(!entries[0].enabled, "no station selected");
+    assert_eq!(
+        entries[0].reason.as_deref(),
+        Some(strings::text(key!("reason-palette-needs-file")))
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    let reps: Vec<String> = s
+        .canvas()
+        .expect("page 104")
+        .page()
+        .tables
+        .reps
+        .iter()
+        .filter(|r| r.device.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    let station = reps.into_iter().find(|rep| {
+        done(&mut s, "select.set", json!({"ids": [rep]}));
+        canvas_menu(&s, MenuSpot::Object, None)
+            .iter()
+            .any(|i| i.id == "plc.rack_editor")
+    });
+    assert!(station.is_some(), "the CPU's symbol on 104");
+    let entries = query(&mut s, "rack");
+    assert_eq!(entries[0].id, "plc.rack_editor", "{:?}", ids(&entries));
+    assert!(entries[0].enabled, "{:?}", entries[0].reason);
+    assert_eq!(s.run_palette_selection(), Outcome::Done);
+    assert!(s.palette().is_none());
+    assert_eq!(s.station_page_folio(), Some("104"), "the station's view, over its page");
+    s.shutdown();
 }

@@ -12,8 +12,11 @@
 //! No alignment: no score, and the entry is left out.
 //!
 //! **Rank** (`rank`): `max(score(label), 0.9·score(alias), 0.8·score(id)) + min(20, 5·uses in the last 50) + 10 when
-//! enabled`, kept in tenths so that it is an integer. **Order** (`order`): enabled entries first, then rank
-//! descending, then the lower-cased label by Unicode code point, then the ID (no ICU collation, decision O1).
+//! enabled`, kept in tenths so that it is an integer. **Class** (`class`): 0 where a name (the label or an alias)
+//! starts with the query, 1 where a later word of a name does, 2 where it matches otherwise (letters spread over a
+//! name, the ID, a shortcut's letter alone). **Order** (`order`): class ascending, then enabled entries first, then
+//! rank descending, then the lower-cased label by Unicode code point, then the ID (no ICU collation, decision O1):
+//! "rack" lists Rack… above Rotate clockwise, whose letters it holds.
 
 use std::collections::VecDeque;
 
@@ -204,13 +207,37 @@ pub fn rank<'a>(
     Some(best + recency + if enabled { 100 } else { 0 })
 }
 
-/// The palette's order for two ranked entries: enabled first, then rank descending, then the lower-cased label by
-/// code point, then the ID.
-pub fn order(a: (bool, i64, &str, &str), b: (bool, i64, &str, &str)) -> std::cmp::Ordering {
-    b.0.cmp(&a.0)
+/// The class of an entry whose `names` (its label, its aliases) `query` finds (see the module text): 0 where a name
+/// starts with it, 1 where a later word of a name does, 2 otherwise. Case and the spaces around the query do not
+/// count.
+pub fn class<'a>(query: &str, names: impl IntoIterator<Item = &'a str>) -> u8 {
+    let q: Vec<char> = query.trim().chars().map(fold).collect();
+    names
+        .into_iter()
+        .map(|name| {
+            let s: Vec<char> = name.chars().collect();
+            let starts_at =
+                |j: usize| s.len() >= j + q.len() && s[j..j + q.len()].iter().map(|&c| fold(c)).eq(q.iter().copied());
+            if starts_at(0) {
+                0
+            } else if (1..s.len()).any(|j| word_start(&s, j) && starts_at(j)) {
+                1
+            } else {
+                2
+            }
+        })
+        .min()
+        .unwrap_or(2)
+}
+
+/// The palette's order for two ranked entries `(class, enabled, rank, label, id)`: class ascending, then enabled
+/// first, then rank descending, then the lower-cased label by code point, then the ID.
+pub fn order(a: (u8, bool, i64, &str, &str), b: (u8, bool, i64, &str, &str)) -> std::cmp::Ordering {
+    a.0.cmp(&b.0)
         .then(b.1.cmp(&a.1))
-        .then_with(|| a.2.to_lowercase().cmp(&b.2.to_lowercase()))
-        .then_with(|| a.3.cmp(b.3))
+        .then(b.2.cmp(&a.2))
+        .then_with(|| a.3.to_lowercase().cmp(&b.3.to_lowercase()))
+        .then_with(|| a.4.cmp(b.4))
 }
 
 /// The last [`RECENT_CAP`] palette or shortcut invocations of the session, most recent last; in memory only.
@@ -629,12 +656,23 @@ mod tests {
     }
 
     #[test]
-    fn order_puts_enabled_first_then_rank_then_label_then_id() {
+    fn order_puts_the_class_first_then_enabled_then_rank_then_label_then_id() {
         use std::cmp::Ordering::*;
-        assert_eq!(order((true, 0, "b", "b"), (false, 99, "a", "a")), Less);
-        assert_eq!(order((true, 5, "b", "b"), (true, 3, "a", "a")), Less);
-        assert_eq!(order((true, 5, "B", "b"), (true, 5, "a", "a")), Greater);
-        assert_eq!(order((true, 5, "a", "x.b"), (true, 5, "A", "x.a")), Greater);
+        assert_eq!(order((0, false, 0, "b", "b"), (2, true, 99, "a", "a")), Less);
+        assert_eq!(order((1, true, 0, "b", "b"), (1, false, 99, "a", "a")), Less);
+        assert_eq!(order((1, true, 5, "b", "b"), (1, true, 3, "a", "a")), Less);
+        assert_eq!(order((1, true, 5, "B", "b"), (1, true, 5, "a", "a")), Greater);
+        assert_eq!(order((1, true, 5, "a", "x.b"), (1, true, 5, "A", "x.a")), Greater);
+    }
+
+    /// A name that starts with the query, a later word of one that does, letters spread over one.
+    #[test]
+    fn the_class_is_a_name_s_start_then_a_later_word_then_the_rest() {
+        assert_eq!(class("rack", ["Rack…"]), 0);
+        assert_eq!(class(" RACK ", ["Mounting rail", "Rack…"]), 0);
+        assert_eq!(class("rail", ["Mounting rail"]), 1);
+        assert_eq!(class("rack", ["Rotate clockwise"]), 2);
+        assert_eq!(class("rack", []), 2);
     }
 
     #[test]

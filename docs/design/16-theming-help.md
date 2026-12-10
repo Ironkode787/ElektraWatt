@@ -154,8 +154,12 @@ score(q, s): best subsequence alignment of q in s (dynamic programming, |q| ≤ 
 rank(a) = max(score(q, label), 0.9·score(q, alias_i), 0.8·score(q, id))
           + min(20, 5 · uses of a in the last 50 invocations)
           + 10 if a's predicate holds for the current selection
-order: rank desc, then label by ICU collation, then id    (deterministic)
+class(a) = 0 if a name (label, alias) starts with q, 1 if a later word of a name does, 2 otherwise
+order: class asc, then enabled first, then rank desc, then label by code point, then id    (deterministic)
 ```
+
+The class puts a command named by what was typed before one that only holds its letters: "rack" lists Rack… above
+Rotate clockwise, greyed or not.
 
 About 1,000 actions score in well under 1 ms. Object (`@`) results come from the find index on a job and stream in;
 they rank exact tag matches first, then by score.

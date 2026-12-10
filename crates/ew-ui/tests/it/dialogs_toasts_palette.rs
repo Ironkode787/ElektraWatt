@@ -744,3 +744,44 @@ fn a_toast_with_an_offer_goes_at_8_s_and_its_offer_stays_usable_in_the_list() {
     assert!(h.state().shell().can_redo(), "the cut undone from the list");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Typed into the open palette, as a person types: with the CPU selected on its page, Ctrl+K, "rack" one key at a time
+/// and Enter open the CPU's Rack… (its name starts with what was typed); Enter ran Rotate clockwise, which only holds
+/// the letters, while Rack… stood last, greyed "use its menu".
+#[test]
+fn rack_typed_into_the_palette_and_enter_open_the_selected_station_s_rack() {
+    use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "104");
+    let reps: Vec<String> = (h.state().shell().canvas().expect("page 104").page().tables.reps.iter())
+        .filter(|r| r.device.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    let station = reps.into_iter().find(|rep| {
+        dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+        canvas_menu(h.state().shell(), MenuSpot::Object, None)
+            .iter()
+            .any(|i| i.id == "plc.rack_editor")
+    });
+    assert!(station.is_some(), "the CPU's symbol on 104");
+    settle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::K);
+    settle(&mut h);
+    assert!(h.state().shell().palette().is_some(), "Ctrl+K opened the palette");
+    for key in ["r", "a", "c", "k"] {
+        h.event(egui::Event::Text(key.to_owned()));
+        h.run_ok();
+    }
+    settle(&mut h);
+    let first = h.state().shell().palette_entries().into_iter().next().expect("an entry");
+    assert_eq!((first.id.as_str(), first.enabled), ("plc.rack_editor", true));
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(h.state().shell().palette().is_none(), "Enter ran the entry");
+    assert_eq!(
+        h.state().shell().station_page_folio(),
+        Some("104"),
+        "the station's view, over its page"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
