@@ -21,17 +21,19 @@
 //! **Printing.** The window hands the request to its platform, which prints on a worker thread and reports a
 //! [`PrintEnd`]; [`ShellModel::print_done`] shows its one toast (printed, the fallback notice, or the failure).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions, Progress};
 use ew_api::output::print::{Fit, Paper, PrintOptions, PrintSet};
-use ew_api::output::{OutputError, PageRow, PageSelection};
+use ew_api::output::{ExportOptions, OutputError, PageRow, PageSelection};
 use serde_json::{Map, Value};
 
 use crate::jobs::JobKind;
 use crate::key;
-use crate::shell::jobs::bool_param;
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::said::Banner;
+use crate::shell::{Dialog, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -565,6 +567,110 @@ impl ShellModel {
             selected,
             places,
         })
+    }
+
+    /// `file.export_pdf {path?, range?, sections?, pages?, replace?, wait?}`: the export as a job writing `path` through
+    /// its hidden sibling, of the pages the range chooses (Print…'s Range, [`PageChoice`];
+    /// absent: the whole project). In the window, without a path and a range, it asks which pages first
+    /// ([`Dialog::ExportPdf`]), whose Export… asks for the file. Refused in words: no page chosen.
+    pub(crate) fn act_export_pdf(&mut self, p: &Map<String, Value>) -> Outcome {
+        // The pages: the open dialog's choice, else a new one, with what the step says of them.
+        let from_dialog = matches!(self.dialog, Some(Dialog::ExportPdf(_)));
+        let choice = match &self.dialog {
+            Some(Dialog::ExportPdf(c)) => Some((**c).clone()),
+            _ => self.page_choice(),
+        };
+        let Some(mut choice) = choice else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        if let Err(out) = choice.set(p) {
+            return out;
+        }
+        let path = match string_param(p, "path") {
+            Err(e) => return e,
+            Ok(Some(path)) => absolute_target(PathBuf::from(path)),
+            // The window asks which pages first, then for the file.
+            Ok(None) if self.mode == Mode::Gui && !from_dialog && !p.contains_key("range") => {
+                return self.open_dialog(Dialog::ExportPdf(Box::new(choice)));
+            }
+            // The native save dialog asks about an existing file itself, so its answer carries `replace`.
+            Ok(None) => {
+                if choice.selection().is_none() {
+                    return Outcome::refused(key!("reason-print-no-pages"));
+                }
+                let mut rest = p.clone();
+                if let Value::Object(pages) = choice.params() {
+                    rest.extend(pages);
+                }
+                rest.insert("replace".to_owned(), Value::Bool(true));
+                if from_dialog {
+                    self.dialog = None;
+                }
+                let name = self.project_session().map(ew_api::Session::drawings_file_name);
+                return match name {
+                    Some(name) => self.need_path_named("file.export_pdf", Prompt::SavePdf, &rest, name),
+                    None => self.need_path("file.export_pdf", Prompt::SavePdf, "path", &rest),
+                };
+            }
+        };
+        let (replace, wait) = match (bool_param(p, "replace", false), bool_param(p, "wait", true)) {
+            (Ok(r), Ok(w)) => (r, w),
+            (Err(e), _) | (_, Err(e)) => return e,
+        };
+        let project = or_return!(crate::shell::gated(&self.project));
+        let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            return failed(key!("error-bad-param"), &["path"]);
+        };
+        // A print being spooled and a drawing import write no file and run beside the export.
+        if self
+            .jobs
+            .entries()
+            .any(|e| e.is_running() && matches!(e.kind, JobKind::Pdf | JobKind::Table))
+        {
+            return Outcome::refused(key!("reason-export-running"));
+        }
+        // A PDF renamed over a file of the open project would damage it.
+        if inside(&project.dir, &path) {
+            return Outcome::refused(key!("reason-export-into-project"));
+        }
+        if path.exists() && !replace {
+            return Outcome::refused(key!("reason-file-exists"));
+        }
+        let Some(pages) = choice.selection() else {
+            return Outcome::refused(key!("reason-print-no-pages"));
+        };
+        let rev = project.session.world().rev.0;
+        let epoch = project.epoch;
+        let job = project.session.export_job(&ExportOptions {
+            pages,
+            ..ExportOptions::default()
+        });
+        self.count(|c| c.export_job += 1);
+        let number = match self.jobs.start_export(job, path, name, rev, epoch) {
+            Ok(n) => n,
+            Err(_) => {
+                return self.fail_banner(Banner::of(
+                    key!("error-export"),
+                    &[strings::text(key!("error-no-thread"))],
+                ));
+            }
+        };
+        // Headless the step waits for its job (deterministic transcripts) unless `wait: false`; the window never waits.
+        if self.mode == Mode::Headless && wait {
+            return self.wait_job(number);
+        }
+        Outcome::Done
+    }
+
+    /// `export_pdf.set {range?, sections?, pages?}`: changes Export PDF's choice of pages while its dialog is open.
+    pub(crate) fn act_export_pdf_set(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(Dialog::ExportPdf(choice)) = &mut self.dialog else {
+            return Outcome::refused(key!("reason-no-export-pdf-dialog"));
+        };
+        match choice.set(p) {
+            Ok(()) => Outcome::Done,
+            Err(out) => out,
+        }
     }
 
     /// `file.print {range?, sections?, pages?, paper?, fit?, mono?, wait?}` (Output ▸ Print…, Ctrl+P): opens the
