@@ -95,22 +95,20 @@ pub(crate) fn fit_on_page(
     pos: (i64, i64),
     outline: &[(i64, i64)],
 ) -> Result<(i64, i64), ToolOutput> {
-    fit_in_area(
-        drawing_area(page),
-        PageGridMap::new(page.tables.grid),
-        pos,
-        outline,
-    )
-    .map_err(too_large)
+    fit_page(page, pos, outline).map_err(|sizes| ToolOutput::RefusedWith(key!("reason-box-too-large"), too_large(sizes)))
 }
 
-/// The refusal of a thing larger than the page's drawing area, with both sizes in whole millimetres
+/// [`fit_in_area`] on the drawing area and the grid of `page`.
+fn fit_page(page: &CanvasPage, pos: (i64, i64), outline: &[(i64, i64)]) -> Result<(i64, i64), [i64; 4]> {
+    fit_in_area(drawing_area(page), PageGridMap::new(page.tables.grid), pos, outline)
+}
+
+/// The words of a thing larger than the page's drawing area, with both sizes in whole millimetres
 /// (`reason-box-too-large`; the sizes as [`fit_in_area`] gives them).
-fn too_large(sizes: [i64; 4]) -> ToolOutput {
+fn too_large(sizes: [i64; 4]) -> String {
     let mm = |nm: i64| ((nm + 500_000) / 1_000_000).to_string();
     let [w, h, aw, ah] = sizes.map(mm);
-    let words = crate::strings::format(key!("reason-box-too-large"), &[&w, &h, &aw, &ah]);
-    ToolOutput::RefusedWith(key!("reason-box-too-large"), words)
+    crate::strings::format(key!("reason-box-too-large"), &[&w, &h, &aw, &ah])
 }
 
 /// The words of a placement that a click at a point would put past the page's drawing area, where moving it inside
@@ -123,10 +121,9 @@ pub(super) fn outside_area() -> ToolOutput {
 /// with whose outline `outline` (relative to `pos`, page nm) would not stand inside the drawing area of `page` where
 /// the click puts it ([`fit_on_page`]); `None` where it stands inside.
 pub(super) fn outside_words(page: &CanvasPage, pos: (i64, i64), outline: &[(i64, i64)]) -> Option<String> {
-    match fit_on_page(page, pos, outline) {
+    match fit_page(page, pos, outline) {
         Ok(inside) if inside == pos => None,
         Ok(_) => Some(crate::strings::text(key!("reason-outside-area")).to_owned()),
-        Err(ToolOutput::RefusedWith(_, words)) => Some(words),
-        Err(_) => Some(crate::strings::text(key!("reason-box-too-large")).to_owned()),
+        Err(sizes) => Some(too_large(sizes)),
     }
 }
