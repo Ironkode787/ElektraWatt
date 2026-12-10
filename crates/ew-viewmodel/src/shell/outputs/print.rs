@@ -223,7 +223,7 @@ impl PageChoice {
     /// Takes `range`, `sections` (the ticked numbers separated by `,`, an empty text ticks none) and `pages` of `p`;
     /// refused in words: an unknown range, the current page while no page that prints is on show, a range of selected
     /// pages while none is selected, an unknown section.
-    pub(in crate::shell) fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
+    fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
         let range = match string_param(p, "range")? {
             None => None,
             Some(w) => match PrintRange::parse(w) {
@@ -524,7 +524,7 @@ impl Area<State> {
 
     /// A new choice of pages: the whole project, the project's sections unticked, the current page and the pages
     /// selected in the Pages navigator as they stand; `None` without a project.
-    pub(in crate::shell) fn page_choice(&self) -> Option<PageChoice> {
+    fn page_choice(&self) -> Option<PageChoice> {
         let project = crate::shell::gated(&self.project).ok()?;
         let sections = ew_api::output::print::sections(&project.session.query())
             .into_iter()
