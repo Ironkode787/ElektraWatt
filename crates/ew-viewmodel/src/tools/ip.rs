@@ -66,7 +66,7 @@ use ew_api::output::{PageTables, SymbolShape, TableCp, TableEnd, TablePotential,
 use ew_api::{AnyCommand, next_in_series};
 use serde_json::{Value, json};
 
-use super::wire::WireTarget;
+use super::wire::{PageGridMap, WireTarget};
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput,
     orient2,
@@ -425,6 +425,84 @@ pub fn drawing_area(page: &CanvasPage) -> Option<[i64; 4]> {
     let a = page.snapper.sheet_to_page((left, top));
     let b = page.snapper.sheet_to_page((right, bottom));
     Some([a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)])
+}
+
+/// `pos` moved by whole grid steps so that the outline `outline` (points relative to `pos`) at it stands inside the
+/// frame's drawing area `area` (page nm, [`drawing_area`]); unmoved on a page without a frame grid. `Err` with the
+/// outline's and the area's width and height (nm) when the outline is wider or higher than the area.
+pub(super) fn fit_in_area(
+    area: Option<[i64; 4]>,
+    grid: PageGridMap,
+    pos: (i64, i64),
+    outline: &[(i64, i64)],
+) -> Result<(i64, i64), [i64; 4]> {
+    let (Some(area), Some(&first)) = (area, outline.first()) else {
+        return Ok(pos);
+    };
+    let (lo, hi) = outline.iter().fold((first, first), |(lo, hi), p| {
+        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
+    });
+    let (w, h) = (hi.0 - lo.0, hi.1 - lo.1);
+    let (aw, ah) = (area[2] - area[0], area[3] - area[1]);
+    if w > aw || h > ah {
+        return Err([w, h, aw, ah]);
+    }
+    // The coordinate `p` moved by whole grid steps until the outline's edges `lo`, `hi` (relative to it) stand inside
+    // `min … max`.
+    let inward = |p: i64, lo: i64, hi: i64, min: i64, max: i64| -> i64 {
+        let base = grid.index(p);
+        let mut k = 0;
+        while p + lo < min && grid.coord(base + k) + lo < min && k < 100_000 {
+            k += 1;
+        }
+        while p + hi > max && grid.coord(base + k) + hi > max && k > -100_000 {
+            k -= 1;
+        }
+        if k == 0 { p } else { grid.coord(base + k) }
+    };
+    Ok((
+        inward(pos.0, lo.0, hi.0, area[0], area[2]),
+        inward(pos.1, lo.1, hi.1, area[1], area[3]),
+    ))
+}
+
+/// The one rule of a thing placed by one click (a box, a terminal, a device from the browser, an interruption point, the
+/// supply marks): `pos` moved by whole grid steps so that the outline `outline` (points relative to `pos`, page nm)
+/// stands inside the drawing area of `page` ([`fit_in_area`]), else the refusal of an outline larger than the area,
+/// with its words ([`too_large`]).
+pub(super) fn fit_on_page(
+    page: &CanvasPage,
+    pos: (i64, i64),
+    outline: &[(i64, i64)],
+) -> Result<(i64, i64), ToolOutput> {
+    fit_in_area(drawing_area(page), PageGridMap::new(page.tables.grid), pos, outline).map_err(too_large)
+}
+
+/// The refusal of a thing larger than the page's drawing area, with both sizes in whole millimetres
+/// (`reason-box-too-large`; the sizes as [`fit_in_area`] gives them).
+fn too_large(sizes: [i64; 4]) -> ToolOutput {
+    let mm = |nm: i64| ((nm + 500_000) / 1_000_000).to_string();
+    let [w, h, aw, ah] = sizes.map(mm);
+    let words = crate::strings::format(key!("reason-box-too-large"), &[&w, &h, &aw, &ah]);
+    ToolOutput::RefusedWith(key!("reason-box-too-large"), words)
+}
+
+/// The words of a placement that a click at a point would put past the page's drawing area, where moving it inside
+/// would undo what the click chose (a pin it joins, the next place along its strip): refused, the tool stays armed.
+pub(super) fn outside_area() -> ToolOutput {
+    ToolOutput::Refused(key!("reason-outside-area"))
+}
+
+/// The words a tool whose host asks before the click ([`IpTool::refusal`], the Supply tool's) refuses a placement
+/// with whose outline `outline` (relative to `pos`, page nm) would not stand inside the drawing area of `page` where
+/// the click puts it ([`fit_on_page`]); `None` where it stands inside.
+pub(super) fn outside_words(page: &CanvasPage, pos: (i64, i64), outline: &[(i64, i64)]) -> Option<String> {
+    match fit_on_page(page, pos, outline) {
+        Ok(inside) if inside == pos => None,
+        Ok(_) => Some(crate::strings::text(key!("reason-outside-area")).to_owned()),
+        Err(ToolOutput::RefusedWith(_, words)) => Some(words),
+        Err(_) => Some(crate::strings::text(key!("reason-box-too-large")).to_owned()),
+    }
 }
 
 /// The derived potential of the first CP of the page (in ID order) that lies exactly at `at`.
@@ -921,10 +999,13 @@ impl IpTool {
             self.suppressed = alt;
         }
         let (_, pos) = self.at?;
-        match self.drop_on(cx, pos) {
-            DropOn::Refused(text) => Some((text, self.refresh(cx))),
-            DropOn::Free | DropOn::Pin(_) => None,
-        }
+        // The point and its connection point stand inside the page's drawing area, as everything placed by one click.
+        let cp = self.cp_at(pos, &cx.page.tables).map_or((0, 0), |c| (c.0 - pos.0, c.1 - pos.1));
+        let text = match self.drop_on(cx, pos) {
+            DropOn::Refused(text) => text,
+            DropOn::Free | DropOn::Pin(_) => outside_words(cx.page, pos, &[(0, 0), cp])?,
+        };
+        Some((text, self.refresh(cx)))
     }
 
     /// The command a click at the current point commits: `connection.draw_to_ip` from the pin under the ghost's CP

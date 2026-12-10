@@ -175,7 +175,7 @@ fn the_ip_tool_keeps_the_chosen_direction_and_an_external_point_is_a_target() {
     done(&mut s, "tool.ip", json!({}));
     done(&mut s, "tool.ip_direction", json!({"direction": "undirected"}));
     // The second point stands clear of the first one's texts (six grid steps below it).
-    for (i, k) in [(4, 40), (4, 46), (140, 40)].into_iter().enumerate() {
+    for (i, k) in [(4, 40), (4, 46), (95, 40)].into_iter().enumerate() {
         done(&mut s, "ip.name", json!({"text": format!("KEEP-{i}")}));
         enter_k(&mut s, k);
         assert_eq!(ghost(&s)["direction"], "undirected", "after placement {i}");
@@ -267,7 +267,8 @@ fn every_place_commit_names_the_tag_and_the_cell() {
         assert!(t.contains('K'), "{action}: {t}");
         assert!(t.ends_with(&format!(" at {cell}.")), "{action}: {t} / {cell}");
     }
-    // A terminal on the sample's strip names the terminal; the sample's frames have no cells.
+    // A terminal on the sample's strip names the terminal; clicked past the drawing area, where no cell is, it stands
+    // inside it (FT-2509) and names the cell it stands in.
     let tmp = Tmp::new("m34-546b");
     let mut s = writable(&tmp, "103");
     done(&mut s, "view.zoom_actual", json!({}));
@@ -280,7 +281,8 @@ fn every_place_commit_names_the_tag_and_the_cell() {
     done(&mut s, "cursor.set", common::at(p, json!({})));
     assert_eq!(s.canvas().unwrap().page().cell_text(p), None);
     done(&mut s, "canvas.activate_alt", json!({}));
-    assert_eq!(toast(&s), "Placed -X1031 terminal 40.");
+    let t = toast(&s);
+    assert!(t.starts_with("Placed -X1031 terminal 40 at 103-"), "{t}");
 }
 
 // ---------------------------------------------------------------------------------------------------------------

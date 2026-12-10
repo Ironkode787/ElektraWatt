@@ -3,17 +3,16 @@
 
 //! On a temporary copy of the sample: a routed wire whose coil end lies off the sheet is
 //! drawn along the sheet's edge by the scene's clamp, where normaliser 7 does not split it. The page tables name
-//! that stretch; the Place tool proposes no split on it and refuses a drop with a connection point strictly inside
-//! it, in words; a symbol placed there by a command is treated as before (the wire is not split).
+//! that stretch, which lies past the frame's drawing area: the Place tool keeps a symbol clicked there inside the area,
+//! off the stretch, and splits nothing; a symbol placed there by a command is treated as before (the wire is not
+//! split).
 
 use crate::common;
 
-use common::{Tmp, at, done, refused};
+use common::{Tmp, at, done};
 use ew_api::output::{PageTables, TableConnection, TableEnd};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
-
-const REFUSAL: &str = "Not placed: this wire runs off the sheet here; move its ends onto the sheet first";
 
 fn tables(s: &ShellModel) -> std::sync::Arc<PageTables> {
     std::sync::Arc::clone(&s.canvas().unwrap().page().tables)
@@ -110,14 +109,15 @@ fn stretch(t: &PageTables) -> ((i64, i64), (i64, i64)) {
     if a.1 <= b.1 { (a, b) } else { (b, a) }
 }
 
+/// A contact clicked half-way down the stretch stands inside the drawing area instead (FT-2509), so the click lands on no
+/// connection point of the stretch: it places the contact there and the coil's wire stays whole.
 #[test]
-fn the_place_tool_refuses_a_drop_on_the_edge_stretch_and_proposes_no_split() {
+fn the_place_tool_keeps_a_drop_off_the_edge_stretch_and_splits_nothing() {
     let tmp = Tmp::new("ft1049-place");
     let mut s = fixture(&tmp);
     let t = tables(&s);
     let (top, bottom) = stretch(&t);
-    let wires = t.connections.len();
-    // A contact half-way down the stretch: both its CPs lie strictly inside it, facing its ends.
+    let (before, wires) = (coil_wire(&t), t.connections.len());
     let mid = (top.0, top.1 + (bottom.1 - top.1) / 2);
     done(
         &mut s,
@@ -125,19 +125,16 @@ fn the_place_tool_refuses_a_drop_on_the_edge_stretch_and_proposes_no_split() {
         json!({"symbol": "ew.iec.contact-no@qet10", "letter": "S"}),
     );
     cursor(&mut s, mid);
-    assert!(s.tool().name() == "place", "the Place tool floats the contact");
-    // A dwell previews nothing there, as the click places nothing.
-    let calls = s.session_calls();
-    done(&mut s, "canvas.dwell", json!({"ms": 80}));
-    assert_eq!(s.session_calls().preview_with, calls.preview_with, "no preview");
     let rev = s.revision();
-    assert_eq!(
-        refused(&mut s, "canvas.activate", json!({})),
-        "reason-place-wire-off-sheet"
-    );
-    assert_eq!(s.tool_notice(), Some(REFUSAL));
-    assert_eq!(s.revision(), rev, "nothing placed");
-    assert_eq!(tables(&s).connections.len(), wires);
+    done(&mut s, "canvas.activate_alt", json!({}));
+    assert_ne!(s.revision(), rev, "placed");
+    let after = tables(&s);
+    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
+    let placed = after.reps.iter().find(|r| !t.reps.iter().any(|o| o.id == r.id)).expect("the contact");
+    assert!(placed.pos.0 >= area[0], "inside the drawing area: {:?} {area:?}", placed.pos);
+    assert_eq!(after.connections.len(), wires, "no split");
+    let wire = coil_wire(&after);
+    assert_eq!((wire.id, wire.polyline.clone()), (before.id, before.polyline.clone()));
 }
 
 #[test]

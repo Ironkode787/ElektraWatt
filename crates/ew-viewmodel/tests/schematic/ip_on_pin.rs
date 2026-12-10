@@ -740,9 +740,10 @@ fn a_pin_on_a_junction_wins() {
 
 /// A wire's bare end is no wire's inside: on a page where the scene draws a wire
 /// whose coil lies off the sheet along the sheet's edge, the drawn end on the edge has no pin and no junction, and a
-/// point dropped there places free.
+/// point dropped there is not refused as lying on a wire; it lies past the frame's drawing area, so it is refused in
+/// those words (FT-2509).
 #[test]
-fn a_wires_bare_end_places_the_point_free() {
+fn a_wires_bare_end_is_no_wires_inside() {
     let tmp = Tmp::new("ip-bare-end");
     let mut s = crate::off_sheet_wire::fixture(&tmp);
     let t = tables(&s);
@@ -757,19 +758,11 @@ fn a_wires_bare_end_places_the_point_free() {
     arm_on(&mut s, "E1074", end);
     assert_eq!(ghost_cp(&s), end, "the ghost's CP on the bare end");
     assert_eq!(ghost(&s)["connects"], Value::Null, "no connection offered");
-    let before = tables(&s);
     let rev = s.revision();
-    done(&mut s, "canvas.activate", json!({}));
-    assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
-    let (reps, conns) = added(&before, &s);
-    assert_eq!(
-        reps.iter()
-            .map(|r| r.ip.as_ref().map(|ip| ip.name.as_str()))
-            .collect::<Vec<_>>(),
-        [Some("E1074")],
-        "the point is placed"
-    );
-    assert!(conns.is_empty(), "free: no connection");
+    let _ = s.dispatch("canvas.activate", &json!({}));
+    assert_eq!(s.revision(), rev, "nothing placed");
+    let said = s.tool_notice().unwrap_or_default().to_owned();
+    assert!(said.contains("drawing area") && !said.contains("wire"), "{said}");
 }
 
 /// On the sample's grid of thirds of a nm a point's place plus its pin's offset, each rounded, can add up to 1 nm beside

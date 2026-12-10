@@ -242,45 +242,6 @@ fn overlaps_a_box(cx: &ToolCx<'_>, pos: (i64, i64), outline: &[(i64, i64)]) -> b
         })
 }
 
-/// `pos` moved by whole grid steps so that the box `outline` at it stands inside the frame's drawing area `area` (page
-/// nm, [`super::ip::drawing_area`]); unmoved on a page without a frame grid. `Err` with the box's and the area's width
-/// and height (nm) when the box is wider or higher than the area.
-fn fit_in_area(
-    area: Option<[i64; 4]>,
-    grid: PageGridMap,
-    pos: (i64, i64),
-    outline: &[(i64, i64)],
-) -> Result<(i64, i64), [i64; 4]> {
-    let (Some(area), Some(&first)) = (area, outline.first()) else {
-        return Ok(pos);
-    };
-    let (lo, hi) = outline.iter().fold((first, first), |(lo, hi), p| {
-        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
-    });
-    let (w, h) = (hi.0 - lo.0, hi.1 - lo.1);
-    let (aw, ah) = (area[2] - area[0], area[3] - area[1]);
-    if w > aw || h > ah {
-        return Err([w, h, aw, ah]);
-    }
-    // The coordinate `p` moved by whole grid steps until the box's edges `lo`, `hi` (relative to it) stand inside
-    // `min … max`.
-    let inward = |p: i64, lo: i64, hi: i64, min: i64, max: i64| -> i64 {
-        let base = grid.index(p);
-        let mut k = 0;
-        while p + lo < min && grid.coord(base + k) + lo < min && k < 100_000 {
-            k += 1;
-        }
-        while p + hi > max && grid.coord(base + k) + hi > max && k > -100_000 {
-            k -= 1;
-        }
-        if k == 0 { p } else { grid.coord(base + k) }
-    };
-    Ok((
-        inward(pos.0, lo.0, hi.0, area[0], area[2]),
-        inward(pos.1, lo.1, hi.1, area[1], area[3]),
-    ))
-}
-
 use ew_api::commands::DrawStation;
 use ew_api::part_box::spread;
 
@@ -452,7 +413,7 @@ impl BlackBoxTool {
         let grid = PageGridMap::new(cx.page.tables.grid);
         let (boxes, pitch) = self.boxes_at(cx, grid, *at)?;
         let pos = boxes.first()?.0;
-        match fit_in_area(
+        match super::ip::fit_in_area(
             super::ip::drawing_area(cx.page),
             grid,
             pos,
@@ -850,15 +811,8 @@ impl BlackBoxTool {
                 // A card's boxes are one column: it fits and stands clear as a whole.
                 let outline = column_outline(&boxes);
                 // A box larger than the drawing area says so, with its size.
-                let (area, grid) = (
-                    super::ip::drawing_area(cx.page),
-                    PageGridMap::new(cx.page.tables.grid),
-                );
-                if let Err(sizes) = fit_in_area(area, grid, pos, &outline) {
-                    let mm = |nm: i64| ((nm + 500_000) / 1_000_000).to_string();
-                    let [w, h, aw, ah] = sizes.map(mm);
-                    let words = crate::strings::format(key!("reason-box-too-large"), &[&w, &h, &aw, &ah]);
-                    return ToolOutput::RefusedWith(key!("reason-box-too-large"), words);
+                if let Err(refused) = super::ip::fit_on_page(cx.page, pos, &outline) {
+                    return refused;
                 }
                 // A box never lands on another box (two terminals never stand on one spot).
                 if overlaps_a_box(cx, pos, &outline) {
@@ -1039,6 +993,7 @@ impl Tool for BlackBoxTool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::ip::fit_in_area;
     use super::*;
 
     /// A re-test: a terminal ran past the frame's edge. A box that would leave the drawing area moves inside it

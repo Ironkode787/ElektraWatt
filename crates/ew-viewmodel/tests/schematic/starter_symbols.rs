@@ -252,14 +252,46 @@ fn new_project(tmp: &Tmp) -> ShellModel {
     s
 }
 
-fn goto(s: &mut ShellModel, ty: &str) {
-    let folio = match ty {
+/// The grid index the next symbol placed on a page of type `ty` stands at, that page shown: twelve to a page, four across
+/// and three down, 24 grid steps apart, inside the frame's drawing area, which a click keeps a symbol in; after every
+/// twelve a new page of the type (`<folio><n>`). A box (`row`) takes a row of its own: a part's box can be as wide as
+/// the row, and a symbol clicked inside it would join its device.
+fn spot(
+    s: &mut ShellModel,
+    ty: &'static str,
+    placed_on: &mut std::collections::BTreeMap<&str, i64>,
+    row: bool,
+) -> (i64, i64) {
+    let i = placed_on.entry(ty).or_default();
+    if row {
+        *i = (*i + 3) / 4 * 4;
+    }
+    let (page, k) = (*i / 12, *i % 12);
+    *i += if row { 4 } else { 1 };
+    goto(s, ty);
+    if page > 0 {
+        let folio = format!("{}{page}", folio_of(ty));
+        if s.dispatch("page.goto", &json!({ "folio": folio })) != ew_viewmodel::shell::Outcome::Done {
+            done(s, "page.new", json!({"folio": folio, "type": ty, "title": ty}));
+            done(s, "page.goto", json!({ "folio": folio }));
+        }
+        done(s, "view.zoom_actual", json!({}));
+    }
+    (8 + (k % 4) * 24, 10 + (k / 4) * 24)
+}
+
+/// The folio of the new project's page of type `ty`.
+fn folio_of(ty: &str) -> &'static str {
+    match ty {
         MULTI => "101",
         FLUID => "102",
         OVERVIEW => "103",
         _ => "104",
-    };
-    done(s, "page.goto", json!({ "folio": folio }));
+    }
+}
+
+fn goto(s: &mut ShellModel, ty: &str) {
+    done(s, "page.goto", json!({ "folio": folio_of(ty) }));
     done(s, "view.zoom_actual", json!({}));
 }
 
@@ -346,14 +378,9 @@ fn place_every_symbol(fluid: bool) {
     let tmp = Tmp::new("starter-symbols");
     let mut s = new_project(&tmp);
     let mut placed: Vec<Placed> = Vec::new();
-    let mut k = 0i64;
-    let mut next = || {
-        let cell = (8 + (k % 6) * 24, 10 + (k / 6) * 24);
-        k += 1;
-        cell
-    };
+    let mut placed_on: std::collections::BTreeMap<&str, i64> = std::collections::BTreeMap::new();
     // The relay the auxiliary contacts join.
-    goto(&mut s, MULTI);
+    let at = spot(&mut s, MULTI, &mut placed_on, false);
     let relay = {
         let before = reps(&s);
         done(
@@ -361,20 +388,21 @@ fn place_every_symbol(fluid: bool) {
             "place.pick",
             json!({"part": "EW-GEN-RLY-1", "template": 0}),
         );
-        place_at(&mut s, next());
+        place_at(&mut s, at);
         done(&mut s, "ui.dismiss", json!({}));
         let [rep] = new_reps(&s, &before).try_into().expect("one relay coil");
         rep
     };
     let relay_tag = tag_of(&s, &relay);
     for &(key, path) in PATHS {
-        let before = {
+        let (before, at) = {
             let Some(page) = page_of(path) else { continue };
             if (page == FLUID) != fluid {
                 continue;
             }
-            goto(&mut s, page);
-            reps(&s)
+            let row = matches!(path, Path::BlackBox(_) | Path::DeviceBox(..));
+            let at = spot(&mut s, page, &mut placed_on, row);
+            (reps(&s), at)
         };
         let (part, joins) = match path {
             Path::Part(number, template, _) => {
@@ -383,7 +411,7 @@ fn place_every_symbol(fluid: bool) {
                     "place.pick",
                     json!({"part": number, "template": template}),
                 );
-                place_at(&mut s, next());
+                place_at(&mut s, at);
                 (Some(number), None)
             }
             Path::Terminal(number) => {
@@ -395,17 +423,17 @@ fn place_every_symbol(fluid: bool) {
                     .position(|r| matches!(r, PickerRow::Strip(_)))
                     .unwrap_or_else(|| panic!("{key}: the strip -X in {:?}", picker.rows));
                 done(&mut s, "picker.choose", json!({ "row": row }));
-                place_at(&mut s, next());
+                place_at(&mut s, at);
                 (Some(number), None)
             }
             Path::BlackBox(number) => {
                 done(&mut s, "place.pick", json!({ "part": number }));
-                draw_box(&mut s, key, next());
+                draw_box(&mut s, key, at);
                 (Some(number), None)
             }
             Path::DeviceBox(letter, _) => {
                 done(&mut s, "place.pick", json!({"symbol": key, "letter": letter}));
-                draw_box(&mut s, key, next());
+                draw_box(&mut s, key, at);
                 (None, None)
             }
             Path::Join => {
@@ -413,12 +441,12 @@ fn place_every_symbol(fluid: bool) {
                 done(&mut s, "place.join", json!({}));
                 done(&mut s, "chooser.type", json!({ "text": relay_tag }));
                 done(&mut s, "chooser.choose", json!({}));
-                place_at(&mut s, next());
+                place_at(&mut s, at);
                 (None, relay.device)
             }
             Path::Device(letter, _) => {
                 done(&mut s, "place.pick", json!({"symbol": key, "letter": letter}));
-                place_at(&mut s, next());
+                place_at(&mut s, at);
                 (None, None)
             }
             Path::Aid => unreachable!(),

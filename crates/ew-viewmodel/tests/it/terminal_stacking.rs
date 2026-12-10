@@ -46,7 +46,7 @@ fn terminals_of_one_strip_on_one_point_stack_at_its_pitch() {
     let tmp = Tmp::new("ft622");
     let mut s = common::with_a_second_strip_on_103(&tmp);
     done(&mut s, "view.zoom_actual", json!({}));
-    let k = (110, 30);
+    let k = (90, 30);
     let p = grid_point(&s, k);
     // The strip's pitch along per terminal already there, by grid index (QET's 10 px is a fractional step in nm).
     for (i, d) in ["50", "51", "52"].into_iter().enumerate() {

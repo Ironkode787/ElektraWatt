@@ -81,7 +81,8 @@ reason-box-pin-no-room = The box has no free point for a pin; make it larger fir
 reason-box-pin-of-part = The pins of a part's box are the part's; arrange them in Parts
 reason-box-pin-wired = A wire holds this pin; delete the wire first
 reason-box-occupied = Another box stands here: click on a free place
-reason-box-too-large = The box is { $p0 } × { $p1 } mm: it does not fit in this page's drawing area ({ $p2 } × { $p3 } mm)
+reason-box-too-large = It is { $p0 } × { $p1 } mm and does not fit in this page's drawing area ({ $p2 } × { $p3 } mm)
+reason-outside-area = It would stand past the edge of the page's drawing area there; place it further in
 reason-no-ip-symbol = This page's library has no interruption-point symbol
 reason-ip-tool-only = Only while placing an interruption point
 

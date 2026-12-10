@@ -31,17 +31,18 @@ fn ghost(s: &ShellModel) -> Value {
     state(s)["canvas"]["ghost"].clone()
 }
 
-/// Arms the IP tool with the typed name `name` and moves the grid cursor to the page's right side, at height `y` mm.
+/// Arms the IP tool with the typed name `name` and moves the grid cursor to the right quarter of the page's drawing
+/// area, at height `y` mm.
 fn arm_ip(s: &mut ShellModel, name: &str, y: f64) {
     done(s, "tool.ip", json!({}));
     done(s, "ip.name", json!({"text": name}));
-    done(s, "cursor.set", json!({"x_mm": 330.0, "y_mm": y}));
+    done(s, "cursor.set", json!({"x_mm": 250.0, "y_mm": y}));
 }
 
 /// The project with a source point 0V on page 101; page 102 shown.
 fn source_on_101(tmp: &Tmp) -> ShellModel {
     let mut s = new_project(tmp);
-    arm_ip(&mut s, "0V", 150.0);
+    arm_ip(&mut s, "0V", 120.0);
     assert_eq!(
         ghost(&s)["direction"],
         "source",
@@ -60,7 +61,7 @@ fn source_on_101(tmp: &Tmp) -> ShellModel {
 fn a_name_with_a_source_on_another_page_is_offered_as_a_target() {
     let tmp = Tmp::new("g40-offer");
     let mut s = source_on_101(&tmp);
-    arm_ip(&mut s, "0V", 150.0);
+    arm_ip(&mut s, "0V", 120.0);
     let g = ghost(&s);
     assert_eq!(
         (g["name"].as_str(), g["direction"].as_str()),
@@ -90,9 +91,9 @@ fn a_name_with_a_source_on_another_page_is_offered_as_a_target() {
 fn on_the_page_of_the_source_the_target_follows_and_then_the_series_goes_on() {
     let tmp = Tmp::new("g40-series");
     let mut s = new_project(&tmp);
-    arm_ip(&mut s, "24VDC-1", 150.0);
+    arm_ip(&mut s, "24VDC-1", 120.0);
     done(&mut s, "canvas.activate", json!({}));
-    done(&mut s, "cursor.set", json!({"x_mm": 330.0, "y_mm": 170.0}));
+    done(&mut s, "cursor.set", json!({"x_mm": 250.0, "y_mm": 140.0}));
     let g = ghost(&s);
     assert_eq!(
         (g["name"].as_str(), g["direction"].as_str()),
@@ -100,7 +101,7 @@ fn on_the_page_of_the_source_the_target_follows_and_then_the_series_goes_on() {
         "the name has its source: its target follows"
     );
     done(&mut s, "canvas.activate", json!({}));
-    done(&mut s, "cursor.set", json!({"x_mm": 330.0, "y_mm": 190.0}));
+    done(&mut s, "cursor.set", json!({"x_mm": 250.0, "y_mm": 160.0}));
     let g = ghost(&s);
     assert_eq!(
         (g["name"].as_str(), g["direction"].as_str()),
@@ -127,7 +128,7 @@ fn on_the_page_of_the_source_the_target_follows_and_then_the_series_goes_on() {
 fn the_hud_names_the_role_and_d_goes_on_from_the_offered_one() {
     let tmp = Tmp::new("g40-hud");
     let mut s = source_on_101(&tmp);
-    arm_ip(&mut s, "0V", 150.0);
+    arm_ip(&mut s, "0V", 120.0);
     // Each role in words, and the key (from the keymap) with the next role's short word.
     let d = key_of(&s, "tool.ip_direction");
     let prompt = |s: &ShellModel| ew_viewmodel::command_bar::hud(s).prompt;
@@ -178,7 +179,7 @@ fn ghost_label(s: &ShellModel) -> String {
 fn a_starred_point_is_named_the_star_source_alone_in_every_direction() {
     let tmp = Tmp::new("w42b-star");
     let mut s = source_on_101(&tmp);
-    arm_ip(&mut s, "0V", 150.0);
+    arm_ip(&mut s, "0V", 120.0);
     let d = key_of(&s, "tool.ip_direction");
     let prompt = |s: &ShellModel| ew_viewmodel::command_bar::hud(s).prompt;
     let star = format!("0V \u{b7} star source: feeds every point of the name \u{b7} {d}: target");
@@ -261,7 +262,7 @@ fn choosing_source_for_a_proposed_name_offers_the_next_free_name() {
     let mut s = source_on_101(&tmp);
     // No typed name: the tool starts at Source, and 0V has its source on 101, so the series' next name is offered.
     done(&mut s, "tool.ip", json!({}));
-    done(&mut s, "cursor.set", json!({"x_mm": 330.0, "y_mm": 150.0}));
+    done(&mut s, "cursor.set", json!({"x_mm": 250.0, "y_mm": 120.0}));
     let g = ghost(&s);
     assert_eq!(
         (g["name"].as_str(), g["direction"].as_str()),
@@ -288,7 +289,7 @@ fn choosing_source_for_a_proposed_name_offers_the_next_free_name() {
 fn a_refused_arrow_keeps_its_ghost_and_says_why() {
     let tmp = Tmp::new("g40-refused");
     let mut s = source_on_101(&tmp);
-    arm_ip(&mut s, "0V", 150.0);
+    arm_ip(&mut s, "0V", 120.0);
     done(&mut s, "tool.ip_direction", json!({"direction": "source"}));
     let items = s.tool_overlay().items.len();
     assert!(items > 0, "the ghost is drawn");

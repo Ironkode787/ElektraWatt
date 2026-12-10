@@ -42,7 +42,7 @@ fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
     let mut s = new_project(&tmp);
     done(&mut s, "tool.ip", json!({}));
     done(&mut s, "ip.name", json!({"text": "0V"}));
-    done(&mut s, "cursor.set", json!({"x_mm": 330.0, "y_mm": 150.0}));
+    done(&mut s, "cursor.set", json!({"x_mm": 250.0, "y_mm": 120.0}));
     // A typed name is the user's: no sentence.
     let d = key_of(&s, "tool.ip_direction");
     assert_eq!(
@@ -57,7 +57,7 @@ fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
     done(&mut s, "ip.name", json!({"text": ""}));
     // A source chosen: 0V waits for a target, and a target would be offered as its partner.
     done(&mut s, "tool.ip_direction", json!({"direction": "source"}));
-    done(&mut s, "cursor.set", json!({"x_mm": 330.0, "y_mm": 170.0}));
+    done(&mut s, "cursor.set", json!({"x_mm": 250.0, "y_mm": 140.0}));
     let g = ghost(&s);
     assert_eq!(
         (g["name"].as_str(), g["direction"].as_str()),

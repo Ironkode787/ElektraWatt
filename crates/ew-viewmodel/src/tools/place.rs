@@ -592,19 +592,7 @@ impl PlaceTool {
         };
         // By grid index, so that the point stays on a grid of a fractional step (QET's 10 px).
         let grid = super::wire::PageGridMap::new(tables.grid);
-        // The terminal's span between its connection points as it is turned: wider than high, it lies across.
-        let turned = {
-            let pins: Vec<(i64, i64)> = self
-                .shape
-                .cps
-                .iter()
-                .map(|cp| orient_point(self.orient, cp.at))
-                .collect();
-            let span = |f: fn(&(i64, i64)) -> i64| {
-                pins.iter().map(f).max().unwrap_or(0) - pins.iter().map(f).min().unwrap_or(0)
-            };
-            span(|p| p.0) > span(|p| p.1)
-        };
+        let turned = self.lies_across();
         let mut pos = at;
         // Bounded by the page's representations: each step passes at most one of them.
         for _ in 0..=tables.reps.len() {
@@ -618,6 +606,21 @@ impl PlaceTool {
             }
         }
         pos
+    }
+
+    /// Whether the symbol lies across as it is turned: its span between its connection points wider than high (a terminal
+    /// turned a quarter, whose row then steps down, [`Self::stacked_pos`]).
+    fn lies_across(&self) -> bool {
+        let pins: Vec<(i64, i64)> = self
+            .shape
+            .cps
+            .iter()
+            .map(|cp| orient_point(self.orient, cp.at))
+            .collect();
+        let span = |f: fn(&(i64, i64)) -> i64| {
+            pins.iter().map(f).max().unwrap_or(0) - pins.iter().map(f).min().unwrap_or(0)
+        };
+        span(|p| p.0) > span(|p| p.1)
     }
 
     /// The command at the current point, with the proposals as hints unless `alt`; `None` while the tool asks for
@@ -839,11 +842,43 @@ impl PlaceTool {
         };
         let k = (s.grid_index.0 + nudge.0, s.grid_index.1 + nudge.1);
         let sn = cx.snapper;
+        // Inside the page's drawing area by whole grid steps, as a box placed by one click ([`super::ip::fit_on_page`]),
+        // with the whole row one click lays; one larger than the area is refused at the click.
+        let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
+        let pos = (sn.page_of_index(k.0), sn.page_of_index(k.1));
+        let k = match super::ip::fit_on_page(cx.page, pos, &self.outline(cx, true)) {
+            Ok(inside) => (
+                k.0 + grid.index(inside.0) - grid.index(pos.0),
+                k.1 + grid.index(inside.1) - grid.index(pos.1),
+            ),
+            Err(_) => k,
+        };
         self.at = Some((
             (sn.sheet_of_index(k.0, 0), sn.sheet_of_index(k.1, 1)),
             (sn.page_of_index(k.0), sn.page_of_index(k.1)),
         ));
         self.guides = guides;
+    }
+
+    /// The floating symbol as it is turned, relative to its insertion point (page nm): its body's corners and its
+    /// connection points, what stands inside the page's drawing area; with `row`, at every place the row one click lays
+    /// steps to as well ([`Self::with_row`], [`Self::stacked_pos`]), so that the whole row stands inside.
+    fn outline(&self, cx: &ToolCx<'_>, row: bool) -> Vec<(i64, i64)> {
+        let b = self.shape.body;
+        let one: Vec<(i64, i64)> = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
+            .into_iter()
+            .chain(self.shape.cps.iter().map(|cp| cp.at))
+            .map(|p| orient_point(self.orient, p))
+            .collect();
+        let count = if row { i64::from(self.row) } else { 1 };
+        let step = super::wire::PageGridMap::new(cx.page.tables.grid).step() * i64::from(self.spacing);
+        let across = self.lies_across();
+        (0..count)
+            .flat_map(|i| {
+                one.iter()
+                    .map(move |&(x, y)| if across { (x, y + i * step) } else { (x + i * step, y) })
+            })
+            .collect()
     }
 
     fn turn(&mut self, rotate: u8, mirror: bool, cx: &ToolCx<'_>) -> ToolOutput {
@@ -895,6 +930,16 @@ impl PlaceTool {
         // the wire does not run (normaliser 7 would not split it there).
         if self.on_off_sheet(cx) {
             return ToolOutput::Refused(key!("reason-place-wire-off-sheet"));
+        }
+        // The insertion point stands inside the drawing area ([`Self::hang`]); a terminal stepped along its strip past
+        // the area's edge, and a symbol larger than the area, are refused in words.
+        if let Some((_, at)) = self.at {
+            let pos = self.stacked_pos(cx, at);
+            match super::ip::fit_on_page(cx.page, pos, &self.outline(cx, false)) {
+                Err(refused) => return refused,
+                Ok(inside) if inside != pos => return super::ip::outside_area(),
+                Ok(_) => {}
+            }
         }
         let Some(cmd) = self.command(cx, alt || self.suppressed) else {
             return ToolOutput::None;
