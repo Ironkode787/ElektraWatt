@@ -3,12 +3,14 @@
 
 //! Arming the canvas tools: a catalogue row, a strip, a part or a black box the next click places.
 
+use super::super::State;
 use super::{Pick, embedding, text_with_key};
 use crate::key;
 use crate::shell::schematic::terminals::{
     TERMINAL_DESIGNATION, TERMINAL_ROW_MAX, TERMINAL_SPACING_MAX, terminal_designation,
 };
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -19,7 +21,7 @@ use ew_api::symbols::Ident;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-impl ShellModel {
+impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // Arming
 

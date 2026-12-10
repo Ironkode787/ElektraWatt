@@ -15,9 +15,11 @@ use ew_api::output::{CatalogueSymbol, Id, PageTables, PlaceCatalogue, PlacedBy, 
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use super::editing::Pick;
 use crate::key;
-use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
 use ew_api::AnyCommand;
@@ -99,7 +101,7 @@ fn levels_choices(cat: &PlaceCatalogue, part: &str) -> Vec<(String, String)> {
 
 /// Whether the catalogue's part `i` is one Terminal… offers for kind `kind` with `levels` levels: of the kind (a held part
 /// without a function template is of any), and of that many levels where the kind has a part of that many
-/// ([`ShellModel::terminal_part_proposal`] offers every part of the kind where none has).
+/// (`terminal_part_proposal` offers every part of the kind where none has).
 fn part_fits(cat: &PlaceCatalogue, i: usize, kind: &CatalogueSymbol, levels: u8) -> bool {
     let of_kind = part_fndef(cat, i).is_none_or(|f| f == kind.fndef_key);
     let two = levels == 2;
@@ -135,7 +137,7 @@ fn offer_part(cat: &PlaceCatalogue, options: &mut Vec<(String, String)>, copy: O
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// A valve terminal placed as its positions: the result line `text` with how many positions it has and how
     /// many are empty, then, while another valve terminal of the project is drawn on no fluid page (made as a station
     /// first), that one and how to draw it: the sentences, in their order.
@@ -752,7 +754,7 @@ impl ShellModel {
 
     /// Terminal…'s form after a choice (`changed`, the field's name): a part chosen sets the kind it draws; another kind
     /// or number of levels keeps the part while it is of that kind and has that many levels, else proposes its part
-    /// again, which the line under Part says ([`ShellModel::terminal_part_note`]), so that Kind and Part never
+    /// again, which the line under Part says ([`Self::terminal_part_note`]), so that Kind and Part never
     /// contradict each other. Another strip changes no other field: a part fits every strip.
     pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };

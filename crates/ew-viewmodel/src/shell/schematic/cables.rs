@@ -27,12 +27,14 @@ use ew_api::output::{Id, Uuid};
 use ew_dl::{Destination, EntityRef};
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::canvas::PageId;
 use crate::key;
 use crate::shell::forms::{
     BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW, NEW_BUS_PART, NEW_CABLE_TYPE, coreless, retype,
 };
-use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, SelectionChange, selection_kinds};
@@ -57,7 +59,7 @@ fn given(p: &Map<String, Value>, name: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The form of `action` with its button `ok_key` and its one choice field `name` (its label `label`, the
     /// options, the first chosen).
     fn cable_form(
@@ -293,7 +295,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The wires of Cable…'s rows, in the rows' order: the form's rows of the selected wires.
     pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
         self.project.as_ref().map_or_else(Vec::new, |p| {
@@ -613,7 +615,7 @@ fn from_wires_options(session: &ew_api::Session, wires: &[Uuid], proposed: &str)
     .collect()
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Back in the Cable form `form` after New cable type… saved the cable part `number`: the form's list again,
     /// the new type in it and chosen (in Cable… from wires also as the type, its cores proposed again).
     pub(in crate::shell) fn cable_type_made(&mut self, mut form: FormDialog, number: &str) {
@@ -659,7 +661,7 @@ impl ShellModel {
 /// The value of A new cable, the first entry of a bus line's Cable form's choice of cable.
 const NEW_CABLE: &str = "<new cable>";
 
-impl ShellModel {
+impl Area<State> {
     /// The selected connections that are bus lines, in the order of [`Self::selected_wires`].
     pub(in crate::shell) fn selected_bus_lines(&self) -> Vec<Uuid> {
         let Some(project) = &self.project else {

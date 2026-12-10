@@ -26,8 +26,10 @@ use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uu
 use ew_api::symbols::schema::BondKind;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
-use crate::shell::{Outcome, PaletteState, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, PaletteState, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
@@ -90,7 +92,7 @@ fn cp_by_label(t: &PageTables, label: &str) -> Result<TableEnd, Outcome> {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// `bond.draw` (Draw ▸ Bond): previews `bond.create` on the selected connection or on the CPs `a` and `b`, with
     /// `kind` (default `pelv_0v_pe`), and shows its card.
     pub(crate) fn act_bond_draw(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -159,12 +161,7 @@ impl ShellModel {
     /// is refused in words.
     pub(crate) fn potential_point(&self) -> Result<TableEnd, Key<'static>> {
         // While the form a Potentials row opened is open, the row's point.
-        if let Some(at) = self
-            .areas
-            .schematic
-            .potential_at
-            .filter(|_| self.potential_form_open())
-        {
+        if let Some(at) = self.state().potential_at.filter(|_| self.potential_form_open()) {
             return Ok(at);
         }
         let reason = key!("reason-potential-point");
@@ -207,7 +204,7 @@ impl ShellModel {
 
     /// `potential.draw {name?, type?, voltage?}` (Draw ▸ Define potential…): without `name` it opens its parameter form
     /// (the name required, the type and the voltage as printed: `L+`, `24 V DC`); with it, commits `potential.define`
-    /// at [`ShellModel::potential_point`] in one undo step. A text the field does not take fails with the field's
+    /// at [`Self::potential_point`] in one undo step. A text the field does not take fails with the field's
     /// words, as the form labels it.
     pub(crate) fn act_potential_draw(&mut self, p: &Map<String, Value>) -> Outcome {
         let texts = match (
@@ -240,7 +237,7 @@ impl ShellModel {
             let existing_at = pin.or_else(|| self.potential_point().ok());
             let out = self.open_potential_form_with(existing_at);
             if pin.is_some() {
-                self.areas.schematic.potential_at = pin;
+                self.state_mut().potential_at = pin;
             }
             return out;
         }
@@ -325,7 +322,7 @@ impl ShellModel {
     /// The parameter form of `potential.draw` in the palette, its name required; pre-fills existing potential
     /// fields when `at` already belongs to one.
     fn open_potential_form_with(&mut self, at: Option<TableEnd>) -> Outcome {
-        self.areas.schematic.potential_at = None;
+        self.state_mut().potential_at = None;
         let Some(meta) = crate::actions::find("potential.draw") else {
             return Outcome::Done;
         };
@@ -375,7 +372,7 @@ impl ShellModel {
 
     /// Whether Define potential…'s form is open with a Potentials row's point pinned.
     pub(crate) fn potential_pinned(&self) -> bool {
-        self.areas.schematic.potential_at.is_some() && self.potential_form_open()
+        self.state().potential_at.is_some() && self.potential_form_open()
     }
 
     /// Whether the palette holds Define potential…'s form.
@@ -405,7 +402,7 @@ impl ShellModel {
         };
         let end = TableEnd::Cp { function, idx };
         let out = self.open_potential_form_with(Some(end));
-        self.areas.schematic.potential_at = Some(end);
+        self.state_mut().potential_at = Some(end);
         out
     }
 
@@ -421,17 +418,17 @@ impl ShellModel {
         let [(e, EntityKind::Connection)] = kinds.as_slice() else {
             return None;
         };
-        if self.areas.schematic.declined_offers.contains(&e.0) {
+        if self.state().declined_offers.contains(&e.0) {
             return None;
         }
         let key = (self.revision()?, e.0);
-        if let Some((k, offer)) = &*self.areas.schematic.offer_cache.borrow()
+        if let Some((k, offer)) = &*self.state().offer_cache.borrow()
             && *k == key
         {
             return offer.clone().map(|o| (e.0, o));
         }
         let offer = self.project.as_ref()?.session.potential_offer(e.0);
-        *self.areas.schematic.offer_cache.borrow_mut() = Some((key, offer.clone()));
+        *self.state().offer_cache.borrow_mut() = Some((key, offer.clone()));
         offer.map(|o| (e.0, o))
     }
 
@@ -477,7 +474,7 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-potential-offer"));
         };
         if !accept {
-            self.areas.schematic.declined_offers.insert(wire);
+            self.state_mut().declined_offers.insert(wire);
             return Outcome::Done;
         }
         let mut params = Map::new();

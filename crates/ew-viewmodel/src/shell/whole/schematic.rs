@@ -1,90 +1,235 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The schematic area's face: what it offers the frame, the other areas and the window, one forward each (ADR-0035
-//! amendment 5, decision 6). Until schematic is converted, a forward goes through `ShellModel`.
+//! The schematic area's face: what it offers the frame, the other areas and the window, one forward each through
+//! schematic's lens (ADR-0035 amendment 5, decision 6, test 6).
 
 use std::sync::Arc;
 
-use ew_api::output::{BusSymbolShape, CatalogueInterface, PlaceCatalogue, Uuid};
+use ew_api::output::{PlaceCatalogue, SymbolShape, Uuid};
 use serde_json::Value;
 
 use super::Whole;
-use crate::shell::{FormDialog, Outcome, ShellModel};
+use crate::actions::ActionItem;
+use crate::shell::schematic;
+use crate::shell::schematic::drawing::TextPopup;
+use crate::shell::schematic::supply_potential::SupplyPanel;
+use crate::shell::tools::IpPoint;
+use crate::shell::{FormDialog, Outcome};
 use crate::strings::Key;
-use crate::tools::{PickerMode, Tool, ToolCx};
+use crate::tools::black_box::BoxCpAt;
+use crate::tools::{CanvasEvent, Chooser, Ghost, Picker, PickerMode, Tool, ToolCx};
 
 impl Whole {
-    /// [`ShellModel::with_tool`].
-    pub(in crate::shell) fn with_tool<R>(
-        &mut self,
-        f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R,
-    ) -> Option<R> {
-        ShellModel::with_tool(&mut self.shell, f)
+    /// schematic's `act_open_picker`, with a mode that has no row of its own (Black box).
+    pub(crate) fn act_open_picker(&mut self, mode: PickerMode) -> Outcome {
+        self.lens_mut::<schematic::State>().act_open_picker(mode)
     }
-    /// [`ShellModel::terminal_part_note`].
-    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
-        ShellModel::terminal_part_note(&self.shell)
+    /// schematic's `after_ip_commit`.
+    pub(in crate::shell) fn after_ip_commit(&mut self) {
+        self.lens_mut::<schematic::State>().after_ip_commit()
     }
-    /// [`ShellModel::catalogue`].
-    pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
-        ShellModel::catalogue(&mut self.shell)
+    /// schematic's `announce_place`.
+    pub(in crate::shell) fn announce_place(&mut self) {
+        self.lens_mut::<schematic::State>().announce_place()
     }
-    /// [`ShellModel::commit_from_host`].
-    pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
-        ShellModel::commit_from_host(&mut self.shell, cmd)
-    }
-    /// [`ShellModel::join_device_ref`].
-    pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
-        ShellModel::join_device_ref(&self.shell, text)
-    }
-    /// [`ShellModel::arm_ports`].
-    pub(in crate::shell) fn arm_ports(
-        &mut self,
-        cat: &PlaceCatalogue,
-        target: Value,
-        label: String,
-        interfaces: &[CatalogueInterface],
-        shape: BusSymbolShape,
-        part: Option<Uuid>,
-    ) -> Outcome {
-        ShellModel::arm_ports(&mut self.shell, cat, target, label, interfaces, shape, part)
-    }
-    /// [`ShellModel::arm_part_ports`].
+    /// schematic's `arm_part_ports`.
     pub(in crate::shell) fn arm_part_ports(
         &mut self,
         cat: &PlaceCatalogue,
         pi: usize,
         letter: Option<String>,
     ) -> Outcome {
-        ShellModel::arm_part_ports(&mut self.shell, cat, pi, letter)
+        self.lens_mut::<schematic::State>()
+            .arm_part_ports(cat, pi, letter)
     }
-    /// [`ShellModel::arm_terminal_box`].
+    /// schematic's `arm_ports`.
+    pub(in crate::shell) fn arm_ports(
+        &mut self,
+        cat: &PlaceCatalogue,
+        target: Value,
+        label: String,
+        interfaces: &[ew_api::output::CatalogueInterface],
+        shape: ew_api::output::BusSymbolShape,
+        part: Option<ew_api::output::Uuid>,
+    ) -> Outcome {
+        self.lens_mut::<schematic::State>()
+            .arm_ports(cat, target, label, interfaces, shape, part)
+    }
+    /// schematic's `arm_terminal_box`.
     pub(in crate::shell) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {
-        ShellModel::arm_terminal_box(&mut self.shell, terminal)
+        self.lens_mut::<schematic::State>().arm_terminal_box(terminal)
     }
-    /// [`ShellModel::act_open_picker`], with a mode that has no row of its own (Black box).
-    pub(crate) fn act_open_picker(&mut self, mode: PickerMode) -> Outcome {
-        ShellModel::act_open_picker(&mut self.shell, mode)
+    /// schematic's `bus_cable_chosen`.
+    pub(in crate::shell) fn bus_cable_chosen(&mut self, value: &str) {
+        self.lens_mut::<schematic::State>().bus_cable_chosen(value)
     }
-    /// [`ShellModel::bus_part_made`].
+    /// schematic's `bus_part_made`.
     pub(in crate::shell) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
-        ShellModel::bus_part_made(&mut self.shell, form, number, field)
+        self.lens_mut::<schematic::State>()
+            .bus_part_made(form, number, field)
     }
-    /// [`ShellModel::cable_type_made`].
+    /// schematic's `cable_row_wires`.
+    pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
+        self.lens::<schematic::State>().cable_row_wires()
+    }
+    /// schematic's `cable_type_made`.
     pub(in crate::shell) fn cable_type_made(&mut self, form: FormDialog, number: &str) {
-        ShellModel::cable_type_made(&mut self.shell, form, number)
+        self.lens_mut::<schematic::State>().cable_type_made(form, number)
     }
-    /// [`ShellModel::device_row_what`].
+    /// schematic's `catalogue`.
+    pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {
+        self.lens_mut::<schematic::State>().catalogue()
+    }
+    /// schematic's `chooser`.
+    pub fn chooser(&self) -> Option<&Chooser> {
+        self.lens::<schematic::State>().chooser()
+    }
+    /// schematic's `chooser_object`.
+    pub fn chooser_object(&self) -> Option<ew_dl::EntityRef> {
+        self.lens::<schematic::State>().chooser_object()
+    }
+    /// schematic's `close_supply_panel`.
+    pub(in crate::shell) fn close_supply_panel(&mut self) -> bool {
+        self.lens_mut::<schematic::State>().close_supply_panel()
+    }
+    /// schematic's `commit_from_host`.
+    pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
+        self.lens_mut::<schematic::State>().commit_from_host(cmd)
+    }
+    /// schematic's `delete_strip_rows`.
+    pub(in crate::shell) fn delete_strip_rows(&mut self) -> Option<Outcome> {
+        self.lens_mut::<schematic::State>().delete_strip_rows()
+    }
+    /// schematic's `device_row_what`.
     pub(in crate::shell) fn device_row_what(&self, device: Uuid) -> String {
-        ShellModel::device_row_what(&self.shell, device)
+        self.lens::<schematic::State>().device_row_what(device)
     }
-    /// [`ShellModel::strip_editor_shown`].
+    /// schematic's `device_tag_label`.
+    pub fn device_tag_label(&self, device: Uuid, tag: &str) -> String {
+        self.lens::<schematic::State>().device_tag_label(device, tag)
+    }
+    /// schematic's `external_choices`.
+    pub fn external_choices(&self) -> Vec<(String, String)> {
+        self.lens::<schematic::State>().external_choices()
+    }
+    /// schematic's `ip_commit_refused`.
+    pub(in crate::shell) fn ip_commit_refused(&mut self, out: Outcome) -> (Outcome, bool) {
+        self.lens_mut::<schematic::State>().ip_commit_refused(out)
+    }
+    /// schematic's `ip_drop_refused`.
+    pub(in crate::shell) fn ip_drop_refused(&mut self, ev: &CanvasEvent) -> Option<Outcome> {
+        self.lens_mut::<schematic::State>().ip_drop_refused(ev)
+    }
+    /// schematic's `ip_forms`.
+    pub(in crate::shell) fn ip_forms(
+        &mut self,
+    ) -> Result<(Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>), Outcome> {
+        self.lens_mut::<schematic::State>().ip_forms()
+    }
+    /// schematic's `ip_placed_text`.
+    pub(in crate::shell) fn ip_placed_text(&self, ip: &IpPoint<'_>, cell: bool) -> Option<String> {
+        self.lens::<schematic::State>().ip_placed_text(ip, cell)
+    }
+    /// schematic's `ip_typed_name`.
+    pub fn ip_typed_name(&self) -> Option<&str> {
+        self.lens::<schematic::State>().ip_typed_name()
+    }
+    /// schematic's `join_device_ref`.
+    pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
+        self.lens::<schematic::State>().join_device_ref(text)
+    }
+    /// schematic's `picker`.
+    pub fn picker(&self) -> Option<&Picker> {
+        self.lens::<schematic::State>().picker()
+    }
+    /// schematic's `pin_for_wire`.
+    pub(in crate::shell) fn pin_for_wire(&mut self, rep: ew_api::output::Uuid, pin: BoxCpAt) -> Outcome {
+        self.lens_mut::<schematic::State>().pin_for_wire(rep, pin)
+    }
+    /// schematic's `place_needs_designation`.
+    pub(in crate::shell) fn place_needs_designation(&mut self) -> bool {
+        self.lens_mut::<schematic::State>().place_needs_designation()
+    }
+    /// schematic's `potential_offer`.
+    pub fn potential_offer(&self) -> Option<(String, String)> {
+        self.lens::<schematic::State>().potential_offer()
+    }
+    /// schematic's `preview_refusal_in_hud`.
+    pub fn preview_refusal_in_hud(&self) -> bool {
+        self.lens::<schematic::State>().preview_refusal_in_hud()
+    }
+    /// schematic's `selected_bus_lines`.
+    pub(in crate::shell) fn selected_bus_lines(&self) -> Vec<Uuid> {
+        self.lens::<schematic::State>().selected_bus_lines()
+    }
+    /// schematic's `selected_wires`.
+    pub(in crate::shell) fn selected_wires(&self) -> Vec<Uuid> {
+        self.lens::<schematic::State>().selected_wires()
+    }
+    /// schematic's `strip_editor_shown`.
     pub(crate) fn strip_editor_shown(&self) -> Result<(), Key<'static>> {
-        ShellModel::strip_editor_shown(&self.shell)
+        self.lens::<schematic::State>().strip_editor_shown()
     }
-    /// [`ShellModel::take_back_new_page`].
+    /// schematic's `supply_in_item`.
+    pub fn supply_in_item(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().supply_in_item()
+    }
+    /// schematic's `supply_kinds`.
+    pub fn supply_kinds(&self) -> Vec<(String, String)> {
+        self.lens::<schematic::State>().supply_kinds()
+    }
+    /// schematic's `supply_panel`.
+    pub fn supply_panel(&self) -> Option<&SupplyPanel> {
+        self.lens::<schematic::State>().supply_panel()
+    }
+    /// schematic's `supply_place_from_tool`.
+    pub(in crate::shell) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
+        self.lens_mut::<schematic::State>().supply_place_from_tool(at)
+    }
+    /// schematic's `supply_potential_item`.
+    pub fn supply_potential_item(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().supply_potential_item()
+    }
+    /// schematic's `sync_ip_project`.
+    pub(in crate::shell) fn sync_ip_project(&mut self) {
+        self.lens_mut::<schematic::State>().sync_ip_project()
+    }
+    /// schematic's `take_back_new_page`.
     pub(crate) fn take_back_new_page(&mut self, back: Option<&str>) {
-        ShellModel::take_back_new_page(&mut self.shell, back)
+        self.lens_mut::<schematic::State>().take_back_new_page(back)
+    }
+    /// schematic's `terminal_form_follow`.
+    pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
+        self.lens_mut::<schematic::State>().terminal_form_follow(changed)
+    }
+    /// schematic's `terminal_part_note`.
+    pub fn terminal_part_note(&self) -> Option<&str> {
+        self.lens::<schematic::State>().terminal_part_note()
+    }
+    /// schematic's `text_bind`.
+    pub fn text_bind(&self) -> Option<String> {
+        self.lens::<schematic::State>().text_bind()
+    }
+    /// schematic's `text_edit_target`.
+    pub(crate) fn text_edit_target(
+        &self,
+    ) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
+        self.lens::<schematic::State>().text_edit_target()
+    }
+    /// schematic's `text_popup`.
+    pub fn text_popup(&self) -> Option<TextPopup> {
+        self.lens::<schematic::State>().text_popup()
+    }
+    /// schematic's `tool_ghost`.
+    pub fn tool_ghost(&self) -> Option<Ghost> {
+        self.lens::<schematic::State>().tool_ghost()
+    }
+    /// schematic's `with_tool`.
+    pub(in crate::shell) fn with_tool<R>(
+        &mut self,
+        f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R,
+    ) -> Option<R> {
+        self.lens_mut::<schematic::State>().with_tool(f)
     }
 }

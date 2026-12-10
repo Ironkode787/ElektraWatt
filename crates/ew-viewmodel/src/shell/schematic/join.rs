@@ -17,7 +17,7 @@
 //! **After placing (D3).** J (and Join device… in the page's right-click menu) with the Select tool and one placed
 //! symbol selected opens the chooser of the devices it can join, its own left out; Enter is `rep.join_device`.
 //! **From a part.** A part's function that a device of the part has unplaced arms the join of that device
-//! ([`ShellModel::template_slots`]); "New device" is the part's new device, which also comes back once the device has
+//! (`template_slots`); "New device" is the part's new device, which also comes back once the device has
 //! no more of that function.
 //!
 //! **The text interface.** `place.pick device=<tag>` arms the join; `function=<tag>:<slot>` or
@@ -34,8 +34,10 @@ use serde_json::{Map, Value};
 
 use ew_api::JoinWay;
 
+use super::State;
 use crate::key;
-use crate::shell::{Outcome, ShellModel, failed};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed};
 use crate::strings;
 use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
 
@@ -49,7 +51,7 @@ pub(in crate::shell) struct JoinPick {
     pub slots: Vec<String>,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The Join chooser, while open.
     pub fn chooser(&self) -> Option<&Chooser> {
         self.tools.chooser.as_ref()

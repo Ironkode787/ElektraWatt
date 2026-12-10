@@ -11,6 +11,7 @@ use super::super::*;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -71,7 +72,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     editable_page,
                     None,
-                    |s, p| s.act_place_terminal(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_place_terminal(p),
                 ),
             ),
         )),
@@ -89,7 +90,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 terminal_row,
                 slot(Menu::Edit),
-                |s, p| s.act_terminals_spacing(p),
+                |s, p| s.lens_mut::<schematic::State>().act_terminals_spacing(p),
             ),
         )),
     )),
@@ -102,7 +103,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             grp(Group::Place),
-            |s, p| s.act_strip_new(p),
+            |s, p| s.lens_mut::<schematic::State>().act_strip_new(p),
         ),
     )),
     // Project Structure pane (split button in Project bar), node creation, and unified structure actions.
@@ -262,7 +263,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                         &[],
                         editable_page,
                         None,
-                        |s, p| s.act_place_pick(p),
+                        |s, p| s.lens_mut::<schematic::State>().act_place_pick(p),
                     ),
                 ),
             ),
@@ -277,7 +278,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_place_variant(p),
+            |s, p| s.lens_mut::<schematic::State>().act_place_variant(p),
         )),
     )),
     keeps_banner(with_params(
@@ -289,7 +290,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             picker_open,
             None,
-            |s, p| s.act_picker_filter(p),
+            |s, p| s.lens_mut::<schematic::State>().act_picker_filter(p),
         )),
     )),
     keeps_banner(with_params(
@@ -301,7 +302,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             picker_open,
             None,
-            |s, p| s.act_picker_row(p),
+            |s, p| s.lens_mut::<schematic::State>().act_picker_row(p),
         )),
     )),
     // The browser's tree node, and a part opened to its functions or closed (Left and Right).
@@ -314,7 +315,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             picker_open,
             None,
-            |s, p| s.act_picker_category(p),
+            |s, p| s.lens_mut::<schematic::State>().act_picker_category(p),
         )),
     )),
     keeps_banner(with_params(
@@ -326,7 +327,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             picker_open,
             None,
-            |s, p| s.act_picker_open(p),
+            |s, p| s.lens_mut::<schematic::State>().act_picker_open(p),
         )),
     )),
     keeps_banner(hidden(with_params(
@@ -340,7 +341,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             picker_open,
             None,
-            |s, p| s.act_picker_choose(p),
+            |s, p| s.lens_mut::<schematic::State>().act_picker_choose(p),
         ),
     ))),
     // The current row, a symbol on another connection grid, placed on a new page with its grid.
@@ -351,7 +352,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         picker_open,
         None,
-        |s, _| s.act_picker_new_page(),
+        |s, _| s.lens_mut::<schematic::State>().act_picker_new_page(),
     ))),
     // J opens the Place tool's Join chooser (doc 16a §6.22) while the armed symbol can be an
     // auxiliary function; the chooser's own keys are its actions.
@@ -364,7 +365,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["J"],
             place_joinable,
             None,
-            |s, _| s.act_place_join(),
+            |s, _| s.lens_mut::<schematic::State>().act_place_join(),
         ),
     )))),
     keeps_banner(with_params(
@@ -376,7 +377,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             chooser_open,
             None,
-            |s, p| s.act_chooser_row(p),
+            |s, p| s.lens_mut::<schematic::State>().act_chooser_row(p),
         )),
     )),
     keeps_banner(with_params(
@@ -388,7 +389,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             chooser_open,
             None,
-            |s, p| s.act_chooser_type(p),
+            |s, p| s.lens_mut::<schematic::State>().act_chooser_type(p),
         )),
     )),
     keeps_banner(with_params(
@@ -400,7 +401,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             chooser_open,
             None,
-            |s, p| s.act_chooser_choose(p),
+            |s, p| s.lens_mut::<schematic::State>().act_chooser_choose(p),
         )),
     )),
     keeps_banner(in_canvas(placed(
@@ -413,7 +414,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["R"],
             editable_page,
             None,
-            |s, _| s.act_tool_key(crate::tools::ToolKey::RotateCw),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::RotateCw)
+            },
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -425,7 +429,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+R"],
             editable_page,
             grp(Group::Arrange),
-            |s, _| s.act_tool_key(crate::tools::ToolKey::RotateCcw),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::RotateCcw)
+            },
         ),
     ))),
     keeps_banner(in_canvas(placed(
@@ -438,7 +445,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["X"],
             editable_page,
             None,
-            |s, _| s.act_tool_key(crate::tools::ToolKey::MirrorX),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::MirrorX)
+            },
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -450,7 +460,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Y"],
             editable_page,
             grp(Group::Arrange),
-            |s, _| s.act_tool_key(crate::tools::ToolKey::MirrorY),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::MirrorY)
+            },
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -462,7 +475,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["V"],
             editable_page,
             grp(Group::Arrange),
-            |s, _| s.act_tool_key(crate::tools::ToolKey::NextVariant),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::NextVariant)
+            },
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -474,7 +490,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+V"],
             editable_page,
             grp(Group::Arrange),
-            |s, _| s.act_tool_key(crate::tools::ToolKey::NextRepType),
+            |s, _| {
+                s.lens_mut::<schematic::State>()
+                    .act_tool_key(crate::tools::ToolKey::NextRepType)
+            },
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -486,7 +505,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["M"],
             editable_page,
             grp(Group::Arrange),
-            |s, _| s.act_tool_move(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_move(),
         ),
     ))),
     keeps_banner(in_canvas(with_icon(
@@ -631,7 +650,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     editable_page,
                     grp(Group::Arrange),
-                    |s, p| s.act_rep_exchange(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_rep_exchange(p),
                 ),
             ),
         )),
@@ -928,7 +947,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             one_device_symbol,
             None,
-            |s, _| s.act_text_function_over_path(),
+            |s, _| s.lens_mut::<schematic::State>().act_text_function_over_path(),
         ),
     ))),
     hidden(in_canvas(with_icon(
@@ -940,7 +959,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             one_terminal_symbol,
             None,
-            |s, _| s.act_text_strip_name(),
+            |s, _| s.lens_mut::<schematic::State>().act_text_strip_name(),
         ),
     ))),
     // Reset label position in the canvas context menu over a placement whose label was dragged.
@@ -1401,7 +1420,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 editable_page,
                 None,
-                |s, p| s.act_supply_place(p),
+                |s, p| s.lens_mut::<schematic::State>().act_supply_place(p),
             ),
         )),
     )),
@@ -1421,7 +1440,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["P"],
             editable_page,
             None,
-            |s, _| s.act_tool_ip(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_ip(),
         ),
     ))),
     keeps_banner(with_params(
@@ -1438,7 +1457,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &["B"],
                     editable_page,
                     None,
-                    |s, p| s.act_tool_black_box(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_tool_black_box(p),
                 ),
             ),
         )),
@@ -1452,7 +1471,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["D"],
             editable_page,
             grp(Group::Connect),
-            |s, p| s.act_ip_direction(p),
+            |s, p| s.lens_mut::<schematic::State>().act_ip_direction(p),
         )),
     )),
     keeps_banner(in_canvas(act(
@@ -1462,7 +1481,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         editable_page,
         grp(Group::Connect),
-        |s, _| s.act_ip_key(crate::tools::ToolKey::ToggleStar),
+        |s, _| {
+            s.lens_mut::<schematic::State>()
+                .act_ip_key(crate::tools::ToolKey::ToggleStar)
+        },
     ))),
     keeps_banner(with_params(
         "text:text",
@@ -1473,7 +1495,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_ip_name(p),
+            |s, p| s.lens_mut::<schematic::State>().act_ip_name(p),
         ))),
     )),
     // `external`: an external reference's ID, alias or printed text (`JE-N1000-03:L`); empty clears it.
@@ -1488,7 +1510,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 editable_page,
                 None,
-                |s, p| s.act_ip_external(p),
+                |s, p| s.lens_mut::<schematic::State>().act_ip_external(p),
             ),
         ))),
     )),
@@ -1504,7 +1526,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 ips_selected,
                 grp(Group::Connect),
-                |s, p| s.act_supply_in(p),
+                |s, p| s.lens_mut::<schematic::State>().act_supply_in(p),
             ),
         )),
     )),
@@ -1519,7 +1541,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 one_ip,
                 grp(Group::Connect),
-                |s, p| s.act_ip_continue_on(p),
+                |s, p| s.lens_mut::<schematic::State>().act_ip_continue_on(p),
             ),
         )),
     )),
@@ -1532,7 +1554,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             two_ips,
             grp(Group::Connect),
-            |s, p| s.act_ip_arrange(p),
+            |s, p| s.lens_mut::<schematic::State>().act_ip_arrange(p),
         )),
     )),
     keeps_banner(with_params(
@@ -1544,7 +1566,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             one_box,
             None,
-            |s, p| s.act_box_grip(p),
+            |s, p| s.lens_mut::<schematic::State>().act_box_grip(p),
         ))),
     )),
     // Add pin: a pin of the one selected box where it stands, its name asked in place; a box of a part opens
@@ -1556,7 +1578,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             place(Group::Arrange, 3, CommandSize::Small, None),
             "plus",
             act("box.add_cp", Command, Menu::Draw, &[], one_box, None, |s, p| {
-                s.act_box_add_cp(p)
+                s.lens_mut::<schematic::State>().act_box_add_cp(p)
             }),
         )),
     )),
@@ -1571,7 +1593,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 one_box,
                 None,
-                |s, p| s.act_box_remove_pin(p),
+                |s, p| s.lens_mut::<schematic::State>().act_box_remove_pin(p),
             ),
         ))),
     )),
@@ -1585,7 +1607,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             one_box,
             grp(Group::Place),
-            |s, _| s.act_box_centre_pins(),
+            |s, _| s.lens_mut::<schematic::State>().act_box_centre_pins(),
         ),
     ))),
     // End.
@@ -1600,7 +1622,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["T"],
             editable_page,
             None,
-            |s, _| s.act_tool_text(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_text(),
         ),
     ))),
     keeps_banner(with_params(
@@ -1614,7 +1636,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &["L"],
                 editable_page,
                 grp_sub(Group::Annotate, Submenu::Graphic),
-                |s, p| s.act_tool_graphic(p),
+                |s, p| s.lens_mut::<schematic::State>().act_tool_graphic(p),
             ),
         )),
     )),
@@ -1627,7 +1649,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_text_bind(p),
+            |s, p| s.lens_mut::<schematic::State>().act_text_bind(p),
         ))),
     )),
     keeps_banner(in_canvas(with_icon(
@@ -1639,7 +1661,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["F2"],
             one_free_text,
             grp(Group::Annotate),
-            |s, _| s.act_text_edit(),
+            |s, _| s.lens_mut::<schematic::State>().act_text_edit(),
         ),
     ))),
     // Edit ▸ Bridge terminals.
@@ -1667,7 +1689,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 project_open,
                 slot(Menu::Edit),
-                |s, p| s.act_strip_edit(p),
+                |s, p| s.lens_mut::<schematic::State>().act_strip_edit(p),
             ),
         ),
     ),
@@ -1680,7 +1702,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Insert"],
             strips_editor,
             None,
-            |s, p| s.act_strip_insert(p),
+            |s, p| s.lens_mut::<schematic::State>().act_strip_insert(p),
         )),
     ),
     // Alt+Arrow Up and Alt+Arrow Down stay bound to `pages.move_up` and `pages.move_down` (the keymap test forbids a
@@ -1696,7 +1718,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             strips_editor,
             None,
-            |s, p| s.act_strip_move(p),
+            |s, p| s.lens_mut::<schematic::State>().act_strip_move(p),
         ))),
     ),
     in_navigator(act(
@@ -1709,7 +1731,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| {
             let mut m = serde_json::Map::new();
             m.insert("step".into(), serde_json::json!(-1));
-            s.act_strip_move(&m)
+            s.lens_mut::<schematic::State>().act_strip_move(&m)
         },
     )),
     in_navigator(act(
@@ -1722,7 +1744,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| {
             let mut m = serde_json::Map::new();
             m.insert("step".into(), serde_json::json!(1));
-            s.act_strip_move(&m)
+            s.lens_mut::<schematic::State>().act_strip_move(&m)
         },
     )),
     with_params(
@@ -1734,7 +1756,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             strips_editor,
             slot(Menu::Edit),
-            |s, p| s.act_strip_add_accessory(p),
+            |s, p| s.lens_mut::<schematic::State>().act_strip_add_accessory(p),
         )),
     ),
     // Swap sides: a terminal's side 1 and side 2 change places, its wires changing clamp (doc 08 §6.3).
@@ -1837,7 +1859,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 bond_ends,
                 grp_sub(Group::Connect, Submenu::Bond),
-                |s, p| s.act_bond_draw(p),
+                |s, p| s.lens_mut::<schematic::State>().act_bond_draw(p),
             ),
         )),
     )),
@@ -1857,7 +1879,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     potential_point,
                     grp(Group::Connect),
-                    |s, p| s.act_potential_draw(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_potential_draw(p),
                 ),
             ),
         )),
@@ -1873,7 +1895,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             grp(Group::Connect),
-            |s, p| s.act_cable_new(p),
+            |s, p| s.lens_mut::<schematic::State>().act_cable_new(p),
         ),
     ),
     with_params(
@@ -1885,7 +1907,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             selection_editable,
             grp(Group::Connect),
-            |s, p| s.act_cable_connect_cores(p),
+            |s, p| s.lens_mut::<schematic::State>().act_cable_connect_cores(p),
         )),
     ),
     // Draw ▸ Connect ▸ Cable…: the selected wires as a cable's cores in one form, on the bar after Route
@@ -1906,7 +1928,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     cable_wires,
                     grp(Group::Connect),
-                    |s, p| s.act_cable_from_wires(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_cable_from_wires(p),
                 ),
             ),
         )),
@@ -1925,7 +1947,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     cable_deletable,
                     grp(Group::Connect),
-                    |s, p| s.act_cable_delete(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_cable_delete(p),
                 ),
             ),
         ),
@@ -1941,7 +1963,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             bus_box,
             None,
-            |s, _| s.act_one_symbol(),
+            |s, _| s.lens_mut::<schematic::State>().act_one_symbol(),
         ),
     )))),
     // The Cable form of a bus line (doc 10 §2.7): Cable… on a selected bus line opens it.
@@ -1954,7 +1976,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             selection_editable,
             None,
-            |s, p| s.act_bus_cable(p),
+            |s, p| s.lens_mut::<schematic::State>().act_bus_cable(p),
         ))),
     ),
     // Define potential… from a Potentials row's context menu, at the row's point.
@@ -1969,7 +1991,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_potential_draw_row(p),
+                |s, p| s.lens_mut::<schematic::State>().act_potential_draw_row(p),
             ),
         ))),
     )),
@@ -1985,7 +2007,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_supply_potential(p),
+                |s, p| s.lens_mut::<schematic::State>().act_supply_potential(p),
             ),
         ))),
     )),
@@ -1997,7 +2019,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Enter"],
         writable,
         None,
-        |s, _| s.apply_supply_panel(),
+        |s, _| s.lens_mut::<schematic::State>().apply_supply_panel(),
     ))),
     // Accept and Decline on the card of a potential reasoned for the selected wire.
     keeps_banner(with_params(
@@ -2009,7 +2031,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             None,
-            |s, p| s.act_potential_offer(p),
+            |s, p| s.lens_mut::<schematic::State>().act_potential_offer(p),
         ))),
     )),
     // The Wire marker and Structure box tools, their fields and the marker mode.
@@ -2024,7 +2046,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+W"],
             editable_page,
             None,
-            |s, _| s.act_tool_marker(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_marker(),
         ),
     ))),
     keeps_banner(with_params(
@@ -2036,7 +2058,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_marker_fields(p),
+            |s, p| s.lens_mut::<schematic::State>().act_marker_fields(p),
         ))),
     )),
     keeps_banner(in_canvas(with_icon(
@@ -2048,7 +2070,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Shift+B"],
             editable_page,
             grp(Group::Annotate),
-            |s, _| s.act_tool_structure_box(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_structure_box(),
         ),
     ))),
     keeps_banner(with_params(
@@ -2062,7 +2084,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 editable_page,
                 None,
-                |s, p| s.act_structure_box_fields(p),
+                |s, p| s.lens_mut::<schematic::State>().act_structure_box_fields(p),
             ),
         ))),
     )),
@@ -2075,7 +2097,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             writable,
             grp_sub(Group::Connect, Submenu::WireMarkers),
-            |s, p| s.act_marker_mode(p),
+            |s, p| s.lens_mut::<schematic::State>().act_marker_mode(p),
         ),
     )),
     // End.
@@ -2089,7 +2111,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             grp(Group::Annotate),
-            |s, _| s.act_tool_image(),
+            |s, _| s.lens_mut::<schematic::State>().act_tool_image(),
         ),
     ))),
     keeps_banner(with_params(
@@ -2101,7 +2123,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_image_pick(p),
+            |s, p| s.lens_mut::<schematic::State>().act_image_pick(p),
         ))),
     )),
     keeps_banner(with_params(
@@ -2113,7 +2135,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_image_file(p),
+            |s, p| s.lens_mut::<schematic::State>().act_image_file(p),
         ))),
     )),
     // The wizard makes a template for the company's drawings: the app menu's Project and Templates…' New template….

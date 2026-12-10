@@ -10,10 +10,12 @@
 use ew_api::output::TableRep;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::actions::ActionItem;
 use crate::key;
+use crate::shell::Outcome;
 use crate::shell::canvas_actions::point_mm;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::whole::Area;
 use crate::strings;
 use crate::tools::black_box::{BoxCpAt, pin_target, reshape_command};
 use crate::tools::box_pin::PinNameTool;
@@ -26,7 +28,7 @@ fn on_pin(grid: PageGridMap, pin: (i64, i64), p: (i64, i64)) -> bool {
     (pin.0 - p.0).abs() <= half && (pin.1 - p.1).abs() <= half
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The page point of `x_mm`/`y_mm` (a sheet point, the menu's) and `true`; without them the pointer's, else the
     /// grid cursor's, else the box's middle, and `false` (the pin then follows the pointer until a click puts it).
     fn pin_point(&self, p: &Map<String, Value>, rep: &TableRep) -> Result<((i64, i64), bool), Outcome> {
@@ -229,7 +231,7 @@ impl ShellModel {
     /// back, which then ends its wire at the new pin; the pin and the wire are one undo step. After Tab, the next pin of
     /// the side is asked for.
     pub(in crate::shell) fn after_pin_named(&mut self) {
-        fn pin_tool(s: &mut ShellModel) -> Option<&mut PinNameTool> {
+        fn pin_tool(s: &mut Area<State>) -> Option<&mut PinNameTool> {
             s.tools
                 .tool
                 .as_any_mut()

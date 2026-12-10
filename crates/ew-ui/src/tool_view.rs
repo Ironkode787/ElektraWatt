@@ -355,7 +355,7 @@ pub(crate) fn focus_ip_name(ctx: &egui::Context, name: &str) {
 /// (a choice sends `ip.external` with its ID, "none" with `null`).
 ///
 /// While it does not have the focus the field shows `typed`, the name typed that is still to be used
-/// ([`ShellModel::ip_typed_name`](ew_viewmodel::shell::ShellModel::ip_typed_name)), so it keeps the name after the
+/// (`Whole::ip_typed_name`), so it keeps the name after the
 /// focus leaves it and after a point placed without its partner (the partner takes it too), and empties once it is
 /// taken. Empty,
 /// it shows `proposal` (the HUD's name of the ghost) as its hint; with no proposal, no hint. With `focus` the field

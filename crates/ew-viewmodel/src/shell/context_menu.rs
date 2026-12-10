@@ -29,6 +29,7 @@ use super::{Frame, Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
 use crate::shell::plc;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
@@ -88,7 +89,7 @@ impl ShellModel {
                 .all(|(e, _)| tables.connections.iter().any(|c| c.id == e.0 && c.kind == "bus"));
             if bus {
                 out.extend(self.menu_item("cable.from_wires"));
-                if let Some(cable) = self.selected_cable() {
+                if let Some(cable) = self.lens::<schematic::State>().selected_cable() {
                     let label = strings::text(key!("action-cable-delete")).to_owned();
                     out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
                 }
@@ -107,7 +108,7 @@ impl ShellModel {
                 ] {
                     out.extend(self.menu_item(id));
                 }
-                if let Some(cable) = self.selected_cable() {
+                if let Some(cable) = self.lens::<schematic::State>().selected_cable() {
                     let label = strings::text(key!("action-cable-delete")).to_owned();
                     out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
                 }
@@ -116,7 +117,7 @@ impl ShellModel {
                     i.label = strings::text(key!("canvas-make-cable")).to_owned();
                     i
                 }));
-                if let Some(cable) = self.selected_cable() {
+                if let Some(cable) = self.lens::<schematic::State>().selected_cable() {
                     let label = strings::text(key!("action-cable-delete")).to_owned();
                     out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
                 }
@@ -150,10 +151,10 @@ impl ShellModel {
         }
         let [(e, kind)] = kinds.as_slice() else {
             // Several interruption points: Supply comes in here… for them all.
-            out.extend(self.supply_in_item());
-            out.extend(self.supply_remove_item());
-            out.extend(self.supply_potential_item());
-            out.extend(self.supply_group_item());
+            out.extend(self.lens::<schematic::State>().supply_in_item());
+            out.extend(self.lens::<schematic::State>().supply_remove_item());
+            out.extend(self.lens::<schematic::State>().supply_potential_item());
+            out.extend(self.lens::<schematic::State>().supply_group_item());
             // Arrange and route the symbols selected (docs/design/06a-drafting.md §7.1).
             if kinds.iter().any(|(_, k)| *k == EntityKind::Rep) {
                 out.extend(self.menu_item("layout.arrange"));
@@ -184,7 +185,7 @@ impl ShellModel {
                         if !self.selected_bus_devices().is_empty() {
                             out.extend(self.menu_item("bus.one_symbol"));
                         }
-                        self.box_pin_entries(rep, at, &mut out);
+                        self.lens::<schematic::State>().box_pin_entries(rep, at, &mut out);
                         out.extend(self.menu_item("box.centre_pins"));
                         // A card of the older two-row form: Draw the card in one row.
                         if self.lens::<plc::State>().older_card().is_ok() {
@@ -304,10 +305,10 @@ impl ShellModel {
 
     /// Supply comes in here…, Go to its partner, the two directions, Continue on page….
     fn ip_fits(&self, rep: &TableRep, out: &mut Vec<ActionItem>) {
-        out.extend(self.supply_in_item());
-        out.extend(self.supply_remove_item());
-        out.extend(self.supply_potential_item());
-        out.extend(self.supply_group_item());
+        out.extend(self.lens::<schematic::State>().supply_in_item());
+        out.extend(self.lens::<schematic::State>().supply_remove_item());
+        out.extend(self.lens::<schematic::State>().supply_potential_item());
+        out.extend(self.lens::<schematic::State>().supply_group_item());
         let external = rep.ip.as_ref().is_some_and(|ip| ip.external);
         match self.rep_link(rep).filter(|_| !external) {
             Some((params, cell)) => out.extend(self.aimed(
@@ -349,7 +350,10 @@ impl ShellModel {
     /// Add terminal to its strip (of its kind and its part), Choose part…, Bridge terminals…, Edit strip, Define
     /// potential….
     fn terminal_fits(&self, rep: &TableRep, out: &mut Vec<ActionItem>) {
-        if let Some(strip) = rep.device.and_then(|d| self.strip_of_device(d)) {
+        if let Some(strip) = rep
+            .device
+            .and_then(|d| self.lens::<schematic::State>().strip_of_device(d))
+        {
             let mut params = json!({ "strip": strip.to_string() });
             if !rep.symbol_key.is_empty() {
                 params["kind"] = Value::String(rep.symbol_key.clone());
@@ -373,7 +377,7 @@ impl ShellModel {
         out.extend(self.menu_item("terminal.swap_sides"));
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
-        if self.potential_point().is_ok() {
+        if self.lens::<schematic::State>().potential_point().is_ok() {
             out.extend(self.menu_item("potential.draw"));
         }
     }
@@ -582,8 +586,14 @@ impl ShellModel {
         }
         let joinable = thing.here.is_some()
             && self
+                .lens::<schematic::State>()
                 .join_rep()
-                .is_some_and(|(rep, own, fndef)| !self.rep_join_rows(rep, own, fndef).is_empty());
+                .is_some_and(|(rep, own, fndef)| {
+                    !self
+                        .lens::<schematic::State>()
+                        .rep_join_rows(rep, own, fndef)
+                        .is_empty()
+                });
         if joinable {
             out.extend(self.menu_item("place.join"));
         }
@@ -643,7 +653,7 @@ impl ShellModel {
                 strings::text(key!("context-draw-like-it")).to_owned(),
             ));
         }
-        if thing.here.is_some() && self.potential_point().is_ok() {
+        if thing.here.is_some() && self.lens::<schematic::State>().potential_point().is_ok() {
             out.extend(self.menu_item("potential.draw"));
         }
     }

@@ -24,6 +24,7 @@ use crate::shell::cabinet;
 use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
@@ -1199,7 +1200,7 @@ fn tool_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// The lines after the tool lines: the picker while open (one line, then one line per row; the
 /// current row ends with `current`) and what the active tool floats or drags.
 fn ghost_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    if let Some(p) = model.picker() {
+    if let Some(p) = model.lens::<schematic::State>().picker() {
         lines.push(format!(
             "canvas picker filter \"{}\" rows {}",
             p.filter,
@@ -1215,7 +1216,7 @@ fn ghost_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
     // The Join chooser while open (one line, then one line per row with its kind word; the active row
     // ends with `current`).
-    if let Some(c) = model.chooser() {
+    if let Some(c) = model.lens::<schematic::State>().chooser() {
         lines.push(format!("canvas chooser \"{}\" rows {}", c.question, c.rows.len()));
         for (i, row) in c.rows.iter().enumerate() {
             let mut line = format!("  \"{}\"", row.name);
@@ -1228,7 +1229,7 @@ fn ghost_lines(model: &ShellModel, lines: &mut Vec<String>) {
             lines.push(line);
         }
     }
-    match model.tool_ghost() {
+    match model.lens::<schematic::State>().tool_ghost() {
         None => {}
         Some(crate::tools::Ghost::Place {
             symbol,

@@ -1219,7 +1219,7 @@ impl ShellModel {
         // A preview card open over a panel page shows the page's surface whole.
         self.lens_mut::<cabinet::State>().sync_card_view();
         // The browser's picture follows its current row.
-        self.refresh_picker_preview();
+        self.lens_mut::<schematic::State>().refresh_picker_preview();
         // Tip 3 on an editing tool's, Paste's, a move's or a reorder's generated-page refusal.
         self.tip_for_outcome(action, params, &outcome);
         if outcome == Outcome::Done {
@@ -1294,15 +1294,15 @@ impl ShellModel {
         self.sync_views();
         self.track_editing_page(before);
         self.sync_tool_context();
-        self.after_commit();
+        self.lens_mut::<schematic::State>().after_commit();
         // A finished text edit returns to Select, the selection kept.
-        self.after_text_edit();
+        self.lens_mut::<schematic::State>().after_text_edit();
         // A named pin returns to Select, or to the wire that waits for it.
-        self.after_pin_named();
+        self.lens_mut::<schematic::State>().after_pin_named();
         // The junction editor follows the revision and the page.
         self.sync_junction_editor();
         // The grips of a selected black box.
-        self.sync_box_grips();
+        self.lens_mut::<schematic::State>().sync_box_grips();
         // The navigators follow the revision, the page and the selection.
         self.sync_navigators();
         self.lens_mut::<properties::State>().sync_properties();
@@ -1323,9 +1323,9 @@ impl ShellModel {
     /// `tool.finish`: Shift+Enter or a double click; a selected free text opens text edit instead.
     pub(crate) fn act_tool_finish(&mut self, _p: &Map<String, Value>) -> Outcome {
         let idle = self.tools.tool.name() == "select" && self.tools.tool.state() == "idle";
-        if idle && self.text_edit_target().is_ok() {
+        if idle && self.lens::<schematic::State>().text_edit_target().is_ok() {
             crate::shell::whole::run_handler!(self, "text.edit", &Map::new())
-        } else if idle && self.rename_pin_at_pointer() {
+        } else if idle && self.lens_mut::<schematic::State>().rename_pin_at_pointer() {
             // A double click on a pin of a drawn box renames it in place.
             Outcome::Done
         } else if idle && self.lens::<pages::State>().pointer_on_frame() {
@@ -1360,7 +1360,10 @@ impl ShellModel {
         self.tools.connect_on_move = !self.tools.connect_on_move;
         // During a move the move's own prompt says the new state, beside its
         // readout, so no notice takes its place.
-        if matches!(self.tool_ghost(), Some(crate::tools::Ghost::Move { .. })) {
+        if matches!(
+            self.lens::<schematic::State>().tool_ghost(),
+            Some(crate::tools::Ghost::Move { .. })
+        ) {
             return Outcome::Done;
         }
         let state = if self.tools.connect_on_move {
@@ -1438,7 +1441,7 @@ impl ShellModel {
         self.palette = None;
         // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
         // potential), so one Escape later closes the dialog and no panel hides behind it.
-        self.areas.schematic.close_supply_panel();
+        self.lens_mut::<schematic::State>().close_supply_panel();
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
@@ -1573,7 +1576,7 @@ impl ShellModel {
                 // A box armed before the step that names records the step took away ends at the end of the dispatch
                 // (`after_commit`); so does the supply marks' Potential panel, whose marks the step may have
                 // taken.
-                self.areas.schematic.close_supply_panel();
+                self.lens_mut::<schematic::State>().close_supply_panel();
                 // Undo and Redo show the page the step changed.
                 let pages = first.map(|i| self.step_pages(i, drew.clone()));
                 self.crossed_step(crossed.zip(pages));
@@ -1598,7 +1601,7 @@ impl ShellModel {
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
         // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
         // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
-        if self.dialog.is_none() && self.areas.schematic.close_supply_panel() {
+        if self.dialog.is_none() && self.lens_mut::<schematic::State>().close_supply_panel() {
             return Outcome::Done;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has

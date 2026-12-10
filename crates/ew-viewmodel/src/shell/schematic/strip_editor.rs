@@ -21,9 +21,11 @@ use ew_api::commands::InsertTerminals;
 use ew_api::output::{NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, Uuid};
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::key;
 use crate::navigators::table::{Chooser, TableMode};
-use crate::shell::{Mode, Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Mode, Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 
@@ -77,7 +79,7 @@ fn record(node: &NavNode) -> Option<Uuid> {
     node.records.first().copied()
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The context of the strip editor's gestures: the Terminal strips navigator is open and focused (headless:
     /// open).
     pub(crate) fn strip_editor_shown(&self) -> Result<(), Key<'static>> {

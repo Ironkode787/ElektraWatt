@@ -170,7 +170,7 @@ doc 16 §4.4): "New device" first, then the device's unplaced slots with the kin
 device that takes a further function, in natural tag order, type-ahead on the tag; J on a placed symbol opens it with
 the note of what goes along (doc 06 §3.3); Enter arms the target (the ghost
 label reads `join -K1`), Escape closes it and keeps the target. Its active row's device shows the hover outline of
-§7.1 (`ShellModel::chooser_object`), and it is in the pixel gate as `join-chooser-light-comfortable`. The
+§7.1 (`Whole::chooser_object`), and it is in the pixel gate as `join-chooser-light-comfortable`. The
 chooser's rows and keys are registry actions (`chooser.row`, `chooser.type`, `chooser.choose`), so the headless mode
 drives it.
 

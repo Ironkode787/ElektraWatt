@@ -20,6 +20,7 @@ use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::start;
 use crate::strings;
 use ew_api::Text;
@@ -775,11 +776,14 @@ pub(super) fn bond_ends(m: &ShellModel) -> Result<(), Text> {
 /// An editable page whose selection names one point a potential is defined at (Draw ▸ Define potential…).
 pub(super) fn potential_point(m: &ShellModel) -> Result<(), Text> {
     // A Potentials row's form defines at the row's point, whatever page is on show.
-    if m.potential_pinned() {
+    if m.lens::<schematic::State>().potential_pinned() {
         return writable(m);
     }
     editable_page(m)?;
-    m.potential_point().map(|_| ()).map_err(Into::into)
+    m.lens::<schematic::State>()
+        .potential_point()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// Whether the action `meta` can run now with the parameters `p`: its `enabled`, or its `enabled_when_named` where the
@@ -889,7 +893,7 @@ pub(super) fn cable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), 
 
 pub(super) fn cable_deletable(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    if m.selected_cable().is_some() {
+    if m.lens::<schematic::State>().selected_cable().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-cable-selected").into())
@@ -1057,7 +1061,10 @@ pub(super) fn card_box(m: &ShellModel) -> Result<(), Text> {
 /// An editable page with exactly one unbound free text selected (Edit ▸ Edit text).
 pub(super) fn one_free_text(m: &ShellModel) -> Result<(), Text> {
     editable_page(m)?;
-    m.text_edit_target().map(|_| ()).map_err(Into::into)
+    m.lens::<schematic::State>()
+        .text_edit_target()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// An editable page whose selection is two or more terminals of one strip not all bridged yet (Edit ▸ Bridge
@@ -1105,7 +1112,7 @@ pub(super) fn page_describable(m: &ShellModel) -> Result<(), Text> {
 /// a device (J offers the Join chooser).
 pub(super) fn place_joinable(m: &ShellModel) -> Result<(), Text> {
     editable_page(m)?;
-    if m.place_joinable() || m.join_rep().is_some() {
+    if m.lens::<schematic::State>().place_joinable() || m.lens::<schematic::State>().join_rep().is_some() {
         Ok(())
     } else if m.tool().name() == "place" {
         Err(key!("reason-join-not-auxiliary").into())
@@ -1116,7 +1123,7 @@ pub(super) fn place_joinable(m: &ShellModel) -> Result<(), Text> {
 
 /// The Join chooser is open.
 pub(super) fn chooser_open(m: &ShellModel) -> Result<(), Text> {
-    if m.chooser().is_some() {
+    if m.lens::<schematic::State>().chooser().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-chooser").into())
@@ -1146,7 +1153,7 @@ pub(super) fn parts_map_open(m: &ShellModel) -> Result<(), Text> {
 
 /// The picker is open.
 pub(super) fn picker_open(m: &ShellModel) -> Result<(), Text> {
-    if m.picker().is_some() {
+    if m.lens::<schematic::State>().picker().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-picker").into())

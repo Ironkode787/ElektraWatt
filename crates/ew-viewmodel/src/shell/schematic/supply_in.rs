@@ -17,16 +17,18 @@ use ew_api::commands::MarkSupplyIn;
 use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::actions::ActionItem;
 use crate::key;
-use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, flag};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, flag};
 use crate::strings;
 use crate::tools::{EntityKind, selection_kinds};
 
 /// The action.
 const SUPPLY_IN: &str = "ip.supply_in";
 
-impl ShellModel {
+impl Area<State> {
     /// The selected interruption points of the page shown (their functions) and whether every one has the supply
     /// mark already; `None` when the selection holds anything else or nothing.
     pub(in crate::shell) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {

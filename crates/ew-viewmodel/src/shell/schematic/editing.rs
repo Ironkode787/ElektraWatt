@@ -23,11 +23,12 @@ use ew_api::{AnyCommand, DynCommand, Session};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use super::dialogs::SchematicDialog;
 use crate::key;
 use crate::notifications::{Note, Offer};
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{BlackBoxTool, BoxTarget, Ghost, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx};
@@ -169,7 +170,7 @@ fn far_offer(
     ))
 }
 
-impl ShellModel {
+impl Area<State> {
     /// After a commit that drew PLC devices for the first time (the rack comes first): a station
     /// placed directly opens its view in a tab beside the page, so it is filled there, except on a bus page, where a
     /// toast offers its rack and the view stays on the page (a further symbol of a station

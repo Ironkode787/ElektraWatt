@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use ew_api::output::{PotentialOffer, TableEnd, Uuid};
 
 use super::supply_potential::SupplyPanel;
+use crate::shell::whole::Area;
 
 /// The fields of the shell that only the schematic area reads and writes (`Areas::schematic`).
 #[derive(Default)]
@@ -24,9 +25,9 @@ pub(crate) struct State {
     pub(in crate::shell::schematic) declined_offers: BTreeSet<Uuid>,
 }
 
-impl State {
+impl Area<State> {
     /// Closes the supply marks' Potential panel; whether it was open.
     pub(in crate::shell) fn close_supply_panel(&mut self) -> bool {
-        self.supply_panel.take().is_some()
+        self.state_mut().supply_panel.take().is_some()
     }
 }

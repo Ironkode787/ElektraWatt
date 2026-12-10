@@ -19,6 +19,7 @@ use crate::key;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
+use crate::shell::schematic;
 use crate::shell::start;
 use crate::shell::{Frame, ShellModel};
 use crate::strings;
@@ -1388,7 +1389,7 @@ pub fn hud(model: &ShellModel) -> HudModel {
     let hint = || crate::status::hint(model);
     // The Tube tool (the Wire tool on a fluid page) says what it draws first: its line kind and tube.
     let tube = name == "wire" && model.wire_kind() == Ok(Some(crate::tools::WireKind::Fluid));
-    let prompt = match model.tool_ghost() {
+    let prompt = match model.lens::<schematic::State>().tool_ghost() {
         None if name == "select" && tool.state() == "idle" => select_prompt(model, &mut stack, &mut buttons),
         None => hint(),
         // Doc 16a §5.5: "Place -X1031:21 · R rotates · V variant · Esc done": the predicted tag or terminal (the symbol
@@ -1632,6 +1633,7 @@ fn place_prompt(
     // segment in sentence case (`Contact no`), never the key.
     let mut what = target.clone().unwrap_or_else(|| {
         model
+            .lens::<schematic::State>()
             .symbol_title(&symbol)
             .unwrap_or_else(|| strings::choice_words(&crate::tools::symbol_name(&symbol).replace('-', "_")))
     });
@@ -1735,7 +1737,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             ],
         );
         // A terminal says which of its clamps is the cabinet's side.
-        match model.terminal_sides_hint() {
+        match model.lens::<schematic::State>().terminal_sides_hint() {
             Some(sides) => format!("{line} · {sides}"),
             None => line,
         }

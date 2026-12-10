@@ -21,6 +21,7 @@ use crate::shell::cabinet;
 use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -401,7 +402,7 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) ->
         Submenu::MinFont => min_font_items(meta, model),
         Submenu::Theme | Submenu::Density => look_items(submenu, meta, model),
         Submenu::Graphic => {
-            let active = match model.tool_ghost() {
+            let active = match model.lens::<schematic::State>().tool_ghost() {
                 Some(Ghost::Graphic { shape, .. }) => Some(shape),
                 _ => None,
             };

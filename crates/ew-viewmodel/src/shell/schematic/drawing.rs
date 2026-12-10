@@ -16,7 +16,9 @@ use std::io::Read as _;
 
 use serde_json::{Map, Value, json};
 
-use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
+use super::State;
+use crate::shell::whole::Area;
+use crate::shell::{Mode, Outcome, Prompt, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
@@ -43,7 +45,7 @@ pub struct TextPopup {
     pub error: Option<String>,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The Text tool's current binding (the tool strip's choice), while the tool is active.
     pub fn text_bind(&self) -> Option<String> {
         match self.tools.tool.ghost() {
@@ -145,7 +147,7 @@ impl ShellModel {
     pub(crate) fn act_text_edit(&mut self) -> Outcome {
         // The same guard as `text.edit`'s enabled predicate (`one_free_text`): the double-click path reaches here
         // without it, and a read-only project or a page without symbols has no text to edit.
-        if let Err(reason_key) = crate::actions::editable_page(self) {
+        if let Err(reason_key) = self.editable_page() {
             return Outcome::Refused { reason: reason_key };
         }
         match self.text_edit_target() {

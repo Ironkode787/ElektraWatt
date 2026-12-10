@@ -21,13 +21,15 @@ use ew_api::output::{Id, SymbolShape, TableRep, Uuid};
 use ew_api::symbols::schema::IpDirection;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::canvas::{CanvasModel, CanvasPage};
 use crate::key;
 use crate::shell::canvas_actions::point_mm;
 use crate::shell::natural::natural_cmp;
 use crate::shell::selected::selected_ips;
 use crate::shell::tools::IpPoint;
-use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
@@ -49,7 +51,7 @@ type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
 type ArrangeKey = (Option<String>, String, Uuid, (i64, i64));
 
-impl ShellModel {
+impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 

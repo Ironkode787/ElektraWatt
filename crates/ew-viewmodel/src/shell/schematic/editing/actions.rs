@@ -3,11 +3,13 @@
 
 //! The editing actions of the canvas: the picker, placing, the place tool's options and its announcements.
 
+use super::super::State;
 use super::Pick;
 use crate::key;
 use crate::notifications::Note;
 use crate::shell::schematic::terminals::TERMINAL_DESIGNATION;
-use crate::shell::{Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::Area;
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::tools::{
     CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
@@ -20,7 +22,7 @@ use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-impl ShellModel {
+impl Area<State> {
     /// Draw as one symbol (doc 10 §2.7): each device of the selected boxes on a bus page is drawn with its bus symbol
     /// where its first box stood (the leftmost, then the topmost), its boxes replaced, by one `bus.place_symbols`: all or
     /// nothing, one undo step; refused in words, naming the device, where a symbol would cover another device (another

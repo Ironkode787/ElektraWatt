@@ -74,7 +74,7 @@ pub struct SnapIndicator {
     pub label: Option<String>,
 }
 
-/// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
+/// The point of an `ip.place` or of a `connection.draw_to_ip`, as schematic's `ip_placed_text` words it.
 pub(in crate::shell) struct IpPoint<'a> {
     /// The point's name.
     pub name: &'a str,
@@ -468,7 +468,7 @@ impl ShellModel {
         self.tools.notice = None;
         self.tools.notice_sticky = false;
         // The supply marks' Potential panel stands at marks of the page it was opened on.
-        self.areas.schematic.close_supply_panel();
+        self.close_supply_panel();
         self.end_editing_tool();
         // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
         if was != "select" && self.tools.tool.name() == "select" {

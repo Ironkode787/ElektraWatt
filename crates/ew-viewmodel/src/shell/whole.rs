@@ -134,6 +134,12 @@ impl Whole {
     pub(in crate::shell) fn save_front(&self) -> actions::SaveFront {
         actions::save_front(&self.shell)
     }
+
+    /// [`crate::actions::editable_page`], for an area's act that checks its gate's page: it hands the shell to
+    /// the gate.
+    pub(in crate::shell) fn editable_page(&self) -> Result<(), ew_api::Text> {
+        actions::editable_page(&self.shell)
+    }
 }
 
 /// The functions of `ShellModel` in a frame or a whole file that a converted area calls and that still reach an area not
@@ -211,6 +217,33 @@ impl Whole {
     /// [`ShellModel::apply_paste_update_card`].
     pub(in crate::shell) fn apply_paste_update_card(&mut self, card: crate::properties::Card) -> Outcome {
         ShellModel::apply_paste_update_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::cursor_moved`].
+    pub(in crate::shell) fn cursor_moved(&mut self, g: usize) {
+        ShellModel::cursor_moved(&mut self.shell, g)
+    }
+    /// [`ShellModel::run_tool`].
+    pub(in crate::shell) fn run_tool(
+        &mut self,
+        ev: &crate::tools::CanvasEvent,
+    ) -> Option<crate::tools::ToolOutput> {
+        ShellModel::run_tool(&mut self.shell, ev)
+    }
+    /// [`ShellModel::open_strip_form`].
+    pub(in crate::shell) fn open_strip_form(&mut self, tag: &str) -> Outcome {
+        ShellModel::open_strip_form(&mut self.shell, tag)
+    }
+    /// [`ShellModel::step_history`].
+    pub(in crate::shell) fn step_history(&mut self, redo: bool) -> Outcome {
+        ShellModel::step_history(&mut self.shell, redo)
+    }
+    /// [`ShellModel::set_form_field`].
+    pub(in crate::shell) fn set_form_field(&mut self, name: &str, value: &str) {
+        ShellModel::set_form_field(&mut self.shell, name, value)
+    }
+    /// [`ShellModel::delete_terminals`].
+    pub(in crate::shell) fn delete_terminals(&mut self, terminals: &[ew_api::output::Uuid]) -> Outcome {
+        ShellModel::delete_terminals(&mut self.shell, terminals)
     }
 }
 

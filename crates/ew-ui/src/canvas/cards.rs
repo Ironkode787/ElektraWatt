@@ -103,7 +103,7 @@ impl CanvasHost {
         });
     }
 
-    /// The card of a potential reasoned for the selected wire (`ShellModel::potential_offer`): beside the
+    /// The card of a potential reasoned for the selected wire (`Whole::potential_offer`): beside the
     /// wire, its name and why, Accept (`potential.offer {accept: true}`) and Decline. Hidden while a menu is open, and
     /// on any canvas but the focused one.
     pub(super) fn potential_offer(
@@ -221,7 +221,7 @@ impl CanvasHost {
             });
     }
 
-    /// The supply marks' Potential panel (H9, `ShellModel::supply_panel`): below the marks it is for, a row per mark
+    /// The supply marks' Potential panel (H9, `Whole::supply_panel`): below the marks it is for, a row per mark
     /// (its name, the kind of conductor, the voltage with AC or DC), Apply (Enter) and Not now (Escape). On the focused
     /// canvas only, hidden while a menu is open.
     pub(super) fn supply_panel(

@@ -12,10 +12,11 @@ use ew_api::AnyCommand;
 use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::shell::forms::SUPPLY_PLACE;
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, failed, string_param};
 use crate::tools::supply_place::{SupplyPlan, SupplyTool};
 use ew_api::commands::{DrawToIp, MarkSupplyIn, PlaceIp};
 
@@ -39,7 +40,7 @@ pub fn supply_names(system: &str, own: Option<&str>) -> Option<Vec<String>> {
     (!names.is_empty()).then_some(names)
 }
 
-impl ShellModel {
+impl Area<State> {
     /// `supply.place {system?, names?, location?, device?}` (see the module documentation). In the window without
     /// `system` its form opens; with it the Supply tool floats the marks.
     pub(crate) fn act_supply_place(&mut self, p: &Map<String, Value>) -> Outcome {
