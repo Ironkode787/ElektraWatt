@@ -11,9 +11,9 @@ use std::path::PathBuf;
 use ew_api::output::{DrillingAsk, Paper};
 use serde_json::{Map, Value};
 
-use crate::shell::{
-    Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, ShellModel, TICK, TICKED, failed,
-};
+use super::State;
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, TICK, TICKED, failed};
 use crate::{key, strings};
 
 const ACTION: &str = "drilling.export";
@@ -27,7 +27,7 @@ fn yes(p: &Map<String, Value>, name: &str) -> bool {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Whether a surface of the project has holes: Drilling… is greyed without one.
     pub(crate) fn has_holes(&self) -> bool {
         self.project.as_ref().is_some_and(|p| p.session.has_holes())

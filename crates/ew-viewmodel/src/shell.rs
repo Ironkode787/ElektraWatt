@@ -1227,7 +1227,7 @@ impl ShellModel {
         // A state banner follows its state, and the UI language.
         self.lens_mut::<start::State>().refresh_state_banner();
         // A preview card open over a panel page shows the page's surface whole.
-        self.sync_card_view();
+        self.lens_mut::<cabinet::State>().sync_card_view();
         // The browser's picture follows its current row.
         self.refresh_picker_preview();
         // Tip 3 on an editing tool's, Paste's, a move's or a reorder's generated-page refusal.

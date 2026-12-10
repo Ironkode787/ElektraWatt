@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::cabinet;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Page, New page.
@@ -174,7 +175,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             legend_addable,
             None,
-            |s, _| s.act_page_add_legend(),
+            |s, _| s.lens_mut::<cabinet::State>().act_page_add_legend(),
         ),
     ),
     // Move the legend to its own page: an older legend box becomes its layout's legend page (doc 12 §5.4); in Page ▸
@@ -188,7 +189,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             legend_movable,
             grp(Group::Order),
-            |s, _| s.act_report_block_legend_to_page(),
+            |s, _| s.lens_mut::<cabinet::State>().act_report_block_legend_to_page(),
         ),
     ),
     // Fit the layout to the sheet: the layout page takes the whole sheet at the fitting scale, centred, as a new view
@@ -203,7 +204,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             sheet_fittable,
             grp(Group::Order),
-            |s, _| s.act_layout_fit_sheet(),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_fit_sheet(),
         ),
     ),
     // Page, New section…

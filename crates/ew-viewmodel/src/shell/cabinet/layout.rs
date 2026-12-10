@@ -22,9 +22,10 @@ use ew_dl::EntityRef;
 use ew_units::{Nm, Pose3, Pt2};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::shell::navigation::bump;
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::layout::{Step, Stop, Waiting, nudge_stop, place_mode};
@@ -48,7 +49,7 @@ use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{Bounds, EmbedSpec, ReportColumn, ReportSource};
 use setup::in_words;
 
-impl ShellModel {
+impl Area<State> {
     // -----------------------------------------------------------------------------------------------------------
     // Getters
 
@@ -394,7 +395,7 @@ impl ShellModel {
     }
 
     /// Arms the layout place tool with `device` and its part use `part`, `added` (see
-    /// [`ShellModel::act_place_layout`]); `by_key`: armed by a key, the ghost starts at the start place of doc 12-3d
+    /// [`Self::act_place_layout`]); `by_key`: armed by a key, the ghost starts at the start place of doc 12-3d
     /// §12.7, never under the pointer.
     pub(in crate::shell) fn place_layout_device(
         &mut self,
@@ -1091,14 +1092,11 @@ impl ShellModel {
 
     /// The words of a refused turn (R on a rail, X on the plate) with the keys of the keymap: the text of
     /// `reason-layout-turn` wherever it shows, from `layout.rotate` and `layout.flip` here and from the layout place
-    /// and Select tools' turn keys during a drag ([`ShellModel::refusal_text`]).
+    /// and Select tools' turn keys during a drag ([`crate::shell::ShellModel::refusal_text`]).
     pub(in crate::shell) fn layout_turn_refusal(&self) -> String {
         strings::format(
             key!("layout-wrong-turn"),
-            &[
-                &crate::command_bar::key_name(self, "tool.rotate_cw"),
-                &crate::command_bar::key_name(self, "tool.mirror_x"),
-            ],
+            &[&self.key_name("tool.rotate_cw"), &self.key_name("tool.mirror_x")],
         )
     }
 
@@ -1379,7 +1377,7 @@ impl ShellModel {
         self.add_legend_list(page, legend_columns())
     }
 
-    /// [`ShellModel::add_legend_page`] with the printed `columns`.
+    /// [`Self::add_legend_page`] with the printed `columns`.
     fn add_legend_list(&mut self, page: Uuid, columns: Vec<ReportColumn>) -> Outcome {
         let Some((form, copies)) = self.list_form() else {
             return Outcome::refused(key!("reason-no-project"));
@@ -1487,7 +1485,7 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// Commits a `layout.*` command built by the host ([`ShellModel::commit_layout_said`] without words of its own).
+    /// Commits a `layout.*` command built by the host ([`Self::commit_layout_said`] without words of its own).
     fn commit_layout(&mut self, cmd: &dyn DynCommand) -> Outcome {
         self.commit_layout_said(cmd, None)
     }
@@ -1615,7 +1613,7 @@ fn legend_columns() -> Vec<ReportColumn> {
         .collect()
 }
 
-impl ShellModel {
+impl Area<State> {
     /// What Delete does to placements on the panel page shown, by the face's word ("Take off the door"): a placement
     /// is taken off its face and its device waits in Unplaced devices. `None` off a panel page.
     pub fn take_off_label(&self) -> Option<String> {
@@ -1679,7 +1677,7 @@ impl ShellModel {
     }
 }
 
-/// The tool options card's place of a floating layout ghost ([`ShellModel::layout_place_card`]).
+/// The tool options card's place of a floating layout ghost (`Whole::layout_place_card`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PlaceCard {
     /// The thing: its tag.

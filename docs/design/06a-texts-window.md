@@ -300,7 +300,7 @@ is gone. The card's proposal is the whole page: a zoomed page is fitted when the
 Preview pane leaves; the card's figures and rows scroll with its lists inside the pane.
 
 A tick plans again with the unticked rows and, of the wires the person drew,
-every one the card does not list kept as they run (`ShellModel::act_layout_arrange_tick` reads them from the page's
+every one the card does not list kept as they run (cabinet's `act_layout_arrange_tick` reads them from the page's
 draft); when nothing is left to apply the card closes with `toast-arrange-none-left`.
 
 ### 7.4 The Wire tool, connecting on placement, moving

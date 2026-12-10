@@ -5,7 +5,7 @@
 //! (`Session::arrange_plan`) always opens a preview card first. The card lists the symbols that move (the far moves
 //! first), the wires the person drew that get a new route, and what is left as it is; unticking a row plans again with
 //! that symbol where it stands, or that wire as it runs. The canvas shows the page as the plan would leave it, the
-//! moved symbols tinted with their old places outlined (`ShellModel::arrange_page`, `ShellModel::arrange_moves`); the
+//! moved symbols tinted with their old places outlined (`Whole::arrange_page`, `Whole::arrange_moves`); the
 //! window shows the page as it is while B is held. Apply stores the plan's one `layout.apply`: one undo step.
 //!
 //! **Reads.** One `Session::arrange_plan` and one `Session::preview_page` when the card opens and on each tick; the
@@ -19,12 +19,14 @@ use ew_api::output::Uuid;
 use ew_api::routing::{RoutePlan, RouteScope};
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::canvas::CanvasPage;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::{ArrangeCard, ArrangeRow, CabinetOrigin, Card};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::Outcome;
+use crate::shell::whole::Area;
 use crate::strings;
 use crate::{count_key, key};
 
@@ -32,7 +34,7 @@ use crate::{count_key, key};
 /// of the range, which no revision of a project reaches.
 static FORKS: AtomicU64 = AtomicU64::new(0);
 
-impl ShellModel {
+impl Area<State> {
     /// `layout.arrange` (Arrange and route): the plan of the selected symbols and wires, or with nothing of the page
     /// selected of the page, as a preview card; nothing changes until Apply. Nothing to arrange: a toast says so.
     pub(crate) fn act_layout_arrange(&mut self) -> Outcome {

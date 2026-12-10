@@ -11,9 +11,10 @@ use ew_api::commands::AddSurface;
 use ew_api::output::{Id, SurfaceOffer};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
-use crate::shell::whole::run_handler;
-use crate::shell::{Outcome, ShellModel, failed};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed};
 use crate::strings;
 
 /// The face of the chooser's choice.
@@ -39,7 +40,7 @@ fn surface_offer(value: &str) -> Option<AddSurface> {
     })
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The cabinet Surface… works on: the enclosure of the panel page shown, else the project's only one; `None` with
     /// several and no panel page (the chooser then lists every cabinet's faces by their tags).
     fn surface_cabinet(&self) -> Option<ew_api::output::Uuid> {

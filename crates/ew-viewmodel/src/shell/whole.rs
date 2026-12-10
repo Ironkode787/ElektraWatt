@@ -20,6 +20,7 @@ use crate::actions::{self, ActionId};
 use crate::key;
 
 // The faces: what each area offers the frame, the other areas and the window, one forward each (decision 6).
+mod cabinet;
 mod fluid;
 mod outputs;
 mod pages;
@@ -120,6 +121,12 @@ impl Whole {
         crate::command_bar::tab_reason(&self.shell, tab)
     }
 
+    /// [`crate::command_bar::key_name`], for an area's hint: it hands the shell to the keymap's reading of the first
+    /// shortcut of an action.
+    pub(in crate::shell) fn key_name(&self, id: &str) -> String {
+        crate::command_bar::key_name(&self.shell, id)
+    }
+
     /// [`crate::help::context_topic`], for an area's F1: it hands the shell to the topic of what is under the pointer.
     pub(in crate::shell) fn context_topic(&self) -> String {
         crate::help::context_topic(&self.shell)
@@ -186,6 +193,41 @@ impl Whole {
         category: &str,
     ) -> Outcome {
         ShellModel::act_discipline_picker(&mut self.shell, mode, category)
+    }
+    /// [`ShellModel::send_tool`].
+    pub(in crate::shell) fn send_tool(&mut self, ev: &crate::tools::CanvasEvent) -> Outcome {
+        ShellModel::send_tool(&mut self.shell, ev)
+    }
+    /// [`ShellModel::host_create`].
+    pub(in crate::shell) fn host_create(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
+        ShellModel::host_create(&mut self.shell, cmd)
+    }
+    /// [`ShellModel::host_create_noticed`].
+    pub(in crate::shell) fn host_create_noticed(
+        &mut self,
+        cmd: &dyn ew_api::DynCommand,
+    ) -> (Outcome, Vec<String>) {
+        ShellModel::host_create_noticed(&mut self.shell, cmd)
+    }
+    /// [`ShellModel::note_status`].
+    pub(in crate::shell) fn note_status(&mut self, text: String) {
+        ShellModel::note_status(&mut self.shell, text)
+    }
+    /// [`ShellModel::apply_bulk_card`].
+    pub(in crate::shell) fn apply_bulk_card(&mut self, card: crate::properties::Card) -> Outcome {
+        ShellModel::apply_bulk_card(&mut self.shell, card)
+    }
+    /// [`ShellModel::announce_tool`].
+    pub(in crate::shell) fn announce_tool(&mut self) {
+        ShellModel::announce_tool(&mut self.shell)
+    }
+    /// [`ShellModel::apply_tool_output`].
+    pub(in crate::shell) fn apply_tool_output(&mut self, out: crate::tools::ToolOutput) -> Outcome {
+        ShellModel::apply_tool_output(&mut self.shell, out)
+    }
+    /// [`ShellModel::open_list`].
+    pub(in crate::shell) fn open_list(&mut self, folio: &str) -> Outcome {
+        ShellModel::open_list(&mut self.shell, folio)
     }
 }
 

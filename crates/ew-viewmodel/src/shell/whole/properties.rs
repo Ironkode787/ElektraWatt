@@ -27,6 +27,10 @@ impl Whole {
     pub(in crate::shell) fn property_grid(&self) -> &PropertiesState {
         ShellModel::property_grid(&self.shell)
     }
+    /// [`ShellModel::properties_filter`].
+    pub(in crate::shell) fn properties_filter(&self) -> &str {
+        ShellModel::properties_filter(&self.shell)
+    }
     /// [`ShellModel::tag_rename_sheet`].
     pub(in crate::shell) fn tag_rename_sheet(&mut self, device: Uuid) -> Option<String> {
         ShellModel::tag_rename_sheet(&mut self.shell, device)

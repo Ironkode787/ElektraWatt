@@ -17,6 +17,7 @@
 use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::cabinet;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -879,11 +880,11 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
                 i.params = serde_json::json!({ "scope": "page" });
                 i
             }));
-        } else if model.legend_offer() != ew_api::output::LegendOffer::NoLayout {
+        } else if model.lens::<cabinet::State>().legend_offer() != ew_api::output::LegendOffer::NoLayout {
             // A panel page offers its legend beside the layout (F21), what its devices are labelled with and
             // puts its moved labels back.
             items.extend(item("page.add_legend"));
-            let shown = model.panel_tables().map(|p| p.show);
+            let shown = model.lens::<cabinet::State>().panel_tables().map(|p| p.show);
             for (show, label, labels) in [
                 ("tags", key!("canvas-labels-tags"), LabelShow::Tags),
                 (
@@ -918,7 +919,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
             // Place cable glands on this surface (doc 12 §3.9).
             items.extend(item("layout.glands_place"));
             // The cabinet's other faces, each its page (doc 12 §3.8).
-            for (label, params) in model.surface_menu() {
+            for (label, params) in model.lens::<cabinet::State>().surface_menu() {
                 items.extend(model.menu_item("layout.surface_page").map(|mut i| {
                     i.params = params.clone();
                     i.label = label.clone();
@@ -944,14 +945,14 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
     // Over a placement on a panel page, Turn, Flip, Lock or Unlock, Reset label position (disabled with its reason
     // while the label stands where the rules put it), and Delete, named for what it does to placements alone: "Take off
     // the door" (the device waits in Unplaced devices).
-    if model.selected_placements() > 0 {
-        let lock = if model.selected_placement_locked() {
+    if model.lens::<cabinet::State>().selected_placements() > 0 {
+        let lock = if model.lens::<cabinet::State>().selected_placement_locked() {
             "layout.unlock_selection"
         } else {
             "layout.lock_selection"
         };
         // Delete takes devices and cable glands off their face (they wait again); a hole of one's own it deletes.
-        let things = model.selected_things();
+        let things = model.lens::<cabinet::State>().selected_things();
         let only_placements = things.len() == model.selection().items.len()
             && things.iter().all(|t| {
                 matches!(
@@ -976,7 +977,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
             let mut item = actions::item_of(meta, model);
             if item.id == "edit.delete_selection"
                 && only_placements
-                && let Some(label) = model.take_off_label()
+                && let Some(label) = model.lens::<cabinet::State>().take_off_label()
             {
                 item.label = label;
             }
@@ -986,7 +987,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
     }
     // Over a gland hole: Keep it as a hole (the hole stays, made by hand, its cable forgotten: EW-LAY-018's other
     // offer beside its quick fix Remove the hole) and Delete.
-    if let Some(feature) = model.selected_gland_hole() {
+    if let Some(feature) = model.lens::<cabinet::State>().selected_gland_hole() {
         let keep = serde_json::json!({"cmd": EditFeature::NAME,
             "params": {"feature": feature.to_string(), "for_cable": false}});
         let mut items: Vec<ActionItem> = model
@@ -1004,12 +1005,13 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         // A cable gland is taken off as a device is (it waits again, doc 12-3d §12.6); a hole whose cable is gone is
         // deleted.
         let gland = model
+            .lens::<cabinet::State>()
             .selected_things()
             .iter()
             .any(|t| t.kind == ew_api::output::ThingKind::Gland);
         items.extend(actions::find("edit.delete_selection").map(|m| {
             let mut item = actions::item_of(m, model);
-            if let Some(label) = model.take_off_label().filter(|_| gland) {
+            if let Some(label) = model.lens::<cabinet::State>().take_off_label().filter(|_| gland) {
                 item.label = label;
             }
             item
@@ -1058,7 +1060,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         items.extend(item("edit.move_to_page"));
         items.extend(item("rep.keep_in_place"));
         // A text bound to the one selected symbol (doc 06 §3.8): its function text over its path, a strip's name.
-        if let [one] = model.selected_rep_rows().as_slice() {
+        if let [one] = model.lens::<cabinet::State>().selected_rep_rows().as_slice() {
             if one.terminal {
                 items.extend(item("text.strip_name"));
             } else if one.device.is_some() {
@@ -1069,7 +1071,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
     // Over a text of the one selected symbol, Hide text and Put the text back (greyed with its reason while the texts
     // stand where the symbol puts them); over a symbol with a moved text, Put
     // the text back.
-    let over_text = model.text_under_pointer();
+    let over_text = model.lens::<cabinet::State>().text_under_pointer();
     if let Some(slot) = over_text
         && let Some(meta) = actions::find("rep.hide_text")
     {
@@ -1077,7 +1079,12 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         hide.params = serde_json::json!({ "slot": slot });
         items.push(hide);
     }
-    if over_text.is_some() || !model.selected_reps_with_moved_texts().is_empty() {
+    if over_text.is_some()
+        || !model
+            .lens::<cabinet::State>()
+            .selected_reps_with_moved_texts()
+            .is_empty()
+    {
         items.extend(item("rep.reset_texts"));
     }
     // A legend chooses its printed columns as a list does (doc 09 §3.8).
@@ -1708,17 +1715,18 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
     let selected = model.canvas_selected();
     if *stack > 1 {
         strings::format(key!("hud-stack"), &[&stack.to_string()])
-    } else if selected > 0 && !model.selected_things().is_empty() {
+    } else if selected > 0 && !model.lens::<cabinet::State>().selected_things().is_empty() {
         // Things of a face selected on its page (doc 12-3d §12.6), their keys from the keymap and what Delete does to
         // them: the arrows move them together; one device turns too (R free, X on a rail).
         use ew_api::output::{Held, ThingKind};
-        let things = model.selected_things();
+        let things = model.lens::<cabinet::State>().selected_things();
         let n = things.len().to_string();
         let delete = key_name(model, "edit.delete_selection");
         let off = if things.iter().all(|t| t.kind == ThingKind::Hole) {
             strings::text(key!("hud-layout-delete")).to_owned()
         } else {
             model
+                .lens::<cabinet::State>()
                 .take_off_label()
                 .map_or_else(String::new, |l| strings::in_sentence(&l))
         };
@@ -1793,7 +1801,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
         // The cables' glands that wait (doc 12 §3.9): placed on a side, the top or the bottom's own page, else that
         // page first.
         let glands = |t: &ew_api::output::PanelTables, buttons: &mut Vec<HudButton>| {
-            let (n, wall) = model.glands_waiting(t.surface);
+            let (n, wall) = model.lens::<cabinet::State>().glands_waiting(t.surface);
             if n == 0 {
                 return None;
             }
@@ -1847,14 +1855,14 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             }
             Some(text)
         };
-        match model.panel_tables() {
+        match model.lens::<cabinet::State>().panel_tables() {
             None => {
                 buttons.push(button(
                     strings::text(key!("action-layout-enclosure-new")).to_owned(),
                     "layout.enclosure_new",
                     serde_json::Value::Null,
                 ));
-                if !model.surface_offers().is_empty() {
+                if !model.lens::<cabinet::State>().surface_offers().is_empty() {
                     buttons.push(button(
                         strings::text(key!("action-layout-surface-page")).to_owned(),
                         "layout.surface_page",
@@ -1865,8 +1873,8 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             }
             // What waits for this face (doc 12-3d §12.7): its count with Place next and its key, and why glands that do
             // not wait do not (with the way to the cure).
-            Some(t) if !model.waiting_here().is_empty() => {
-                let n = model.waiting_here().len();
+            Some(t) if !model.lens::<cabinet::State>().waiting_here().is_empty() => {
+                let n = model.lens::<cabinet::State>().waiting_here().len();
                 let face = model
                     .project_session()
                     .and_then(|s| s.surface_kind_word(t.surface))
@@ -1883,7 +1891,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
                 // The glands of a side, the top or the bottom also go in one row at once.
                 let _ = glands(&t, buttons);
                 let wait = strings::format_counted(crate::count_key!("hud-layout-wait"), n, &[face]);
-                match model.gland_note() {
+                match model.lens::<cabinet::State>().gland_note() {
                     Some(note) => {
                         buttons.extend(note.cure);
                         format!("{wait} \u{b7} {}", note.summary)
@@ -1896,7 +1904,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             // the plate's.
             Some(t) if !t.plate => {
                 let waiting = glands(&t, buttons);
-                let why = model.gland_note().map(|n| {
+                let why = model.lens::<cabinet::State>().gland_note().map(|n| {
                     buttons.extend(n.cure);
                     n.summary
                 });
@@ -1907,7 +1915,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             }
             // No device of the cabinet's location yet: the location comes first (Unplaced devices lists only
             // the devices of the location), in one step for the devices drawn without one.
-            Some(t) if t.placements.is_empty() && model.has_devices_to_locate() => {
+            Some(t) if t.placements.is_empty() && model.lens::<cabinet::State>().has_devices_to_locate() => {
                 buttons.push(button(
                     strings::format(key!("hud-layout-give-location"), &[&t.location]),
                     "layout.locate_devices",

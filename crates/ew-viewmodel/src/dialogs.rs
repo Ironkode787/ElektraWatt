@@ -14,6 +14,7 @@
 use serde_json::{Value, json};
 
 use crate::key;
+use crate::shell::cabinet;
 use crate::shell::plc;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
 use crate::strings;
@@ -860,13 +861,15 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
         );
     }
     // Create enclosure draws an enclosure the location has, and off a panel layout page makes the page.
-    let choice = model.enclosure_choice();
+    let choice = model.lens::<cabinet::State>().enclosure_choice();
     // On a location that has its enclosure, Change its cabinet… opens the choice of another cabinet for it.
     let location = (form.fields.iter())
         .find(|f| f.name == "location")
         .map(|f| f.value.clone())
         .unwrap_or_default();
-    if form.action == "layout.enclosure_new" && model.location_has_enclosure(&location) {
+    if form.action == "layout.enclosure_new"
+        && model.lens::<cabinet::State>().location_has_enclosure(&location)
+    {
         secondary.insert(
             0,
             DialogButton::new(
@@ -882,7 +885,7 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
         secondary.insert(
             0,
             DialogButton {
-                disabled: model.enclosure_create_reason(),
+                disabled: model.lens::<cabinet::State>().enclosure_create_reason(),
                 ..DialogButton::new(key!("enclosure-create-only"), DialogAnswer::Submit)
             },
         );
@@ -890,13 +893,13 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
     let mut primary = DialogButton {
         // Create enclosure's Create is disabled while its location or part is empty.
         disabled: match form.action {
-            "layout.enclosure_new" => model.enclosure_create_reason(),
+            "layout.enclosure_new" => model.lens::<cabinet::State>().enclosure_create_reason(),
             _ => None,
         },
         ..DialogButton::new(form.ok_key, DialogAnswer::Submit)
     };
     // Surface…'s Primary names the act: Go to page 902 for a face a page shows.
-    if let Some((Some(label), _)) = model.surface_choice() {
+    if let Some((Some(label), _)) = model.lens::<cabinet::State>().surface_choice() {
         primary.label = label;
     }
     if let Some((label, new_page, _, _)) = choice {
@@ -918,20 +921,27 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
         asks: form.action == "layout.surface_page",
         ..small(
             match form.action {
-                "layout.surface_page" => model.surface_chooser_title(),
-                "layout.feature_add" => model.feature_form_title(),
+                "layout.surface_page" => model.lens::<cabinet::State>().surface_chooser_title(),
+                "layout.feature_add" => model.lens::<cabinet::State>().feature_form_title(),
                 "cp.rename" => model.cp_rename_title(),
                 _ => strings::text(form.title_key).to_owned(),
             },
             // The Auto-fill rail dialog says which devices it fills with, and why there are none.
             match form.action {
-                "layout.auto_fill_rail" => std::iter::once(model.fill_devices_text())
-                    .chain(model.fill_cause())
-                    .collect(),
-                "layout.enclosure_new" => model.enclosure_form_notes(),
+                "layout.auto_fill_rail" => {
+                    std::iter::once(model.lens::<cabinet::State>().fill_devices_text())
+                        .chain(model.lens::<cabinet::State>().fill_cause())
+                        .collect()
+                }
+                "layout.enclosure_new" => model.lens::<cabinet::State>().enclosure_form_notes(),
                 "layout.surface_page" => {
                     std::iter::once(strings::text(key!("surface-chooser-text")).to_owned())
-                        .chain(model.surface_choice().map(|(_, line)| line))
+                        .chain(
+                            model
+                                .lens::<cabinet::State>()
+                                .surface_choice()
+                                .map(|(_, line)| line),
+                        )
                         .collect()
                 }
                 "page.title_block" => model.title_block_notes(),

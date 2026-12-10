@@ -9,9 +9,10 @@ use ew_api::output::Id;
 use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
-use crate::shell::whole::run_handler;
-use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 
 /// The fields of Add hole here…, by their parameter names.
@@ -21,7 +22,7 @@ const X: &str = "x";
 const Y: &str = "y";
 const PURPOSE: &str = "purpose";
 
-impl ShellModel {
+impl Area<State> {
     /// `layout.feature_add {x_mm?, y_mm?, kind?, size?, x?, y?, purpose?}` (Add hole here…, the panel page's context
     /// menu): without a kind in the window, the form "Add a hole to -UC1 door" with Kind, Size, X and Y from the surface's
     /// datum (the menu's sheet point `x_mm`, `y_mm`, on whole millimetres) and For; with a kind and a size, one
@@ -267,7 +268,7 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// The glands of the cables of `list` ([`ShellModel::gland_cables`]) as one `layout.glands_place` on the focused
+    /// The glands of the cables of `list` ([`Self::gland_cables`]) as one `layout.glands_place` on the focused
     /// panel page's surface: from the sheet point `dropped` (a single gland near a row of glands placed already snaps
     /// to its end, `Session::gland_snap`), else from `measured`, millimetres from the surface's datum (absent: 40 mm
     /// in from it).
@@ -359,7 +360,7 @@ impl ShellModel {
     }
 }
 
-/// Why cable glands do not wait on a side, the top or the bottom ([`ShellModel::gland_note`]).
+/// Why cable glands do not wait on a side, the top or the bottom (`Whole::gland_note`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct GlandNote {
     /// The reason counted, as the HUD says it ("2 cables leaving this cabinet have no outer diameter on their part.").

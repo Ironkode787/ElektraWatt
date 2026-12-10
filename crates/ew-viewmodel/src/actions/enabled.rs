@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use super::{ActionKind, ActionMeta};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::cabinet;
 use crate::shell::fluid;
 use crate::shell::outputs;
 use crate::shell::plc;
@@ -468,7 +469,7 @@ pub(crate) fn panel_page(m: &ShellModel) -> Result<(), Text> {
 /// enclosure yet with how to show one).
 pub(crate) fn panel_view(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    if m.panel_tables().is_some() {
+    if m.lens::<cabinet::State>().panel_tables().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-panel-view").into())
@@ -480,7 +481,7 @@ pub(crate) fn panel_view(m: &ShellModel) -> Result<(), Text> {
 /// the room beside the layout does not hold it whole, the legend gets its page).
 pub(super) fn legend_addable(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    match m.legend_offer() {
+    match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::At(_) | ew_api::output::LegendOffer::NoRoom => Ok(()),
         ew_api::output::LegendOffer::Exists(_) => Err(key!("reason-legend-exists").into()),
         ew_api::output::LegendOffer::Paged => Err(key!("reason-legend-paged").into()),
@@ -492,7 +493,7 @@ pub(super) fn legend_addable(m: &ShellModel) -> Result<(), Text> {
 /// would take (doc 12 §5.4: the box goes to its own page first).
 pub(super) fn sheet_fittable(m: &ShellModel) -> Result<(), Text> {
     panel_view(m)?;
-    match m.legend_offer() {
+    match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::Exists(_) => Err(key!("reason-layout-fit-legend").into()),
         _ => Ok(()),
     }
@@ -501,7 +502,7 @@ pub(super) fn sheet_fittable(m: &ShellModel) -> Result<(), Text> {
 /// Move the legend to its own page: a panel page that holds a legend box.
 pub(super) fn legend_movable(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    match m.legend_offer() {
+    match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::Exists(_) => Ok(()),
         _ => Err(key!("reason-legend-no-box").into()),
     }
@@ -510,7 +511,7 @@ pub(super) fn legend_movable(m: &ShellModel) -> Result<(), Text> {
 /// Hide text: one symbol selected on a writable page.
 pub(super) fn one_rep_selected(m: &ShellModel) -> Result<(), Text> {
     writable_page(m)?;
-    if m.selected_rep_texts().is_some() {
+    if m.lens::<cabinet::State>().selected_rep_texts().is_some() {
         Ok(())
     } else {
         Err(key!("reason-text-one-symbol").into())
@@ -520,7 +521,10 @@ pub(super) fn one_rep_selected(m: &ShellModel) -> Result<(), Text> {
 /// Put the text back: a selected symbol has a text moved or turned.
 pub(super) fn texts_moved(m: &ShellModel) -> Result<(), Text> {
     writable_page(m)?;
-    if m.selected_reps_with_moved_texts().is_empty() {
+    if m.lens::<cabinet::State>()
+        .selected_reps_with_moved_texts()
+        .is_empty()
+    {
         Err(key!("reason-texts-not-moved").into())
     } else {
         Ok(())
@@ -530,7 +534,7 @@ pub(super) fn texts_moved(m: &ShellModel) -> Result<(), Text> {
 /// Keep in place: the selection holds a symbol of a drawn page.
 pub(super) fn reps_selected(m: &ShellModel) -> Result<(), Text> {
     writable_page(m)?;
-    if m.selected_rep_rows().is_empty() {
+    if m.lens::<cabinet::State>().selected_rep_rows().is_empty() {
         Err(key!("reason-keep-in-place-no-symbol").into())
     } else {
         Ok(())
@@ -540,7 +544,7 @@ pub(super) fn reps_selected(m: &ShellModel) -> Result<(), Text> {
 /// Function text over its path (doc 06 §3.8): the selection is one symbol of a device.
 pub(super) fn one_device_symbol(m: &ShellModel) -> Result<(), Text> {
     writable_page(m)?;
-    match m.selected_rep_rows().as_slice() {
+    match m.lens::<cabinet::State>().selected_rep_rows().as_slice() {
         [one] if one.device.is_some() => Ok(()),
         _ => Err(key!("reason-one-device-symbol").into()),
     }
@@ -549,7 +553,7 @@ pub(super) fn one_device_symbol(m: &ShellModel) -> Result<(), Text> {
 /// Name the strip here (doc 06 §3.8): the selection is one terminal's symbol.
 pub(super) fn one_terminal_symbol(m: &ShellModel) -> Result<(), Text> {
     writable_page(m)?;
-    match m.selected_rep_rows().as_slice() {
+    match m.lens::<cabinet::State>().selected_rep_rows().as_slice() {
         [one] if one.terminal => Ok(()),
         _ => Err(key!("reason-one-terminal-symbol").into()),
     }
@@ -558,7 +562,7 @@ pub(super) fn one_terminal_symbol(m: &ShellModel) -> Result<(), Text> {
 /// Reset label position: the selected placement's label was moved.
 pub(super) fn label_moved(m: &ShellModel) -> Result<(), Text> {
     panel_selection(m)?;
-    if m.selected_label_moved() {
+    if m.lens::<cabinet::State>().selected_label_moved() {
         Ok(())
     } else {
         Err(key!("reason-label-not-moved").into())
@@ -568,7 +572,7 @@ pub(super) fn label_moved(m: &ShellModel) -> Result<(), Text> {
 /// Draw ▸ Layout ▸ Plate: a panel layout page is on show and the project has a mounting plate to show.
 pub(super) fn plate_choosable(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    if m.has_plates() {
+    if m.lens::<cabinet::State>().has_plates() {
         Ok(())
     } else {
         Err(key!("reason-no-plate").into())
@@ -579,7 +583,7 @@ pub(super) fn plate_choosable(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn panel_page_shown(m: &ShellModel) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
-    if m.panel_tables().is_some() {
+    if m.lens::<cabinet::State>().panel_tables().is_some() {
         Ok(())
     } else {
         Err(key!("reason-no-panel-page").into())
@@ -589,7 +593,7 @@ pub(super) fn panel_page_shown(m: &ShellModel) -> Result<(), Text> {
 /// Drilling…: a surface of the project has holes.
 pub(super) fn has_holes(m: &ShellModel) -> Result<(), Text> {
     has_pages(m)?;
-    if m.has_holes() {
+    if m.lens::<cabinet::State>().has_holes() {
         Ok(())
     } else {
         Err(key!("reason-no-holes").into())
@@ -600,7 +604,7 @@ pub(super) fn has_holes(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn surfaces_offered(m: &ShellModel) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
-    if m.has_plates() {
+    if m.lens::<cabinet::State>().has_plates() {
         Ok(())
     } else {
         Err(key!("reason-no-plate").into())
@@ -610,7 +614,7 @@ pub(super) fn surfaces_offered(m: &ShellModel) -> Result<(), Text> {
 /// Reset label positions: a label of the panel page shown was moved.
 pub(super) fn labels_moved(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    if m.moved_labels().is_empty() {
+    if m.lens::<cabinet::State>().moved_labels().is_empty() {
         Err(key!("reason-labels-not-moved").into())
     } else {
         Ok(())
@@ -619,7 +623,7 @@ pub(super) fn labels_moved(m: &ShellModel) -> Result<(), Text> {
 
 pub(super) fn panel_selection(m: &ShellModel) -> Result<(), Text> {
     panel_page(m)?;
-    if m.selected_placements() == 0 {
+    if m.lens::<cabinet::State>().selected_placements() == 0 {
         Err(key!("reason-no-placement").into())
     } else {
         Ok(())

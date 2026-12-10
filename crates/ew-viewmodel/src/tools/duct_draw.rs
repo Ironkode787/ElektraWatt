@@ -132,7 +132,7 @@ impl DuctDrawTool {
         &self.points
     }
 
-    /// Precision card state for [`ShellModel::draw_card`].
+    /// Precision card state for `Whole::draw_card`.
     pub(crate) fn draw_card_state(
         &self,
         parts: Vec<String>,

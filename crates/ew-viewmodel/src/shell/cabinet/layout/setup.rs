@@ -54,7 +54,7 @@ fn draw_kind(name: &str) -> Option<&'static str> {
     }
 }
 
-impl ShellModel {
+impl Area<State> {
     /// The page the focused canvas shows, by ID; `None` without one.
     pub(in crate::shell) fn focused_page_id(&self) -> Option<Uuid> {
         match self.current_page()? {

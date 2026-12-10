@@ -9,10 +9,12 @@
 use ew_api::output::Uuid;
 use serde_json::{Map, Value};
 
+use super::State;
 use crate::properties::{CabinetCard, CabinetOrigin, Card, chip_words};
 
 use crate::shell::CardOrigin;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::Outcome;
+use crate::shell::whole::Area;
 use crate::strings;
 use crate::{count_key, key};
 
@@ -50,7 +52,7 @@ pub struct DuctPieceMark {
     pub words: String,
 }
 
-impl ShellModel {
+impl Area<State> {
     /// Route on the panel page labelled `folio` that shows a cabinet (doc 12 §12.5): its card in the Preview tab, `all`
     /// planning every wire again; a cabinet with nothing to route says so in a toast.
     pub(in crate::shell) fn cabinet_route_card(&mut self, folio: &str, all: bool) -> Outcome {
@@ -209,7 +211,7 @@ impl ShellModel {
             return None;
         }
         let key: MarksKey = (rev, folio.to_owned(), ids);
-        if let Some((k, marks)) = &*self.areas.cabinet.marks_cache.borrow()
+        if let Some((k, marks)) = &*self.state().marks_cache.borrow()
             && *k == key
         {
             return Some(marks.clone());
@@ -227,7 +229,7 @@ impl ShellModel {
                 })
                 .collect(),
         });
-        *self.areas.cabinet.marks_cache.borrow_mut() = Some((key, marks.clone()));
+        *self.state().marks_cache.borrow_mut() = Some((key, marks.clone()));
         Some(marks)
     }
 

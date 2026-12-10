@@ -224,7 +224,7 @@ pub struct Resolved {
     pub cutout: bool,
 }
 
-/// A thing that waits for the face of the panel page shown (`ShellModel::waiting_here`, doc 12-3d §12.7).
+/// A thing that waits for the face of the panel page shown (`Whole::waiting_here`, doc 12-3d §12.7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Waiting {
     /// A device and the part use of it that waits: its part copy (`None`: its first) and added-part number.

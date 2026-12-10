@@ -17,6 +17,7 @@ use crate::command_bar::Group;
 use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
 use crate::shell::ShellModel;
+use crate::shell::cabinet;
 use crate::shell::plc;
 use crate::shell::start;
 use crate::strings;
@@ -221,7 +222,7 @@ pub(crate) fn switch_on(model: &ShellModel, id: &str) -> Option<bool> {
         "project.wire_numbers" => model.wire_numbers_on(),
         "project.wire_numbering" => model.wire_numbering_per_potential(),
         "project.plc_addresses_at_terminals" => model.plc_addresses_at_terminals_on(),
-        "rep.keep_in_place" => model.selection_kept_in_place(),
+        "rep.keep_in_place" => model.lens::<cabinet::State>().selection_kept_in_place(),
         // The command bar's collapse.
         "view.command_bar" => model.lens::<start::State>().command_bar_collapsed(),
         "props.show_advanced" => model.properties_show_advanced(),

@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::cabinet;
 use crate::shell::outputs;
 use crate::shell::start;
 
@@ -571,7 +572,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             project_open,
             None,
-            |s, _| s.act_lists_holes(),
+            |s, _| s.lens_mut::<cabinet::State>().act_lists_holes(),
         ),
     ),
     // Output ▸ Workshop ▸ Drilling…: the drawings for drilling of the surfaces with holes (doc 13 §9).
@@ -587,7 +588,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 has_holes,
                 None,
-                |s, p| s.act_drilling_export(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_drilling_export(p),
             ),
         ),
     ),

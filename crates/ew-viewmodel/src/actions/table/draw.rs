@@ -8,6 +8,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::cabinet;
 use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -743,7 +744,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, p| s.act_place_layout(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_place_layout(p),
         )),
     ),
     // Glands dragged from Unplaced devices over a panel page float their outline until the drop.
@@ -756,7 +757,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, p| s.act_place_glands(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_place_glands(p),
         )),
     ),
     hidden(in_canvas(act(
@@ -766,7 +767,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         panel_page,
         None,
-        |s, _| s.act_layout_step(1),
+        |s, _| s.lens_mut::<cabinet::State>().act_layout_step(1),
     ))),
     hidden(in_canvas(act(
         "layout.previous",
@@ -775,7 +776,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &["Shift+Tab"],
         panel_page,
         None,
-        |s, _| s.act_layout_step(-1),
+        |s, _| s.lens_mut::<cabinet::State>().act_layout_step(-1),
     ))),
     // Placing by keys (doc 12-3d §12.7): the next thing that waits for this face floats; I on a panel page, Tab and
     // Shift+Tab while it floats (`ShellModel::shortcut_action`), the HUD's button and the palette.
@@ -788,7 +789,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, p| s.act_layout_place_next(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_place_next(p),
         ),
     ),
     // A measure typed for the floating ghost, from the tool options card's fields or a script.
@@ -801,7 +802,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, p| s.act_layout_measure(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_measure(p),
         ))),
     ),
     with_params(
@@ -814,7 +815,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             // A selected placement, or a floating layout ghost (the shell refuses without either).
             panel_page,
             None,
-            |s, p| s.act_layout_nudge(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_nudge(p),
         ))),
     ),
     hidden(in_canvas(with_icon(
@@ -826,7 +827,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, _| s.act_layout_turn(crate::tools::ToolKey::RotateCw),
+            |s, _| {
+                s.lens_mut::<cabinet::State>()
+                    .act_layout_turn(crate::tools::ToolKey::RotateCw)
+            },
         ),
     ))),
     hidden(in_canvas(with_icon(
@@ -838,7 +842,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, _| s.act_layout_turn(crate::tools::ToolKey::MirrorX),
+            |s, _| {
+                s.lens_mut::<cabinet::State>()
+                    .act_layout_turn(crate::tools::ToolKey::MirrorX)
+            },
         ),
     ))),
     hidden(in_canvas(with_icon(
@@ -850,7 +857,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_selection,
             None,
-            |s, _| s.act_layout_lock(true),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_lock(true),
         ),
     ))),
     hidden(in_canvas(with_icon(
@@ -862,7 +869,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_selection,
             None,
-            |s, _| s.act_layout_lock(false),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_lock(false),
         ),
     ))),
     // Hide text in the canvas context menu over a text of the one selected symbol (doc 06 §2.5).
@@ -877,7 +884,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 one_rep_selected,
                 None,
-                |s, p| s.act_rep_hide_text(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_rep_hide_text(p),
             ),
         ))),
     ),
@@ -891,7 +898,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             texts_moved,
             None,
-            |s, _| s.act_rep_reset_texts(),
+            |s, _| s.lens_mut::<cabinet::State>().act_rep_reset_texts(),
         ),
     ))),
     // Keep in place in the canvas context menu over a symbol (doc 06a §2.4): checked while every selected symbol is
@@ -905,7 +912,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             reps_selected,
             None,
-            |s, _| s.act_rep_keep_in_place(),
+            |s, _| s.lens_mut::<cabinet::State>().act_rep_keep_in_place(),
         ),
     ))),
     // Texts bound to a part (doc 06 §3.8), in the canvas context menu over one symbol: its device's function text over
@@ -944,7 +951,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             label_moved,
             None,
-            |s, _| s.act_layout_reset_label(),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_reset_label(),
         ),
     ))),
     // Labels: Tags, Item numbers or Both in the canvas context menu over an empty spot of a panel page.
@@ -959,7 +966,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 panel_view,
                 None,
-                |s, p| s.act_layout_labels(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_layout_labels(p),
             ),
         ))),
     ),
@@ -973,7 +980,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             labels_moved,
             None,
-            |s, _| s.act_layout_reset_labels(),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_reset_labels(),
         ),
     ))),
     with_params(
@@ -985,7 +992,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_page,
             None,
-            |s, p| s.act_layout_options(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_options(p),
         ))),
     ),
     // Draw ▸ Layout (Enclosure with Mounting plate… in its split, Auto-fill rail… under it, Rail, Duct) on a panel layout page
@@ -1000,7 +1007,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             plate_choosable,
             grp(Group::PanelLayout),
-            |s, _| s.act_layout_choose_plate(),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_choose_plate(),
         ),
     ),
     // Add hole here… (doc 12 §10.6): a hole by hand on the panel page's surface, from its context menu.
@@ -1015,7 +1022,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 panel_page_shown,
                 grp(Group::PanelLayout),
-                |s, p| s.act_layout_feature_add(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_layout_feature_add(p),
             ),
         ),
     ),
@@ -1031,7 +1038,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 panel_page_shown,
                 grp(Group::PanelLayout),
-                |s, p| s.act_layout_glands_place(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_layout_glands_place(p),
             ),
         ),
     ),
@@ -1047,7 +1054,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 surfaces_offered,
                 grp(Group::PanelLayout),
-                |s, p| s.act_layout_surface_page(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_layout_surface_page(p),
             ),
         ),
     ),
@@ -1061,7 +1068,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_view,
             None,
-            |s, _| s.act_tool_rail_draw(),
+            |s, _| s.lens_mut::<cabinet::State>().act_tool_rail_draw(),
         ),
     ))),
     keeps_banner(in_canvas(placed(
@@ -1074,7 +1081,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_view,
             None,
-            |s, _| s.act_tool_duct_draw(),
+            |s, _| s.lens_mut::<cabinet::State>().act_tool_duct_draw(),
         ),
     ))),
     with_params(
@@ -1094,7 +1101,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 panel_view,
                 None,
-                |s, p| s.act_layout_auto_fill_rail(p),
+                |s, p| s.lens_mut::<cabinet::State>().act_layout_auto_fill_rail(p),
             ),
         ),
     ),
@@ -1108,7 +1115,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_view,
             None,
-            |s, p| s.act_layout_locate_devices(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_locate_devices(p),
         )),
     ),
     with_params(
@@ -1120,7 +1127,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_view,
             None,
-            |s, p| s.act_layout_draw_options(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_draw_options(p),
         )),
     ),
     with_params(
@@ -1132,7 +1139,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             panel_view,
             None,
-            |s, p| s.act_layout_draw_measure(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_draw_measure(p),
         ))),
     ),
     with_params(
@@ -1154,7 +1161,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                     &[],
                     writable,
                     None,
-                    |s, p| s.act_layout_enclosure_new(p),
+                    |s, p| s.lens_mut::<cabinet::State>().act_layout_enclosure_new(p),
                 ),
             ),
         ),
@@ -1194,7 +1201,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             route_page,
             None,
-            |s, p| s.act_layout_route_card(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_route_card(p),
         )),
     ),
     // Arrange and route beside Route (docs/design/06a-drafting.md §7.1): the selection's symbols, or the page's, put
@@ -1209,7 +1216,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             grp(Group::Connect),
-            |s, _| s.act_layout_arrange(),
+            |s, _| s.lens_mut::<cabinet::State>().act_layout_arrange(),
         ),
     )),
     // A row of the Arrange and route card ticked or unticked, or all the wires you drew: the page is planned again
@@ -1223,7 +1230,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &[],
             editable_page,
             None,
-            |s, p| s.act_layout_arrange_tick(p),
+            |s, p| s.lens_mut::<cabinet::State>().act_layout_arrange_tick(p),
         )),
     ),
     // B while an Arrange and route card is open: the window shows the page as it is while the key is held.
@@ -1234,7 +1241,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         &[],
         editable_page,
         None,
-        |s, _| s.act_layout_arrange_as_is(),
+        |s, _| s.lens_mut::<cabinet::State>().act_layout_arrange_as_is(),
     ))),
     // While a wire is drawn, `.` makes the joint it makes on a wire a dot instead of the bevel (doc 06a §7.6).
     keeps_banner(hidden(in_canvas(act(
