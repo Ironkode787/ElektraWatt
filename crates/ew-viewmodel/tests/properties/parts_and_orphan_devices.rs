@@ -6,6 +6,7 @@
 //! after deleting its last representation (row 5). Each test repeats the run's step on a writable copy of the sample and
 //! reads the bill of materials of the saved project.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, click, done, empty_point, failed, state};
@@ -79,7 +80,7 @@ fn parts_are_chosen_by_part_number_and_reach_the_bom() {
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     done(&mut s, "props.edit", json!({"row": "device/parts"}));
     assert!(
-        matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))),
+        matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(_)))),
         "the part dialog"
     );
     done(&mut s, "part.pick", json!({"part": "EW-GEN-MCB-4"}));

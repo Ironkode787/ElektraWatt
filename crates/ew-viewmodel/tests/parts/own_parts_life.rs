@@ -7,6 +7,7 @@
 //! goes to My parts with the parts of his own it names; a device takes a part with what it names; a part is one row
 //! wherever it is listed; no message names a part by an internal identifier.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, done, toast};
@@ -384,7 +385,7 @@ fn the_terminals_of_a_strip_take_his_terminal_with_its_end_plate() {
     );
     done(&mut s, "part.choose", json!({ "target": "parts" }));
     done(&mut s, "part.search", json!({ "text": "EX-TB-9" }));
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     let offered = c.offers.iter().filter(|o| o.part_number == "EX-TB-9").count();
@@ -950,7 +951,7 @@ fn every_list_that_offers_parts_offers_a_kept_part_once() {
     done(&mut s, "select.set", json!({"refs": ["tag:-X1021:1"]}));
     done(&mut s, "part.choose", json!({}));
     done(&mut s, "part.search", json!({"text": "EX-TB-1"}));
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     assert_eq!(
@@ -1311,7 +1312,7 @@ fn a_part_of_my_parts_is_found_where_it_is_listed() {
             "part.search",
             json!({"text": "OWN-K-9", "category": category, "view": "all"}),
         );
-        let Some(Dialog::PartChoose(c)) = s.dialog() else {
+        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
             panic!("the part dialog")
         };
         let found = c.offers.iter().any(|o| o.part_number == "OWN-K-9");

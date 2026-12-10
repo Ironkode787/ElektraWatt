@@ -5,6 +5,7 @@
 //! so the sheet's button opens a confirmation whose Primary is Cancel; Cancel returns to Parts and
 //! leaves the part in My parts, Remove takes it out. The window's own path: clicks on a new project at 1920 × 1080.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::own_parts::{edit_part, new_project, press};
 use crate::support::Tmp;
 
@@ -46,7 +47,7 @@ fn removing_a_part_from_my_parts_asks_and_cancel_keeps_it() {
     edit_part(&mut d, "SW-6");
     press(&mut d, "Remove");
     assert!(
-        matches!(d.shell_mut().dialog(), Some(Dialog::ConfirmRemovePart { number, .. }) if number == "SW-6"),
+        matches!(d.shell_mut().dialog(), Some(Dialog::Parts(PartsDialog::ConfirmRemovePart { number, .. })) if number == "SW-6"),
         "the button asks: {:?}",
         d.shell_mut().dialog()
     );

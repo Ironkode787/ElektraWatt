@@ -4,6 +4,7 @@
 //! Shared helpers of the tool-framework tests: the sample project (read-only in place or a copy), a new project,
 //! dispatch with checks, points of a page.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
@@ -676,7 +677,9 @@ pub fn own_open(shell: &mut ShellModel, starter: &str, own: &str) {
 pub fn save_asked(s: &mut ShellModel) -> Vec<String> {
     let out = s.dispatch("parts.save", &json!({}));
     let said = match (&out, s.dialog()) {
-        (_, Some(Dialog::SavePart(card))) => ew_viewmodel::dialogs::save_part_lines(card),
+        (_, Some(Dialog::Parts(PartsDialog::SavePart(card)))) => {
+            ew_viewmodel::shell::parts::dialogs::save_part_lines(card)
+        }
         (Outcome::Refused { reason }, _) if reason.key() == "reason-parts-save-asks" => {
             vec![ew_viewmodel::strings::render(reason)]
         }

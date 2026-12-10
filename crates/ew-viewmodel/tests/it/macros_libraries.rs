@@ -8,6 +8,7 @@
 //! library and refuses headless), Update… (the bulk card of `library.update`), Make variable, and `navigator.show`
 //! (shows the pane asked for).
 
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
 use ew_viewmodel::key;
 
@@ -225,7 +226,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
         json!({"key": block, "x_mm": 100.0, "y_mm": 100.0}),
     );
     let card = shell.property_grid().card().expect("the macro card");
-    let CardOrigin::Macro(m) = &card.origin else {
+    let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin else {
         panic!("a macro card: {:?}", card.origin)
     };
     assert!(card.preview.result.is_err(), "EW-CORE-052 refuses the block");
@@ -289,7 +290,7 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     );
     assert_eq!(shell.tool().name(), "select", "the tool returns to Select");
     let card = shell.property_grid().card().expect("the macro card");
-    let CardOrigin::Macro(m) = &card.origin else {
+    let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin else {
         panic!("a macro card")
     };
     assert!(
@@ -336,7 +337,7 @@ fn a_macro_card_with_conflicts_follows_the_language() {
     );
     let said = |shell: &ShellModel| {
         let card = shell.property_grid().card().expect("the macro card");
-        let CardOrigin::Macro(m) = &card.origin else {
+        let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin else {
             panic!("a macro card: {:?}", card.origin)
         };
         let lead = card.failed_lead().expect("the refused card's lead").text;

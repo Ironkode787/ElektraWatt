@@ -14,8 +14,8 @@
 
 use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::offer_view_words;
 use ew_viewmodel::shell::part_chooser::{PART_ROWS, PartChooser};
+use ew_viewmodel::shell::parts::offer_view_words;
 use ew_viewmodel::strings;
 use ew_viewmodel::{count_key, key};
 use serde_json::json;
@@ -730,7 +730,10 @@ pub(crate) fn follows_line(ui: &mut Ui, text: &str, marked: bool) {
 
 /// What follows a change in its sections, each its heading and its lines ([`follows_heading`], [`follows_line`]):
 /// Save's question, as the part dialog draws its own.
-pub(crate) fn follows(ui: &mut Ui, sections: &[(String, Vec<ew_viewmodel::dialogs::FollowLine>)]) {
+pub(crate) fn follows(
+    ui: &mut Ui,
+    sections: &[(String, Vec<ew_viewmodel::shell::parts::dialogs::FollowLine>)],
+) {
     for (heading, lines) in sections {
         follows_heading(ui, heading);
         for l in lines {

@@ -6,6 +6,7 @@
 //! fixture catalogue is written by the `ew-api` tests; these tests assert the starter's named rows). No test
 //! pins the number of offers: they assert named rows and their order.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, done, refused};
@@ -83,7 +84,7 @@ fn index_of(s: &ShellModel, pn: &str) -> usize {
 
 /// The `<library>/<item>` text of the offer with part number `pn` (the settings form).
 fn item_text(s: &ShellModel, pn: &str) -> String {
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("no part dialog")
     };
     let o = c.offers.iter().find(|o| o.part_number == pn).expect("the offer");
@@ -123,7 +124,7 @@ fn a_cable_is_offered_cable_parts_only() {
     let cable = "tag:-101W1";
     done(&mut s, "select.set", json!({ "refs": [cable] }));
     done(&mut s, "part.choose", json!({}));
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("no part dialog")
     };
     assert!(c.offers.iter().all(|o| o.kind == "cable"), "only cables");
@@ -735,7 +736,7 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
         let prefix = if i == n - 1 { "open " } else { "dialog " };
         assert_eq!(lines(&s, prefix), [title]);
         if i == n - 2 {
-            let Some(Dialog::PartChoose(c)) = s.dialog() else {
+            let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
                 panic!("the part dialog")
             };
             assert!(
@@ -774,7 +775,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     );
     select(&mut s, "-102F1");
     done(&mut s, "part.replace", json!({}));
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     let c = c.clone();
@@ -870,7 +871,7 @@ fn the_parts_panels_row_offers_replace_in_this_project() {
         .expect("Replace in this project… in the row's menu");
     assert!(replace.enabled, "{:?}", replace.reason);
     done(&mut s, "part.replace", replace.params.clone());
-    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog: {:?}", s.dialog());
     };
     let ew_viewmodel::ew_api::PartTarget::Devices { devices, .. } = &c.target else {

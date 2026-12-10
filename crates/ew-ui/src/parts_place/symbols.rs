@@ -39,10 +39,7 @@ pub(super) fn symbol_shelf(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Eve
 }
 
 /// A row of the Symbols shelf: the symbol's name and what it is, where it lives at the right.
-pub(super) fn symbol_row(
-    ui: &mut Ui,
-    s: &ew_viewmodel::shell::parts_place::SymbolFound,
-) -> egui::Response {
+pub(super) fn symbol_row(ui: &mut Ui, s: &ew_viewmodel::shell::parts_place::SymbolFound) -> egui::Response {
     let t = theme::current(ui.ctx());
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 2.0 * t.size_row), Sense::click());
     let painter = ui.painter_at(rect);

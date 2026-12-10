@@ -928,7 +928,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
     use crate::shell::CardOrigin;
     let card = shell.property_grid().card()?;
     // A macro card's line ends with its conflicts, also when a prevent rule refused it.
-    if let CardOrigin::Macro(m) = &card.origin {
+    if let Some(m) = card.origin.macro_insert() {
         let head = match card.failed_lead() {
             Some(lead) => match lead.rule {
                 Some(rule) => format!(
@@ -988,7 +988,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         // The Preview tab's title (a table card's gesture title) and its summary line, as the window shows them.
         CardOrigin::Bulk { .. }
         | CardOrigin::Table { .. }
-        | CardOrigin::Macro(_)
+        | CardOrigin::Parts(_)
         | CardOrigin::PasteVersions(_)
         | CardOrigin::PasteUpdate { .. }
         | CardOrigin::TableImport(_)

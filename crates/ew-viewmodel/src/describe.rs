@@ -1680,59 +1680,8 @@ fn wiring_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
 }
 
-fn on_off(b: bool) -> &'static str {
+pub(crate) fn on_off(b: bool) -> &'static str {
     if b { "on" } else { "off" }
-}
-
-/// The part dialog's lines.
-fn part_choose_lines(c: &crate::shell::part_chooser::PartChooser, lines: &mut Vec<String>) {
-    let q = &c.query;
-    lines.push(format!(
-        "  query \"{}\" kind {} category {} fits {} view {} inactive {}",
-        user(&q.text),
-        c.kind_word(),
-        c.category_word(),
-        on_off(q.fits_only),
-        q.view.word(),
-        on_off(q.include_inactive)
-    ));
-    let shown = c.shown().min(crate::shell::part_chooser::PART_ROWS);
-    lines.push(format!("  results showing {} to {shown}", usize::from(shown > 0)));
-    for (i, o) in c.offers.iter().take(shown).enumerate() {
-        let source = if o.held {
-            "project".to_owned()
-        } else {
-            format!(
-                "library \"{}\"",
-                user(&o.library.as_ref().map_or_else(String::new, |l| l.1.clone()))
-            )
-        };
-        let mut line = format!(
-            "  result {} \"{}\" \"{}\" \"{}\" {source} compatible {}",
-            i + 1,
-            user(&o.part_number),
-            user(&o.manufacturer),
-            user(&o.description),
-            o.fit.word()
-        );
-        if o.favourite {
-            line.push_str(" favourite");
-        }
-        if let Some(Some(why)) = c.misfits.get(i) {
-            line.push_str(&format!(" greyed \"{}\"", user(why)));
-        }
-        if c.is_in_use(o) {
-            line.push_str(" in-use");
-        }
-        if c.cursor == Some(i) {
-            line.push_str(" cursor");
-        }
-        lines.push(line);
-    }
-    // The parts that cannot stand there, counted while the list leaves them out.
-    if c.shown() < c.offers.len() {
-        lines.push(format!("  cannot {}", c.offers.len() - c.shown()));
-    }
 }
 
 /// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its

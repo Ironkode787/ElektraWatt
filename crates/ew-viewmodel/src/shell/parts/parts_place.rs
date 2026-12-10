@@ -12,6 +12,7 @@
 //! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_editor`); the list's
 //! Symbols shelf lists the symbols to open.
 
+use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::commands::KeepPart;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
 use ew_api::part_fields::{Group, PartLack};
@@ -369,7 +370,7 @@ impl ShellModel {
             return;
         }
         let origin = match self.dialog.take() {
-            Some(Dialog::PartChoose(c)) => Origin::Chooser(c),
+            Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Origin::Chooser(c),
             Some(Dialog::Form(f))
                 if crate::shell::forms::chooses_cable_type(&f)
                     || f.action == crate::shell::forms::BUS_CABLE =>
@@ -726,7 +727,7 @@ impl ShellModel {
                 self.dialog = None;
                 let out = self.save_many(false);
                 // A Save that asks first stops here: its question is open.
-                let asks = matches!(self.dialog, Some(Dialog::SavePart(_)));
+                let asks = matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))));
                 (out != Outcome::Done || asks).then_some(out)
             }
             Ok(Some("cancel")) => {
@@ -739,10 +740,10 @@ impl ShellModel {
             Ok(Some(_)) => Some(failed(key!("error-bad-param"), &["card"])),
             Ok(None) => Some(match self.mode {
                 crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
-                crate::shell::Mode::Gui => self.open_dialog(Dialog::ConfirmLeavePart {
+                crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
                     number: numbers.join(", "),
                     next: Some((action, p.clone())),
-                }),
+                })),
             }),
         }
     }
@@ -1312,7 +1313,7 @@ impl ShellModel {
                 let out = self.act_parts_save(&Map::new());
                 // A Save that asks first stays: its question is open over the sheet.
                 if out != Outcome::Done
-                    || matches!(self.dialog, Some(Dialog::SavePart(_)))
+                    || matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))))
                     || self
                         .parts_place
                         .as_deref()
@@ -1329,7 +1330,10 @@ impl ShellModel {
                 return match self.mode {
                     crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
                     crate::shell::Mode::Gui => {
-                        self.open_dialog(Dialog::ConfirmLeavePart { number, next: None })
+                        self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
+                            number,
+                            next: None,
+                        }))
                     }
                 };
             }
@@ -1348,7 +1352,7 @@ impl ShellModel {
         match place.origin {
             Origin::Project | Origin::Station | Origin::Browser | Origin::Finding { .. } => {}
             Origin::Chooser(c) => {
-                self.dialog = Some(Dialog::PartChoose(c));
+                self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(c)));
                 self.dialog_gen += 1;
                 self.part_refresh();
             }
@@ -1403,7 +1407,9 @@ impl ShellModel {
                 if !flag(p, "confirm") {
                     return match self.mode {
                         crate::shell::Mode::Headless => failed(key!("error-part-remove-confirm"), &[]),
-                        crate::shell::Mode::Gui => self.open_dialog(Dialog::ConfirmRemovePart { number }),
+                        crate::shell::Mode::Gui => {
+                            self.open_dialog(Dialog::Parts(PartsDialog::ConfirmRemovePart { number }))
+                        }
                     };
                 }
                 let (Some(session), _) = self.parts_session_mut() else {
@@ -1413,7 +1419,10 @@ impl ShellModel {
                     Ok(r) => r,
                     Err(e) => return draft_refusal(e),
                 };
-                if matches!(&self.dialog, Some(Dialog::ConfirmRemovePart { .. })) {
+                if matches!(
+                    &self.dialog,
+                    Some(Dialog::Parts(PartsDialog::ConfirmRemovePart { .. }))
+                ) {
                     self.dialog = None;
                 }
                 if let Some(place) = self.parts_place.as_deref_mut() {
@@ -1682,7 +1691,7 @@ impl ShellModel {
                 self.parts_place = None;
                 chooser.query.text = number.clone();
                 chooser.cursor = None;
-                self.dialog = Some(Dialog::PartChoose(chooser));
+                self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(chooser)));
                 self.dialog_gen += 1;
                 self.part_refresh();
                 let pick = Map::from_iter([("part".to_owned(), Value::String(number))]);

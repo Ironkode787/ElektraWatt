@@ -64,7 +64,7 @@ impl DialogButton {
     }
 
     /// The same button with `label` (a label with its arguments).
-    fn with_label(self, label: String) -> DialogButton {
+    pub(crate) fn with_label(self, label: String) -> DialogButton {
         DialogButton { label, ..self }
     }
 
@@ -194,14 +194,9 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // A dialog of outputs': its own read.
         Dialog::Outputs(d) => model.lens::<crate::shell::outputs::State>().dialog_spec(d),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
-        Dialog::ConfirmRemovePart { number } => remove_part_spec(number),
-        Dialog::ConfirmLeavePart { number, next } => leave_part_spec(number, next.as_ref()),
-        Dialog::SavePart(card) => save_part_spec(card),
+        // A dialog of parts': its own read.
+        Dialog::Parts(d) => model.lens::<crate::shell::parts::State>().dialog_spec(d),
         Dialog::ConfirmReplaceDxf { dir, folder, files } => replace_dxf_spec(dir, folder, *files),
-        // Choose (Enter, the active row) and Cancel; the list and the filters are the dialog's.
-        // An empty search is said once, in the list (not here); Choose is disabled while the list is
-        // empty, with its reason.
-        Dialog::PartChoose(c) => part_choose_spec(c),
         Dialog::ImportEplan { path, name, step } => import_eplan_spec(path, name, step),
         // Which station takes a module: the last one given a module first (Enter), the others, Cancel.
         Dialog::ChooseStation { card, tag, stations } => {
@@ -467,231 +462,6 @@ fn purge_spec(files: &[String]) -> DialogSpec {
     }
 }
 
-/// Taking the open part `number` of Parts out of My parts: Cancel the Primary, Remove apart; what goes and what stays
-/// in one sentence.
-fn remove_part_spec(number: &str) -> DialogSpec {
-    DialogSpec {
-        danger: Some(DialogButton::new(
-            key!("dialog-remove"),
-            DialogAnswer::Action("parts.remove", json!({ "confirm": true })),
-        )),
-        asks: true,
-        ..small(
-            strings::format(key!("confirm-part-remove-title"), &[number]),
-            vec![strings::text(key!("confirm-part-remove-text")).to_owned()],
-            cancel(),
-        )
-    }
-}
-
-/// Back of Parts with the open part `number`'s changes not saved: Save the Primary, Stay, and Discard apart.
-fn leave_part_spec(
-    number: &str,
-    next: Option<&(&'static str, serde_json::Map<String, Value>)>,
-) -> DialogSpec {
-    // Another part opened while values typed into several parts are not saved: the action again, the values saved or
-    // dropped first.
-    let answer = |back: Value, card: &str| match next {
-        None => DialogAnswer::Action("parts.back", back),
-        Some((action, params)) => {
-            let mut params = params.clone();
-            params.insert("card".to_owned(), Value::String(card.to_owned()));
-            DialogAnswer::Action(action, Value::Object(params))
-        }
-    };
-    DialogSpec {
-        title: strings::format(key!("confirm-part-leave-title"), &[number]),
-        body: vec![strings::text(key!("confirm-part-leave-text")).to_owned()],
-        primary: DialogButton::new(key!("dialog-save"), answer(json!({ "save": true }), "apply")),
-        secondary: vec![DialogButton::new(key!("dialog-stay"), DialogAnswer::Dismiss)],
-        danger: Some(DialogButton::new(
-            key!("dialog-discard"),
-            answer(json!({ "discard": true }), "cancel"),
-        )),
-        start: Vec::new(),
-        asks: true,
-        form: false,
-    }
-}
-
-/// The devices a Save changes, as its question names them: by their tags where one or two, else counted.
-fn devices_named(card: &crate::properties::PartCard) -> String {
-    match card.devices.len() {
-        1 | 2 => card.devices.join(", "),
-        n => strings::format_count(crate::count_key!("save-part-devices"), n),
-    }
-}
-
-/// One line of what follows a change, as the part dialog and Save's question show it (doc 07 §5.4, §5.11): its words,
-/// and whether it carries the warning mark (a drawing that changes, a wire that changes, a fault a check then reports).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct FollowLine {
-    /// The words.
-    pub text: String,
-    /// Whether it carries the warning mark.
-    pub marked: bool,
-}
-
-impl FollowLine {
-    /// A line without the mark.
-    pub fn plain(text: impl Into<String>) -> FollowLine {
-        FollowLine {
-            text: text.into(),
-            marked: false,
-        }
-    }
-
-    /// A line with the warning mark.
-    pub fn marked(text: impl Into<String>) -> FollowLine {
-        FollowLine {
-            text: text.into(),
-            marked: true,
-        }
-    }
-}
-
-/// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections, each a heading and its
-/// lines as the part dialog draws what follows: on the pages (each device a line of its own, with the pins that take
-/// other names on its page, the wires on them that stay connected and the cross-references that follow; the drawing of
-/// a device that changes and each box drawn anew, a socket a bus line ends at), the part (its fields that change, what
-/// My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts list's lines
-/// that change, or that none does).
-pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Vec<FollowLine>)> {
-    let mut pages: Vec<FollowLine> = (card.devices.iter())
-        .map(|d| {
-            FollowLine::plain(
-                (card.pins.iter())
-                    .find(|(tag, _)| tag == d)
-                    .map_or_else(|| d.clone(), |(_, line)| strings::render(line)),
-            )
-        })
-        .collect();
-    // Where the project refuses the change, what is connected would not stay so: the refusal says what. Where pins take
-    // other names, each device's line says which wires stay connected.
-    if card.blocked.is_none() && card.pins.is_empty() {
-        pages.push(FollowLine::plain(strings::text(key!("save-part-connected"))));
-    }
-    // A drawing that changes is marked, as the part dialog marks it.
-    pages.extend(card.drawn.iter().map(|t| FollowLine::marked(strings::render(t))));
-    pages.extend(card.boxes.iter().map(|t| FollowLine::plain(strings::render(t))));
-    if !card.lost.is_empty() {
-        pages.push(FollowLine::marked(strings::format(
-            key!("part-card-lost"),
-            &[&card.lost.join(", ")],
-        )));
-    }
-    let mut part: Vec<String> = (card.fields.iter())
-        .map(|(member, old, new)| {
-            strings::format(
-                key!("part-card-field"),
-                &[
-                    &strings::render(member),
-                    &strings::render(old),
-                    &strings::render(new),
-                ],
-            )
-        })
-        .collect();
-    if !card.kept.is_empty() {
-        part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
-    }
-    // A part of My parts: another project keeps its own copy until it takes the change.
-    if !card.saves.is_empty() {
-        part.push(strings::text(key!("save-part-other-projects")).to_owned());
-    }
-    let lists: Vec<String> = [
-        card.removed
-            .iter()
-            .map(|r| strings::format(key!("part-card-removed"), &[&strings::render(r)]))
-            .collect::<Vec<_>>(),
-        card.added
-            .iter()
-            .map(|r| strings::format(key!("part-card-added"), &[&strings::render(r)]))
-            .collect(),
-        card.changed
-            .iter()
-            .map(|r| strings::format(key!("part-card-changed"), &[&strings::render(r)]))
-            .collect(),
-    ]
-    .concat();
-    let lists = if lists.is_empty() {
-        vec![strings::text(key!("save-part-lists-none")).to_owned()]
-    } else {
-        lists
-    };
-    let sections = [
-        (strings::text(key!("save-part-pages")).to_owned(), pages),
-        (
-            strings::text(key!("save-part-part")).to_owned(),
-            part.into_iter().map(FollowLine::plain).collect(),
-        ),
-        (
-            strings::text(key!("save-part-lists")).to_owned(),
-            lists.into_iter().map(FollowLine::plain).collect(),
-        ),
-    ];
-    // Each line a sentence of its own, as the part dialog's lines are.
-    (sections.into_iter())
-        .map(|(heading, lines)| {
-            let lines = (lines.into_iter())
-                .map(|l| FollowLine {
-                    text: strings::sentence(&l.text),
-                    ..l
-                })
-                .collect();
-            (heading, lines)
-        })
-        .collect()
-}
-
-/// The lead of a Save that asks first: that nothing is saved yet, and what its yes writes.
-fn save_part_lead(card: &crate::properties::PartCard) -> String {
-    if card.saves.is_empty() {
-        strings::text(key!("save-part-lead-here")).to_owned()
-    } else {
-        crate::preview::part_save_lead(card)
-    }
-}
-
-/// A Save that asks first in words, its lead then each section of [`save_part_sections`] on one line, its heading
-/// before its lines: a script's refusal and the transcript's dialog.
-pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
-    std::iter::once(save_part_lead(card))
-        .chain(save_part_sections(card).into_iter().map(|(heading, lines)| {
-            let lines: Vec<String> = lines.into_iter().map(|l| l.text).collect();
-            strings::format(key!("part-form-message"), &[&heading, &lines.join(" ")])
-        }))
-        .collect()
-}
-
-/// A Save that changes what is drawn or connected (doc 07 §5.4): headed by what its yes does, its body its lead, then
-/// the window draws [`save_part_sections`] as the part dialog draws what follows; Save and change… the Primary
-/// (`parts.save {confirm: true}`), Cancel beside it.
-fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
-    let devices = devices_named(card);
-    DialogSpec {
-        title: strings::format(
-            key!("save-part-title"),
-            &[&strings::render(&card.title), &devices],
-        ),
-        body: vec![save_part_lead(card)],
-        primary: DialogButton {
-            // Greyed where the project refuses the change: its words stand over the buttons in the error colour.
-            disabled: card.blocked_words(),
-            ..DialogButton::new(
-                key!("save-part-yes"),
-                DialogAnswer::Action("parts.save", json!({ "confirm": true })),
-            )
-            .with_label(strings::format(key!("save-part-yes"), &[&devices]))
-        },
-        secondary: vec![cancel()],
-        danger: None,
-        start: Vec::new(),
-        asks: true,
-        form: true,
-    }
-}
-
 /// Replacing the earlier DXF set of the folder `folder` (`dir` as `file.export_dxf` takes it), `files` files: Cancel
 /// the Primary, Replace apart; what goes in one sentence.
 fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
@@ -709,30 +479,6 @@ fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
             )],
             cancel(),
         )
-    }
-}
-
-/// Choose part: a form with Choose (Replace where a part is replaced, Add where one is added), disabled while the list is
-/// empty, and Cancel.
-fn part_choose_spec(c: &crate::shell::part_chooser::PartChooser) -> DialogSpec {
-    let label = if c.adds() {
-        key!("dialog-part-add-button")
-    } else if c.another || c.replacing.is_some() {
-        key!("dialog-part-replace-button")
-    } else {
-        key!("dialog-part-choose-button")
-    };
-    let mut choose = DialogButton::new(label, DialogAnswer::Action("part.pick", Value::Null));
-    if c.offers.is_empty() {
-        choose.disabled = Some(strings::text(key!("part-choose-nothing")).to_owned());
-    } else if c.cursor.is_none() {
-        // No row is chosen for the person; Choose waits for one.
-        choose.disabled = Some(strings::text(key!("reason-part-choose-none")).to_owned());
-    }
-    DialogSpec {
-        secondary: vec![cancel()],
-        form: true,
-        ..small(c.title(), Vec::new(), choose)
     }
 }
 

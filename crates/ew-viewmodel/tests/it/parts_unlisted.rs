@@ -6,6 +6,7 @@
 //! opens the list and a toast says how many devices have no part and are not listed; its Select them selects exactly
 //! the devices that the check's "Device without part" group names, so Edit ▸ Choose part… gives them one.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use std::collections::BTreeSet;
@@ -87,7 +88,7 @@ fn type_not_known_yet_lists_the_devices_left_out() {
         json!({"entry": toast.serial, "action": "list_unlisted"}),
     );
     assert_eq!(s.selection().items.len(), 1, "the contact without a part");
-    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     assert!(c.naming, "on Type not known yet…'s description field");

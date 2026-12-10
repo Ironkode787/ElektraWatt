@@ -510,13 +510,13 @@ impl PlaceView {
                                     }
                                     // The foot keeps its line, empty or not, so that a message moves no field.
                                     ui.add_space(t.space_3);
-                                    let foot = open.foot_message().map(|m| {
-                                        ew_viewmodel::shell::parts_place::Says {
-                                            kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
-                                            line: m.clone(),
-                                            whole: m,
-                                        }
-                                    });
+                                    let foot =
+                                        open.foot_message()
+                                            .map(|m| ew_viewmodel::shell::parts_place::Says {
+                                                kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
+                                                line: m.clone(),
+                                                whole: m,
+                                            });
                                     crate::parts_sheet::message_line(ui, foot.as_ref());
                                     // Breathing room past the foot message, or runway so a late Contents link can align to the top.
                                     let pad = anchored_top.map_or(min_pad, |top| {

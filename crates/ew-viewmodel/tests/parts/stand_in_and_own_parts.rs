@@ -6,6 +6,7 @@
 //! dialog with its field; Make variable says what it is; Remove from my parts library… in the search under "delete
 //! part" and "remove part"; New part… on the PLC tab. On the sample's 102, its contactor -102Q1.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, done};
@@ -51,7 +52,7 @@ fn the_stand_in_part_and_an_own_part_are_found_where_a_person_looks() {
     // Type not known yet… opens the part dialog of the selection with its field open.
     done(&mut s, "part.placeholder", json!({}));
     assert!(
-        matches!(s.dialog(), Some(Dialog::PartChoose(c)) if c.naming),
+        matches!(s.dialog(), Some(Dialog::Parts(PartsDialog::PartChoose(c))) if c.naming),
         "{:?}",
         s.dialog().map(|_| "another dialog")
     );

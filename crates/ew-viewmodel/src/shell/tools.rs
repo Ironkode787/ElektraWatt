@@ -2912,7 +2912,9 @@ mod refused_card {
         let macro_card = refused(
             "macro.insert",
             PreviewRefusal::command_rule_first(prevented),
-            CardOrigin::Macro(Box::new(insert)),
+            CardOrigin::Parts(crate::shell::parts::dialogs::PartsCardOrigin::Macro(Box::new(
+                insert,
+            ))),
         );
         let target_twice = CmdError::invalid_params(
             "fields.set",

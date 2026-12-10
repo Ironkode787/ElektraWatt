@@ -5,6 +5,7 @@
 //! part… asks What is it? first; a card's start presets the sheet; the person types what the journey names and saves.
 //! The part is then offered where its kind is offered, and Ready for lacks nothing for what the journey makes it for.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common::{Tmp, cursor, done, form, grid_point, tables};
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
@@ -612,7 +613,7 @@ fn back_with_changes_not_saved_asks_save_discard_or_stay() {
     assert!(
         matches!(
             s.dialog(),
-            Some(ew_viewmodel::shell::Dialog::ConfirmLeavePart { .. })
+            Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
         ),
         "Back asks first"
     );
@@ -771,7 +772,7 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     );
     let (rev, file) = (s.revision(), mine(&tmp));
     done(&mut s, "parts.save", json!({}));
-    let Some(Dialog::SavePart(card)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::SavePart(card))) = s.dialog() else {
         panic!("Save asks first: {:?}", s.dialog())
     };
     assert_eq!(card.devices.len(), 1, "{card:?}");
@@ -783,13 +784,13 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     );
     // Per device the pins that change on its page, a line of its own under On the pages, and that another project keeps
     // its copy until it says Update.
-    let sections = ew_viewmodel::dialogs::save_part_sections(card);
+    let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(card);
     assert!(
         sections[0].0 == "On the pages"
             && (sections[0].1.iter()).any(|l| l.text.starts_with(&format!("{} on page ", card.devices[0]))),
         "{sections:?}"
     );
-    let body = ew_viewmodel::dialogs::save_part_lines(card).join(" ");
+    let body = ew_viewmodel::shell::parts::dialogs::save_part_lines(card).join(" ");
     assert!(
         body.contains(&format!("{} on page ", card.devices[0]))
             && body.contains("pin 13 becomes 23, pin 14 becomes 24")

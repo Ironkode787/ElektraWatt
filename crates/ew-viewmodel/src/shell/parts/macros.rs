@@ -19,6 +19,7 @@
 //! purge refuses). In the window the dialog is the confirmation (not undoable); a read-only library refuses before
 //! anything is written. `props.make_variable` remembers the focused property row as a variable of the next save.
 
+use crate::shell::parts::dialogs::PartsCardOrigin;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -675,7 +676,7 @@ impl ShellModel {
             targets: changes,
             changes,
             reason: key!("reason-macro-insert"),
-            origin: CardOrigin::Macro(Box::new(MacroInsert {
+            origin: CardOrigin::Parts(PartsCardOrigin::Macro(Box::new(MacroInsert {
                 key: key.to_owned(),
                 name: detail.name,
                 page,
@@ -685,7 +686,7 @@ impl ShellModel {
                 value_sets: detail.value_sets,
                 fields,
                 conflicts,
-            })),
+            }))),
         });
         Outcome::Done
     }
@@ -697,7 +698,9 @@ impl ShellModel {
             Ok(v) => v.filter(|v| !v.is_empty()).map(str::to_owned),
             Err(e) => return e,
         };
-        let Some(CardOrigin::Macro(m)) = self.property_grid.card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Parts(PartsCardOrigin::Macro(m))) =
+            self.property_grid.card().map(|c| c.origin.clone())
+        else {
             return Outcome::refused(key!("reason-no-card"));
         };
         let typed = literals(&m);
@@ -717,7 +720,9 @@ impl ShellModel {
             Ok(v) => v.map(|v| v.trim().to_owned()).unwrap_or_default(),
             Err(e) => return e,
         };
-        let Some(CardOrigin::Macro(m)) = self.property_grid.card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Parts(PartsCardOrigin::Macro(m))) =
+            self.property_grid.card().map(|c| c.origin.clone())
+        else {
             return Outcome::refused(key!("reason-no-card"));
         };
         if !m.fields.iter().any(|f| f.name == name) {
@@ -746,7 +751,7 @@ impl ShellModel {
             let Card { preview, edit, .. } = card;
             return self.commit(&edit.command, Kept::Card(preview, None));
         }
-        let CardOrigin::Macro(m) = card.origin else {
+        let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = card.origin else {
             return Outcome::Done;
         };
         let typed = literals(&m);

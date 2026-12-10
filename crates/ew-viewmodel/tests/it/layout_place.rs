@@ -8,6 +8,7 @@
 //! target snapping, Shift and the 1 mm grid; -201K1-Q2's slot on Rail 2 against `layout.place_assembly`; Tab and
 //! Shift+Tab, the live region, the nudges, R, X, Delete, Lock and Unlock.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 use ew_viewmodel::key;
 
@@ -2047,7 +2048,7 @@ fn replace_part_on_a_placement_acts_on_its_device() {
         .expect("Replace part… in the placement's menu");
     assert!(replace.enabled, "{:?}", replace.reason);
     done(&mut shell, "part.replace", json!({}));
-    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = shell.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(c))) = shell.dialog() else {
         panic!("the part dialog: {:?}", shell.dialog());
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
@@ -2084,7 +2085,7 @@ fn the_realised_part_row_offers_replace_part() {
     );
     // What the entry runs: the part dialog of the device the placement places.
     done(&mut shell, "part.choose", json!({ "use": 0 }));
-    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = shell.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(c))) = shell.dialog() else {
         panic!("the part dialog: {:?}", shell.dialog());
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));

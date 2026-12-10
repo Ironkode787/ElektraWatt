@@ -28,6 +28,7 @@ use ew_viewmodel::preview::PreviewNotice;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
@@ -991,7 +992,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     ));
                 });
             }
-            if let CardOrigin::Macro(m) = &card.origin {
+            if let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin {
                 inset(ui, &mut |ui| macro_block(ui, m, events));
             }
             if let CardOrigin::PasteVersions(c) = &card.origin {
@@ -1003,7 +1004,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         let summary = shell.preview_summary().unwrap_or_default();
         // An import's counts are the toast's sentence; the tab shows the summary and the lists only.
         inset(ui, &mut |ui| components::live_line(ui, &summary, false));
-        if let CardOrigin::Macro(m) = &card.origin {
+        if let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin {
             inset(ui, &mut |ui| macro_block(ui, m, events));
         }
         if let CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {

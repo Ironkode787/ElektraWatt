@@ -6,6 +6,7 @@
 //! entry from the keyboard alone (override the description of folio 101, see the finding, reset, undo), the exact
 //! counts of the window host, and the accessible-name walker after every step.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support;
 
 use egui::{Key, Modifiers};
@@ -468,7 +469,7 @@ fn the_parts_row_chooses_a_part_copy_with_the_mouse() {
     assert!(
         matches!(
             h.state().shell().dialog(),
-            Some(ew_viewmodel::shell::Dialog::PartChoose(_))
+            Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(_)))
         ),
         "the part dialog"
     );

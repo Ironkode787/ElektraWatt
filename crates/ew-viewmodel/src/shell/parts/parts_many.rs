@@ -8,6 +8,7 @@
 //! `parts.discard` drops what was typed. `parts.export {path?}` writes the selected parts, or the open one, as a table
 //! of their declared fields, which Import… reads back as the same.
 
+use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::output::{CsvOptions, Preset, Table, TableCell, TableColumn, TableRow};
 use ew_api::parts::Lives;
 use ew_api::{PartDraftError, PartSheet};
@@ -233,7 +234,7 @@ impl ShellModel {
     /// One Save of parts of his own, one or several (doc 07 §3.1, §5.4): planned first
     /// ([`ew_api::Session::own_parts_save`]). Where the project's change alters what is drawn or connected
     /// ([`ew_api::UpdatePlan::asks_first`]) and `confirm` is off, nothing is written: the window asks in a dialog
-    /// ([`Dialog::SavePart`]) whose yes is this Save with `confirm`, and a script is refused in words that say what it
+    /// ([`PartsDialog::SavePart`](super::dialogs::PartsDialog::SavePart)) whose yes is this Save with `confirm`, and a script is refused in words that say what it
     /// would change. Else My parts is written and the project's step committed at once, one undo step; the toast says
     /// what was saved and which devices have the change. `title` heads the question, `said` is the toast of several.
     pub(in crate::shell) fn save_own(
@@ -373,7 +374,7 @@ impl ShellModel {
         devices.into_iter().map(|d| self.tag_of(d)).collect()
     }
 
-    /// A Save that changes what is drawn or connected: asked in a dialog in the window ([`Dialog::SavePart`]), refused
+    /// A Save that changes what is drawn or connected: asked in a dialog in the window ([`PartsDialog::SavePart`](super::dialogs::PartsDialog::SavePart)), refused
     /// in words to a script, which answers it with `parts.save {confirm: true}`. A change the project refuses
     /// ([`PartCard::blocked`]) is said in the dialog in the error colour, its button greyed, and refused in the same
     /// words to a script and to a `confirm`ed Save.
@@ -384,7 +385,8 @@ impl ShellModel {
         }
         match (self.mode, blocked) {
             (crate::shell::Mode::Gui, blocked) => {
-                let out = self.open_dialog(crate::shell::Dialog::SavePart(Box::new(card)));
+                let out =
+                    self.open_dialog(crate::shell::Dialog::Parts(PartsDialog::SavePart(Box::new(card))));
                 // Refused, with the question open: its words stand beside the greyed button.
                 match blocked {
                     Some(why) => {
@@ -401,7 +403,7 @@ impl ShellModel {
                 reason: strings::keyed(
                     key!("reason-parts-save-asks"),
                     vec![ew_api::TextArg::Plain(
-                        crate::dialogs::save_part_lines(&card).join(" "),
+                        super::dialogs::save_part_lines(&card).join(" "),
                     )],
                 ),
             },

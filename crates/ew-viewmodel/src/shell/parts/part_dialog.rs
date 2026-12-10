@@ -3,7 +3,7 @@
 
 //! The part selection dialog, and the words and presets Parts shares with it.
 //!
-//! **Choosing**. `part.choose {target?, use?, add?}` opens [`Dialog::PartChoose`] for the property
+//! **Choosing**. `part.choose {target?, use?, add?}` opens [`PartsDialog::PartChoose`](super::dialogs::PartsDialog::PartChoose) for the property
 //! grid's devices (a part use `use` is replaced, the device's own part without `use`; `add` adds a part to the device,
 //! its own part kept, doc 07 §5.11; a device without part uses takes the part as its own), the strip editor's
 //! marked terminal rows (their Part cell: every part use replaced), a Bridge part cell or an accessory Part cell (the
@@ -15,6 +15,7 @@
 //! A part is changed and made in Parts ([`super::parts_place`]); this module keeps what both use: a part's words, its
 //! card's changed members in words, the presets of a new station's part and a new plug's description.
 
+use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::commands::{AssignPart, KindName, OnRail, SetFields};
 use ew_api::output::{Id, NavKind, Uuid};
 use ew_api::{
@@ -47,7 +48,7 @@ pub struct ReplaceWords {
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
     /// What happens on the layout, a line the rail cannot make room for marked.
-    pub layout: Vec<crate::dialogs::FollowLine>,
+    pub layout: Vec<super::dialogs::FollowLine>,
     /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
     /// choice is taken).
     pub crowded: bool,
@@ -291,10 +292,10 @@ impl ShellModel {
                 .map(|d| strings::render(&drawing_words(&tag, d))),
             // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
             layout: (plan.layout.iter())
-                .map(|t| crate::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
+                .map(|t| super::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
                 .chain(
                     (plan.rail.iter())
-                        .map(|t| crate::dialogs::FollowLine::marked(strings::sentence(&strings::render(t)))),
+                        .map(|t| super::dialogs::FollowLine::marked(strings::sentence(&strings::render(t)))),
                 )
                 .collect(),
             crowded: plan.crowded || c.unplace,
@@ -334,7 +335,7 @@ impl ShellModel {
     /// The open part dialog.
     fn part_chooser(&self) -> Option<&PartChooser> {
         match &self.dialog {
-            Some(Dialog::PartChoose(c)) => Some(c),
+            Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Some(c),
             _ => None,
         }
     }
@@ -787,7 +788,7 @@ impl ShellModel {
             in_use,
             notes: Vec::new(),
         };
-        let out = self.open_dialog(Dialog::PartChoose(Box::new(chooser)));
+        let out = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(Box::new(chooser))));
         self.part_refresh();
         out
     }
@@ -804,7 +805,7 @@ impl ShellModel {
             Some(Some(v)) => Some(v),
             None => None,
         };
-        let Some(Dialog::PartChoose(c)) = &mut self.dialog else {
+        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-no-part-dialog"));
         };
         if let Some(t) = t {
@@ -1035,7 +1036,7 @@ impl ShellModel {
         }
         // Without a description its field opens, to be named.
         let Some(description) = description else {
-            if let Some(Dialog::PartChoose(c)) = &mut self.dialog {
+            if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
                 c.naming = true;
             }
             return Outcome::Done;
@@ -1068,7 +1069,9 @@ impl ShellModel {
         };
         self.settings.toggle_favourite_part(&item_text(item));
         self.save_settings();
-        if let (Some(Dialog::PartChoose(c)), Some(Value::Number(n))) = (&mut self.dialog, p.get("index")) {
+        if let (Some(Dialog::Parts(PartsDialog::PartChoose(c))), Some(Value::Number(n))) =
+            (&mut self.dialog, p.get("index"))
+        {
             c.cursor = n
                 .as_u64()
                 .map(|i| usize::try_from(i).unwrap_or(1).saturating_sub(1));

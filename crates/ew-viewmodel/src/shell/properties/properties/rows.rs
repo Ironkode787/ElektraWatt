@@ -819,7 +819,7 @@ impl ShellModel {
             return self.apply_bulk_card(card);
         }
         // A macro card is the Macros navigator's (`macro.insert`).
-        if matches!(card.origin, CardOrigin::Macro(_)) {
+        if card.origin.macro_insert().is_some() {
             return self.apply_macro_card(card);
         }
         // A table card is a navigator's table gesture.

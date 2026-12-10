@@ -8,6 +8,8 @@ pub(in crate::shell) mod parts;
 pub use parts::{row_changes, row_chip, row_reason, row_sentence};
 pub mod stock;
 pub mod symbol_editor;
+// The dialogs and the card this area alone opens, held by `Dialog::Parts` and `CardOrigin::Parts`.
+pub mod dialogs;
 // The Macros and Libraries navigators, Save as macro… and Make variable.
 pub(in crate::shell) mod macros;
 pub mod part_dialog;

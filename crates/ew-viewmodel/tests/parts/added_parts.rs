@@ -6,6 +6,7 @@
 //! arms a contact of the added part; Replace part…'s "Add it to … instead"; Remove part; and a piece's pin named in its
 //! drawing. Every part here is made in Parts by the test, on a writable copy of the sample, folio 101.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, at, done, state, tables};
@@ -217,7 +218,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     // Add part…
     done(&mut s, "part.choose", json!({"add": true}));
     match s.dialog() {
-        Some(Dialog::PartChoose(c)) => assert_eq!(c.title(), format!("Add a part to {tag}")),
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => assert_eq!(c.title(), format!("Add a part to {tag}")),
         other => panic!("the part dialog: {other:?}"),
     }
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
@@ -251,7 +252,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
 /// The offer of part `number` in the open part dialog.
 fn offer(s: &ShellModel, number: &str) -> usize {
     match s.dialog() {
-        Some(Dialog::PartChoose(c)) => c
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => c
             .offers
             .iter()
             .position(|o| o.part_number == number)
@@ -408,7 +409,7 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         // On A's own row the dialog offers P as one that cannot stand there, with the reason; picked all the same, it
         // is refused naming the device and the part, never a parameter's item.
         let idx = offer_on_row(&mut s, &reference, 1, p);
-        let Some(Dialog::PartChoose(c)) = s.dialog() else {
+        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
             panic!("{reference}: the part dialog");
         };
         let why = c.misfits[idx].clone().unwrap_or_default();
@@ -543,7 +544,7 @@ fn choose_part_on_a_device_with_only_an_added_part_gives_it_its_own() {
     done(&mut s, "select.set", json!({"ids": [switch.id.to_string()]}));
     done(&mut s, "part.choose", json!({}));
     match s.dialog() {
-        Some(Dialog::PartChoose(c)) => {
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
             assert!(!c.adds(), "Choose part… gives the device its own part");
             assert_eq!(c.title(), format!("A part for {tag}"));
         }

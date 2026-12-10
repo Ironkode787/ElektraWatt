@@ -10,8 +10,8 @@
 use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts::{PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts_place::PartsPlace;
 use ew_viewmodel::shell::parts::stock::{StockPlace, stock_rule};
+use ew_viewmodel::shell::parts_place::PartsPlace;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::{Value, json};
 

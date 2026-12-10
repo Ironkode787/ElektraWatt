@@ -8,6 +8,7 @@ use crate::own_parts::{
     cp_labels, cursor_k, edit_part, fill, make_card, make_head_station, make_port_device, new_project,
     page_texts, place_box, press, press_cp, records,
 };
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::relays_paste_and_ip_wires::{key, typed};
 use crate::support::Tmp;
 
@@ -211,7 +212,7 @@ fn the_question_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its
     d.settle();
     press(&mut d, "Save");
     let card = match d.shell_mut().dialog().cloned() {
-        Some(Dialog::SavePart(p)) => *p,
+        Some(Dialog::Parts(PartsDialog::SavePart(p))) => *p,
         other => panic!("Save asks first: {other:?}"),
     };
     let said = |texts: &[ew_viewmodel::ew_api::Text]| -> Vec<String> {

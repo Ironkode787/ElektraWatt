@@ -7,6 +7,7 @@ use super::{Target, parse_items};
 use crate::key;
 use crate::navigators::table::{accessory_index, strip_route};
 use crate::shell::Frame;
+use crate::shell::parts::dialogs::PartsDialog;
 use crate::shell::what_picker::purposes;
 use crate::shell::{Dialog, Outcome, ShellModel, failed};
 use crate::strings;
@@ -269,7 +270,7 @@ impl ShellModel {
         let Some(project) = &frame.project else {
             return;
         };
-        if let Some(Dialog::PartChoose(c)) = &mut frame.dialog {
+        if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut frame.dialog {
             c.query.favourites = favourites;
             c.query.recent = recent;
             (c.query.purpose_categories, c.query.purpose_kinds) = purposes(&c.query.text);

@@ -41,19 +41,15 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
             }
             lines.push(format!("  pending {}", pending.action));
         }
-        Dialog::ConfirmRemovePart { .. }
-        | Dialog::ConfirmLeavePart { .. }
-        | Dialog::ConfirmReplaceDxf { .. } => {
+        Dialog::ConfirmReplaceDxf { .. } => {
             for line in &spec.body {
                 lines.push(format!("  label \"{line}\""));
             }
         }
-        // Its lead and each section on one line, the heading before its lines.
-        Dialog::SavePart(card) => {
-            for line in crate::dialogs::save_part_lines(card) {
-                lines.push(format!("  label \"{line}\""));
-            }
-        }
+        // A dialog of parts': its own read.
+        Dialog::Parts(d) => model
+            .lens::<crate::shell::parts::State>()
+            .dialog_lines(d, &spec, lines),
         // A dialog of plc's: its own read.
         Dialog::Plc(d) => model
             .lens::<crate::shell::plc::State>()
@@ -97,9 +93,6 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         }
         // At most 20 file names, then "and <n> more".
         Dialog::ConfirmPurge { files, .. } => purge_dialog_lines(files, lines),
-        // The query, the window of results (50 rows, never the total) and the active row's
-        // detail.
-        Dialog::PartChoose(c) => part_choose_lines(c, lines),
         // A dialog of outputs': its own read.
         Dialog::Outputs(d) => model
             .lens::<crate::shell::outputs::State>()

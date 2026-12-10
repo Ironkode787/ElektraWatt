@@ -15,6 +15,7 @@
 //!
 //! No step commits to disk: the dialogs are dismissed, the copies are dropped with their `Tmp`.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
@@ -358,10 +359,10 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::Form(_) => DialogKind::Form,
         Dialog::Recovery { .. } => DialogKind::Recovery,
         Dialog::ConfirmPurge { .. } => DialogKind::ConfirmPurge,
-        Dialog::PartChoose(_) => DialogKind::PartChoose,
-        Dialog::ConfirmRemovePart { .. } => DialogKind::ConfirmRemovePart,
-        Dialog::ConfirmLeavePart { .. } => DialogKind::ConfirmLeavePart,
-        Dialog::SavePart(_) => DialogKind::SavePart,
+        Dialog::Parts(PartsDialog::PartChoose(_)) => DialogKind::PartChoose,
+        Dialog::Parts(PartsDialog::ConfirmRemovePart { .. }) => DialogKind::ConfirmRemovePart,
+        Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }) => DialogKind::ConfirmLeavePart,
+        Dialog::Parts(PartsDialog::SavePart(_)) => DialogKind::SavePart,
         Dialog::ConfirmReplaceDxf { .. } => DialogKind::ConfirmReplaceDxf,
         Dialog::Outputs(OutputsDialog::Print(_)) => DialogKind::Print,
         Dialog::Outputs(OutputsDialog::ExportPdf(_)) => DialogKind::ExportPdf,

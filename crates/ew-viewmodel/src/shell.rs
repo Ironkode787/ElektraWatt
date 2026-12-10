@@ -393,25 +393,8 @@ pub enum Dialog {
         /// The assets they hold (the parameter of the purge).
         assets: Vec<String>,
     },
-    /// Remove… of Parts: the part taken out of My parts, which undo does not bring back; Remove (`parts.remove` with
-    /// `confirm`) or Cancel (Escape), which returns to the part's sheet it was asked from.
-    ConfirmRemovePart {
-        /// Its part number.
-        number: String,
-    },
-    /// Back of Parts with changes not saved: Save (`parts.back` with `save`), Discard (`parts.back` with `discard`)
-    /// or Stay (Escape), which returns to the sheet. With `next`, another part opened (`parts.open`, `parts.new`) while
-    /// values typed into several parts are not saved: Save saves the values and Discard drops them, the action's
-    /// `card`, each then running the action.
-    ConfirmLeavePart {
-        /// The open part's heading: its number, or New part.
-        number: String,
-        /// The action that asked and its parameters, when it was another part's opening.
-        next: Option<(&'static str, Map<String, Value>)>,
-    },
-    /// The question of a Save that changes what is drawn or connected in the project (doc 07 §5.4): what changes, in
-    /// three sections; its yes saves and changes in one step (`parts.save` with `confirm`), Cancel writes nothing.
-    SavePart(Box<crate::properties::PartCard>),
+    /// A dialog that parts alone opens.
+    Parts(parts::dialogs::PartsDialog),
     /// Export DXF… into a folder that holds an earlier DXF set (doc 09 §4.9): its files go, with a person's later
     /// edits to them, which undo does not bring back; Replace (`file.export_dxf` with `confirm`) or Cancel (Escape).
     ConfirmReplaceDxf {
@@ -422,9 +405,6 @@ pub enum Dialog {
         /// The earlier set's files that go.
         files: usize,
     },
-    /// Choose part…: the part selection dialog, a 640-px form with the search, the filters, the result list
-    /// and Choose.
-    PartChoose(Box<part_chooser::PartChooser>),
     /// File ▸ Import… of EPLAN data: the Data Portal terms notice, the parts an EDZ or a parts XML holds, or
     /// the mappings that fit a report spreadsheet.
     ImportEplan {
@@ -495,9 +475,8 @@ pub enum CardOrigin {
         /// The gesture, with its title.
         gesture: crate::navigators::table::TableGesture,
     },
-    /// A macro's insertion from the Macros navigator (`macro.insert`, FR-MAC-005): the card in the Preview tab
-    /// with the conflicts the user decides on before Apply; a refused preview (a prevent rule) still shows them.
-    Macro(Box<MacroInsert>),
+    /// A card that parts alone opens: a macro's insertion.
+    Parts(parts::dialogs::PartsCardOrigin),
     /// The paste choice: a paste whose fragment carries another version of a held library copy; the card in
     /// the Preview tab lists the copies and offers Use the project's copy and Update the project's copy (`paste.resolve`).
     /// It previews nothing: its result is the refusal, so Apply stays blocked.
@@ -555,7 +534,7 @@ impl CardOrigin {
             CardOrigin::QuickFix { .. } => "fix",
             CardOrigin::Bulk { .. } => "bulk",
             CardOrigin::Table { .. } => "table",
-            CardOrigin::Macro(_) => "macro",
+            CardOrigin::Parts(origin) => origin.word(),
             CardOrigin::PasteVersions(_) => "paste",
             CardOrigin::PasteUpdate { .. } => "update",
             CardOrigin::TableImport(_) => "table-import",
@@ -563,6 +542,14 @@ impl CardOrigin {
             CardOrigin::Cabinet(origin) => origin.word(),
             CardOrigin::Wires(_) => "wires",
             CardOrigin::PageCopy { .. } => "page-copy",
+        }
+    }
+
+    /// The macro's insertion that the card is for, if it is a macro's card.
+    pub fn macro_insert(&self) -> Option<&MacroInsert> {
+        match self {
+            CardOrigin::Parts(origin) => origin.macro_insert(),
+            _ => None,
         }
     }
 }
@@ -1641,8 +1628,8 @@ impl ShellModel {
             Some(
                 Dialog::Start(start::dialogs::StartDialog::ConfirmJournalDiscard)
                     | Dialog::ConfirmDiscard { .. }
-                    | Dialog::ConfirmRemovePart { .. }
-                    | Dialog::ConfirmLeavePart { .. }
+                    | Dialog::Parts(parts::dialogs::PartsDialog::ConfirmRemovePart { .. })
+                    | Dialog::Parts(parts::dialogs::PartsDialog::ConfirmLeavePart { .. })
             )
         ) && let Some(stashed) = self.recovery_stash.take()
         {

@@ -8,6 +8,7 @@
 //! reads as it did. The Route and Arrange cards are in `wiring.rs`; the macro, Update library and Part cards in
 //! `macros_libraries.rs`, where their scenes are.
 
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
 
 use common::{Tmp, done, select_ids};
@@ -45,7 +46,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
         }
         // The notices and the rows are in the lines above.
         CardOrigin::Reorder { .. } | CardOrigin::Bulk { .. } => {}
-        CardOrigin::Macro(m) => out.extend(m.conflict_lines()),
+        CardOrigin::Parts(PartsCardOrigin::Macro(m)) => out.extend(m.conflict_lines()),
         CardOrigin::Cabinet(CabinetOrigin::Part(p)) => {
             out.push(strings::render(&p.title));
             out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));

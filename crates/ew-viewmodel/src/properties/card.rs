@@ -557,7 +557,7 @@ impl Card {
                 rule: None,
             });
         }
-        let CardOrigin::Macro(m) = &self.origin else {
+        let Some(m) = self.origin.macro_insert() else {
             return Some(FailedLead {
                 text: strings::format(key!("card-failed"), &[&message]),
                 rule: None,

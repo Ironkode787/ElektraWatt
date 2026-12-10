@@ -7,6 +7,7 @@
 //! "sensor"; its contactor's description names an auxiliary normally open contact while its main function is the
 //! coil, and its pushbutton's main function is a normally open contact.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, done, refused};
@@ -26,7 +27,7 @@ fn searched(tmp: &Tmp, text: &str) -> ShellModel {
 
 /// The part numbers the dialog offers, in order.
 fn offered(s: &ShellModel) -> Vec<String> {
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("no part dialog")
     };
     c.offers.iter().map(|o| o.part_number.clone()).collect()
@@ -71,7 +72,7 @@ fn no_row_is_chosen_until_the_person_chooses_one() {
     let Some(dialog) = s.dialog() else {
         panic!("no part dialog")
     };
-    let Dialog::PartChoose(c) = dialog else {
+    let Dialog::Parts(PartsDialog::PartChoose(c)) = dialog else {
         panic!("not the part dialog")
     };
     assert!(!c.offers.is_empty());

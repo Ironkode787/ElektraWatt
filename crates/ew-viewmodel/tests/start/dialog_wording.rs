@@ -6,6 +6,7 @@
 //! the dialog specifications and the UI strings; the palette lists no action it cannot run from the window and
 //! gives each result its breadcrumb; the outcome words.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
@@ -64,19 +65,19 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
             symbol: true,
         },
         // Removing a part from My parts.
-        Dialog::ConfirmRemovePart {
+        Dialog::Parts(PartsDialog::ConfirmRemovePart {
             number: "SW-6".into(),
-        },
+        }),
         // Leaving a part with changes not saved.
-        Dialog::ConfirmLeavePart {
+        Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number: "SW-6".into(),
             next: None,
-        },
+        }),
         // Opening another part while the card of the open part's Save waits.
-        Dialog::ConfirmLeavePart {
+        Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number: "SW-6".into(),
             next: Some(("parts.open", serde_json::Map::new())),
-        },
+        }),
         // Replacing an earlier DXF set.
         Dialog::ConfirmReplaceDxf {
             dir: "dxf".into(),

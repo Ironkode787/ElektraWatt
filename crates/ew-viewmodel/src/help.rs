@@ -938,11 +938,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ConfirmPurge { .. } => "dialog-purge",
         // Replacing an earlier DXF set: the export's own section.
         Dialog::ConfirmReplaceDxf { .. } => action_topic("file.export_dxf").unwrap_or("dialog-form"),
-        Dialog::PartChoose(_) => "dialog-part-choose",
-        // Remove… of Parts takes a part out of My parts: the guide that walks through your own parts.
-        Dialog::ConfirmRemovePart { .. } | Dialog::ConfirmLeavePart { .. } | Dialog::SavePart(_) => {
-            "guide-own-parts"
-        }
+        Dialog::Parts(d) => d.help_topic(),
         Dialog::ImportEplan { .. } => "dialog-import-eplan",
         Dialog::DiscardStation => "dialog-rack",
         Dialog::Plc(d) => d.help_topic(),
@@ -1267,11 +1263,11 @@ mod tests {
                 files: Vec::new(),
                 assets: Vec::new(),
             },
-            Dialog::ConfirmRemovePart { number: text() },
-            Dialog::ConfirmLeavePart {
+            Dialog::Parts(crate::shell::parts::dialogs::PartsDialog::ConfirmRemovePart { number: text() }),
+            Dialog::Parts(crate::shell::parts::dialogs::PartsDialog::ConfirmLeavePart {
                 number: text(),
                 next: None,
-            },
+            }),
             Dialog::ConfirmReplaceDxf {
                 dir: text(),
                 folder: text(),

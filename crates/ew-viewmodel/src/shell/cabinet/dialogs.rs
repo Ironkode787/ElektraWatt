@@ -24,7 +24,7 @@ pub enum CabinetOrigin {
     Arrange(Box<ArrangeCard>),
     /// Another cabinet for an enclosure's device (`layout.enclosure.set_part`): the card in the Preview tab with
     /// each surface whose size changes, what then lies outside its surface, where the datum stays and whether the
-    /// plate stays. (The sheet's Save and Save of his parts ask in `Dialog::SavePart`, not in a card.)
+    /// plate stays. (The sheet's Save and Save of his parts ask in `PartsDialog::SavePart`, not in a card.)
     Part(Box<PartCard>),
 }
 

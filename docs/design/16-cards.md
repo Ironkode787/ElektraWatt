@@ -47,7 +47,8 @@ The rule is the target. The tables say where each statement stands today. Their 
 ## The cards
 
 The `Arrange`, `Part` and `Cabinet` cards are the three variants of cabinet's own enum, `CabinetOrigin` (`Arrange`,
-`Part` and `Route`, in `shell/cabinet/dialogs.rs`), held by `CardOrigin::Cabinet`.
+`Part` and `Route`, in `shell/cabinet/dialogs.rs`), held by `CardOrigin::Cabinet`. The `Macro` card is the one variant of
+parts' own enum, `PartsCardOrigin` (in `shell/parts/dialogs.rs`), held by `CardOrigin::Parts`.
 
 | Card (`CardOrigin`) | Opened by | What it says | Where it comes from today | From the preview | Shape | The audit |
 |---|---|---|---|---|---|---|
@@ -83,7 +84,7 @@ table above.
 | The re-import of a QElectroTech file (`Session::plan_qet_reimport`) | Its card, a dialog (`Dialog::Start(StartDialog::Reimport)`) | "Re-import of plant.qet: 3 added, 2 changed in the source, 1 kept with your changes, 0 changed on both sides and kept, 0 removed in the source and kept, 40 unchanged."; a row per record and member, "-K1: here "…", in plant.qet "…"". After Apply: "Re-imported plant.qet." | Parameters: the rows classed against the earlier import; the commit is the plan's own candidate (`Session::apply_reimport`) | Stays: the classes compare three states, which no difference holds. | — |
 | Arrange and route (`Session::arrange_plan`, `Session::route_plan`) | The `Arrange` and `Route` cards | See the table above | Parameters | Stays | — |
 | The package (`Session::package_plan`) | Output ▸ Workshop ▸ Package…: its dialog | What each member of the package holds, or why not; what stands in its way | Session: the files it would write | Stays: no command, no record changes. | — |
-| Save of a part of My parts (`Session::own_parts_save`) | Save in Parts: at once, or a question first (`Dialog::SavePart`) where the change alters what is drawn or connected | The question: "Nothing is saved yet: Save and change writes DL-2.5 to My parts; Cancel writes nothing." and "This project's copy of DL-2.5 changes with it.", the members that change, the devices, the parts list's rows, the devices drawn otherwise. After: "DL-2.5 is saved in My parts. This project has the change: -102F1 uses it." | Parameters: the sheets. Session: the project's side is an `UpdatePlan` from a preview on a throwaway engine; the devices of the toast are where the copy is used. The Save writes My parts before it commits; the commit runs the command afresh. | The project's side stays a second preview, as Update library's. The write to My parts stays: it is outside the project. | As Update library's. |
+| Save of a part of My parts (`Session::own_parts_save`) | Save in Parts: at once, or a question first (`Dialog::Parts(PartsDialog::SavePart)`) where the change alters what is drawn or connected | The question: "Nothing is saved yet: Save and change writes DL-2.5 to My parts; Cancel writes nothing." and "This project's copy of DL-2.5 changes with it.", the members that change, the devices, the parts list's rows, the devices drawn otherwise. After: "DL-2.5 is saved in My parts. This project has the change: -102F1 uses it." | Parameters: the sheets. Session: the project's side is an `UpdatePlan` from a preview on a throwaway engine; the devices of the toast are where the copy is used. The Save writes My parts before it commits; the commit runs the command afresh. | The project's side stays a second preview, as Update library's. The write to My parts stays: it is outside the project. | As Update library's. |
 | Fix all's count | The toast after Fix all | "29 pins marked not used." | Shell: see `QuickFix` | See `QuickFix` | Count (findings fixed) |
 
 ## Other statements made before a command runs

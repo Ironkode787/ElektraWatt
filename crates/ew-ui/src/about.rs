@@ -13,6 +13,7 @@ use egui::{ScrollArea, TextEdit, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::shell::{Dialog, FormDialog, ShellModel};
@@ -130,7 +131,7 @@ pub fn show(
         Dialog::GotoPage { .. }
             | Dialog::SaveWorkspace { .. }
             | Dialog::Form(_)
-            | Dialog::PartChoose(_)
+            | Dialog::Parts(PartsDialog::PartChoose(_))
             | Dialog::Shortcuts
             | Dialog::Outputs(OutputsDialog::Print(_))
             | Dialog::Outputs(OutputsDialog::ExportPdf(_))
@@ -155,13 +156,13 @@ pub fn show(
         Dialog::Outputs(OutputsDialog::Rework(_)) => Some(crate::dialog::preview_width(&t, window)),
         Dialog::Outputs(OutputsDialog::Labels(_)) => Some(crate::dialog::form_width(&t, window)),
         // The part dialog has two panes, the list and what follows (doc 16a §6.27), as wide as the print pre-dialog.
-        Dialog::PartChoose(_) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Parts(PartsDialog::PartChoose(_)) => Some(crate::dialog::preview_width(&t, window)),
         // Package… has two panes, as wide as the print pre-dialog (doc 13-package §8.5).
         Dialog::Outputs(OutputsDialog::Package(_)) => Some(crate::dialog::preview_width(&t, window)),
         _ => None,
     };
     // Choose picks the list's active row, which the window keeps; until the person chooses one it waits.
-    if let Dialog::PartChoose(c) = d
+    if let Dialog::Parts(PartsDialog::PartChoose(c)) = d
         && let Some(i) = crate::part_dialog::active(ctx)
     {
         spec.primary.answer = DialogAnswer::Action("part.pick", json!({ "index": i + 1 }));
@@ -387,18 +388,23 @@ pub fn show(
             Dialog::Outputs(OutputsDialog::Rework(d)) => crate::rework::body(ui, d, events),
             Dialog::Outputs(OutputsDialog::Labels(d)) => crate::labels::body(ui, d, events),
             Dialog::Outputs(OutputsDialog::Package(d)) => crate::package::body(ui, d, events),
-            Dialog::PartChoose(c) => crate::part_dialog::chooser(ui, shell, c, just_opened, events),
+            Dialog::Parts(PartsDialog::PartChoose(c)) => {
+                crate::part_dialog::chooser(ui, shell, c, just_opened, events)
+            }
             Dialog::Outputs(OutputsDialog::Print(p)) => crate::print_dialog::body(ui, shell, p, events),
             Dialog::Outputs(OutputsDialog::ExportPdf(c)) => crate::print_dialog::export_body(ui, c, events),
             Dialog::ConfirmDiscard { .. }
             | Dialog::Start(StartDialog::ConfirmJournalDiscard)
-            | Dialog::ConfirmRemovePart { .. }
-            | Dialog::ConfirmLeavePart { .. }
+            | Dialog::Parts(PartsDialog::ConfirmRemovePart { .. })
+            | Dialog::Parts(PartsDialog::ConfirmLeavePart { .. })
             | Dialog::ConfirmReplaceDxf { .. } => {}
             // What the Save changes, in sections drawn as the part dialog draws what follows.
-            Dialog::SavePart(card) => {
+            Dialog::Parts(PartsDialog::SavePart(card)) => {
                 ui.spacing_mut().item_spacing.y = crate::theme::current(ui.ctx()).space_1;
-                crate::part_dialog::follows(ui, &ew_viewmodel::dialogs::save_part_sections(card));
+                crate::part_dialog::follows(
+                    ui,
+                    &ew_viewmodel::shell::parts::dialogs::save_part_sections(card),
+                );
             }
         },
     );

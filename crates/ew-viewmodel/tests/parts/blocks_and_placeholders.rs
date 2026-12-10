@@ -6,6 +6,7 @@
 //! chosen one (doc 08 §6.3); the part dialog's Type not known yet… gives the selected devices a placeholder part, and a
 //! real part chosen later for one of them replaces it on all (doc 07 §3.3). On a writable copy of the sample, folio 102.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use common::{Tmp, done, failed, tables};
@@ -115,7 +116,7 @@ fn type_not_known_gives_a_placeholder_that_a_real_part_replaces_on_every_device(
     // One of them chosen again: the dialog's target is every device with the placeholder, and its pick replaces it.
     done(&mut s, "select.set", json!({"refs": ["tag:-X1021:2"]}));
     done(&mut s, "part.choose", json!({}));
-    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     let ew_viewmodel::ew_api::PartTarget::Devices { devices, mode } = &c.target else {

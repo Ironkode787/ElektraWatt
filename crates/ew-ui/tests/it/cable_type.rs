@@ -3,6 +3,7 @@
 
 //! New cable type…: a cable part made where the cable is made, in a small form, by the window's own path.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support::Tmp;
 use crate::wires_and_cables::{click, key, new_project, select_both, two_named_wires, two_wires};
 
@@ -199,7 +200,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     assert_eq!(offer.label, "Choose a cable type…");
     assert_eq!(d.shell_mut().dispatch(offer.id, &offer.params), Outcome::Done);
     match d.shell_mut().dialog() {
-        Some(Dialog::PartChoose(c)) => {
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
             assert!(c.offers.iter().all(|o| o.kind == "cable"), "cable parts only");
             let first_misfit = c
                 .misfits

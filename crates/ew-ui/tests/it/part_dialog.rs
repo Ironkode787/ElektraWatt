@@ -7,6 +7,7 @@
 //! editor by keyboard alone (its fields named by their labels, Enter saves into the `part` card). The accessible-name
 //! walker runs after every step.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support;
 
 use egui::Key;
@@ -35,7 +36,7 @@ fn the_part_dialog_by_keyboard_and_its_accessibility_tree() {
     dispatch(&mut h, "part.choose", json!({"use": 0}));
     settle(&mut h);
     settle(&mut h);
-    assert!(matches!(h.state().shell().dialog(), Some(Dialog::PartChoose(_))));
+    assert!(matches!(h.state().shell().dialog(), Some(Dialog::Parts(PartsDialog::PartChoose(_)))));
     // The list and its rows.
     let list = h.get_by_role_and_label(egui::Role::ListBox, "Parts");
     let _ = list;
@@ -71,7 +72,7 @@ fn the_part_dialog_by_keyboard_and_its_accessibility_tree() {
     );
     h.event(egui::Event::Text("MCB".to_owned()));
     settle(&mut h);
-    let Some(Dialog::PartChoose(c)) = h.state().shell().dialog() else {
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = h.state().shell().dialog() else {
         panic!("the part dialog")
     };
     assert_eq!(c.query.text, "MCB");

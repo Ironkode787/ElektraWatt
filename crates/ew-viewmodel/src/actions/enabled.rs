@@ -7,6 +7,7 @@
 //!
 //! Not here: the table that names the checks is `actions/table/`; the menus built from it in `actions/menu.rs`.
 
+use crate::shell::parts::dialogs::PartsDialog;
 use serde_json::{Map, Value};
 
 use super::{ActionKind, ActionMeta};
@@ -1425,7 +1426,10 @@ pub(super) fn print_dialog_open(m: &ShellModel) -> Result<(), Text> {
 /// The part selection dialog's own actions need the dialog.
 pub(super) fn part_dialog_open(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
-    if matches!(m.dialog(), Some(crate::shell::Dialog::PartChoose(_))) {
+    if matches!(
+        m.dialog(),
+        Some(crate::shell::Dialog::Parts(PartsDialog::PartChoose(_)))
+    ) {
         Ok(())
     } else {
         Err(key!("reason-no-part-dialog").into())

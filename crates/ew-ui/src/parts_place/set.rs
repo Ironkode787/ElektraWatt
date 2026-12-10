@@ -7,8 +7,8 @@
 
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
-use ew_viewmodel::shell::parts_place::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::parts::{row_chip, row_reason, row_sentence};
+use ew_viewmodel::shell::parts_place::{ImportSet, PartsPlace};
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 

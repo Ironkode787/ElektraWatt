@@ -6,6 +6,7 @@
 //! refusal under its field) and Save as macro…'s value-set table (add, rename, remove, save; an invalid cell
 //! is refused naming the set and the variable), in the shell on copies of the sample with a fixture user library.
 
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
 
 use std::path::Path;
@@ -101,7 +102,7 @@ fn on_folio_106(shell: &mut ShellModel) -> String {
 /// The open macro card.
 fn card(shell: &ShellModel) -> MacroInsert {
     match &shell.property_grid().card().expect("the macro card").origin {
-        CardOrigin::Macro(m) => (**m).clone(),
+        CardOrigin::Parts(PartsCardOrigin::Macro(m)) => (**m).clone(),
         other => panic!("a macro card: {other:?}"),
     }
 }

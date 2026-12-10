@@ -6,6 +6,7 @@
 //! auxiliary symbol joins a device by the join chooser. The table [`PATHS`] must name every starter symbol, so a
 //! symbol added later fails the test until it has a path. The device's "Add" menu is not built; no path uses it.
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 
 use std::collections::BTreeSet;
@@ -647,7 +648,7 @@ fn the_parts_row_takes_a_starter_part_in_one_undo_step() {
     done(&mut s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
     let empty = parts_text(&s);
     done(&mut s, "props.edit", json!({"row": "device/parts"}));
-    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = s.dialog() else {
+    let Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
         panic!("the part dialog")
     };
     assert!(
