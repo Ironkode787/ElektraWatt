@@ -398,6 +398,16 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
 - The action table keeps its rows by menu group, each reaching its area through the lens. A builder of the
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
   (`shell/<area>/menus.rs`), called by the whole where its rows stand.
+- **What fits a thing** (a device, a configuration project, a PLC channel) is built in one place,
+  `Whole::thing_fits` (`shell/context_menu.rs`): its symbol's context menu, its navigator row's menu (`row_fits`)
+  and the palette call it. The palette aims an action that needs its target at the selection's thing through
+  `Whole::selection_fits`, so Rack… runs on a station however it was selected, as its menus offer it.
+- **A dialog closes after its button's action.** In `dispatch_unlogged`, an action that a button of the open dialog
+  answers with (`DialogSpec::answered_by`) closes that dialog when it ends Done and the dialog is still the one it
+  answered, whatever ran it; a button marked `stays` keeps its dialog open.
+- **Whose keys run** is `keymap::key_contexts`: the focus's pane gives its context only on the project screen; a
+  screen that covers the window (Parts, the start page, the first run, the wizard) gives none, so the page or the
+  navigator it covers takes no key (the symbol editor keeps its own).
 - `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's own
   enum; `Prompt` (`shell/prompts.rs`) is the frame's. The Preview tab, the cards and the banner are the frame's,
   with their files (`shell/bulk.rs` the tab that follows a card, `shell/said.rs` where an outcome is said, the
