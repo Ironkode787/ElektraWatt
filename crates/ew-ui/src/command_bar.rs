@@ -1154,7 +1154,8 @@ impl CommandBarHost {
             egui::StrokeKind::Inside,
         );
         let chip_size = chip.size();
-        ui.painter().galley(chip_rect.center() - chip_size / 2.0, chip, chip_text.color32());
+        ui.painter()
+            .galley(chip_rect.center() - chip_size / 2.0, chip, chip_text.color32());
         // The placeholder between the icon and the chip, cut with an ellipsis where a language's text is longer.
         let left = icon.right() + t.space_3;
         let mut job = egui::text::LayoutJob::simple_singleline(

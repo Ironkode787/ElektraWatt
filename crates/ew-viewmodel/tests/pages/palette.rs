@@ -712,7 +712,10 @@ fn rack_runs_on_the_station_however_it_is_selected() {
         let t = s.nav(kind).and_then(|n| n.table()).expect("the rows");
         t.nodes
             .iter()
-            .find(|n| n.role == role && n.records.first().map(ToString::to_string).as_deref() == Some(station.as_str()))
+            .find(|n| {
+                n.role == role
+                    && n.records.first().map(ToString::to_string).as_deref() == Some(station.as_str())
+            })
             .map(|n| n.key.clone())
             .expect("the station's row")
     };
@@ -726,7 +729,11 @@ fn rack_runs_on_the_station_however_it_is_selected() {
     done(&mut s, "page.goto", json!({"folio": "101"}));
     done(&mut s, "navigator.show", json!({"kind": "devices"}));
     let row = row_of(&s, NavKind::Devices, NavRole::Device);
-    done(&mut s, "navigator.select", json!({"kind": "devices", "keys": [row]}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "devices", "keys": [row]}),
+    );
     assert_eq!(s.current_folio(), Some("101"), "another page shows");
     rack_runs(&mut s, "the Devices row");
     s.shutdown();
@@ -740,10 +747,17 @@ fn attach_cards_and_module_safety_take_the_selected_station_and_card() {
     let mut s = tmp.sample_in(Mode::Gui, true, "104");
     done(&mut s, "select.set", json!({"refs": ["tag:-104A1"]}));
     let entries = query(&mut s, "attach modules");
-    let attach = entries.iter().find(|e| e.id == "plc.attach_cards").expect("Attach modules without a station");
+    let attach = entries
+        .iter()
+        .find(|e| e.id == "plc.attach_cards")
+        .expect("Attach modules without a station");
     let needs = strings::text(key!("reason-palette-needs-file"));
     assert!(!attach.enabled);
-    assert!(attach.reason.as_deref().is_some_and(|r| r != needs), "{:?}", attach.reason);
+    assert!(
+        attach.reason.as_deref().is_some_and(|r| r != needs),
+        "{:?}",
+        attach.reason
+    );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "select.set", json!({"refs": ["tag:-104A1-A1"]}));
     let entries = query(&mut s, "safety data");

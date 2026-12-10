@@ -247,10 +247,18 @@ fn escape_in_parts_search_leaves_the_field_and_keeps_what_was_typed() {
     let field = strings::text(key!("parts-search-name"));
     type_into(&mut h, field, "re");
     press(&mut h, Modifiers::NONE, Key::Escape);
-    assert_eq!(h.state().shell().screen(), Screen::Parts, "Escape left the field, not Parts");
+    assert_eq!(
+        h.state().shell().screen(),
+        Screen::Parts,
+        "Escape left the field, not Parts"
+    );
     assert_eq!(value_of(&h, field).as_deref(), Some("re"));
     press(&mut h, Modifiers::NONE, Key::Escape);
-    assert_eq!(h.state().shell().screen(), Screen::Start, "the next Escape is Back");
+    assert_eq!(
+        h.state().shell().screen(),
+        Screen::Start,
+        "the next Escape is Back"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -271,10 +279,18 @@ const PAGE_KEYS: [(Modifiers, Key); 4] = [
 fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "104");
-    let rep = (h.state().shell().canvas().expect("page 104").page().tables.reps.iter())
-        .find(|r| r.device.is_some())
-        .map(|r| r.id.to_string())
-        .expect("a symbol");
+    let rep = (h
+        .state()
+        .shell()
+        .canvas()
+        .expect("page 104")
+        .page()
+        .tables
+        .reps
+        .iter())
+    .find(|r| r.device.is_some())
+    .map(|r| r.id.to_string())
+    .expect("a symbol");
     dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
     settle(&mut h);
     let before = h.state().shell().notifications().len();
@@ -283,7 +299,11 @@ fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
         assert!(!shell.is_dirty(), "{on}: the project is not changed");
         assert_eq!(shell.notifications().len(), before, "{on}: no message");
         let selected: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
-        assert_eq!(selected, [rep.clone()], "{on}: the symbol stays selected");
+        assert_eq!(
+            selected,
+            std::slice::from_ref(&rep),
+            "{on}: the symbol stays selected"
+        );
     };
     dispatch(&mut h, "parts.stock", json!({}));
     settle(&mut h);
@@ -293,7 +313,11 @@ fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
     }
     untouched(&h, "Parts");
     press(&mut h, Modifiers::NONE, Key::Escape);
-    assert_eq!(h.state().shell().screen(), Screen::Project, "Escape is Parts' Back");
+    assert_eq!(
+        h.state().shell().screen(),
+        Screen::Project,
+        "Escape is Parts' Back"
+    );
     dispatch(&mut h, "tools.company_standard", json!({}));
     settle(&mut h);
     for (mods, key) in PAGE_KEYS {

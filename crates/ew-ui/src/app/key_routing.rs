@@ -15,7 +15,10 @@ impl App {
         // The platform answers the last frame's request for the clipboard in this frame, or not at all.
         let pasting = self.pasting.take();
         // What is typed into the field that holds the keyboard marks it as typed in (`typed_in`).
-        if let Some(field) = ctx.text_edit_focused().then(|| ctx.memory(|m| m.focused())).flatten()
+        if let Some(field) = ctx
+            .text_edit_focused()
+            .then(|| ctx.memory(|m| m.focused()))
+            .flatten()
             && ctx.input(|i| i.events.iter().any(edits_text))
         {
             self.typed_in = Some(field);
@@ -82,7 +85,10 @@ impl App {
         // field of a new part). A dialog's, a popup's and the palette's Escape is their Cancel, field or not, as an
         // editor's in a pane is (a table cell's, the tool options card's: [`App::pane_keys`]).
         if self.typed_in.is_some()
-            && matches!(self.shell.screen(), Screen::FirstRun | Screen::Wizard | Screen::Parts)
+            && matches!(
+                self.shell.screen(),
+                Screen::FirstRun | Screen::Wizard | Screen::Parts
+            )
             && ctx.input(|i| i.key_pressed(Key::Escape))
         {
             return true;

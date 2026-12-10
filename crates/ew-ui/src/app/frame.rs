@@ -815,7 +815,10 @@ impl App {
     /// The end of a frame: the dock's layout given to the shell and written when due, the window's title, the close.
     fn end_frame(&mut self, ctx: &egui::Context, new_layout: Option<ew_viewmodel::layout::Layout>) {
         // A field typed in keeps the mark while it holds the keyboard; another field, or none, starts without it.
-        let field = ctx.text_edit_focused().then(|| ctx.memory(|m| m.focused())).flatten();
+        let field = ctx
+            .text_edit_focused()
+            .then(|| ctx.memory(|m| m.focused()))
+            .flatten();
         if field != self.typed_in {
             self.typed_in = None;
         }

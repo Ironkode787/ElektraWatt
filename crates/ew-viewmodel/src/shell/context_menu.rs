@@ -774,7 +774,10 @@ impl Whole {
                     self.lens::<plc::State>().place_here_entry(device, &mut out);
                 }
                 self.go_to(kind, Some(node), &mut out);
-                self.thing_fits(&Thing::Device(self.row_device(device, Some(node)), None), &mut out);
+                self.thing_fits(
+                    &Thing::Device(self.row_device(device, Some(node)), None),
+                    &mut out,
+                );
                 out.extend(self.menu_item("props.focus"));
                 if kind == NavKind::Devices {
                     out.extend(self.menu_item("devices.set_location"));
@@ -784,7 +787,10 @@ impl Whole {
             // A fluid navigator's device: what it offers, its fluid actions among them (doc 11 §7).
             (NavKind::Fluid, NavRole::Device, Some(device)) => {
                 self.go_to(kind, Some(node), &mut out);
-                self.thing_fits(&Thing::Device(self.row_device(device, Some(node)), None), &mut out);
+                self.thing_fits(
+                    &Thing::Device(self.row_device(device, Some(node)), None),
+                    &mut out,
+                );
                 out.extend(self.menu_item("props.focus"));
             }
             // A configuration project's addressing commands (FR-PLC-014, FR-PLC-015), each previewed, and its own.
@@ -1714,11 +1720,13 @@ impl Frame {
     /// and symbol (the main function's first), else its main function.
     fn row_device<'a>(&self, device: Uuid, node: Option<&NavNode>) -> DeviceThing<'a> {
         let session = self.project.as_ref().map(|p| &p.session);
-        let first = session.zip(node.and_then(|n| n.drawables.first())).and_then(|(s, d)| {
-            let q = s.query();
-            let rep = q.reps().get(d.record.to_string().parse().ok()?)?;
-            Some((rep.functions.first().map(|f| f.as_uuid()), rep.symbol.as_uuid()))
-        });
+        let first = session
+            .zip(node.and_then(|n| n.drawables.first()))
+            .and_then(|(s, d)| {
+                let q = s.query();
+                let rep = q.reps().get(d.record.to_string().parse().ok()?)?;
+                Some((rep.functions.first().map(|f| f.as_uuid()), rep.symbol.as_uuid()))
+            });
         let (function, symbol) = match first {
             Some((function, symbol)) => (function, Some(symbol)),
             None => (
