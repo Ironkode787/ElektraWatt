@@ -16,7 +16,7 @@ impl Area<State> {
     /// What cabinet's card `origin` adds to the card's line: its word, its lead and its rows (a Route card by group, an
     /// Arrange and route card with its figures); the part card adds its word to the line after it is written
     /// ([`Self::part_card_lines`]).
-    pub(crate) fn card_line(&self, origin: &CabinetOrigin, line: &mut String) {
+    pub(crate) fn describe_card_line(&self, origin: &CabinetOrigin, line: &mut String) {
         match origin {
             // A cabinet's Route card names its origin, its lead and its rows by group.
             CabinetOrigin::Route(c) => {

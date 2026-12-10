@@ -764,7 +764,9 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 }
                 // A cabinet's cards name their origin, and Route and Arrange and route their lead and rows.
                 if let crate::shell::CardOrigin::Cabinet(origin) = &card.origin {
-                    model.lens::<cabinet::State>().card_line(origin, &mut line);
+                    model
+                        .lens::<cabinet::State>()
+                        .describe_card_line(origin, &mut line);
                 }
                 // The quick-fix card names its origin and the finding's rule.
                 if let crate::shell::CardOrigin::QuickFix { rule } = &card.origin {
