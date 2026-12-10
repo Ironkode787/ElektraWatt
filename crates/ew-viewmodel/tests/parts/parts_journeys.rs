@@ -627,6 +627,93 @@ fn a_sheets_refusal_follows_a_language_switch() {
     assert_eq!(foot(&s), english);
 }
 
+/// Update library's card counts the library copies a person updates, not the records of the difference: one copy of
+/// a contactor that is drawn otherwise in My parts (two contacts added) changes records under the copy too, and the card
+/// says 1 wherever it counts: its summary, its Changes list, the status bar's waiting count, the describe line and
+/// the sentence after Apply.
+#[test]
+fn an_update_of_one_copy_drawn_otherwise_counts_one() {
+    let tmp = Tmp::new("journey-update-one");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    // Made in My parts with no project open, then placed in a new project, which holds a copy of it.
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "CON-9"),
+            ("+pieces", ""),
+            ("pieces[0].what", "ew.fn.coil"),
+            ("pieces[0].pins", "A1, A2"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let p = tmp.0.join("p.ew");
+    done(&mut s, "file.new", json!({"dir": p, "template": "builtin"}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Control"}),
+    );
+    placed_with_symbols(&mut s, "CON-9", (10, 10));
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+    // Drawn otherwise in My parts while the project is closed: the project's copy waits for the update.
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.find", json!({"text": "CON-9", "scope": "mine"}));
+    let mine = (s.parts_place().expect("Parts").found.iter())
+        .find_map(|f| match f.offer.pick {
+            ew_viewmodel::ew_api::PartPick::Library { library, item } => Some(format!("lib:{library}/{item}")),
+            ew_viewmodel::ew_api::PartPick::Held(_) => None,
+        })
+        .expect("My parts holds it");
+    done(&mut s, "parts.open", json!({ "part": mine }));
+    fill(
+        &mut s,
+        &[
+            ("+pieces", ""),
+            ("pieces[1].what", "ew.fn.contact-no"),
+            ("pieces[1].pins", "13, 14"),
+            ("+pieces", ""),
+            ("pieces[2].what", "ew.fn.contact-nc"),
+            ("pieces[2].pins", "21, 22"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(
+        &mut s,
+        "file.open",
+        json!({"dir": p, "read_only": false}),
+    );
+    done(&mut s, "navigator.show", json!({"kind": "libraries"}));
+    done(&mut s, "libraries.update", json!({}));
+    let records = (s.property_grid().card())
+        .and_then(|c| c.preview.result.as_ref().ok())
+        .map_or(0, |p| p.diff().len());
+    assert!(records > 1, "records under the copy change with it: {records}");
+    assert_eq!(s.preview_summary().as_deref(), Some("1 library item"));
+    assert_eq!(s.preview_pane().entities().len(), 1, "one line in Changes");
+    assert_eq!(
+        ew_viewmodel::status::waiting_text(&s).as_deref(),
+        Some("1 change waits for Apply")
+    );
+    let line = ew_viewmodel::script::card_summary(&s).expect("the card's line");
+    assert!(line.ends_with(" \u{b7} 1 library item"), "{line}");
+    let described = s.describe();
+    assert!(
+        described.lines().any(|l| l.trim_start().starts_with("summary records 1 ")),
+        "{described}"
+    );
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(
+        s.toast().map(|t| t.text.as_str()),
+        Some("1 library item updated.")
+    );
+}
+
 /// Back with changes not saved asks, as every program does: Stay keeps the sheet, Save saves and leaves (doc 07 §5.2).
 #[test]
 fn back_with_changes_not_saved_asks_save_discard_or_stay() {
