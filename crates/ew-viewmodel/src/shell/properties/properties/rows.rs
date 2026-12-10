@@ -643,7 +643,7 @@ impl Area<State> {
         let crate::properties::FieldType::List(item) = list.ty.inner() else {
             return Outcome::refused(key!("reason-not-a-list"));
         };
-        // A list is changed by its items and offers no Edit of its own: what refuses it is what refuses its route (a
+        // A list's items are changed whether or not its row offers Edit: what refuses them is what refuses its route (a
         // read-only project, a computed list, another place that sets it).
         let writes = self.is_writable()
             && self.property_grid.sheet().is_some_and(|s| s.read_only.is_none())
