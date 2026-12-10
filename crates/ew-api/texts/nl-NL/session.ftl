@@ -1288,6 +1288,7 @@ field-word-end-y = Eind Y
 field-word-surface = Vlak
 field-word-twisted = Getwist
 field-word-user-defined = Door de gebruiker gedefinieerd
+field-word-value-sets = Waardensets
 field-word-width = Breedte
 field-word-wire-part = Draadartikel
 field-project-derived-company-name = Bedrijfsnaam

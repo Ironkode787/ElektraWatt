@@ -224,6 +224,13 @@ interruption point reach the definitions of their potential, so their sheet has 
 voltage, supply, circuit class, wire properties), edited in place with undo; an interruption point's function shows
 its Potential row as a wire does.
 
+A library item that a navigator row selects is no record of a sheet kind, and still never reads "Object no longer
+exists" while it is there: a macro of the Macros navigator shows its own sheet (its name as the title; its name,
+description, kind, library, version, devices, variables and value sets), and a copy of the Libraries navigator that
+nothing in the project uses shows its name, kind, library, version and state, as the navigator's detail does
+(`Session::library_sheet`); every row of it is read-only, since no command sets a library item's members. A copy that
+devices use selects them as well and shows their sheet.
+
 Non-settable page-item/structure-box rows give specific reasons: changing a variant or marker group requires delete/place; geometry uses the canvas routes. The PageItem/StructureBox lookup kinds exist, so a selected text, graphic, box or marker shows populated narrowed Properties.
 
 ### 6.2 Rows and provenance

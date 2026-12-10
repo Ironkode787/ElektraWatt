@@ -88,6 +88,37 @@ fn reps_on_show(shell: &ShellModel) -> usize {
     shell.canvas().map_or(0, |c| c.page().tables.reps.len())
 }
 
+/// A macro a person saved, clicked in the Macros navigator, shows its own sheet in Properties (FT-2530): its name as the
+/// title, its description and its devices, each read-only, and never "Object no longer exists".
+#[test]
+fn a_clicked_macro_shows_its_sheet_in_properties() {
+    use ew_viewmodel::properties::{RowValue, find_row};
+    let tmp = Tmp::new("macros-props");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    save_psu(&mut shell, "PSU 24 V DC", false);
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+    let key = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU 24 V DC");
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "macros", "keys": [key]}),
+    );
+    let sheet = shell.property_grid().sheet().expect("the macro's sheet");
+    assert_eq!(sheet.missing, 0, "nothing reads as gone");
+    assert_eq!(sheet.header.title, "PSU 24 V DC");
+    let text = |row: &str| match &find_row(sheet, row).unwrap_or_else(|| panic!("{row}")).1.value {
+        RowValue::One { text, .. } => text.clone(),
+        other => panic!("{row}: {other:?}"),
+    };
+    assert_eq!(text("macro/derived.description"), "The supply and the 24 V power supply");
+    assert_eq!(text("macro/derived.library"), "Mine");
+    assert!(text("macro/derived.devices").contains("-G1"));
+    let (_, row) = find_row(sheet, "macro/derived.name").expect("the name row");
+    assert!(!row.route.is_editable(), "no command sets a macro's name");
+}
+
 /// The Macros navigator lists the saved PSU macro under "User" and its detail shows its name, version,
 /// library, its thumbnail drawn from the scene and the devices of the block.
 #[test]

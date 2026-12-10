@@ -1084,6 +1084,14 @@ impl Session {
     /// memoised queries only and adds no memoised family.
     pub fn property_sheet(&self, ids: &[Uuid]) -> PropertySheet {
         let q = self.query();
+        // A library item a navigator row selected (a macro, a copy) is no record of a sheet kind: its own sheet, never
+        // "no longer exists".
+        if let [id] = ids
+            && lookup(&q, *id).is_none()
+            && let Some(sheet) = self.library_sheet(*id)
+        {
+            return sheet;
+        }
         let cx = SheetCx::new(&q, self);
         let source = cx.source.clone();
         let rev = self.world().rev.0;

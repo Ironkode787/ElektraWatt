@@ -28,6 +28,8 @@ use ew_schema::{
 
 use super::plain;
 use super::{Builder, NavRole, kind_text};
+use crate::output::properties::DerivedRow;
+use crate::output::{Category, FieldType, PropRow, PropertySheet, Provenance, RowValue, SheetHeader, SheetSection};
 use crate::library::{IndexState, LibraryInfo, Tier};
 use crate::{CopyState, Session};
 use ew_derive::short_tag;
@@ -61,6 +63,46 @@ const USED_BY_SHOWN: usize = 4;
 /// The label of the group of the project's own copies, and the library of a copy only the project holds.
 fn in_project() -> crate::Text {
     text!("lib-in-project")
+}
+
+/// A read-only row `<kind>/derived.<name>` of a library item's sheet, labelled `label`, whose value is `words` (absent
+/// when they are empty): its text their English, a window renders them in its language.
+fn read_only_row(kind: &str, name: &str, label: crate::Text, words: crate::Text) -> PropRow {
+    let english = words.english();
+    let value = if english.is_empty() {
+        RowValue::Absent
+    } else {
+        RowValue::One {
+            json: serde_json::Value::String(english.clone()),
+            text: english,
+        }
+    };
+    let mut row = DerivedRow {
+        kind,
+        name,
+        partner: None,
+        category: Category::Identity,
+        ty: FieldType::Text,
+        label: label.into(),
+        value,
+        provenance: Provenance::Authored,
+        actions: Vec::new(),
+    }
+    .row();
+    if !matches!(row.value, RowValue::Absent) {
+        row.words = vec![words];
+    }
+    row
+}
+
+/// The reference of the item `item` of the installed library `library`, at any version: what inserts its macro.
+fn installed(library: Uuid, item: Uuid) -> LibRef {
+    LibRef {
+        library: Id::from_uuid(library),
+        item: Id::from_uuid(item),
+        version_req: "*".to_owned(),
+        extra: ew_schema::Extra::new(),
+    }
 }
 
 /// A tier's name in words, in the Libraries navigator.
@@ -578,18 +620,89 @@ impl Session {
                 .into_iter()
                 .find(|d| matches!(d, LibDocument::Macro(c) if c.item_id.as_uuid() == item))?;
             let LibDocument::Macro(c) = doc else { return None };
-            let reference = LibRef {
-                library: Id::from_uuid(library),
-                item: Id::from_uuid(item),
-                version_req: "*".to_owned(),
-                extra: ew_schema::Extra::new(),
-            };
-            return Some(MacroDetail::of(&c, plain(info.name), Some(reference)));
+            return Some(MacroDetail::of(&c, plain(info.name), Some(installed(library, item))));
         }
         let copy: Uuid = last.strip_prefix("held:")?.parse().ok()?;
+        self.held_macro(copy)
+    }
+
+    /// The macro a Macros navigator row selects, by the copy ID its row stands for: an installed library's, else the
+    /// project's copy, as the navigator lists them; `None` for an ID of anything else.
+    fn macro_of(&self, copy: Uuid) -> Option<MacroDetail> {
+        for info in self.libraries().libraries() {
+            for doc in self.libraries().documents(info.id, Kind::Macro) {
+                if let LibDocument::Macro(c) = doc
+                    && c.id.as_uuid() == copy
+                {
+                    let reference = installed(info.id, c.item_id.as_uuid());
+                    return Some(MacroDetail::of(&c, plain(info.name), Some(reference)));
+                }
+            }
+        }
+        self.held_macro(copy)
+    }
+
+    /// The project's macro copy `copy`, which no installed library holds as the navigator lists it.
+    fn held_macro(&self, copy: Uuid) -> Option<MacroDetail> {
         let q = self.query();
         let c = q.table::<LibCopy<MacroDef>>().get(Id::from_uuid(copy))?.clone();
         Some(MacroDetail::of(&c, in_project(), None))
+    }
+
+    /// The sheet Properties shows of a library item a navigator row selected by its copy ID (`copy`), which is no record
+    /// of a sheet kind: a macro of the Macros navigator by its name, its description, its kind, its library and version
+    /// and what it holds (its devices, its variables, its value sets); another copy of the Libraries navigator by its name,
+    /// its kind, its key, its library, its version and its state, as the navigator's detail shows it. Every row is
+    /// read-only: no command sets a library item's members. `None` for an ID that names neither.
+    pub(crate) fn library_sheet(&self, copy: Uuid) -> Option<PropertySheet> {
+        let listed = |items: &[String]| items.join(", ");
+        let (kind, title, rows) = if let Some(d) = self.macro_of(copy) {
+            let kind = Kind::Macro.name();
+            let variables: Vec<String> = d.variables.iter().map(|v| v.name.clone()).collect();
+            let mut rows = vec![
+                read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
+                read_only_row(kind, "description", text!("field-word-description"), plain(d.description)),
+                read_only_row(kind, "kind", text!("column-kind"), d.kind),
+                read_only_row(kind, "library", text!("choice-library"), d.library),
+                read_only_row(kind, "version", text!("column-version"), plain(d.version)),
+                read_only_row(kind, "devices", text!("choice-devices"), plain(listed(&d.devices))),
+                read_only_row(kind, "variables", text!("column-variables"), plain(listed(&variables))),
+            ];
+            if !d.value_sets.is_empty() {
+                let sets = plain(listed(&d.value_sets));
+                rows.push(read_only_row(kind, "value_sets", text!("field-word-value-sets"), sets));
+            }
+            (kind, d.name, rows)
+        } else {
+            let (kind, d) = self.copy_detail(copy)?;
+            let kind = kind.name();
+            let rows = vec![
+                read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
+                read_only_row(kind, "kind", text!("column-kind"), d.kind),
+                read_only_row(kind, "library", text!("choice-library"), plain(d.library)),
+                read_only_row(kind, "version", text!("column-version"), plain(d.version)),
+                read_only_row(kind, "state", text!("column-state"), d.state),
+            ];
+            (kind, d.name, rows)
+        };
+        Some(PropertySheet {
+            rev: self.world().rev.0,
+            header: SheetHeader {
+                title,
+                items: 1,
+                kinds: vec![(kind.to_owned(), 1)],
+                ..SheetHeader::default()
+            },
+            sections: vec![SheetSection {
+                kind: kind.to_owned(),
+                targets: vec![copy],
+                rows,
+                port: None,
+            }],
+            missing: 0,
+            read_only: None,
+            languages: Vec::new(),
+        })
     }
 
     /// The thumbnail of the macro a row key of the Macros navigator names (doc 16a's detail pane): the
@@ -703,6 +816,11 @@ impl Session {
     /// its detail shows it; `None` for another key or a copy the project no longer holds.
     pub fn library_copy_detail(&self, key: &str) -> Option<LibraryCopyDetail> {
         let copy: Uuid = key.rsplit('/').next()?.strip_prefix("copy:")?.parse().ok()?;
+        self.copy_detail(copy).map(|(_, d)| d)
+    }
+
+    /// [`Session::library_copy_detail`] of the copy `copy`, with its kind.
+    fn copy_detail(&self, copy: Uuid) -> Option<(Kind, LibraryCopyDetail)> {
         let s = self.library_status().into_iter().find(|s| s.copy == copy)?;
         let q = self.query();
         let item_key = |meta: Option<&ew_schema::ItemMeta>| {
@@ -729,15 +847,18 @@ impl Session {
             .find(|l| l.id == s.library)
             .map(|l| l.name)
             .unwrap_or_default();
-        Some(LibraryCopyDetail {
-            name: copy_label(&q, s.kind, copy),
-            kind: ew_derive::text::record_name(s.kind),
-            key,
-            library,
-            version: s.version.clone(),
-            state: copy_state(&s.state).1,
-            state_code: copy_state(&s.state).0,
-        })
+        Some((
+            s.kind,
+            LibraryCopyDetail {
+                name: copy_label(&q, s.kind, copy),
+                kind: ew_derive::text::record_name(s.kind),
+                key,
+                library,
+                version: s.version.clone(),
+                state: copy_state(&s.state).1,
+                state_code: copy_state(&s.state).0,
+            },
+        ))
     }
 
     /// A new macro instance ID for an insertion of the macro copy `copy` (the shell mints it and
