@@ -25,7 +25,7 @@ use crate::strings;
 use crate::{count_key, key};
 
 /// The grid field of `model`'s canvas: the label, or "Grid off" when it is off or the page has none.
-pub fn grid_text(model: &ShellModel) -> String {
+pub fn grid_text(model: &Whole) -> String {
     let grid = model
         .canvas()
         .and_then(|c| c.page().grid)
@@ -219,7 +219,7 @@ pub fn canvas_node(model: &ShellModel, group: usize) -> Option<CanvasNodeText> {
 /// The hint of a link to `label` that action `action` follows (`nav.follow` on the canvas, `props.follow` in
 /// Properties): "Click or F: go to -201U7", the key from the keymap; with no key, `nav.follow` by its menu
 /// path, as `link-preview-go-none` names it, and any other action without one.
-pub fn follow_hint(model: &ShellModel, label: &str, action: &str) -> String {
+pub fn follow_hint(model: &Whole, label: &str, action: &str) -> String {
     let key = crate::command_bar::key_of(model, action);
     if !key.is_empty() {
         strings::format(key!("status-hint-follow"), &[label, &key])
@@ -232,7 +232,7 @@ pub fn follow_hint(model: &ShellModel, label: &str, action: &str) -> String {
 
 /// The hint of one canvas: the hovered link's target while the active tool shows the hover, else the tool's status
 /// hint.
-fn hint_of(model: &ShellModel, c: &crate::canvas::CanvasModel) -> String {
+fn hint_of(model: &Whole, c: &crate::canvas::CanvasModel) -> String {
     match c.hovered_link().filter(|_| model.tool().wants_hover()) {
         Some(link) => match link.label() {
             Some(label) => follow_hint(model, &label, "nav.follow"),
@@ -247,7 +247,7 @@ fn hint_of(model: &ShellModel, c: &crate::canvas::CanvasModel) -> String {
 
 /// The hint field: the active tool's status hint (`Click to select; drag for a rubber band`), or the hovered link's
 /// `Click or F: go to <label>`.
-pub fn hint(model: &ShellModel) -> String {
+pub fn hint(model: &Whole) -> String {
     match model.canvas() {
         Some(c) => hint_of(model, c),
         None => model.tool_hint(),
@@ -257,7 +257,7 @@ pub fn hint(model: &ShellModel) -> String {
 /// The status-bar fields of `model` (doc 16a §5.8): after the language, `Notifications <n>` while the log is
 /// not empty, and last, while a job runs and `hide_job` is false, the job field: `PDF export <p> %` in the window,
 /// `PDF export` headless (no progress number in a transcript).
-pub fn fields(model: &ShellModel, hide_job: bool) -> Vec<String> {
+pub fn fields(model: &Whole, hide_job: bool) -> Vec<String> {
     let mut out = Vec::new();
     match model.project_name() {
         None => out.push(strings::text(key!("status-hint-start")).to_owned()),
@@ -402,7 +402,7 @@ pub struct StatusField {
 /// pending and the waived ones, as the check's toast and the Messages tab's chip count them), and the pending ones
 /// follow as their own part (`6 warnings · 2 pending on this page`), so leaving the page, which ends them, is
 /// explained.
-fn findings(model: &ShellModel) -> Option<(String, Tone)> {
+fn findings(model: &Whole) -> Option<(String, Tone)> {
     findings_text(model.status_counts()?)
 }
 
@@ -434,7 +434,7 @@ pub fn findings_text(c: crate::navigators::messages::MessageCounts) -> Option<(S
 /// What waits in the Preview tab, in words (Update must not stage a card unseen): "1 change
 /// waits for Apply" with the open card's changes, "A preview is open" for a card that changes nothing yet (the paste
 /// choice); `None` without a card. The status bar's field and the Preview tab's mark say it.
-pub fn waiting_text(model: &ShellModel) -> Option<String> {
+pub fn waiting_text(model: &Whole) -> Option<String> {
     let card = model.property_grid().card()?;
     Some(match card.changes {
         0 => strings::text(key!("status-waiting-open")).to_owned(),
@@ -445,7 +445,7 @@ pub fn waiting_text(model: &ShellModel) -> Option<String> {
 /// The revision field's words in full and short (doc 16a §5.8): "V2.0 open · 3 pages changed since V1.0" and
 /// "V2.0 open", "V1.0 released 20-11-2026" both; the short words stand where the bar is too narrow for the full ones.
 /// `None` without a project or a revision.
-pub fn revision_words(model: &ShellModel) -> Option<(String, String)> {
+pub fn revision_words(model: &Whole) -> Option<(String, String)> {
     use ew_api::RevisionStanding as S;
     Some(match model.revision_standing()? {
         S::Released { label, on } => {
@@ -486,7 +486,7 @@ pub fn revision_words(model: &ShellModel) -> Option<(String, String)> {
 /// ([`waiting_text`]), the findings, the job, the selection, the cursor, the grid, the zoom, the save state, the
 /// renderer and the notifications, each only when it applies. The tool's hint is the HUD's (part 2); the page and the language fields left the bar. `hide_job` leaves
 /// the job field out (a job younger than 200 ms).
-pub fn bar(model: &ShellModel, hide_job: bool) -> Vec<StatusField> {
+pub fn bar(model: &Whole, hide_job: bool) -> Vec<StatusField> {
     let field = |kind, text: String, tone| StatusField {
         kind,
         text,
@@ -677,7 +677,7 @@ pub fn bar(model: &ShellModel, hide_job: bool) -> Vec<StatusField> {
 
 /// The job field of a running job: its kind's label and, in the window, the per cent done (`done × 100 / total`,
 /// integer; the phase text while indeterminate).
-pub fn job_field(model: &ShellModel, job: &crate::jobs::JobEntry) -> String {
+pub fn job_field(model: &Whole, job: &crate::jobs::JobEntry) -> String {
     let label = strings::text(job.kind.label_key());
     if model.mode() == crate::shell::Mode::Headless {
         return label.to_owned();

@@ -1449,7 +1449,7 @@ impl Area<State> {
     /// ([`crate::actions::save_front`]): Parts' Save for the drawing or a part with something to save, with its one
     /// sentence or its question; else the project.
     pub(crate) fn act_save(&mut self) -> Outcome {
-        match self.save_front() {
+        match crate::actions::save_front(self) {
             crate::actions::SaveFront::Drawing | crate::actions::SaveFront::Part => {
                 run_handler!(self, "parts.save", &serde_json::Map::new())
             }

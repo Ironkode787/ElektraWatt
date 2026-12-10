@@ -238,7 +238,7 @@ impl Frame {
 
     /// Says why an action the window ran did nothing, where the person is looking, when nothing on screen said it
     /// (a button that is not greyed but refused stayed silent): beside the open dialog's buttons, else as the
-    /// toast and the status line a click on a greyed command gives ([`ShellModel::explain_disabled`]).
+    /// toast and the status line a click on a greyed command gives ([`Whole::explain_disabled`]).
     pub fn say_refusal(&mut self, text: String) {
         if self.dialog.is_some() {
             self.dialog_refusal = Some((self.dialog_gen, text));
@@ -300,7 +300,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The status-bar fields, left to right (doc 16a §5.8): with the notifications field
     /// while the log is not empty and, last, the job field while a job runs; `hide_job` leaves the job field out (the
     /// window's 200 ms rule: a job younger than that shows none; the describe text and the transcript pass `false`).

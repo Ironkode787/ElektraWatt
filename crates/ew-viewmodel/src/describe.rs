@@ -26,7 +26,7 @@ use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::schematic;
 use crate::shell::start;
-use crate::shell::{Dialog, Focus, ShellModel};
+use crate::shell::{Dialog, Focus, ShellModel, Whole};
 use crate::strings;
 
 mod dialogs;
@@ -85,7 +85,7 @@ fn window_start(n: usize, cursor: Option<usize>) -> usize {
 }
 
 /// The navigator lines: the header, then one line per row on show; with more than 50 rows the header ends with `showing <a> to <b>` and only the window around the cursor is printed.
-fn navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn navigator_lines(model: &Whole, lines: &mut Vec<String>) {
     let nav = model.navigator();
     let all = model.navigator_rows();
     let cursor = model.navigator_row_key();
@@ -149,7 +149,7 @@ fn navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The lines of every open navigator other than Pages: the header with the kind, the view, the sort, the
 /// filter, the row count and the window, then one line per row of the window around the cursor.
-fn other_navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn other_navigator_lines(model: &Whole, lines: &mut Vec<String>) {
     let pages = crate::navigators::NavKind::Pages;
     let kinds = model
         .nav(pages)
@@ -280,7 +280,7 @@ fn other_navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// "<text>" …` with the first five texts, or `invalid "<message>"`).
 #[allow(clippy::too_many_arguments)]
 fn table_lines(
-    model: &ShellModel,
+    model: &Whole,
     kind: crate::navigators::NavKind,
     nav: &crate::navigators::Navigator,
     mode: &crate::navigators::table::TableMode,
@@ -374,7 +374,7 @@ fn label_of(table: Option<&std::sync::Arc<crate::navigators::NavTable>>, key: &s
 }
 
 /// The tab lines: per group its header, then one line per tab; the selected tab with its history.
-fn tab_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn tab_lines(model: &Whole, lines: &mut Vec<String>) {
     let Some(area) = model.area() else { return };
     let n = area.groups.len();
     for (g, group) in area.groups.iter().enumerate() {
@@ -420,7 +420,7 @@ pub(crate) fn user(text: &str) -> String {
 }
 
 /// The find pane's lines, after the property grid's; none while the pane is closed.
-fn find_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn find_lines(model: &Whole, lines: &mut Vec<String>) {
     if !model.find_shown() {
         return;
     }
@@ -535,7 +535,7 @@ fn table_import_lines(card: &crate::properties::Card, rev: u64, lines: &mut Vec<
 
 /// The inline preview card and the toast, after the panes' lines: the card of the property grid or of
 /// the find pane's replace.
-fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn card_and_toast_lines(model: &Whole, lines: &mut Vec<String>) {
     let props = model.lens::<properties::State>().property_grid();
     if let (Some(card), Some(rev)) = (props.card(), model.revision()) {
         match &card.preview.result {
@@ -651,14 +651,14 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The visible toasts (doc 16a §6.10), oldest first and the newest last: `toast "<text>"`, then the action's word and
 /// `expired` when it is no longer valid.
-fn toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn toast_lines(model: &Whole, lines: &mut Vec<String>) {
     for n in model.notifications().visible() {
         lines.push(format!("toast \"{}\"{}", user(&n.text), action_words(model, n)));
     }
 }
 
 /// ` undo`, ` open expired`, ` undo show_changes`, or nothing: a notification's actions and whether each is still valid.
-fn action_words(model: &ShellModel, n: &crate::notifications::Notification) -> String {
+fn action_words(model: &Whole, n: &crate::notifications::Notification) -> String {
     n.actions()
         .into_iter()
         .map(|a| {
@@ -673,7 +673,7 @@ fn action_words(model: &ShellModel, n: &crate::notifications::Notification) -> S
 
 /// The Jobs pane while it is open (doc 16 §8.3): `jobs running <k>`, then one line per entry, oldest first. A running job
 /// prints no number (they depend on timing).
-fn jobs_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn jobs_lines(model: &Whole, lines: &mut Vec<String>) {
     if !model.jobs_shown() {
         return;
     }
@@ -734,7 +734,7 @@ fn listed<T>(lines: &mut Vec<String>, items: &[T], word: &str, line: impl Fn(&T)
 
 /// The Preview tab while it is open (doc 16a §6.23): `preview none` without a card; else the header, the summary and the lists
 /// of entities, tags, cross-reference texts and pages.
-fn preview_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn preview_lines(model: &Whole, lines: &mut Vec<String>) {
     if !model.preview_shown() {
         return;
     }
@@ -790,7 +790,7 @@ fn preview_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The glossary pane while it is open: `glossary filter "<text>" rows <n>`, then one line per row on show,
 /// `  term "<term>" eplan "<terms>" qet "<terms>"` and the actions it offers.
-fn glossary_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn glossary_lines(model: &Whole, lines: &mut Vec<String>) {
     if !model.glossary_shown() {
         return;
     }
@@ -820,7 +820,7 @@ fn glossary_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// The history panel while it is open (doc 16 §8.1): `history entries <n> cursor <c>`, then its lines newest first (entries
 /// numbered from 1, the markers after their revision's entry); the row cursor's entry ends with `cursor`. Show changes
 /// follows as `  changes entry <n> records <k>` and at most [`crate::undo_history::MAX_CHANGES`] entity lines.
-fn history_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn history_lines(model: &Whole, lines: &mut Vec<String>) {
     use crate::undo_history::HistoryLine;
     if !model.history_shown() {
         return;
@@ -868,7 +868,7 @@ fn history_lines(model: &ShellModel, lines: &mut Vec<String>) {
 }
 
 /// The notifications log while its popup is open (doc 16a §6.10): `notifications <n>`, then the entries, newest first.
-fn notification_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn notification_lines(model: &Whole, lines: &mut Vec<String>) {
     let log = model.notifications();
     if !log.popup_open() {
         return;
@@ -884,7 +884,7 @@ fn notification_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
 }
 
-fn project_view(model: &ShellModel, lines: &mut Vec<String>) {
+fn project_view(model: &Whole, lines: &mut Vec<String>) {
     // The Pages navigator in table mode prints as the other navigators do.
     if model.nav(crate::navigators::NavKind::Pages).is_none() {
         navigator_lines(model, lines);
@@ -954,7 +954,7 @@ fn bar_button(b: &crate::command_bar::CommandButton) -> String {
 /// The command bar's lines as the window shows the bar (`shown_command_bar`: over Parts its tab Part or Drawing, never
 /// collapsed): the active tab, then one line per group with its commands in bar order, then the next step; a collapsed
 /// bar prints its tab line only.
-fn command_bar_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn command_bar_lines(model: &Whole, lines: &mut Vec<String>) {
     let bar = crate::command_bar::shown_command_bar(model);
     let tab = match &bar.place_tabs {
         Some(p) if p.drawing => strings::text(key!("parts-tab-drawing")),
@@ -982,7 +982,7 @@ fn command_bar_lines(model: &ShellModel, lines: &mut Vec<String>) {
 }
 
 /// The HUD's line over the canvas: the tool, what it works on and the prompt (quoted user text).
-fn hud_line(model: &ShellModel, lines: &mut Vec<String>) {
+fn hud_line(model: &Whole, lines: &mut Vec<String>) {
     let hud = crate::command_bar::hud(model);
     let mut line = format!("hud tool {} \"{}\"", hud.tool, hud.tool_label);
     if let Some(target) = &hud.target {
@@ -994,7 +994,7 @@ fn hud_line(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The canvas lines after the page-view line (section 6.6): millimetres with three decimals from whole
 /// nanometres, the zoom with one decimal; the grid and backend labels are quoted user text.
-fn canvas_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn canvas_lines(model: &Whole, lines: &mut Vec<String>) {
     let Some(c) = model.canvas() else { return };
     let [x0, y0, x1, y1] = c.view_nm();
     lines.push(format!(
@@ -1119,7 +1119,7 @@ fn canvas_lines(model: &ShellModel, lines: &mut Vec<String>) {
 /// The tool lines after the canvas lines: the active tool, the snap indicator, the selection and its
 /// live description, the kept preview, the overlay with its labels and the link preview while shown. The tool's label and hint, a failed
 /// preview's message and the labels are quoted user text.
-fn tool_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn tool_lines(model: &Whole, lines: &mut Vec<String>) {
     let tool = model.tool();
     lines.push(format!(
         "canvas tool \"{}\" state {} hint \"{}\"",
@@ -1199,7 +1199,7 @@ fn tool_lines(model: &ShellModel, lines: &mut Vec<String>) {
 
 /// The lines after the tool lines: the picker while open (one line, then one line per row; the
 /// current row ends with `current`) and what the active tool floats or drags.
-fn ghost_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn ghost_lines(model: &Whole, lines: &mut Vec<String>) {
     if let Some(p) = model.lens::<schematic::State>().picker() {
         lines.push(format!(
             "canvas picker filter \"{}\" rows {}",
@@ -1450,7 +1450,7 @@ fn proposals_line(proposals: &[(String, Option<String>)]) -> String {
 
 /// The lines of the wiring: the route the Wire tool draws, the junction sequence editor while open (one
 /// line, then one line per physical wire) and the crossings setting when it draws hops.
-fn wiring_lines(model: &ShellModel, lines: &mut Vec<String>) {
+fn wiring_lines(model: &Whole, lines: &mut Vec<String>) {
     if let Some(r) = model.tool().route_info() {
         let mut line = format!(
             "canvas route from \"{}\" bends {} points {}",
@@ -1487,8 +1487,8 @@ pub(crate) fn on_off(b: bool) -> &'static str {
 }
 
 /// The text of the visible user interface of `model`, lines separated by `\n`, without a final newline, with record IDs
-/// as UUIDs: [`ShellModel::describe`] and the transcript print them as aliases `@n`.
-pub fn describe(model: &ShellModel) -> String {
+/// as UUIDs: [`Whole::describe`] and the transcript print them as aliases `@n`.
+pub fn describe(model: &Whole) -> String {
     let mut lines: Vec<String> = vec![format!("title: {}", model.title())];
     for menu in actions::menu_model(model) {
         lines.push(strings::format(key!("describe-menu"), &[&menu.label]));
@@ -1594,7 +1594,7 @@ pub fn describe(model: &ShellModel) -> String {
     lines.join("\n")
 }
 
-impl ShellModel {
+impl Whole {
     /// The visible user interface as text, one line per element in paint order (`ui.describe`), every record ID
     /// printed as its alias `@n`.
     pub fn describe(&self) -> String {

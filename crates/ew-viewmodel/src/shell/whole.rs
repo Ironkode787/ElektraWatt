@@ -98,42 +98,6 @@ impl Whole {
             None => failed(key!("error-unknown-action"), &[action]),
         }
     }
-
-    /// [`ShellModel::menu_item`], for an area's menu entries: it hands the shell to the action's gate.
-    pub(crate) fn menu_item(&self, id: &str) -> Option<actions::ActionItem> {
-        self.shell.menu_item(id)
-    }
-
-    /// [`ShellModel::aimed`], for an area's menu entries: it hands the shell to the action's gate.
-    pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<actions::ActionItem> {
-        self.shell.aimed(id, params, label)
-    }
-
-    /// [`actions::ActionMeta::enabled_now`], for an area's menu entries: it hands the shell to the action's gate.
-    pub(in crate::shell) fn enabled_now(&self, meta: &actions::ActionMeta) -> Result<(), ew_api::Text> {
-        meta.enabled_now(&self.shell)
-    }
-
-    /// [`crate::command_bar::tab_reason`], for an area's command tab: it hands the shell to the tab's gate.
-    pub(in crate::shell) fn tab_reason(&self, tab: crate::command_bar::Tab) -> Option<&'static str> {
-        crate::command_bar::tab_reason(&self.shell, tab)
-    }
-
-    /// [`crate::help::context_topic`], for an area's F1: it hands the shell to the topic of what is under the pointer.
-    pub(in crate::shell) fn context_topic(&self) -> String {
-        crate::help::context_topic(&self.shell)
-    }
-
-    /// [`crate::actions::save_front`], for an area's save: it hands the shell to the gate of what is in front.
-    pub(in crate::shell) fn save_front(&self) -> actions::SaveFront {
-        actions::save_front(&self.shell)
-    }
-
-    /// [`crate::actions::editable_page`], for an area's act that checks its gate's page: it hands the shell to
-    /// the gate.
-    pub(in crate::shell) fn editable_page(&self) -> Result<(), ew_api::Text> {
-        actions::editable_page(&self.shell)
-    }
 }
 
 impl Whole {

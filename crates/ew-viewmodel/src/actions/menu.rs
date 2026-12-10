@@ -17,6 +17,7 @@ use crate::command_bar::Group;
 use crate::key;
 use crate::settings::{DENSITIES, MIN_FONT_CHOICES, THEMES, UI_SCALES, scale_label};
 use crate::shell::ShellModel;
+use crate::shell::Whole;
 use crate::shell::cabinet;
 use crate::shell::parts;
 use crate::shell::plc;
@@ -175,7 +176,7 @@ pub struct MenuModel {
 }
 
 /// The menu item of `meta` in the state of `model`.
-pub(crate) fn item_of(meta: &ActionMeta, model: &ShellModel) -> ActionItem {
+pub(crate) fn item_of(meta: &ActionMeta, model: &Whole) -> ActionItem {
     let state = meta.enabled_now(model);
     ActionItem {
         id: meta.id,
@@ -199,7 +200,7 @@ pub(crate) fn item_of(meta: &ActionMeta, model: &ShellModel) -> ActionItem {
 
 /// The on or off state of a switch (a view toggle, a pane shown or hidden): the menu item's check, the command-bar
 /// button's lit state and the palette entry's state; `None` for an action that is no switch.
-pub(crate) fn switch_on(model: &ShellModel, id: &str) -> Option<bool> {
+pub(crate) fn switch_on(model: &Whole, id: &str) -> Option<bool> {
     Some(match id {
         "view.grid" => model.grid_on(),
         "view.frame_stats" => model.frame_stats_shown(),
@@ -250,12 +251,12 @@ pub fn workspace_label(name: &str) -> String {
 }
 
 /// The greyed first line of a submenu that says what its entries are ("How to do one job"): no action runs from it.
-fn heading_item(meta: &ActionMeta, model: &ShellModel, what: Key<'static>) -> ActionItem {
+fn heading_item(meta: &ActionMeta, model: &Whole, what: Key<'static>) -> ActionItem {
     heading(meta, model, strings::text(what).to_owned())
 }
 
 /// A greyed line `label` of a menu that only says something (a heading): no action runs from it, it has no key.
-pub(crate) fn heading(meta: &ActionMeta, model: &ShellModel, label: String) -> ActionItem {
+pub(crate) fn heading(meta: &ActionMeta, model: &Whole, label: String) -> ActionItem {
     let mut item = item_of(meta, model);
     item.label = label;
     item.params = Value::Null;
@@ -267,7 +268,7 @@ pub(crate) fn heading(meta: &ActionMeta, model: &ShellModel, label: String) -> A
 
 /// The one greyed item of a submenu that has nothing to offer now, its label and reason the text of `why` (a
 /// command-bar menu button is greyed with it).
-fn nothing_item(meta: &ActionMeta, model: &ShellModel, why: Key<'static>) -> Vec<ActionItem> {
+fn nothing_item(meta: &ActionMeta, model: &Whole, why: Key<'static>) -> Vec<ActionItem> {
     let mut item = item_of(meta, model);
     let text = strings::text(why).to_owned();
     item.label.clone_from(&text);
@@ -282,7 +283,7 @@ fn nothing_item(meta: &ActionMeta, model: &ShellModel, why: Key<'static>) -> Vec
 /// [`nothing_item`] with `why`.
 fn target_items(
     meta: &ActionMeta,
-    model: &ShellModel,
+    model: &Whole,
     targets: Vec<(String, Value)>,
     why: Key<'static>,
 ) -> Vec<ActionItem> {
@@ -307,7 +308,7 @@ fn target_items(
 }
 
 /// The items of a submenu, from the registry actions that have a slot in it (in registry order).
-fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem> {
+fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &Whole) -> Vec<ActionItem> {
     let Some(&meta) = metas.first() else {
         return Vec::new();
     };
@@ -462,7 +463,7 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) ->
 }
 
 /// One checked item per navigator.
-fn navigator_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn navigator_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let mut items = Vec::new();
     for kind in crate::navigators::NavKind::ALL
         .into_iter()
@@ -483,7 +484,7 @@ fn navigator_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 }
 
 /// The workspaces, the active one checked.
-fn workspace_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem> {
+fn workspace_items(metas: &[&ActionMeta], model: &Whole) -> Vec<ActionItem> {
     let active = model.workspace();
     let mut items = Vec::new();
     for meta in metas {
@@ -504,7 +505,7 @@ fn workspace_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem>
 }
 
 /// The recent projects the start page lists, most recent first.
-fn recent_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn recent_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let rows = model.lens::<start::State>().start_page().recent;
     if rows.is_empty() {
         let mut item = item_of(meta, model);
@@ -523,7 +524,7 @@ fn recent_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 }
 
 /// The UI scales, the one in use checked.
-fn ui_scale_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn ui_scale_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let current = model.settings().ui_scale;
     UI_SCALES
         .iter()
@@ -539,7 +540,7 @@ fn ui_scale_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 }
 
 /// The minimum text sizes, the one in use checked.
-fn min_font_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn min_font_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let current = model.settings().min_font_pt;
     MIN_FONT_CHOICES
         .iter()
@@ -558,7 +559,7 @@ fn min_font_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 }
 
 /// The themes or the densities, the one in use checked.
-fn look_items(submenu: Submenu, meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn look_items(submenu: Submenu, meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let (prefix, choices, current): (&str, &[&str], &str) = if submenu == Submenu::Theme {
         ("theme", &THEMES, &model.settings().theme)
     } else {
@@ -578,7 +579,7 @@ fn look_items(submenu: Submenu, meta: &ActionMeta, model: &ShellModel) -> Vec<Ac
 }
 
 /// The Page navigator's modes and orders, each checked when it is the navigator's.
-fn page_navigator_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem> {
+fn page_navigator_items(metas: &[&ActionMeta], model: &Whole) -> Vec<ActionItem> {
     let nav = model.navigator();
     let mut items = Vec::new();
     for meta in metas {
@@ -604,7 +605,7 @@ fn page_navigator_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<Action
 }
 
 /// The stations of the Rack editor… and Attach cards to a station… submenus.
-fn station_items(submenu: Submenu, meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn station_items(submenu: Submenu, meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let session = model.project_session();
     let stations = if submenu == Submenu::RackEditor {
         model.plc_stations()
@@ -625,7 +626,7 @@ fn station_items(submenu: Submenu, meta: &ActionMeta, model: &ShellModel) -> Vec
 }
 
 /// The parts a module of the station can be (the module of the station view first).
-fn module_part_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn module_part_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let current = model
         .lens::<plc::State>()
         .station_device()
@@ -652,7 +653,7 @@ fn module_part_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 
 /// The pages a `page` parameter of `meta` offers (a form's choices): each its folio, or `new`, and its words ("To page
 /// 102 Control 24 V DC", "To a new page"), as [`module_page_items`] lists them.
-pub(crate) fn page_choices(meta: &ActionMeta, model: &ShellModel) -> Vec<(String, String)> {
+pub(crate) fn page_choices(meta: &ActionMeta, model: &Whole) -> Vec<(String, String)> {
     let name = page_param(meta);
     module_page_items(meta, model)
         .into_iter()
@@ -672,7 +673,7 @@ fn page_param(meta: &ActionMeta) -> String {
 
 /// The pages a module is drawn on or can be moved to (Draw on a page…, Move to page…): the schematic pages by folio
 /// and title, then a new page; a move leaves out the page it moves from.
-fn module_page_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn module_page_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let moving = matches!(meta.id, "plc.module_move" | "edit.move_to_page");
     let (to, to_new) = if moving {
         (key!("rack-move-to"), key!("rack-move-to-new-page"))
@@ -725,7 +726,7 @@ fn module_page_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
 }
 
 /// The Bus ports submenu: Put a station on this page and its stations, then the ports of the bus page.
-fn bus_port_items(metas: &[&ActionMeta], meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
+fn bus_port_items(metas: &[&ActionMeta], meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let mut items = Vec::new();
     if let Some(put) = metas.iter().find(|m| m.id == "bus.put_station") {
         let stations = model.stations_off_page(None);
@@ -765,7 +766,7 @@ fn bus_port_items(metas: &[&ActionMeta], meta: &ActionMeta, model: &ShellModel) 
 }
 
 /// The Window menu's list of open tabs: one checked item per tab of the focused group, dispatching `tab.activate`.
-fn window_tabs(model: &ShellModel, entries: &mut Vec<MenuEntry>) {
+fn window_tabs(model: &Whole, entries: &mut Vec<MenuEntry>) {
     let Some(area) = model.area() else { return };
     let Some(meta) = find("tab.activate") else { return };
     entries.push(MenuEntry::Separator);
@@ -788,13 +789,13 @@ fn submenu_metas(submenu: Submenu) -> Vec<&'static ActionMeta> {
 }
 
 /// The items of `submenu` in the state of `model` (the command bar's menu buttons open them).
-pub(crate) fn submenu_entries(submenu: Submenu, model: &ShellModel) -> Vec<ActionItem> {
+pub(crate) fn submenu_entries(submenu: Submenu, model: &Whole) -> Vec<ActionItem> {
     submenu_items(submenu, &submenu_metas(submenu), model)
 }
 
 /// The entries of `metas` in order: an item each, a submenu once for the first action in it; with separators where
 /// a slot asks for one (`separate`).
-fn entries_of(metas: &[&'static ActionMeta], model: &ShellModel, separate: bool) -> Vec<MenuEntry> {
+fn entries_of(metas: &[&'static ActionMeta], model: &Whole, separate: bool) -> Vec<MenuEntry> {
     let mut entries = Vec::new();
     let mut done: Vec<Submenu> = Vec::new();
     for meta in metas {
@@ -840,7 +841,7 @@ pub fn group_metas(group: Group) -> Vec<&'static ActionMeta> {
 /// The app menu generated from the registry, in the state of `model` (doc 16a §9.2): File, Edit, the tabs' menus
 /// with their groups (a group of more than three entries is a submenu named by the group, a smaller one a separated
 /// block), then Window and Help. Every action with a slot appears exactly once.
-pub fn menu_model(model: &ShellModel) -> Vec<MenuModel> {
+pub fn menu_model(model: &Whole) -> Vec<MenuModel> {
     Menu::ALL
         .iter()
         .map(|&menu| {

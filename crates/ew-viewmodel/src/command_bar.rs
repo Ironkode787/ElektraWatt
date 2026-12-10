@@ -563,7 +563,7 @@ pub struct WorkspaceChoice {
 
 /// The workspace switch of `model`: the built-in workspaces in their order, then the active workspace when it is a
 /// saved one; none without a project (a workspace lays out the project view).
-pub fn workspace_choices(model: &ShellModel) -> Vec<WorkspaceChoice> {
+pub fn workspace_choices(model: &Whole) -> Vec<WorkspaceChoice> {
     if !model.has_project() {
         return Vec::new();
     }
@@ -620,7 +620,7 @@ pub fn placed_in(group: Group) -> Vec<&'static ActionMeta> {
 /// button there), else plain.
 fn button_of(
     meta: &'static ActionMeta,
-    model: &ShellModel,
+    model: &Whole,
     size: CommandSize,
     group: Option<Group>,
 ) -> CommandButton {
@@ -732,7 +732,7 @@ fn button_of(
 }
 
 /// The command bar of `tab` in the state of `model`: its groups with a command, each command's state, the next step.
-pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
+pub fn command_bar_of(model: &Whole, tab: Tab) -> CommandBarModel {
     let groups = tab
         .bar_groups()
         .filter_map(|group| {
@@ -773,13 +773,13 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
 }
 
 /// The command bar of the shell's active tab.
-pub fn command_bar(model: &ShellModel) -> CommandBarModel {
+pub fn command_bar(model: &Whole) -> CommandBarModel {
     command_bar_of(model, model.lens::<start::State>().command_tab())
 }
 
 /// The command bar the window shows for the screen (`Whole::screen`): [`command_bar`], but over Parts, which has
 /// its own row of commands, a bar never collapsed with the place's two tabs, Part and Drawing, and no workspaces.
-pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
+pub fn shown_command_bar(model: &Whole) -> CommandBarModel {
     let mut bar = command_bar(model);
     bar.collapsed = shown_collapsed(model);
     if model.screen() == crate::shell::Screen::Parts {
@@ -797,7 +797,7 @@ pub fn shown_command_bar(model: &ShellModel) -> CommandBarModel {
 
 /// Whether the command bar the window shows is collapsed to its tab row: the project's bar's collapse, never over
 /// Parts ([`shown_command_bar`]).
-pub fn shown_collapsed(model: &ShellModel) -> bool {
+pub fn shown_collapsed(model: &Whole) -> bool {
     model.lens::<start::State>().command_bar_collapsed()
         && model.lens::<parts::State>().parts_place().is_none()
 }
@@ -842,7 +842,7 @@ pub fn menu_spot(canvas: &crate::canvas::CanvasModel, over: Option<ew_dl::Entity
 /// The canvas context menu, the quick way to what fits the thing under the pointer (doc 16a §6.13). One rule:
 /// first what fits the thing by what it is, then the general entries.
 ///
-/// - Over an object: the entries that fit it (`ShellModel::menu_fits`: a wire's, an interruption point's, a
+/// - Over an object: the entries that fit it (`Whole::menu_fits`: a wire's, an interruption point's, a
 ///   terminal's, a device's), then, where the selection holds a symbol, the commands the command bar offers for it
 ///   (the buttons of [`SELECTION_GROUPS`], in the bar's order and as a collapsed group lists them: a split button, then
 ///   its other variants), Move to page… and Keep in place, over a legend List columns…, then Cut, Copy, Paste, Paste
@@ -1146,7 +1146,7 @@ pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<
 /// A navigator row's context menu, what the same thing offers on the page: on a Potentials row with a definition
 /// point (`NavNode::define_at`), Define potential… at it (`potential.draw_row`); on a Terminal strips row of a strip,
 /// Add terminal, Choose part for its terminals without one and Edit strip; on a device's, a PLC channel's, a
-/// cable's and a page's row their entries (`ShellModel::row_fits`). Each disabled with its reason where it
+/// cable's and a page's row their entries (`Whole::row_fits`). Each disabled with its reason where it
 /// cannot run. Empty when the row offers nothing: the window then opens no menu.
 pub fn navigator_row_menu(
     model: &ShellModel,
@@ -1268,7 +1268,7 @@ pub const QUICK_ACCESS: [&str; 3] = ["file.save", "edit.undo", "edit.redo"];
 
 /// The button of action `id` in the state of `model` (a quick-access or HUD button; its bar size is Small unless the
 /// action is placed); `None` for an unknown action.
-pub fn action_button(model: &ShellModel, id: &str) -> Option<CommandButton> {
+pub fn action_button(model: &Whole, id: &str) -> Option<CommandButton> {
     let meta = actions::find(id)?;
     let size = meta.placement.map_or(CommandSize::Small, |p| p.size);
     Some(button_of(meta, model, size, None))
@@ -1332,7 +1332,7 @@ pub struct HudButton {
 }
 
 /// The number of objects in the pick stack under the focused canvas's pointer, 0 without a pointer.
-pub fn pointer_stack(model: &ShellModel) -> usize {
+pub fn pointer_stack(model: &Whole) -> usize {
     let Some(c) = model.canvas() else { return 0 };
     let Some(at) = c.pointer() else { return 0 };
     let k = c.points_per_nm();
@@ -1378,7 +1378,7 @@ fn ip_role_key(d: crate::tools::IpDir) -> Key<'static> {
 }
 
 /// The HUD of `model` (doc 16a §5.5).
-pub fn hud(model: &ShellModel) -> HudModel {
+pub fn hud(model: &Whole) -> HudModel {
     let tool = model.tool();
     let name = tool.name();
     let action = tool_action(name);
@@ -1553,7 +1553,7 @@ pub fn hud(model: &ShellModel) -> HudModel {
 /// name field holds the keys.
 #[allow(clippy::too_many_arguments)]
 fn ip_prompt(
-    model: &ShellModel,
+    model: &Whole,
     target: &mut Option<String>,
     field_prompt: &mut Option<String>,
     name: String,
@@ -1610,7 +1610,7 @@ fn ip_prompt(
 /// The HUD's prompt of the Place tool (doc 16a §5.5): the predicted tag or terminal, else the symbol in words, the
 /// wires its autoconnect hints draw, then the keys; `target` the tag or terminal it names.
 fn place_prompt(
-    model: &ShellModel,
+    model: &Whole,
     target: &mut Option<String>,
     symbol: String,
     strip: Option<String>,
@@ -1673,7 +1673,7 @@ fn place_prompt(
 
 /// The HUD's prompt of Select at rest: the stack under the pointer, what the selection allows, the page's ways on as
 /// buttons, or why the page takes no symbols.
-fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudButton>) -> String {
+fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>) -> String {
     let hint = || crate::status::hint(model);
     // Where a drop left the pointer, the stack is the dropped item and what it sits on; the HUD names
     // it again once the pointer moves on.

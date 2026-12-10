@@ -20,12 +20,12 @@
 //!
 //! [`crate::command_bar::canvas_menu`] puts them first, then the bar's selection commands and the general ones. A
 //! navigator's row offers what the same thing offers on the page from the same functions
-//! ([`ShellModel::row_fits`]).
+//! ([`Whole::row_fits`]).
 
 use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, TableRep, Uuid};
 use serde_json::{Value, json};
 
-use super::{Frame, Outcome, ShellModel};
+use super::{Frame, Outcome};
 use crate::actions::{self, ActionItem};
 use crate::shell::plc;
 use crate::shell::properties;
@@ -53,7 +53,7 @@ struct DeviceThing<'a> {
     here: Option<&'a TableRep>,
 }
 
-impl ShellModel {
+impl Whole {
     /// The entries that fit the selection on the page shown (the module documentation); empty for anything else.
     pub(crate) fn menu_fits(&self, at: Option<(i64, i64)>) -> Vec<ActionItem> {
         let Some(c) = self.canvas() else {
@@ -230,7 +230,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The item of action `id` in the present state, with no parameters.
     pub(crate) fn menu_item(&self, id: &str) -> Option<ActionItem> {
         actions::find(id).map(|m| actions::item_of(m, self))
@@ -289,7 +289,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<ActionItem> {
         let meta = actions::find(id)?;
         let mut i = actions::item_of(meta, self);
@@ -404,7 +404,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The symbol of a device on the page: [`Self::device_entries`] of its device, function and symbol.
     fn device_fits(&self, rep: &TableRep, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
         let thing = DeviceThing {
@@ -661,7 +661,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A navigator row's entries: what the same thing offers on the page, from the same functions; empty for
     /// a row that offers nothing. The right-click selected the row first (a page row: opened its page), so Choose
     /// part…, Properties of selection and the page's entries act on it.
@@ -1129,7 +1129,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A device's fluid actions, on its row and on its symbol alike (doc 11 §7,; `Session::fluid_menu`): on a
     /// valve terminal Generate overview… (FR-FLU-033); on a valve module Add valve at each blank or empty position (the
     /// part of its other valves, else the libraries' valve; `fluid.valve_add` puts its symbol on the pointer) and Blank
@@ -1410,7 +1410,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A fluid device's medium: a source chooses it, Medium: `<medium>` for each medium of the project (its
     /// own checked, through its Properties row `device/derived.medium`), then New medium…; any other fluid device names
     /// each medium its ports carry, or that one carries none, each opening its Properties, where the port rows say from

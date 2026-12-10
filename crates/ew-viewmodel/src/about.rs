@@ -17,6 +17,7 @@
 
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::Whole;
 use crate::strings;
 
 /// Where `PRIVACY.md` is read: the file on the repository's default branch, opened in the system browser by the
@@ -39,7 +40,7 @@ pub fn privacy_target(model: &ShellModel) -> String {
 pub const NOTICE: &str = include_str!("../../../NOTICE");
 
 /// The lines of the About dialog, in order (the title is the dialog's).
-pub fn about_lines(model: &ShellModel) -> Vec<String> {
+pub fn about_lines(model: &Whole) -> Vec<String> {
     // This version has no update check, whatever the stored setting says.
     let privacy = strings::text(key!("about-privacy"));
     vec![
@@ -56,7 +57,7 @@ pub fn about_lines(model: &ShellModel) -> Vec<String> {
 
 /// The text of the third-party notices: the repository's `NOTICE`, then the generated notices of the crates when
 /// the installation has them, else the sentence that says where they come from.
-pub fn notices_text(model: &ShellModel) -> String {
+pub fn notices_text(model: &Whole) -> String {
     let generated = model
         .config()
         .resources

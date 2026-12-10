@@ -33,7 +33,7 @@ use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
 use super::navigation::bump;
-use super::{Focus, Mode, Outcome, RecordedCommand, ShellModel, failed, flag};
+use super::{Focus, Mode, Outcome, RecordedCommand, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
 use crate::key;
 use crate::notifications::{Note, NoteTone};
@@ -49,7 +49,7 @@ use crate::tools::{
 };
 use ew_dl::EntityRef;
 
-/// The toast key of why a command did nothing ([`ShellModel::explain_disabled`]): a second one replaces the first.
+/// The toast key of why a command did nothing ([`Whole::explain_disabled`]): a second one replaces the first.
 const DISABLED: &str = "disabled";
 
 /// A connection-point step of the keyboard.
@@ -378,7 +378,7 @@ impl Whole {
     // The host
 }
 
-impl ShellModel {
+impl Whole {
     /// A click on the disabled command `action` (doc 16a §5.2): why it is greyed (the sentence its tooltip ends with),
     /// as an information toast of key `disabled`, so a second click replaces it rather than stacking. A call that names
     /// its target in `params` (a tab) says why that call is refused, a bar button without them why the button is
@@ -406,7 +406,7 @@ impl Frame {
         );
     }
 
-    /// The reason [`ShellModel::explain_disabled`] shows while its toast is on screen: the status line says it too.
+    /// The reason [`Whole::explain_disabled`] shows while its toast is on screen: the status line says it too.
     pub fn refusal_shown(&self) -> Option<&str> {
         self.notes
             .visible()
@@ -2735,6 +2735,7 @@ mod refused_card {
     use super::*;
     use crate::properties::{Card, MacroInsert, PendingEdit};
     use crate::shell::CardOrigin;
+    use crate::shell::ShellModel;
 
     /// A card of `origin` whose preview of `name` was refused with `refusal`.
     fn refused(name: &str, refusal: PreviewRefusal, origin: CardOrigin) -> Card {

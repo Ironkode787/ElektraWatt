@@ -76,7 +76,7 @@ use serde_json::{Map, Value};
 
 use crate::actions;
 use crate::key;
-use crate::shell::{AccessMode, Focus, Outcome, ShellModel};
+use crate::shell::{AccessMode, Focus, Outcome, ShellModel, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -917,7 +917,7 @@ fn navigator_json(shell: &ShellModel) -> String {
 }
 
 /// The `canvas_backend` setting as the transcript and the describe text name it: `auto` or `cpu`.
-pub fn renderer_word(shell: &ShellModel) -> &'static str {
+pub fn renderer_word(shell: &Whole) -> &'static str {
     if shell.cpu_canvas_setting() { "cpu" } else { "auto" }
 }
 

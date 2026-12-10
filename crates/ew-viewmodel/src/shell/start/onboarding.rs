@@ -126,7 +126,7 @@ impl Area<State> {
     /// The command bar's active tab: without a project, Project in place of a tab that needs one (the start page's
     /// bar shows what can be done there); the chosen tab comes back with a project.
     pub fn command_tab(&self) -> crate::command_bar::Tab {
-        if self.tab_reason(self.chrome.tab).is_some() {
+        if crate::command_bar::tab_reason(self, self.chrome.tab).is_some() {
             crate::command_bar::Tab::Project
         } else {
             self.chrome.tab
@@ -261,7 +261,7 @@ impl Area<State> {
             Ok(Some(_)) => return failed(key!("error-bad-param"), &["topic"]),
             // F1 with the pointer on nothing the window names, and Help ▸ What is this?: the focus, the selection,
             // the tool, the screen (a finding's row of the Messages pane its rule's page).
-            Ok(None) => self.context_topic(),
+            Ok(None) => crate::help::context_topic(self),
         };
         self.request_doc(&topic);
         Outcome::Done

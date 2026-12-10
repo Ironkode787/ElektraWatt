@@ -7,7 +7,7 @@
 use super::*;
 use crate::shell::pages;
 
-pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
+pub(super) fn dialog(model: &Whole, lines: &mut Vec<String>) {
     let Some(d) = model.dialog() else {
         return;
     };
@@ -140,7 +140,7 @@ fn purge_dialog_lines(files: &[String], lines: &mut Vec<String>) {
 
 /// The lines of a form dialog.
 fn form_dialog_lines(
-    model: &ShellModel,
+    model: &Whole,
     form: &crate::shell::FormDialog,
     spec: &crate::dialogs::DialogSpec,
     lines: &mut Vec<String>,

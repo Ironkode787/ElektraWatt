@@ -10,7 +10,7 @@ use ew_api::output::PageRow;
 use ew_api::window::{FindField, FindQuery};
 use serde_json::{Map, Value, json};
 
-use super::{Outcome, PaletteState, ShellModel};
+use super::{Outcome, PaletteState};
 use crate::actions::{self, ACTIONS, ActionMeta, Menu, PaletteEntry, PaletteRun, ParamSpec};
 use crate::glossary;
 use crate::key;
@@ -100,7 +100,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Moves the palette's selection by `delta` entries, clamped to the entries of the query.
     pub fn move_palette_selection(&mut self, delta: isize) {
         if self.palette.as_ref().is_some_and(|p| p.form.is_some()) {
@@ -144,7 +144,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The palette entries for the current query.
     ///
     /// By the query's prefix: none or `>` the registry actions the window can list, ranked by label, glossary
@@ -194,7 +194,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The listable actions that pass `keep`, ranked; `recents` puts the recent ones first for an empty query; with
     /// `panels` and a query, the left rail's panels rank among them by their names ("PLC" found nothing, the
     /// panel being reachable only by its icon and View ▸ Navigators).
@@ -576,7 +576,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Runs the selected palette entry (Enter), or the open parameter form.
     ///
     /// An enabled action closes the palette and runs, counted as a use; one with a form opens the form;

@@ -147,7 +147,7 @@ impl Area<State> {
     pub(crate) fn act_text_edit(&mut self) -> Outcome {
         // The same guard as `text.edit`'s enabled predicate (`one_free_text`): the double-click path reaches here
         // without it, and a read-only project or a page without symbols has no text to edit.
-        if let Err(reason_key) = self.editable_page() {
+        if let Err(reason_key) = crate::actions::editable_page(self) {
             return Outcome::Refused { reason: reason_key };
         }
         match self.text_edit_target() {

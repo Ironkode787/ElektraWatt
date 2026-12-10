@@ -19,7 +19,7 @@ use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::properties;
 use crate::shell::schematic;
-use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
+use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -170,7 +170,7 @@ pub(crate) fn small(title: String, body: Vec<String>, primary: DialogButton) -> 
 }
 
 /// The specification of `dialog` in the state of `model`.
-pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
+pub fn spec(dialog: &Dialog, model: &Whole) -> DialogSpec {
     match dialog {
         Dialog::About => about_spec(model),
         Dialog::Notices => DialogSpec {
@@ -250,7 +250,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
 }
 
 /// About: the program's lines, Close, and the privacy statement, the notices and the documentation beside it.
-fn about_spec(model: &ShellModel) -> DialogSpec {
+fn about_spec(model: &Whole) -> DialogSpec {
     DialogSpec {
         secondary: vec![
             DialogButton::new(key!("about-privacy-button"), DialogAnswer::OpenPrivacy),
@@ -295,7 +295,7 @@ fn shortcuts_spec() -> DialogSpec {
 
 /// The symbol draft's unsaved changes: Save symbol, Cancel, and Discard apart, in the words of quitting or of the
 /// editor action `pending`.
-fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> DialogSpec {
+fn symbol_discard_spec(pending: &crate::shell::Pending, model: &Whole) -> DialogSpec {
     DialogSpec {
         title: strings::format(
             key!("symbol-confirm-title"),
@@ -335,7 +335,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> D
 }
 
 /// The project's unsaved changes: Save, Cancel, and Don't save apart.
-fn discard_spec(model: &ShellModel) -> DialogSpec {
+fn discard_spec(model: &Whole) -> DialogSpec {
     DialogSpec {
         title: strings::format(key!("confirm-title"), &[model.project_name().unwrap_or("")]),
         body: vec![strings::text(key!("confirm-text")).to_owned()],
@@ -543,7 +543,7 @@ fn recovery_spec(name: &str, transactions: usize, base_matches: bool, failed: Op
 }
 
 /// A form of an action's fields: its OK button submits them, beside Cancel.
-fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec {
+fn form_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
     let mut secondary = vec![cancel()];
     // Label file… fills itself with the generic profile (doc 13-package §7.3).
     if form.action == "labels.columns" {
@@ -655,7 +655,7 @@ fn form_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec 
 /// and Discard archive the danger one, each only where the release allows it, and each opens its confirmation (Cancel
 /// the Primary, the act the danger button). A dialog whose gate blocks shows Close only. Each confirming button is its
 /// action with `confirm` (the window adds the date it reads).
-fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogSpec {
+fn revision_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
     let (body, label, can_confirm) = model
         .lens::<pages::State>()
         .revision_dialog()

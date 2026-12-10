@@ -30,7 +30,7 @@ use serde_json::{Map, Value, json};
 
 use super::navigation::{Focus, bump};
 use super::tools::Kept;
-use super::{Outcome, ShellModel, failed, flag, string_param};
+use super::{Outcome, failed, flag, string_param};
 use crate::canvas::PageId;
 use crate::highlight::{HighlightTarget, Highlights};
 use crate::key;
@@ -1523,7 +1523,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `rail.entry {n}` (Ctrl+1 to Ctrl+9): what a click on the left rail's `n`-th entry does (from 1).
     pub(crate) fn act_rail_entry(&mut self, p: &Map<String, Value>) -> Outcome {
         let entry = p

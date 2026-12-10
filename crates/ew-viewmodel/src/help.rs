@@ -39,7 +39,7 @@ use crate::shell::parts;
 use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::start;
-use crate::shell::{Dialog, Focus, ShellModel};
+use crate::shell::{Dialog, Focus, ShellModel, Whole};
 use crate::strings;
 use crate::tools::EntityKind;
 
@@ -569,7 +569,7 @@ impl Thing {
 /// (its handles stand on it). A device by what it is (a terminal, a PLC card, a valve, …), a connection by its kind,
 /// a page item by its kind; an entity the page tables do not hold is what the program draws itself: on a generated
 /// page the list, else a device (an assembly overview's).
-pub fn thing_at(model: &ShellModel, page: &CanvasPage, e: ew_dl::EntityRef, pointer: bool) -> Thing {
+pub fn thing_at(model: &Whole, page: &CanvasPage, e: ew_dl::EntityRef, pointer: bool) -> Thing {
     let tables = &page.tables;
     match crate::tools::page_entity_kind(page, e) {
         Some(EntityKind::Rep) => {
@@ -638,7 +638,7 @@ pub fn thing_at(model: &ShellModel, page: &CanvasPage, e: ew_dl::EntityRef, poin
 
 /// What the pointer at the sheet point `p` of `page` is where it is on no thing: on a generated page the list, on the
 /// sheet outside the frame's cells (its bands and the title block) the frame; `None` on the empty drawing area.
-fn off_things(model: &ShellModel, page: &CanvasPage, p: (i64, i64)) -> Option<Thing> {
+fn off_things(model: &Whole, page: &CanvasPage, p: (i64, i64)) -> Option<Thing> {
     if generated(model, page) {
         return Some(Thing::List);
     }
@@ -648,7 +648,7 @@ fn off_things(model: &ShellModel, page: &CanvasPage, p: (i64, i64)) -> Option<Th
 }
 
 /// Whether `page` is a generated page (a list the program writes).
-fn generated(model: &ShellModel, page: &CanvasPage) -> bool {
+fn generated(model: &Whole, page: &CanvasPage) -> bool {
     model
         .page_rows()
         .iter()
@@ -656,7 +656,7 @@ fn generated(model: &ShellModel, page: &CanvasPage) -> bool {
 }
 
 /// What the device `device` is, by its natures; `None` for an ID that names no device.
-fn device_thing(model: &ShellModel, device: ew_api::output::Uuid) -> Option<Thing> {
+fn device_thing(model: &Whole, device: ew_api::output::Uuid) -> Option<Thing> {
     let session = model.project_session()?;
     let n = session.device_natures(device)?;
     Some(if session.terminal_kind(device).is_some() {
@@ -693,7 +693,7 @@ fn list_thing(kind: NavKind) -> Option<Thing> {
 /// What F1 opens for the row `key` of the list `kind` (`label` its words): a finding's or a rule's row its rule's
 /// page, a device's row the device by what it is ([`Thing`]), any other row the kind of thing its list holds, else the
 /// list's section.
-pub fn row_help(model: &ShellModel, kind: NavKind, key: &str, label: &str) -> HelpUnder {
+pub fn row_help(model: &Whole, kind: NavKind, key: &str, label: &str) -> HelpUnder {
     let node = model.nav(kind).and_then(|n| n.node_of(key)).map(|(_, n)| n);
     let rule = (kind == NavKind::Messages)
         .then(|| node.and_then(crate::navigators::messages::rule_of))
@@ -723,7 +723,7 @@ pub fn row_help(model: &ShellModel, kind: NavKind, key: &str, label: &str) -> He
 
 /// An open dialog, wizard, first-run flow or palette: its topic. F1 then answers only for what the window names inside
 /// it.
-fn modal_topic(model: &ShellModel) -> Option<&'static str> {
+fn modal_topic(model: &Whole) -> Option<&'static str> {
     if model.lens::<start::State>().wizard().is_some() {
         return Some("company-standard-wizard");
     }
@@ -740,7 +740,7 @@ fn modal_topic(model: &ShellModel) -> Option<&'static str> {
 /// there ([`HelpUnder`]), else the thing on the page on show under the pointer ([`thing_at`]), the frame where the
 /// pointer is on its bands or its title block; `None` over the empty drawing area, and over a page behind an open
 /// dialog, the symbol editor or a station's view.
-pub fn pointer_topic(model: &ShellModel) -> Option<HelpUnder> {
+pub fn pointer_topic(model: &Whole) -> Option<HelpUnder> {
     if let Some(under) = model.help_under() {
         return Some(under.clone());
     }
@@ -766,7 +766,7 @@ pub fn pointer_topic(model: &ShellModel) -> Option<HelpUnder> {
 /// else what has the keyboard focus (a list's cursor row, the cursor row of Properties), else the selection's first
 /// thing, else the active tool, else the screen (the symbol editor, a station's view, the page's kind, the project
 /// view or the start page).
-pub fn context_topic(model: &ShellModel) -> String {
+pub fn context_topic(model: &Whole) -> String {
     if let Some(topic) = modal_topic(model) {
         return topic.to_owned();
     }
@@ -861,7 +861,7 @@ pub fn symbol_editor_part(
 }
 
 /// A station's view: a valve terminal's the guide's valve terminals, any other the rack's section.
-fn station_topic(model: &ShellModel, tab: &crate::area::StationTab) -> &'static str {
+fn station_topic(model: &Whole, tab: &crate::area::StationTab) -> &'static str {
     match station_thing(model, tab) {
         Thing::ValveTerminal => Thing::ValveTerminal.topic(),
         _ => "dialog-rack",
@@ -882,7 +882,7 @@ pub fn station_card_help(model: &ShellModel, tab: &crate::area::StationTab) -> (
 }
 
 /// What the cards and cells of a station's view are: a valve terminal's cells, else PLC cards.
-pub fn station_thing(model: &ShellModel, tab: &crate::area::StationTab) -> Thing {
+pub fn station_thing(model: &Whole, tab: &crate::area::StationTab) -> Thing {
     let valve_terminal = tab
         .station
         .zip(model.project_session())
@@ -895,7 +895,7 @@ pub fn station_thing(model: &ShellModel, tab: &crate::area::StationTab) -> Thing
 }
 
 /// The selection's first thing on the page on show.
-fn selection_topic(model: &ShellModel) -> Option<String> {
+fn selection_topic(model: &Whole) -> Option<String> {
     let canvas = model.canvas()?;
     let e = *model.selection().items.first()?;
     Some(thing_at(model, canvas.page(), e, false).topic().to_owned())
@@ -903,7 +903,7 @@ fn selection_topic(model: &ShellModel) -> Option<String> {
 
 /// The guide of the page on show where its type has one: a bus-topology page the bus part of the PLC guide, a fluid
 /// page the fluid guide, a panel layout page the panel layout guide.
-fn page_topic(model: &ShellModel) -> Option<&'static str> {
+fn page_topic(model: &Whole) -> Option<&'static str> {
     match model.page_rows().get(model.page_index())?.kind {
         ew_api::PageType::BusTopology => Some("guide-bus"),
         ew_api::PageType::Fluid => Some("guide-fluid"),
@@ -992,7 +992,7 @@ pub fn pane_topic(pane: PaneKind) -> &'static str {
 /// The topic of what has the keyboard focus: a list's cursor row ([`row_help`]; a panel with a guide its guide, the
 /// strip editor or a list's table mode their sections), the cursor row of Properties ([`property_topic`]), the find
 /// pane, the history, the command bar's tab; `None` for the canvas, whose selection and tool come next.
-fn focus_topic(model: &ShellModel) -> Option<String> {
+fn focus_topic(model: &Whole) -> Option<String> {
     Some(match model.focus()? {
         // A panel with a guide leads to it, in its table mode too (the PLC grid is a table).
         // A panel with a guide leads to it, but a row of a device (a module, a valve) to the device's section (a
@@ -1032,7 +1032,7 @@ fn focus_topic(model: &ShellModel) -> Option<String> {
 }
 
 /// The topic of the cursor row of Properties.
-fn property_cursor_topic(model: &ShellModel) -> Option<String> {
+fn property_cursor_topic(model: &Whole) -> Option<String> {
     let props = model.lens::<properties::State>().property_grid();
     let key = props.row.as_deref()?;
     props.sheet()?.sections.iter().find_map(|s| {

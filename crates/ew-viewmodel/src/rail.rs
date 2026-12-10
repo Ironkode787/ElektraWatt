@@ -13,7 +13,7 @@
 use crate::key;
 use crate::layout::PaneKind;
 use crate::navigators::NavKind;
-use crate::shell::{Frame, ShellModel};
+use crate::shell::{Frame, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -97,7 +97,7 @@ impl RailButton {
 /// the Libraries navigator's table where it has one (no session call: the rail is built several times a frame).
 /// `None` without a table, so the badge appears once the navigator has read the project's libraries; a project-wide
 /// count kept by the shell would show it before (the hook to fill).
-pub fn libraries_update_badge(model: &ShellModel) -> Option<u32> {
+pub fn libraries_update_badge(model: &Whole) -> Option<u32> {
     let table = model
         .nav(NavKind::Libraries)
         .and_then(crate::navigators::Navigator::table)?;
@@ -224,7 +224,7 @@ pub fn shown_pane(model: &Frame) -> Option<PaneKind> {
 }
 
 /// The rails of `model`.
-pub fn rail(model: &ShellModel) -> RailModel {
+pub fn rail(model: &Whole) -> RailModel {
     let shown = shown_pane(model);
     let keys = crate::actions::find("rail.entry").map_or_else(Vec::new, |m| model.shortcuts_of(m));
     let left = LEFT
@@ -283,7 +283,7 @@ pub fn rail(model: &ShellModel) -> RailModel {
 
 /// The describe lines of the rails: `rail left "Project" (shown), "Terminal strips", ... foot "History"`, with
 /// ` collapsed` when the column is; `rail right "Symbol browser", "Device browser"`.
-pub fn describe_lines(model: &ShellModel) -> Vec<String> {
+pub fn describe_lines(model: &Whole) -> Vec<String> {
     let r = rail(model);
     let item = |b: &RailButton| {
         if b.active {

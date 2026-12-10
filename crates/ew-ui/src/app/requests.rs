@@ -39,10 +39,10 @@ impl App {
     fn apply_event(&mut self, event: Event) {
         match event {
             Event::Action(action, params) => self.dispatch(action, &params),
-            Event::PaletteRun => self.run(None, ShellModel::run_palette_selection),
+            Event::PaletteRun => self.run(None, |shell| shell.run_palette_selection()),
             Event::PaletteClick(i) => {
                 self.shell.select_palette_entry(i);
-                self.run(None, ShellModel::run_palette_selection);
+                self.run(None, |shell| shell.run_palette_selection());
             }
             Event::PaletteQuery(query) => self.shell.set_palette_query(&query),
             Event::PaletteMove(delta) => self.shell.move_palette_selection(delta),

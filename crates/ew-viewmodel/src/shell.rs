@@ -1321,6 +1321,50 @@ impl ShellModel {
     }
 }
 
+impl ShellModel {
+    /// Runs `step` on the shell, says its outcome where the person looks and returns it. A banner that changed across
+    /// the step was the shell's own (raised, replaced or cleared for its own reason): the banner this raised before is
+    /// then forgotten. `drew_row` answers whether the Properties pane drew the row of a key in its last frame (a
+    /// refusal it shows under that row is not said again; headless no row is drawn).
+    pub fn run_said(
+        &mut self,
+        action: Option<&str>,
+        step: impl FnOnce(&mut ShellModel) -> Outcome,
+        drew_row: impl Fn(&str) -> bool,
+    ) -> Outcome {
+        let before = self.banner().map(str::to_owned);
+        // The palette form's run is reported as its action, and the palette's run of
+        // its selected action without a form as that action.
+        let form = self.palette().and_then(|p| match &p.form {
+            Some(f) => Some(f.action),
+            None => match self.palette_entries().get(p.selected)?.run {
+                crate::actions::PaletteRun::Action(id) => Some(id),
+                _ => None,
+            },
+        });
+        // What the screen shows before the step, so that a refusal the step said there itself is not said again.
+        let toast = self.notifications().entries().next().map(|n| n.serial);
+        let notice = self.tool_notice().map(str::to_owned);
+        let dialog = self.dialog().cloned();
+        let generation = self.dialog_generation();
+        self.reported.placed = None;
+        let outcome = step(self);
+        let said_outcome = outcome.clone();
+        let banner_changed = self.banner() != before.as_deref();
+        if banner_changed {
+            self.reported.message = None;
+        }
+        let said = banner_changed
+            || self.notifications().entries().next().map(|n| n.serial) != toast
+            || self.tool_notice().is_some_and(|n| Some(n) != notice.as_deref())
+            || (dialog.is_some()
+                && self.dialog().is_some()
+                && (self.dialog_generation() != generation || self.dialog() != dialog.as_ref()));
+        self.report(outcome, action.or(form), said, drew_row);
+        said_outcome
+    }
+}
+
 impl Whole {
     /// `tool.finish`: Shift+Enter or a double click; a selected free text opens text edit instead.
     pub(crate) fn act_tool_finish(&mut self, _p: &Map<String, Value>) -> Outcome {
