@@ -968,8 +968,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                         (true, key!("parts-shelf-symbols")),
                         (false, key!("parts-shelf-parts")),
                     ] {
-                        if head_chip(ui, place.shelf_symbols == symbols, strings::text(key))
-                            .clicked()
+                        if head_chip(ui, place.shelf_symbols == symbols, strings::text(key)).clicked()
                             && place.shelf_symbols != symbols
                         {
                             let shelf = if symbols { "symbols" } else { "parts" };
@@ -1021,11 +1020,12 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 // The set an import brought, while it applies (doc 07 §5.3).
                 if place.set.is_some()
                     && !place.shelf_symbols
-                    && head_chip(ui, 
-                            place.scope == PartScope::Import,
-                            strings::text(key!("parts-scope-import")),
-                        )
-                        .clicked()
+                    && head_chip(
+                        ui,
+                        place.scope == PartScope::Import,
+                        strings::text(key!("parts-scope-import")),
+                    )
+                    .clicked()
                 {
                     events.push(Event::Action("parts.find", json!({ "scope": "import" })));
                 }

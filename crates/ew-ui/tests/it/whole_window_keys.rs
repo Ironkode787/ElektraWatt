@@ -352,14 +352,23 @@ fn every_stop_of_tab_on_parts_shows_its_ring() {
         let Some(node) = h.root().children_recursive().find(|n| n.is_focused()) else {
             continue;
         };
-        let (role, label, rect) = (node.accesskit_node().role(), node.accesskit_node().label().unwrap_or_default(), node.rect());
+        let (role, label, rect) = (
+            node.accesskit_node().role(),
+            node.accesskit_node().label().unwrap_or_default(),
+            node.rect(),
+        );
         if matches!(
             role,
-            egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput | egui::accesskit::Role::SearchInput
+            egui::accesskit::Role::TextInput
+                | egui::accesskit::Role::MultilineTextInput
+                | egui::accesskit::Role::SearchInput
         ) {
             continue;
         }
-        assert!(ringed(&h, rect), "{label} ({role:?}) has the focus and shows no ring");
+        assert!(
+            ringed(&h, rect),
+            "{label} ({role:?}) has the focus and shows no ring"
+        );
         if label.contains(&first) {
             h.state_mut().shell_mut().shutdown();
             return;
