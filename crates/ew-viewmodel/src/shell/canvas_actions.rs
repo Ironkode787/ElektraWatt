@@ -272,7 +272,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `view.canvas_resize`: the pane of a group (the optional `group`, default the focused one); every canvas of
     /// the group follows: on the group's first size a fitted page fits again, after it the zoom and the centre stay.
     /// The first group's size is also the pane a new project's first group gets.
@@ -327,7 +327,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl ShellModel {
     /// `canvas.pointer` on a group (default the focused one); the other group's pointer is cleared. With a point on
     /// the focused group the active tool gets `PointerMove` with the optional `shift`, `ctrl` and `alt`.
     pub(crate) fn act_pointer(&mut self, p: &Map<String, Value>) -> Outcome {

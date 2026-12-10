@@ -996,7 +996,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     pub(crate) fn act_follow(&mut self, p: &Map<String, Value>) -> Outcome {
         let point = or_return!(point_mm(p));
         let g = or_return!(self.group_param(p));

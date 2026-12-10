@@ -1092,7 +1092,7 @@ impl Area<State> {
 
     /// The words of a refused turn (R on a rail, X on the plate) with the keys of the keymap: the text of
     /// `reason-layout-turn` wherever it shows, from `layout.rotate` and `layout.flip` here and from the layout place
-    /// and Select tools' turn keys during a drag ([`crate::shell::ShellModel::refusal_text`]).
+    /// and Select tools' turn keys during a drag (`Whole::refusal_text`).
     pub(in crate::shell) fn layout_turn_refusal(&self) -> String {
         strings::format(
             key!("layout-wrong-turn"),

@@ -609,7 +609,7 @@ pub struct PaletteState {
     pub form: Option<crate::palette::PaletteForm>,
 }
 
-/// A status bar note ([`ShellModel::status_note`]): its text, the project's epoch and revision it was made at, and the
+/// A status bar note ([`Whole::status_note`]): its text, the project's epoch and revision it was made at, and the
 /// page it speaks of (`None`: every page).
 type StatusNote = (String, Option<u64>, Option<u64>, Option<Uuid>);
 

@@ -176,8 +176,8 @@ impl Frame {
     }
 }
 
-impl ShellModel {
-    /// Shows `text` as the status bar's note of the page on show ([`ShellModel::status_note`]).
+impl Whole {
+    /// Shows `text` as the status bar's note of the page on show ([`Self::status_note`]).
     pub(crate) fn note_status(&mut self, text: String) {
         let epoch = self.project.as_ref().map(|p| p.epoch);
         self.status_note = Some((text, epoch, self.revision(), self.focused_page_id()));

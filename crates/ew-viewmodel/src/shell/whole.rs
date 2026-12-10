@@ -209,10 +209,6 @@ impl Whole {
     ) -> (Outcome, Vec<String>) {
         ShellModel::host_create_noticed(&mut self.shell, cmd)
     }
-    /// [`ShellModel::note_status`].
-    pub(in crate::shell) fn note_status(&mut self, text: String) {
-        ShellModel::note_status(&mut self.shell, text)
-    }
     /// [`ShellModel::apply_bulk_card`].
     pub(in crate::shell) fn apply_bulk_card(&mut self, card: crate::properties::Card) -> Outcome {
         ShellModel::apply_bulk_card(&mut self.shell, card)

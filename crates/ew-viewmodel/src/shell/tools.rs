@@ -684,7 +684,9 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-page")),
         }
     }
+}
 
+impl Whole {
     /// The words of a tool's refusal: the reason's text, except where it names keys, which come from the keymap
     /// (a refused turn during a layout drag reads as `layout.rotate`'s and `layout.flip`'s refusal).
     pub(super) fn refusal_text(&self, reason_key: Key<'static>) -> String {
@@ -694,7 +696,9 @@ impl ShellModel {
             strings::text(reason_key).to_owned()
         }
     }
+}
 
+impl ShellModel {
     /// The host's action on a tool's output; after a host step the tool gives way to Select where it says so
     /// ([`crate::tools::Tool::gives_way_after_step`]).
     pub(super) fn apply_tool_output(&mut self, out: ToolOutput) -> Outcome {
