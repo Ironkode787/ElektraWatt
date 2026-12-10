@@ -115,18 +115,6 @@ impl Whole {
         self.shell.aimed(id, params, label)
     }
 
-    /// [`ShellModel::announce_selection`], for an area's act that changes the selection: it hands the shell to
-    /// `status::selection_text` and reaches no area.
-    pub(in crate::shell) fn announce_selection(&mut self) {
-        ShellModel::announce_selection(&mut self.shell)
-    }
-
-    /// [`ShellModel::announce_tool`], for an area's act that arms a tool: it hands the shell to `command_bar::key_name`
-    /// for the tool's hint and reaches no area.
-    pub(in crate::shell) fn announce_tool(&mut self) {
-        ShellModel::announce_tool(&mut self.shell)
-    }
-
     /// [`actions::ActionMeta::enabled_now`], for an area's menu entries: it hands the shell to the action's gate.
     pub(in crate::shell) fn enabled_now(&self, meta: &actions::ActionMeta) -> Result<(), ew_api::Text> {
         meta.enabled_now(&self.shell)
@@ -135,12 +123,6 @@ impl Whole {
     /// [`crate::command_bar::tab_reason`], for an area's command tab: it hands the shell to the tab's gate.
     pub(in crate::shell) fn tab_reason(&self, tab: crate::command_bar::Tab) -> Option<&'static str> {
         crate::command_bar::tab_reason(&self.shell, tab)
-    }
-
-    /// [`crate::command_bar::key_name`], for an area's hint: it hands the shell to the keymap's reading of the first
-    /// shortcut of an action.
-    pub(in crate::shell) fn key_name(&self, id: &str) -> String {
-        crate::command_bar::key_name(&self.shell, id)
     }
 
     /// [`crate::help::context_topic`], for an area's F1: it hands the shell to the topic of what is under the pointer.

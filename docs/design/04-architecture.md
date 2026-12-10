@@ -374,7 +374,8 @@ uses: the other files directly under `shell/` and the crate's other root modules
   nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches, runs a
   job's end or reaches areas only through their faces is `Whole`'s, in its file; one that reaches an unconverted
   area is still `ShellModel`'s, in its file, until that area is converted, and so is one that reaches no area itself but hands the shell to a function that takes
-  `&ShellModel` (a row's gate, `command_bar::key_name`, `status::selection_text`, `creation::section_of`). `Frame`
+  `&ShellModel` (a row's gate, `rail::rail`, `status::fields`). A helper that reads only the frame or the faces takes `&Frame` or
+  `&Whole` (`command_bar::key_name`, `status::selection_text`), and its callers stay as they were. `Frame`
   cannot call an area: it has no field of `Areas`, no lens and no face, so such a call does not compile. `Whole`
   adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)

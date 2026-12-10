@@ -197,7 +197,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Frame {
     pub(crate) fn act_zoom_in(&mut self, p: &Map<String, Value>) -> Outcome {
         let out = self.with_canvas(p, CanvasModel::zoom_in);
         self.say_way_back(p);
@@ -245,7 +245,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Frame {
     pub(crate) fn act_zoom_to(&mut self, p: &Map<String, Value>) -> Outcome {
         let percent = or_return!(positive(p, "percent"));
         let anchor = or_return!(point_mm(p));

@@ -573,7 +573,7 @@ pub(in crate::shell) fn report_block(source: ReportSource, form: Id<FormDef>) ->
 }
 
 /// The section whose folio range contains `number`, else `None` (a page outside every section is front matter).
-fn section_of(shell: &ShellModel, number: u32) -> Option<Id<Section>> {
+fn section_of(shell: &Frame, number: u32) -> Option<Id<Section>> {
     let q = shell.project.as_ref()?.session.query();
     let mut sections: Vec<(u16, u32, u32, Id<Section>)> = q
         .sections()

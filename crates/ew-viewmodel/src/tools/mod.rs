@@ -628,7 +628,7 @@ impl std::fmt::Debug for ToolOutput {
 }
 
 /// A tool's status hint: the key of its text and the actions whose first keys, from the keymap, fill
-/// its `{0}`, `{1}`, … ([`crate::shell::ShellModel::tool_hint`]), so a rebound key shows. A key no action binds (a
+/// its `{0}`, `{1}`, … ([`crate::shell::Whole::tool_hint`]), so a rebound key shows. A key no action binds (a
 /// mouse chord, a modifier held during a drag, a key inside a text field) stays in the text.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Hint {

@@ -611,7 +611,9 @@ impl ShellModel {
         }
         self.form_done(STRUCTURE_NEW.action, out)
     }
+}
 
+impl Frame {
     /// Populates `function` and `location` dropdown options on the open `page.new` dialog, reflecting inheritance
     /// from the selected (or folio-matched) section.
     pub(crate) fn page_structure_options(&mut self) {

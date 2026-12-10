@@ -20,7 +20,7 @@
 use ew_api::output::{SelectionWords, WireEnd};
 
 use crate::canvas::{GridLabel, grid_label, mm1, zoom_percent_text};
-use crate::shell::{AccessMode, Screen, ShellModel};
+use crate::shell::{AccessMode, Screen, ShellModel, Whole};
 use crate::strings;
 use crate::{count_key, key};
 
@@ -66,7 +66,7 @@ pub(crate) fn end_words(e: &WireEnd) -> String {
 /// line: a placement selected on a panel page with where it is (doc 12 §12.4), else the one selected device, wire or
 /// page item in words, else `<n> selected`. A selection change sets it as the tool announcement, which
 /// [`canvas_node`] gives the live region until the cursor moves.
-pub fn selection_text(model: &ShellModel) -> String {
+pub fn selection_text(model: &Whole) -> String {
     if let Some(text) = model.layout_live_text() {
         return text;
     }

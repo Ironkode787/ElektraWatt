@@ -16,11 +16,11 @@
 
 use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
-use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::start;
+use crate::shell::{Frame, ShellModel};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{self, Ghost};
@@ -1346,7 +1346,7 @@ pub fn pointer_stack(model: &ShellModel) -> usize {
 
 /// The first shortcut of action `id` in its keycap form ("Esc", "Del", "Up", "Ctrl+Z"; [`crate::keymap::short_display`]),
 /// or an empty text: the one form every text of the window names a key by (doc 16a §8 item 7).
-pub(crate) fn key_of(model: &ShellModel, id: &str) -> String {
+pub(crate) fn key_of(model: &Frame, id: &str) -> String {
     actions::find(id)
         .map(|m| crate::keymap::short_display(&model.shortcut_text(m)))
         .unwrap_or_default()
@@ -1354,7 +1354,7 @@ pub(crate) fn key_of(model: &ShellModel, id: &str) -> String {
 
 /// The key a hint, a HUD prompt, a toast or a reason names for action `id`: its
 /// first shortcut in the keycap form of [`key_of`], or "(no key)" when the keymap binds it to none.
-pub(crate) fn key_name(model: &ShellModel, id: &str) -> String {
+pub(crate) fn key_name(model: &Frame, id: &str) -> String {
     or_no_key(key_of(model, id))
 }
 

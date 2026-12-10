@@ -144,7 +144,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The active tool's status hint; while the picker's strip chooser is open, what it waits for instead.
     /// The keys it names are the keymap's.
     pub fn tool_hint(&self) -> String {
@@ -196,7 +196,9 @@ impl ShellModel {
         }
         self.hint_text(hint)
     }
+}
 
+impl Frame {
     /// The text of hint `hint` with the keys of its actions from the keymap, in their keycap form ("Enter", "Esc";
     /// "(no key)" for an action the keymap binds to none).
     pub(crate) fn hint_text(&self, hint: crate::tools::Hint) -> String {
@@ -528,7 +530,7 @@ impl ShellModel {
     }
 }
 
-impl Whole {
+impl Frame {
     /// Ends an editing tool (Wire, Place, Change symbol, and the part-4b Text, Text edit, Graphic, Wire marker,
     /// Structure box and part-5 Image tools): Select takes over, the selection survives. Such a tool holds what it
     /// was armed with (a function, a symbol copy, a page, the copies it embeds), which a page or tab change leaves
@@ -607,7 +609,9 @@ impl ShellModel {
         }
         Some(out)
     }
+}
 
+impl Frame {
     /// Announces the active tool and its hint through the live region.
     pub(super) fn announce_tool(&mut self) {
         let label = tool_label(self.tools.tool.name());
@@ -616,7 +620,9 @@ impl ShellModel {
             &[&label, &self.hint_text(self.tools.tool.status_hint())],
         ));
     }
+}
 
+impl ShellModel {
     /// Hands `ev` to the active tool and acts on its output.
     pub(super) fn send_tool(&mut self, ev: &CanvasEvent) -> Outcome {
         // A refused key's notice stands in the status bar until the next canvas input. A tool
@@ -1556,7 +1562,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Announces the selection through the live region: [`crate::status::selection_text`].
     pub(super) fn announce_selection(&mut self) {
         let text = crate::status::selection_text(self);

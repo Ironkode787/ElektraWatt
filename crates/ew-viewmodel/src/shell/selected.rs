@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 use ew_api::output::{PageTables, TableBox, TableRep, Uuid};
 use ew_dl::EntityRef;
 
-use super::ShellModel;
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -17,14 +16,14 @@ use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 
 /// The interruption points of a page that a selection holds: their table rows, in selection order.
-pub(super) fn selected_ips<'t>(model: &ShellModel, tables: &'t PageTables) -> Vec<&'t TableRep> {
+pub(super) fn selected_ips<'t>(model: &Frame, tables: &'t PageTables) -> Vec<&'t TableRep> {
     selection_kinds(model.selection(), tables)
         .into_iter()
         .filter_map(|(e, _)| tables.reps.iter().find(|r| r.id == e.0 && r.ip.is_some()))
         .collect()
 }
 
-impl ShellModel {
+impl Whole {
     /// How many interruption points of the focused page are selected (`ip.continue_on` wants one, `ip.arrange_selected`
     /// two or more).
     pub fn selected_ip_count(&self) -> usize {

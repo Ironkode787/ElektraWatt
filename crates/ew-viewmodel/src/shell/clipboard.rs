@@ -119,7 +119,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `edit.copy` (Ctrl+C): the selection's fragment to the clipboard.
     pub(crate) fn act_copy(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());

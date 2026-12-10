@@ -263,7 +263,9 @@ impl ShellModel {
             },
         }
     }
+}
 
+impl Whole {
     /// The live region of the Wire tool while it routes: `Wire: routing from <label>. …`.
     pub(super) fn announce_wire(&mut self) {
         let label = self

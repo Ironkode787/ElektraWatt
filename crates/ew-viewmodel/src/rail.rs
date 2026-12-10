@@ -13,7 +13,7 @@
 use crate::key;
 use crate::layout::PaneKind;
 use crate::navigators::NavKind;
-use crate::shell::ShellModel;
+use crate::shell::{Frame, ShellModel};
 use crate::strings;
 use crate::strings::Key;
 
@@ -215,7 +215,7 @@ pub fn left_label(word: &str, pane: PaneKind) -> Key<'static> {
 
 /// The pane shown in the navigator group: the active tab of the group that holds the Pages pane, else of the group
 /// that holds the first open rail navigator; `None` when no rail pane is in the layout.
-pub fn shown_pane(model: &ShellModel) -> Option<PaneKind> {
+pub fn shown_pane(model: &Frame) -> Option<PaneKind> {
     let layout = model.layout();
     std::iter::once(PaneKind::Pages)
         .chain(PROJECT_PANES.into_iter().skip(1))

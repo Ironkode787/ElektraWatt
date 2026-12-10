@@ -1096,7 +1096,10 @@ impl Area<State> {
     pub(in crate::shell) fn layout_turn_refusal(&self) -> String {
         strings::format(
             key!("layout-wrong-turn"),
-            &[&self.key_name("tool.rotate_cw"), &self.key_name("tool.mirror_x")],
+            &[
+                &crate::command_bar::key_name(self, "tool.rotate_cw"),
+                &crate::command_bar::key_name(self, "tool.mirror_x"),
+            ],
         )
     }
 

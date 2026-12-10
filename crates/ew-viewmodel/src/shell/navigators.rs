@@ -1513,7 +1513,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Frame {
     /// `rail.show {side, pane}` (doc 16a §5.4): on the left rail, shows the entry's pane in the navigator group
     /// (opening its navigator beside the Pages pane first, as `navigator.show` does) and expands the column; on the entry
     /// already shown with the column expanded, collapses the column. `project` is the Pages pane, `devices` the Devices
@@ -1521,7 +1521,9 @@ impl ShellModel {
     pub(crate) fn act_rail_show(&mut self, p: &Map<String, Value>) -> Outcome {
         self.rail_show(p)
     }
+}
 
+impl ShellModel {
     /// `rail.entry {n}` (Ctrl+1 to Ctrl+9): what a click on the left rail's `n`-th entry does (from 1).
     pub(crate) fn act_rail_entry(&mut self, p: &Map<String, Value>) -> Outcome {
         let entry = p
@@ -1539,7 +1541,9 @@ impl ShellModel {
             None => failed(key!("error-bad-param"), &["n"]),
         }
     }
+}
 
+impl Frame {
     /// `rail.show`'s run.
     fn rail_show(&mut self, p: &Map<String, Value>) -> Outcome {
         let side = match string_param(p, "side") {

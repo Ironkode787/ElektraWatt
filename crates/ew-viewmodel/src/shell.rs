@@ -124,12 +124,13 @@ mod refusals;
 mod frame;
 // The whole and an area's lens: the views of the shell, and the areas' states.
 mod whole;
-use frame::Frame;
+pub(crate) use frame::Frame;
 pub use glossary::GlossaryRow;
 pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, Prompt, PromptSpec};
 pub use tips::Tip;
-use whole::{Areas, Whole};
+use whole::Areas;
+pub(crate) use whole::Whole;
 
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
