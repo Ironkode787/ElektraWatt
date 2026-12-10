@@ -6,8 +6,8 @@
 //! wire, a terminal strip, renumber, export PDF), pass `assert_accessible` and `assert_fits` after each step. View ▸
 //! Language ▸ Nederlands switches the menus, the command bar and an open card without a restart, and back.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::support;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use std::path::PathBuf;
 
 use egui_kittest::Harness;

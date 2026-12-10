@@ -13,8 +13,8 @@
 //! stock matches in words, the labels whose text is new or whose wire is new or replaced, and the rework list in the
 //! package.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 
 use common::{Tmp, done, sheet, tables};
 use ew_viewmodel::ew_api::output::TableCp;

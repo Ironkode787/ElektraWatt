@@ -6,8 +6,8 @@
 //! a way that no longer holds first, whose fix closes the dialog and opens Route's card; a member without content has
 //! no tick, and a file that exists is asked about first. A line about a part's missing field offers Edit part… at it.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 
 use common::{Tmp, done, refused};
 use ew_viewmodel::shell::Dialog;

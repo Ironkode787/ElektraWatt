@@ -15,8 +15,8 @@
 //!
 //! No step commits to disk: the dialogs are dismissed, the copies are dropped with their `Tmp`.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::support;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 
 use std::collections::BTreeSet;
 

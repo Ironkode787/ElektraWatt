@@ -7,8 +7,8 @@
 //! saying how many are saved, what waits and for what; (c) a terminal's sheet naming the assembly list for its width,
 //! and a ferrule brought in by a table without its cross-sections said to lack them where it is read, saved and used.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common::{Tmp, done};
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;

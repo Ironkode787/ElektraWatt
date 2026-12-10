@@ -6,8 +6,8 @@
 //! file… changes the files' columns and form and comes back to the dialog; Export writes the ticked files into the folder, each whole, and the toast names the
 //! folder; Workshop settings shows the project's Properties at its Workshop rows.
 
-use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use crate::common;
+use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 
 use common::{Tmp, copy_dir, done, refused};
 use ew_viewmodel::shell::Dialog;
