@@ -19,6 +19,7 @@
 //! (`text_styles.typeface {path}`) and **Use Noto Sans** (`text_styles.typeface_clear`) are one `project.typeface.set`
 //! each.
 
+use super::dialogs::PagesDialog;
 use ew_api::{
     EffectiveStyle, MIN_CAP_HEIGHT, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES, TextStyleGroup,
     TextWeight, Typeface, cap_height, em_for_cap, standard_text_style, text_style_entry, text_style_group,
@@ -240,15 +241,14 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-project"));
         }
         let focus = or_return!(string_param(p, "style")).map(str::to_owned);
-        if let Some(Dialog::TextStyles(d)) = &mut self.dialog {
+        if let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = &mut self.dialog {
             d.focus = focus;
             d.note = None;
             return Outcome::Done;
         }
-        self.open_dialog(Dialog::TextStyles(Box::new(TextStylesDialog {
-            focus,
-            note: None,
-        })))
+        self.open_dialog(Dialog::Pages(PagesDialog::TextStyles(Box::new(
+            TextStylesDialog { focus, note: None },
+        ))))
     }
 
     /// The project's effective style `key`, or the refusal in words.
@@ -297,7 +297,7 @@ impl ShellModel {
             Outcome::Failed { message } => Some(message.clone()),
             _ => None,
         };
-        if let Some(Dialog::TextStyles(d)) = &mut self.dialog {
+        if let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = &mut self.dialog {
             d.note = note;
         }
         out
@@ -457,7 +457,7 @@ impl ShellModel {
 
     /// The page's note `message`, as the refusal of the change.
     fn text_styles_refused(&mut self, message: String) -> Outcome {
-        if let Some(Dialog::TextStyles(d)) = &mut self.dialog {
+        if let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = &mut self.dialog {
             d.note = Some(message.clone());
         }
         Outcome::Failed { message }

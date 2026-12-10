@@ -191,7 +191,8 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         Dialog::ConfirmDiscard { .. } => discard_spec(model),
         // A dialog of start's: its own read.
         Dialog::Start(d) => model.lens::<crate::shell::start::State>().dialog_spec(d),
-        Dialog::TextStyles(_) => text_styles_spec(model),
+        // A dialog of pages': its own read.
+        Dialog::Pages(d) => model.dialog_spec(d),
         // A dialog of outputs': its own read.
         Dialog::Outputs(d) => model.lens::<crate::shell::outputs::State>().dialog_spec(d),
         Dialog::ConfirmPurge { files, .. } => purge_spec(files),
@@ -383,27 +384,6 @@ fn discard_spec(model: &ShellModel) -> DialogSpec {
         start: Vec::new(),
         asks: true,
         form: false,
-    }
-}
-
-/// Text styles: Standard sizes and Reset all beside Close; the table is the dialog's own.
-fn text_styles_spec(model: &ShellModel) -> DialogSpec {
-    let writable = model.is_writable();
-    let act = |key: Key<'_>, action: &'static str| DialogButton {
-        disabled: (!writable).then(|| strings::text(key!("reason-read-only")).to_owned()),
-        ..DialogButton::new(key, DialogAnswer::Action(action, json!({})))
-    };
-    DialogSpec {
-        form: true,
-        secondary: vec![
-            act(key!("text-styles-standard"), "text_styles.standard"),
-            act(key!("text-styles-reset-all"), "text_styles.reset"),
-        ],
-        ..small(
-            strings::text(key!("text-styles-title")).to_owned(),
-            vec![strings::text(key!("text-styles-text")).to_owned()],
-            close(),
-        )
     }
 }
 

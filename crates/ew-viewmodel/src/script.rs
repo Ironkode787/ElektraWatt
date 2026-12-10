@@ -995,7 +995,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         | CardOrigin::Route { .. }
         | CardOrigin::Cabinet(_)
         | CardOrigin::Wires(_)
-        | CardOrigin::PageCopy { .. } => format!(
+        | CardOrigin::Pages(_) => format!(
             "{} · {}",
             shell.table_gesture().map_or_else(
                 || strings::format(key!("preview-title"), &[card.command()]),

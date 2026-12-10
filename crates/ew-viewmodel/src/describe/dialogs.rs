@@ -104,9 +104,8 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         Dialog::Start(d) => model
             .lens::<crate::shell::start::State>()
             .dialog_lines(d, &spec, lines),
-        // Text styles: each style by its group and name with its height, typeface, bold and the note of a small one;
-        // the style it opened at, and the line after a change.
-        Dialog::TextStyles(d) => text_styles_dialog_lines(model, d, lines),
+        // A dialog of pages': its own read.
+        Dialog::Pages(d) => model.dialog_lines(d, lines),
     }
     for b in spec.buttons() {
         match &b.disabled {
@@ -163,32 +162,5 @@ fn form_dialog_lines(
     }
     if let Some(e) = &form.error {
         lines.push(format!("  error: {e}"));
-    }
-}
-
-/// The lines of the Text styles dialog.
-fn text_styles_dialog_lines(
-    model: &ShellModel,
-    d: &crate::shell::pages::text_styles::TextStylesDialog,
-    lines: &mut Vec<String>,
-) {
-    for row in model.text_style_rows() {
-        lines.push(format!(
-            "  style \"{}\"{} {}: {} mm, {}{}{}",
-            user(&row.name),
-            if d.focus.as_deref() == Some(row.key.as_str()) {
-                " (opened at)"
-            } else {
-                ""
-            },
-            crate::shell::pages::text_styles::group_words(row.group),
-            row.height,
-            crate::shell::pages::text_styles::face_words(&row.face),
-            if row.bold { ", bold" } else { "" },
-            row.small.as_ref().map(|s| format!(" ({s})")).unwrap_or_default(),
-        ));
-    }
-    if let Some(note) = &d.note {
-        lines.push(format!("  note \"{}\"", user(note)));
     }
 }

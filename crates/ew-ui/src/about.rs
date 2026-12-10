@@ -13,6 +13,7 @@ use egui::{ScrollArea, TextEdit, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
@@ -151,7 +152,7 @@ pub fn show(
             Some(crate::dialog::form_width(&t, window))
         }
         // The table of text styles is a wide one: it grows with the window as the print pre-dialog does.
-        Dialog::TextStyles(_) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Pages(PagesDialog::TextStyles(_)) => Some(crate::dialog::preview_width(&t, window)),
         // The rework list's rows take the width a wide table needs, as the text styles do.
         Dialog::Outputs(OutputsDialog::Rework(_)) => Some(crate::dialog::preview_width(&t, window)),
         Dialog::Outputs(OutputsDialog::Labels(_)) => Some(crate::dialog::form_width(&t, window)),
@@ -384,7 +385,9 @@ pub fn show(
                 submit |= crate::templates::new_project(ui, d, just_opened, events)
             }
             Dialog::Start(StartDialog::Templates(d)) => crate::templates::templates(ui, d, events),
-            Dialog::TextStyles(d) => crate::text_styles::text_styles(ui, shell, d, just_opened, events),
+            Dialog::Pages(PagesDialog::TextStyles(d)) => {
+                crate::text_styles::text_styles(ui, shell, d, just_opened, events)
+            }
             Dialog::Outputs(OutputsDialog::Rework(d)) => crate::rework::body(ui, d, events),
             Dialog::Outputs(OutputsDialog::Labels(d)) => crate::labels::body(ui, d, events),
             Dialog::Outputs(OutputsDialog::Package(d)) => crate::package::body(ui, d, events),

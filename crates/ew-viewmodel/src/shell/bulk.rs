@@ -121,7 +121,7 @@ impl Whole {
         if let Some(lead) = self.cabinet_card_lead(&card.origin) {
             return Some(strings::render(lead));
         }
-        if let crate::shell::CardOrigin::PageCopy { lead, .. } = &card.origin {
+        if let Some(lead) = card.origin.pages_lead() {
             return Some(strings::render(lead));
         }
         if let crate::shell::CardOrigin::Wires(w) = &card.origin {
@@ -214,11 +214,6 @@ impl Frame {
         // A copy of pages says first what it leaves out and what continues outside it; a move what stays; an update
         // what changes.
         self.preview.notices = match &card.origin {
-            CardOrigin::PageCopy { rows, .. } => rows
-                .iter()
-                .cloned()
-                .map(crate::preview::PreviewNotice::line)
-                .collect(),
             CardOrigin::Bulk { rows, .. } => rows.clone(),
             CardOrigin::Wires(w) => w
                 .lines
@@ -226,7 +221,13 @@ impl Frame {
                 .cloned()
                 .map(crate::preview::PreviewNotice::line)
                 .collect(),
-            _ => Vec::new(),
+            other => other
+                .pages_rows()
+                .unwrap_or_default()
+                .iter()
+                .cloned()
+                .map(crate::preview::PreviewNotice::line)
+                .collect(),
         };
         self.preview
             .notices

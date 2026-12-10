@@ -815,7 +815,7 @@ impl ShellModel {
         // A bulk card is a renumber dialog's, Renumber wires…'s and Copy pages…'s.
         if matches!(
             card.origin,
-            CardOrigin::Bulk { .. } | CardOrigin::PageCopy { .. } | CardOrigin::Wires(_)
+            CardOrigin::Bulk { .. } | CardOrigin::Pages(_) | CardOrigin::Wires(_)
         ) {
             return self.apply_bulk_card(card);
         }

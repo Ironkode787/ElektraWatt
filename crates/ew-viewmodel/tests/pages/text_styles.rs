@@ -6,6 +6,7 @@
 //! a new project starts readable.
 
 use ew_viewmodel::navigators::{NavKind, NavRole};
+use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
 
@@ -66,7 +67,7 @@ fn a_text_too_small_to_read_opens_text_styles_where_it_is_mended() {
         "navigator.open",
         json!({"kind": "messages", "key": key}),
     );
-    let Some(Dialog::TextStyles(d)) = shell.dialog() else {
+    let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = shell.dialog() else {
         panic!("Text styles opens: {:?}", shell.dialog());
     };
     assert_eq!(d.focus.as_deref(), Some("tag.main"));

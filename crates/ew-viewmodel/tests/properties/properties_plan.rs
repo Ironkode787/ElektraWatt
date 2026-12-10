@@ -6,6 +6,7 @@
 //! project's face, a closed topic's summary, what a person toggled is remembered, the filter, no page on show, and
 //! several things picked.
 
+use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use std::collections::BTreeSet;
 
 use crate::common;
@@ -672,7 +673,10 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
         done(&mut s, "props.follow", json!({"row": key}));
         if key.ends_with("text_styles") {
             assert!(
-                matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::TextStyles(_))),
+                matches!(
+                    s.dialog(),
+                    Some(ew_viewmodel::shell::Dialog::Pages(PagesDialog::TextStyles(_)))
+                ),
                 "{key}: {:?}",
                 s.dialog().is_some()
             );

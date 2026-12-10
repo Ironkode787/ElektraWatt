@@ -7,6 +7,7 @@
 //! shell previews it on the `page-copy` card, which says what the copy leaves out, what continues outside it and which
 //! titles change, and Apply commits it (one undo step) with a toast naming the new folios.
 
+use super::dialogs::PagesCardOrigin;
 use serde_json::{Map, Value};
 
 use crate::key;
@@ -302,18 +303,18 @@ impl ShellModel {
         copy_refused(self.preview_host_card_as(
             &plan.command,
             key!("reason-bulk"),
-            CardOrigin::PageCopy {
+            CardOrigin::Pages(PagesCardOrigin::PageCopy {
                 lead,
                 rows,
                 bus: plan.bus_devices,
-            },
+            }),
         ))
     }
 
     /// The toast of a copy of pages' Apply, read from its card before the commit: the new pages' folios, and what the
     /// copies of bus devices still need (a bus line, an address); `None` for another card.
     pub(in crate::shell) fn page_copy_toast(&self, card: &Card) -> Option<String> {
-        let CardOrigin::PageCopy { bus, .. } = &card.origin else {
+        let CardOrigin::Pages(PagesCardOrigin::PageCopy { bus, .. }) = &card.origin else {
             return None;
         };
         let preview = card.preview.result.as_ref().ok()?;

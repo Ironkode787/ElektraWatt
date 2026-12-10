@@ -17,6 +17,7 @@
 
 use crate::support;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
 
@@ -354,7 +355,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::Start(StartDialog::ConfirmJournalDiscard) => DialogKind::ConfirmJournalDiscard,
         Dialog::Start(StartDialog::NewProject(_)) => DialogKind::NewProject,
         Dialog::Start(StartDialog::Templates(_)) => DialogKind::Templates,
-        Dialog::TextStyles(_) => DialogKind::TextStyles,
+        Dialog::Pages(PagesDialog::TextStyles(_)) => DialogKind::TextStyles,
         Dialog::SaveWorkspace { .. } => DialogKind::SaveWorkspace,
         Dialog::Form(_) => DialogKind::Form,
         Dialog::Recovery { .. } => DialogKind::Recovery,

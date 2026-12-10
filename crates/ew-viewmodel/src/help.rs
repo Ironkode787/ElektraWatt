@@ -927,7 +927,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ConfirmDiscard { .. } => "unsaved-changes",
         Dialog::Recovery { .. } => "recovery",
         Dialog::Start(d) => d.help_topic(),
-        Dialog::TextStyles(_) => "text-styles",
+        Dialog::Pages(d) => d.help_topic(),
         Dialog::Outputs(d) => d.help_topic(),
         Dialog::SaveWorkspace { .. } => "workspaces",
         Dialog::GotoPage { .. } => "dialog-goto-page",

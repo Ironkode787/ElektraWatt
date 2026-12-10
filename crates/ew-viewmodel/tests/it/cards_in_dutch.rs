@@ -9,6 +9,7 @@
 //! `macros_libraries.rs`, where their scenes are.
 
 use crate::common;
+use ew_viewmodel::shell::pages::dialogs::PagesCardOrigin;
 use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 
 use common::{Tmp, done, select_ids};
@@ -77,7 +78,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
             out.extend(w.lead.iter().map(strings::render));
             out.extend(words(&w.lines));
         }
-        CardOrigin::PageCopy { lead, rows, .. } => {
+        CardOrigin::Pages(PagesCardOrigin::PageCopy { lead, rows, .. }) => {
             out.push(strings::render(lead));
             out.extend(words(rows));
         }
@@ -175,7 +176,7 @@ fn a_copy_of_pages_card_follows_the_language() {
     done(&mut s, "pages.copy", json!({"pages": ["102"], "offset": 20}));
     assert!(matches!(
         s.property_grid().card().map(|c| &c.origin),
-        Some(CardOrigin::PageCopy { .. })
+        Some(CardOrigin::Pages(PagesCardOrigin::PageCopy { .. }))
     ));
     follows_the_language(&mut s, 1);
 }

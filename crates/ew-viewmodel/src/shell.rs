@@ -359,9 +359,8 @@ pub enum Dialog {
     Notices,
     /// A dialog that start alone opens.
     Start(start::dialogs::StartDialog),
-    /// Project ▸ Text styles… (`text_styles.open`): the project's text styles by what they print, each with its height,
-    /// typeface, bold and a sample; Standard sizes, Reset all, Close.
-    TextStyles(Box<pages::text_styles::TextStylesDialog>),
+    /// A dialog that pages alone opens.
+    Pages(pages::dialogs::PagesDialog),
     /// A dialog that outputs alone opens.
     Outputs(outputs::dialogs::OutputsDialog),
     /// View, Workspace, Save layout as: a name typed by the user.
@@ -513,17 +512,8 @@ pub enum CardOrigin {
     /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
     /// which plan it again, its lines and its lead; Apply commits the one renumber.
     Wires(Box<WiresCard>),
-    /// Page ▸ Copy pages… (`page.copy`, doc 06 §3.6): the card in the Preview tab with its lead line and what the copy
-    /// leaves out or continues, one line each in the tab's notices; Apply commits the one `page.copy`.
-    PageCopy {
-        /// "Copy 3 pages: 101, 102, 103"
-        lead: ew_api::Text,
-        /// The devices drawn also on pages not copied, the frozen tags cleared, the names whose points continue.
-        rows: Vec<ew_api::Text>,
-        /// The bus devices of the copy, whose copies need a bus line and an address of their own (the toast after Apply
-        /// says so too).
-        bus: Vec<String>,
-    },
+    /// A card that pages alone opens: a copy of pages.
+    Pages(pages::dialogs::PagesCardOrigin),
 }
 
 impl CardOrigin {
@@ -543,7 +533,23 @@ impl CardOrigin {
             CardOrigin::Route { .. } => "route",
             CardOrigin::Cabinet(origin) => origin.word(),
             CardOrigin::Wires(_) => "wires",
-            CardOrigin::PageCopy { .. } => "page-copy",
+            CardOrigin::Pages(origin) => origin.word(),
+        }
+    }
+
+    /// The lead of a copy of pages' card, which the Preview tab's summary line says; `None` for another card.
+    pub(crate) fn pages_lead(&self) -> Option<&ew_api::Text> {
+        match self {
+            CardOrigin::Pages(origin) => Some(origin.lead()),
+            _ => None,
+        }
+    }
+
+    /// What a copy of pages' card says first in the Preview tab's notices, one line each; `None` for another card.
+    pub(crate) fn pages_rows(&self) -> Option<&[ew_api::Text]> {
+        match self {
+            CardOrigin::Pages(origin) => Some(origin.rows()),
+            _ => None,
         }
     }
 

@@ -3,6 +3,8 @@
 
 //! The pages area: the structure, the frames, the title blocks and the revisions.
 
+// The dialog and the card this area alone opens, held by `Dialog::Pages` and `CardOrigin::Pages`.
+pub mod dialogs;
 // Copy pages… (doc 06 §3.6).
 pub(in crate::shell) mod page_copy;
 pub(in crate::shell) mod structure;

@@ -6,6 +6,7 @@
 //! card; Save as macro… of pages named by folio with nothing selected; Edit ▸ Paste in place; and a paste whose block
 //! holds a text in the frame's header band, where the Text tool puts one.
 
+use ew_viewmodel::shell::pages::dialogs::PagesCardOrigin;
 use std::collections::BTreeSet;
 
 use crate::common;
@@ -195,7 +196,10 @@ fn a_script_copies_a_relay_a_strip_over_two_pages_and_a_cable_together() {
     let before = rules(&mut s);
     done(&mut s, "pages.copy", json!({"pages": ["11", "12"], "offset": 10}));
     let card = s.property_grid().card().expect("the copy's card");
-    assert!(matches!(card.origin, CardOrigin::PageCopy { .. }));
+    assert!(matches!(
+        card.origin,
+        CardOrigin::Pages(PagesCardOrigin::PageCopy { .. })
+    ));
     assert_eq!(s.preview_summary().as_deref(), Some("Copy 2 pages: 11, 12"));
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(common::toast(&s), "Copied 2 pages: 21, 22.");
