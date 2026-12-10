@@ -221,7 +221,7 @@ on. A later package that writes into this ADR takes the next amendment's number.
    step, alias resolution or question for a missing parameter. The macro asserts when it compiles that a row of
    the table has the id (`actions::has_action`, a `const fn` over the table's sections): in the prototype a
    misspelt id fails to compile with E0080, which names the id. `Whole::run_handler` is reached only through the
-   macro: the rule fails on `.run_handler(` outside the macro's definition (decision 9). 45 calls are of this
+   macro: the rule fails on `run_handler` after `.` or `::` outside the macro (decision 9). 45 calls are of this
    kind, 19 from frame files and 26 between areas; the seven that drop the outcome (`let _ =`) keep dropping it.
    Four calls of a handler do not call it as its row does and go by decision 6: `act_plc_export_file`, which has
    no row, from plc's own `act_plc_export` in `creation/forms.rs` (its test 2), and `act_open_picker` with a typed
@@ -397,25 +397,31 @@ on. A later package that writes into this ADR takes the next amendment's number.
    `properties` go); the frame's Parts place `parts` becomes `parts_place`, beside its getter `parts_place()`;
    the property grid `props` becomes `property_grid` and its getter `properties()` becomes `property_grid()`
    (`grid` is the drawing's).
-9. **The rule that holds a finished area**, built with the pilot into the repository's rules, read from paths and
-   `impl` headers alone, outside comments, strings and test modules (`#[cfg(test)]` and the test programs may
-   name any area). An area is a folder `shell/<area>/` that holds `state.rs`, with its module file
-   `shell/<area>.rs`. The whole's files are `shell.rs`, `shell/whole.rs`, `shell/whole/` (one face per area),
-   `shell/context_menu.rs`, `actions.rs`, `actions/`, `command_bar.rs`, `describe.rs`, `describe/`, `dialogs.rs`
-   and `help.rs`; the frame's are the crate's other files. For each area in the list of finished areas in
-   `ci/dep-rules.toml` the rule fails when:
+9. **The rule that holds a finished area**, built with the pilot into the repository's rules, read from paths,
+   `use` trees, `type` aliases and `impl` headers alone, outside comments, strings and test modules (`#[cfg(test)]`
+   and the test programs may name any area). An area is a folder `shell/<area>/` that holds `state.rs`, with its
+   module file `shell/<area>.rs`. The whole's files are `shell.rs`, `shell/whole.rs`, `shell/whole/` (one face per
+   area), `shell/context_menu.rs`, `actions.rs`, `actions/`, `command_bar.rs`, `describe.rs`, `describe/`,
+   `dialogs.rs` and `help.rs`, listed in `[shell_areas]` of `ci/dep-rules.toml` beside the finished areas; the
+   frame's are the crate's other files. A name is followed to what it names through every file's bindings: a `use`
+   at any visibility, a `type` alias, a glob and a chain of globs, a child module, `crate::`, `super::` and `self::`.
+   For each area in the list of finished areas the rule fails when:
    1. a file of the area names `ShellModel`, or holds anything but its `use` and `mod` lines and: `impl
       Area<State>` blocks; the area's own types, constants, statics and functions without `self`; `impl` blocks on
-      types the area's folder defines, and trait `impl`s for those types. No other `impl`: no blanket
-      `impl<T …>`, no `impl` on a name the folder does not define (so an alias of `Whole` carries none), no
-      `impl<S> Area<S>` (it would give every area's lens its functions);
-   2. a file of the area names another area's module: a path through `shell::<other>`, `<other>` in a group
+      types the area's folder defines, and trait `impl`s for those types. No other `impl`, at any depth (one inside
+      a `const _: () = { … }` or a function body counts): no blanket `impl<T …>`, no `impl` on a name the folder
+      does not define (so an alias of `Whole` carries none), no `impl<S> Area<S>` (it would give every area's lens
+      its functions). No file of the shell carries `#[path]`, which would put a module of an area outside its folder;
+   2. a file of the area names another area's module or item: a path through `shell::<other>`, `<other>` in a group
       `shell::{…}`, a chain of `super::` that reaches another area (`super::Outcome` in `shell/<area>.rs` names
-      `shell.rs` and passes), or a name that `shell.rs` or any other file of the crate re-exports from another area
-      (`shell::DrawingKind`; a frame file's re-export would carry another area's item past the path); or
-      it globs the shell's module or another area's (`use crate::shell::*`, `use super::super::*` from the area's
-      subfolder), or names either through `{self as …}` (`use super::super::{self as sh}`);
-   3. a file that is neither the area's nor the whole's names the area's module in one of those ways;
+      `shell.rs` and passes), a `type` alias of it, or a name that any file of the crate binds to another area's
+      item, by a `use` at any visibility (`shell::DrawingKind`; `shell.rs`'s private `use` of another area's function
+      would let `crate::shell::<function>` past the path) or a `type`; or it globs the shell's module or another
+      area's (`use crate::shell::*`, `use super::super::*` from the area's subfolder), or names either through
+      `{self as …}` (`use super::super::{self as sh}`);
+   3. a file that is neither the area's nor the whole's names the area's module or item in one of those ways (a
+      name a frame file's glob picks up from `shell.rs` counts), or a file but the area's and `shell/whole.rs` reads
+      its field of `areas` (`self.areas.plc`, or `plc` in an `Areas { … }`);
    4. the area's face holds anything but its `use` lines, its doc and comment lines and `impl Whole` blocks whose
       every function is a forward and nothing else: its body is the one call through its area's lens,
       `self.lens::<plc::State>().<name>(…)` in plc's face (`lens_mut` for an act), of the function of the same
@@ -426,20 +432,37 @@ on. A later package that writes into this ADR takes the next amendment's number.
    past the first wording: in an area's file `use crate::shell::whole::Whole as Hub; impl Hub { … }` (item 1);
    there `impl<T: Deref<Target = Hub>> FrameTrait for T { … }`, a frame trait whose method every area then
    reaches (item 1); `use crate::shell::*;` and then `outputs::State` (item 2); `use super::super::{self as sh};`
-   and then `sh::outputs::State` (item 2).
+   and then `sh::outputs::State` (item 2). So do the seven the pilot's review compiled past the pilot's wording:
+   `shell.rs`'s private `use` of an area's item reached through a glob (items 2, 3, 5); `self.areas.plc` in a frame
+   file (item 3); a `type` alias of an area's `State` or of `ShellModel` (items 2, 3, 5, 6); `Whole::run_handler(w)`
+   (item 8); `#[path]` (item 1); `extern crate self as vm;` (item 6); an `impl` inside a `const` (items 1, 7).
 
    From the pilot on, for the whole crate, it also fails when:
-   5. a whole file re-exports or aliases an area's item for use inside the crate. Of `shell.rs`'s re-exports of
-      area items, the 21 `pub use` give the window its public paths and stay (start 13, schematic 4, cabinet 2,
-      parts 1, pages 1); the two `pub(crate) use`, `collision_count` of start and `natural_cmp` of schematic, go:
-      a whole file names the area's path, and another user takes the function down by test 5;
-   6. a file aliases the shell's module or an area's (`use crate::shell as …`, `use super::{self as …}`). A path
-      that a macro builds is not seen;
+   5. a whole file re-exports or aliases an area's item for use inside the crate (`pub(crate) use`, `use … as …`,
+      `type`), or brings one in by a private `use` where a file outside the whole globs it: `shell.rs`, whose
+      children take `Frame`, `Whole` and the window's types by `use super::*`, and with them every name it binds, so
+      a private `use plc::dialogs::PlcDialog;` there would reach every frame file that globs it. Of `shell.rs`'s
+      re-exports of area items, the 21 `pub use` give the window its public paths and stay (start 13, schematic 4,
+      cabinet 2, parts 1, pages 1); the two `pub(crate) use`, `collision_count` of start and `natural_cmp` of
+      schematic, go: a whole file names the area's path, and another user takes the function down by test 5. A
+      whole file's `use` of an area's module (`use crate::shell::plc;`) stays everywhere: the whole names the
+      module to call its lens (`self.lens::<plc::State>()`), and in `shell.rs` the module is already its child, so a
+      glob below brings nothing the `mod` line does not;
+   6. a file aliases the shell's module or an area's, or `ShellModel`, `Whole`, `Area` or an area's `State`
+      (`use crate::shell as …`, `use super::{self as …}`, `type X = super::plc::State;`), or names the crate under
+      another name (`extern crate self as …`, whose paths the rule would not follow);
    7. one method name is defined on two of `impl Frame`, `impl Whole`, `impl ShellModel` and an area's
-      `impl Area<State>`, but where one of the two is a forward of the other in `shell/whole.rs` or a face:
-      through `Deref` the nearer would hide the other with no error. The outline reader of `xtask` lists each
-      `impl` block's header with its functions, which this needs;
-   8. a file calls `.run_handler(` outside the definition of the `run_handler!` macro (decision 2).
+      `impl Area<State>`, by an `impl` at any depth, or by the `impl` of a trait the crate defines for one of them
+      (each of the trait's methods counts), or on one of them and by a blanket `impl` of a trait the crate defines,
+      but where one of the two is a forward of the other in `shell/whole.rs` or a face: through `Deref` the nearer
+      would hide the other with no error;
+   8. a file names `run_handler` after `.` or `::` (`w.run_handler(…)`, `Whole::run_handler(w, …)`) outside the
+      definition of the `run_handler!` macro and a `use` of it (decision 2).
+
+   Each finding names its remedy. The rule does not see, and a reviewer covers: a path or an `impl` that a macro
+   builds; a field of `areas` reached through a binding of `areas` itself (`let a = &self.areas; a.plc`); a
+   lower-case name used bare and not called (a function passed as a value); a path inside an inline module, read as
+   the file's own.
 
    An area not in the list is held by nothing of its own, but (3) keeps it from naming a finished one. When the
    ninth is in, the list is deleted: the rule holds for every area, and fails on an `impl ShellModel` in a file

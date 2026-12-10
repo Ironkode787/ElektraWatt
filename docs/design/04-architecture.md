@@ -382,7 +382,7 @@ uses: the other files directly under `shell/` and the crate's other root modules
 
 **Built for plc, decided for the others** (the areas are converted one at a time, plc first;
 [ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
-the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the finished areas):
+the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files and the finished areas):
 
 - An area's functions are methods of `Area<State>`: an area calls the frame's methods, reads its fields and
   dispatches as it does today, reaches its own state by `state()` and `state_mut()`, and never reaches

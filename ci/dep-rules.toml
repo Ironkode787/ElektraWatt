@@ -267,9 +267,23 @@ reason = "Q::typeface_bytes, the font file of the project's typeface (doc 09 §4
 
 # The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9; the module doc of
 # xtask/src/shell_areas.rs): a finished area of the shell reaches it through its lens alone, and nothing else reaches the
-# area past its face. `finished` lists the areas converted to their lens, by folder; when the ninth is in, the list goes.
+# area past its face. `whole` lists the whole's files below `src` (a name ending in `/` is a folder): the files that
+# may name every area. `finished` lists the areas converted to their lens, by folder; when the ninth is in, it goes.
 [shell_areas]
 src = "crates/ew-viewmodel/src"
+whole = [
+    "shell.rs",
+    "shell/whole.rs",
+    "shell/whole/",
+    "shell/context_menu.rs",
+    "actions.rs",
+    "actions/",
+    "command_bar.rs",
+    "describe.rs",
+    "describe/",
+    "dialogs.rs",
+    "help.rs",
+]
 finished = ["plc"]
 
 # The command-names rule of `cargo xtask rules` (architecture C3 step 6; the module doc of xtask/src/command_names.rs):
