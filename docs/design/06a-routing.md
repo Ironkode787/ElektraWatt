@@ -267,7 +267,9 @@ change: the never-worse round of §1.2 by the nets plus one, the wire-by-wire we
 A job with no route free of faults keeps its stored route when it has one, else stays unrouted and is drawn as the
 dashed line. The plan names it with the first thing in its way, found by searching again without the other wires,
 then without the pins of other wires: "other wires", "connection points", "parts" when neither search finds a way,
-or "a fourth arm at a junction". Nothing is ever drawn through.
+or "a fourth arm at a junction". Nothing is ever drawn through. A job that lies beyond the layout's reach, or ends at a
+part or a junction that does (06a-measure-model.md §2.1), is not searched: it keeps what it has, and the plan names it
+as standing too far off the sheet.
 
 ### 3.9 The plan, and the drawing it starts from
 

@@ -45,6 +45,20 @@ fn wire_tip(r: &Router, e: WireEnd) -> Option<Tip> {
     }
 }
 
+/// Whether the Wire tool's end `e` stands beyond the layout's reach on `page` (§2.1): a pin of a part, or a junction,
+/// that does. No route is worked out to it. (A point the tool gives is converted by its caller, which knows whether it
+/// lay beyond.)
+fn end_beyond(page: &DraftPage, e: WireEnd) -> bool {
+    match e {
+        WireEnd::Pin(p) => page
+            .parts
+            .iter()
+            .any(|x| page.beyond.contains(&x.id.0) && x.pins.iter().any(|q| q.id == p)),
+        WireEnd::Junction(j) => page.beyond.contains(&j.0),
+        WireEnd::OnWire(..) | WireEnd::Point(_) => false,
+    }
+}
+
 /// The router over `page` for a wire not yet drawn, with the parts `without` left out.
 fn tool_router(page: &DraftPage, without: &[PartId]) -> Option<Router> {
     let mut page = page.clone();
@@ -114,8 +128,12 @@ fn crosses_nothing(page: &DraftPage, a: &Tip, b: &Tip, arrive: Option<Side>, bef
 /// ([`crosses_nothing`]), else the search of [`route`](super::route) against the page as drawn, every routed wire fixed, a wire of
 /// the same pin's run shared where that is the better way. `before` is the wire's own route so far, ending at a free
 /// first end (its fixed bends; empty for a wire from its start): the route goes on from the heading it arrived with and
-/// runs along none of it, so that it never runs back over itself. `None` where no route keeps free of faults.
+/// runs along none of it, so that it never runs back over itself. `None` where no route keeps free of faults, and where
+/// an end stands beyond the layout's reach (§2.1).
 pub fn route_wire(page: &DraftPage, from: WireEnd, to: WireEnd, before: &[Pt]) -> Option<WireRoute> {
+    if end_beyond(page, from) || end_beyond(page, to) {
+        return None;
+    }
     let mut r = tool_router(page, &[])?;
     let arrive = before.windows(2).last().and_then(|w| heading(w[0], w[1]));
     if before.len() >= 2 {
@@ -137,7 +155,8 @@ pub fn route_wire(page: &DraftPage, from: WireEnd, to: WireEnd, before: &[Pt]) -
 }
 
 /// Whether `route` from `from` to `to` is one the Wire tool's search could take on `page` with the parts `through` left
-/// out (their bodies, texts and pins), clear of every other text: the direct route through a free terminal in line.
+/// out (their bodies, texts and pins), clear of every other text: the direct route through a free terminal in line. Not
+/// where an end, or a part of `through`, stands beyond the layout's reach (§2.1).
 pub fn wire_clear(
     page: &DraftPage,
     (from, to): (WireEnd, WireEnd),
@@ -145,6 +164,9 @@ pub fn wire_clear(
     through: &[PartId],
     route: &[Pt],
 ) -> bool {
+    if end_beyond(page, from) || end_beyond(page, to) || through.iter().any(|p| page.beyond.contains(&p.0)) {
+        return false;
+    }
     let Some(r) = tool_router(page, through) else {
         return false;
     };

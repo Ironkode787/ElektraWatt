@@ -645,6 +645,7 @@ route-reason-wires = No way for { $p0 }: other wires are in its way.
 route-reason-symbols = No way for { $p0 }: symbols are in its way.
 route-reason-points = No way for { $p0 }: connection points of other wires are in its way.
 route-reason-four-way = No way for { $p0 }: it would be a fourth arm at a junction.
+route-reason-reach = No way for { $p0 }: it, or what it ends at, stands too far off the sheet; it is left as it is.
 route-his = You drew this wire and it is broken; it gets a new route: { $p0 }.
 route-against-order = The wire { $p0 } and the others of its potential are wired in another order than their symbols stand: wire them in the order of the symbols for a straight rail.
 route-selection-hint = Select nothing to route the whole page.

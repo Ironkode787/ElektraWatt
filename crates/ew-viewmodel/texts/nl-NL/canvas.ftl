@@ -594,6 +594,7 @@ route-reason-wires = Geen weg voor { $p0 }: andere draden staan in de weg.
 route-reason-symbols = Geen weg voor { $p0 }: symbolen staan in de weg.
 route-reason-points = Geen weg voor { $p0 }: aansluitpunten van andere draden staan in de weg.
 route-reason-four-way = Geen weg voor { $p0 }: het zou een vierde arm aan een aftakking zijn.
+route-reason-reach = Geen weg voor { $p0 }: de draad, of waar hij eindigt, staat te ver buiten het blad; hij blijft zoals hij is.
 route-his = U tekende deze draad en hij is onderbroken; hij krijgt een nieuwe route: { $p0 }.
 route-against-order = De draad { $p0 } en de andere van zijn potentiaal zijn in een andere volgorde bedraad dan hun symbolen staan: bedraad ze in de volgorde van de symbolen voor een rechte rail.
 route-selection-hint = Selecteer niets om de hele pagina te routeren.

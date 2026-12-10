@@ -381,6 +381,7 @@ arrange-in-way-wire = in its place { $p0 } a wire would run through a connection
 arrange-in-way-texts = in its place { $p0 } a text would lie on another text or a symbol; left where it stands
 arrange-in-way-crossings = in its place { $p0 } the wires would cross more than they do now; left where it stands
 arrange-in-way-no-gain = in its place { $p0 } the page would be no better; left where it stands
+arrange-beyond = it stands too far off the sheet to be arranged; left where it stands, with its wires
 arrange-hint = Unticking a row plans the page again with that symbol where it stands, or that wire as it runs: what you see is what Apply does.
 arrange-hold-b = Hold B: the page as it is now.
 arrange-moved = { $p0 ->

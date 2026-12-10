@@ -380,6 +380,7 @@ arrange-in-way-wire = op zijn plaats { $p0 } zou een draad door een aansluitpunt
 arrange-in-way-texts = op zijn plaats { $p0 } zou een tekst op een andere tekst of een symbool liggen; blijft staan
 arrange-in-way-crossings = op zijn plaats { $p0 } zouden de draden meer kruisen dan nu; blijft staan
 arrange-in-way-no-gain = op zijn plaats { $p0 } zou de pagina niet beter worden; blijft staan
+arrange-beyond = het staat te ver buiten het blad om te schikken; blijft staan, met zijn draden
 arrange-hint = Een regel uitvinken plant de pagina opnieuw met dat symbool waar het staat, of die draad zoals hij loopt: wat u ziet, doet Toepassen.
 arrange-hold-b = Houd B ingedrukt: de pagina zoals hij nu is.
 arrange-moved = { $p0 ->

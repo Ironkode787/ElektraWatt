@@ -14,13 +14,19 @@ use crate::consts::{LAYOUT_REACH, TICKS_PER_STEP};
 /// A coordinate in ticks.
 pub type Tick = i32;
 
-/// A tick of a wider integer as the model's, saturating at the layout's reach ([`LAYOUT_REACH`]): a point the format
-/// allows that lies further out on its page's grid (a far coordinate, a grid of a few nanometres) stands at the reach's
-/// edge.
-pub fn saturating_tick(v: impl Into<i128>) -> Tick {
+/// A tick of a wider integer as the model's, and whether it lay beyond the layout's reach ([`LAYOUT_REACH`]): a value
+/// the format allows that lies further out on its page's grid (a far coordinate, a grid of a few nanometres) is set at
+/// the reach's edge, and the caller marks what holds it ([`DraftPage::beyond`]).
+pub fn reach_tick(v: impl Into<i128>) -> (Tick, bool) {
     let v: i128 = v.into();
     let reach = i128::from(LAYOUT_REACH);
-    Tick::try_from(v.clamp(-reach, reach)).unwrap_or_default()
+    let beyond = !(-reach..=reach).contains(&v);
+    (Tick::try_from(v.clamp(-reach, reach)).unwrap_or_default(), beyond)
+}
+
+/// [`reach_tick`] without whether it lay beyond the reach: for what is drawn or asked, never for what a plan stores.
+pub fn saturating_tick(v: impl Into<i128>) -> Tick {
+    reach_tick(v).0
 }
 
 /// `v` rounded down to a whole step (towards negative infinity).
@@ -360,9 +366,46 @@ pub struct DraftPage {
     pub fixed_texts: Vec<FixedText>,
     /// The cable and wire marks that sit across wires.
     pub marks: Vec<Mark>,
+    /// The parts, junctions, wires and marks a point of which lies beyond the layout's reach ([`reach_tick`], §2.1),
+    /// by ID: they stand at its edge here, not where their records have them, so no plan moves, routes or works out a
+    /// place from them. Such a part is also `locked`.
+    pub beyond: BTreeSet<Uuid>,
 }
 
 impl DraftPage {
+    /// The wires no plan may route (§2.1): each beyond the layout's reach, or with an end on a part or a junction that
+    /// is.
+    pub fn wires_beyond(&self) -> BTreeSet<WireId> {
+        let parts: BTreeSet<PinId> = (self.parts.iter())
+            .filter(|p| self.beyond.contains(&p.id.0))
+            .flat_map(|p| p.pins.iter().map(|x| x.id))
+            .collect();
+        let far = |e: &End| match e {
+            End::Pin(p) => parts.contains(p),
+            End::Junction(j) => self.beyond.contains(&j.0),
+        };
+        (self.wires.iter())
+            .filter(|w| self.beyond.contains(&w.id.0) || w.ends.iter().any(far))
+            .map(|w| w.id)
+            .collect()
+    }
+
+    /// The junctions no plan may move (§2.1): each beyond the layout's reach, or at an end of a wire no plan may route.
+    pub(crate) fn junctions_held(&self) -> BTreeSet<JunctionId> {
+        let wires = self.wires_beyond();
+        let mut out: BTreeSet<JunctionId> = (self.junctions.iter())
+            .filter(|j| self.beyond.contains(&j.id.0))
+            .map(|j| j.id)
+            .collect();
+        for w in self.wires.iter().filter(|w| wires.contains(&w.id)) {
+            out.extend(w.ends.iter().filter_map(|e| match e {
+                End::Junction(j) => Some(*j),
+                End::Pin(_) => None,
+            }));
+        }
+        out
+    }
+
     /// Every pin of the page by ID: its point, its side and its part (the parts taken in the order of their IDs).
     pub(crate) fn pins(&self) -> BTreeMap<PinId, (Pt, Option<Side>, PartId)> {
         let mut parts: Vec<&Part> = self.parts.iter().collect();

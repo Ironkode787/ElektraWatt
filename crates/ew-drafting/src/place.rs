@@ -38,6 +38,9 @@ pub struct Arranged {
     /// The strips of terminals over or under a card that could not open as one (§4.4), each by its first
     /// terminal, with what held it.
     pub held: Vec<(PartId, StripHeld)>,
+    /// The parts of the scope that stand beyond the layout's reach (§2.1), by ID: they stay where they stand, and so do
+    /// their wires, the junctions on those and the parts at their other ends.
+    pub beyond: Vec<PartId>,
 }
 
 /// What was in the way of the place a part left against a rule would take (§4.7, §4.9).
@@ -86,13 +89,32 @@ impl Arranged {
 /// The plan of Arrange and route over `scope` of `page` with the parts and wires named in `fixed` kept as they stand
 /// (the rows unticked in the preview: a wire kept keeps its route and the parts at its ends): run after run on the
 /// page the last leaves, until a run changes nothing ([`ROUNDS`] at most); the plan offered is the sum, and a second
-/// press finds nothing to do. Deterministic: the same page in any order of its lists gives the same plan.
+/// press finds nothing to do. Deterministic: the same page in any order of its lists gives the same plan. What stands
+/// beyond the layout's reach (§2.1) is kept as a wire unticked is: its parts, its wires, the junctions on those and
+/// the parts at their other ends stay, and its parts are named ([`Arranged::beyond`]).
 pub fn arrange(page: &DraftPage, scope: Scope<'_>, fixed: &[ew_ids::Uuid]) -> Arranged {
+    let beyond: Vec<PartId> = (page.parts.iter())
+        .filter(|p| page.beyond.contains(&p.id.0))
+        .filter(|p| match scope {
+            Scope::Page => true,
+            Scope::Selection(ids) => ids.contains(&p.id.0),
+        })
+        .map(|p| p.id)
+        .collect();
+    let mut kept: Vec<ew_ids::Uuid> = fixed.to_vec();
+    kept.extend(page.wires_beyond().iter().map(|w| w.0));
+    kept.extend(
+        page.parts
+            .iter()
+            .map(|p| p.id.0)
+            .filter(|p| page.beyond.contains(p)),
+    );
+    let fixed = kept.as_slice();
     // Planned again on the page each plan leaves, until a run changes nothing (at most `ROUNDS` runs), so that a second
     // press of the button finds nothing to do (§4.8).
     let first = arrange_once(page, scope, fixed);
     if first.is_empty() {
-        return first;
+        return Arranged { beyond, ..first };
     }
     let mut now = applied_all(page, &first);
     let mut moves: BTreeMap<PartId, Pt> = first.moves.iter().copied().collect();
@@ -139,6 +161,7 @@ pub fn arrange(page: &DraftPage, scope: Scope<'_>, fixed: &[ew_ids::Uuid]) -> Ar
     }
     for m in &now.marks {
         if let Some(o) = page.marks.iter().find(|x| x.id == m.id)
+            && !page.beyond.contains(&m.id.0)
             && let (Some(a), Some(b)) = (mark_point(o), mark_point(m))
             && a != b
         {
@@ -164,6 +187,7 @@ pub fn arrange(page: &DraftPage, scope: Scope<'_>, fixed: &[ew_ids::Uuid]) -> Ar
     plan.before = first.plan.before.clone();
     plan.after = measure(&now);
     Arranged {
+        beyond,
         held: first.held.clone(),
         left: left
             .into_iter()
@@ -521,6 +545,7 @@ fn arrange_try(
                 left: left(&[]),
                 moves: Vec::new(),
                 held,
+                beyond: Vec::new(),
             },
             stepping,
             bound,
@@ -537,6 +562,7 @@ fn arrange_try(
             },
             moves: taken.moves,
             held,
+            beyond: Vec::new(),
         },
         stepping,
         bound,
@@ -630,7 +656,12 @@ fn junctions_follow(page: &DraftPage, by: &BTreeMap<PartId, Pt>) -> Vec<(crate::
             pins.insert(pin.id, (at, pin.side, d));
         }
     }
-    let at: BTreeMap<JunctionId, Pt> = page.junctions.iter().map(|j| (j.id, j.at)).collect();
+    // (A junction no plan may move, beyond the layout's reach or on a wire that is, follows nothing.)
+    let held = page.junctions_held();
+    let at: BTreeMap<JunctionId, Pt> = (page.junctions.iter())
+        .filter(|j| !held.contains(&j.id))
+        .map(|j| (j.id, j.at))
+        .collect();
     let mut links: BTreeMap<JunctionId, Vec<End>> = BTreeMap::new();
     for w in &page.wires {
         for (a, b) in [(w.ends[0], w.ends[1]), (w.ends[1], w.ends[0])] {

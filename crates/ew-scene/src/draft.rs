@@ -528,7 +528,8 @@ impl Builder<'_> {
         for (unit, rv) in sorted_reps(view).into_iter().enumerate() {
             let Some(def) = &rv.symbol else { continue };
             let rep = &rv.rep;
-            let (at, on_grid) = ticks.point(rep.pos);
+            // Whether a point of the part lay beyond the layout's reach (doc 06a §2.1): it is kept where it stands.
+            let (at, on_grid, mut beyond) = ticks.convert(rep.pos);
             let outline: Vec<Pt2> = rep
                 .box_
                 .as_ref()
@@ -543,7 +544,8 @@ impl Builder<'_> {
                     .map(|b| Rect::from_points(rep.pos + b.min(), rep.pos + b.max())),
             };
             let body = body.map_or(ew_drafting::Rect::default(), |r| {
-                let r = ticks.outward(r);
+                let (r, far) = ticks.outward_reach(r);
+                beyond |= far;
                 r.moved(ew_drafting::Pt::new(-at.x, -at.y))
             });
             let pins = owners
@@ -551,7 +553,8 @@ impl Builder<'_> {
                 .map(|cps| {
                     cps.iter()
                         .map(|(function, idx, pos, dir)| {
-                            let (p, on) = ticks.point(*pos);
+                            let (p, on, far) = ticks.convert(*pos);
+                            beyond |= far;
                             Pin {
                                 id: pin_id(*function, *idx),
                                 at: p.minus(at),
@@ -563,6 +566,9 @@ impl Builder<'_> {
                 })
                 .unwrap_or_default();
             origins.insert(rep.id.as_uuid(), at);
+            if beyond {
+                page.beyond.insert(rep.id.as_uuid());
+            }
             page.parts.push(Part {
                 id: PartId(rep.id.as_uuid()),
                 at,
@@ -571,16 +577,20 @@ impl Builder<'_> {
                 pins,
                 unit: u32::try_from(unit).unwrap_or(u32::MAX),
                 role: Role::Other,
-                locked: rep.locked,
+                locked: rep.locked || beyond,
                 off_grid: !on_grid,
             });
         }
         let cps = crate::page::cp_map(view);
         let page_box = page_rect(view);
         for jv in &view.junctions {
+            let (at, _, beyond) = ticks.convert(jv.junction.at);
+            if beyond {
+                page.beyond.insert(jv.junction.id.as_uuid());
+            }
             page.junctions.push(Junction {
                 id: JunctionId(jv.junction.id.as_uuid()),
-                at: ticks.point(jv.junction.at).0,
+                at,
             });
         }
         let end = |e: &Endpoint| match e {
@@ -596,14 +606,23 @@ impl Builder<'_> {
                 continue;
             };
             polylines.insert(c.id.as_uuid(), pts.clone());
+            let route: Vec<(ew_drafting::Pt, bool)> = if c.route.is_empty() {
+                Vec::new()
+            } else {
+                pts.iter()
+                    .map(|p| {
+                        let (at, _, beyond) = ticks.convert(*p);
+                        (at, beyond)
+                    })
+                    .collect()
+            };
+            if route.iter().any(|(_, beyond)| *beyond) {
+                page.beyond.insert(c.id.as_uuid());
+            }
             page.wires.push(Wire {
                 id: WireId(c.id.as_uuid()),
                 ends: [a, b],
-                route: if c.route.is_empty() {
-                    Vec::new()
-                } else {
-                    pts.iter().map(|p| ticks.point(*p).0).collect()
-                },
+                route: route.into_iter().map(|(at, _)| at).collect(),
                 computed: c.computed,
                 // A stored route that misses an end: the drawn path joins it by one straight stretch.
                 stale: !c.route.is_empty()
@@ -1022,10 +1041,11 @@ impl Builder<'_> {
         entity: EntityRef,
         own: bool,
     ) {
+        let (at_ticks, _, mut beyond) = ctx.ticks.convert(at);
         let point = if own {
             MarkAt::Middle
         } else {
-            MarkAt::Point(ctx.ticks.point(at).0)
+            MarkAt::Point(at_ticks)
         };
         let horizontal = place == MarkerText::Right;
         let mine = if horizontal { at.x } else { at.y };
@@ -1065,9 +1085,14 @@ impl Builder<'_> {
             };
             pieces.push((end, t, true));
         }
+        let (line, far) = ctx.ticks.outward_reach(line);
+        beyond |= far;
+        if beyond {
+            ctx.page.beyond.insert(entity.0);
+        }
         let mark = Mark {
             id: MarkId(entity.0),
-            line: ctx.ticks.outward(line),
+            line,
             horizontal,
             wires: wires.to_vec(),
             follow: None,
@@ -1215,7 +1240,12 @@ impl Builder<'_> {
             }
             self.fixed(ctx, name, None);
         }
-        let point = MarkAt::Point(ctx.ticks.point(m.at).0);
+        let (at_ticks, _, at_beyond) = ctx.ticks.convert(m.at);
+        let (line_ticks, line_beyond) = ctx.ticks.outward_reach(line);
+        if at_beyond || line_beyond {
+            ctx.page.beyond.insert(entity.0);
+        }
+        let point = MarkAt::Point(at_ticks);
         let mark_id = MarkId(entity.0);
         let tag = Text::plain(
             &mark.tag,
@@ -1266,7 +1296,7 @@ impl Builder<'_> {
             }
             let cable = Mark {
                 id: mark_id,
-                line: ctx.ticks.outward(line),
+                line: line_ticks,
                 horizontal,
                 wires: mark.cores.iter().map(|(id, _)| WireId(id.as_uuid())).collect(),
                 follow: None,
@@ -1276,7 +1306,6 @@ impl Builder<'_> {
             self.fixed(ctx, kind, None);
             return;
         }
-        let line_ticks = ctx.ticks.outward(line);
         let cable = Mark {
             id: mark_id,
             line: line_ticks,

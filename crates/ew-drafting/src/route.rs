@@ -130,6 +130,8 @@ pub enum Reason {
     Parts,
     /// A fourth arm at a junction.
     FourArms,
+    /// It, or what it ends at, stands beyond the layout's reach (§2.1): its route is left as it is.
+    Reach,
 }
 
 /// A run's plan (§3.9): what changes, and the page's quality before and after it.
@@ -548,9 +550,17 @@ pub fn route(page: &DraftPage, jobs: &Jobs) -> Plan {
     wanted.sort();
     wanted.dedup();
     wanted.retain(|w| page.wires.iter().any(|x| x.id == *w));
+    // A job beyond the layout's reach is not routed, and named (§2.1): its junctions stay where they stand with it.
+    let far = page.wires_beyond();
+    let reach: Vec<(WireId, Reason)> = (wanted.iter())
+        .filter(|w| far.contains(w))
+        .map(|w| (*w, Reason::Reach))
+        .collect();
+    wanted.retain(|w| !far.contains(w));
     let empty = |before: Quality| Plan {
         after: before.clone(),
         before,
+        unrouted: reach.clone(),
         ..Plan::default()
     };
     let Some(mut r) = Router::new(page, &wanted) else {
@@ -635,7 +645,9 @@ pub fn route(page: &DraftPage, jobs: &Jobs) -> Plan {
             plan.unrouted.push((*w, r.reason(*w)));
         }
     }
+    plan.unrouted.extend(reach.iter().copied());
     plan.marks = marks_follow(&r.page, &changed);
+    plan.marks.retain(|(m, _)| !page.beyond.contains(&m.0));
     if !plan.marks.is_empty() {
         // The page after the plan has its marks where the plan sets them, and is judged so: a mark set on its wires
         // that puts its tag on a text makes the page that is stored worse (§1.2, §3.10).

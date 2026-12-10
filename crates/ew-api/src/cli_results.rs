@@ -1235,7 +1235,8 @@ pub struct RouteUnrouted {
     /// The wire by its ends.
     pub wire: String,
     /// Why: `wires`, `symbols`, `points` or `four_arms` (the first thing in its way: other wires, the symbols, the
-    /// connection points of other wires, or a fourth arm at a junction; docs/design/06a-drafting.md §3.8); on a panel
+    /// connection points of other wires, or a fourth arm at a junction; docs/design/06a-drafting.md §3.8), `reach` (it,
+    /// or what it ends at, stands beyond the layout's reach, too far off the sheet: left as it is, §2.1); on a panel
     /// page `unplaced`, `not_mounted`, `no_duct`, `ducts_apart`, `off_plate`, `other_plate`, `two_doors`, `door_size`,
     /// `open_end` or `no_location` (an end's device not placed, one that mounts on no surface of its own, a pin that meets no duct, two pins whose ducts do not meet, an end on
     /// a side, the top or the bottom, an end on a second plate, two ends in two doors, a door without a size, an open

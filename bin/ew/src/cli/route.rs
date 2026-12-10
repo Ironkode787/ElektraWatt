@@ -42,6 +42,12 @@ fn reason(why: Reason, wire: &str) -> (&'static str, String) {
             "four_arms",
             format!("No way for {wire}: it would be a fourth arm at a junction."),
         ),
+        Reason::Reach => (
+            "reach",
+            format!(
+                "No way for {wire}: it, or what it ends at, stands too far off the sheet; it is left as it is."
+            ),
+        ),
     }
 }
 
@@ -122,11 +128,20 @@ pub(super) fn run_route(a: &RouteArgs, io: &mut Io<'_>) -> i32 {
         let mut page = page_result(&folio, &plan, words);
         let name = |id| session.symbol_name(id).unwrap_or_else(|| "a symbol".to_owned());
         page.moved = plan.moves.iter().map(|(p, _)| name(p.0)).collect();
-        page.left = plan.left.iter().map(|(p, _, _)| name(p.0)).collect();
-        let left: Vec<String> = plan
-            .left
-            .iter()
-            .map(|(p, side, why)| format!("{}: {}", name(p.0), left_words(*side, *why, name)))
+        page.left = (plan.beyond.iter().map(|p| name(p.0)))
+            .chain(plan.left.iter().map(|(p, _, _)| name(p.0)))
+            .collect();
+        let left: Vec<String> = (plan.beyond.iter())
+            .map(|p| {
+                format!(
+                    "{}: it stands too far off the sheet to be arranged; left where it stands, with its wires",
+                    name(p.0)
+                )
+            })
+            .chain(
+                (plan.left.iter())
+                    .map(|(p, side, why)| format!("{}: {}", name(p.0), left_words(*side, *why, name))),
+            )
             .collect();
         text.push_str(&page_text(&page, &plan, &left, a.dry_run));
         if !a.dry_run
@@ -420,6 +435,7 @@ mod tests {
             params: None,
             kept: Vec::new(),
             held: Vec::new(),
+            beyond: Vec::new(),
         };
         let words = |i: ew_api::output::Uuid| format!("-K{}:1 → -X1:{}", i.as_u128(), i.as_u128());
         let page = page_result("101", &plan, words);
@@ -436,6 +452,7 @@ mod tests {
             params: None,
             kept: Vec::new(),
             held: Vec::new(),
+            beyond: Vec::new(),
         };
         assert_eq!(
             page_text(&page_result("102", &empty, words), &empty, &[], false),

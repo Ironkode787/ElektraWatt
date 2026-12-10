@@ -1279,6 +1279,7 @@ pub(super) fn route_rows(
                 Reason::Parts => key!("route-reason-symbols"),
                 Reason::Points => key!("route-reason-points"),
                 Reason::FourArms => key!("route-reason-four-way"),
+                Reason::Reach => key!("route-reason-reach"),
             };
             strings::keyed(key, vec![wire(id.0)])
         })

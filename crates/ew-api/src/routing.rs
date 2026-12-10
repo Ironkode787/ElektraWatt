@@ -53,6 +53,9 @@ pub struct RoutePlan {
     /// The strips of terminals over or under a card that Arrange and route could not open as one, each by its first
     /// terminal, with what held it; none for Route.
     pub held: Vec<(PartId, StripHeld)>,
+    /// The symbols Arrange and route leaves where they stand because they stand beyond the layout's reach, too far off
+    /// the sheet (doc 06a §2.1), by ID; none for Route, which names their wires among the unrouted.
+    pub beyond: Vec<PartId>,
 }
 
 impl RoutePlan {
@@ -210,17 +213,26 @@ pub fn move_routes(
     let ticks = Ticks::new(tables.grid);
     let mut after = before.clone();
     // The preview moves a part's place, its pins with it; its fixed texts stay where they stood (the placer's
-    // `moved` moves them too): the form the move's re-solve has always judged its jobs on.
+    // `moved` moves them too): the form the move's re-solve has always judged its jobs on. A move or a route beyond the
+    // layout's reach marks what it holds, which the re-solve then leaves as it follows the move (doc 06a §2.1).
     for p in &mut after.parts {
         if let Some((_, d)) = moves.iter().find(|(rep, _)| *rep == p.id.0) {
-            p.at = p.at.plus(ticks.pt(*d));
+            let (d, beyond) = ticks.pt_reach(*d);
+            p.at = p.at.plus(d);
+            if beyond {
+                after.beyond.insert(p.id.0);
+            }
         }
     }
     for (id, route) in followed {
         let stored = tables.connections.iter().any(|c| c.id == *id && c.stored_route);
         if let Some(w) = after.wires.iter_mut().find(|w| w.id.0 == *id) {
+            let route: Vec<(Pt, bool)> = route.iter().map(|p| ticks.pt_reach(*p)).collect();
+            if route.iter().any(|(_, beyond)| *beyond) {
+                after.beyond.insert(*id);
+            }
             w.route = if stored {
-                route.iter().map(|p| ticks.pt(*p)).collect()
+                route.into_iter().map(|(p, _)| p).collect()
             } else {
                 Vec::new()
             };
@@ -314,6 +326,7 @@ impl Session {
             params,
             kept,
             held: Vec::new(),
+            beyond: Vec::new(),
         })
     }
 
@@ -347,6 +360,7 @@ impl Session {
             params,
             kept: Vec::new(),
             held: arranged.held,
+            beyond: arranged.beyond,
         })
     }
 
@@ -408,23 +422,41 @@ pub enum ToolEnd {
     Point((i64, i64)),
 }
 
-fn wire_end(ticks: Ticks, e: ToolEnd) -> WireEnd {
-    match e {
+/// A Wire tool's end in ticks; `None` for a point beyond the layout's reach (doc 06a §2.1), to which no route is
+/// worked out.
+fn wire_end(ticks: Ticks, e: ToolEnd) -> Option<WireEnd> {
+    let point = |p| match ticks.pt_reach(p) {
+        (_, true) => None,
+        (at, false) => Some(at),
+    };
+    Some(match e {
         ToolEnd::Cp { function, idx } => {
             let cp: Id<()> =
                 ew_ids::v5::cp_id(Id::<ew_schema::Function>::from_uuid(function), u32::from(idx));
             WireEnd::Pin(PinId(cp.as_uuid()))
         }
         ToolEnd::Junction(j) => WireEnd::Junction(JunctionId(j)),
-        ToolEnd::OnWire(w, p) => WireEnd::OnWire(WireId(w), ticks.pt(p)),
-        ToolEnd::Point(p) => WireEnd::Point(ticks.pt(p)),
-    }
+        ToolEnd::OnWire(w, p) => WireEnd::OnWire(WireId(w), point(p)?),
+        ToolEnd::Point(p) => WireEnd::Point(point(p)?),
+    })
+}
+
+/// A route of the Wire tool in ticks; `None` where a point lies beyond the layout's reach.
+fn tool_route(ticks: Ticks, route: &[(i64, i64)]) -> Option<Vec<Pt>> {
+    route
+        .iter()
+        .map(|p| match ticks.pt_reach(*p) {
+            (_, true) => None,
+            (at, false) => Some(at),
+        })
+        .collect()
 }
 
 /// The Wire tool's route from `from` (at the page point `a`) to `to` (at `b`) on `draft`, a page of grid `grid`
 /// (doc 06a §7.4): `ew_drafting::route_wire` back in page nm between the two points, and whether it runs across a text that
 /// cannot step aside; `before` the wire's route so far (page nm), ending at a free first end (its fixed bends), which
-/// the route goes on from and does not run back over. `None` where no route keeps free of faults.
+/// the route goes on from and does not run back over. `None` where no route keeps free of faults, and where an end or
+/// a point of `before` lies beyond the layout's reach (doc 06a §2.1): the tool then draws the wire without a route.
 pub fn route_wire(
     draft: &DraftPage,
     grid: (i64, i64),
@@ -433,13 +465,14 @@ pub fn route_wire(
     before: &[(i64, i64)],
 ) -> Option<(Vec<(i64, i64)>, bool)> {
     let ticks = Ticks::new(grid);
-    let before: Vec<Pt> = before.iter().map(|p| ticks.pt(*p)).collect();
-    let found = ew_drafting::route_wire(draft, wire_end(ticks, from), wire_end(ticks, to), &before)?;
+    let before = tool_route(ticks, before)?;
+    let found = ew_drafting::route_wire(draft, wire_end(ticks, from)?, wire_end(ticks, to)?, &before)?;
     Some((route_nm(ticks, &found.route, a, b), found.over_text))
 }
 
 /// Whether `route` (page nm) from `from` to `to` is one the Wire tool's search could take on `draft` with the parts
-/// `through` left out: the direct route through a free terminal in line.
+/// `through` left out: the direct route through a free terminal in line. Not where a point lies beyond the layout's
+/// reach (doc 06a §2.1).
 pub fn wire_clear(
     draft: &DraftPage,
     grid: (i64, i64),
@@ -449,15 +482,15 @@ pub fn wire_clear(
     route: &[(i64, i64)],
 ) -> bool {
     let ticks = Ticks::new(grid);
-    let route: Vec<Pt> = route.iter().map(|p| ticks.pt(*p)).collect();
     let through: Vec<ew_drafting::PartId> = through.iter().map(|p| ew_drafting::PartId(*p)).collect();
-    ew_drafting::wire_clear(
-        draft,
-        (wire_end(ticks, from), wire_end(ticks, to)),
-        arrive.map(side),
-        &through,
-        &route,
-    )
+    let (Some(route), Some(from), Some(to)) = (
+        tool_route(ticks, route),
+        wire_end(ticks, from),
+        wire_end(ticks, to),
+    ) else {
+        return false;
+    };
+    ew_drafting::wire_clear(draft, (from, to), arrive.map(side), &through, &route)
 }
 
 /// The line of a wire without a route from `a` (leaving along `a_dir`) to `b` (`ew_drafting::unrouted_line`).

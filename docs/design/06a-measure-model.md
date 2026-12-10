@@ -291,12 +291,22 @@ carries, which `ew-api` reads from the records), and `ew-api` converts a plan ba
 Inside the crate no nanometre exists, so two numbers for one grid position cannot meet.
 
 **The layout's reach.** The format allows a point up to ±(2⁵³ − 1) nm and a grid as fine as a nanometre; in ticks
-that reaches far past `i32`. The layout reaches ±2²⁰ ticks, 2¹⁶ grid steps (`LAYOUT_REACH`: 173 m on the QET grid,
-an A0 sheet spans under 2¹³ ticks), and the one conversion sets a coordinate further out at that edge. So no page the
-format allows overflows the layout: a size is at most 2²¹ ticks, and a place the text placer forms (a coordinate, a
-few sizes and the clearances) stays far inside `i32`, which holds 2¹¹ times the reach. What stands beyond it is laid
-out as if it stood at the edge: a page of a grid of a few nanometres, or a part kilometres off its sheet, draws, its
-texts beside their own places.
+that reaches far past `i32`. The layout reaches ±2²⁰ ticks from the page's origin, 2¹⁶ grid steps (`LAYOUT_REACH`):
+173 m on the QET grid and 262 m on the 4 mm grid, on both of which an A0 sheet spans under 2¹³ ticks. On a grid finer
+than 18 µm an A0 sheet passes the reach, an A3 sheet on one finer than 6.4 µm. The one conversion (`reach_tick`,
+through `ew-scene`'s `Ticks`) sets a coordinate further out at that edge, and says that it did. With it a size is at
+most 2²¹ ticks, and a place the text placer forms (a coordinate, a few sizes and the clearances) stays far inside
+`i32`, which holds 2¹¹ times the reach.
+
+A place at the edge is no place on the page, so the draft names each part, junction, wire and mark with a point beyond
+the reach (`DraftPage::beyond`) and holds such a part as locked, and no plan works a place out from it. Route lays no
+wire that lies beyond the reach or ends at what does: it names it among the unrouted, as standing too far off the
+sheet. Arrange and route leaves such a part where it stands, with its wires, the junctions on them and the parts at
+their other ends, and names it among what it left. A move's re-solve lays no such wire again, and the Wire tool works
+out no route to such a part or point (it draws the wire without one). What is drawn stays drawn: a page of a grid of a
+few nanometres, or a part kilometres off its sheet, draws. A text of a part beyond the reach is printed at its own
+place moved by the move the text placer worked out for it at the edge, where its box and its part's pins are pressed
+together, so it may stand away from its part.
 
 **A box in ticks.** On the QET grid, whose step is no whole number of nanometres, a grid point is up to half a
 nanometre off its own line and a symbol's offset is rounded to a whole nanometre, so an edge set on a tick of its

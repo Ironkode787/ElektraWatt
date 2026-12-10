@@ -333,6 +333,16 @@ fn in_the_way(session: &ew_api::Session, folio: &str, plan: &RoutePlan) -> Vec<S
             )
         })
         .collect();
+    // The symbols too far off the sheet to be arranged (doc 06a §2.1).
+    for id in &plan.beyond {
+        out.push(strings::keyed(
+            key!("arrange-blocked-symbol"),
+            vec![
+                arg(id.0),
+                strings::keyed(key!("arrange-beyond"), Vec::new()).into(),
+            ],
+        ));
+    }
     // The strips of terminals that did not open to their card's channels, with what held each (doc 06a §4.4).
     for (first, why) in &plan.held {
         let strip = arg(first.0);
@@ -452,6 +462,18 @@ fn arrange_card(
                 words: strings::keyed(key!("arrange-kept"), Vec::new()),
                 ticked: false,
                 kept: true,
+            });
+        }
+    }
+    // Too far off the sheet to be arranged (doc 06a §2.1); a symbol the person locked is named once, as kept.
+    for id in &plan.beyond {
+        if !left.iter().any(|r| r.id == id.0) {
+            left.push(ArrangeRow {
+                id: id.0,
+                name: name(id.0),
+                words: strings::keyed(key!("arrange-beyond"), Vec::new()),
+                ticked: false,
+                kept: false,
             });
         }
     }
