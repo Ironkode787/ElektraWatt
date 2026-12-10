@@ -320,7 +320,7 @@ on. A later package that writes into this ADR takes the next amendment's number.
       for what the window reads). The caller's line does not change: an area, a frame file's method and the
       window reach the face through `Deref`; a caller in a whole file uses the lens itself.
       Until the area is converted, its face's forward goes through `ShellModel` instead
-      (`ShellModel::new_fluid_page(&mut self.shell)`), which stops compiling when the function leaves
+      (`ShellModel::catalogue(&mut self.shell)` in schematic's face), which stops compiling when the function leaves
       `ShellModel` and is then written through the lens.
 
    A forward whose function left its area or was renamed finds itself through `Deref`: rustc warns
