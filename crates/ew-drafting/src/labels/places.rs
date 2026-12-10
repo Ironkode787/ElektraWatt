@@ -682,16 +682,17 @@ pub(super) fn candidates(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::consts::LAYOUT_REACH;
     use crate::model::saturating_tick;
 
     /// A pin as far out as the format allows, converted, takes its number's places beside it with a text as large as
-    /// the conversion makes one: within the layout's reach the sums stay inside `i32`. Before, the conversion gave such a
-    /// pin `i32::MAX` and the place right of it overflowed (the command fuzzer's long run, a page given a grid of one
-    /// nanometre).
+    /// a size within the layout's reach can be (twice the reach): the sums stay inside `i32`. Before, the conversion
+    /// gave such a pin `i32::MAX` and the place right of it overflowed (the command fuzzer's long run, a page given a
+    /// grid of one nanometre).
     #[test]
     fn a_pin_beyond_the_reach_takes_its_numbers_places() {
         let (lo, hi) = (saturating_tick(i64::MIN), saturating_tick(i64::MAX));
-        let size = (hi - lo, hi - lo);
+        let size = (2 * LAYOUT_REACH, 2 * LAYOUT_REACH);
         for q in [Pt::new(hi, hi), Pt::new(lo, lo)] {
             for side in [
                 None,
