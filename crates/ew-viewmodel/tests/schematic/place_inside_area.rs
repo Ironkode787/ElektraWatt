@@ -98,3 +98,23 @@ fn an_interruption_point_past_the_frame_is_refused_in_words() {
     assert_ne!(s.revision(), rev, "the tool stayed armed and places inside");
     s.shutdown();
 }
+
+/// A row of Terminal… longer than the drawing area is wide, clicked inside the area near its left edge, places nothing
+/// and says both sizes: every terminal of the row counts, not the first alone.
+#[test]
+fn a_row_of_terminals_wider_than_the_area_is_refused_with_its_size() {
+    let tmp = Tmp::new("place-inside-area-row");
+    let mut s = common::new_project(&tmp);
+    let (area, out) = past_the_right_edge(&s);
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": 60}));
+    cursor(&mut s, (area[0] + 20_000_000, out.1));
+    let before = tables(&s).reps.len();
+    let _ = s.dispatch("canvas.activate", &json!({"alt": true}));
+    assert_eq!(tables(&s).reps.len(), before, "no terminal placed");
+    let notice = s.tool_notice().expect("the refusal");
+    assert!(
+        notice.contains("does not fit in this page's drawing area"),
+        "{notice}"
+    );
+    s.shutdown();
+}

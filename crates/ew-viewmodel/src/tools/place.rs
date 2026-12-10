@@ -843,10 +843,12 @@ impl PlaceTool {
         let k = (s.grid_index.0 + nudge.0, s.grid_index.1 + nudge.1);
         let sn = cx.snapper;
         // Inside the page's drawing area by whole grid steps, as a box placed by one click ([`super::area::fit_on_page`]),
-        // with the whole row one click lays; one larger than the area is refused at the click.
+        // with the whole row one click lays; a row larger than the area with its first terminal, and the click refuses it.
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         let pos = (sn.page_of_index(k.0), sn.page_of_index(k.1));
-        let k = match super::area::fit_on_page(cx.page, pos, &self.outline(cx, true)) {
+        let fitted = super::area::fit_on_page(cx.page, pos, &self.outline(cx, true))
+            .or_else(|_| super::area::fit_on_page(cx.page, pos, &self.outline(cx, false)));
+        let k = match fitted {
             Ok(inside) => (
                 k.0 + grid.index(inside.0) - grid.index(pos.0),
                 k.1 + grid.index(inside.1) - grid.index(pos.1),
@@ -936,9 +938,13 @@ impl PlaceTool {
         if self.on_off_sheet(cx) {
             return ToolOutput::Refused(key!("reason-place-wire-off-sheet"));
         }
-        // The insertion point stands inside the drawing area ([`Self::hang`]); a terminal stepped along its strip past
-        // the area's edge, and a symbol larger than the area, are refused in words.
+        // The insertion point stands inside the drawing area ([`Self::hang`]); a row larger than the area (every terminal
+        // the click lays from there counted), a terminal stepped along its strip past the area's edge and a symbol larger
+        // than the area are refused in words.
         if let Some((_, at)) = self.at {
+            if let Err(refused) = super::area::fit_on_page(cx.page, at, &self.outline(cx, true)) {
+                return refused;
+            }
             let pos = self.stacked_pos(cx, at);
             match super::area::fit_on_page(cx.page, pos, &self.outline(cx, false)) {
                 Err(refused) => return refused,
