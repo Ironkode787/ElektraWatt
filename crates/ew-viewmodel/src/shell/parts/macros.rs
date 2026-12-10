@@ -8,8 +8,8 @@
 //! which composes `macro.insert` (`Session::insert_macro`, with the instance ID the session mints from the project,
 //! `Session::next_macro_instance`), lists its conflicts (`Session::macro_conflicts`) and opens the `macro` card in
 //! the Preview tab. `macros.value_set` previews the card again with a value set. Apply commits one transaction
-//! ([`ShellModel::commit`]; headless one command-log line). A card whose preview a prevent rule refused still
-//! lists its conflicts, and Apply fails with the rule's text.
+//! ([`ShellModel::commit`](crate::shell::ShellModel::commit); headless one command-log line). A card whose preview
+//! a prevent rule refused still lists its conflicts, and Apply fails with the rule's text.
 //!
 //! **Update.** `libraries.update` previews `library.update` of the marked copies of the Libraries navigator (else the
 //! copy under the cursor, else every copy with an update) and opens the bulk card (`Session::update_from_library`).
