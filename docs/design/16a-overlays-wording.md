@@ -110,8 +110,11 @@ HUD; chips avoid it (§7.4).
    command shows in the status line, a tooltip or a menu) ends without a full stop, also when it holds two clauses
    ("That action does not apply to this row; its menu shows the ones that do"); an error message (`error-*`), a toast
    and a banner are sentences and end with one. A command's words are lower-case, to stand after a title; a refusal
-   shown alone (in a banner, a toast, the status line, beside a dialog's buttons or under a form's fields) starts as a
-   sentence, where the window draws it (`strings::sentence_start`).
+   shown alone (in a banner, a toast, the status line, beside a dialog's buttons, under a form's fields or at the
+   foot of a part's sheet) starts as a sentence, where the window draws it (`strings::sentence_start`). A line that
+   opens with a name keeps it as it was written: a tag, a code, a number, a file name, a path, a command, a quoted
+   value, and at a sheet's foot a value of the refusal (a maker's name, `strings::sentence_of`). Any other toast's
+   title, a status note and a line of the log read as they were written.
 6. **Numbers**: a space between value and unit ("2.5 mm²", "69 %"); counts with their noun ("3 devices",
    "1 selected"); "of" for positions ("Page 6 of 36", "2 of 4 placed").
 7. **Keys** are written as on the keyboard with "+" ("Ctrl+Shift+H") in text and tooltips, and as spaced keys in a key
