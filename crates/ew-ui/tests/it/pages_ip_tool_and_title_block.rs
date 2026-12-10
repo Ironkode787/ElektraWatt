@@ -127,7 +127,7 @@ fn toast(d: &mut Driver) -> String {
 /// A page point in the left quarter of page 101's drawing area, `down` grid rows below its top quarter.
 fn left_quarter(d: &mut Driver, down: i64) -> (i64, i64) {
     let page = d.shell_mut().canvas().unwrap().page().clone();
-    let area = ew_viewmodel::tools::ip::drawing_area(&page).expect("a frame grid");
+    let area = ew_viewmodel::tools::area::drawing_area(&page).expect("a frame grid");
     let (w, h) = (area[2] - area[0], area[3] - area[1]);
     let p = (area[0] + w / 10, area[1] + h * 3 / 10 + down * 12_000_000);
     page.snapper.snap_grid(page.snapper.page_to_sheet(p)).page_nm

@@ -118,7 +118,7 @@ fn a_row_wider_than_the_drawing_area_is_split_into_boxes() {
     done(&mut s, "select.set", json!({"refs": [format!("id:{}", rep.id)]}));
     done(&mut s, "plc.card_redraw", json!({}));
     let t = tables(&s);
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("a frame grid");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("a frame grid");
     let boxes: Vec<_> = t
         .reps
         .iter()

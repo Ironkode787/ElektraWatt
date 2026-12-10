@@ -842,11 +842,11 @@ impl PlaceTool {
         };
         let k = (s.grid_index.0 + nudge.0, s.grid_index.1 + nudge.1);
         let sn = cx.snapper;
-        // Inside the page's drawing area by whole grid steps, as a box placed by one click ([`super::ip::fit_on_page`]),
+        // Inside the page's drawing area by whole grid steps, as a box placed by one click ([`super::area::fit_on_page`]),
         // with the whole row one click lays; one larger than the area is refused at the click.
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         let pos = (sn.page_of_index(k.0), sn.page_of_index(k.1));
-        let k = match super::ip::fit_on_page(cx.page, pos, &self.outline(cx, true)) {
+        let k = match super::area::fit_on_page(cx.page, pos, &self.outline(cx, true)) {
             Ok(inside) => (
                 k.0 + grid.index(inside.0) - grid.index(pos.0),
                 k.1 + grid.index(inside.1) - grid.index(pos.1),
@@ -940,9 +940,9 @@ impl PlaceTool {
         // the area's edge, and a symbol larger than the area, are refused in words.
         if let Some((_, at)) = self.at {
             let pos = self.stacked_pos(cx, at);
-            match super::ip::fit_on_page(cx.page, pos, &self.outline(cx, false)) {
+            match super::area::fit_on_page(cx.page, pos, &self.outline(cx, false)) {
                 Err(refused) => return refused,
-                Ok(inside) if inside != pos => return super::ip::outside_area(),
+                Ok(inside) if inside != pos => return super::area::outside_area(),
                 Ok(_) => {}
             }
         }

@@ -379,7 +379,7 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
     // inside the frame's drawing area; its centre is the sheet's, less the title block's share of the drawing area.
     assert_eq!(row_text(&s, "page/scale"), PS1_SCALE);
     let [a0, b0, a1, b1] =
-        ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the frame's drawing area");
+        ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the frame's drawing area");
     assert!(
         a0 <= x0 && x1 <= a1 && b0 <= y0 && y1 <= b1,
         "the plate ({x0}, {y0})–({x1}, {y1}) inside the drawing area ({a0}, {b0})–({a1}, {b1})"
@@ -442,7 +442,7 @@ fn a_new_projects_panel_page_takes_the_fitting_scale() {
     let (xs, ys): (Vec<i64>, Vec<i64>) = corners.iter().copied().unzip();
     let (x0, x1) = (*xs.iter().min().unwrap(), *xs.iter().max().unwrap());
     let (y0, y1) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
-    let [a0, b0, a1, b1] = ew_viewmodel::tools::ip::drawing_area(page).expect("the frame's drawing area");
+    let [a0, b0, a1, b1] = ew_viewmodel::tools::area::drawing_area(page).expect("the frame's drawing area");
     assert!(
         a0 <= x0 && x1 <= a1 && b0 <= y0 && y1 <= b1,
         "the plate ({x0}, {y0})–({x1}, {y1}) inside the drawing area ({a0}, {b0})–({a1}, {b1})"

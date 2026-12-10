@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What one click places stands inside the page's drawing area (FT-2509), by the rule a box placed by one click follows
-//! (`tools::ip::fit_on_page`): a row of terminals of Terminal… and a device by its part clicked past the frame's edge are
+//! (`tools::area::fit_on_page`): a row of terminals of Terminal… and a device by its part clicked past the frame's edge are
 //! moved inside by whole grid steps; an interruption point, which may join a pin where it is clicked, is refused in
 //! words and the tool stays armed.
 
@@ -15,7 +15,7 @@ use serde_json::json;
 /// The drawing area of the page on show (page nm) and a point 3 mm right of it, halfway down.
 fn past_the_right_edge(s: &ShellModel) -> ([i64; 4], (i64, i64)) {
     let area =
-        ew_viewmodel::tools::ip::drawing_area(s.canvas().expect("a page").page()).expect("a frame grid");
+        ew_viewmodel::tools::area::drawing_area(s.canvas().expect("a page").page()).expect("a frame grid");
     (area, (area[2] + 3_000_000, (area[1] + area[3]) / 2))
 }
 

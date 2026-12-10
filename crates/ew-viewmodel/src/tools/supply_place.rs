@@ -154,7 +154,7 @@ impl SupplyTool {
             None => {
                 let marks: Vec<(i64, i64)> =
                     positions.iter().map(|p| (p.0 - first.0, p.1 - first.1)).collect();
-                super::ip::outside_words(cx.page, first, &marks)?
+                super::area::outside_words(cx.page, first, &marks)?
             }
         };
         Some((text, self.overlay(cx)))

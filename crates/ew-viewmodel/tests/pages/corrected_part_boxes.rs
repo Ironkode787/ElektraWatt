@@ -116,7 +116,7 @@ fn a_corrected_part_s_drawn_box_takes_the_sockets_it_has_now() {
 fn a_box_that_would_grow_past_the_drawing_area_goes_back_inside() {
     let tmp = Tmp::new("corrected-part-inside");
     let mut s = switch_drawn(&tmp);
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("a frame grid");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("a frame grid");
     let step = grid_point(&s, (1, 0)).0 - grid_point(&s, (0, 0)).0;
     let rep = {
         let t = tables(&s);

@@ -27,7 +27,7 @@ fn a_cpu_drawn_on_a_full_page_stands_inside_its_drawing_area() {
     done(&mut s, "plc.rack_create", json!({}));
     done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "104"}));
     let page = s.canvas().unwrap().page();
-    let area = ew_viewmodel::tools::ip::drawing_area(page).expect("the frame's drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(page).expect("the frame's drawing area");
     let new: Vec<_> = page
         .tables
         .reps

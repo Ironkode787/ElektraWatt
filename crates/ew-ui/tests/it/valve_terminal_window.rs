@@ -1111,7 +1111,7 @@ fn a_terminal_placed_at_the_frames_edge_stands_inside_it() {
     let mut d = fluid_page(&tmp);
     let area = {
         let page = d.shell_mut().canvas().unwrap().page().clone();
-        ew_viewmodel::tools::ip::drawing_area(&page).expect("a frame grid")
+        ew_viewmodel::tools::area::drawing_area(&page).expect("a frame grid")
     };
     // A frame under the pointer first, so the canvas reports where it is.
     d.input(&Input::Hover { at: (1000, 600) });

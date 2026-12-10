@@ -548,7 +548,18 @@ impl Area<State> {
         let Some(c) = self.canvas() else {
             return Outcome::refused(key!("reason-no-page"));
         };
-        let page_nm = c.page().snapper.snap_grid(at).page_nm;
+        let snapped = c.page().snapper.snap_grid(at).page_nm;
+        // Inside the drawing area with the macro's whole extent, as the macro tool puts it (doc 06 window edges, item 2).
+        let extent = (self.project.as_ref())
+            .and_then(|p| p.session.macro_detail(&key))
+            .and_then(|d| d.extent);
+        let fitted = extent.map_or(Ok(snapped), |g| {
+            crate::tools::area::fit_on_page(c.page(), snapped, &[(g[0], g[1]), (g[2], g[3])])
+        });
+        let page_nm = match fitted {
+            Ok(p) => p,
+            Err(refused) => return self.apply_tool_step(refused),
+        };
         let Some(page) = self.macro_page() else {
             return Outcome::refused(key!("reason-no-page"));
         };

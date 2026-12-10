@@ -129,7 +129,7 @@ fn the_place_tool_keeps_a_drop_off_the_edge_stretch_and_splits_nothing() {
     done(&mut s, "canvas.activate_alt", json!({}));
     assert_ne!(s.revision(), rev, "placed");
     let after = tables(&s);
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
     let placed = after
         .reps
         .iter()

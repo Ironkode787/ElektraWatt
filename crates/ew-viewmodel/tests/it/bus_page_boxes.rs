@@ -126,7 +126,7 @@ fn tables_page(text: &str) -> String {
 fn a_device_placed_on_a_bus_page_is_one_symbol_inside_the_page_and_off_another_device() {
     let tmp = Tmp::new("ports-place-inside");
     let mut s = actual_size(&tmp, "105");
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the frame");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the frame");
     let before = symbols(&s);
     let k = |s: &ShellModel, x: i64| s.canvas().unwrap().page().snapper.grid_index_of(x);
     // Over the sample's controller: refused.
@@ -261,7 +261,7 @@ fn draw_as_one_symbol_replaces_a_device_s_boxes_and_its_line_follows_the_socket(
 fn a_bus_line_to_a_station_without_its_address_says_what_is_still_to_be_given() {
     let tmp = Tmp::new("ports-address-to-give");
     let mut s = actual_size(&tmp, "105");
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the frame");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the frame");
     let before = symbols(&s);
     let k = |s: &ShellModel, x: i64| s.canvas().unwrap().page().snapper.grid_index_of(x);
     done(&mut s, "tool.place", json!({}));

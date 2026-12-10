@@ -33,9 +33,8 @@ use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
-use crate::tools::ip::{
-    drawing_area, potential_at, potential_of_end, proposal_base, propose, quarter_direction,
-};
+use crate::tools::area::drawing_area;
+use crate::tools::ip::{potential_at, potential_of_end, proposal_base, propose, quarter_direction};
 use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{

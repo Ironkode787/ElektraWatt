@@ -49,6 +49,7 @@
 //! ([`DuctDrawTool`]) with their snapping ([`rail_draw`]) and the line ghost ([`Ghost::Line`]), and Select's drag of a
 //! carrier (`layout.carrier.edit`).
 
+pub mod area;
 pub mod autoconnect;
 pub mod black_box;
 pub mod box_pin;

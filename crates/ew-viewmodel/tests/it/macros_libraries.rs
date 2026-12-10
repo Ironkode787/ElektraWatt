@@ -233,6 +233,42 @@ fn the_macros_navigators_words_read_in_the_readers_language() {
     );
 }
 
+/// A macro clicked by the macro tool past the right edge of the drawing area, and one dropped there by `macros.place`,
+/// stand inside the area with every symbol's place: the macro tool takes the one rule of what a tool puts down (doc 06 window
+/// edges, item 2).
+#[test]
+fn a_macro_put_down_past_the_right_edge_stands_inside_the_drawing_area() {
+    let tmp = Tmp::new("macros-edge");
+    let (t, _) = user_library(&tmp.0);
+    let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
+    save_psu(&mut shell, "PSU 24 V DC", false);
+    add_folio_106(&mut shell);
+    done(&mut shell, "navigator.show", json!({"kind": "macros"}));
+    let core = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU 24 V DC");
+    let area = ew_viewmodel::tools::area::drawing_area(shell.canvas().unwrap().page()).expect("a frame grid");
+    let inside = |p: (i64, i64)| (area[0]..=area[2]).contains(&p.0) && (area[1]..=area[3]).contains(&p.1);
+    for by_tool in [true, false] {
+        let rev = shell.revision();
+        if by_tool {
+            done(&mut shell, "navigator.open", json!({"kind": "macros", "key": core}));
+            assert_eq!(shell.tool().name(), "macro");
+            done(&mut shell, "canvas.press", json!({"x_mm": 285.0, "y_mm": 100.0}));
+            done(&mut shell, "canvas.release", json!({"x_mm": 285.0, "y_mm": 100.0}));
+        } else {
+            done(&mut shell, "macros.place", json!({"key": core, "x_mm": 285.0, "y_mm": 100.0}));
+        }
+        done(&mut shell, "preview.apply", json!({}));
+        assert_ne!(shell.revision(), rev, "placed");
+        let t = &shell.canvas().unwrap().page().tables;
+        assert!(!t.reps.is_empty());
+        // The macro's extent is its symbols' places padded by 5 mm (`MacroDetail::extent`): each place stands inside.
+        for r in &t.reps {
+            assert!(inside(r.pos), "{} at {:?} inside {area:?}", r.symbol_key, r.pos);
+        }
+        done(&mut shell, "edit.undo", json!({}));
+    }
+}
+
 /// Enter on the macro row arms the macro tool; its click on folio 106 opens the `macro` card
 /// with no conflicts; Apply is one undo step. The whole block with its interruption points lists the pairings of
 /// L-1 and N-1 and is refused by EW-CORE-052 (Apply fails with the rule's text and the card stays).

@@ -260,7 +260,7 @@ impl Area<State> {
                 })
             })
             .collect();
-        let head_line = crate::tools::ip::drawing_area(self.canvas()?.page())?[1] + 2 * SIZE.2;
+        let head_line = crate::tools::area::drawing_area(self.canvas()?.page())?[1] + 2 * SIZE.2;
         let grid_x = |k: i64| grid.coord(k);
         // The pins of each device's black-box entry and the part's device box, from the catalogue.
         type Entry = (Uuid, Vec<(u16, String)>, Option<ew_api::part_box::PartBox>);

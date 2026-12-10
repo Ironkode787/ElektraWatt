@@ -692,7 +692,7 @@ fn a_module_drawn_from_the_station_view_is_one_row_of_pins_along_one_edge() {
     let channels = channel_rows(&mut h);
     let shell = h.state().shell();
     let page = shell.canvas().expect("page 101").page();
-    let area = ew_viewmodel::tools::ip::drawing_area(page).expect("the frame's drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(page).expect("the frame's drawing area");
     let (num, den) = page.tables.grid;
     let step = |v: i64| (v * den + num / 2).div_euclid(num);
     let pitch = i64::from(CARD_PIN_PITCH / TICKS_PER_STEP);

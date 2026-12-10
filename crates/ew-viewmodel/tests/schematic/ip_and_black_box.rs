@@ -330,7 +330,7 @@ fn continue_on_page_103_places_the_paired_ip_at_the_default_position() {
     // The default position: the same y; the original lies in the right half of 101, so x is the leftmost grid point
     // inside 103's drawing area.
     assert_eq!(continued.pos.1, original.pos.1);
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
     let k = index_of(&s, (area[0], 0)).0;
     let leftmost = if grid_point(&s, (k, 0)).0 < area[0] {
         k + 1

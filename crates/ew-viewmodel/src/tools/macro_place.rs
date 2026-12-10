@@ -3,7 +3,9 @@
 
 //! The macro tool (FR-MAC-006): a macro chosen in the Macros navigator floats at the snapped grid point
 //! under the pointer or the grid cursor, as the paste tool floats a fragment (its ghost is the macro's extent and the
-//! label "Insert `<name>`").
+//! label "Insert `<name>`"). The ghost stands inside the frame's drawing area with its whole extent, moved in by whole
+//! grid steps by the one rule of what a tool puts down (`area::fit_on_page`); a macro larger than the area is refused
+//! with both sizes in words and the tool stays armed.
 //!
 //! State `floating` (not sticky). `PointerMove` or `CursorMove` → `Transient`; `Press` or `Activate` → the host step
 //! [`HostStep::MacroPlace`] (`ToolOutput::Host`), which is no command: the host composes `macro.insert` there
@@ -39,8 +41,18 @@ impl MacroTool {
 
     fn moved(&mut self, at: (i64, i64), cx: &ToolCx<'_>) -> ToolOutput {
         let s = cx.snapper.snap_grid(at);
-        self.at = Some((s.at_nm, s.page_nm));
+        let page = self.fit(s.page_nm, cx).unwrap_or(s.page_nm);
+        self.at = Some((cx.snapper.page_to_sheet(page), page));
         ToolOutput::Transient(self.overlay(cx))
+    }
+
+    /// The anchor `page` (page nm) moved so that the macro's extent stands inside the page's drawing area, else the
+    /// refusal of a macro larger than the area.
+    fn fit(&self, page: (i64, i64), cx: &ToolCx<'_>) -> Result<(i64, i64), ToolOutput> {
+        match self.extent {
+            Some(g) => super::area::fit_on_page(cx.page, page, &[(g[0], g[1]), (g[2], g[3])]),
+            None => Ok(page),
+        }
     }
 
     /// The ghost rectangle at the anchor and the label.
@@ -74,9 +86,13 @@ impl MacroTool {
         ])
     }
 
-    /// The host step at the anchor; `None` before the first move.
-    fn place(&self) -> Option<ToolOutput> {
+    /// The host step at the anchor, or the refusal of a macro larger than the drawing area; `None` before the first
+    /// move.
+    fn place(&self, cx: &ToolCx<'_>) -> Option<ToolOutput> {
         let (_, at) = self.at?;
+        if let Err(refused) = self.fit(at, cx) {
+            return Some(refused);
+        }
         Some(ToolOutput::Host(HostStep::MacroPlace {
             key: self.key.clone(),
             at,
@@ -102,9 +118,9 @@ impl Tool for MacroTool {
                 ..
             } => {
                 let _ = self.moved(*at, cx);
-                self.place().unwrap_or(ToolOutput::None)
+                self.place(cx).unwrap_or(ToolOutput::None)
             }
-            CanvasEvent::Activate => self.place().unwrap_or(ToolOutput::None),
+            CanvasEvent::Activate => self.place(cx).unwrap_or(ToolOutput::None),
             _ => ToolOutput::None,
         }
     }

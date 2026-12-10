@@ -554,7 +554,7 @@ fn an_interruption_point_at_the_area_edge_still_routes() {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "view.zoom_actual", json!({}));
     let feed = cp(&s, "1L1").rep.to_string();
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
     let g = grid_point(&s, (1, 0)).0 - grid_point(&s, (0, 0)).0;
     // Moved so that its connection point lies one step inside the area's right edge.
     let steps = (area[2] - g - cp(&s, "1L1").at.0) / g;
@@ -592,7 +592,7 @@ fn an_interruption_point_at_the_area_edge_still_routes() {
 fn a_wire_keeps_out_of_the_title_block() {
     let tmp = Tmp::new("c39-frame");
     let mut s = circuit(&tmp, (60, 40));
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
     // Folio 103's drawing area ends at grid row 66; a power supply whose output pins reach down to a step above it
     // leaves no way round below it inside the area.
     assert_eq!(grid_point(&s, (0, 66)).1, area[3]);

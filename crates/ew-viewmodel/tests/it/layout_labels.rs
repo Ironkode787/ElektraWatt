@@ -268,7 +268,7 @@ fn the_legend_beside_a_layout_is_a_lookup_table_that_moves_and_resizes() {
         panic!("one legend: {:?}", t.blocks)
     };
     let [a0, b0, a1, b1] =
-        ew_viewmodel::tools::ip::drawing_area(shell.canvas().unwrap().page()).expect("a drawing area");
+        ew_viewmodel::tools::area::drawing_area(shell.canvas().unwrap().page()).expect("a drawing area");
     let r = block.rect;
     assert!(
         a0 <= r.min().x.0 && r.max().x.0 <= a1 && b0 <= r.min().y.0 && r.max().y.0 <= b1,

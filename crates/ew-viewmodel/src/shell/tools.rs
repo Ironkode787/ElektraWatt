@@ -706,7 +706,7 @@ impl Whole {
     }
 
     /// What the host does with a tool's output ([`Whole::apply_tool_output`]).
-    fn apply_tool_step(&mut self, out: ToolOutput) -> Outcome {
+    pub(in crate::shell) fn apply_tool_step(&mut self, out: ToolOutput) -> Outcome {
         match out {
             ToolOutput::None => Outcome::Done,
             ToolOutput::Transient(o) => {

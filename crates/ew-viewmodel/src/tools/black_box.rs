@@ -413,8 +413,8 @@ impl BlackBoxTool {
         let grid = PageGridMap::new(cx.page.tables.grid);
         let (boxes, pitch) = self.boxes_at(cx, grid, *at)?;
         let pos = boxes.first()?.0;
-        match super::ip::fit_in_area(
-            super::ip::drawing_area(cx.page),
+        match super::area::fit_in_area(
+            super::area::drawing_area(cx.page),
             grid,
             pos,
             &column_outline(&boxes),
@@ -503,7 +503,7 @@ impl BlackBoxTool {
         let grid = PageGridMap::new(cx.page.tables.grid);
         // The whole width of the drawing area, not what is left of it right of the pointer: a card placed near the
         // right edge keeps every channel pin and moves left, as Draw on a page lays it.
-        let room = super::ip::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
+        let room = super::area::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
             grid.index(a[2]).saturating_sub(grid.index(a[0]))
         });
         // The first row's boxes: a card of inputs and outputs gets its inputs', and its outputs' wait in the station
@@ -811,7 +811,7 @@ impl BlackBoxTool {
                 // A card's boxes are one column: it fits and stands clear as a whole.
                 let outline = column_outline(&boxes);
                 // A box larger than the drawing area says so, with its size.
-                if let Err(refused) = super::ip::fit_on_page(cx.page, pos, &outline) {
+                if let Err(refused) = super::area::fit_on_page(cx.page, pos, &outline) {
                     return refused;
                 }
                 // A box never lands on another box (two terminals never stand on one spot).
@@ -993,7 +993,7 @@ impl Tool for BlackBoxTool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::ip::fit_in_area;
+    use super::super::area::fit_in_area;
     use super::*;
 
     /// A re-test: a terminal ran past the frame's edge. A box that would leave the drawing area moves inside it

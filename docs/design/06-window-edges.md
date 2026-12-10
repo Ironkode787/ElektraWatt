@@ -96,13 +96,14 @@ export start (FR-OUT-001).
    frame's columns and rows lists them in its preview before it is written (§2.4, [09](09-reports-forms-output.md)
    §3.9).
 2. **Anchors outside the drawing area.** A drop is clamped so that the anchor stays inside; imported violations are
-   reported by FR-CHK-035. What one click places stands inside the frame's drawing area with its body and every
-   connection point, by one rule (`tools::ip::fit_on_page`): the Place tool's symbol (a device from the browser or the
-   Place tool, a tube's part) and Terminal…'s whole row, and a box placed by one click (a PLC card), are moved inside by
-   whole grid steps; one larger than the area is refused with its size. An interruption point and a potential's mark,
-   which take what lies under the click, are refused in words ("place it further in") and the tool stays armed. A free
-   text may stand in the frame's bands, as a pasted one may; a black box's pin stands on its box, already inside; a
-   macro places a block a person arranged and is not moved.
+   reported by FR-CHK-035. What a tool puts down stands inside the frame's drawing area with its whole outline, by one
+   rule in one module (`tools::area`): the Place tool's symbol (a device from the browser or the Place tool, a tube's
+   part) and Terminal…'s whole row, a box placed by one click (a PLC card) and a macro's whole extent are moved inside
+   by whole grid steps; a pasted block likewise, two grid steps further in so that its numbers stay clear of the frame.
+   One larger than the area is refused with its size in words and the tool stays armed. An interruption point and a
+   potential's mark, which take what lies under the click, are refused in words ("place it further in") and the tool
+   stays armed. A free text may stand in the frame's bands, as a pasted one may; a black box's pin stands on its box,
+   already inside.
 3. **Mixed grids.** Pasting from a QET-grid page onto a native page keeps nm geometry. The fragment's insertion point
    snaps to the native grid, but its CPs stay on the 10 px lattice, so autoconnect cannot align them with native
    symbols. The ghost warns ("12 CPs off the page grid"). The remedies are to keep QET symbols on QET pages or to

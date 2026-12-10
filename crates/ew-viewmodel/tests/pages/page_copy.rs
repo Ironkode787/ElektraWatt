@@ -347,7 +347,7 @@ fn paste_in_place_puts_the_block_where_it_was_copied() {
 fn a_text_in_the_header_band_does_not_refuse_the_paste() {
     let tmp = Tmp::new("ft1862-band");
     let mut s = tmp.sample_in(Mode::Gui, true, "102");
-    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("a frame");
+    let area = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("a frame");
     let rep = {
         let t = common::tables(&s);
         t.cps

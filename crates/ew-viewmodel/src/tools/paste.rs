@@ -98,32 +98,27 @@ impl PasteTool {
         self.start_at(self.fragment.anchor, cx)
     }
 
-    /// Whether a part of the fragment at its anchor lies outside the frame's drawing area (`ip::drawing_area`): a free
+    /// Whether a part of the fragment at its anchor lies outside the frame's drawing area (`area::drawing_area`): a free
     /// text or graphic (the fragment's `free`) only where it would leave the sheet, since the Text tool puts texts in the
     /// frame's bands too.
     fn outside(&self, cx: &ToolCx<'_>) -> bool {
-        let (Some((_, page)), Some(area)) = (self.at, super::ip::drawing_area(cx.page)) else {
+        let (Some((_, page)), Some(area)) = (self.at, super::area::drawing_area(cx.page)) else {
             return false;
         };
-        let (w, h) = cx.page.sheet;
-        let (a, b) = (cx.snapper.sheet_to_page((0, 0)), cx.snapper.sheet_to_page((w, h)));
-        let sheet = [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)];
-        self.fragment.ghost.iter().enumerate().any(|(i, g)| {
-            let area = if self.fragment.free.contains(&i) {
-                sheet
-            } else {
-                area
-            };
-            let (x0, x1) = (
-                page.0.saturating_add(g[0].min(g[2])),
-                page.0.saturating_add(g[0].max(g[2])),
-            );
-            let (y0, y1) = (
-                page.1.saturating_add(g[1].min(g[3])),
-                page.1.saturating_add(g[1].max(g[3])),
-            );
-            x0 < area[0] || y0 < area[1] || x1 > area[2] || y1 > area[3]
-        })
+        let (fixed, free) = self.corners();
+        !super::area::stands_inside(area, page, &fixed)
+            || !super::area::stands_inside(super::wire::drawing_area(cx), page, &free)
+    }
+
+    /// The corners of the fragment's ghost rectangles relative to its anchor (page nm): those of its symbols, wires and
+    /// boxes, and those of its free texts and graphics.
+    fn corners(&self) -> (Vec<(i64, i64)>, Vec<(i64, i64)>) {
+        let (mut fixed, mut free) = (Vec::new(), Vec::new());
+        for (i, g) in self.fragment.ghost.iter().enumerate() {
+            let to = if self.fragment.free.contains(&i) { &mut free } else { &mut fixed };
+            to.extend([(g[0], g[1]), (g[2], g[3])]);
+        }
+        (fixed, free)
     }
 
     /// The fragment's middle relative to its anchor (page nm): the centre of its ghost rectangles' bounds.
@@ -150,41 +145,17 @@ impl PasteTool {
     }
 
     /// The anchor `anchor` (page nm) moved so that the block's symbols and wires stand two grid steps inside the
-    /// frame's drawing area, their numbers clear of it, where the block fits in it;
-    /// a block wider or taller than the area stays where it is on that axis, and is
-    /// refused there.
+    /// frame's drawing area, their numbers clear of it, by the one rule of what a tool puts down
+    /// (`area::fit_in_area`); a block larger than the area less those steps stays where it is, and is refused there
+    /// when it does not stand inside the area.
     fn inside(&self, anchor: (i64, i64), cx: &ToolCx<'_>) -> (i64, i64) {
-        let Some(area) = super::ip::drawing_area(cx.page) else {
-            return anchor;
-        };
-        let fixed = || {
-            self.fragment
-                .ghost
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !self.fragment.free.contains(i))
-                .map(|(_, g)| g)
-        };
-        let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
-            fixed().map(|r| r[0].min(r[2])).min(),
-            fixed().map(|r| r[1].min(r[3])).min(),
-            fixed().map(|r| r[0].max(r[2])).max(),
-            fixed().map(|r| r[1].max(r[3])).max(),
-        ) else {
+        let Some(area) = super::area::drawing_area(cx.page) else {
             return anchor;
         };
         let step = cx.snapper.page_of_index(2).saturating_abs();
-        let clamp = |a: i64, lo: i64, hi: i64, b0: i64, b1: i64| {
-            let (min, max) = (
-                lo.saturating_add(step).saturating_sub(b0),
-                hi.saturating_sub(step).saturating_sub(b1),
-            );
-            if min <= max { a.clamp(min, max) } else { a }
-        };
-        (
-            clamp(anchor.0, area[0], area[2], x0, x1),
-            clamp(anchor.1, area[1], area[3], y0, y1),
-        )
+        let inset = [area[0] + step, area[1] + step, area[2] - step, area[3] - step];
+        let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
+        super::area::fit_in_area(Some(inset), grid, anchor, &self.corners().0).unwrap_or(anchor)
     }
 
     /// The anchor at the sheet point `at`, snapped to the grid.
