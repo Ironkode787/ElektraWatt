@@ -1718,3 +1718,13 @@ field-help-surface-feature-derived-gland = Het wartelartikel dat de kabel bij di
 field-help-word-place = Waar meerdere samen geselecteerde dingen staan: één maat verplaatst ze alleen samen waar elk vrij op zijn vlak staat. De regel onder de rij noemt er een dat niet vrij staat; de koppeling ernaast selecteert de dingen die wel vrij staan.
 field-help-enclosure-derived-position = Waar de kast in zijn layoutruimte staat, in millimeters: zijn hoek linksonder achter aan de buitenkant, X naar rechts, Y omhoog en Z naar de deur; typ andere maten om hem te verplaatsen.
 field-help-layout-space-derived-name = De naam van deze layoutruimte zoals de weergaven hem tonen; zonder naam tonen ze zijn locatie. Typ een andere om hem te hernoemen.
+# A library item's sheet (a macro, a library copy): what its rows show; a library item is changed in its library.
+field-help-word-item-name = De naam van het item in zijn bibliotheek.
+field-help-word-item-description = Waarvoor de macro dient, zoals zijn bibliotheek het beschrijft.
+field-help-word-item-kind = Wat de macro invoegt: een venster van een pagina, een hele pagina of een symbool.
+field-help-word-item-library = De bibliotheek die het item bevat, of "In dit project" voor een kopie die alleen het project bevat.
+field-help-word-item-version = De versie van het item in zijn bibliotheek.
+field-help-word-item-state = Hoe de kopie van het project zich tot haar bibliotheek verhoudt: actueel, met een update in de bibliotheek, daar teruggetrokken, er niet meer in, of in dit project gewijzigd.
+field-help-word-item-devices = De apparaten die de macro invoegt, met kenmerk en functietekst.
+field-help-word-item-variables = De waarden die iemand opgeeft wanneer de macro wordt ingevoegd.
+field-help-word-item-value-sets = De benoemde sets waarden die de macro voor zijn variabelen biedt.

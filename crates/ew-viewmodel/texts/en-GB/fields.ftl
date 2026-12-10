@@ -1728,3 +1728,13 @@ field-help-surface-feature-derived-gland = The gland part that seals the cable a
 field-help-word-place = Where several things selected together stand: one measure moves them together only where each stands free on its face. The line under the row names one that does not; the link beside it selects the ones that do.
 field-help-enclosure-derived-position = Where the enclosure stands in its layout space, in millimetres: its bottom-left-rear outside corner, X to the right, Y up and Z towards the door; type other measures to move it.
 field-help-layout-space-derived-name = The name of this layout space as the views show it; without one they show its location. Type another to rename it.
+# A library item's sheet (a macro, a library copy): what its rows show; a library item is changed in its library.
+field-help-word-item-name = The item's name in its library.
+field-help-word-item-description = What the macro is for, as its library describes it.
+field-help-word-item-kind = What the macro inserts: a window of a page, a whole page or a symbol.
+field-help-word-item-library = The library that holds the item, or "In this project" for a copy only the project holds.
+field-help-word-item-version = The item's version in its library.
+field-help-word-item-state = How the project's copy stands to its library: current, with an update in the library, withdrawn there, missing from it, or changed in this project.
+field-help-word-item-devices = The devices the macro inserts, by tag and function text.
+field-help-word-item-variables = The values a person gives when the macro is inserted.
+field-help-word-item-value-sets = The named sets of values the macro offers for its variables.

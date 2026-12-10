@@ -65,9 +65,11 @@ fn in_project() -> crate::Text {
     text!("lib-in-project")
 }
 
-/// A read-only row `<kind>/derived.<name>` of a library item's sheet, labelled `label`, whose value is `words` (absent
-/// when they are empty): its text their English, a window renders them in its language.
+/// A read-only row `<kind>/derived.item_<name>` of a library item's sheet, labelled `label`, whose value is `words`
+/// (absent when they are empty): its text their English, a window renders them in its language. The `item_` names give
+/// every kind of item one explanation per row (`field-help-word-item-<name>`).
 fn read_only_row(kind: &str, name: &str, label: crate::Text, words: crate::Text) -> PropRow {
+    let name = format!("item_{name}");
     let english = words.english();
     let value = if english.is_empty() {
         RowValue::Absent
@@ -79,7 +81,7 @@ fn read_only_row(kind: &str, name: &str, label: crate::Text, words: crate::Text)
     };
     let mut row = DerivedRow {
         kind,
-        name,
+        name: &name,
         partner: None,
         category: Category::Identity,
         ty: FieldType::Text,
@@ -652,8 +654,8 @@ impl Session {
     /// The sheet Properties shows of a library item a navigator row selected by its copy ID (`copy`), which is no record
     /// of a sheet kind: a macro of the Macros navigator by its name, its description, its kind, its library and version
     /// and what it holds (its devices, its variables, its value sets); another copy of the Libraries navigator by its name,
-    /// its kind, its key, its library, its version and its state, as the navigator's detail shows it. Every row is
-    /// read-only: no command sets a library item's members. `None` for an ID that names neither.
+    /// its library, its version and its state, as the navigator's detail shows it (its kind is the header's). Every row
+    /// is read-only: no command sets a library item's members. `None` for an ID that names neither.
     pub(crate) fn library_sheet(&self, copy: Uuid) -> Option<PropertySheet> {
         let listed = |items: &[String]| items.join(", ");
         let (kind, title, rows) = if let Some(d) = self.macro_of(copy) {
@@ -678,7 +680,6 @@ impl Session {
             let kind = kind.name();
             let rows = vec![
                 read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
-                read_only_row(kind, "kind", text!("column-kind"), d.kind),
                 read_only_row(kind, "library", text!("choice-library"), plain(d.library)),
                 read_only_row(kind, "version", text!("column-version"), plain(d.version)),
                 read_only_row(kind, "state", text!("column-state"), d.state),
