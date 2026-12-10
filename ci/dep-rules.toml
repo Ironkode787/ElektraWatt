@@ -284,7 +284,7 @@ whole = [
     "dialogs.rs",
     "help.rs",
 ]
-finished = ["plc"]
+finished = ["plc", "outputs"]
 
 # The command-names rule of `cargo xtask rules` (architecture C3 step 6; the module doc of xtask/src/command_names.rs):
 # in the non-test source of `scope` a command is made from its struct (`AnyCommand::of(&C { … })`) or, for a person's
