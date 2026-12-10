@@ -27,7 +27,6 @@ use crate::shell::plc;
 use crate::shell::start;
 use crate::shell::{Dialog, Focus, ShellModel};
 use crate::strings;
-use crate::strings::Key;
 
 mod dialogs;
 
@@ -618,44 +617,6 @@ fn find_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
 }
 
-/// The column mapping step while open: `card mapping "list.csv" source "list" saved`, one `column` line per
-/// column with its sample and member (`none`: not imported), and the importer's refusal of the map as `error`.
-fn parts_map_lines(model: &ShellModel, lines: &mut Vec<String>) {
-    let Some(map) = model.lens::<parts::State>().parts_map() else {
-        return;
-    };
-    let mut head = format!(
-        "card mapping \"{}\" source \"{}\"",
-        user(&map.file),
-        user(&map.source)
-    );
-    if map.saved {
-        head.push_str(" saved");
-    }
-    if let crate::shell::parts_map::MapKind::Report(target) = map.kind {
-        head.push_str(match target {
-            ew_api::eplan::ReportTarget::Devices => " report devices",
-            ew_api::eplan::ReportTarget::Terminals => " report terminals",
-            ew_api::eplan::ReportTarget::Connections => " report connections",
-        });
-    }
-    lines.push(head);
-    for c in &map.columns {
-        let member = c
-            .member
-            .as_deref()
-            .map_or_else(|| "none".to_owned(), |m| format!("\"{}\"", user(m)));
-        lines.push(format!(
-            "  column \"{}\" sample \"{}\" member {member}",
-            user(&c.header),
-            user(&c.sample)
-        ));
-    }
-    if let Some(e) = &map.error {
-        lines.push(format!("  error \"{}\"", user(e)));
-    }
-}
-
 /// The table import card: `card <status> "<command>" table-import "<file>" changed <n> kept <n>
 /// conflicts <n> refused <n> unknown <n> missing <n>` (status `failed` when the import's command does not preview),
 /// then one `cell` line per cell of the file that differs and one `missing` line per table row the file lacks.
@@ -1096,7 +1057,7 @@ fn project_view(model: &ShellModel, lines: &mut Vec<String>) {
     history_lines(model, lines);
     glossary_lines(model, lines);
     // The parts import's column mapping step.
-    parts_map_lines(model, lines);
+    model.lens::<parts::State>().parts_map_lines(lines);
     card_and_toast_lines(model, lines);
     // What the clipboard holds, never its text.
     lines.push(model.clipboard().describe_line());
@@ -1685,256 +1646,6 @@ pub(crate) fn on_off(b: bool) -> &'static str {
     if b { "on" } else { "off" }
 }
 
-/// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its
-/// first value and the field it goes to, the map's refusal), each row with its chip and the sentence of What was read,
-/// and the shown row's fields.
-fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
-    let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
-    lines.push(format!(
-        "  set \"{}\" new {new} changed {changed} same {same} refused {refused}",
-        user(&shown.file)
-    ));
-    if !middle {
-        return;
-    }
-    if let Some(map) = &shown.map {
-        lines.push(format!(
-            "  map source \"{}\"{}",
-            user(&map.source),
-            if map.saved { " saved" } else { "" }
-        ));
-        for c in &map.columns {
-            lines.push(format!(
-                "    column \"{}\" \"{}\" {}",
-                user(&c.header),
-                user(&c.sample),
-                c.member.as_deref().unwrap_or("-")
-            ));
-        }
-        if let Some(e) = map.error_text() {
-            lines.push(format!("    refused \"{}\"", user(&e)));
-        }
-    }
-    for (i, r) in shown.set.iter().flat_map(|s| &s.rows).enumerate() {
-        lines.push(format!(
-            "  set-row \"{}\" \"{}\" {}{}{}",
-            user(&r.number),
-            user(&r.maker),
-            user(crate::shell::parts::row_chip(&r.status)),
-            if r.lacks() { " lacks" } else { "" },
-            if shown.row == Some(i) { " shown" } else { "" }
-        ));
-        if let Some(s) = crate::shell::parts::row_sentence(r) {
-            lines.push(format!("    \"{}\"", user(&s)));
-        }
-    }
-    for (path, text) in &shown.texts {
-        lines.push(format!("  as-it-will-be {path} \"{}\"", user(text)));
-    }
-}
-
-/// The lines of Parts: its list's query and rows, then the open part's where it lives, its fields, its tables and
-/// forms.
-fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<String>) {
-    lines.push(format!(
-        "parts \"{}\" scope {}",
-        user(&place.query),
-        place.scope.word()
-    ));
-    if let Some(strip) = place.strip() {
-        lines.push(format!("  strip \"{}\"", user(&strip)));
-    }
-    for row in &place.found {
-        lines.push(format!(
-            "  row \"{}\" \"{}\" {}{}",
-            user(&row.offer.part_number),
-            user(&row.offer.manufacturer),
-            user(&crate::shell::parts::parts_place::lives_words(
-                &row.lives,
-                row.mine_too
-            )),
-            if row.lacks_something() { " lacks" } else { "" }
-        ));
-    }
-    if let Some(shown) = place.set.as_deref() {
-        set_lines(shown, place.set_shown(), lines);
-    }
-    // Several parts selected: each by its number, the fields they share with the value or `mixed`.
-    if let Some(many) = place.many.as_deref() {
-        let numbers: Vec<String> = many
-            .numbers()
-            .into_iter()
-            .map(|(n, _)| format!("\"{}\"", user(&n)))
-            .collect();
-        lines.push(format!(
-            "  many {}{}",
-            numbers.join(" "),
-            if many.changed { " changed" } else { "" }
-        ));
-        for (field, text) in &many.fields {
-            match text {
-                Some(t) => lines.push(format!("    field {field} \"{}\"", user(t))),
-                None => lines.push(format!("    field {field} mixed")),
-            }
-        }
-        if let Some(e) = &many.error {
-            lines.push(format!("    error \"{}\"", user(e)));
-        }
-    }
-    let Some(open) = &place.sheet else {
-        // New part…'s question: each card by its start's name and title, or the part to start from.
-        match place.asking {
-            Some(crate::shell::parts_place::Asking::WhatIsIt) => {
-                for s in ew_api::parts::STARTS {
-                    if let Some(card) = s.card {
-                        lines.push(format!(
-                            "  start {} \"{}\"",
-                            s.name,
-                            strings::text(strings::Key::run_time(card.word))
-                        ));
-                    }
-                }
-            }
-            Some(crate::shell::parts_place::Asking::LikeWhich) => {
-                lines.push(format!("  asks \"{}\"", strings::text(key!("parts-like-which"))));
-            }
-            None => {}
-        }
-        return;
-    };
-    lines.push(format!(
-        "  open \"{}\" {}{}",
-        user(&open.title()),
-        user(&crate::shell::parts::parts_place::lives_words(
-            &open.lives,
-            open.mine_too
-        )),
-        if open.changed { " changed" } else { "" }
-    ));
-    for lack in &open.lacks {
-        lines.push(format!("  lacks \"{}\"", user(&strings::render(&lack.text()))));
-    }
-    if let Some(m) = &open.missing {
-        lines.push(format!("  missing \"{}\"", user(m)));
-    }
-    let d = &open.sheet;
-    for f in ew_api::identity_fields() {
-        lines.push(format!(
-            "  field \"{}\" \"{}\"",
-            crate::shell::parts_place::field_label(f),
-            user(d.text(f))
-        ));
-    }
-    // The groups the sheet lists, then the declared rows and tables of the listed groups.
-    let words: Vec<&str> = d.sections().iter().map(|s| s.name()).collect();
-    lines.push(format!("  groups {}", words.join(" ")));
-    let listed = d.sections();
-    for row in d.rows.iter().filter(|r| listed.contains(&r.group)) {
-        lines.push(format!(
-            "  field \"{}\" \"{}\"",
-            crate::shell::parts_place::field_label(row.path),
-            user(&row.text)
-        ));
-    }
-    for table in d.tables.iter().filter(|t| listed.contains(&t.group)) {
-        for (i, cells) in table.rows.iter().enumerate() {
-            let cells: Vec<String> = table
-                .columns
-                .iter()
-                .zip(cells)
-                .map(|((m, _), text)| format!("{m} \"{}\"", user(text)))
-                .collect();
-            let key = table
-                .keys
-                .get(i)
-                .map(|k| format!(" \"{}\"", user(k)))
-                .unwrap_or_default();
-            lines.push(format!("  {} {}{key} {}", table.path, i + 1, cells.join(" ")));
-        }
-    }
-    for (k, v) in &d.tech {
-        lines.push(format!("  tech \"{}\" \"{}\"", user(k), user(v)));
-    }
-    for (i, r) in d.bus.iter().enumerate() {
-        let cells: Vec<String> = ew_api::bus_members()
-            .map(|m| format!("{m} \"{}\"", user(r.text(m))))
-            .collect();
-        lines.push(format!("  bus {} {}", i + 1, cells.join(" ")));
-    }
-    if !d.plc.role.trim().is_empty() {
-        let cells: Vec<String> = ew_api::PLC_MEMBERS
-            .iter()
-            .map(|m| format!("{m} \"{}\"", user(d.plc.text(m))))
-            .collect();
-        lines.push(format!("  plc {}", cells.join(" ")));
-    }
-    if d.text("kind") == "cable" {
-        let cells: Vec<String> = ew_api::CABLE_MEMBERS
-            .iter()
-            .map(|m| format!("{m} \"{}\"", user(d.text(&format!("cable.{m}")))))
-            .collect();
-        lines.push(format!("  cable {}", cells.join(" ")));
-        for r in &d.cable.table {
-            lines.push(format!("  core \"{}\" \"{}\"", user(&r.core), user(&r.colour)));
-        }
-        if let Some(reads) = d.cable.preview() {
-            lines.push(format!("  reads \"{}\"", user(&reads)));
-        }
-    }
-    let none = || strings::text(key!("part-none")).to_owned();
-    let functions = if d.functions.is_empty() {
-        none()
-    } else {
-        d.functions.join(", ")
-    };
-    let cps = if d.pins.is_empty() {
-        none()
-    } else {
-        d.pins
-            .iter()
-            .map(|p| p.name.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    lines.push(format!(
-        "  read-only \"{}\" \"{}\"",
-        strings::text(key!("part-field-functions")),
-        user(&functions)
-    ));
-    lines.push(format!(
-        "  read-only \"{}\" \"{}\"",
-        strings::text(key!("part-field-cps")),
-        user(&cps)
-    ));
-    for (word, value) in d.also_stored() {
-        lines.push(format!(
-            "  read-only \"{}\" \"{}\"",
-            strings::text(Key::run_time(word)),
-            user(&value)
-        ));
-    }
-    let source = match &d.library {
-        Some(name) => format!("library \"{}\"", user(name)),
-        None => "project".to_owned(),
-    };
-    lines.push(format!(
-        "  source {source} version \"{}\" fork {}",
-        user(&d.version),
-        on_off(d.fork)
-    ));
-    for m in &d.messages {
-        let label = crate::shell::parts_place::field_label(&m.field);
-        lines.push(format!(
-            "  invalid \"{}\" \"{}\"",
-            user(&label),
-            user(&crate::strings::render(&m.text))
-        ));
-    }
-    if let Some(err) = &open.error {
-        lines.push(format!("  error: {err}"));
-    }
-}
-
 /// The text of the visible user interface of `model`, lines separated by `\n`, without a final newline, with record IDs
 /// as UUIDs: [`ShellModel::describe`] and the transcript print them as aliases `@n`.
 pub fn describe(model: &ShellModel) -> String {
@@ -1959,31 +1670,11 @@ pub fn describe(model: &ShellModel) -> String {
         .parts_place()
         .filter(|_| model.lens::<parts::State>().symbol_editor().is_none())
     {
-        parts_lines(place, &mut lines);
-        // Where the open part stands in the project's workshop stock.
-        match model.lens::<parts::State>().open_stock_place() {
-            Some(crate::shell::parts::stock::StockPlace::In { place, of }) => {
-                lines.push(format!("  stock {place} of {of}"))
-            }
-            Some(crate::shell::parts::stock::StockPlace::Out { .. }) => lines.push("  stock out".to_owned()),
-            None => {}
-        }
+        model.lens::<parts::State>().place_lines(place, &mut lines);
         // The card of what Save changes stands beside the sheet.
         card_and_toast_lines(model, &mut lines);
     } else if let Some(editor) = model.lens::<parts::State>().symbol_editor() {
-        // The drawing in Parts: its strip, its name and what keeps it from being saved.
-        lines.push(format!("drawing \"{}\"", editor.strip().unwrap_or_default()));
-        lines.push(format!(
-            "  field \"{}\": \"{}\"",
-            strings::text(key!("symbol-name")),
-            crate::shell::symbol_editor::display_name(&editor.draft)
-        ));
-        for issue in editor.draft.validate() {
-            lines.push(format!(
-                "  error \"{}\"",
-                strings::format(Key::run_time(issue.code), &[&issue.detail])
-            ));
-        }
+        model.lens::<parts::State>().editor_lines(editor, &mut lines);
     } else if model.has_project() {
         project_view(model, &mut lines);
     } else {
