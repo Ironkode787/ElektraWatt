@@ -86,7 +86,6 @@ library-form-own-portrait = { $p0 } { $p1 } staand, op { $p2 }
 library-form-on-no-page = geen pagina
 library-form-numbered = { $p0 } ({ $p1 })
 refusal-input-shown = dit veld wordt getoond, niet bewerkt
-refusal-input-json = geen strikte JSON: { $p0 }
 refusal-tech-value = { $p0 } is geen technische waarde ({ $p1 }): typ een getal met zijn eenheid, zoals 16 A, of een woord, zoals C
 refusal-tech-value-device = het apparaat staat niet in het project
 refusal-input-no-part-copy = het project heeft geen artikelkopie `{ $p0 }`

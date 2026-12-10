@@ -88,7 +88,6 @@ library-form-own-portrait = { $p0 } { $p1 } portrait, on { $p2 }
 library-form-on-no-page = no page
 library-form-numbered = { $p0 } ({ $p1 })
 refusal-input-shown = this field is shown, not edited
-refusal-input-json = not strict JSON: { $p0 }
 refusal-tech-value = { $p0 } does not read as a technical value ({ $p1 }): type a number with its unit, such as 16 A, or a word, such as C
 refusal-tech-value-device = the device is not in the project
 refusal-input-no-part-copy = the project has no part copy `{ $p0 }`

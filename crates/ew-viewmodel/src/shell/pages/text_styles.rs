@@ -67,17 +67,9 @@ pub(super) fn face_words(face: &Typeface) -> String {
     strings::choice_text(face.word().unwrap_or("standard"))
 }
 
-/// A cap height in mm with at most two decimals, trailing zeros left out, as the UI language writes it (`1,8`).
+/// A cap height as a sheet shows a length ([`ew_api::output::mm_sheet`]), as the UI language writes it (`1,8`).
 fn height_text(cap: Nm) -> String {
-    let hundredths = (cap.0 + 5_000) / 10_000;
-    let mut text = format!("{}.{:02}", hundredths / 100, hundredths % 100);
-    while text.ends_with('0') {
-        text.pop();
-    }
-    if text.ends_with('.') {
-        text.pop();
-    }
-    strings::decimal(&text)
+    strings::decimal(&ew_api::output::mm_sheet(i128::from(cap.0), false))
 }
 
 /// A typed height (`2.5`, `2,5`, `2.5 mm`) as a cap height in nm; `None` when it is no positive number of mm.

@@ -119,7 +119,7 @@ pub(crate) fn things_section(
                 .iter()
                 .filter_map(|t| t.centre.map(|c| if axis == 0 { c.0 } else { c.1 }))
                 .collect();
-            let texts: Vec<String> = values.iter().map(|v| mm_with_unit(*v, comma(q))).collect();
+            let texts: Vec<String> = values.iter().map(|v| mm_sheet_with_unit(*v, comma(q))).collect();
             let mut r = text_row(
                 k,
                 name,

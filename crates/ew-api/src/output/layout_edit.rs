@@ -23,7 +23,7 @@ use ew_derive::layout::{
     FaceThing, Fit, Held, LabelMode, LayoutLabel, PlacementGeometry, Quarter, RailAxis, ThingKind,
     ThingRecord, brackets, carrier_labels, fits_rail, free_length, path_length, rail_items,
 };
-use ew_derive::text::{mm_with_unit, mm_words};
+use ew_derive::text::{mm_sheet, mm_sheet_with_unit, mm_words};
 use ew_derive::{DeviceTag, DrawnPageOrder, PageRef, Q};
 use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;

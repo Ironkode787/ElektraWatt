@@ -1140,15 +1140,15 @@ impl Area<State> {
         card.edit.command.parse::<SetFrameGrid>().unwrap_or_default()
     }
 
-    /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the
-    /// title block's height, each with the value of the open card where it changes one.
-    /// A length of the frame as every Properties row writes one: the shortest millimetres, with the project's
-    /// decimal separator ([`ew_api::output::mm_words`]); the unit stands in the row's words.
+    /// A length of the frame as every sheet's row shows one: at most two decimals of a millimetre, with the project's
+    /// decimal separator ([`ew_api::output::mm_sheet`]); the unit stands in the row's words.
     fn frame_mm(&self, nm: i64) -> String {
         let comma = self.project.as_ref().is_some_and(|p| p.session.decimal_comma());
-        ew_api::output::mm_words(i128::from(nm), comma)
+        ew_api::output::mm_sheet(i128::from(nm), comma)
     }
 
+    /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the
+    /// title block's height, each with the value of the open card where it changes one.
     fn ruler_rows(
         &self,
         facts: &FrameFacts,

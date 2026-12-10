@@ -902,9 +902,15 @@ mod tests {
             format_field_value(&FieldType::Nm, &Value::from(12_500_000)),
             "12.5 mm"
         );
+        // A value that is no JSON is said once, in the JSON reader's words.
+        assert_eq!(
+            parse(FieldType::List(Box::new(FieldType::Text)), "x").map_err(|e| e.why("x").english()),
+            Err("not valid JSON at line 1 column 1".to_owned())
+        );
+        // A length an import or a split made shows two decimals, as every sheet shows a length.
         assert_eq!(
             format_field_value(&FieldType::Nm, &Value::from(2_645_833)),
-            "2.645833 mm"
+            "2.65 mm"
         );
         assert_eq!(parse(FieldType::Colour, "BU").unwrap(), serde_json::json!(["BU"]));
         assert_eq!(
@@ -1069,7 +1075,8 @@ mod tests {
 
     /// Format then parse gives the value back, for every editable value type (an untouched editor commits nothing,
     /// but a display text must also parse back where it is retyped). A three-decimal number with at most three
-    /// integer digits is ambiguous by design (doc 16 §6.3): its decimal reading is the value.
+    /// integer digits is ambiguous by design (doc 16 §6.3): its decimal reading is the value. A length shows at most two
+    /// decimals ([`ew_derive::text::mm_sheet`]), so a length at the hundredth is the one that reads back.
     #[test]
     fn every_editable_type_round_trips_through_its_display_text() {
         let opt = |t: FieldType| FieldType::Optional(Box::new(t));
@@ -1105,7 +1112,7 @@ mod tests {
             (FieldType::Csa, json!({"awg": -1})),
             (FieldType::Csa, json!({"kcmil": "250"})),
             (FieldType::Nm, json!(12_500_000)),
-            (FieldType::Nm, json!(2_645_833)),
+            (FieldType::Nm, json!(2_650_000)),
             (FieldType::Nm, json!(-1_000_000)),
             (FieldType::Point, json!([20_000_000, -15_500_000])),
             (FieldType::Colour, json!(["BU"])),

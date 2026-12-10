@@ -269,10 +269,24 @@ pub fn mm_words(nm: i128, comma: bool) -> String {
     if comma { text.replace('.', ",") } else { text }
 }
 
-/// A length in words, with its unit (`250 mm`, `7,5 mm` where `comma`): the one text of a length a Properties row
-/// shows, set or unset, and a finding prints (with a point).
+/// A length in words, with its unit (`250 mm`, `7,5 mm` where `comma`): the one text of a length a finding, a card and
+/// a message print (with a point); a sheet's row shows [`mm_sheet`].
 pub fn mm_with_unit(nm: i128, comma: bool) -> String {
     format!("{} mm", mm_words(nm, comma))
+}
+
+/// A length as a sheet shows it (Properties, the frame editor, the text styles): millimetres with at most two
+/// decimals, rounded half away from zero, trailing zeros dropped, a decimal comma where `comma` (`27.52` for a cell a
+/// split made, `7,5`, `96`). The stored value stays exact: an editor that opens on this text and is left as it was
+/// writes nothing.
+pub fn mm_sheet(nm: i128, comma: bool) -> String {
+    let hundredths = ew_units::arith::div_round_ties_away(nm, 10_000);
+    mm_words(hundredths * 10_000, comma)
+}
+
+/// [`mm_sheet`] with its unit (`27.52 mm`): a sheet's row of a length.
+pub fn mm_sheet_with_unit(nm: i128, comma: bool) -> String {
+    format!("{} mm", mm_sheet(nm, comma))
 }
 
 /// A length in millimetres cut toward zero at the micrometre, whole millimetres plain, else three decimals at most

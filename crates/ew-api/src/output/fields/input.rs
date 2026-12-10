@@ -499,9 +499,10 @@ pub(crate) fn parse_input(
         FieldType::Tuple(_) | FieldType::Variant(_) | FieldType::Endpoint => {
             Err(invalid(text!("refusal-input-shown")))
         }
+        // The JSON reader's sentence alone: it says that the text is no JSON, and where.
         FieldType::List(_) | FieldType::Group(_) | FieldType::Map(_) | FieldType::Any | FieldType::Json => {
             ew_schema::parse_value(text)
-                .map_err(|e| invalid(text!("refusal-input-json", crate::schema_error_text(&e))))
+                .map_err(|e| invalid(crate::schema_error_text(&e)))
                 .and_then(plain)
         }
     }

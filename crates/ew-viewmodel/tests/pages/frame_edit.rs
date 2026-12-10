@@ -303,6 +303,52 @@ fn the_frames_lengths_read_as_every_length_of_properties() {
     s.shutdown();
 }
 
+/// Whether every number in `text` has at most two decimals.
+fn at_most_two_decimals(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_digit() && c != '.')
+        .filter_map(|n| n.split_once('.'))
+        .all(|(_, frac)| frac.len() <= 2)
+}
+
+/// A cell a split made reads its size to the hundredth of a millimetre, not to the nanometre; the title block's height
+/// set to the micrometre reads so too, and its editor left as shown writes nothing.
+#[test]
+fn a_frames_lengths_show_two_decimals_and_an_untouched_editor_writes_nothing() {
+    let tmp = Tmp::new("frame-edit-hundredths");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "frame.edit", json!({}));
+    let end_user = cell(&s, "End user");
+    done(&mut s, "frame.choose", json!({"cells": [end_user]}));
+    done(&mut s, "frame.split", json!({"dir": "side_by_side"}));
+    done(&mut s, "frame.split", json!({"dir": "side_by_side"}));
+    done(&mut s, "frame.choose", json!({"cells": [end_user]}));
+    let facts = s.frame_facts().expect("the frame");
+    let width = facts.cells.iter().find(|c| c.index == end_user).expect("the cell").size.0;
+    assert_ne!(width % 10_000, 0, "the split leaves more than two decimals");
+    let size = frame_row(&s, "cell.size_mm");
+    assert!(at_most_two_decimals(&size), "{size}");
+
+    // The block made lower by 0.483333 mm, a height to the micrometre (a higher block would cover drawing).
+    done(&mut s, "frame.choose", json!({"rulers": true}));
+    let height: f64 = frame_row(&s, "both.block_height").parse().expect("a number");
+    let lower = height - 0.483_333;
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "frame/both.block_height", "value": format!("{lower:.6}")}),
+    );
+    done(&mut s, "preview.apply", json!({}));
+    let shown = format!("{lower:.2}");
+    assert_eq!(frame_row(&s, "both.block_height"), shown);
+    let before = s.revision();
+    done(&mut s, "props.edit", json!({"row": "frame/both.block_height"}));
+    done(&mut s, "props.commit", json!({}));
+    assert!(s.property_grid().card().is_none(), "no card opens");
+    assert_eq!(s.revision(), before, "nothing written");
+    assert_eq!(frame_row(&s, "both.block_height"), shown);
+}
+
 /// Use the frames of a template… from a template whose company notice does not read (a number): the refusal of
 /// `frames.adopt` at its Notice, in the window's language, as the engine words it; nothing is adopted without it.
 #[test]

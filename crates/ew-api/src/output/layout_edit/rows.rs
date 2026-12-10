@@ -119,7 +119,7 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
             let [x, y, z] = e.pose.t;
             let text = [x, y, z]
                 .iter()
-                .map(|n| mm_text(q, i128::from(n.0)))
+                .map(|n| mm_sheet(i128::from(n.0), comma(q)))
                 .collect::<Vec<_>>()
                 .join(list_sep(q));
             vec![text_row(
@@ -205,7 +205,7 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     let s = q.table::<MountingSurface>().get(id)?;
     let k = "mounting_surface";
     let cmd = Some(EditSurface::NAME);
-    let mm = |n: ew_units::Nm| mm_with_unit(i128::from(n.0), comma(q));
+    let mm = |n: ew_units::Nm| mm_sheet_with_unit(i128::from(n.0), comma(q));
     let mut rows = Vec::new();
     if let Some((w, h)) = ew_derive::layout::sheet_size(s) {
         rows.push(text_row(
@@ -408,7 +408,7 @@ fn place_rows(
             k,
             name,
             label,
-            mm_with_unit(v, comma(q)),
+            mm_sheet_with_unit(v, comma(q)),
             Provenance::Authored,
             Some(CentreThings::NAME),
         );
@@ -451,7 +451,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                 k,
                 "position",
                 text!("field-word-position"),
-                mm_with_unit(s, comma(q)),
+                mm_sheet_with_unit(s, comma(q)),
                 Provenance::Authored,
                 Some(MovePlacement::NAME),
             );
@@ -572,12 +572,12 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             // The front's shape by its measure, in no language: "Ø 30 mm" round, "65 × 65 mm" a rectangle.
             let (w, h) = (m.width.unwrap_or_default(), m.height.unwrap_or_default());
             let text = if m.front_is_round() {
-                format!("\u{d8} {} mm", mm_text(q, i128::from(w.0)))
+                format!("\u{d8} {} mm", mm_sheet(i128::from(w.0), comma(q)))
             } else {
                 format!(
                     "{} \u{d7} {} mm",
-                    mm_text(q, i128::from(w.0)),
-                    mm_text(q, i128::from(h.0))
+                    mm_sheet(i128::from(w.0), comma(q)),
+                    mm_sheet(i128::from(h.0), comma(q))
                 )
             };
             rows.push(text_row(
@@ -597,7 +597,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         };
         match ew_derive::layout::behind_door(q, id) {
             Some(d) => {
-                let text = mm_with_unit(i128::from(d.0), comma(q));
+                let text = mm_sheet_with_unit(i128::from(d.0), comma(q));
                 rows.push(text_row(
                     k,
                     inside,
@@ -676,7 +676,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                 k,
                 "footprint",
                 text!("field-word-footprint"),
-                format!("{} \u{d7} {} mm", mm_text(q, w), mm_text(q, h)),
+                format!("{} \u{d7} {} mm", mm_sheet(w, comma(q)), mm_sheet(h, comma(q))),
                 derived_of(text!("via-part")),
                 None,
             )
@@ -693,11 +693,11 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             {
                 text!(
                     "clearance-sides",
-                    mm_text(q, i128::from(c.left.0)),
-                    mm_text(q, i128::from(c.right.0)),
-                    mm_text(q, i128::from(c.top.0)),
-                    mm_text(q, i128::from(c.bottom.0)),
-                    mm_text(q, i128::from(c.front.0))
+                    mm_sheet(i128::from(c.left.0), comma(q)),
+                    mm_sheet(i128::from(c.right.0), comma(q)),
+                    mm_sheet(i128::from(c.top.0), comma(q)),
+                    mm_sheet(i128::from(c.bottom.0), comma(q)),
+                    mm_sheet(i128::from(c.front.0), comma(q))
                 )
             }
             _ => text!("clearance-none"),
@@ -718,11 +718,11 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                 .and_then(|s| s.usable_depth);
             let reach = match (ew_derive::layout::reach(q, id), room) {
                 (None, _) => ew_derive::text!("placement-depth-unknown"),
-                (Some(n), None) => ew_derive::text!("placement-reaches", mm_text(q, i128::from(n.0))),
+                (Some(n), None) => ew_derive::text!("placement-reaches", mm_sheet(i128::from(n.0), comma(q))),
                 (Some(n), Some(r)) => ew_derive::text!(
                     "placement-reaches-room",
-                    mm_text(q, i128::from(n.0)),
-                    mm_text(q, i128::from(r.0))
+                    mm_sheet(i128::from(n.0), comma(q)),
+                    mm_sheet(i128::from(r.0), comma(q))
                 ),
             };
             // A sentence the window words in its language and wraps as prose.
@@ -830,7 +830,7 @@ fn hole_rows(
         let label = RowLabel::numbered(hole_word, i + 1);
         let mut r = if let (Some(f), false) = (feature, omitted) {
             let (x, y) = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
-            let text = format!("{}{}{} mm", mm_text(q, x), list_sep(q), mm_text(q, y));
+            let text = format!("{}{}{} mm", mm_sheet(x, comma(q)), list_sep(q), mm_sheet(y, comma(q)));
             let via = text!("via-hole", f.no.to_string(), made_chip(&f.made));
             let provenance = if choice.is_some_and(|c| c.offset.is_some()) {
                 Provenance::Overridden {
@@ -1008,7 +1008,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 k,
                 name,
                 label,
-                mm_with_unit(v, comma(q)),
+                mm_sheet_with_unit(v, comma(q)),
                 Provenance::Authored,
                 Some(EditCarrier::NAME),
             ));
@@ -1017,7 +1017,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             k,
             "length",
             text!("field-word-length"),
-            mm_with_unit(a.length, comma(q)),
+            mm_sheet_with_unit(a.length, comma(q)),
             if length_editable {
                 Provenance::Authored
             } else {
@@ -1029,7 +1029,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             k,
             "end_x",
             text!("field-word-end-x"),
-            mm_with_unit(ex, comma(q)),
+            mm_sheet_with_unit(ex, comma(q)),
             derived_of(text!("via-path")),
             None,
         ));
@@ -1037,7 +1037,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
             k,
             "end_y",
             text!("field-word-end-y"),
-            mm_with_unit(ey, comma(q)),
+            mm_sheet_with_unit(ey, comma(q)),
             derived_of(text!("via-path")),
             None,
         );
@@ -1061,7 +1061,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                     k,
                     "free_length",
                     text!("field-word-free-length"),
-                    mm_with_unit(free, comma(q)),
+                    mm_sheet_with_unit(free, comma(q)),
                     derived_of(text!("via-rail-length")),
                     None,
                 ));
@@ -1072,7 +1072,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 k,
                 "width",
                 text!("field-word-width"),
-                mm_with_unit(i128::from(d.width.0), comma(q)),
+                mm_sheet_with_unit(i128::from(d.width.0), comma(q)),
                 Provenance::Authored,
                 Some(EditCarrier::NAME),
             ));
@@ -1080,7 +1080,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 k,
                 "height",
                 text!("field-word-height"),
-                mm_with_unit(i128::from(d.height.0), comma(q)),
+                mm_sheet_with_unit(i128::from(d.height.0), comma(q)),
                 Provenance::Authored,
                 Some(EditCarrier::NAME),
             ));
@@ -1093,7 +1093,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                         k,
                         "start_x",
                         text!("field-word-start-x"),
-                        mm_with_unit(sx, comma(q)),
+                        mm_sheet_with_unit(sx, comma(q)),
                         Provenance::Authored,
                         Some(EditCarrier::NAME),
                     ));
@@ -1101,7 +1101,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                         k,
                         "start_y",
                         text!("field-word-start-y"),
-                        mm_with_unit(sy, comma(q)),
+                        mm_sheet_with_unit(sy, comma(q)),
                         Provenance::Authored,
                         Some(EditCarrier::NAME),
                     );
@@ -1112,7 +1112,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                     k,
                     "length",
                     text!("field-word-length"),
-                    mm_with_unit(length, comma(q)),
+                    mm_sheet_with_unit(length, comma(q)),
                     derived_of(text!("via-path")),
                     None,
                 ));
@@ -1283,8 +1283,8 @@ pub(crate) fn duct_inner_words(
         ew_derive::layout::InnerFrom::Share => ew_derive::text!(
             "duct-inner-area-share",
             mm2,
-            mm_text(q, i128::from(d.width.0)),
-            mm_text(q, i128::from(d.height.0))
+            mm_sheet(i128::from(d.width.0), comma(q)),
+            mm_sheet(i128::from(d.height.0), comma(q))
         ),
     }
 }
@@ -1369,9 +1369,9 @@ pub(crate) fn surface_view_rows(q: &Q, page: Id<Page>) -> Vec<PropRow> {
             text!("field-word-datum"),
             format!(
                 "{}{}{} mm",
-                mm_text(q, i128::from(d.x.0)),
+                mm_sheet(i128::from(d.x.0), comma(q)),
                 list_sep(q),
-                mm_text(q, i128::from(d.y.0))
+                mm_sheet(i128::from(d.y.0), comma(q))
             ),
             Provenance::Authored,
             Some(SetSurfaceView::NAME),

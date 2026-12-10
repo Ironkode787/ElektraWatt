@@ -109,7 +109,7 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
         FieldType::Csa => csa_text(value),
         FieldType::Nm => value.as_i64().map_or_else(
             || compact_json(value),
-            |nm| ew_derive::text::mm_with_unit(i128::from(nm), cx.decimal_comma()),
+            |nm| ew_derive::text::mm_sheet_with_unit(i128::from(nm), cx.decimal_comma()),
         ),
         FieldType::Point => match value.as_array().map(Vec::as_slice) {
             Some([x, y]) => x
