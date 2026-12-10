@@ -327,12 +327,14 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
 
 /// The place among `contexts` ([`key_contexts`]) of a binding of `action` in `context`, the lower first; `None` where
 /// the binding takes no key press now. Under the symbol editor the canvas's bindings take only the editor's keys:
-/// those that choose its tools and those that act on its selection as on a page's (doc 16a P8).
+/// those that choose its tools, those that act on its selection as on a page's (doc 16a P8) and the one that opens its
+/// context menu.
 pub fn context_takes(contexts: &[Context], context: Context, action: &str) -> Option<usize> {
-    use crate::shell::symbol_document::{EDIT_KEYS, TOOL_KEYS};
+    use crate::shell::symbol_document::{EDIT_KEYS, MENU_KEY, TOOL_KEYS};
     let at = contexts.iter().position(|c| *c == context)?;
-    let editor_key =
-        TOOL_KEYS.iter().any(|(_, a)| *a == action) || EDIT_KEYS.iter().any(|(a, ..)| *a == action);
+    let editor_key = TOOL_KEYS.iter().any(|(_, a)| *a == action)
+        || EDIT_KEYS.iter().any(|(a, ..)| *a == action)
+        || action == MENU_KEY;
     let under_editor = contexts.contains(&Context::SymbolEditor) && context == Context::Canvas;
     (!under_editor || editor_key).then_some(at)
 }

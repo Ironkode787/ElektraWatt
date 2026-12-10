@@ -624,6 +624,48 @@ fn the_ways_into_parts_drawing_work_from_a_page() {
     assert!(s.symbol_editor().is_some(), "the piece's drawing");
 }
 
+/// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):
+/// a starter symbol he only views refuses what changes it in the words of its lock and lets Copy go; nothing selected
+/// refuses what acts on the selection; Paste is refused until something was copied.
+#[test]
+fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
+    let tmp = Tmp::new("drawing-menu-refusals");
+    let mut s = project(&tmp);
+    let coil = ew_viewmodel::ew_api::output::starter_piece_symbol("ew.fn.coil").expect("the starter coil");
+    done(&mut s, "parts.open", json!({"symbol": coil}));
+    let locked = s
+        .symbol_editor()
+        .and_then(|e| e.locked.clone())
+        .expect("a starter symbol is not his");
+    done(&mut s, "symbol.select", json!({"items": "all"}));
+    for action in ["cut", "paste", "duplicate", "delete"] {
+        assert_eq!(s.symbol_refusal(action).as_deref(), Some(locked.as_str()), "{action}");
+    }
+    assert_eq!(s.symbol_refusal("copy"), None, "a view may be copied");
+    done(&mut s, "parts.back", json!({"discard": true}));
+    // A drawing of his own: nothing selected, nothing copied.
+    done(&mut s, "parts.new_symbol", json!({}));
+    done(
+        &mut s,
+        "symbol.draw",
+        json!({"tool": "line", "x": 0, "y": 0, "x2": 0, "y2": 4}),
+    );
+    done(&mut s, "symbol.select", json!({"items": []}));
+    for action in ["copy", "cut", "duplicate", "delete"] {
+        let said = s.symbol_refusal(action).expect(action);
+        assert_eq!(said, crate::common::failed(&mut s, &format!("symbol.{action}"), json!({})), "{action}");
+    }
+    let nothing_copied = s.symbol_refusal("paste").expect("nothing copied yet");
+    assert_eq!(crate::common::failed(&mut s, "symbol.paste", json!({})), nothing_copied);
+    assert_eq!(s.symbol_refusal("select"), None);
+    done(&mut s, "symbol.select", json!({"items": "all"}));
+    done(&mut s, "symbol.copy", json!({}));
+    assert_eq!(s.symbol_refusal("paste"), None);
+    for action in ["cut", "duplicate", "delete"] {
+        assert_eq!(s.symbol_refusal(action), None, "{action}");
+    }
+}
+
 /// Save by any way on the drawing is the strip's: Ctrl+S (File ▸ Save) on a starter symbol he only views publishes
 /// nothing into My parts and says why, and on a box he arranges finishes the box (Done), never the symbol in hand
 /// under it.

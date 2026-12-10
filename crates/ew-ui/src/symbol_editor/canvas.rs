@@ -150,6 +150,71 @@ impl EditorView {
         self.gesture = Gesture::None;
     }
 
+    /// The drawing's context menu (doc 16a §6.13), opened as a page's canvas opens its own: a right-click with the Select
+    /// tool opens at the pointer what [`super::menu_items`] offers, the thing under the click selected first when it is
+    /// not (empty paper clears the selection); `ui.context_menu` (Shift+F10, the menu key) opens the same menu at the
+    /// first thing selected. With another tool a right-click is Escape ([`EditorView::escape`]). A greyed entry shows
+    /// its reason; a click on an entry runs its action and closes the menu. The drawing's other orientations show the
+    /// symbol as it is turned and are not drawn on: their menu is Fit drawing alone, which is the corner button's.
+    fn context_menu(
+        &mut self,
+        response: &egui::Response,
+        shell: &ShellModel,
+        editor: &SymbolEditor,
+        (over, key_at): (Option<Item>, Option<Pos2>),
+        events: &mut Vec<Event>,
+    ) {
+        let editing = editor.variant == 0;
+        let menu_tool = editor.tool == "select" || !editing;
+        let asked = std::mem::take(&mut self.menu_asked);
+        let mut open = None;
+        if response.secondary_clicked() && menu_tool {
+            // Over a thing it is selected first, as on a page; over empty paper the selection goes.
+            let selected = |item: &Item| editor.selection.contains(item);
+            match over {
+                Some(item) if !selected(&item) => action(
+                    events,
+                    "symbol.select",
+                    json!({ "items": [item.word()], "mode": "replace" }),
+                ),
+                None if !editor.selection.is_empty() => {
+                    action(events, "symbol.select", json!({ "items": [], "mode": "replace" }));
+                }
+                _ => {}
+            }
+            self.menu_at = None;
+            open = Some(egui::SetOpenCommand::Bool(true));
+        } else if asked && menu_tool && (!editing || !editor.selection.is_empty()) {
+            self.menu_at = key_at.or(Some(response.rect.center()));
+            open = Some(egui::SetOpenCommand::Bool(true));
+        } else if response.clicked() || response.secondary_clicked() {
+            open = Some(egui::SetOpenCommand::Bool(false));
+            if response.secondary_clicked() {
+                self.escape(editor, events);
+            }
+        }
+        let popup = egui::Popup::context_menu(response)
+            .id(response.id.with("context-menu"))
+            .open_memory(open);
+        let popup = match self.menu_at {
+            Some(at) => popup.at_position(at),
+            None => popup,
+        };
+        popup.show(|ui| {
+            let from = events.len();
+            crate::menu::entries_fitted(ui, &super::menu_entries(shell, editor), events);
+            // Fit drawing is the view's, not an action: it does what the corner button does.
+            if let Some(at) = events[from..]
+                .iter()
+                .position(|e| matches!(e, Event::Action(id, _) if *id == super::FIT))
+            {
+                events.remove(from + at);
+                self.manual_view = false;
+                self.fitted = None;
+            }
+        });
+    }
+
     /// The step the drawing tools snap to, in millimetres: the drawing grid's, or 0.01 mm with snapping off.
     fn snap_mm(editor: &SymbolEditor) -> f64 {
         if editor.snap {
@@ -280,6 +345,13 @@ impl EditorView {
                 .of_item(item, reach)
                 .map(|b| view.rect(b).expand(t.space_1))
         };
+        // What the context menu acts on: the thing under a right-click; for the menu key, the first thing selected.
+        let menu_over = response
+            .secondary_clicked()
+            .then(|| response.interact_pointer_pos())
+            .flatten()
+            .and_then(|at| bounds.pick(view.mm(at), slop, reach));
+        let menu_key_at = editor.selection.first().and_then(|i| outline(*i)).map(|r| r.center());
 
         if editing && tool == "select" {
             let mods = ui.input(|i| i.modifiers);
@@ -489,6 +561,7 @@ impl EditorView {
             }
             self.draw(ui, &painter, &response, view, editor, events);
         }
+        self.context_menu(&response, shell, editor, (menu_over, menu_key_at), events);
     }
 
     /// A drawing tool at work: a press, a drag and a release, or clicks, make its shape.

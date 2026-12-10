@@ -435,6 +435,7 @@ thing; one that cannot run now is disabled with its reason, as the command row's
 | A placement of a panel page | Turn, Flip, Lock or Unlock, Delete (and nothing general) |
 | The frame or the title block | Title block fields…, then an empty spot's entries |
 | An empty spot | Paste, Paste in place, Page properties, New page…, Show wire numbers on the pages and Renumber this page's wires… (neither on a panel page) |
+| The symbol editor's drawing (a thing under the click is selected first, empty paper clears the selection; with a tool other than Select a right-click is Escape) | Draw ▸ (its tools, the one in use checked), over a selection Cut, Copy and Duplicate, Paste, Delete over a selection, Select all, Fit drawing; Paste and what changes the drawing are disabled with their reason (nothing copied yet, the drawing is not his to change) |
 
 After an object's own entries come the general ones, where they can apply:
 

@@ -370,6 +370,75 @@ fn the_tools_draw_with_the_pointer_and_escape_returns_to_select() {
     d.shell_mut().shutdown();
 }
 
+fn right_click(at: (i64, i64)) -> Input {
+    Input::Click {
+        at,
+        button: PointerButton::Secondary,
+        mods: Modifiers::NONE,
+    }
+}
+
+/// How many nodes of the screen carry the label `name`.
+fn labelled(d: &Driver, name: &str) -> usize {
+    d.labels().iter().filter(|(label, _)| label == name).count()
+}
+
+/// A right-click on the drawing opens its context menu, as on a page's canvas: the thing under it is selected first and
+/// the menu offers the drawing's tools, Cut, Copy, Duplicate, Paste, Delete, Select all and Fit drawing; Paste is greyed
+/// with its reason until something was copied, then pastes; over empty paper the selection goes and what acts on a
+/// selection is not offered; Shift+F10 opens it at the selection; with a tool other than Select a right-click is Escape.
+#[test]
+fn a_right_click_on_the_drawing_opens_its_menu() {
+    let tmp = Tmp::new();
+    let (mut d, (cx, cy)) = two_squares(&tmp);
+    // The rows carry their keys in their names.
+    let (cut, copy, paste) = ("Cut Ctrl+X", "Copy Ctrl+C", "Paste Ctrl+V");
+    assert!(d.find(cut).is_none(), "no menu yet");
+    d.input(&right_click((cx, cy)));
+    d.settle();
+    assert_eq!(selection(&mut d), ["graphic:0"], "the square under the click");
+    for name in ["Draw", cut, copy, "Duplicate Ctrl+D", paste, "Delete Del", "Select all Ctrl+A"] {
+        assert!(d.find(name).is_some(), "{name}: {:?}", d.labels());
+    }
+    assert_eq!(labelled(&d, "Fit drawing"), 2, "the corner's button and the menu's row");
+    let nothing = "Nothing was copied yet.";
+    let says = |d: &Driver| d.texts().iter().any(|t| t.starts_with(nothing));
+    assert!(says(&d), "Paste says why it is greyed: {:?}", d.texts());
+    // The tools are in the Draw submenu.
+    assert!(d.find("Polygon").is_none(), "{:?}", d.labels());
+    d.input(&click(d.find("Draw").unwrap()));
+    d.settle();
+    assert!(d.find("Polygon").is_some(), "{:?}", d.labels());
+    // A click on a row closes the menu; Copy fills the clipboard.
+    d.input(&click(d.find(copy).unwrap()));
+    d.settle();
+    assert!(d.find(cut).is_none(), "a click on a row closes the menu");
+    // Empty paper clears the selection and offers no Cut, but Paste, which now works.
+    d.input(&right_click((cx - 150, cy - 150)));
+    d.settle();
+    assert!(selection(&mut d).is_empty(), "empty paper clears the selection");
+    assert!(d.find(cut).is_none() && d.find("Delete Del").is_none(), "{:?}", d.labels());
+    assert!(d.find("Select all Ctrl+A").is_some() && !says(&d), "{:?}", d.labels());
+    d.input(&click(d.find(paste).unwrap()));
+    d.settle();
+    assert_eq!(graphics(&mut d).as_array().map(Vec::len), Some(3), "the copy is pasted");
+    // Shift+F10 opens the menu at the selection (the pasted square), Escape closes it.
+    assert_eq!(selection(&mut d), ["graphic:2"]);
+    d.input(&key("Shift+F10"));
+    d.settle();
+    assert!(d.find(cut).is_some(), "the menu key: {:?}", d.labels());
+    d.input(&key("Escape"));
+    d.settle();
+    assert!(d.find(cut).is_none(), "Escape closes it");
+    // A tool other than Select: a right-click is Escape and opens no menu.
+    done(&mut d, "symbol.tool", json!({"tool": "rectangle"}));
+    d.input(&right_click((cx, cy)));
+    d.settle();
+    assert_eq!(d.shell_mut().symbol_editor().unwrap().tool, "select");
+    assert!(d.find(cut).is_none(), "{:?}", d.labels());
+    d.shell_mut().shutdown();
+}
+
 /// A row of Properties commits on Enter as one undo step, a name typed on the short sheet and not left is saved by a
 /// click on Save, and Back leaves the drawing.
 #[test]

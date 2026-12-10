@@ -97,6 +97,10 @@ pub const EDIT_KEYS: [(&str, &str, (i8, i8)); 10] = [
     ("cursor.down", "symbol.nudge", (0, 1)),
 ];
 
+/// The page's key that opens the canvas's context menu (Shift+F10, the menu key), which the drawing's canvas takes too
+/// while the editor shows: the window draws the drawing's menu itself.
+pub const MENU_KEY: &str = "ui.context_menu";
+
 /// The files the symbol editor opens or imports, as its file picker offers them: the authoring JSON,
 /// QElectroTech elements, every EPLAN format and DXF drawings (one draft per block) `symbols::open` reads.
 pub const FILE_EXTENSIONS: [&str; 12] = [

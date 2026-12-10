@@ -20,6 +20,7 @@ use crate::{
     theme,
 };
 use egui::{Align, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
+use ew_viewmodel::actions::MenuEntry;
 use ew_viewmodel::command_bar::{ButtonKind, CommandButton, CommandSize};
 use ew_viewmodel::ew_api::symbols;
 use ew_viewmodel::key;
@@ -74,6 +75,11 @@ pub(crate) struct EditorView {
     /// The drawing's top right corner in the last frame: the toasts stand under it, on the drawing, never over
     /// Properties.
     pub(crate) toast_corner: Option<Pos2>,
+    /// The menu key ran in this frame ([`EditorView::ask_context_menu`]).
+    menu_asked: bool,
+    /// Where the menu the key opened stands, at the first thing selected; `None`: at the pointer, as a right-click opens
+    /// it.
+    menu_at: Option<Pos2>,
     /// The outline as made for the draft's generation and revision, the language and the discipline: a frame or a
     /// pointer move draws it, a change of the draft makes it again.
     outline: Option<(
@@ -541,21 +547,32 @@ impl EditorView {
             ui.set_clip_rect(centre.intersect(ui.clip_rect()));
             self.drawing(ui, centre, shell, editor, &styles, events);
         });
-        // Escape ends what a tool holds half done; at rest it returns to Select, and with Select it clears the
-        // selection, as on a page.
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            let busy = self.start.is_some()
-                || self.text_at.is_some()
-                || !self.vertices.is_empty()
-                || self.gesture != canvas::Gesture::None;
-            if busy {
-                self.drop_gesture();
-            } else if editor.tool != "select" {
-                action(events, "symbol.tool", json!({ "tool": "select" }));
-            } else if !editor.selection.is_empty() {
-                action(events, "symbol.select", json!({ "items": [] }));
-            }
+            self.escape(editor, events);
         }
+    }
+
+    /// Escape, and a right-click with a tool other than Select: ends what a tool holds half done; at rest it returns to
+    /// Select, and with Select it clears the selection, as on a page.
+    fn escape(&mut self, editor: &SymbolEditor, events: &mut Vec<Event>) {
+        let busy = self.start.is_some()
+            || self.text_at.is_some()
+            || !self.vertices.is_empty()
+            || self.gesture != canvas::Gesture::None;
+        if busy {
+            self.drop_gesture();
+        } else if editor.tool != "select" {
+            action(events, "symbol.tool", json!({ "tool": "select" }));
+        } else if !editor.selection.is_empty() {
+            action(events, "symbol.select", json!({ "items": [] }));
+        }
+    }
+
+    /// Whether this frame asks the drawing for its context menu at the selection (`ui.context_menu`: Shift+F10, the
+    /// menu key): asked every frame, so a request the drawing cannot take (nothing selected, another tool) goes with its
+    /// frame and never opens the menu at a later selection.
+    pub(crate) fn ask_context_menu(&mut self, asked: bool) {
+        self.menu_asked = asked;
     }
 
     /// The middle column: why the last action did nothing, the drawing with the tool's options on it, and under it
@@ -1380,6 +1397,69 @@ fn tool_items(
             topic: None,
         })
         .collect()
+}
+
+/// The row of the drawing's context menu that fits the drawing to its canvas: no action of the registry, for the view is
+/// the window's own; the menu's draw ([`canvas`](self::canvas)) takes its click and does what the corner button does.
+const FIT: &str = "symbol.fit";
+
+/// The entries of the drawing's context menu (doc 16a §6.13), what a page's canvas offers there as far as the drawing
+/// has it: its drawing tools in a submenu; over a selection Cut, Copy and Duplicate; Paste, Delete over a selection and
+/// Select all, each the page's action as the editor runs it while it shows ([`ShellModel::shortcut_action`]), with its
+/// key, greyed with its reason where the drawing refuses it now ([`ShellModel::symbol_refusal`]); and Fit drawing. A
+/// view of the drawing turned or mirrored is not drawn on: its menu is Fit drawing alone.
+fn menu_entries(shell: &ShellModel, editor: &SymbolEditor) -> Vec<MenuEntry> {
+    let mut entries = Vec::new();
+    if editor.variant == 0 {
+        let words: Vec<&str> = TOOLS.iter().map(|(word, ..)| *word).collect();
+        entries.push(MenuEntry::Group {
+            // A group of the command bar by its type alone: the menu draws the label and the entries.
+            group: ew_viewmodel::command_bar::Group::Select,
+            label: strings::text(ew_viewmodel::command_bar::Tab::Draw.label_key()).to_owned(),
+            entries: tool_items(shell, editor, &words).into_iter().map(MenuEntry::Item).collect(),
+        });
+        entries.push(MenuEntry::Separator);
+        let selected = !editor.selection.is_empty();
+        for (page_action, on_selection) in [
+            ("edit.cut", true),
+            ("edit.copy", true),
+            ("edit.duplicate", true),
+            ("edit.paste_clip", false),
+            ("edit.delete_selection", true),
+            ("edit.select_all", false),
+        ] {
+            let Some(meta) = ew_viewmodel::actions::find(page_action).filter(|_| selected || !on_selection)
+            else {
+                continue;
+            };
+            let (id, params) = shell.shortcut_action(page_action);
+            let reason = id.strip_prefix("symbol.").and_then(|word| shell.symbol_refusal(word));
+            entries.push(MenuEntry::Item(ew_viewmodel::actions::ActionItem {
+                id,
+                params,
+                label: meta.label().to_owned(),
+                shortcut: shell.shortcut_text(meta),
+                enabled: reason.is_none(),
+                reason,
+                checked: false,
+                icon: meta.icon,
+                topic: None,
+            }));
+        }
+        entries.push(MenuEntry::Separator);
+    }
+    entries.push(MenuEntry::Item(ew_viewmodel::actions::ActionItem {
+        id: FIT,
+        params: Value::Null,
+        label: label(key!("symbol-fit")).to_owned(),
+        shortcut: String::new(),
+        enabled: true,
+        reason: None,
+        checked: false,
+        icon: Some("maximize"),
+        topic: None,
+    }));
+    entries
 }
 
 #[cfg(test)]

@@ -118,6 +118,29 @@ impl Area<State> {
         self.symbol_editor.as_ref()
     }
 
+    /// Why the drawing's action `symbol.<action>` does nothing now, in words, or `None` where it runs: what changes the
+    /// drawing is refused while the drawing is not his to change, what acts on the selection while nothing is selected,
+    /// a paste while nothing was copied. The action's own refusal and the context menu's greyed entry say it alike.
+    pub fn symbol_refusal(&self, action: &str) -> Option<String> {
+        let editor = self.symbol_editor.as_ref()?;
+        let changes = !matches!(
+            action,
+            "tool" | "variant" | "validate" | "select" | "copy" | "export" | "grid" | "what_filter"
+        );
+        if changes && let Some(why) = &editor.locked {
+            return Some(why.clone());
+        }
+        match action {
+            "copy" | "cut" | "delete" | "duplicate" if editor.selection.is_empty() => {
+                Some(words(key!("symbol-nothing-selected")))
+            }
+            "paste" if self.state().symbol_clipboard.is_empty() => {
+                Some(words(key!("symbol-nothing-copied")))
+            }
+            _ => None,
+        }
+    }
+
     /// The tiers a symbol is saved through: the sessions' (start's `configured_libraries`), else the user's;
     /// never tiers or an index in the working directory or beside the library.
     fn symbol_tiers(&self) -> Option<ew_api::library::LibraryTiers> {
@@ -361,11 +384,7 @@ impl Area<State> {
             return self.symbol_scratch();
         }
         // A drawing that is not his reads as it is: what changes it is refused with why.
-        let changes = !matches!(
-            action,
-            "tool" | "variant" | "validate" | "select" | "copy" | "export" | "grid" | "what_filter"
-        );
-        if changes && let Some(why) = self.symbol_editor.as_ref().and_then(|e| e.locked.clone()) {
+        if let Some(why) = self.symbol_refusal(action) {
             return Err(why);
         }
         if action == "prop" {

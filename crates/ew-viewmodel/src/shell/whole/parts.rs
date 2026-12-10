@@ -205,6 +205,10 @@ impl Whole {
     ) -> Result<String, String> {
         self.lens_mut::<parts::State>().symbol_on_page_grid(source, grid)
     }
+    /// parts' `symbol_refusal`.
+    pub fn symbol_refusal(&self, action: &str) -> Option<String> {
+        self.lens::<parts::State>().symbol_refusal(action)
+    }
     /// parts' `symbol_sheet`.
     pub fn symbol_sheet(&self) -> Option<Sheet> {
         self.lens::<parts::State>().symbol_sheet()

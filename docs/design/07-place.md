@@ -402,6 +402,13 @@ what. Done returns to the sheet; nothing is saved until the part is.
   pin numbers of its own, on a copy of the function that keeps its internal links, and says so in a line under What
   it is: "Normally open contact, with pin numbers of its own (1, 2). A part's normally open contact is not drawn with
   this symbol.", with the link **Use 13, 14 again** (`symbol.reset_pins`).
+- **The drawing's context menu.** A right-click on the drawing opens what a page's canvas offers there, as far as the
+  drawing has it, built from the actions that exist ([16a](16a-components.md) §6.13): Draw (its tools, the one in use
+  checked), over a selection Cut, Copy and Duplicate, Paste, Delete over a selection, Select all and Fit drawing, which
+  is the corner button's (the view is the window's own, no action). The thing under the click is selected first, empty
+  paper clears the selection, Shift+F10 or the menu key opens it at the selection, and with a tool other than Select
+  a right-click is Escape. An entry the drawing refuses is greyed with the reason the action itself gives
+  (`Whole::symbol_refusal`): the drawing is not his to change, nothing is selected, nothing was copied yet.
 - **A new symbol, in the middle of a page.** Drawing a symbol of one's own is a thing a person does often, so it is
   one click from a page and its way back finishes the errand. New symbol (the Draw tab, Ctrl+I, the picker's foot)
   opens Parts on a new drawing at once, with no question first; the strip says "A new symbol for page 102 Control
