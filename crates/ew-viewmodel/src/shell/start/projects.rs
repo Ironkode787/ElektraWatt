@@ -33,6 +33,7 @@ use crate::shell::imports::{ImportJob, PendingImport, ReimportFound, ReimportJob
 use crate::shell::pages::revision;
 use crate::shell::parts::symbol_editor;
 use crate::shell::said::Banner;
+use crate::shell::whole::run_handler;
 use crate::shell::{
     AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
     damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
@@ -1445,7 +1446,7 @@ impl ShellModel {
     pub(crate) fn act_save(&mut self) -> Outcome {
         match crate::actions::save_front(self) {
             crate::actions::SaveFront::Drawing | crate::actions::SaveFront::Part => {
-                self.act_parts_save(&serde_json::Map::new())
+                run_handler!(self, "parts.save", &serde_json::Map::new())
             }
             crate::actions::SaveFront::Project => self.save_project(),
         }

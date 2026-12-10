@@ -22,6 +22,7 @@ use crate::key;
 use crate::shell::imports::{EplanKind, EplanStep};
 use crate::shell::read_jobs::Finish;
 use crate::shell::whole::Whole;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -255,7 +256,7 @@ impl ShellModel {
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.shelf_symbols = false;
         }
-        self.act_parts_import(p)
+        run_handler!(self, "parts.import", p)
     }
 }
 

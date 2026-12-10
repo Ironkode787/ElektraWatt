@@ -22,6 +22,7 @@ use crate::key;
 use crate::shell::imports::{AfterDrawing, Apply, DrawingError, DrawingJob, DrawingKind, Drawn};
 use crate::shell::read_jobs::read_limited;
 use crate::shell::said::Banner;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -294,7 +295,7 @@ impl ShellModel {
                 self.refresh_rows();
                 let mut go = Map::new();
                 go.insert("folio".to_owned(), Value::String(page.folio.clone()));
-                let _ = self.act_page_goto(&go);
+                let _ = run_handler!(self, "page.goto", &go);
                 self.notify(
                     strings::format(key!("toast-drawing-imported"), &[name, &page.folio]),
                     true,
