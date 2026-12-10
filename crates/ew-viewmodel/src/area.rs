@@ -10,6 +10,10 @@
 //! from 1 per opened project and are never reused in it. Two groups are two canvases over one `Session`: every tab reads the same revision and page content.
 //!
 //! The structural operations here are pure; the shell fetches page content and builds the tabs' canvases.
+//!
+//! A station's tab ([`StationTab`]) holds the station not made yet ([`StationDraft`], of a [`StationKind`]); the
+//! rack's words that the window and the describe text print, [`rack_slot_text`] and [`rack_position_text`], stand
+//! here beside it, where plc, the areas that print a rack's place and the window reach them.
 
 use std::collections::BTreeMap;
 
