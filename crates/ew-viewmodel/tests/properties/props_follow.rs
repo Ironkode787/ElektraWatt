@@ -131,7 +131,7 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
             ("Connection grid", "QET 10 px"),
             ("Form", "Frame QET A4 landscape grid"),
             ("Grid step divisor", "3"),
-            ("Grid step multiplier", "7.9375 mm"),
+            ("Grid step multiplier", "7.94 mm"),
         ])
     );
     done(&mut s, "props.edit", json!({"row": "page/scale"}));
