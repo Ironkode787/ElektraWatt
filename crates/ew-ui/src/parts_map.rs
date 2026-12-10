@@ -18,7 +18,7 @@ use egui::{Align, Align2, Id, Layout, RichText, Vec2};
 use ew_viewmodel::ew_api::eplan::ReportTarget;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::{MapKind, PartsMap};
+use ew_viewmodel::shell::parts_map::{MapKind, PartsMap};
 use ew_viewmodel::strings;
 use serde_json::json;
 

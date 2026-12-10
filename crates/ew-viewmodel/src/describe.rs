@@ -631,7 +631,7 @@ fn parts_map_lines(model: &ShellModel, lines: &mut Vec<String>) {
     if map.saved {
         head.push_str(" saved");
     }
-    if let crate::shell::parts::MapKind::Report(target) = map.kind {
+    if let crate::shell::parts_map::MapKind::Report(target) = map.kind {
         head.push_str(match target {
             ew_api::eplan::ReportTarget::Devices => " report devices",
             ew_api::eplan::ReportTarget::Terminals => " report terminals",
@@ -1685,7 +1685,7 @@ fn on_off(b: bool) -> &'static str {
 }
 
 /// The part dialog's lines.
-fn part_choose_lines(c: &crate::shell::parts::part_dialog::PartChooser, lines: &mut Vec<String>) {
+fn part_choose_lines(c: &crate::shell::part_chooser::PartChooser, lines: &mut Vec<String>) {
     let q = &c.query;
     lines.push(format!(
         "  query \"{}\" kind {} category {} fits {} view {} inactive {}",
@@ -1696,7 +1696,7 @@ fn part_choose_lines(c: &crate::shell::parts::part_dialog::PartChooser, lines: &
         q.view.word(),
         on_off(q.include_inactive)
     ));
-    let shown = c.shown().min(crate::shell::parts::part_dialog::PART_ROWS);
+    let shown = c.shown().min(crate::shell::part_chooser::PART_ROWS);
     lines.push(format!("  results showing {} to {shown}", usize::from(shown > 0)));
     for (i, o) in c.offers.iter().take(shown).enumerate() {
         let source = if o.held {
@@ -1738,7 +1738,7 @@ fn part_choose_lines(c: &crate::shell::parts::part_dialog::PartChooser, lines: &
 /// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its
 /// first value and the field it goes to, the map's refusal), each row with its chip and the sentence of What was read,
 /// and the shown row's fields.
-fn set_lines(shown: &crate::shell::parts::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
+fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
     let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
     lines.push(format!(
         "  set \"{}\" new {new} changed {changed} same {same} refused {refused}",
@@ -1785,7 +1785,7 @@ fn set_lines(shown: &crate::shell::parts::parts_place::ImportSet, middle: bool, 
 
 /// The lines of Parts: its list's query and rows, then the open part's where it lives, its fields, its tables and
 /// forms.
-fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut Vec<String>) {
+fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<String>) {
     lines.push(format!(
         "parts \"{}\" scope {}",
         user(&place.query),
@@ -1834,7 +1834,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
     let Some(open) = &place.sheet else {
         // New part…'s question: each card by its start's name and title, or the part to start from.
         match place.asking {
-            Some(crate::shell::parts::parts_place::Asking::WhatIsIt) => {
+            Some(crate::shell::parts_place::Asking::WhatIsIt) => {
                 for s in ew_api::parts::STARTS {
                     if let Some(card) = s.card {
                         lines.push(format!(
@@ -1845,7 +1845,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
                     }
                 }
             }
-            Some(crate::shell::parts::parts_place::Asking::LikeWhich) => {
+            Some(crate::shell::parts_place::Asking::LikeWhich) => {
                 lines.push(format!("  asks \"{}\"", strings::text(key!("parts-like-which"))));
             }
             None => {}
@@ -1871,7 +1871,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
     for f in ew_api::identity_fields() {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::parts::part_dialog::field_label(f),
+            crate::shell::parts_place::field_label(f),
             user(d.text(f))
         ));
     }
@@ -1882,7 +1882,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
     for row in d.rows.iter().filter(|r| listed.contains(&r.group)) {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::parts::part_dialog::field_label(row.path),
+            crate::shell::parts_place::field_label(row.path),
             user(&row.text)
         ));
     }
@@ -1973,7 +1973,7 @@ fn parts_lines(place: &crate::shell::parts::parts_place::PartsPlace, lines: &mut
         on_off(d.fork)
     ));
     for m in &d.messages {
-        let label = crate::shell::parts::part_dialog::field_label(&m.field);
+        let label = crate::shell::parts_place::field_label(&m.field);
         lines.push(format!(
             "  invalid \"{}\" \"{}\"",
             user(&label),

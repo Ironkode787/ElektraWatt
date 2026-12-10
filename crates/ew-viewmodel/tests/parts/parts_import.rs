@@ -365,7 +365,7 @@ Example;CY-7x1.5;cable;Control cable, 7 cores 1.5 mm2;7
 /// A description's column names its language in the window's language.
 #[test]
 fn a_description_s_language_is_named_in_the_window_s_language() {
-    use ew_viewmodel::shell::parts::PartsMap;
+    use ew_viewmodel::shell::parts_map::PartsMap;
     assert_eq!(
         PartsMap::member_text("description.nl", "Text NL"),
         "Identity \u{25b8} Description, Dutch"
@@ -465,7 +465,7 @@ fn a_row_the_reader_refuses_says_why_in_dutch() {
 /// pinned in `ew-api`'s `import_words`): the form shows what the part-fields declaration says, in the window's language.
 #[test]
 fn the_mapping_names_a_member_by_the_one_text_an_import_sentence_reads() {
-    use ew_viewmodel::shell::parts::PartsMap;
+    use ew_viewmodel::shell::parts_map::PartsMap;
     for member in [
         "gtin",
         "description.nl",

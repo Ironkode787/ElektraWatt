@@ -16,8 +16,8 @@ use super::IdSourceFactory;
 use super::{
     Dialog, DispatchEntry, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project, Prompt,
     PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed, glossary,
-    imports, keymaps, navigation, navigators, pages, palette, parts, said, string_param, symbol_editor,
-    wire_colours, workspaces,
+    imports, keymaps, navigation, navigators, pages, palette, parts_map, parts_place, said, string_param,
+    symbol_editor, wire_colours, workspaces,
 };
 use crate::area::CanvasArea;
 use crate::key;
@@ -29,7 +29,7 @@ use crate::strings;
 pub struct Frame {
     pub(in crate::shell) symbol_editor: Option<symbol_editor::SymbolEditor>,
     /// Parts, the one place for parts, while it is shown.
-    pub(in crate::shell) parts_place: Option<Box<parts::parts_place::PartsPlace>>,
+    pub(in crate::shell) parts_place: Option<Box<parts_place::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
     /// session is the project's ([`ShellModel::parts_session`](super::ShellModel::parts_session)).
     pub(in crate::shell) parts_alone: Option<Box<Session>>,
@@ -83,7 +83,7 @@ pub struct Frame {
     /// The tree row whose label is being renamed.
     pub(in crate::shell) rename: Option<NavRename>,
     /// The column mapping step of the parts import.
-    pub(in crate::shell) parts_map: Option<parts::PartsMap>,
+    pub(in crate::shell) parts_map: Option<parts_map::PartsMap>,
     /// The chips of the line "Not on this page" (doc 16a §6.24), and the (selection generation, page) they were made for.
     pub(in crate::shell) chips: Vec<navigators::Chip>,
     pub(in crate::shell) chips_for: Option<(u64, Option<crate::canvas::PageId>)>,

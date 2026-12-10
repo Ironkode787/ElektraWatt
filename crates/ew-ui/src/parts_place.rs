@@ -13,9 +13,8 @@ use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::parts_place::{
-    Asking, LIST_ROWS, OpenSheet, PartsPlace, group_hint, group_line, lives_words, table_hint,
-};
+use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint};
+use ew_viewmodel::shell::parts_place::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
@@ -512,8 +511,8 @@ impl PlaceView {
                                     // The foot keeps its line, empty or not, so that a message moves no field.
                                     ui.add_space(t.space_3);
                                     let foot = open.foot_message().map(|m| {
-                                        ew_viewmodel::shell::parts::parts_place::Says {
-                                            kind: ew_viewmodel::shell::parts::parts_place::SaysKind::Error,
+                                        ew_viewmodel::shell::parts_place::Says {
+                                            kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
                                             line: m.clone(),
                                             whole: m,
                                         }
@@ -865,7 +864,7 @@ fn plate_buttons(ui: &mut Ui, open: &OpenSheet, events: &mut Vec<Event>) {
     // Wrapped, as the front's outline line: New plate… goes under Choose a plate… rather than past the card's edge.
     ui.horizontal_wrapped(|ui| {
         ui.add_space(crate::parts_sheet::LABEL + t.space_3);
-        let word = ew_viewmodel::shell::parts::part_dialog::field_label(PLATE);
+        let word = ew_viewmodel::shell::parts_place::field_label(PLATE);
         part_picker(
             ui,
             open,
@@ -1162,10 +1161,10 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for (group, rows, shut) in place.list_groups() {
                         let word = match &group {
-                            ew_viewmodel::shell::parts::parts_place::ListGroup::Recent => {
+                            ew_viewmodel::shell::parts_place::ListGroup::Recent => {
                                 strings::text(key!("parts-group-recent")).to_owned()
                             }
-                            ew_viewmodel::shell::parts::parts_place::ListGroup::Kind(k) => {
+                            ew_viewmodel::shell::parts_place::ListGroup::Kind(k) => {
                                 ew_viewmodel::shell::parts::part_dialog::part_kind_plural(k)
                             }
                         };
@@ -1541,13 +1540,13 @@ fn tech_cell<'a>(
     k: &str,
     (v, hint): (&'a str, Option<&'a str>),
     editable: bool,
-    says: Option<ew_viewmodel::shell::parts::parts_place::Says>,
+    says: Option<ew_viewmodel::shell::parts_place::Says>,
 ) -> crate::parts_sheet::Cell<'a> {
     use crate::parts_sheet::{Value, text_value};
     {
         let field = format!("tech:{k}");
         // The key in words ("rated_current" reads "Rated current"); the field keeps the raw key.
-        let label = ew_viewmodel::shell::parts::part_dialog::field_label(&field);
+        let label = ew_viewmodel::shell::parts_place::field_label(&field);
         // The unit the field writes after it stands there once: a value in that unit (16 A) shows its number before
         // it, a bare number or an empty value the unit after it, and one in another unit (500 mA) its own words with
         // none after them.
@@ -1658,7 +1657,7 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                 |ui| {
                     ui.label(RichText::new(strings::text(word)).color(t.text_tertiary.color32()));
                     ui.add_space(t.space_2);
-                    let name = ew_viewmodel::shell::parts::part_dialog::field_label(row.path);
+                    let name = ew_viewmodel::shell::parts_place::field_label(row.path);
                     let mut text = row.text.clone();
                     if !editable {
                         let shown = if text.is_empty() {
@@ -1722,7 +1721,7 @@ fn row_cell<'a>(
     help: Option<&'static str>,
 ) -> crate::parts_sheet::Cell<'a> {
     use ew_viewmodel::ew_api::output::FieldType;
-    let label = ew_viewmodel::shell::parts::part_dialog::field_label(row.path);
+    let label = ew_viewmodel::shell::parts_place::field_label(row.path);
     let field = row.path;
     let cell: crate::parts_sheet::Cell<'a> = match row.ty.inner() {
         FieldType::Enum { options } => {

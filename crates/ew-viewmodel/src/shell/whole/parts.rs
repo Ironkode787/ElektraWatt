@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use ew_api::catalog::ImportInput;
 
 use super::Whole;
-use crate::shell::parts::PartsMap;
 use crate::shell::parts::parts::EplanRead;
+use crate::shell::parts_map::PartsMap;
 use crate::shell::{Outcome, ShellModel};
 
 impl Whole {

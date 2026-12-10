@@ -23,6 +23,8 @@ use ew_api::{
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::part_chooser::PartChooser;
+use crate::shell::parts_place::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
 use crate::shell::{Dialog, Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
@@ -30,137 +32,6 @@ use crate::strings::Key;
 use crate::tools::{Chooser, ChooserRow, ChooserValue};
 
 mod targets;
-
-/// The result list shows this many rows at a time.
-pub const PART_ROWS: usize = 50;
-
-/// The part selection dialog's state.
-#[derive(Clone, PartialEq, Debug)]
-pub struct PartChooser {
-    /// What the choice is for.
-    pub target: PartTarget,
-    /// The target in the title's words (`F55`, `the bridge -X1031 BR1`).
-    pub target_text: String,
-    /// The tag the fit badge names (`F55`); `None` for a strip cell.
-    pub tag: Option<String>,
-    /// The query; its favourites and recent parts are read from the settings at each search.
-    pub query: PartOfferQuery,
-    /// The offers of the query.
-    pub offers: Vec<PartOffer>,
-    /// Why each offer does not fit a cable, in the offers' order; `None` where it fits.
-    pub misfits: Vec<Option<String>>,
-    /// The active row (0-based); `None` until the person chooses one (Enter took a first row the person had
-    /// not chosen).
-    pub cursor: Option<usize>,
-    /// Whether Type not known yet…'s field opens with the dialog (the command search's Type not known yet…).
-    pub naming: bool,
-    /// Whether a device placed on a rail is taken off it rather than making room (`part.assign`'s `on_rail`, doc 12
-    /// §3.5), as the right side offers where the part does not fit its place.
-    pub unplace: bool,
-    /// The part replaced in the whole project (Replace in this project…), by its number.
-    pub replacing: Option<String>,
-    /// Whether the devices' part replaced is a part, not a placeholder (Type not known yet): the title says "Another".
-    pub another: bool,
-    /// How many offers can stand there (doc 07 §5.11): the first ones of `offers`, the part in use first; with
-    /// [`PartOfferQuery::fits_only`] the list shows these alone, and says how many cannot.
-    pub standing: usize,
-    /// The copy the devices use now, its row first and greyed ("in use now"); `None` where no part is replaced.
-    pub in_use: Option<Uuid>,
-    /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
-    /// offers' order.
-    pub notes: Vec<Option<String>>,
-}
-
-impl PartChooser {
-    /// The title: "A part for -102F1", "Another part for -102F1" where a part is replaced, "Replace EW-GEN-MCB-1 in this
-    /// project", or "Add a part to -102F1" where a part is added (Add part…, doc 07 §5.11).
-    pub fn title(&self) -> String {
-        if let Some(number) = &self.replacing {
-            return strings::format(key!("dialog-part-choose-title-project"), &[number]);
-        }
-        if self.adds() {
-            return strings::format(key!("dialog-part-add-title"), &[&self.target_text]);
-        }
-        let key = if self.another {
-            key!("dialog-part-choose-title-another")
-        } else {
-            key!("dialog-part-choose-title")
-        };
-        strings::format(key, &[&self.target_text])
-    }
-
-    /// How many rows the list shows: those that can stand there, else every offer.
-    pub fn shown(&self) -> usize {
-        if self.query.fits_only {
-            self.standing
-        } else {
-            self.offers.len()
-        }
-    }
-
-    /// Whether the dialog adds a part to its devices (Add part…: `part.assign` mode `append`), not one of their own.
-    pub fn adds(&self) -> bool {
-        matches!(
-            self.target,
-            PartTarget::Devices {
-                mode: AssignMode::Append,
-                ..
-            }
-        )
-    }
-
-    /// Whether `o` is the part in use now.
-    pub fn is_in_use(&self, o: &PartOffer) -> bool {
-        matches!(o.pick, PartPick::Held(copy) if Some(copy) == self.in_use)
-    }
-
-    /// The kind filter's word: `all`, or the kinds joined by `|`.
-    pub fn kind_word(&self) -> String {
-        if self.query.kinds.is_empty() {
-            "all".to_owned()
-        } else {
-            self.query.kinds.join("|")
-        }
-    }
-
-    /// The category filter's word: `all`, or the levels joined by `/`.
-    pub fn category_word(&self) -> String {
-        if self.query.category.is_empty() {
-            "all".to_owned()
-        } else {
-            self.query.category.join("/")
-        }
-    }
-
-    /// The fit badge of an offer (`Fits F55's function`, `Same category`); none for `other`.
-    pub fn badge(&self, o: &PartOffer) -> Option<String> {
-        let fit = match o.fit {
-            Fit::SameFnDef => Some(strings::format(
-                key!("badge-fits-function"),
-                &[self.tag.as_deref().unwrap_or_default()],
-            )),
-            Fit::SameCategory => Some(strings::text(key!("badge-same-category")).to_owned()),
-            Fit::Other => None,
-        };
-        // A fitting part whose wired clamps have no size given says so (doc 07 §4.3).
-        let no_size = o
-            .clamps_unsized
-            .then(|| strings::text(key!("badge-clamps-unsized")).to_owned());
-        match (fit, no_size) {
-            (Some(a), Some(b)) => Some(format!("{a} \u{b7} {b}")),
-            (a, b) => a.or(b),
-        }
-    }
-
-    /// The source badge of an offer: "In this project", else the library's name.
-    pub fn source(o: &PartOffer) -> String {
-        if o.held {
-            strings::text(key!("part-choose-view-project")).to_owned()
-        } else {
-            o.library.as_ref().map_or_else(String::new, |l| l.1.clone())
-        }
-    }
-}
 
 /// What another part for the dialog's devices would change, in words (doc 07 §5.11): the right side of the dialog for
 /// the row under the cursor ([`ShellModel::part_replace_words`]).
@@ -212,19 +83,6 @@ fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> ew_api::Te
     )
 }
 
-/// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct BusPart {
-    /// A plug; else a bus cable.
-    pub plug: bool,
-    /// The Cable form's field the new part is chosen in (`part`, `plug_a`, `plug_b`).
-    pub field: &'static str,
-    /// A plug's cable outlet is angled; else straight.
-    pub angled: bool,
-    /// A plug with a programming socket.
-    pub socket: bool,
-}
-
 /// A new plug's description in words: `PROFIBUS DP plug, angled cable outlet, programming socket, switchable
 /// terminating resistor`, from its bus, its cable outlet, its socket and its terminating resistor.
 pub(crate) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> String {
@@ -247,75 +105,14 @@ pub(crate) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> Stri
     words.join(", ")
 }
 
-/// The words of a draft field: a declared field's word (`part_number` is "Part number", `mech.width` "Width", a table's
-/// cell `accessories[0].qty` its column's), a form's member by its form (`bus.1.ports` "Ports"), `tech:<key>` a
-/// technical value's name ([`ew_api::part_fields::tech_word`]: `characteristic` is "Characteristic", a key of one's own
-/// as written).
-pub fn field_label(field: &str) -> String {
-    if let Some(key) = field.strip_prefix("tech:") {
-        return strings::render(&ew_api::part_fields::tech_word(key));
-    }
-    if let Some(member) = field.strip_prefix("plc.") {
-        return plc_label(member).to_owned();
-    }
-    if let Some(member) = field.strip_prefix("cable.") {
-        let member = member.split('.').next().unwrap_or_default();
-        return cable_label(member).to_owned();
-    }
-    if let Some((_, member)) = field.strip_prefix("bus.").and_then(|r| r.split_once('.')) {
-        return bus_label(member).to_owned();
-    }
-    // A declared field, a row or a table's cell (`mech.width`, `accessories[0].qty`): its word.
-    declared_word(field).unwrap_or_else(|| strings::field_label("part", field))
-}
-
-/// The word of the declared field `field` (a table's cell by its column: `accessories[0].qty` is
-/// `accessories[].qty`), from the declaration of a part's fields.
-pub(crate) fn declared_word(field: &str) -> Option<String> {
-    declared_text(field).map(|t| strings::render(&t))
-}
-
-/// [`declared_word`] by key, worded where it is drawn.
-fn declared_text(field: &str) -> Option<ew_api::Text> {
-    let mut generic = String::with_capacity(field.len());
-    let mut rest = field;
-    while let Some((head, tail)) = rest.split_once('[') {
-        generic.push_str(head);
-        generic.push_str("[]");
-        rest = tail.split_once(']').map_or("", |(_, t)| t);
-    }
-    generic.push_str(rest);
-    let f = ew_api::part_fields::field(&generic)?;
-    Some(strings::keyed(Key::run_time(f.word), Vec::new()))
-}
-
 /// The label of the sheet's identity field `field`: its declared word.
 pub fn draft_label(field: &str) -> String {
     declared_word(field).unwrap_or_default()
 }
 
-/// The label of the sheet's PLC member `member` (`part-plc-<member>`).
-pub fn plc_label(member: &str) -> &'static str {
-    strings::text(Key::run_time(&format!("part-plc-{member}")))
-}
-
-/// The label of the sheet's cable member `member` (`part-cable-<member>`); the cores' own two words are the column
-/// map's ([`ew_api::part_fields::cable_word`]).
-pub fn cable_label(member: &str) -> String {
-    match ew_api::part_fields::cable_word(member) {
-        Some(word) => strings::render(&word),
-        None => strings::text(Key::run_time(&format!("part-cable-{member}"))).to_owned(),
-    }
-}
-
 /// The word of the cable marking `marking` (`part-cable-marking-<marking>`).
 pub fn marking_word(marking: &str) -> &'static str {
     strings::text(Key::run_time(&format!("part-cable-marking-{marking}")))
-}
-
-/// The label of the sheet's bus member `member` (`part-bus-<member>`).
-pub fn bus_label(member: &str) -> &'static str {
-    strings::text(Key::run_time(&format!("part-bus-{member}")))
 }
 
 /// The part kinds the editor's Kind field offers: the schema's, in its order.

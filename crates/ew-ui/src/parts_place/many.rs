@@ -6,7 +6,7 @@
 //! selected, each with where it lives.
 
 use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
-use ew_viewmodel::shell::parts::parts_many::ManySheet;
+use ew_viewmodel::shell::parts_place::ManySheet;
 use ew_viewmodel::{key, strings};
 
 use crate::app::Event;
@@ -133,7 +133,7 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
                 for (f, text) in &many.fields {
                     if let Some(k) = f.strip_prefix("tech:") {
                         let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
-                        let says = ew_viewmodel::shell::parts::parts_place::Says::refused(first, f);
+                        let says = ew_viewmodel::shell::parts_place::Says::refused(first, f);
                         cells.push(super::tech_cell(k, text, editable, says));
                     }
                 }

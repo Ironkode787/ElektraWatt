@@ -714,7 +714,7 @@ fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
 
 /// Choose part: a form with Choose (Replace where a part is replaced, Add where one is added), disabled while the list is
 /// empty, and Cancel.
-fn part_choose_spec(c: &crate::shell::parts::part_dialog::PartChooser) -> DialogSpec {
+fn part_choose_spec(c: &crate::shell::part_chooser::PartChooser) -> DialogSpec {
     let label = if c.adds() {
         key!("dialog-part-add-button")
     } else if c.another || c.replacing.is_some() {

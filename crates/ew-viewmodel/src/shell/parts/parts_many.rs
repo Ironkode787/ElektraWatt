@@ -14,79 +14,11 @@ use ew_api::{PartDraftError, PartSheet};
 use serde_json::{Map, Value};
 
 use super::part_dialog::{card_fields, draft_refusal};
-use super::parts_place::lives_word;
 use crate::key;
 use crate::properties::PartCard;
+use crate::shell::parts_place::ManySheet;
 use crate::shell::{Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
-
-/// Several parts selected in the list, typed into together (doc 07 §5.9).
-#[derive(Clone, PartialEq, Debug)]
-pub struct ManySheet {
-    /// The parts, as `parts.open` names them (`id:…`, `lib:…/…`), in the order they were selected.
-    pub parts: Vec<String>,
-    /// Each part's sheet and where it lives, in that order.
-    pub sheets: Vec<(PartSheet, Lives)>,
-    /// The fields they share, as the sheet names them, each with the text they all have or `None` ("mixed").
-    pub fields: Vec<(String, Option<String>)>,
-    /// Whether a value was typed since they were opened or saved.
-    pub changed: bool,
-    /// The refusal of the last Save or of a value, in words.
-    pub error: Option<String>,
-}
-
-impl ManySheet {
-    /// The parts that are not the person's to change (a starter part, a library he cannot write), by number.
-    pub fn not_his(&self) -> Vec<String> {
-        self.sheets
-            .iter()
-            .filter(|(_, l)| matches!(l, Lives::NotMine { .. }))
-            .map(|(s, _)| s.text("part_number").to_owned())
-            .collect()
-    }
-
-    /// A shared field in words: a cell of the Connections table by its pin and its column (`Pin 1 · Clamp`), else
-    /// [`field_words`].
-    pub fn words(&self, field: &str) -> String {
-        let cell = field
-            .split_once('[')
-            .and_then(|(table, rest)| rest.split_once("].").map(|(row, column)| (table, row, column)));
-        let pin = cell.and_then(|(table, row, column)| {
-            let key = self
-                .sheets
-                .first()?
-                .0
-                .table(table)?
-                .keys
-                .get(row.parse::<usize>().ok()?)?;
-            Some((key.clone(), field_words(&format!("{table}[].{column}"))))
-        });
-        match pin {
-            Some((pin, column)) => strings::format(key!("parts-many-cell"), &[&pin, &column]),
-            None => field_words(field),
-        }
-    }
-
-    /// Each part's number and where it lives in words.
-    pub fn numbers(&self) -> Vec<(String, String)> {
-        self.sheets
-            .iter()
-            .map(|(s, l)| (s.text("part_number").to_owned(), lives_word(l)))
-            .collect()
-    }
-}
-
-/// A field of a sheet in words: a declared field's word, a named technical value's, else the name.
-pub fn field_words(field: &str) -> String {
-    let path = match field.strip_prefix("tech:") {
-        Some(key) => format!("tech_data.{key}"),
-        None => field.to_owned(),
-    };
-    ew_api::part_fields::field(&path).map_or_else(
-        || field.to_owned(),
-        |f| strings::render(&ew_api::part_fields::word(f.word)),
-    )
-}
 
 impl ShellModel {
     /// The parts selected together, while there are several.
@@ -558,7 +490,7 @@ impl ShellModel {
         }
         let columns = ew_api::parts_many::table_columns(&sheets);
         let header = |member: &str| {
-            let plain = super::parts::PartsMap::member_text(member, "");
+            let plain = crate::shell::parts_map::PartsMap::member_text(member, "");
             match ew_api::part_fields::field(member) {
                 // The identity's fields by their word alone ("Part number"), the others with their group.
                 Some(f) if f.group == ew_api::part_fields::Group::Identity => {

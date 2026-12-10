@@ -1,0 +1,729 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The state of Parts, the one place for parts (doc 07 §5): what the frame holds in `Frame::parts_place` and the types
+//! it is made of: where the person came from, the open part's sheet, the list's groups, the set an import brought, the
+//! Symbols shelf and several parts selected at once. What the place does, its actions, is parts'.
+
+use super::forms::FormDialog;
+use super::part_chooser::PartChooser;
+use super::parts_map::PartsMap;
+use crate::key;
+use crate::strings;
+use crate::strings::Key;
+use ew_api::PartSheet;
+use ew_api::output::Uuid;
+use ew_api::part_fields::{Group, Lack};
+use ew_api::parts::{Lives, PartFound, PartScope};
+
+/// Where a part lives, in words: Mine · in My parts, Starter part, the library's name, Only in this project, New.
+pub fn lives_word(lives: &Lives) -> String {
+    match lives {
+        Lives::Mine => strings::text(key!("parts-lives-mine")).to_owned(),
+        Lives::NotMine { starter: true, .. } => strings::text(key!("parts-lives-starter")).to_owned(),
+        Lives::NotMine { library, .. } => library.clone(),
+        Lives::OnlyHere => strings::text(key!("parts-lives-here")).to_owned(),
+        Lives::New => strings::text(key!("parts-lives-new")).to_owned(),
+    }
+}
+
+/// The most rows the list shows at once.
+pub const LIST_ROWS: usize = 200;
+
+/// Where the person came from, which the strip over the sheet names and Back returns to.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Origin {
+    /// The project's window.
+    Project,
+    /// The part dialog choosing a part for devices: Save reads Save and use for, Back returns to the dialog.
+    Chooser(Box<PartChooser>),
+    /// A form that needs a part that is not there (a cable's type, a bus cable, a plug): Save returns to it with the
+    /// new part chosen, Back without it.
+    Form(Box<FormDialog>),
+    /// The device browser of a page, whose New part… made a part: Save returns to the page.
+    Browser,
+    /// A station's view, whose catalogue asked for a new card or head: Save returns to it with the new part in the
+    /// catalogue (its head when the empty head was chosen).
+    Station,
+    /// A finding's Edit part… in Messages, on the page in words where the finding is shown: Back returns to Messages.
+    Finding {
+        /// The page ("904 Door"), where the finding is shown on one.
+        page: Option<String>,
+    },
+}
+
+/// The open part of the place.
+#[derive(Clone, PartialEq, Debug)]
+pub struct OpenSheet {
+    /// The part as a value, its texts and their messages.
+    pub sheet: PartSheet,
+    /// Where it lives.
+    pub lives: Lives,
+    /// Whether My parts has it too, while the project holds it only on a copy of its own: Keep in my parts brings the
+    /// project onto My parts' copy.
+    pub mine_too: bool,
+    /// The fields that name a part neither the project nor a library he has holds, in words: said over Ready for with
+    /// the way (keep that part from the project that holds it, or name another).
+    pub missing: Option<String>,
+    /// What it lacks, as the texts give it now (Ready for, the dots of the contents list).
+    pub lacks: Vec<Lack>,
+    /// Ready for: every feature that reads the part, one entry each, as the texts give it now.
+    pub ready: Vec<ew_api::part_fields::Ready>,
+    /// The project's devices that use the part, each with its tag (the heading's chip "-102Q1 uses it").
+    pub used_by: Vec<(Uuid, String)>,
+    /// The makers the Maker field offers.
+    pub manufacturers: Vec<String>,
+    /// The symbols each piece can be drawn with, by its address and its name, the starter's first
+    /// (`Session::piece_symbols`): the Symbol cell's choices.
+    pub piece_symbols: Vec<Vec<(String, String)>>,
+    /// The refusal of the last Save, in words.
+    pub error: Option<String>,
+    /// What is typed at the top of a piece's What it is (`parts.piece_filter`): the piece (from 0) and the text that
+    /// narrows its list ([`OpenSheet::piece_choices`]).
+    pub piece_filter: Option<(usize, String)>,
+    /// New bus cable… or New plug… of a bus line's Cable form: what the part is made as.
+    pub bus_part: Option<BusPart>,
+    /// The group the place shows first: the one the field it was opened at stands in.
+    pub group: Option<Group>,
+    /// The field an outcome's Edit part… opened it at (doc 07 §5.7): ringed, with its sentence under it, while the
+    /// part lacks it.
+    pub field: Option<&'static str>,
+    /// Whether a text was typed since it was opened or saved.
+    pub changed: bool,
+    /// Whether it was saved and has not changed since: the heading says Saved.
+    pub saved: bool,
+    /// The number of this opening among all the place's openings: the window shows a part opened anew from its top.
+    pub opened: u64,
+    /// Whether the project is open read-only: every part is shown, none changed.
+    pub read_only: bool,
+    /// What each field of the part that names another part offers to choose (a cabinet's mounting plate, a Comes with
+    /// row's part, a component), by the field's declared path (`accessories[].part`): his parts and the libraries' of
+    /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
+    /// number, which the field takes, and its row in words.
+    pub named: Vec<(&'static str, Vec<(String, String)>)>,
+    /// Where Listed under proposes the part is listed while it names nothing (`ew_api::Session::proposed_category`):
+    /// shown greyed in the empty field, the person's to type; Save writes only what he names.
+    pub proposed_category: Option<String>,
+}
+
+impl OpenSheet {
+    /// What the field `path` (a row's, or a cell's as `accessories[2].part`) offers to choose ([`OpenSheet::named`]).
+    pub fn offers(&self, path: &str) -> &[(String, String)] {
+        let declared = match path.split_once('[').zip(path.split_once("].")) {
+            Some(((list, _), (_, member))) => format!("{list}[].{member}"),
+            None => path.to_owned(),
+        };
+        self.named
+            .iter()
+            .find(|(p, _)| *p == declared)
+            .map_or(&[], |(_, o)| o.as_slice())
+    }
+
+    /// The choices of What it is of piece `piece` (from 0), each by its key, its words and, for one found by another
+    /// word than its name, that word: every piece kind, narrowed by what is typed at the list's top for that piece
+    /// (case aside) to those whose name holds it in either language, whose function is for what the text names (its
+    /// category or its kind of contact, as the part dialog reads what a part is for), or whose starter symbol has a
+    /// keyword that starts with it.
+    pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
+        let typed = (self.piece_filter.as_ref())
+            .filter(|(p, _)| *p == piece)
+            .map(|(_, t)| t.as_str())
+            .unwrap_or_default();
+        crate::shell::what_picker::filter_choices(typed, false)
+    }
+
+    /// Whether the person may change the part's fields: his own, or new, in a project he can write.
+    pub fn editable(&self) -> bool {
+        !self.read_only && matches!(self.lives, Lives::Mine | Lives::OnlyHere | Lives::New)
+    }
+
+    /// The heading: the part number, or New part.
+    pub fn title(&self) -> String {
+        strings::render(&self.title_text())
+    }
+
+    /// [`OpenPart::title`] by key where it is words, the part's number as it is where it is a name.
+    pub fn title_text(&self) -> ew_api::Text {
+        let number = self.sheet.text("part_number").trim();
+        if number.is_empty() || (self.sheet.new && number == "-") {
+            strings::keyed(key!("parts-new-title"), Vec::new())
+        } else {
+            ew_api::Text::bare(number)
+        }
+    }
+
+    /// The words of the last Save's refusal, else the newest message of a field after the field's words.
+    pub fn foot_message(&self) -> Option<String> {
+        if let Some(error) = &self.error {
+            return Some(error.clone());
+        }
+        let m = (self.sheet.messages.iter().rev()).find(|m| !m.field.starts_with("plc."))?;
+        Some(strings::format(
+            key!("part-form-message"),
+            &[&field_label(&m.field), &strings::render(&m.text)],
+        ))
+    }
+
+    /// What the field at `path` says (doc 07 §5.4, §5.7): why its text cannot be read, else what follows while it is
+    /// empty, of every feature that reads it (the mark in the field, its sentences in the bubble).
+    pub fn field_says(&self, path: &str) -> Option<Says> {
+        if let Some(says) = Says::refused(&self.sheet, path) {
+            return Some(says);
+        }
+        let declared = declared_path(path);
+        says_of(&self.lacks, |f| f.path == declared, false)
+    }
+
+    /// What the table at `table` (`cp_pattern`) says on its one line: why the text of a cell cannot be read, else what
+    /// follows while a column is empty, the columns named first.
+    pub fn table_says(&self, table: &str) -> Option<Says> {
+        let prefix = format!("{table}[");
+        if let Some(m) = self.sheet.messages.iter().find(|m| m.field.starts_with(&prefix)) {
+            return Some(Says::error(&m.text));
+        }
+        says_of(&self.lacks, |f| f.path.starts_with(&prefix), true)
+    }
+
+    /// Whether group `group` of the part holds a form of the sheet (its pieces, its levels, its box's pins, its cores,
+    /// its ports, its channels, its holes, its free technical rows), whose one message line stands at its foot.
+    pub fn has_form(&self, group: Group) -> bool {
+        use ew_api::part_fields::{Entry, Form, PART_FIELDS};
+        let part = self.sheet.read();
+        PART_FIELDS.iter().any(|f| {
+            f.group == group
+                && matches!(f.entry, Entry::Form(form) if form != Form::Maker)
+                && f.has.holds(part)
+        })
+    }
+
+    /// What the form of group `group` (its pieces, its levels, its box's pins, its cores, its ports, its channels)
+    /// says on the one line at its foot: what follows while a member that no field or table of the sheet shows is
+    /// empty, the members named first.
+    pub fn form_says(&self, group: Group) -> Option<Says> {
+        let in_table = |p: &str| {
+            self.sheet
+                .tables
+                .iter()
+                .any(|t| p.starts_with(&format!("{}[", t.path)))
+        };
+        let shown_as_field = |p: &str| {
+            ew_api::identity_fields().any(|f| f == p) || self.sheet.rows.iter().any(|r| r.path == p)
+        };
+        says_of(
+            &self.lacks,
+            |f| f.group == group && !in_table(f.path) && !shown_as_field(f.path),
+            true,
+        )
+    }
+}
+
+/// A choice of a piece's What it is ([`OpenSheet::piece_choices`]).
+pub type PieceChoice = crate::shell::what_picker::WhatChoice;
+
+/// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SaysKind {
+    /// A typed text that cannot be read.
+    Error,
+    /// A feature cannot do without the value, or passes the part by.
+    Warning,
+    /// A feature takes a default: nothing to do.
+    Note,
+}
+
+/// What the sheet says at one place: a field's mark in the field, a table's or a form's on its one line.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Says {
+    /// An error, a warning or a note.
+    pub kind: SaysKind,
+    /// The words of a table's or a form's line, short ("Clamp, From · Needed for: Clamp check").
+    pub line: String,
+    /// The whole: why the text cannot be read, or the sentences of what follows (the bubble, the line's tooltip).
+    pub whole: String,
+}
+
+impl Says {
+    /// Why the text of the field at `path` of `sheet` cannot be read; `None` where it reads (the sheet of several parts,
+    /// which shows no lacks, says this alone).
+    pub fn refused(sheet: &PartSheet, path: &str) -> Option<Says> {
+        sheet.message(path).map(|m| Says::error(&m.text))
+    }
+
+    /// The refusal of a typed text, by its message's words.
+    fn error(text: &ew_api::Text) -> Says {
+        let words = strings::render(text);
+        Says {
+            kind: SaysKind::Error,
+            line: words.clone(),
+            whole: words,
+        }
+    }
+}
+
+/// The declared path of a sheet's field (`tech:power` is `tech_data.power`, a cell `cp_pattern[2].csa_min` its column
+/// `cp_pattern[].csa_min`).
+pub fn declared_path(path: &str) -> String {
+    let path = match path.strip_prefix("tech:") {
+        Some(key) => format!("tech_data.{key}"),
+        None => path.to_owned(),
+    };
+    ew_api::part_fields::field(&path).map_or(path, |f| f.path.to_owned())
+}
+
+/// What `lacks` say of the fields `at` picks: a warning where a feature cannot do without one, else a note; the line
+/// names the features ("Needed for: Wire ends, Clamp check"; "Uses a default: Way of the wires"), with the fields
+/// first where `named`; the whole is their sentences.
+fn says_of(
+    lacks: &[Lack],
+    at: impl Fn(&ew_api::part_fields::PartField) -> bool,
+    named: bool,
+) -> Option<Says> {
+    let here: Vec<&Lack> = lacks.iter().filter(|l| l.fields.iter().any(|f| at(f))).collect();
+    let warning = here.iter().any(|l| l.is_warning());
+    let said: Vec<&&Lack> = here.iter().filter(|l| l.is_warning() == warning).collect();
+    if said.is_empty() {
+        return None;
+    }
+    let mut features: Vec<&str> = Vec::new();
+    let mut fields: Vec<&str> = Vec::new();
+    for l in &said {
+        let word = strings::text(strings::Key::run_time(l.feature.word()));
+        if !features.contains(&word) {
+            features.push(word);
+        }
+        for f in l.fields.iter().filter(|f| at(f)) {
+            let word = strings::text(strings::Key::run_time(f.word));
+            if !fields.contains(&word) {
+                fields.push(word);
+            }
+        }
+    }
+    let key = if warning {
+        key!("part-needed-for")
+    } else {
+        key!("part-uses-default")
+    };
+    let needed = strings::format(key, &[&features.join(", ")]);
+    let line = if named {
+        strings::format(key!("part-says-line"), &[&fields.join(", "), &needed])
+    } else {
+        needed
+    };
+    Some(Says {
+        kind: if warning {
+            SaysKind::Warning
+        } else {
+            SaysKind::Note
+        },
+        line,
+        whole: here
+            .iter()
+            .map(|l| strings::render(&l.text()))
+            .collect::<Vec<_>>()
+            .join(" "),
+    })
+}
+
+/// What New part… asks before a sheet opens (doc 07 §5.5).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Asking {
+    /// What is it?: the cards of the starts.
+    WhatIsIt,
+    /// A part like it…: the part to start from, opened from the list.
+    LikeWhich,
+}
+
+/// The numbers of the list's count line ("1,284 parts · 214 mine · 50 in this project").
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ListCounts {
+    /// Every part the list finds.
+    pub all: usize,
+    /// Those of My parts.
+    pub mine: usize,
+    /// Those the project uses: on its parts list, as the Parts panel counts them.
+    pub project: usize,
+}
+
+/// The place's state.
+#[derive(Clone, PartialEq, Debug)]
+pub struct PartsPlace {
+    /// Where the person came from.
+    pub origin: Origin,
+    /// The list's search.
+    pub query: String,
+    /// The list's scope.
+    pub scope: PartScope,
+    /// The list's kind filter (a kind as the file spells it).
+    pub kind: Option<String>,
+    /// What Lacks something narrows the list to: nothing, the parts that lack something, or those that lack one field.
+    pub lacking: ew_api::parts::Lacking,
+    /// The list's maker filter.
+    pub maker: Option<String>,
+    /// The list's rows, at most [`LIST_ROWS`].
+    pub found: Vec<PartFound>,
+    /// What the list holds before it is cut to [`LIST_ROWS`] (the count line): every part, those of My parts, those
+    /// the project holds.
+    pub counts: ListCounts,
+    /// The makers of the parts the list finds without its maker filter, in their order: the Maker filter's choices.
+    pub makers: Vec<String>,
+    /// The parts opened lately, the latest first, by the copy each has or would have in the project (the list's group
+    /// Lately opened).
+    pub recent: Vec<Uuid>,
+    /// The open part.
+    pub sheet: Option<OpenSheet>,
+    /// What New part… asks while no sheet is open.
+    pub asking: Option<Asking>,
+    /// The sheets waiting under a part made in passing (doc 07 §5.5: a cabinet's mounting plate made from its field),
+    /// each with the field that takes the new part: Save returns to it with the part chosen, Back without it.
+    pub under: Vec<(OpenSheet, String)>,
+    /// Whether the list shows the Symbols shelf (doc 07 §5.3), else the parts.
+    pub shelf_symbols: bool,
+    /// The Symbols shelf's rows, Lately drawn first.
+    pub symbols: Vec<SymbolFound>,
+    /// Whether the place stepped aside for a test placement of the drawing on a page: the page shows, the place and
+    /// its drawing wait, and Back to the drawing returns.
+    pub aside: bool,
+    /// The set an import brought (doc 07 §5.9), shown in the list as the scope This import until it is saved or
+    /// discarded.
+    pub set: Option<Box<ImportSet>>,
+    /// Several parts selected in the list, shown on one sheet of the fields they share (doc 07 §5.9).
+    pub many: Option<Box<ManySheet>>,
+    /// The list's groups folded shut, by their ids ([`ListGroup::id`]).
+    pub folded: std::collections::BTreeSet<String>,
+}
+
+/// A group of the list (doc 07 §5.3): Lately opened, then the parts by what they are.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ListGroup {
+    /// Lately opened.
+    Recent,
+    /// The parts of a kind, as the file spells it.
+    Kind(String),
+}
+
+impl ListGroup {
+    /// The group's id, which `parts.find {fold}` names: `recent`, or the kind.
+    pub fn id(&self) -> &str {
+        match self {
+            ListGroup::Recent => "recent",
+            ListGroup::Kind(k) => k,
+        }
+    }
+}
+
+/// The set an import brought into Parts and its first step (doc 07 §5.9): a table's column map, the rows read through
+/// it, the row shown as it will be.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ImportSet {
+    /// The file's name (never its path).
+    pub file: String,
+    /// The set; `None` while the table's map is not usable (the map's refusal under the mapping says why).
+    pub set: Option<ew_api::parts_set::PartsSet>,
+    /// A table's column map; `None` for an EPLAN parts file.
+    pub map: Option<PartsMap>,
+    /// The file as it was read, to read again when the map changes.
+    pub input: Option<ew_api::catalog::ImportInput>,
+    /// The row shown as it will be, by its index among the rows.
+    pub row: Option<usize>,
+    /// The copies the open project holds of an EPLAN set's parts: how many, and how many of them would change.
+    pub project: Option<(usize, usize)>,
+    /// An EPLAN file read for the open project's copies, which their update lays over them.
+    pub held: Option<ew_api::catalog::PartsImport>,
+    /// The shown row's part as its sheet reads it: each field with a value, by its path, and its text.
+    pub texts: Vec<(&'static str, String)>,
+    /// Ready for of the shown row's part.
+    pub ready: Vec<ew_api::part_fields::Ready>,
+}
+
+impl ImportSet {
+    /// The row shown as it will be.
+    pub fn shown(&self) -> Option<&ew_api::parts_set::SetRow> {
+        self.set.as_ref()?.rows.get(self.row?)
+    }
+
+    /// How many of its parts Save writes into My parts: the new and the changed.
+    pub fn to_save(&self) -> usize {
+        self.set.as_ref().map_or(0, |s| {
+            let (new, changed, _, _) = s.counts();
+            new + changed
+        })
+    }
+}
+
+/// A row of the Symbols shelf: a symbol by its address, its name, what it is and where it lives.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SymbolFound {
+    /// What `parts.open {symbol}` takes: `library:<library>:<item>`, or `id:<copy>` of a symbol only in the project.
+    pub address: String,
+    /// Its name in the window's language.
+    pub name: String,
+    /// What it is, in words (where the browsers list it).
+    pub what: String,
+    /// Where it lives, in words: Mine, Starter, a library's name, Only in this project.
+    pub lives: String,
+    /// Whether it is his (My parts or another library he can write).
+    pub mine: bool,
+    /// Whether he drew it lately (the shelf's group Lately drawn).
+    pub recent: bool,
+}
+
+impl PartsPlace {
+    /// The count at the heading of group `group` of the list, which shows `rows` rows: Lately opened its rows; a kind
+    /// the whole kind, a part of it that stands under Lately opened too, as the Kind filter counts it.
+    pub fn group_count(&self, group: &ListGroup, rows: usize) -> usize {
+        match group {
+            ListGroup::Recent => rows,
+            ListGroup::Kind(k) => self.found.iter().filter(|f| f.offer.kind == *k).count(),
+        }
+    }
+
+    /// The list's groups as the window shows them, each with its rows as indices into [`PartsPlace::found`] and whether
+    /// it is folded: Lately opened, then a group per kind in the kinds' order, a part of Lately opened not again in its
+    /// kind's group: each part is one row.
+    pub fn list_groups(&self) -> Vec<(ListGroup, Vec<usize>, bool)> {
+        let mut out = Vec::new();
+        let recent: Vec<usize> = (self.recent.iter())
+            .filter_map(|c| self.found.iter().position(|f| f.copy == *c))
+            .collect();
+        let mut kinds: Vec<&str> = (0..self.found.len())
+            .filter(|i| !recent.contains(i))
+            .map(|i| self.found[i].offer.kind.as_str())
+            .collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        let by_kind: Vec<(ListGroup, Vec<usize>)> = kinds
+            .into_iter()
+            .map(|k| {
+                let rows = (0..self.found.len())
+                    .filter(|i| self.found[*i].offer.kind == k && !recent.contains(i))
+                    .collect();
+                (ListGroup::Kind(k.to_owned()), rows)
+            })
+            .collect();
+        if !recent.is_empty() {
+            out.push((ListGroup::Recent, recent));
+        }
+        out.extend(by_kind);
+        out.into_iter()
+            .map(|(g, rows)| {
+                let shut = self.folded.contains(g.id());
+                (g, rows, shut)
+            })
+            .collect()
+    }
+
+    /// The parts as the list shows them, from its top, as `parts.open` names them: the rows of the groups that are
+    /// open.
+    pub fn shown_order(&self) -> Vec<String> {
+        (self.list_groups().into_iter())
+            .filter(|(_, _, shut)| !shut)
+            .flat_map(|(_, rows, _)| rows)
+            .map(|i| self.found[i].param())
+            .collect()
+    }
+
+    /// The strip's sentence over the sheet: where the person came from with a purpose; `None` from the project's window.
+    pub fn strip(&self) -> Option<String> {
+        if let Some((under, field)) = self.under.last() {
+            // A whole sentence in every case: without the field's word, the part it is made for alone.
+            return Some(match ew_api::part_fields::field(field) {
+                Some(f) => strings::format(
+                    key!("parts-strip-in-passing"),
+                    &[
+                        &under.title(),
+                        &strings::render(&ew_api::part_fields::word_in(f.word)),
+                    ],
+                ),
+                None => strings::format(key!("parts-strip-in-passing-plain"), &[&under.title()]),
+            });
+        }
+        match &self.origin {
+            Origin::Project | Origin::Station | Origin::Browser => None,
+            Origin::Finding { page: Some(page) } => {
+                Some(strings::format(key!("parts-strip-finding-page"), &[page]))
+            }
+            Origin::Finding { page: None } => Some(strings::text(key!("parts-strip-finding")).to_owned()),
+            Origin::Chooser(c) => Some(strings::format(key!("parts-strip-choosing"), &[&c.target_text])),
+            Origin::Form(f) => Some(strings::format(
+                key!("parts-strip-form"),
+                &[strings::text(f.title_key)],
+            )),
+        }
+    }
+
+    /// The label of the way back: Back without choosing, Back to the form, Back.
+    pub fn back_label(&self) -> &'static str {
+        if !self.under.is_empty() {
+            return strings::text(key!("parts-back-without-it"));
+        }
+        match &self.origin {
+            Origin::Project | Origin::Station | Origin::Browser => strings::text(key!("parts-back")),
+            Origin::Finding { .. } => strings::text(key!("parts-back-to-messages")),
+            Origin::Chooser(_) => strings::text(key!("parts-back-without-choosing")),
+            Origin::Form(_) => strings::text(key!("parts-back-without-it")),
+        }
+    }
+
+    /// Whether the middle shows the set an import brought: it is there and no part is open.
+    pub fn set_shown(&self) -> bool {
+        self.sheet.is_none() && self.many.is_none() && self.set.is_some()
+    }
+
+    /// The label of Save: Save n to My parts for an import's set, Keep in my parts and save for several parts some of
+    /// which are only in this project, Save and use for the chooser's target from a chooser, else Save.
+    pub fn save_label(&self) -> String {
+        if self.set_shown() {
+            let n = self.set.as_deref().map_or(0, ImportSet::to_save);
+            return strings::format(key!("parts-set-save"), &[&n.to_string()]);
+        }
+        if (self.many.as_deref()).is_some_and(|m| m.sheets.iter().any(|(_, l)| *l == Lives::OnlyHere)) {
+            return strings::text(key!("parts-save-keep")).to_owned();
+        }
+        match &self.origin {
+            Origin::Chooser(c) => strings::format(key!("parts-save-use"), &[&c.target_text]),
+            _ => strings::text(key!("parts-save")).to_owned(),
+        }
+    }
+}
+
+/// Several parts selected in the list, typed into together (doc 07 §5.9).
+#[derive(Clone, PartialEq, Debug)]
+pub struct ManySheet {
+    /// The parts, as `parts.open` names them (`id:…`, `lib:…/…`), in the order they were selected.
+    pub parts: Vec<String>,
+    /// Each part's sheet and where it lives, in that order.
+    pub sheets: Vec<(PartSheet, Lives)>,
+    /// The fields they share, as the sheet names them, each with the text they all have or `None` ("mixed").
+    pub fields: Vec<(String, Option<String>)>,
+    /// Whether a value was typed since they were opened or saved.
+    pub changed: bool,
+    /// The refusal of the last Save or of a value, in words.
+    pub error: Option<String>,
+}
+
+impl ManySheet {
+    /// The parts that are not the person's to change (a starter part, a library he cannot write), by number.
+    pub fn not_his(&self) -> Vec<String> {
+        self.sheets
+            .iter()
+            .filter(|(_, l)| matches!(l, Lives::NotMine { .. }))
+            .map(|(s, _)| s.text("part_number").to_owned())
+            .collect()
+    }
+
+    /// A shared field in words: a cell of the Connections table by its pin and its column (`Pin 1 · Clamp`), else
+    /// [`field_words`].
+    pub fn words(&self, field: &str) -> String {
+        let cell = field
+            .split_once('[')
+            .and_then(|(table, rest)| rest.split_once("].").map(|(row, column)| (table, row, column)));
+        let pin = cell.and_then(|(table, row, column)| {
+            let key = self
+                .sheets
+                .first()?
+                .0
+                .table(table)?
+                .keys
+                .get(row.parse::<usize>().ok()?)?;
+            Some((key.clone(), field_words(&format!("{table}[].{column}"))))
+        });
+        match pin {
+            Some((pin, column)) => strings::format(key!("parts-many-cell"), &[&pin, &column]),
+            None => field_words(field),
+        }
+    }
+
+    /// Each part's number and where it lives in words.
+    pub fn numbers(&self) -> Vec<(String, String)> {
+        self.sheets
+            .iter()
+            .map(|(s, l)| (s.text("part_number").to_owned(), lives_word(l)))
+            .collect()
+    }
+}
+
+/// A field of a sheet in words: a declared field's word, a named technical value's, else the name.
+pub fn field_words(field: &str) -> String {
+    let path = match field.strip_prefix("tech:") {
+        Some(key) => format!("tech_data.{key}"),
+        None => field.to_owned(),
+    };
+    ew_api::part_fields::field(&path).map_or_else(
+        || field.to_owned(),
+        |f| strings::render(&ew_api::part_fields::word(f.word)),
+    )
+}
+
+/// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BusPart {
+    /// A plug; else a bus cable.
+    pub plug: bool,
+    /// The Cable form's field the new part is chosen in (`part`, `plug_a`, `plug_b`).
+    pub field: &'static str,
+    /// A plug's cable outlet is angled; else straight.
+    pub angled: bool,
+    /// A plug with a programming socket.
+    pub socket: bool,
+}
+
+/// The words of a draft field: a declared field's word (`part_number` is "Part number", `mech.width` "Width", a table's
+/// cell `accessories[0].qty` its column's), a form's member by its form (`bus.1.ports` "Ports"), `tech:<key>` a
+/// technical value's name ([`ew_api::part_fields::tech_word`]: `characteristic` is "Characteristic", a key of one's own
+/// as written).
+pub fn field_label(field: &str) -> String {
+    if let Some(key) = field.strip_prefix("tech:") {
+        return strings::render(&ew_api::part_fields::tech_word(key));
+    }
+    if let Some(member) = field.strip_prefix("plc.") {
+        return plc_label(member).to_owned();
+    }
+    if let Some(member) = field.strip_prefix("cable.") {
+        let member = member.split('.').next().unwrap_or_default();
+        return cable_label(member).to_owned();
+    }
+    if let Some((_, member)) = field.strip_prefix("bus.").and_then(|r| r.split_once('.')) {
+        return bus_label(member).to_owned();
+    }
+    // A declared field, a row or a table's cell (`mech.width`, `accessories[0].qty`): its word.
+    declared_word(field).unwrap_or_else(|| strings::field_label("part", field))
+}
+
+/// The word of the declared field `field` (a table's cell by its column: `accessories[0].qty` is
+/// `accessories[].qty`), from the declaration of a part's fields.
+pub(crate) fn declared_word(field: &str) -> Option<String> {
+    declared_text(field).map(|t| strings::render(&t))
+}
+
+/// [`declared_word`] by key, worded where it is drawn.
+pub(in crate::shell) fn declared_text(field: &str) -> Option<ew_api::Text> {
+    let mut generic = String::with_capacity(field.len());
+    let mut rest = field;
+    while let Some((head, tail)) = rest.split_once('[') {
+        generic.push_str(head);
+        generic.push_str("[]");
+        rest = tail.split_once(']').map_or("", |(_, t)| t);
+    }
+    generic.push_str(rest);
+    let f = ew_api::part_fields::field(&generic)?;
+    Some(strings::keyed(Key::run_time(f.word), Vec::new()))
+}
+
+/// The label of the sheet's PLC member `member` (`part-plc-<member>`).
+pub fn plc_label(member: &str) -> &'static str {
+    strings::text(Key::run_time(&format!("part-plc-{member}")))
+}
+
+/// The label of the sheet's cable member `member` (`part-cable-<member>`); the cores' own two words are the column
+/// map's ([`ew_api::part_fields::cable_word`]).
+pub fn cable_label(member: &str) -> String {
+    match ew_api::part_fields::cable_word(member) {
+        Some(word) => strings::render(&word),
+        None => strings::text(Key::run_time(&format!("part-cable-{member}"))).to_owned(),
+    }
+}
+
+/// The label of the sheet's bus member `member` (`part-bus-<member>`).
+pub fn bus_label(member: &str) -> &'static str {
+    strings::text(Key::run_time(&format!("part-bus-{member}")))
+}

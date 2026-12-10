@@ -7,7 +7,7 @@
 
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
-use ew_viewmodel::shell::parts::parts_place::{ImportSet, PartsPlace};
+use ew_viewmodel::shell::parts_place::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::parts::{row_chip, row_reason, row_sentence};
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
@@ -257,7 +257,7 @@ fn heading(ui: &mut Ui, shown: &ImportSet) {
 
 /// Which column is what (a table): the source key the map is saved as, the columns with their first value and the field
 /// each goes to, what the shared sizes do, and the map's refusal.
-fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts::PartsMap, events: &mut Vec<Event>) {
+fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts_map::PartsMap, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     crate::parts_sheet::group_heading(
         ui,

@@ -48,7 +48,10 @@ mod clipboard;
 mod copies;
 // The canvas context menu's entries that fit the thing under the pointer.
 mod context_menu;
+pub mod part_chooser;
 pub mod parts;
+pub mod parts_map;
+pub mod parts_place;
 mod schematic;
 pub mod start;
 // What File ▸ Import… takes and the state of its cards and jobs.
@@ -421,7 +424,7 @@ pub enum Dialog {
     },
     /// Choose part…: the part selection dialog, a 640-px form with the search, the filters, the result list
     /// and Choose.
-    PartChoose(Box<parts::part_dialog::PartChooser>),
+    PartChoose(Box<part_chooser::PartChooser>),
     /// File ▸ Import… of EPLAN data: the Data Portal terms notice, the parts an EDZ or a parts XML holds, or
     /// the mappings that fit a report spreadsheet.
     ImportEplan {

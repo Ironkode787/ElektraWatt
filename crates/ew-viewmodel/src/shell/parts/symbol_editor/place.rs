@@ -11,7 +11,7 @@
 //! symbol, or given to the piece. `parts.back` leaves the drawing, which stays in hand.
 
 use crate::shell::Frame;
-use crate::shell::parts::parts_place::Origin;
+use crate::shell::parts_place::{Origin, SymbolFound};
 use crate::shell::symbol_editor::{
     BOX, BusDrawing, Drawing, GRID_STEPS, PageDrawing, PieceDrawing, SymbolEditor, name_words, symbol_error,
     what_kinds, words,
@@ -885,12 +885,7 @@ impl ShellModel {
     /// The Symbols shelf (doc 07 §5.3): the symbols of the installed libraries and those only in the project, whose
     /// name or what it is holds every word of `query`, in `scope` (`project`: those the project holds; `mine`: his
     /// own); those he drew lately first, the rest by name.
-    pub(crate) fn symbols_found(
-        &self,
-        query: &str,
-        scope: ew_api::parts::PartScope,
-    ) -> Vec<super::super::parts_place::SymbolFound> {
-        use super::super::parts_place::SymbolFound;
+    pub(crate) fn symbols_found(&self, query: &str, scope: ew_api::parts::PartScope) -> Vec<SymbolFound> {
         use ew_api::parts::PartScope;
         use schema::{Kind, LibDocument};
         let Some(session) = self.parts_session() else {

@@ -15,7 +15,7 @@
 use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::offer_view_words;
-use ew_viewmodel::shell::parts::part_dialog::{PART_ROWS, PartChooser};
+use ew_viewmodel::shell::part_chooser::{PART_ROWS, PartChooser};
 use ew_viewmodel::strings;
 use ew_viewmodel::{count_key, key};
 use serde_json::json;

@@ -1486,7 +1486,7 @@ pub(super) fn parts_writable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The open sheet of Parts, over the libraries alone or in a writable project.
-fn open_sheet(m: &ShellModel) -> Result<&crate::shell::parts::parts_place::OpenSheet, Text> {
+fn open_sheet(m: &ShellModel) -> Result<&crate::shell::parts_place::OpenSheet, Text> {
     parts_writable(m)?;
     m.parts_place()
         .and_then(|p| p.sheet.as_ref())
