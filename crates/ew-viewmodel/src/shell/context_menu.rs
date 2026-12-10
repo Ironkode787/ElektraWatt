@@ -25,7 +25,7 @@
 use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, TableRep, Uuid};
 use serde_json::{Value, json};
 
-use super::{Outcome, ShellModel};
+use super::{Frame, Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
 use crate::shell::plc;
 use crate::shell::whole::Whole;
@@ -834,7 +834,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Frame {
     /// The place of node `id` among its siblings under `parent` (`None`: the roots) of the aspect `aspect` (its word), in
     /// the one order of the structure (`Session::structure_nodes`, the panel's), and their number, itself included.
     fn sibling_place(&self, aspect: &str, id: Uuid, parent: Option<Uuid>) -> (usize, usize) {
@@ -862,7 +864,9 @@ impl ShellModel {
             siblings.len(),
         )
     }
+}
 
+impl ShellModel {
     /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
     /// `LayoutSpace`, `Section`, `Page`).
     fn structure_row_fits(&self, node: &NavNode, out: &mut Vec<ActionItem>) {
@@ -1342,7 +1346,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Frame {
     /// Whether an electrical (multi-line) page is in front: Draw solenoid and Draw the plug draw there,
     /// and say "on this page…".
     fn electrical_in_front(&self) -> bool {
@@ -1359,7 +1365,9 @@ impl ShellModel {
             key!("canvas-plug-draw")
         }
     }
+}
 
+impl ShellModel {
     /// The row of a valve's coil in the Devices list (it offered Location… only): its solenoid's entry
     /// ([`Self::solenoid_entry`]) and Go to the valve, as the coil's own symbol offers; nothing for another function.
     fn coil_row_entries(&self, function: Uuid, out: &mut Vec<ActionItem>) {
@@ -1623,7 +1631,9 @@ impl ShellModel {
         };
         out.extend(item);
     }
+}
 
+impl Frame {
     /// The device of a navigator row: its first placement's function and symbol (the main function's first), else its
     /// main function.
     fn row_device<'a>(&self, device: Uuid, node: &NavNode) -> DeviceThing<'a> {
