@@ -216,9 +216,11 @@ pub fn json_words(value: &Value) -> String {
     }
 }
 
-/// A point (`[x, y]` in nanometres) in millimetres, as its editor reads it back: `20.000, 15.000 mm`.
+/// A point (`[x, y]` in nanometres) in millimetres as a sheet shows a length ([`ew_derive::text::mm_sheet`], at most
+/// two decimals), as its editor reads it back: `20, 15.5 mm`.
 fn point_text(x: i64, y: i64) -> String {
-    format!("{}, {} mm", ew_derive::mm_padded(x), ew_derive::mm_padded(y))
+    let mm = |nm: i64| ew_derive::text::mm_sheet(i128::from(nm), false);
+    format!("{}, {} mm", mm(x), mm(y))
 }
 
 /// A page's drawing scale in the words its title block prints and its editor reads back:
@@ -265,7 +267,7 @@ fn length_source_text(cx: &dyn DisplayCx, value: &Value) -> Option<String> {
 }
 
 /// A rectangle (`[[x1, y1], [x2, y2]]` in nanometres, a legend's area) as its place and size in millimetres, as its
-/// editor reads it back: `20.000, 15.000 mm · 60.000 × 40.000 mm`; `None` for any other JSON value.
+/// editor reads it back, each length as a sheet shows it: `20, 15 mm · 60 × 40 mm`; `None` for any other JSON value.
 fn rect_text(value: &Value) -> Option<String> {
     let corner = |i: usize| -> Option<(i64, i64)> {
         let p = value.get(i)?.as_array().filter(|p| p.len() == 2)?;
@@ -278,8 +280,8 @@ fn rect_text(value: &Value) -> Option<String> {
     Some(format!(
         "{} · {} × {} mm",
         point_text(x1, y1),
-        ew_derive::mm_padded(x2.checked_sub(x1)?),
-        ew_derive::mm_padded(y2.checked_sub(y1)?)
+        ew_derive::text::mm_sheet(i128::from(x2.checked_sub(x1)?), false),
+        ew_derive::text::mm_sheet(i128::from(y2.checked_sub(y1)?), false)
     ))
 }
 

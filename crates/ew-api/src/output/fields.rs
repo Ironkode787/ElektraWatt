@@ -68,7 +68,8 @@ pub enum FieldType {
     Csa,
     /// A length in nanometres, edited in millimetres.
     Nm,
-    /// A point or an offset in nanometres (`[x, y]`), shown and typed in millimetres (`20.000, 15.000 mm`).
+    /// A point or an offset in nanometres (`[x, y]`), shown and typed in millimetres (`20, 15.5 mm`, at most two
+    /// decimals, as a sheet shows a length).
     Point,
     /// A calendar date, stored `YYYY-MM-DD`, shown and typed in the project's date format.
     Date,
@@ -1171,7 +1172,7 @@ mod tests {
         assert!(parse(range, "[100, 199]").is_err());
         assert_eq!(
             format_with(&Cx, &FieldType::Point, &json!([137_583_333, 0])),
-            "137.583333, 0.000 mm"
+            "137.58, 0 mm"
         );
     }
 

@@ -53,11 +53,8 @@ pub(super) fn route_in_cells(q: &Q, c: Id<Connection>, built: &mut [Built]) {
             .and_then(|page| q.get::<ew_derive::CellOf>((page, *point)).as_ref().clone());
         *text = cell.map_or_else(
             || {
-                format!(
-                    "{}, {}",
-                    ew_derive::mm_padded(point.x.0),
-                    ew_derive::mm_padded(point.y.0)
-                )
+                let mm = |nm: i64| ew_derive::text::mm_sheet(i128::from(nm), false);
+                format!("{}, {}", mm(point.x.0), mm(point.y.0))
             },
             |cell| cell.to_string(),
         );

@@ -333,18 +333,6 @@ pub fn mm_hundredth(nm: i64) -> String {
     format!("{sign}{}.{:02}", hundredths / 100, hundredths % 100)
 }
 
-/// A length in millimetres with three decimals, more when not exact (`40.000`, `0.0005`): the property fields.
-pub fn mm_padded(nm: i64) -> String {
-    let sign = if nm < 0 { "-" } else { "" };
-    let abs = nm.unsigned_abs();
-    let (mm, frac) = (abs / 1_000_000, abs % 1_000_000);
-    let mut digits = format!("{frac:06}");
-    while digits.len() > 3 && digits.ends_with('0') {
-        digits.pop();
-    }
-    format!("{sign}{mm}.{digits}")
-}
-
 /// A length in millimetres cut at the micrometre: whole millimetres without decimals, else up to three decimals
 /// without trailing zeros (`40`, `37.5`; a negative length under a micrometre `-0`): the panel page's dimensions.
 pub fn mm_truncated(n: Nm) -> String {

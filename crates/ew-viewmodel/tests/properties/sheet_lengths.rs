@@ -3,7 +3,7 @@
 
 //! A length in a sheet shows at most two decimals of a millimetre (`ew_api::output::mm_sheet`) while the stored value
 //! stays exact: a field's row (a drawn line's stroke width, as an import writes one) and a layout row (a rail's start)
-//! with a value to the micrometre, each opened and left as shown, write nothing.
+//! with a value to the micrometre, and a point row (a free text's place), each opened and left as shown, write nothing.
 
 use crate::common;
 
@@ -95,5 +95,42 @@ fn a_layout_rows_length_shows_two_decimals_and_an_untouched_editor_writes_nothin
     let before = shell.recorded_commands().len();
     assert_eq!(edit_untouched(&mut shell, start), before, "nothing written");
     assert_eq!(row(&shell, start).0, "20.12 mm");
+    shell.shutdown();
+}
+
+/// A free text placed at a QET point (111.125, 148.166667 mm) shows its place to the hundredth, as every length of a
+/// sheet; its editor left as shown writes nothing and the place stays to the nanometre.
+#[test]
+fn a_point_row_shows_two_decimals_and_an_untouched_editor_writes_nothing() {
+    let tmp = Tmp::new("sheet-length-point");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    let items = |s: &ShellModel| -> Vec<String> {
+        let page = s.canvas().expect("102").page();
+        page.tables.items.iter().map(|i| i.id.to_string()).collect()
+    };
+    let (page, held) = (
+        shell.canvas().expect("102").page().tables.page.to_string(),
+        items(&shell),
+    );
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "item.place", "params": {"page": page,
+            "kind": {"free_text": {"text": "Note", "at": [111_125_000, 148_166_667]}}}}),
+    );
+    let text = items(&shell)
+        .into_iter()
+        .find(|i| !held.contains(i))
+        .expect("the text");
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(&mut shell, "select.set", json!({ "ids": [text] }));
+    let at = "page_item/kind.free_text.at";
+    assert_eq!(
+        row(&shell, at),
+        ("111.13, 148.17 mm".to_owned(), json!([111_125_000, 148_166_667]))
+    );
+    let before = shell.recorded_commands().len();
+    assert_eq!(edit_untouched(&mut shell, at), before, "nothing written");
+    assert_eq!(row(&shell, at).1, json!([111_125_000, 148_166_667]));
     shell.shutdown();
 }

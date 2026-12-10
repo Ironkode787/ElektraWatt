@@ -267,7 +267,7 @@ pub use labels::{
 pub use marking::{MarkedBy, MarkerText, NotMarked, marker_end_text, shorten, wire_marker_part};
 pub use text::{
     awg_gauge, bus_address, channel_address, channel_address_words, colour_code_text, colour_text, csa_text,
-    csa_with_unit, mm_exact, mm_hundredth, mm_micro, mm_padded, mm_tenth, mm_tenth_float, mm_tenth_short,
+    csa_with_unit, mm_exact, mm_hundredth, mm_micro, mm_tenth, mm_tenth_float, mm_tenth_short,
     mm_truncated, potential_type_code, profile_colour_words, slot_short, slot_text,
 };
 pub use text_frame::{TextFrame, slot_shown, tag_slot_shown, terminal_symbol, text_frame};

@@ -17,14 +17,14 @@ fn a_rectangle_shows_and_is_typed_as_its_place_and_size_in_mm() {
     let stored = json!([[20_000_000, 15_500_000], [80_000_000, 55_500_000]]);
     assert_eq!(
         format_field_value(&rect.ty, &stored),
-        "20.000, 15.500 mm · 60.000 × 40.000 mm"
+        "20, 15.5 mm · 60 × 40 mm"
     );
     let s = crate::common::sample();
     let value = |text: &str| {
         s.parse_field_input("report_block", "embedded.rect", text)
             .map(|p| p.value)
     };
-    assert_eq!(value("20.000, 15.500 mm · 60.000 × 40.000 mm").unwrap(), stored);
+    assert_eq!(value("20, 15.5 mm · 60 × 40 mm").unwrap(), stored);
     assert_eq!(value("20, 15,5 · 60 x 40 mm").unwrap(), stored);
     // JSON is no reading of a rectangle; a size of nothing is refused in words.
     assert!(value(&stored.to_string()).is_err());
