@@ -457,7 +457,7 @@ impl ShellModel {
             let out = self.new_layout_page(&location_code);
             if out != Outcome::Done {
                 if made {
-                    let _ = self.act_undo();
+                    let _ = run_handler!(self, "edit.undo", &Map::new());
                 }
                 return self.layout_form_done(ACTION, out);
             }
@@ -468,7 +468,7 @@ impl ShellModel {
         // All or nothing: a refused enclosure takes back the layout page and the location node made for it.
         if out != Outcome::Done {
             for _ in 0..(usize::from(made) + usize::from(paged)) {
-                let _ = self.act_undo();
+                let _ = run_handler!(self, "edit.undo", &Map::new());
             }
         }
         let out = self.layout_form_done(ACTION, out);
@@ -522,7 +522,7 @@ impl ShellModel {
             "title".into(),
             strings::shipped_render_map(&strings::keyed(key!("enclosure-layout-title"), vec![code.into()])),
         );
-        self.act_page_new(&p)
+        run_handler!(self, "page.new", &p)
     }
 
     /// Draws the enclosure `tag` of the location `code` on the panel layout page shown, or on a new one after it
@@ -548,7 +548,7 @@ impl ShellModel {
             .is_some_and(|page| self.show_surface(page, surface))
         {
             if new_page {
-                let _ = self.act_undo();
+                let _ = run_handler!(self, "edit.undo", &Map::new());
             }
             return self.layout_form_done(action, Outcome::refused(key!("reason-no-panel-page")));
         }
@@ -1145,7 +1145,7 @@ impl ShellModel {
                     p.session.fold_last_step();
                 }
             } else {
-                let _ = self.act_undo();
+                let _ = run_handler!(self, "edit.undo", &Map::new());
             }
         }
         if out == Outcome::Done {

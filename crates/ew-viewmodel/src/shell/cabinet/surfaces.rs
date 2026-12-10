@@ -12,6 +12,7 @@ use ew_api::output::{Id, SurfaceOffer};
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 
@@ -147,7 +148,7 @@ impl ShellModel {
         page.insert("folio".into(), Value::String(folio));
         page.insert("type".into(), Value::String("panel_layout".into()));
         page.insert("title".into(), ml_title);
-        let out = self.act_page_new(&page);
+        let out = run_handler!(self, "page.new", &page);
         if out != Outcome::Done {
             self.take_back(steps);
             return self.layout_form_done(ACTION, out);
@@ -289,7 +290,7 @@ impl ShellModel {
     /// Undoes the last `steps` steps of an act that could not finish (all or nothing).
     fn take_back(&mut self, steps: usize) {
         for _ in 0..steps {
-            let _ = self.act_undo();
+            let _ = run_handler!(self, "edit.undo", &Map::new());
         }
     }
 

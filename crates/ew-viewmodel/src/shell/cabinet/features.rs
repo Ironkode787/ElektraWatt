@@ -10,6 +10,7 @@ use ew_units::{Nm, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 
@@ -347,7 +348,11 @@ impl ShellModel {
         match self.list_folio(&["hole_table"]) {
             Some(folio) => self.open_list(&folio),
             None if self.mode == Mode::Gui => {
-                self.act_report_block_new(&Map::from_iter([("kind".to_owned(), Value::from("hole_table"))]))
+                run_handler!(
+                    self,
+                    "report_block.new",
+                    &Map::from_iter([("kind".to_owned(), Value::from("hole_table"))])
+                )
             }
             None => Outcome::refused(key!("reason-no-hole-table")),
         }

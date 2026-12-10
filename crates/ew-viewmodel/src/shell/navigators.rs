@@ -1894,7 +1894,7 @@ impl ShellModel {
             self.set_cursor(kind, &key);
             let mut q = Map::new();
             q.insert("cables".into(), Value::String(format!("id:{cable}")));
-            return self.act_place_glands(&q);
+            return run_handler!(self, "tool.place_glands", &q);
         }
         // Enter on an unplaced terminal row arms the Place tool with its terminal's main function on the
         // page of the focused tab (the drop of the row onto a canvas does the same).

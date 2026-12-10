@@ -23,6 +23,7 @@ use ew_units::{Nm, Pose3, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::shell::navigation::bump;
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -1452,7 +1453,7 @@ impl ShellModel {
             }],
         });
         if gone != Outcome::Done {
-            let _ = self.act_undo();
+            let _ = run_handler!(self, "edit.undo", &Map::new());
             return gone;
         }
         if self.revision() != rev
