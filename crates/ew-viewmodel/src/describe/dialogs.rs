@@ -3,8 +3,8 @@
 
 //! The describe text's lines of the dialog on show, one step per dialog that needs more than a few.
 
-use super::*;
 #[allow(clippy::wildcard_imports)]
+use super::*;
 use crate::shell::pages;
 
 pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
