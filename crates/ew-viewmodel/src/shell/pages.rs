@@ -6,15 +6,15 @@
 // The dialog and the card this area alone opens, held by `Dialog::Pages` and `CardOrigin::Pages`.
 pub mod dialogs;
 // Copy pages… (doc 06 §3.6).
-pub(in crate::shell) mod page_copy;
-pub(in crate::shell) mod structure;
+mod page_copy;
+mod structure;
 pub mod text_styles;
-pub(in crate::shell) mod title_block;
+mod title_block;
 // Edit frame: the frame and its title block changed on the page (doc 09 §3.9).
 pub mod frame_edit;
 // List columns… and Rows of your own… of the list on show (doc 09 §3.8).
-pub(in crate::shell) mod list_look;
-pub(in crate::shell) mod revision;
+mod list_look;
+mod revision;
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;

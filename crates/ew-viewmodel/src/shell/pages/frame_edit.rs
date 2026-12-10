@@ -95,7 +95,7 @@ impl Area<State> {
     }
 
     /// What is chosen on the frame while Edit frame is active; `None` while another tool is.
-    pub fn frame_choice(&self) -> Option<&FrameChoice> {
+    pub(in crate::shell) fn frame_choice(&self) -> Option<&FrameChoice> {
         self.tools.tool.frame_choice()
     }
 
@@ -117,7 +117,7 @@ impl Area<State> {
 
     /// Whether the pointer is on the title block or the rulers of the page in view (where a double click with Select
     /// changes the frame).
-    pub fn pointer_on_frame(&self) -> bool {
+    pub(in crate::shell) fn pointer_on_frame(&self) -> bool {
         let Some(c) = self.canvas() else {
             return false;
         };
@@ -131,7 +131,7 @@ impl Area<State> {
     }
 
     /// The card's sentence: which frame the page prints on and where a change shows.
-    pub fn frame_card(&self, facts: &FrameFacts) -> String {
+    pub(crate) fn frame_card(&self, facts: &FrameFacts) -> String {
         let what = if facts.block_local && facts.frame_local {
             key!("frame-card-own")
         } else {
@@ -773,7 +773,7 @@ impl Area<State> {
 
     /// What a cell's Shows offers, in words with their values: the paths of the title block in their groups, the fields of
     /// the project's own, New field of your own…, Company logo, A picture… and Text only (doc 09 §3.9).
-    pub fn shows_choices(&self) -> Vec<(String, Value)> {
+    fn shows_choices(&self) -> Vec<(String, Value)> {
         let mut out: Vec<(String, Value)> = super::title_block::shows_paths()
             .into_iter()
             .map(|(path, words)| (words, Value::String(path)))
@@ -1380,7 +1380,7 @@ impl Area<State> {
     /// Title block ▸ Its own (`own`): a copy of the block for this frame alone (`form.make_own`, the frame forked first
     /// when it is not the project's own); Shared with the other frames: the frame names the block the frame defaults
     /// share again (`form.edit`), the copy staying unused until purged.
-    pub(in crate::shell) fn frame_block_own(&mut self, own: bool) -> Outcome {
+    fn frame_block_own(&mut self, own: bool) -> Outcome {
         let Some(facts) = self.frame_facts() else {
             return Outcome::refused(key!("reason-frame-none"));
         };

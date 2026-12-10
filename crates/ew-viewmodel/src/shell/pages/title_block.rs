@@ -36,7 +36,7 @@ const AUTHOR_ROLE: &str = "author";
 
 /// The group of the Shows chooser a path stands in, by its scope: Project, Page (the page and the document), Revision,
 /// People.
-pub(crate) fn shows_group(path: &str) -> Key<'static> {
+fn shows_group(path: &str) -> Key<'static> {
     match path.split('.').next() {
         Some("page" | "doc") => key!("shows-group-page"),
         Some("revision") => key!("shows-group-revision"),
@@ -55,7 +55,7 @@ const ADDRESS: &[(&str, Key<'static>)] = &[
 
 /// The paths a cell's Shows offers in words, in their groups' order (Project, Page, Revision, People): each path of
 /// [`FIELDS`] as "Project · Drawing number", each person's name and address parts as "People · Customer ▸ City".
-pub(crate) fn shows_paths() -> Vec<(String, String)> {
+pub(super) fn shows_paths() -> Vec<(String, String)> {
     let group = |path: &str| strings::text(shows_group(path));
     let mut out: Vec<(String, String)> = Vec::new();
     for g in ["project", "page", "revision"] {
@@ -223,7 +223,7 @@ impl Area<State> {
 
     /// The Title block fields form's line over its fields: that the texts a template writes itself stay as
     /// it holds them.
-    pub fn title_block_notes(&self) -> Vec<String> {
+    pub(crate) fn title_block_notes(&self) -> Vec<String> {
         let Some((_, facts, _)) = self.title_block_fields() else {
             return Vec::new();
         };

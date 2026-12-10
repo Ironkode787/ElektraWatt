@@ -39,15 +39,15 @@ use crate::strings;
 use crate::strings::Key;
 
 /// The action of Approve revision.
-pub(crate) const APPROVE: &str = "revision.approve";
+const APPROVE: &str = "revision.approve";
 /// The action of Release revision.
-pub(crate) const RELEASE: &str = "revision.release";
+const RELEASE: &str = "revision.release";
 /// The action of Withdraw revision.
-pub(crate) const WITHDRAW: &str = "revision.withdraw";
+const WITHDRAW: &str = "revision.withdraw";
 /// The action of Set revision author.
-pub(crate) const SET_AUTHOR: &str = "revision.set_author";
+const SET_AUTHOR: &str = "revision.set_author";
 /// The action of the incomplete-release offer.
-pub(crate) const INCOMPLETE: &str = "revision.incomplete";
+const INCOMPLETE: &str = "revision.incomplete";
 /// The `how` of completing an incomplete release.
 const COMPLETE: &str = "complete";
 /// The `how` of discarding an incomplete release's archive.
@@ -155,7 +155,7 @@ fn io_cause(kind: std::io::ErrorKind) -> &'static str {
 }
 
 /// The release's housekeeping warning in words with the file name only, its cause from the error's kind.
-pub(crate) fn trouble_text(t: &ReleaseTrouble) -> String {
+fn trouble_text(t: &ReleaseTrouble) -> String {
     let key = match t.what {
         TroubleKind::RecordNotRemoved => key!("release-trouble-not-removed"),
         TroubleKind::RecordsNotRead => key!("release-trouble-not-read"),
@@ -304,7 +304,7 @@ impl Area<State> {
     }
 
     /// Where the open project's revision stands (`Session::revision_standing`): the status bar's revision field.
-    pub fn revision_standing(&self) -> Option<ew_api::RevisionStanding> {
+    pub(crate) fn revision_standing(&self) -> Option<ew_api::RevisionStanding> {
         self.project.as_ref()?.session.revision_standing()
     }
 
@@ -405,7 +405,7 @@ impl Area<State> {
     }
 
     /// The step the open revision dialog offers beside Close, while it cannot go on.
-    pub fn revision_step(&self) -> Option<RevisionStep> {
+    pub(crate) fn revision_step(&self) -> Option<RevisionStep> {
         self.revision
             .step
             .filter(|_| self.in_revision_form() && self.revision.blocked)
@@ -413,7 +413,7 @@ impl Area<State> {
 
     /// What the incomplete-release offer lets the person do: complete the release with the archive, discard the
     /// archive (each `false` when the release refuses it).
-    pub fn incomplete_choices(&self) -> (bool, bool) {
+    pub(crate) fn incomplete_choices(&self) -> (bool, bool) {
         self.revision
             .incomplete
             .as_ref()
@@ -477,7 +477,7 @@ impl Area<State> {
     /// Drains `Session::take_release_troubles` and shows each warning once as a Messages
     /// entry (severity Warning, rule column "Release", the file name only), with one toast that points to Messages. An
     /// empty drain shows nothing.
-    pub(in crate::shell) fn drain_release_troubles(&mut self) {
+    fn drain_release_troubles(&mut self) {
         let Some(project) = &self.project else {
             return;
         };

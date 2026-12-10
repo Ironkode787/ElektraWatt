@@ -48,7 +48,7 @@ impl Whole {
         self.lens::<pages::State>().frame_cell_editor()
     }
     /// pages' `frame_choice`.
-    pub fn frame_choice(&self) -> Option<&FrameChoice> {
+    pub(in crate::shell) fn frame_choice(&self) -> Option<&FrameChoice> {
         self.lens::<pages::State>().frame_choice()
     }
     /// pages' `frame_choose`.
@@ -123,7 +123,7 @@ impl Whole {
         self.lens::<pages::State>().page_copy_toast(card)
     }
     /// pages' `pointer_on_frame`.
-    pub fn pointer_on_frame(&self) -> bool {
+    pub(in crate::shell) fn pointer_on_frame(&self) -> bool {
         self.lens::<pages::State>().pointer_on_frame()
     }
     /// pages' `released_labels`.
@@ -143,7 +143,7 @@ impl Whole {
         self.lens_mut::<pages::State>().revision_opened(integrity)
     }
     /// pages' `revision_standing`.
-    pub fn revision_standing(&self) -> Option<ew_api::RevisionStanding> {
+    pub(crate) fn revision_standing(&self) -> Option<ew_api::RevisionStanding> {
         self.lens::<pages::State>().revision_standing()
     }
     /// pages' `row_offer`.

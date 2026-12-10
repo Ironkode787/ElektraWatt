@@ -63,7 +63,7 @@ pub fn group_words(group: TextStyleGroup) -> &'static str {
 
 /// A typeface's name: the choice word of its member's word (`choice-narrow`), the standard face's for a face of a
 /// newer format.
-pub fn face_words(face: &Typeface) -> String {
+pub(super) fn face_words(face: &Typeface) -> String {
     strings::choice_text(face.word().unwrap_or("standard"))
 }
 
