@@ -792,7 +792,7 @@ impl Area<State> {
 
     /// The representations of the page shown that the selection names by reference: for a selected device or function
     /// the page tables do not list, the representations drawing it; empty when nothing of the selection is drawn here.
-    pub(super) fn drawn_reps_of_selection(&self) -> Vec<EntityRef> {
+    fn drawn_reps_of_selection(&self) -> Vec<EntityRef> {
         let Some(page) = self.canvas().map(|c| Arc::clone(c.page())) else {
             return Vec::new();
         };
@@ -1221,7 +1221,7 @@ impl Area<State> {
 
     /// A pending drag or keyboard move whose selection changed or whose representations are gone is escaped at the end
     /// of the dispatch that changed them: its ghost, readout and preview go.
-    pub(super) fn cancel_stale_move(&mut self) {
+    fn cancel_stale_move(&mut self) {
         let stale = self
             .with_tool(|t, cx| {
                 t.as_any_mut()
@@ -1240,7 +1240,7 @@ impl Area<State> {
 
     /// The place tool's shape after a new revision: read once again through the per-revision cache, so
     /// a library update reaches the floating symbol; nothing else of the tool changes.
-    pub(super) fn refresh_place_shape(&mut self) {
+    fn refresh_place_shape(&mut self) {
         if self.tools.tool.name() != "place" {
             return;
         }

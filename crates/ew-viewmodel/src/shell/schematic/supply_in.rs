@@ -31,7 +31,7 @@ const SUPPLY_IN: &str = "ip.supply_in";
 impl Area<State> {
     /// The selected interruption points of the page shown (their functions) and whether every one has the supply
     /// mark already; `None` when the selection holds anything else or nothing.
-    pub(in crate::shell) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {
+    pub(super) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {
         let c = self.canvas()?;
         let t = &c.page().tables;
         let kinds = selection_kinds(&self.tools.selection, t);
@@ -65,7 +65,7 @@ impl Area<State> {
 
     /// Remove the supply mark, for selected interruption points that all have it (the right-click menu's entry after
     /// [`Self::supply_in_item`]); `None` otherwise.
-    pub fn supply_remove_item(&self) -> Option<ActionItem> {
+    pub(in crate::shell) fn supply_remove_item(&self) -> Option<ActionItem> {
         let (_, marked) = self.selected_supply_points()?;
         let mut item = self.menu_item(SUPPLY_IN).filter(|_| marked)?;
         item.label = strings::text(key!("supply-in-remove")).to_owned();
@@ -76,7 +76,7 @@ impl Area<State> {
     /// For selected supply points that all have the mark: Take out of its group where one of them stands in
     /// a group, else, for two or more, Group these supply points; `None` otherwise (the right-click menu's entry after
     /// [`Self::supply_remove_item`]).
-    pub fn supply_group_item(&self) -> Option<ActionItem> {
+    pub(in crate::shell) fn supply_group_item(&self) -> Option<ActionItem> {
         let (points, marked) = self.selected_supply_points()?;
         let session = self.project_session().filter(|_| marked)?;
         let grouped = points.iter().any(|p| !session.supply_group(*p).is_empty());
@@ -93,7 +93,7 @@ impl Area<State> {
 
     /// The form's proposals: where the project supply's origin is, when it names one, else a location named after
     /// the supply; and the device there, the origin's, else the feeder's terminal strip.
-    pub(in crate::shell) fn supply_in_proposal(&self) -> (String, String) {
+    pub(super) fn supply_in_proposal(&self) -> (String, String) {
         let proposal = || {
             (
                 strings::text(key!("supply-in-location-proposal")).to_owned(),

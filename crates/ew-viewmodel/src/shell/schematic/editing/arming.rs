@@ -26,7 +26,7 @@ impl Area<State> {
     // Arming
 
     /// The catalogue strip named by `param`: its ID, or its tag as the page prints it.
-    pub(in crate::shell) fn catalogue_strip(cat: &PlaceCatalogue, param: &str) -> Option<usize> {
+    pub(in crate::shell::schematic) fn catalogue_strip(cat: &PlaceCatalogue, param: &str) -> Option<usize> {
         cat.strips
             .iter()
             .position(|st| st.id.to_string() == param)
@@ -43,13 +43,13 @@ impl Area<State> {
     /// no device of that letter prints on the page (FR-NUM-007 fills gaps). `None` off a schematic page (a cable: and a
     /// bus layout), or on a folio that is not a whole number, where the scheme's `{page}` is not the folio as
     /// written.
-    pub(in crate::shell) fn tag_example(&self, aspect: &str, letter: &str) -> Option<String> {
+    pub(in crate::shell::schematic) fn tag_example(&self, aspect: &str, letter: &str) -> Option<String> {
         self.tag_example_except(aspect, letter, None)
     }
 
     /// [`Self::tag_example`] with the device `except` left out: a cable the same step removes (a bus line's
     /// cable replaced), whose tag the numbering gives again.
-    pub(in crate::shell) fn tag_example_except(
+    pub(in crate::shell::schematic) fn tag_example_except(
         &self,
         aspect: &str,
         letter: &str,
@@ -89,7 +89,7 @@ impl Area<State> {
 
     /// A refusal whose text names action `action`'s first key: the first of `keys` formatted with it, or the second
     /// when the action has no key.
-    pub(super) fn refused_with_key(&self, keys: (Key<'_>, Key<'_>), action: &str) -> Outcome {
+    fn refused_with_key(&self, keys: (Key<'_>, Key<'_>), action: &str) -> Outcome {
         Outcome::Failed {
             message: text_with_key(keys, &crate::command_bar::key_of(self, action)),
         }

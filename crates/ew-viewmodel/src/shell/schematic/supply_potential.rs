@@ -57,7 +57,7 @@ pub struct SupplyPanel {
 /// `L1`, `L2`, `L3` (a phase, at `phase`, the project supply's voltage), `L` (a phase), `N`, `PE`, `PEN`, `L+`, `L-`,
 /// `M`, `0V` or `0VDC` (the 0 V), or `<n>V` (`24V`: a plus of that voltage, DC; `<n>VAC`: a phase of it); anything
 /// else tells nothing (empty texts).
-pub fn from_name(name: &str, phase: Option<&str>) -> (String, String) {
+fn from_name(name: &str, phase: Option<&str>) -> (String, String) {
     let upper = name.trim().to_uppercase().replace('\u{2212}', "-");
     // The part before a dash that has something after it ("L-" is the minus itself).
     let head = match upper.find('-') {
@@ -162,7 +162,7 @@ impl Area<State> {
 
     /// After a commit (`after_commit`): the supply marks the commit placed on the page shown (a representation of an
     /// external point it made or made external) whose potential has no type yet open the panel, in the window only.
-    pub(in crate::shell) fn after_supply_marks(&mut self, before: &PageTables, now: &PageTables) {
+    pub(super) fn after_supply_marks(&mut self, before: &PageTables, now: &PageTables) {
         if self.mode != Mode::Gui || self.dialog.is_some() {
             return;
         }

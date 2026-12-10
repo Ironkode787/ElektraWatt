@@ -706,7 +706,7 @@ impl Area<State> {
 
     /// The name in words of symbol `key` from the cached place catalogue (M39: the Place HUD names the symbol, not
     /// its key); `None` when the catalogue is not cached, lacks the symbol, or the symbol has no name.
-    pub fn symbol_title(&self, key: &str) -> Option<String> {
+    pub(crate) fn symbol_title(&self, key: &str) -> Option<String> {
         let (_, cat) = self.tools.catalogue.as_ref()?;
         cat.symbols
             .iter()
@@ -737,7 +737,7 @@ impl Area<State> {
     }
 
     /// The shape of symbol copy `key` (its ID text), through the per-revision cache; `fetch` reads it.
-    pub(in crate::shell) fn cached_shape(
+    fn cached_shape(
         &mut self,
         key: String,
         fetch: impl FnOnce(&Session) -> Option<SymbolShape>,
@@ -815,7 +815,7 @@ impl Area<State> {
     }
 
     /// The shape of an embedded catalogue symbol.
-    pub(in crate::shell) fn row_shape(&mut self, row: &CatalogueSymbol) -> Option<Arc<SymbolShape>> {
+    pub(super) fn row_shape(&mut self, row: &CatalogueSymbol) -> Option<Arc<SymbolShape>> {
         let copy = row.copy?;
         self.cached_shape(copy.to_string(), |s| s.symbol_shape(copy))
     }
@@ -844,7 +844,7 @@ impl Area<State> {
     // Host commits
 
     /// A host commit: the tool's commit path; a failure shows its message in the banner.
-    pub(in crate::shell) fn host_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {
+    pub(super) fn host_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {
         let out = self.run_commit(cmd);
         if let Outcome::Failed { message } = &out {
             self.show_banner(key!("banner-host-commit"), &[cmd.name(), message]);
@@ -856,10 +856,7 @@ impl Area<State> {
     /// embed yet, the one its embedding gives it; and the library documents (`copies`) that the command using it
     /// carries, so that the embedding is part of that command's transaction (one undo step, and the
     /// recorded command replays without a library). Nothing is committed here.
-    pub(in crate::shell) fn starter_row(
-        &mut self,
-        key: &str,
-    ) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
+    pub(super) fn starter_row(&mut self, key: &str) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
         let no_row = Outcome::refused(key!("reason-unknown-symbol"));
         let cat = self
             .catalogue()

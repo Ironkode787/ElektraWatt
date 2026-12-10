@@ -371,7 +371,7 @@ impl Area<State> {
     /// one reference (at that location, when one is named) has it. `Err` carries the outcome: a
     /// text no reference has fails with a message that lists the labels the project has; a label two
     /// references share is refused with `reason-external-ambiguous`.
-    pub(in crate::shell) fn resolve_external(&self, s: &str) -> Result<IpExternal, Outcome> {
+    pub(super) fn resolve_external(&self, s: &str) -> Result<IpExternal, Outcome> {
         let s = s.strip_prefix("id:").unwrap_or(s).trim();
         let choices = self.external_choices();
         if let Some((id, label)) = choices.iter().find(|(id, _)| id.eq_ignore_ascii_case(s)) {

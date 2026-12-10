@@ -26,16 +26,16 @@ use ew_api::AnyCommand;
 
 /// The names of a terminal's designation in `place.pick` and `picker.choose`: `terminal_designation`, and
 /// `designation`, its old name (the old name invited a device tag).
-pub(in crate::shell) const TERMINAL_DESIGNATION: [&str; 2] = ["terminal_designation", "designation"];
+pub(super) const TERMINAL_DESIGNATION: [&str; 2] = ["terminal_designation", "designation"];
 
 /// Terminal…'s Part "No part" (a form sends no empty field).
 const NO_PART: &str = "none";
 
 /// The most terminals one click of Terminal…'s Place lays in a row.
-pub(in crate::shell) const TERMINAL_ROW_MAX: u32 = 100;
+pub(super) const TERMINAL_ROW_MAX: u32 = 100;
 
 /// The widest spacing of a terminal row, in grid steps.
-pub(in crate::shell) const TERMINAL_SPACING_MAX: u32 = 8;
+pub(super) const TERMINAL_SPACING_MAX: u32 = 8;
 
 /// The terminal designation of `p`: `terminal_designation`, else its old name `designation`.
 pub(in crate::shell) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str>, Outcome> {
@@ -141,7 +141,7 @@ impl Area<State> {
     /// A valve terminal placed as its positions: the result line `text` with how many positions it has and how
     /// many are empty, then, while another valve terminal of the project is drawn on no fluid page (made as a station
     /// first), that one and how to draw it: the sentences, in their order.
-    pub(in crate::shell) fn terminal_placed_words(
+    pub(super) fn terminal_placed_words(
         &self,
         text: String,
         device: Option<Uuid>,
@@ -263,7 +263,7 @@ impl Area<State> {
     /// alone: its strip's tag, each clamp letter with where it is drawn (above, below, left, right of the other) and
     /// what the strip's wires make it (`Session::terminal_sides`, the papers' reading), and, for a terminal with no wire
     /// yet, that its row turns to its first wire; `None` without one, or where a side has no lettered clamp.
-    pub fn terminal_sides_hint(&self) -> Option<String> {
+    pub(crate) fn terminal_sides_hint(&self) -> Option<String> {
         let tables = Arc::clone(&self.canvas()?.page().tables);
         let selected = |id| self.tools.selection.items.contains(&EntityRef(id));
         let rep = tables
@@ -568,7 +568,7 @@ impl Area<State> {
     /// The pitch of strip `strip` (its device ID text) on the page shown, in grid steps: the least distance between two
     /// of its terminals standing in one row there; `None` for a strip with fewer than two terminals in a row there (a
     /// strip already drawn keeps its pitch when a terminal is added to it).
-    pub(in crate::shell) fn strip_pitch(&self, strip: &str) -> Option<u32> {
+    pub(super) fn strip_pitch(&self, strip: &str) -> Option<u32> {
         let page = self.canvas()?.page();
         let step = page.snapper.page_of_index(1).max(1);
         let q = self.project_session()?.query();
@@ -853,7 +853,7 @@ impl Area<State> {
     /// The strip tag of a terminal placement after a new revision: read from the place catalogue (cached per
     /// revision, so a dispatch that changes nothing reads nothing), because a new strip prints its tag only once its
     /// first terminal numbers it.
-    pub(in crate::shell) fn refresh_strip_tag(&mut self) {
+    pub(super) fn refresh_strip_tag(&mut self) {
         // After an Undo or a Redo the designation is the catalogue's again (the lowest free).
         let reread = std::mem::take(&mut self.tools.reread_designation);
         let strip = self
@@ -900,7 +900,7 @@ impl Area<State> {
     /// the same point (it lands on the next free point the row's spacing right of a terminal of its strip). Undo and
     /// Redo take the row whole (`row_steps`), and Select takes over: one click places the count once (four clicks with
     /// How many 4 gave sixteen terminals).
-    pub(in crate::shell) fn place_terminal_row(&mut self) {
+    pub(super) fn place_terminal_row(&mut self) {
         let rest = |s: &mut Self| {
             s.with_tool(|t, _| {
                 t.as_any_mut()

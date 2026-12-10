@@ -23,7 +23,7 @@ use ew_api::commands::{DrawToIp, MarkSupplyIn, PlaceIp};
 /// The marks of a system's word (`supply_1p`, `supply_3p`, `supply_3p_no_n`, `supply_dc`); `supply_own` takes the
 /// names typed, separated by
 /// commas or spaces. `None` for any other word or no name.
-pub fn supply_names(system: &str, own: Option<&str>) -> Option<Vec<String>> {
+fn supply_names(system: &str, own: Option<&str>) -> Option<Vec<String>> {
     let names: Vec<String> = match system {
         "supply_1p" => ["L", "N", "PE"].map(str::to_owned).to_vec(),
         "supply_3p" => ["L1", "L2", "L3", "N", "PE"].map(str::to_owned).to_vec(),

@@ -234,18 +234,18 @@ pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
 
 /// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
 /// part (the start `cable`), never names a part (a part number has no angle brackets).
-pub const NEW_CABLE_TYPE: &str = "<new cable type>";
+pub(in crate::shell) const NEW_CABLE_TYPE: &str = "<new cable type>";
 
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
-pub const NEW_BUS_PART: &str = "<new bus part>";
+pub(in crate::shell) const NEW_BUS_PART: &str = "<new bus part>";
 
 /// The action of Supply.
 pub(in crate::shell) const SUPPLY_PLACE: &str = "supply.place";
 
 /// The form's names field comes with Own, right after the system, and goes with another system ("Own names
 /// (for Own)" stood in every form and two runs did not understand it).
-pub(in crate::shell) fn own_names_field(form: &mut FormDialog) {
+fn own_names_field(form: &mut FormDialog) {
     if form.action != SUPPLY_PLACE {
         return;
     }

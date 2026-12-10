@@ -273,7 +273,7 @@ impl Area<State> {
     /// One field of a potential definition as typed (`name`, `ptype` as printed, `L+`; `voltage` as printed, `24 V
     /// DC`), as the command's value, with the `env.ac_dc` the voltage's current sets; a text the field does not take
     /// fails with the field's words (`param`, as the form labels it). Define potential… and the supply marks' panel.
-    pub(crate) fn potential_field(
+    pub(super) fn potential_field(
         &self,
         param: &str,
         path: &str,

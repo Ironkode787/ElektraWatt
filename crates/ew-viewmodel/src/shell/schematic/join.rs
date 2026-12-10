@@ -155,7 +155,7 @@ impl Area<State> {
     /// `place.pick device=<tag>`: the join target on the device for symbol row `i`. A device with no unplaced
     /// function of the symbol's FnDef takes it as a new auxiliary function: a contact, or a symbol of another kind that
     /// draws the device once more, which a terminal, a strip or a cable never takes.
-    pub(in crate::shell) fn pick_join_device(
+    pub(super) fn pick_join_device(
         &mut self,
         cat: &PlaceCatalogue,
         i: usize,
@@ -203,7 +203,7 @@ impl Area<State> {
     /// `place.pick function=<tag>[:<slot>]`: the unplaced function of the symbol's FnDef that the text names. The
     /// whole text is read as a device first (a terminal's tag holds a `:`), else the part after the last `:` is the
     /// slot (the function's CP designations joined by `-`, `13-14`).
-    pub(in crate::shell) fn pick_function_tag(
+    pub(super) fn pick_function_tag(
         &mut self,
         cat: &PlaceCatalogue,
         i: usize,
@@ -324,7 +324,7 @@ impl Area<State> {
     /// The devices the placed symbol `rep` (of device `own`, drawing a function of FnDef `fndef`) can join, one row per
     /// device (its first slot, else auxiliary), its own device left out: the rows of [`Self::open_rep_join`]'s chooser,
     /// and whether the canvas menu offers Join device….
-    pub(crate) fn rep_join_rows(&self, rep: Uuid, own: Uuid, fndef: Uuid) -> Vec<ChooserRow> {
+    pub(in crate::shell) fn rep_join_rows(&self, rep: Uuid, own: Uuid, fndef: Uuid) -> Vec<ChooserRow> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -547,7 +547,7 @@ impl Area<State> {
     /// placement of that entry of that part fills, as its ID text, its tag and that function's ID text; of several
     /// devices the first in natural tag order. A contact of -102K1's part picked in the device browser fills -102K1's
     /// free contact instead of making a second relay.
-    pub(crate) fn template_slots(&self) -> BTreeMap<(Uuid, u16), (String, String, String)> {
+    pub(super) fn template_slots(&self) -> BTreeMap<(Uuid, u16), (String, String, String)> {
         let mut out = BTreeMap::new();
         let Some(project) = &self.project else {
             return out;
@@ -599,7 +599,7 @@ impl Area<State> {
     /// that are still unplaced keep their order (a chosen slot stays first until it is filled); new ones follow. A
     /// join a part's placement made goes back to placing a new device of the part once the part's slots are filled:
     /// the part has no more of that function.
-    pub(in crate::shell) fn refresh_join_target(&mut self) {
+    pub(super) fn refresh_join_target(&mut self) {
         let Some((device, fndef, before)) = self.place_tool().and_then(|p| match p.target() {
             PlaceTarget::Join { device, slots, .. } => Some((device.clone(), p.shape().fndef, slots.clone())),
             _ => None,
@@ -641,7 +641,7 @@ impl Area<State> {
     /// Arms the active Place tool, just armed for a part's template entry `template` of part copy `part`, with the
     /// join of the device that has that entry unplaced ([`Self::template_slots`]); the part's placement stays its
     /// "New device" (J). Nothing changes when no device has it.
-    pub(in crate::shell) fn join_template_slot(&mut self, part: Uuid, template: u16) {
+    pub(super) fn join_template_slot(&mut self, part: Uuid, template: u16) {
         let Some((device, tag, function)) = self.template_slots().remove(&(part, template)) else {
             return;
         };
