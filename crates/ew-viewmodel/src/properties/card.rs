@@ -4,8 +4,8 @@
 //! The inline preview card of the property grid and of the windows that open one (the find pane's replace, Parts,
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
-use ew_api::AnyCommand;
 use ew_api::commands::{RenumberDevices, RenumberPages};
+use ew_api::{AnyCommand, MacroConflict};
 
 use super::*;
 use crate::shell::CardOrigin;
@@ -356,6 +356,20 @@ pub struct PartCard {
     pub blocked: Option<ew_api::CmdError>,
 }
 
+impl PartCard {
+    /// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words in
+    /// the window's language, a sentence that starts with a capital; `None` where the project takes the change.
+    pub fn blocked_words(&self) -> Option<String> {
+        self.blocked.as_ref().map(|e| {
+            let words = crate::shell::tools::command_error_words(e);
+            let mut chars = words.chars();
+            chars
+                .next()
+                .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+        })
+    }
+}
+
 /// What a macro card inserts and the conflicts it lists.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MacroInsert {
@@ -378,6 +392,38 @@ pub struct MacroInsert {
     /// The conflicts as the session lists them, the refusals first (`Session::macro_conflicts`);
     /// [`MacroInsert::conflict_lines`] words them where they are drawn.
     pub conflicts: Vec<ew_api::MacroConflict>,
+}
+
+impl MacroInsert {
+    /// The conflicts in the window's language, the refusals first: worded where they are drawn, so an open card follows
+    /// a language switch.
+    pub fn conflict_lines(&self) -> Vec<String> {
+        conflict_words(&self.conflicts)
+    }
+}
+
+/// The conflicts of a macro card in words, the refusals first, each on a row of its own: a prevent rule's finding as a
+/// command's text on its own row is worded ([`row_words`](crate::shell::tools::row_words)).
+pub(crate) fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
+    let mut refused = Vec::new();
+    let mut other = Vec::new();
+    for c in conflicts {
+        match c {
+            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::row_words(text)),
+            MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
+            MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
+                crate::count_key!("macro-conflict-pairs"),
+                *with,
+                &[name],
+            )),
+            MacroConflict::Address(a) => other.push(strings::format(key!("macro-conflict-address"), &[a])),
+            MacroConflict::ProcessTag(t) => {
+                other.push(strings::format(key!("macro-conflict-process-tag"), &[t]))
+            }
+        }
+    }
+    refused.extend(other);
+    refused
 }
 
 /// One variable's ad-hoc value field on a macro card: a typed value is a literal of `macro.insert`, which wins

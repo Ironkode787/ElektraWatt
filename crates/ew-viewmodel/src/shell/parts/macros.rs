@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::output::{LibraryCopyDetail, MacroDetail, MacroThumbnail, NavRole, NavTable, PageRow, Uuid};
-use ew_api::{AnyCommand, InsertAt, MacroConflict, MacroScope, MacroSpec, MacroValues, Submit};
+use ew_api::{AnyCommand, InsertAt, MacroScope, MacroSpec, MacroValues, Submit};
 use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
@@ -89,38 +89,6 @@ fn var_type(path: &str, ty: &ew_api::output::FieldType) -> &'static str {
             _ => "text",
         },
     }
-}
-
-impl MacroInsert {
-    /// The conflicts in the window's language, the refusals first: worded where they are drawn, so an open card follows
-    /// a language switch.
-    pub fn conflict_lines(&self) -> Vec<String> {
-        conflict_words(&self.conflicts)
-    }
-}
-
-/// The conflicts of a macro card in words, the refusals first, each on a row of its own: a prevent rule's finding as a
-/// command's text on its own row is worded ([`row_words`](crate::shell::tools::row_words)).
-fn conflict_words(conflicts: &[MacroConflict]) -> Vec<String> {
-    let mut refused = Vec::new();
-    let mut other = Vec::new();
-    for c in conflicts {
-        match c {
-            MacroConflict::Refused { text, .. } => refused.push(crate::shell::tools::row_words(text)),
-            MacroConflict::Tag(t) => other.push(strings::format(key!("macro-conflict-tag"), &[t])),
-            MacroConflict::Pairs { name, with } => other.push(strings::format_counted(
-                crate::count_key!("macro-conflict-pairs"),
-                *with,
-                &[name],
-            )),
-            MacroConflict::Address(a) => other.push(strings::format(key!("macro-conflict-address"), &[a])),
-            MacroConflict::ProcessTag(t) => {
-                other.push(strings::format(key!("macro-conflict-process-tag"), &[t]))
-            }
-        }
-    }
-    refused.extend(other);
-    refused
 }
 
 /// A typed text as the JSON value `macro.insert` coerces for a variable of type `ty`: `bool`
@@ -1307,6 +1275,8 @@ impl ShellModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::properties::conflict_words;
+    use ew_api::MacroConflict;
 
     /// [`slots_arg`] worded now.
     fn slots_text(items: &[Value], comma: bool) -> Option<String> {

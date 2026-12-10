@@ -561,17 +561,3 @@ impl ShellModel {
         Outcome::Done
     }
 }
-
-impl PartCard {
-    /// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words in
-    /// the window's language, a sentence that starts with a capital; `None` where the project takes the change.
-    pub fn blocked_words(&self) -> Option<String> {
-        self.blocked.as_ref().map(|e| {
-            let words = crate::shell::tools::command_error_words(e);
-            let mut chars = words.chars();
-            chars
-                .next()
-                .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
-        })
-    }
-}
