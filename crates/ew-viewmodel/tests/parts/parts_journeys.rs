@@ -610,7 +610,10 @@ fn a_sheets_refusal_follows_a_language_switch() {
     let mut s = project(&tmp);
     make(&mut s, "device", "CON-18-24", &[]);
     done(&mut s, "parts.new", json!({"start": "device"}));
-    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "CON-18-24")]);
+    fill(
+        &mut s,
+        &[("manufacturer", "Example"), ("part_number", "CON-18-24")],
+    );
     assert!(s.dispatch("parts.save", &json!({})) != ew_viewmodel::shell::Outcome::Done);
     let foot = |s: &ShellModel| {
         s.parts_place()
@@ -666,7 +669,9 @@ fn an_update_of_one_copy_drawn_otherwise_counts_one() {
     done(&mut s, "parts.find", json!({"text": "CON-9", "scope": "mine"}));
     let mine = (s.parts_place().expect("Parts").found.iter())
         .find_map(|f| match f.offer.pick {
-            ew_viewmodel::ew_api::PartPick::Library { library, item } => Some(format!("lib:{library}/{item}")),
+            ew_viewmodel::ew_api::PartPick::Library { library, item } => {
+                Some(format!("lib:{library}/{item}"))
+            }
             ew_viewmodel::ew_api::PartPick::Held(_) => None,
         })
         .expect("My parts holds it");
@@ -683,11 +688,7 @@ fn an_update_of_one_copy_drawn_otherwise_counts_one() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    done(
-        &mut s,
-        "file.open",
-        json!({"dir": p, "read_only": false}),
-    );
+    done(&mut s, "file.open", json!({"dir": p, "read_only": false}));
     done(&mut s, "navigator.show", json!({"kind": "libraries"}));
     done(&mut s, "libraries.update", json!({}));
     let records = (s.property_grid().card())
@@ -704,7 +705,9 @@ fn an_update_of_one_copy_drawn_otherwise_counts_one() {
     assert!(line.ends_with(" \u{b7} 1 library item"), "{line}");
     let described = s.describe();
     assert!(
-        described.lines().any(|l| l.trim_start().starts_with("summary records 1 ")),
+        described
+            .lines()
+            .any(|l| l.trim_start().starts_with("summary records 1 ")),
         "{described}"
     );
     done(&mut s, "preview.apply", json!({}));

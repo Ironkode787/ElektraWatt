@@ -640,7 +640,9 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
     done(&mut s, "symbol.select", json!({"items": "all"}));
     for action in ["cut", "paste", "duplicate", "delete"] {
         assert_eq!(
-            s.symbol_refusal(action).as_ref().map(ew_viewmodel::strings::render),
+            s.symbol_refusal(action)
+                .as_ref()
+                .map(ew_viewmodel::strings::render),
             Some(locked.clone()),
             "{action}"
         );
@@ -663,7 +665,8 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
             "{action}"
         );
     }
-    let nothing_copied = ew_viewmodel::strings::render(&s.symbol_refusal("paste").expect("nothing copied yet"));
+    let nothing_copied =
+        ew_viewmodel::strings::render(&s.symbol_refusal("paste").expect("nothing copied yet"));
     assert_eq!(
         crate::common::failed(&mut s, "symbol.paste", json!({})),
         nothing_copied
@@ -691,7 +694,10 @@ fn a_starter_symbols_note_and_menu_follow_a_language_switch() {
             .symbol_editor()
             .and_then(|e| e.locked.as_ref().map(ew_viewmodel::strings::render))
             .expect("a starter symbol is not his");
-        let cut = s.symbol_refusal("cut").as_ref().map(ew_viewmodel::strings::render);
+        let cut = s
+            .symbol_refusal("cut")
+            .as_ref()
+            .map(ew_viewmodel::strings::render);
         (note, cut)
     };
     let (english, cut) = said(&s);
@@ -1109,7 +1115,12 @@ fn open_in_parts_opens_the_library_s_current_version_of_a_placed_symbol() {
         .expect("the test copy");
     done(&mut s, "parts.open", json!({"symbol": format!("id:{test_copy}")}));
     assert_eq!(
-        s.symbol_editor().expect("the drawing").locked.as_ref().map(ew_viewmodel::strings::render).as_deref(),
+        s.symbol_editor()
+            .expect("the drawing")
+            .locked
+            .as_ref()
+            .map(ew_viewmodel::strings::render)
+            .as_deref(),
         Some(ew_viewmodel::strings::text(ew_viewmodel::key!(
             "parts-symbol-lock-project"
         ))),
