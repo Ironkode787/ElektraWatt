@@ -690,7 +690,12 @@ impl Area<State> {
     /// Escape on the wizard (`ui.dismiss`): its Close, which asks as Close does; Escape on that question is its Stay,
     /// as Escape cancels a question.
     pub(crate) fn dismiss_wizard(&mut self) -> Outcome {
-        let closing = self.state().onboarding.wizard.as_ref().is_some_and(Wizard::closing);
+        let closing = self
+            .state()
+            .onboarding
+            .wizard
+            .as_ref()
+            .is_some_and(Wizard::closing);
         let answer = closing.then(|| ("answer".to_owned(), Value::from("stay")));
         self.act_wizard_cancel(&answer.into_iter().collect())
     }

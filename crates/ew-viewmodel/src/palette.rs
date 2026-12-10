@@ -216,8 +216,9 @@ pub fn class<'a>(query: &str, names: impl IntoIterator<Item = &'a str>) -> u8 {
         .into_iter()
         .map(|name| {
             let s: Vec<char> = name.chars().collect();
-            let starts_at =
-                |j: usize| s.len() >= j + q.len() && s[j..j + q.len()].iter().map(|&c| fold(c)).eq(q.iter().copied());
+            let starts_at = |j: usize| {
+                s.len() >= j + q.len() && s[j..j + q.len()].iter().map(|&c| fold(c)).eq(q.iter().copied())
+            };
             if starts_at(0) {
                 0
             } else if (1..s.len()).any(|j| word_start(&s, j) && starts_at(j)) {

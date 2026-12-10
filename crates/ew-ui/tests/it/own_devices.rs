@@ -501,7 +501,11 @@ fn the_station_chooser_closes_when_its_station_s_button_attached_the_card() {
     );
     assert_ne!(outcome, Outcome::Done);
     d.settle();
-    assert_eq!(d.shell_mut().dialog().cloned(), chooser, "refused, the chooser stays");
+    assert_eq!(
+        d.shell_mut().dialog().cloned(),
+        chooser,
+        "refused, the chooser stays"
+    );
     let shell = d.shell_mut();
     assert!(
         shell.dialog_refusal().or(shell.message_banner()).is_some(),

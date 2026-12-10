@@ -667,6 +667,10 @@ fn rack_leads_its_query_and_runs_on_the_selected_station() {
     assert!(entries[0].enabled, "{:?}", entries[0].reason);
     assert_eq!(s.run_palette_selection(), Outcome::Done);
     assert!(s.palette().is_none());
-    assert_eq!(s.station_page_folio(), Some("104"), "the station's view, over its page");
+    assert_eq!(
+        s.station_page_folio(),
+        Some("104"),
+        "the station's view, over its page"
+    );
     s.shutdown();
 }

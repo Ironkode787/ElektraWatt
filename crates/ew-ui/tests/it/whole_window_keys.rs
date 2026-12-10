@@ -112,7 +112,10 @@ fn tab_shows_its_focus_on_the_wizard_and_enter_presses_the_focused_button() {
     settle(&mut h);
     let rect = wizard_close(&h);
     tab_to(&mut h, rect);
-    assert!(h.state().shell().palette().is_none(), "Tab passed the command search");
+    assert!(
+        h.state().shell().palette().is_none(),
+        "Tab passed the command search"
+    );
     assert!(ringed(&h, rect), "the focused Close shows its focus ring");
     press(&mut h, Modifiers::SHIFT, Key::Tab);
     assert!(
@@ -179,7 +182,10 @@ fn every_stop_of_tab_on_the_way_to_the_wizard_shows_its_ring() {
     dispatch(&mut h, "tools.company_standard", json!({}));
     settle(&mut h);
     // The bar's foot: the first stop below it is the wizard's.
-    let bar = h.get_by_label(strings::text(key!("commandbar-search"))).rect().bottom();
+    let bar = h
+        .get_by_label(strings::text(key!("commandbar-search")))
+        .rect()
+        .bottom();
     for _ in 0..40 {
         press(&mut h, Modifiers::NONE, Key::Tab);
         let (label, rect) = focused(&h).expect("Tab gave the focus to a control");

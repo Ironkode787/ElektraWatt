@@ -109,7 +109,10 @@ fn a_double_click_on_a_title_block_cell_gives_the_caption_field_the_keyboard() {
         });
     }
     h.step();
-    assert!(h.state().shell().frame_cell_editor().is_some(), "the second press opened the editor");
+    assert!(
+        h.state().shell().frame_cell_editor().is_some(),
+        "the second press opened the editor"
+    );
     h.step();
     h.event(egui::Event::PointerButton {
         pos,

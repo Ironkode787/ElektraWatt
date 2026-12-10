@@ -42,7 +42,10 @@ fn a_stock_row_is_dragged_to_another_place_and_clicked_open() {
     settle(&mut h);
     let numbers = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| -> Vec<(String, String)> {
         let found = &h.state().shell().parts_place().expect("Parts").found;
-        found.iter().map(|f| (f.offer.kind.clone(), f.offer.part_number.clone())).collect()
+        found
+            .iter()
+            .map(|f| (f.offer.kind.clone(), f.offer.part_number.clone()))
+            .collect()
     };
     let before = numbers(&h);
     let (kind, first) = before[0].clone();
@@ -51,7 +54,7 @@ fn a_stock_row_is_dragged_to_another_place_and_clicked_open() {
         .expect("two parts of one kind in the sample's stock");
     let centre = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, number: &str| {
         let c = h.get_by_label_contains(number).rect().center();
-        Pos2::new(c.x as f32, c.y as f32)
+        Pos2::new(c.x, c.y)
     };
     let press = |pos, pressed| Event::PointerButton {
         pos,
@@ -72,7 +75,11 @@ fn a_stock_row_is_dragged_to_another_place_and_clicked_open() {
     settle(&mut h);
     let after = numbers(&h);
     let kind_order: Vec<&String> = after.iter().filter(|(k, _)| *k == kind).map(|(_, n)| n).collect();
-    assert_eq!(kind_order[..2], [&second, &first], "dropped on the first, it goes first");
+    assert_eq!(
+        kind_order[..2],
+        [&second, &first],
+        "dropped on the first, it goes first"
+    );
     let at = centre(&h, &first);
     h.event(Event::PointerMoved(at));
     h.run_ok();
@@ -80,7 +87,15 @@ fn a_stock_row_is_dragged_to_another_place_and_clicked_open() {
     h.event(press(at, false));
     settle(&mut h);
     let place = h.state().shell().parts_place().expect("Parts");
-    let copy = place.found.iter().find(|f| f.offer.part_number == first).map(|f| f.copy);
-    assert_eq!(place.sheet.as_ref().map(|o| o.sheet.copy), copy, "the click opened its part");
+    let copy = place
+        .found
+        .iter()
+        .find(|f| f.offer.part_number == first)
+        .map(|f| f.copy);
+    assert_eq!(
+        place.sheet.as_ref().map(|o| o.sheet.copy),
+        copy,
+        "the click opened its part"
+    );
     h.state_mut().shell_mut().shutdown();
 }

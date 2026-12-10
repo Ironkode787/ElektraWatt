@@ -137,7 +137,8 @@ impl DialogSpec {
     /// Import and Export, Text styles' Standard sizes, About's Documentation): its actions leave it open, as does a
     /// button that [`DialogButton::stays`]. The buttons at the footer's left answer nothing.
     pub(crate) fn answered_by(&self, action: &str) -> bool {
-        let runs = |b: &DialogButton| !b.stays && matches!(b.answer, DialogAnswer::Action(a, _) if a == action);
+        let runs =
+            |b: &DialogButton| !b.stays && matches!(b.answer, DialogAnswer::Action(a, _) if a == action);
         self.danger.as_ref().is_some_and(runs)
             || (!self.primary.cancels() && std::iter::once(&self.primary).chain(&self.secondary).any(runs))
     }

@@ -753,10 +753,18 @@ fn rack_typed_into_the_palette_and_enter_open_the_selected_station_s_rack() {
     use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "104");
-    let reps: Vec<String> = (h.state().shell().canvas().expect("page 104").page().tables.reps.iter())
-        .filter(|r| r.device.is_some())
-        .map(|r| r.id.to_string())
-        .collect();
+    let reps: Vec<String> = (h
+        .state()
+        .shell()
+        .canvas()
+        .expect("page 104")
+        .page()
+        .tables
+        .reps
+        .iter())
+    .filter(|r| r.device.is_some())
+    .map(|r| r.id.to_string())
+    .collect();
     let station = reps.into_iter().find(|rep| {
         dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
         canvas_menu(h.state().shell(), MenuSpot::Object, None)
@@ -773,7 +781,13 @@ fn rack_typed_into_the_palette_and_enter_open_the_selected_station_s_rack() {
         h.run_ok();
     }
     settle(&mut h);
-    let first = h.state().shell().palette_entries().into_iter().next().expect("an entry");
+    let first = h
+        .state()
+        .shell()
+        .palette_entries()
+        .into_iter()
+        .next()
+        .expect("an entry");
     assert_eq!((first.id.as_str(), first.enabled), ("plc.rack_editor", true));
     h.key_press(Key::Enter);
     settle(&mut h);

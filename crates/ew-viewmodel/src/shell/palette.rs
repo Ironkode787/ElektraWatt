@@ -15,7 +15,8 @@ use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu, PaletteEntry, 
 use crate::glossary;
 use crate::key;
 use crate::palette::{
-    FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, class, form_plan, order, rank, score, split_prefix,
+    FormPlan, MAX_OBJECTS, PaletteForm, Prefix, RECENT_SHOWN, class, form_plan, order, rank, score,
+    split_prefix,
 };
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
@@ -295,7 +296,10 @@ impl Whole {
                 };
                 ranked.push(Ranked {
                     // Read before the entry takes the panel's label.
-                    class: class(query, std::iter::once(button.label.as_str()).chain(aliases.iter().copied())),
+                    class: class(
+                        query,
+                        std::iter::once(button.label.as_str()).chain(aliases.iter().copied()),
+                    ),
                     entry: PaletteEntry {
                         run: PaletteRun::Panel(button.word),
                         label: button.label,
@@ -339,11 +343,18 @@ impl Whole {
     /// ([`Whole::menu_fits`], read once into `fits`), with its parameters and whether it can run; `None` for any other
     /// action and where no entry or several fit (a fluid line offers each medium), and the palette says to use its
     /// menu.
-    fn aimed_by_selection(&self, fits: &std::cell::OnceCell<Vec<ActionItem>>, meta: &ActionMeta) -> Option<ActionItem> {
+    fn aimed_by_selection(
+        &self,
+        fits: &std::cell::OnceCell<Vec<ActionItem>>,
+        meta: &ActionMeta,
+    ) -> Option<ActionItem> {
         if form_plan(meta) != FormPlan::Disabled(key!("reason-palette-needs-file")) {
             return None;
         }
-        let mut of = fits.get_or_init(|| self.menu_fits(None)).iter().filter(|i| i.id == meta.id);
+        let mut of = fits
+            .get_or_init(|| self.menu_fits(None))
+            .iter()
+            .filter(|i| i.id == meta.id);
         match (of.next(), of.next()) {
             (Some(item), None) => Some(item.clone()),
             _ => None,
@@ -662,7 +673,8 @@ impl Whole {
                 }
                 // Report block… found by a list's name rather than by its own opens its form on that list; an action
                 // that needs its target runs on the one the selection gives it.
-                let aimed = actions::find(id).and_then(|meta| self.aimed_by_selection(&std::cell::OnceCell::new(), meta));
+                let aimed = actions::find(id)
+                    .and_then(|meta| self.aimed_by_selection(&std::cell::OnceCell::new(), meta));
                 let params = (id == "report_block.new")
                     .then(|| self.report_kind_searched())
                     .flatten()
