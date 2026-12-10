@@ -353,10 +353,11 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
             }
         });
     }
+    // The refusal or the error stands as a line of its own: it starts as a sentence, as a dialog's does.
     if let Some(error) = &form.error {
         ui.horizontal(|ui| {
             ui.add_space(t.space_3);
-            crate::components::live_line(ui, error, true);
+            crate::components::live_line(ui, &ew_viewmodel::strings::sentence_start(error), true);
         });
     }
     // The form says how it applies and how it goes back, in the hint style (`type.small`, tertiary).
