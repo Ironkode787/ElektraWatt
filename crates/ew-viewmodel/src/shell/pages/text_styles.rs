@@ -68,7 +68,7 @@ pub(super) fn face_words(face: &Typeface) -> String {
 }
 
 /// A cap height in mm with at most two decimals, trailing zeros left out, as the UI language writes it (`1,8`).
-pub fn height_text(cap: Nm) -> String {
+fn height_text(cap: Nm) -> String {
     let hundredths = (cap.0 + 5_000) / 10_000;
     let mut text = format!("{}.{:02}", hundredths / 100, hundredths % 100);
     while text.ends_with('0') {
@@ -81,7 +81,7 @@ pub fn height_text(cap: Nm) -> String {
 }
 
 /// A typed height (`2.5`, `2,5`, `2.5 mm`) as a cap height in nm; `None` when it is no positive number of mm.
-pub fn parse_height(text: &str) -> Option<Nm> {
+fn parse_height(text: &str) -> Option<Nm> {
     let t = text.trim();
     let t = t.strip_suffix("mm").unwrap_or(t).trim().replace(',', ".");
     let (whole, frac) = t.split_once('.').unwrap_or((&t, ""));
@@ -165,7 +165,7 @@ fn prints_words(key: &str) -> &'static str {
 
 /// The page's rows of `styles` (the project's effective table), in the order of [`GROUPS`] and, inside a group, the
 /// table's.
-pub fn rows_of(styles: &[EffectiveStyle]) -> Vec<TextStyleRow> {
+fn rows_of(styles: &[EffectiveStyle]) -> Vec<TextStyleRow> {
     let lang = strings::rule_language();
     let mut rows: Vec<TextStyleRow> = styles
         .iter()

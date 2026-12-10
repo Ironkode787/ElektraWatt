@@ -29,15 +29,15 @@ use ew_api::commands::EditForm;
 use ew_api::commands::MakeFormOwn;
 
 /// A chosen cell's Text row: its label.
-pub const TEXT_ROW: &str = "frame/cell.text";
+const TEXT_ROW: &str = "frame/cell.text";
 /// A chosen cell's Shows row: the value it prints.
-pub const SHOWS_ROW: &str = "frame/cell.shows";
+const SHOWS_ROW: &str = "frame/cell.shows";
 /// A chosen cell's Text size row.
-pub const SIZE_ROW: &str = "frame/cell.size";
+const SIZE_ROW: &str = "frame/cell.size";
 /// A chosen cell's Alignment row.
-pub const ALIGN_ROW: &str = "frame/cell.align";
+const ALIGN_ROW: &str = "frame/cell.align";
 /// The frame's Title block row: Shared with the other frames, or Its own.
-pub const TITLE_BLOCK_ROW: &str = "frame/frame.title_block";
+const TITLE_BLOCK_ROW: &str = "frame/frame.title_block";
 
 /// The alignments a cell takes, by the stored word.
 const ALIGNS: &[(&str, crate::strings::Key<'static>)] = &[

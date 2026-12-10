@@ -51,7 +51,7 @@ pub enum PagesCardOrigin {
 
 impl PagesCardOrigin {
     /// The transcript's word (`page-copy`).
-    pub(crate) fn word(&self) -> &'static str {
+    pub(in crate::shell) fn word(&self) -> &'static str {
         match self {
             PagesCardOrigin::PageCopy { .. } => "page-copy",
         }
