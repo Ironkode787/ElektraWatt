@@ -1912,7 +1912,7 @@ impl ShellModel {
             self.set_cursor(kind, &key);
             let mut q = Map::new();
             q.insert("function".into(), Value::String(terminal.to_string()));
-            return self.act_place_pick(&q);
+            return run_handler!(self, "place.pick", &q);
         }
         let Some(open) = node.open.clone() else {
             // A finding with no page to open (a project-wide one, such as EW-CORE-061 or EW-RDS-002, or a device drawn
@@ -2313,7 +2313,11 @@ impl ShellModel {
         if self.page_rows().get(self.page_index()).map(|r| &r.kind) != Some(&ew_api::PageType::BusTopology) {
             return Outcome::refused(key!("reason-port-bus-page"));
         }
-        self.act_place_pick(&json_map(json!({ "device": device, "port": port })))
+        run_handler!(
+            self,
+            "place.pick",
+            &json_map(json!({ "device": device, "port": port }))
+        )
     }
 }
 

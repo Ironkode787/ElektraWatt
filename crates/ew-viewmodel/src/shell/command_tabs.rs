@@ -103,7 +103,7 @@ impl ShellModel {
         if out != Outcome::Done {
             return out;
         }
-        self.act_picker_category(&params(json!({ "to": category })))
+        run_handler!(self, "picker.category", &params(json!({ "to": category })))
     }
 }
 

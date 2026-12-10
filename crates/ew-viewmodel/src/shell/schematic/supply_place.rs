@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::shell::forms::SUPPLY_PLACE;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::tools::supply_place::{SupplyPlan, SupplyTool};
 use ew_api::commands::{DrawToIp, MarkSupplyIn, PlaceIp};
@@ -198,7 +199,7 @@ impl ShellModel {
         if out == Outcome::Done && self.revision() != rev {
             self.fold_step();
         }
-        let _ = self.act_tool("select");
+        let _ = run_handler!(self, "tool.select", &Map::new());
         out
     }
 

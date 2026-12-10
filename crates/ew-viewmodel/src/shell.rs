@@ -1332,7 +1332,7 @@ impl ShellModel {
     pub(crate) fn act_tool_finish(&mut self, _p: &Map<String, Value>) -> Outcome {
         let idle = self.tools.tool.name() == "select" && self.tools.tool.state() == "idle";
         if idle && self.text_edit_target().is_ok() {
-            self.act_text_edit()
+            crate::shell::whole::run_handler!(self, "text.edit", &Map::new())
         } else if idle && self.rename_pin_at_pointer() {
             // A double click on a pin of a drawn box renames it in place.
             Outcome::Done
