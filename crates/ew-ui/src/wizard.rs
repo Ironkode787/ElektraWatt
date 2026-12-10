@@ -18,7 +18,7 @@ use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
     CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
-    fields_of, validate_field, xref_example,
+    fields_of, level_sentence, validate_field, xref_example,
 };
 use serde_json::{Value, json};
 
@@ -120,7 +120,7 @@ fn choice_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, choices:
         if ui.radio(*choice == value, text).clicked() && *choice != value {
             set(events, meta.key, choice);
         }
-        if level && let Some(sentence) = ew_viewmodel::shell::level_sentence(choice) {
+        if level && let Some(sentence) = level_sentence(choice) {
             under(ui, &t, sentence);
         }
     }

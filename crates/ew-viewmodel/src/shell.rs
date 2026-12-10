@@ -87,7 +87,6 @@ mod row_ops;
 mod table;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod what_picker;
-pub use crate::wizard::{CHECK_LEVELS, level_sentence};
 pub use start::templates::{NewProjectDialog, StartLine, TemplateRow, TemplatesDialog};
 pub mod outputs;
 pub mod properties;
