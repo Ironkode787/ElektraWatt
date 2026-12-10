@@ -46,7 +46,7 @@ use ew_api::commands::ArrangeIps;
 use ew_api::commands::ContinueIp;
 
 /// EW's interruption-point forms: the source form, the target form, and the documents to embed.
-type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
+pub(in crate::shell) type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
 
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
 type ArrangeKey = (Option<String>, String, Uuid, (i64, i64));

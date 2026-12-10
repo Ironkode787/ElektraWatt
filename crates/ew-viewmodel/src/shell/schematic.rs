@@ -27,4 +27,5 @@ mod join;
 mod strip_editor;
 // The fields of the shell that only this area names.
 mod state;
+pub(in crate::shell) use interruption::IpForms;
 pub(crate) use state::State;

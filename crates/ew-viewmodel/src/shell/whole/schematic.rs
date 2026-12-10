@@ -6,12 +6,13 @@
 
 use std::sync::Arc;
 
-use ew_api::output::{PlaceCatalogue, SymbolShape, Uuid};
+use ew_api::output::{PlaceCatalogue, Uuid};
 use serde_json::Value;
 
 use super::Whole;
 use crate::actions::ActionItem;
 use crate::shell::schematic;
+use crate::shell::schematic::IpForms;
 use crate::shell::schematic::drawing::TextPopup;
 use crate::shell::schematic::supply_potential::SupplyPanel;
 use crate::shell::tools::IpPoint;
@@ -122,9 +123,7 @@ impl Whole {
         self.lens_mut::<schematic::State>().ip_drop_refused(ev)
     }
     /// schematic's `ip_forms`.
-    pub(in crate::shell) fn ip_forms(
-        &mut self,
-    ) -> Result<(Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>), Outcome> {
+    pub(in crate::shell) fn ip_forms(&mut self) -> Result<IpForms, Outcome> {
         self.lens_mut::<schematic::State>().ip_forms()
     }
     /// schematic's `ip_placed_text`.
