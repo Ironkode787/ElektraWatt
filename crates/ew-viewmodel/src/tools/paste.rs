@@ -115,7 +115,11 @@ impl PasteTool {
     fn corners(&self) -> (Vec<(i64, i64)>, Vec<(i64, i64)>) {
         let (mut fixed, mut free) = (Vec::new(), Vec::new());
         for (i, g) in self.fragment.ghost.iter().enumerate() {
-            let to = if self.fragment.free.contains(&i) { &mut free } else { &mut fixed };
+            let to = if self.fragment.free.contains(&i) {
+                &mut free
+            } else {
+                &mut fixed
+            };
             to.extend([(g[0], g[1]), (g[2], g[3])]);
         }
         (fixed, free)

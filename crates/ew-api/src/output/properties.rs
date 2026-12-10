@@ -1089,7 +1089,11 @@ impl Session {
         let mut seen = BTreeSet::new();
         let (mut library, mut records) = (Vec::new(), Vec::new());
         for id in ids.iter().filter(|id| seen.insert(**id)) {
-            match lookup(&q, *id).is_none().then(|| self.library_sheet(*id)).flatten() {
+            match lookup(&q, *id)
+                .is_none()
+                .then(|| self.library_sheet(*id))
+                .flatten()
+            {
                 Some(sheet) => library.push(sheet),
                 None => records.push(*id),
             }
