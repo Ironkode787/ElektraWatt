@@ -208,9 +208,9 @@ wizard-error-revision = A revision label has the form V1.0: V, the major number,
 wizard-error-text = That text is too long.
 wizard-error-company-name = Enter a company name before continuing.
 toast-libraries-updated = { $p0 ->
-        [0] No library copy needed updating
-        [one] 1 library copy updated
-       *[other] { $p0 } library copies updated
+        [0] No library item needed updating
+        [one] 1 library item updated
+       *[other] { $p0 } library items updated
     }.
 wizard-error-command = The command { $p0 } was refused: { $p1 }
 wizard-kept = not in the company standard

@@ -793,13 +793,20 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
     done(&mut shell, "preview.cancel", json!({}));
     // Apply on both: one transaction, then nothing left to update.
     done(&mut shell, "libraries.update", json!({"keys": [a, b]}));
+    // The card counts the two copies wherever it counts: its summary, its Changes list, the status bar, the button.
+    assert_eq!(shell.preview_summary().as_deref(), Some("2 items"));
+    assert_eq!(shell.preview_pane().entities().len(), 2);
+    assert_eq!(
+        ew_viewmodel::status::waiting_text(&shell).as_deref(),
+        Some("2 changes wait for Apply")
+    );
     let rev = shell.revision().unwrap();
     done(&mut shell, "preview.apply", json!({}));
     assert_eq!(shell.revision(), Some(rev + 1), "one transaction");
     assert_eq!(
         shell.toast().map(|t| t.text.as_str()),
-        Some("2 library copies updated."),
-        "the two copies it changed"
+        Some("2 library items updated."),
+        "the two items it changed"
     );
     assert_eq!(
         refused(&mut shell, "libraries.update", json!({"keys": [a, b]})),
@@ -904,13 +911,13 @@ fn a_part_card_follows_the_language() {
     reads_in_dutch(&mut shell, 3, &[]);
 }
 
-/// The sentence after an update counts the copies it changed, and says so when it changed none, never "1".
+/// The sentence after an update counts the items it changed (a copy is an item), and says so when it changed none, never "1".
 #[test]
 fn the_update_sentence_says_when_nothing_needed_updating() {
     let said = |n| strings::format_count(ew_viewmodel::count_key!("toast-libraries-updated"), n);
-    assert_eq!(said(0), "No library copy needed updating.");
-    assert_eq!(said(1), "1 library copy updated.");
-    assert_eq!(said(3), "3 library copies updated.");
+    assert_eq!(said(0), "No library item needed updating.");
+    assert_eq!(said(1), "1 library item updated.");
+    assert_eq!(said(3), "3 library items updated.");
 }
 
 /// The detail of the Macros navigator's row `name`.

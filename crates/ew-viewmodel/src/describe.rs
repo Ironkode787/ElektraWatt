@@ -764,7 +764,7 @@ fn preview_lines(model: &Whole, lines: &mut Vec<String>) {
     let pane = model.preview_pane();
     let summary = format!(
         "  summary records {} tags {} xrefs {} pages {}",
-        preview.diff().len(),
+        crate::preview::item_count(&card.preview.name, preview),
         pane.tags().len(),
         pane.xrefs().len(),
         pane.pages().len()

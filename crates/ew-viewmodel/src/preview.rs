@@ -22,6 +22,7 @@
 //! order; cross-references grouped by the folio of the representation's page in page order, then by their old text;
 //! pages in page order. Nothing here reads a clock or a path.
 
+use ew_api::commands::{Command as _, UpdateLibraryCopies};
 use ew_api::output::PreviewEntity;
 
 use crate::properties::Card;
@@ -103,6 +104,32 @@ pub(crate) fn counted(parts: &[(crate::strings::CountKey, usize)], sep: &str) ->
         .map(|(_, (key, n))| crate::strings::format_count(*key, *n))
         .collect::<Vec<_>>()
         .join(sep)
+}
+
+/// How many items the card of `command` counts in its `preview`: its summary, its Changes list and the status bar. An
+/// item is a changed record, but for `library.update`, whose item is a library copy, what a person updates and what the
+/// sentence after Apply counts ([`ew_api::copies_updated`]); the records under a copy (a part's functions and
+/// representations) belong to it.
+pub(crate) fn item_count(command: &str, preview: &ew_api::Preview) -> usize {
+    if command == UpdateLibraryCopies::NAME {
+        ew_api::copies_updated(preview)
+    } else {
+        preview.diff().len()
+    }
+}
+
+/// `entities`, the records of `preview`, as the Changes list of the card of `command` lists them: one line per item
+/// ([`item_count`]).
+pub(crate) fn item_entities(
+    command: &str,
+    preview: &ew_api::Preview,
+    mut entities: Vec<PreviewEntity>,
+) -> Vec<PreviewEntity> {
+    if command == UpdateLibraryCopies::NAME {
+        let copies = ew_api::updated_copies(preview);
+        entities.retain(|e| copies.contains(&e.id));
+    }
+    entities
 }
 
 /// The lead of the card of a Save of his own parts that the project holds (doc 07 §5.9): that nothing is saved yet,

@@ -1353,15 +1353,22 @@ fn audit_updated_copies(s: &mut Session, case: &str, cmd: &AnyCommand) -> (Audit
     let mut a = Audit::new("Update library's sentence", case);
     let p = s.preview(cmd).unwrap_or_else(|e| panic!("{case}: {e}"));
     let (said, records) = (ew_api::copies_updated(&p), p.diff().len());
+    // The copies the card's Changes list holds, one line each: the records of those copies, no record under one.
+    let mut listed = ew_api::updated_copies(&p);
+    listed.sort();
+    let lines = s.preview_entities(&p).iter().filter(|e| listed.contains(&e.id)).count();
     let before = part_hashes(s);
     if records > 0 {
         s.commit(p).expect("the update commits");
     }
     let after = part_hashes(s);
-    let did = (before.iter())
+    let mut did: Vec<Uuid> = (before.iter())
         .filter(|(id, hash)| after.get(*id) != Some(*hash))
-        .count();
-    a.says(format!("{said} library copies updated"), said == did, did);
+        .map(|(id, _)| *id)
+        .collect();
+    did.sort();
+    a.says(format!("{said} library copies updated"), said == did.len(), did.len());
+    a.says(format!("the copies {listed:?}"), listed == did && lines == did.len(), &did);
     (a, records)
 }
 

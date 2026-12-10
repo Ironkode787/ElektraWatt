@@ -138,7 +138,8 @@ impl Whole {
             let made_of = crate::preview::records_made_of(self.preview.entities());
             return Some(format!("{lead} \u{b7} {made_of}"));
         }
-        let records = card.preview.result.as_ref().map_or(0, |p| p.diff().len());
+        let records = (card.preview.result.as_ref())
+            .map_or(0, |p| crate::preview::item_count(&card.preview.name, p));
         // A count of one takes the singular ("1 item · 1 page"); a count of none is left out ("0
         // cross-reference texts"), the records always said.
         Some(crate::preview::counted(
@@ -172,8 +173,9 @@ impl Frame {
             }
             return;
         };
+        let (key, in_find_pane) = (card_key(card), matches!(card.origin, CardOrigin::Find { .. }));
         if self.preview.key.as_ref() == Some(&key) {
-            if !self.preview_shown() {
+            if !in_find_pane && !self.preview_shown() {
                 // The tab was closed with the card pending: the card is cancelled.
                 self.property_grid.card = None;
                 self.preview.clear();
@@ -181,14 +183,18 @@ impl Frame {
             return;
         }
         // A card following another (a paste choice's update card) keeps who opened the tab.
-        let opened_by_card = if self.preview.key.is_some() {
+        let shown = self.preview_shown();
+        let opened_by_card = if self.preview.key.is_some() && shown {
             self.preview.opened_by_card
         } else {
-            !self.preview_shown()
+            !shown && !in_find_pane
         };
         self.fetch_preview_lists();
         self.preview.key = Some(key);
         self.preview.opened_by_card = opened_by_card;
+        if in_find_pane {
+            return;
+        }
         let layout = self
             .panes
             .layout

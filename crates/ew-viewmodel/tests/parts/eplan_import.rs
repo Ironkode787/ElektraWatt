@@ -99,11 +99,18 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
     done(&mut s, "parts.import", json!({"update": true}));
     assert!(s.property_grid().card().is_some(), "the update's card");
-    // The sentence after Apply counts the project's copies the update changed (one), not the records of its difference.
+    // The card counts the one copy it updates wherever it counts (its summary, its Changes list, the status bar), as
+    // the sentence after Apply does, never the records of its difference.
+    assert_eq!(s.preview_summary().as_deref(), Some("1 item"));
+    assert_eq!(s.preview_pane().entities().len(), 1);
+    assert_eq!(
+        ew_viewmodel::status::waiting_text(&s).as_deref(),
+        Some("1 change waits for Apply")
+    );
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
         s.toast().map(|t| t.text.as_str()),
-        Some("1 library copy updated."),
+        Some("1 library item updated."),
         "the set's update"
     );
     s.shutdown();

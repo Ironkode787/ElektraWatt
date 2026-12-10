@@ -279,14 +279,21 @@ impl UpdatePlan {
     }
 }
 
-/// What a preview of `library.update` updated, as the sentence after Apply says it: the library copies the project
-/// held and the update changed. A copy is what a person updates; the records under it (a part's functions and
-/// representations), the documents the update brings along (`embed`, an added copy) and the copies that do not change
-/// (the same hash) are not counted. A function of the `Preview`, as [`crate::window::paste_counts`] is for a paste.
-pub fn copies_updated(preview: &ew_commands::Preview) -> usize {
+/// The library copies a preview of `library.update` updates: the copies the project held and the update changes. A copy
+/// is what a person updates, the item of the card and of the sentence after Apply; the records under it (a part's
+/// functions and representations), the documents the update brings along (`embed`, an added copy) and the copies that
+/// do not change (the same hash) are not copies updated.
+pub fn updated_copies(preview: &ew_commands::Preview) -> Vec<Uuid> {
     (preview.diff().changes.iter())
         .filter(|c| c.change == ew_commands::ChangeKind::Changed && c.key.0.is_library())
-        .count()
+        .map(|c| c.key().1.as_uuid())
+        .collect()
+}
+
+/// How many library copies a preview of `library.update` updates ([`updated_copies`]), as the sentence after Apply and
+/// the card's counts say it. A function of the `Preview`, as [`crate::window::paste_counts`] is for a paste.
+pub fn copies_updated(preview: &ew_commands::Preview) -> usize {
+    updated_copies(preview).len()
 }
 
 /// One library copy a pasted fragment carries in another version than the project holds, as
