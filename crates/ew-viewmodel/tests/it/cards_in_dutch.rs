@@ -32,7 +32,7 @@ fn said(shell: &ShellModel) -> Vec<String> {
     match &card.origin {
         // These hold no sentence: a query, a rule's code, a clipboard text, the gesture or the file read; their lines
         // are made from counts and names where they are drawn.
-        CardOrigin::Properties
+        CardOrigin::Properties(_)
         | CardOrigin::Find { .. }
         | CardOrigin::QuickFix { .. }
         | CardOrigin::PasteUpdate { .. }
@@ -265,7 +265,7 @@ fn a_properties_card_stays_open_across_a_language_switch_and_still_applies() {
     assert!(
         matches!(
             s.property_grid().card().map(|c| &c.origin),
-            Some(CardOrigin::Properties)
+            Some(CardOrigin::Properties(_))
         ),
         "the Properties card: {:?}",
         s.property_grid().card().map(|c| &c.origin)

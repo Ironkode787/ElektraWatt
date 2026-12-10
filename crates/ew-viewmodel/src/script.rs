@@ -981,7 +981,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         return Some(strings::format(key!("card-failed"), &[&message]));
     }
     Some(match &card.origin {
-        CardOrigin::Properties => crate::properties::card_line(card),
+        CardOrigin::Properties(_) => crate::properties::card_line(card),
         CardOrigin::Find { .. } => crate::properties::find_line(card),
         CardOrigin::Reorder { notices } => crate::properties::reorder_line(card, notices),
         CardOrigin::QuickFix { .. } => crate::properties::fix_line(card),

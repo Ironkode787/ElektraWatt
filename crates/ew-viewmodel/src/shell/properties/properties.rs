@@ -426,7 +426,7 @@ impl ShellModel {
             if let Some(card) = self
                 .property_grid
                 .card
-                .take_if(|c| matches!(c.origin, CardOrigin::Properties))
+                .take_if(|c| matches!(c.origin, CardOrigin::Properties(_)))
             {
                 let text = strings::format(key!("toast-preview-left"), &[card.command()]);
                 self.notify(text, false);

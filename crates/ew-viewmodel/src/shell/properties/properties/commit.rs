@@ -13,6 +13,7 @@ use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::navigation::bump;
+use crate::shell::properties::dialogs::PropertiesCardOrigin;
 use crate::shell::tools::Kept;
 use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed};
@@ -730,7 +731,7 @@ impl ShellModel {
                     changes,
                     reason,
                     edit,
-                    origin: CardOrigin::Properties,
+                    origin: CardOrigin::Properties(PropertiesCardOrigin::Properties),
                 });
                 self.property_grid.edit = None;
                 self.property_grid.error = None;

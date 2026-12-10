@@ -439,8 +439,8 @@ pub enum Dialog {
 /// `origin`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CardOrigin {
-    /// An edit of the property grid.
-    Properties,
+    /// A card that properties alone opens: an edit of the property grid.
+    Properties(properties::dialogs::PropertiesCardOrigin),
     /// A replace of the find pane: the query whose hits it writes, so that a stale card runs it again.
     Find {
         /// The query.
@@ -522,7 +522,7 @@ impl CardOrigin {
     /// The transcript's word (`properties`, `find`, `reorder`, `fix`, `bulk`).
     pub fn word(&self) -> &'static str {
         match self {
-            CardOrigin::Properties => "properties",
+            CardOrigin::Properties(origin) => origin.word(),
             CardOrigin::Find { .. } => "find",
             CardOrigin::Reorder { .. } => "reorder",
             CardOrigin::QuickFix { .. } => "fix",

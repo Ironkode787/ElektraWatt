@@ -2923,7 +2923,7 @@ mod refused_card {
         let grid = refused(
             "fields.set",
             shell.refusal(&target_twice, None),
-            CardOrigin::Properties,
+            CardOrigin::Properties(crate::shell::properties::dialogs::PropertiesCardOrigin::Properties),
         );
         // Each card's lead line with its rule, and its refusal (its Apply's reason, its status, the transcript).
         let read = |c: &Card| {
