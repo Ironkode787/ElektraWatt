@@ -10,7 +10,6 @@
 //! opens `library.update`'s card and its Apply arms the paste again: two commands, two undo steps.
 
 use crate::common;
-use ew_viewmodel::key;
 
 use std::path::{Path, PathBuf};
 
@@ -154,6 +153,15 @@ fn card_lines(s: &ShellModel) -> Vec<String> {
         .collect()
 }
 
+/// A paste (or Apply on the card) that waits for the choice: refused with `reason-paste-versions`; the reason as given.
+#[track_caller]
+fn waits_for_the_choice(outcome: Outcome) -> ew_api::Text {
+    match outcome {
+        Outcome::Refused { reason } if reason.key() == "reason-paste-versions" => reason,
+        other => panic!("a paste that waits for the choice: {other:?}"),
+    }
+}
+
 fn commands(s: &ShellModel) -> Vec<String> {
     s.recorded_commands().iter().map(|c| c.cmd.clone()).collect()
 }
@@ -194,10 +202,7 @@ fn the_paste_choice_in_the_shell() {
     // P1 → P2: the choice card; the pasted version is older.
     let (text, pos) = copy_f55(&mut p1);
     let steps = commands(&p2).len();
-    assert_eq!(
-        p2.dispatch("edit.paste_clip", &json!({ "text": text })),
-        Outcome::refused(key!("reason-paste-versions"))
-    );
+    waits_for_the_choice(p2.dispatch("edit.paste_clip", &json!({ "text": text })));
     assert_ne!(p2.tool().name(), "paste", "no paste tool before the choice");
     // The prompt is short, since the card holds the choice; the HUD shows the same text.
     let prompt = "Another version of FX-MCB-1PN (Fixture) is in the project; choose in the card below";
@@ -256,10 +261,7 @@ fn the_paste_choice_in_the_shell() {
     // P2 → P1: the pasted version is newer; Update the project's copy, then the paste.
     let (text, pos) = copy_f55(&mut p2);
     let steps = commands(&p1).len();
-    assert_eq!(
-        p1.dispatch("edit.paste_clip", &json!({ "text": text })),
-        Outcome::refused(key!("reason-paste-versions"))
-    );
+    waits_for_the_choice(p1.dispatch("edit.paste_clip", &json!({ "text": text })));
     let lines = card_lines(&p1);
     assert_eq!(
         lines[1..],
@@ -308,10 +310,7 @@ fn the_paste_choice_in_the_shell() {
     done(&mut p1, "edit.undo", json!({}));
     assert_eq!(held_version(&mut p1), "1.0.0", "two undo steps");
     // Cancel on the update card closes the tab the choice card opened and ends its prompt.
-    assert_eq!(
-        p1.dispatch("edit.paste_clip", &json!({ "text": text })),
-        Outcome::refused(key!("reason-paste-versions"))
-    );
+    waits_for_the_choice(p1.dispatch("edit.paste_clip", &json!({ "text": text })));
     done(&mut p1, "paste.resolve", json!({"choice": "update"}));
     assert!(p1.preview_shown());
     done(&mut p1, "preview.cancel", json!({}));
@@ -346,7 +345,8 @@ fn paste_card_said(p: &ShellModel) -> Vec<String> {
 }
 
 /// The paste choice card (a pasted copy of another version) and the Update card its Update the project's copy opens
-/// read in Dutch after a language switch, and in English again after the switch back.
+/// read in Dutch after a language switch, and in English again after the switch back; the paste's refusal names the
+/// copy in both languages.
 #[test]
 fn the_paste_choice_and_update_cards_follow_the_language() {
     let tmp = Tmp::new("paste-choice-nl");
@@ -356,10 +356,19 @@ fn the_paste_choice_and_update_cards_follow_the_language() {
     publish(&t, &tmp.0, "MCB 1P+N C10 new text", true);
     let mut p2 = holding(&tmp, "p2", &t);
     let (text, _) = copy_f55(&mut p2);
-    assert_eq!(
-        p1.dispatch("edit.paste_clip", &json!({ "text": text })),
-        Outcome::refused(key!("reason-paste-versions"))
-    );
+    let reason = waits_for_the_choice(p1.dispatch("edit.paste_clip", &json!({ "text": text })));
+    // The status line of the paste and the refusal of Apply name the copy, in either language: no placeholder is left.
+    let apply = waits_for_the_choice(p1.dispatch("preview.apply", &json!({})));
+    assert_eq!(apply, reason, "Apply says what the paste said");
+    for language in ["en", "nl"] {
+        done(&mut p1, "view.language", json!({"value": language}));
+        let words = ew_viewmodel::strings::render(&reason);
+        assert!(
+            words.contains("FX-MCB-1PN (Fixture)") && !words.contains(['{', '}']),
+            "{language}: {words}"
+        );
+    }
+    done(&mut p1, "view.language", json!({"value": "en"}));
     let reads_in_dutch = |p: &mut ShellModel| {
         let english = paste_card_said(p);
         done(p, "view.language", json!({"value": "nl"}));

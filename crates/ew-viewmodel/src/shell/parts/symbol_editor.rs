@@ -638,7 +638,7 @@ impl Area<State> {
         let points = p
             .get("points")
             .and_then(Value::as_array)
-            .ok_or_else(|| strings::text(key!("symbol-graphic-invalid")).to_owned())?;
+            .ok_or_else(|| strings::format(key!("error-missing-param"), &["points"]))?;
         if points.len() > symbols::MAX_ITEMS {
             return Err(strings::text(key!("symbol-input-limit")).into());
         }

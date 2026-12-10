@@ -336,12 +336,7 @@ impl Frame {
                 .any(|c| !c.newer)
                 .then_some(key!("reason-paste-update-older")),
         };
-        let list = conflicts
-            .iter()
-            .map(|c| c.title.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let message = strings::keyed(key!("reason-paste-versions"), vec![ew_api::TextArg::Plain(list)]);
+        let message = choice.refusal();
         // The card holds the choice, not a command: the empty one stands in until Apply.
         let edit = PendingEdit::for_command(crate::properties::no_command());
         self.property_grid.card = Some(Card {
@@ -349,7 +344,7 @@ impl Frame {
                 base_rev: rev,
                 command: Value::Null,
                 name: PasteFragment::NAME.to_owned(),
-                result: Err(PreviewRefusal::shell(message)),
+                result: Err(PreviewRefusal::shell(message.clone())),
                 derived: DerivedDiff::default(),
             },
             edit,
@@ -362,7 +357,7 @@ impl Frame {
         // holds the choice; a stale tool notice must not stand over it.
         self.tools.notice = None;
         self.tools.notice_sticky = false;
-        Outcome::refused(key!("reason-paste-versions"))
+        Outcome::Refused { reason: message }
     }
 
     /// The prompt an open card of the paste choice puts in the HUD and the status hint in place of the tool's own:
@@ -371,18 +366,12 @@ impl Frame {
     pub fn card_prompt(&self) -> Option<String> {
         match &self.property_grid.card()?.origin {
             CardOrigin::PasteVersions(choice) => {
-                let list = choice
-                    .conflicts
-                    .iter()
-                    .map(|c| c.title.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
                 let key = if choice.conflicts.len() == 1 {
                     key!("hud-paste-versions-one")
                 } else {
                     key!("hud-paste-versions-many")
                 };
-                Some(strings::format(key, &[&list]))
+                Some(strings::format(key, &[&choice.copies_named()]))
             }
             CardOrigin::PasteUpdate { .. } => Some(strings::text(key!("hud-paste-update")).to_owned()),
             _ => None,

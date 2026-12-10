@@ -449,6 +449,19 @@ fn an_export_over_a_file_is_refused_in_words() {
     shell.shutdown();
 }
 
+/// A path given without its points names the missing parameter: the sentence has no placeholder left in it.
+#[test]
+fn a_path_without_its_points_names_the_missing_parameter() {
+    let tmp = Tmp::new("symbol-path-words");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    drawn(&mut shell, "Words");
+    assert_eq!(
+        failed(&mut shell, "symbol.path", json!({})),
+        "Missing parameter `points`."
+    );
+    shell.shutdown();
+}
+
 /// Back leaves the drawing and keeps it with its history; New symbol ▸ Go on with the drawing in hand returns to it;
 /// a new drawing with `discard` drops it.
 #[test]

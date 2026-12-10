@@ -292,6 +292,22 @@ pub struct PasteConflict {
 }
 
 impl PasteChoice {
+    /// The copies the paste carries in another version, by their printed names (`FX-MCB-1PN (Fixture), …`): what the
+    /// refusal and the HUD's prompt name.
+    pub fn copies_named(&self) -> String {
+        let titles: Vec<&str> = self.conflicts.iter().map(|c| c.title.as_str()).collect();
+        titles.join(", ")
+    }
+
+    /// Why the paste waits: the copies are named, so the card's refusal, the paste's outcome and the outcome of Apply
+    /// on this card say the same sentence (a key alone would show its placeholder).
+    pub fn refusal(&self) -> ew_api::Text {
+        strings::keyed(
+            key!("reason-paste-versions"),
+            vec![ew_api::TextArg::Plain(self.copies_named())],
+        )
+    }
+
     /// The card's line of one choice (`adapt` or `update`): `choice <word> enabled`, or `choice <word> disabled:
     /// "<reason>"`.
     pub fn choice_line(word: &str, reason: Option<Key<'static>>) -> String {

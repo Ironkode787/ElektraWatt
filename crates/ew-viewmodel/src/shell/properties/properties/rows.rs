@@ -794,9 +794,10 @@ impl Area<State> {
             return self.apply_fix_card(card);
         }
         // The paste choice card previews nothing; its choices are `paste.resolve`.
-        if matches!(card.origin, CardOrigin::PasteVersions(_)) {
+        if let CardOrigin::PasteVersions(choice) = &card.origin {
+            let reason = choice.refusal();
             self.property_grid.card = Some(card);
-            return Outcome::refused(key!("reason-paste-versions"));
+            return Outcome::Refused { reason };
         }
         // Update the project's copy commits, then the pending paste is armed again.
         if matches!(card.origin, CardOrigin::PasteUpdate { .. }) {
