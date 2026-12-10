@@ -88,23 +88,16 @@ fn one_link(
     }
 }
 
-/// The title and the line of the toast of `n` as it draws them ([`Notification::lines`]): each starts as a sentence, for
-/// a command's refusal is lower-case to stand after a title, and a toast that shows one alone is where it starts.
+/// The title and the line of the toast of `n` as it draws them ([`Notification::lines`]), the title as it stands alone
+/// ([`Notification::alone`]).
 fn toast_lines(n: &Notification) -> (std::borrow::Cow<'_, str>, Option<std::borrow::Cow<'_, str>>) {
     let (title, line) = n.lines();
-    (strings::sentence_start(title), line)
+    (n.alone(title), line)
 }
 
 /// The text of `n` as a polite live region in `font`.
 fn live_text(ui: &mut Ui, n: &Notification, font: egui::FontId, colour: egui::Color32) {
-    let response = ui.add(
-        egui::Label::new(
-            RichText::new(strings::sentence_start(&n.text))
-                .font(font)
-                .color(colour),
-        )
-        .wrap(),
-    );
+    let response = ui.add(egui::Label::new(RichText::new(n.line()).font(font).color(colour)).wrap());
     let live = n.text.clone();
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_live(egui::accesskit::Live::Polite);
@@ -261,7 +254,7 @@ fn toast(
                             .selectable(false)
                             .show_tooltip_when_elided(false),
                         );
-                        let (live, name) = (title.to_string(), title.to_string());
+                        let (live, name) = (n.line().into_owned(), n.line().into_owned());
                         ui.ctx().accesskit_node_builder(response.id, |node| {
                             node.set_live(egui::accesskit::Live::Polite);
                             node.set_value(live);

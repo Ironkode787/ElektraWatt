@@ -559,15 +559,12 @@ pub fn bar(model: &Whole, hide_job: bool) -> Vec<StatusField> {
     }
     // A note the shell made for the open project stands in the state's place, else why a command did nothing while
     // its toast shows, which starts as a sentence as the toast's does (a command's words are lower-case).
-    let state = model
-        .status_note()
-        .or_else(|| model.refusal_shown())
-        .unwrap_or_else(|| strings::text(key!("status-ready")));
-    let mut out = vec![field(
-        StatusKind::State,
-        strings::sentence_start(state).into_owned(),
-        Tone::Normal,
-    )];
+    let state = match (model.status_note(), model.refusal_shown()) {
+        (Some(note), _) => note.to_owned(),
+        (None, Some(refusal)) => strings::sentence_start(refusal).into_owned(),
+        (None, None) => strings::text(key!("status-ready")).to_owned(),
+    };
+    let mut out = vec![field(StatusKind::State, state, Tone::Normal)];
     if let Some((full, _)) = revision_words(model) {
         out.push(StatusField {
             tip: strings::text(key!("status-revision-tip")).to_owned(),

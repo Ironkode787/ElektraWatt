@@ -49,8 +49,7 @@ use crate::tools::{
 };
 use ew_dl::EntityRef;
 
-/// The toast key of why a command did nothing ([`Whole::explain_disabled`]): a second one replaces the first.
-const DISABLED: &str = "disabled";
+use crate::notifications::DISABLED;
 
 /// A connection-point step of the keyboard.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

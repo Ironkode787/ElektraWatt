@@ -1098,8 +1098,9 @@ pub fn in_sentence(label: &str) -> String {
 /// A part of a message the window shows on its own line (a toast's line under its title, a
 /// Properties refusal), starting with a capital: the text of a command or a check stays lowercase after its title or
 /// its prefix (doc 16a §8.1), and the window capitalises where the part stands alone. A rule code first ("EW-CORE-052:
-/// ") is left as it is and the words after it start with the capital; a designation, a code or a digit first ("-K1
-/// exists", "W464: …", "4 errors": no lowercase letter first, or a first word that holds a digit) is left as it is.
+/// ") is left as it is and the words after it start with the capital; a designation, a code, a digit or a name first
+/// ("-K1 exists", "W464: …", "4 errors", "sample.ew is saved", "\"spare\" …": no lowercase letter first, a first word
+/// that holds a digit, or one that is a file name, a path or a command id) is left as it is.
 pub fn sentence_start(part: &str) -> Cow<'_, str> {
     /// A rule code with its colon, `EW-[A-Z]+-[0-9]+:` (item 2): a designation ("-K1:") is none.
     fn is_code(word: &str) -> bool {
@@ -1122,14 +1123,20 @@ pub fn sentence_start(part: &str) -> Cow<'_, str> {
     }
     let (codes, rest) = part.split_at(start);
     let first_word = rest.split(char::is_whitespace).next().unwrap_or_default();
+    // A file name, a path or a command id ("sample.ew", "parts.import"): a dot inside it, a slash or an underscore.
+    let name = first_word
+        .trim_end_matches([',', ';', ':', '.', '!', '?'])
+        .contains(['.', '/', '\\', '_']);
     match rest.chars().next() {
-        Some(first) if first.is_lowercase() && !first_word.chars().any(|c| c.is_ascii_digit()) => Cow::Owned(
-            codes
-                .chars()
-                .chain(first.to_uppercase())
-                .chain(rest.chars().skip(1))
-                .collect(),
-        ),
+        Some(first) if first.is_lowercase() && !name && !first_word.chars().any(|c| c.is_ascii_digit()) => {
+            Cow::Owned(
+                codes
+                    .chars()
+                    .chain(first.to_uppercase())
+                    .chain(rest.chars().skip(1))
+                    .collect(),
+            )
+        }
         _ => Cow::Borrowed(part),
     }
 }
@@ -1306,6 +1313,13 @@ mod tests {
             ),
             ("-K1 exists", "-K1 exists"),
             ("k1 exists", "k1 exists"),
+            // A file name, a path, a command id or a quoted value first is a name, as it was written.
+            ("sample.ew is saved", "sample.ew is saved"),
+            ("plans/sample is saved", "plans/sample is saved"),
+            ("parts.import refused", "parts.import refused"),
+            ("my_parts.csv: no rows", "my_parts.csv: no rows"),
+            ("\"spare\" is not a tag", "\"spare\" is not a tag"),
+            ("done.", "Done."),
             ("4 errors, 25 warnings", "4 errors, 25 warnings"),
             ("Already a capital", "Already a capital"),
             ("", ""),

@@ -29,6 +29,10 @@ pub const MAX_VISIBLE: usize = 3;
 /// The most entries the log keeps.
 pub const MAX_LOG: usize = 100;
 
+/// The toast key of why a command did nothing ([`crate::shell::Whole::explain_disabled`]): a second one replaces the
+/// first. Its text is a refusal shown alone.
+pub(crate) const DISABLED: &str = "disabled";
+
 /// What a toast's icon says (doc 16a §6.10 with the severity icons of §6.24): a finished outcome (a check in
 /// `color.success`), plain information, or the worst severity a result reports.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -329,7 +333,8 @@ impl Notification {
 
     /// The title and the optional line of the toast (doc 16a §6.10): a toned result's text ([`Self::shown`]) splits at
     /// its first `": "` into the title ("Check") and the line of counts ("4 errors, 25 warnings"); any other text is the
-    /// title alone. The line stands on its own, so it starts with a capital ([`strings::sentence_start`]).
+    /// title alone. The line stands on its own, so it starts with a capital ([`strings::sentence_start`]); the title is
+    /// as it was written ([`Self::alone`] words it as the toast draws it).
     pub fn lines(&self) -> (&str, Option<Cow<'_, str>>) {
         let shown = self.shown();
         if self.tone.is_some()
@@ -338,6 +343,22 @@ impl Notification {
             return (title, Some(strings::sentence_start(line)));
         }
         (shown, None)
+    }
+
+    /// Its whole text as a line of its own, as the log lists it ([`Self::alone`]).
+    pub fn line(&self) -> Cow<'_, str> {
+        self.alone(&self.text)
+    }
+
+    /// `text` of it (its title, [`Self::lines`]) on a line of its own: a refusal ([`DISABLED`]) starts as a sentence,
+    /// its command's words being lower-case to stand after a title; any other text is as it was written, a name that
+    /// opens it as it is.
+    pub fn alone<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        if self.key == DISABLED {
+            strings::sentence_start(text)
+        } else {
+            Cow::Borrowed(text)
+        }
     }
 }
 
@@ -524,6 +545,24 @@ impl NotificationLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A title that opens with a name keeps it as it was written; a refusal shown alone starts as a sentence, its
+    /// command's words being lower-case to stand after a title. The log lists both the same way.
+    #[test]
+    fn a_name_opening_a_toast_keeps_its_case_and_a_refusal_alone_starts_as_a_sentence() {
+        let mut log = NotificationLog::default();
+        log.push(Note::new("export", "sample: printing was cancelled.".into()));
+        let named = log.newest_visible().unwrap();
+        assert_eq!(named.alone(named.lines().0), "sample: printing was cancelled.");
+        assert_eq!(named.line(), "sample: printing was cancelled.");
+        log.push(Note::new(DISABLED, "the text is not in normal form C".into()).toned(NoteTone::Info));
+        let refusal = log.newest_visible().unwrap();
+        assert_eq!(
+            refusal.alone(refusal.lines().0),
+            "The text is not in normal form C"
+        );
+        assert_eq!(refusal.line(), "The text is not in normal form C");
+    }
 
     #[test]
     fn three_toasts_at_most_and_a_visible_key_is_replaced() {
