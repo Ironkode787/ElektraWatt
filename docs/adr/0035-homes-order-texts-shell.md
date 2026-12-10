@@ -472,8 +472,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
       (`crate::shell::whole::run_handler!(…)`) (decision 2);
    9. a file but `shell.rs` and `shell/whole.rs` (which holds `ShellModel`'s `Deref`) holds an `impl` of
       `ShellModel`, inherent or of a trait, at any depth, the type named alone, by a path into the shell or through
-      a `use` or a `type` alias: a frame file, an area's file, a face and the whole's other files alike, so that
-      `ShellModel`'s few methods stand in one place.
+      a `use` or a `type` alias, or a blanket `impl` bounded on it in its generics or its `where` clause
+      (`impl<T: Deref<Target = ShellModel>> Ask for T`, the form item 1 refuses in an area's file): a frame file, an
+      area's file, a face and the whole's other files alike, so that `ShellModel`'s few methods stand in one place.
 
    Each finding names its remedy. The rule does not see, and a reviewer covers: a path or an `impl` that a macro
    builds; a field of `areas` reached through a binding of `areas` itself (`let a = &self.areas; a.plc`); a

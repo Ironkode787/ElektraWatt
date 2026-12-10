@@ -44,7 +44,9 @@
 //!    definition of the `run_handler!` macro, a `use` of it and the macro called by its path;
 //! 9. a file but `shell.rs` and `shell/whole.rs` (which holds its `Deref`) holds an `impl` of `ShellModel`, inherent
 //!    or of a trait, at any depth: the type named alone, by a path into the shell or through a binding
-//!    (`use super::ShellModel as Model; impl Model`); a root module, an area's file and a face too.
+//!    (`use super::ShellModel as Model; impl Model`), or a blanket `impl` bounded on it by name or binding
+//!    (`impl<T: Deref<Target = ShellModel>> Ask for T`, in its generics or its `where` clause); a root module, an
+//!    area's file and a face too.
 //!
 //! **Not seen:** a path or an `impl` a macro builds; a field of `areas` reached through a binding of `areas` itself
 //! (`let a = &self.areas; a.plc`); a bare lower-case name that is no call (a function passed as a value); a path
@@ -909,6 +911,27 @@ fn is_shell_model(krate: &Crate, f: &Source, imp: &Impl) -> bool {
             .is_some_and(|abs| abs == ["shell", "ShellModel"])
 }
 
+/// Whether an `impl` is a blanket one (as item 1 reads it in an area's file) bounded on `ShellModel`: its generics
+/// or its `where` clause name the type, alone or through a binding (`impl<T: Deref<Target = ShellModel>> Ask for
+/// T`), which gives the shell the trait's methods as an `impl ShellModel` would.
+fn blanket_on_shell_model(krate: &Crate, f: &Source, imp: &Impl) -> bool {
+    let p = &f.p;
+    let bounds = if p.is_ident(imp.ty.1, "where") {
+        imp.ty.1..imp.open
+    } else {
+        0..0
+    };
+    imp.is_blanket(p)
+        && (imp.generics.0..imp.generics.1).chain(bounds).any(|m| {
+            p.ident(m).is_some_and(|name| {
+                name == "ShellModel"
+                    || krate
+                        .resolve(&f.module, &[name.to_owned()], 0)
+                        .is_some_and(|abs| abs == ["shell", "ShellModel"])
+            })
+        })
+}
+
 /// The `impl` keyword of an item whose keyword is token `v` (`impl`, `unsafe impl`).
 fn impl_keyword(p: &Parsed, v: usize) -> Option<usize> {
     if p.is_ident(v, "impl") {
@@ -1303,18 +1326,25 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
             face(&krate, f, area, &mut out);
         }
         // Item 9: no file but `shell.rs` and `shell/whole.rs` (its `Deref`) holds an `impl ShellModel`, at any depth,
-        // by any name of the type.
+        // by any name of the type, or a blanket `impl` bounded on it.
         if f.rel != "shell.rs" && f.rel != "shell/whole.rs" {
             for k in impls(p, &f.test) {
-                if let Some(imp) = impl_at(p, k)
-                    && is_shell_model(&krate, f, &imp)
-                {
+                let Some(imp) = impl_at(p, k) else { continue };
+                if is_shell_model(&krate, f, &imp) {
                     out.push(finding(
                         f,
                         k,
                         9,
                         "`impl ShellModel` outside shell.rs: make its methods the whole's (`impl Whole`) or the frame's \
                          (`impl Frame`) where they stand; what needs the shell itself stands in shell.rs",
+                    ));
+                } else if blanket_on_shell_model(&krate, f, &imp) {
+                    out.push(finding(
+                        f,
+                        k,
+                        9,
+                        "a blanket `impl` bounded on `ShellModel` gives the shell the trait's methods outside shell.rs: \
+                         implement the trait for `Whole` or `Frame`, or write the methods there",
                     ));
                 }
             }
@@ -1777,11 +1807,11 @@ mod tests {
 
     /// Item 9: no file but `shell.rs` and `shell/whole.rs` holds an `impl ShellModel`, by any name of the type and at
     /// any depth: a frame file, a file outside the shell, a root module of the whole, a file of a root folder of the
-    /// whole and a face fail, and `#[path]` outside the shell fails as in it; `shell/whole.rs`'s `Deref` and test
-    /// code stand.
+    /// whole and a face fail, as does a blanket `impl` bounded on it, and `#[path]` outside the shell fails as in it;
+    /// `shell/whole.rs`'s `Deref`, a blanket `impl` bounded on another type and test code stand.
     #[test]
     fn only_the_shell_module_holds_an_impl_of_the_shell_model() {
-        let cases: [(&str, &str, u8); 12] = [
+        let cases: [(&str, &str, u8); 14] = [
             ("shell/navigation.rs", "impl ShellModel { fn go(&self) {} }", 9),
             (
                 "shell/navigation.rs",
@@ -1827,6 +1857,18 @@ mod tests {
                 "use super::Whole; impl crate::shell::ShellModel { fn go(&self) {} }",
                 9,
             ),
+            // A blanket `impl` bounded on the shell model, in its generics or its `where` clause.
+            (
+                "shell/navigation.rs",
+                "use std::ops::Deref; trait Ask { fn go(&self) {} } impl<T: Deref<Target = ShellModel>> Ask for T {}",
+                9,
+            ),
+            (
+                "tools.rs",
+                "use crate::shell::ShellModel; trait Ask { fn go(&self) {} }
+                 impl<T> Ask for T where T: std::ops::Deref<Target = ShellModel> {}",
+                9,
+            ),
         ];
         for (rel, text, item) in cases {
             let found = run_with(&[(rel, text)]);
@@ -1848,7 +1890,8 @@ mod tests {
             ),
             (
                 "shell/navigation.rs",
-                "#[cfg(test)] mod tests { impl super::ShellModel { fn go(&self) {} } }",
+                "#[cfg(test)] mod tests { impl super::ShellModel { fn go(&self) {} } }
+                 trait Ask { fn go(&self) {} } impl<T: std::ops::Deref<Target = Frame>> Ask for T {}",
             ),
         ]);
         assert_eq!(allowed, Vec::<String>::new());
