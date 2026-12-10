@@ -6,7 +6,7 @@
 //! three first steps on a first start), the Not found line under them; the side column, the card "New projects start
 //! from", Learn and More; from 2400 points a third column with the tutorials by name and the guides; the foot with the
 //! language, the keymap and the privacy line. Nothing on the page opens a connection (NFR-PRIV-01) or a project: its
-//! first frame comes from the settings (`ShellModel::start_page`).
+//! first frame comes from the settings (the shell's `start_page`).
 //!
 //! The list's cursor is the view's ([`StartView`]): the first row when the page shows, and the list takes the keyboard
 //! then, so Enter alone opens the project of the day before; Up, Down, Home and End move the cursor, Del removes the

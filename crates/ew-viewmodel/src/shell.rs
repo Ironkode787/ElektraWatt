@@ -254,7 +254,7 @@ impl ShellConfig {
     }
 }
 
-/// The screen the window shows ([`Frame::screen`]).
+/// The screen the window shows ([`Whole::screen`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     /// The first-run flow.
