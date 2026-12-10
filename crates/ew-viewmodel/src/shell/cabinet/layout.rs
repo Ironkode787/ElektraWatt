@@ -118,7 +118,7 @@ impl Area<State> {
 
     /// The things of the panel page shown that the selection holds (devices, glands, holes, rails and ducts), in reading
     /// order (`PanelTables::things`, doc 12-3d §12.6); empty off a panel page. A legend selected with them is none.
-    pub fn selected_things(&self) -> Vec<ew_api::output::FaceThing> {
+    pub(crate) fn selected_things(&self) -> Vec<ew_api::output::FaceThing> {
         let Some(panel) = self.panel_tables() else {
             return Vec::new();
         };
@@ -132,12 +132,12 @@ impl Area<State> {
     }
 
     /// Whether the selected placement is locked (the canvas context menu offers Unlock then).
-    pub fn selected_placement_locked(&self) -> bool {
+    pub(crate) fn selected_placement_locked(&self) -> bool {
         self.selected_placement().is_some_and(|(_, r)| r.locked)
     }
 
     /// Whether the selected placement's label was moved by a person (its menu offers Reset label position).
-    pub fn selected_label_moved(&self) -> bool {
+    pub(crate) fn selected_label_moved(&self) -> bool {
         self.selected_placement().is_some_and(|(_, r)| r.label_moved)
     }
 
@@ -163,7 +163,7 @@ impl Area<State> {
     }
 
     /// Whether the project has a mounting plate a layout page can show (an enclosure brings one).
-    pub fn has_plates(&self) -> bool {
+    pub(crate) fn has_plates(&self) -> bool {
         self.project
             .as_ref()
             .is_some_and(|p| !p.session.surface_choices().is_empty())
@@ -194,7 +194,7 @@ impl Area<State> {
     }
 
     /// The placements of the panel page shown whose labels were moved by a person.
-    pub fn moved_labels(&self) -> Vec<Uuid> {
+    pub(crate) fn moved_labels(&self) -> Vec<Uuid> {
         self.panel_tables()
             .map(|p| {
                 p.placements
@@ -251,7 +251,7 @@ impl Area<State> {
     }
 
     /// The selected placement (the primary entity, else the first placement of the selection) with the panel tables.
-    pub(crate) fn selected_placement(&self) -> Option<(Arc<PanelTables>, PanelPlacement)> {
+    pub(in crate::shell) fn selected_placement(&self) -> Option<(Arc<PanelTables>, PanelPlacement)> {
         let panel = self.panel_tables()?;
         let sel = &self.tools.selection;
         let row = sel
@@ -1129,7 +1129,7 @@ impl Area<State> {
     }
 
     /// The selected symbols with a text moved or turned by an override.
-    pub fn selected_reps_with_moved_texts(&self) -> Vec<Uuid> {
+    pub(crate) fn selected_reps_with_moved_texts(&self) -> Vec<Uuid> {
         let Some(canvas) = self.canvas() else {
             return Vec::new();
         };
@@ -1186,7 +1186,7 @@ impl Area<State> {
     }
 
     /// The selected symbols of a drawn page, in selection order; none on a panel layout.
-    pub fn selected_rep_rows(&self) -> Vec<&ew_api::output::TableRep> {
+    pub(crate) fn selected_rep_rows(&self) -> Vec<&ew_api::output::TableRep> {
         let Some(canvas) = self.canvas() else {
             return Vec::new();
         };
@@ -1201,7 +1201,7 @@ impl Area<State> {
     }
 
     /// Whether every selected symbol is kept in place (and one is selected): Keep in place shows its check.
-    pub fn selection_kept_in_place(&self) -> bool {
+    pub(crate) fn selection_kept_in_place(&self) -> bool {
         let reps = self.selected_rep_rows();
         !reps.is_empty() && reps.iter().all(|r| r.locked)
     }
@@ -1616,7 +1616,7 @@ fn legend_columns() -> Vec<ReportColumn> {
 impl Area<State> {
     /// What Delete does to placements on the panel page shown, by the face's word ("Take off the door"): a placement
     /// is taken off its face and its device waits in Unplaced devices. `None` off a panel page.
-    pub fn take_off_label(&self) -> Option<String> {
+    pub(crate) fn take_off_label(&self) -> Option<String> {
         let surface = self.panel_tables()?.surface;
         let key = match self.project_session()?.surface_kind_word(surface)? {
             "plate" => key!("layout-take-off-plate"),

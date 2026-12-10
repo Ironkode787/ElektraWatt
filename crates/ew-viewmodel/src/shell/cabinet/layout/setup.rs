@@ -597,7 +597,7 @@ impl Area<State> {
 
     /// The panel layout page `page` shows the mounting surface `surface`, as its Surface row sets it: one undo step.
     /// Whether it does.
-    pub(in crate::shell) fn show_surface(&mut self, page: Uuid, surface: Uuid) -> bool {
+    pub(in crate::shell::cabinet) fn show_surface(&mut self, page: Uuid, surface: Uuid) -> bool {
         let Some(project) = &self.project else {
             return false;
         };
@@ -690,7 +690,7 @@ impl Area<State> {
     }
 
     /// Whether location `location` (its node's ID) has its enclosure: Create enclosure then offers Change its cabinet….
-    pub fn location_has_enclosure(&self, location: &str) -> bool {
+    pub(crate) fn location_has_enclosure(&self, location: &str) -> bool {
         (self.project.as_ref()).is_some_and(|p| {
             p.session
                 .location_enclosures()
@@ -844,7 +844,7 @@ impl Area<State> {
     /// Why the Create enclosure dialog's Create is disabled: its location is empty ("Choose a location"), or new
     /// without a code, else its part ("Type or choose a part number"); `None` while all are given or another dialog
     /// is open.
-    pub fn enclosure_create_reason(&self) -> Option<String> {
+    pub(crate) fn enclosure_create_reason(&self) -> Option<String> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
         };
@@ -939,7 +939,7 @@ impl Area<State> {
 
     /// Why Auto-fill rail on the page shown has nothing to offer, in words; `None` while it offers a device (a device
     /// that does not fit says so in the fill's own words).
-    pub fn fill_cause(&self) -> Option<String> {
+    pub(crate) fn fill_cause(&self) -> Option<String> {
         let panel = self.panel_tables()?;
         if !self.fill_offer(&panel).is_empty() {
             return None;
@@ -953,7 +953,7 @@ impl Area<State> {
     }
 
     /// The Auto-fill rail dialog's line on the devices it fills with.
-    pub fn fill_devices_text(&self) -> String {
+    pub(crate) fn fill_devices_text(&self) -> String {
         match self.fill_devices().len() {
             0 => strings::text(key!("auto-fill-devices-all")).to_owned(),
             n => strings::format_count(count_key!("auto-fill-devices-marked"), n),
@@ -1174,7 +1174,7 @@ impl Area<State> {
     }
 
     /// Whether devices drawn on the wiring pages have no location: what a layout page's Give location… offers.
-    pub fn has_devices_to_locate(&self) -> bool {
+    pub(crate) fn has_devices_to_locate(&self) -> bool {
         self.project
             .as_ref()
             .is_some_and(|p| !p.session.unlocated_drawn_devices().is_empty())
@@ -1317,7 +1317,7 @@ impl Area<State> {
     }
 
     /// The end of a set-up action: a failure stays in its dialog, a success closes it.
-    pub(in crate::shell) fn layout_form_done(&mut self, action: &str, out: Outcome) -> Outcome {
+    pub(in crate::shell::cabinet) fn layout_form_done(&mut self, action: &str, out: Outcome) -> Outcome {
         match out {
             Outcome::Failed { message } => self.form_failed(action, in_words(&message)),
             Outcome::Done => {

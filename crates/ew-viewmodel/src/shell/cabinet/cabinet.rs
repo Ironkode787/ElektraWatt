@@ -343,7 +343,7 @@ impl Area<State> {
     }
 
     /// The ways the panel page of canvas `group` draws for the selection; none while a cabinet card is open.
-    pub(in crate::shell) fn shown_ways(&self, group: usize) -> Vec<ew_api::cabinet_route::ShownWay> {
+    pub(super) fn shown_ways(&self, group: usize) -> Vec<ew_api::cabinet_route::ShownWay> {
         if self
             .property_grid
             .card

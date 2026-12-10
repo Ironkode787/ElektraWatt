@@ -384,7 +384,7 @@ impl Area<State> {
 
     /// The Primary of the Surface… chooser for the face chosen: "Go to page 902" for a face a page shows, else "Draw
     /// on a new page" (the form's own); and the line under the field.
-    pub fn surface_choice(&self) -> Option<(Option<String>, String)> {
+    pub(crate) fn surface_choice(&self) -> Option<(Option<String>, String)> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
         };
@@ -403,7 +403,7 @@ impl Area<State> {
     }
 
     /// The chooser's title: "Which surface of -UC1?", or "Which surface?" over several cabinets.
-    pub fn surface_chooser_title(&self) -> String {
+    pub(crate) fn surface_chooser_title(&self) -> String {
         let tag = self
             .surface_cabinet()
             .and_then(|e| self.project.as_ref()?.session.enclosure_tag(e))
@@ -416,7 +416,7 @@ impl Area<State> {
 
     /// The panel page's context menu's surface entries: one per face of the cabinet shown, each `layout.surface_page`
     /// with its face, named "Surface: Door".
-    pub fn surface_menu(&self) -> Vec<(String, Value)> {
+    pub(crate) fn surface_menu(&self) -> Vec<(String, Value)> {
         if self.focused_page_id().is_none_or(|p| {
             self.project
                 .as_ref()

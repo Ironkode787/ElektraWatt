@@ -231,7 +231,7 @@ impl Area<State> {
     }
 
     /// Whether B shows the page as it is: an Arrange and route card is open.
-    pub(crate) fn arrange_shown(&self) -> bool {
+    pub(in crate::shell) fn arrange_shown(&self) -> bool {
         self.arrange_card().is_some()
     }
 

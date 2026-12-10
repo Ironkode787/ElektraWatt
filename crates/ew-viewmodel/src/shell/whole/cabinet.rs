@@ -42,7 +42,7 @@ impl Whole {
         self.lens::<cabinet::State>().arrange_page(group)
     }
     /// cabinet's `arrange_shown`.
-    pub(crate) fn arrange_shown(&self) -> bool {
+    pub(in crate::shell) fn arrange_shown(&self) -> bool {
         self.lens::<cabinet::State>().arrange_shown()
     }
     /// cabinet's `bind_surface_to_current_page`.
@@ -109,7 +109,7 @@ impl Whole {
         self.lens::<cabinet::State>().gland_note()
     }
     /// cabinet's `glands_place`.
-    pub(crate) fn glands_place(
+    pub(in crate::shell) fn glands_place(
         &mut self,
         list: Option<&str>,
         dropped: Option<(i64, i64)>,
@@ -194,7 +194,7 @@ impl Whole {
         self.lens::<cabinet::State>().selected_duct_marks(group)
     }
     /// cabinet's `selected_placement`.
-    pub(crate) fn selected_placement(&self) -> Option<(Arc<PanelTables>, PanelPlacement)> {
+    pub(in crate::shell) fn selected_placement(&self) -> Option<(Arc<PanelTables>, PanelPlacement)> {
         self.lens::<cabinet::State>().selected_placement()
     }
     /// cabinet's `selected_placements`.
@@ -202,7 +202,7 @@ impl Whole {
         self.lens::<cabinet::State>().selected_placements()
     }
     /// cabinet's `selected_rep_rows`.
-    pub fn selected_rep_rows(&self) -> Vec<&ew_api::output::TableRep> {
+    pub(crate) fn selected_rep_rows(&self) -> Vec<&ew_api::output::TableRep> {
         self.lens::<cabinet::State>().selected_rep_rows()
     }
     /// cabinet's `selected_rep_texts`.
@@ -210,7 +210,7 @@ impl Whole {
         self.lens::<cabinet::State>().selected_rep_texts()
     }
     /// cabinet's `selected_things`.
-    pub fn selected_things(&self) -> Vec<ew_api::output::FaceThing> {
+    pub(crate) fn selected_things(&self) -> Vec<ew_api::output::FaceThing> {
         self.lens::<cabinet::State>().selected_things()
     }
     /// cabinet's `selected_way_labels`.

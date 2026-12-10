@@ -272,7 +272,7 @@ impl Area<State> {
     /// panel page's surface: from the sheet point `dropped` (a single gland near a row of glands placed already snaps
     /// to its end, `Session::gland_snap`), else from `measured`, millimetres from the surface's datum (absent: 40 mm
     /// in from it).
-    pub(crate) fn glands_place(
+    pub(in crate::shell) fn glands_place(
         &mut self,
         list: Option<&str>,
         dropped: Option<(i64, i64)>,
@@ -310,7 +310,7 @@ impl Area<State> {
 
     /// How many cables' glands wait to be placed in the cabinet of `surface`, and whether `surface` takes them (a side,
     /// the top or the bottom): the panel page's HUD.
-    pub fn glands_waiting(&self, surface: ew_api::output::Uuid) -> (usize, bool) {
+    pub(crate) fn glands_waiting(&self, surface: ew_api::output::Uuid) -> (usize, bool) {
         self.project.as_ref().map_or((0, false), |p| {
             let wall = p
                 .session
@@ -322,7 +322,7 @@ impl Area<State> {
 
     /// The gland hole selected alone on the panel page shown (a hole made for a cable): what its context menu offers
     /// Keep it as a hole for.
-    pub fn selected_gland_hole(&self) -> Option<ew_api::output::Uuid> {
+    pub(crate) fn selected_gland_hole(&self) -> Option<ew_api::output::Uuid> {
         let page = self.canvas()?.page();
         let panel = page.panel.as_ref()?;
         let [one] = self.tools.selection.items.as_slice() else {
@@ -333,7 +333,7 @@ impl Area<State> {
     }
 
     /// The title of Add hole here…: "Add a hole to -UC1 door".
-    pub fn feature_form_title(&self) -> String {
+    pub(crate) fn feature_form_title(&self) -> String {
         let words = self
             .panel_tables()
             .and_then(|t| self.project.as_ref()?.session.surface_in_words(t.surface));
