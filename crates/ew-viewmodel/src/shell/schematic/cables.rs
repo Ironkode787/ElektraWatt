@@ -29,7 +29,9 @@ use serde_json::{Map, Value};
 
 use crate::canvas::PageId;
 use crate::key;
-use crate::shell::forms::{BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW};
+use crate::shell::forms::{
+    BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW, NEW_BUS_PART, NEW_CABLE_TYPE, coreless, retype,
+};
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -38,10 +40,6 @@ use ew_api::commands::DeleteCable;
 
 /// The action of Connect cores….
 const CONNECT: &str = "cable.connect_cores";
-
-/// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
-/// part (the start `cable`), never names a part (a part number has no angle brackets).
-pub const NEW_CABLE_TYPE: &str = "<new cable type>";
 
 /// The list entry of New cable type….
 fn new_type_entry() -> (String, String) {
@@ -293,82 +291,6 @@ impl ShellModel {
             other => other,
         }
     }
-}
-
-/// The rows' cores of Cable…'s table after its type changed: a wire that is a cable's core already keeps it where
-/// the new type has that core, and every other wire takes a core as the form proposes it for the new type
-/// (`Session::assign_cores`, by the potential of the row's wire, `wires` in the rows' order), so a core typed by hand
-/// for a wire not yet in a cable is proposed again; a text that is no type yet changes nothing.
-pub(in crate::shell) fn retype(
-    session: Option<&ew_api::Session>,
-    wires: &[Uuid],
-    form: &mut crate::shell::FormDialog,
-) {
-    let Some(session) = session else {
-        return;
-    };
-    let Some((cores, _)) = form
-        .fields
-        .iter()
-        .find(|f| f.name == "type")
-        .and_then(|f| session.cable_type(wires.iter().find_map(|w| session.cable_of_wire(*w)), &f.value))
-    else {
-        return;
-    };
-    let Some(table) = &mut form.table else {
-        return;
-    };
-    let rows: Vec<(Uuid, String)> = table
-        .rows
-        .iter()
-        .zip(wires)
-        .map(|(r, w)| {
-            // A wire that is a cable's core already keeps it; a wire not yet in a cable is proposed afresh for the
-            // new type, or the neutral would stay on the brown core that a type without a blue one gave it.
-            let core = if session.cable_of_wire(*w).is_some() {
-                r.cells.first().cloned().unwrap_or_default()
-            } else {
-                String::new()
-            };
-            (*w, core)
-        })
-        .collect();
-    for (row, (_, core)) in table.rows.iter_mut().zip(session.assign_cores(&cores, &rows)) {
-        if let Some(cell) = row.cells.first_mut() {
-            *cell = core;
-        }
-    }
-    // A new cable (its form asks for a part) says at once which wire the type leaves without a core, and why (three wires
-    // listed, the cable made from two).
-    if form.fields.iter().any(|f| f.name == "part") {
-        let rows: Vec<(String, String)> = table
-            .rows
-            .iter()
-            .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
-            .collect();
-        if let Some(message) = coreless(&cores, &rows) {
-            form.error = Some(message);
-        }
-    }
-}
-
-/// Why the first of `rows` (a wire in words, its core) has no core of the type `cores`, in a sentence: the type's
-/// only free cores are green-yellow, kept for a protective conductor, or it has none free; `None` when every row has
-/// a core.
-fn coreless(cores: &[ew_api::window::TypeCore], rows: &[(String, String)]) -> Option<String> {
-    let (wire, _) = rows.iter().find(|(_, core)| core.trim().is_empty())?;
-    let free_green_yellow = cores
-        .iter()
-        .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
-        .any(ew_api::window::TypeCore::green_yellow);
-    Some(if free_green_yellow {
-        strings::format(key!("error-cable-wire-no-core-pe"), &[wire])
-    } else {
-        strings::format(
-            key!("error-cable-wire-no-core"),
-            &[wire, &cores.len().to_string()],
-        )
-    })
 }
 
 impl ShellModel {
@@ -733,10 +655,6 @@ impl ShellModel {
         self.set_form_field("part", &value);
     }
 }
-
-/// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
-/// it opens Parts on a new cable or plug for the bus, never names a part.
-pub const NEW_BUS_PART: &str = "<new bus part>";
 
 /// The value of A new cable, the first entry of a bus line's Cable form's choice of cable.
 const NEW_CABLE: &str = "<new cable>";

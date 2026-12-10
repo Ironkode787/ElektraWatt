@@ -10,6 +10,7 @@
 //! `shell/creation.rs`; other dialogs (the part dialog, the print dialog) in their own files.
 
 use ew_api::DynCommand;
+use ew_api::output::Uuid;
 use serde_json::{Map, Value};
 
 use super::choices::ClosedChoices;
@@ -231,6 +232,132 @@ pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
     [CABLE_NEW, CABLE_FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
 }
 
+/// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
+/// part (the start `cable`), never names a part (a part number has no angle brackets).
+pub const NEW_CABLE_TYPE: &str = "<new cable type>";
+
+/// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
+/// it opens Parts on a new cable or plug for the bus, never names a part.
+pub const NEW_BUS_PART: &str = "<new bus part>";
+
+/// The action of Supply.
+pub(in crate::shell) const SUPPLY_PLACE: &str = "supply.place";
+
+/// The form's names field comes with Own, right after the system, and goes with another system ("Own names
+/// (for Own)" stood in every form and two runs did not understand it).
+pub(in crate::shell) fn own_names_field(form: &mut FormDialog) {
+    if form.action != SUPPLY_PLACE {
+        return;
+    }
+    let own = form
+        .fields
+        .iter()
+        .any(|f| f.name == "system" && f.value == "supply_own");
+    match (own, form.fields.iter().position(|f| f.name == "names")) {
+        (true, None) => {
+            let after = form
+                .fields
+                .iter()
+                .position(|f| f.name == "system")
+                .map_or(0, |i| i + 1);
+            form.fields.insert(
+                after,
+                FormField {
+                    label: None,
+                    name: "names".into(),
+                    label_key: key!("supply-place-names"),
+                    choices: &crate::shell::choices::NONE,
+                    options: Vec::new(),
+                    value: String::new(),
+                },
+            );
+        }
+        (false, Some(i)) => {
+            form.fields.remove(i);
+        }
+        _ => {}
+    }
+}
+
+/// The rows' cores of Cable…'s table after its type changed: a wire that is a cable's core already keeps it where
+/// the new type has that core, and every other wire takes a core as the form proposes it for the new type
+/// (`Session::assign_cores`, by the potential of the row's wire, `wires` in the rows' order), so a core typed by hand
+/// for a wire not yet in a cable is proposed again; a text that is no type yet changes nothing.
+pub(in crate::shell) fn retype(
+    session: Option<&ew_api::Session>,
+    wires: &[Uuid],
+    form: &mut crate::shell::FormDialog,
+) {
+    let Some(session) = session else {
+        return;
+    };
+    let Some((cores, _)) = form
+        .fields
+        .iter()
+        .find(|f| f.name == "type")
+        .and_then(|f| session.cable_type(wires.iter().find_map(|w| session.cable_of_wire(*w)), &f.value))
+    else {
+        return;
+    };
+    let Some(table) = &mut form.table else {
+        return;
+    };
+    let rows: Vec<(Uuid, String)> = table
+        .rows
+        .iter()
+        .zip(wires)
+        .map(|(r, w)| {
+            // A wire that is a cable's core already keeps it; a wire not yet in a cable is proposed afresh for the
+            // new type, or the neutral would stay on the brown core that a type without a blue one gave it.
+            let core = if session.cable_of_wire(*w).is_some() {
+                r.cells.first().cloned().unwrap_or_default()
+            } else {
+                String::new()
+            };
+            (*w, core)
+        })
+        .collect();
+    for (row, (_, core)) in table.rows.iter_mut().zip(session.assign_cores(&cores, &rows)) {
+        if let Some(cell) = row.cells.first_mut() {
+            *cell = core;
+        }
+    }
+    // A new cable (its form asks for a part) says at once which wire the type leaves without a core, and why (three wires
+    // listed, the cable made from two).
+    if form.fields.iter().any(|f| f.name == "part") {
+        let rows: Vec<(String, String)> = table
+            .rows
+            .iter()
+            .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
+            .collect();
+        if let Some(message) = coreless(&cores, &rows) {
+            form.error = Some(message);
+        }
+    }
+}
+
+/// Why the first of `rows` (a wire in words, its core) has no core of the type `cores`, in a sentence: the type's
+/// only free cores are green-yellow, kept for a protective conductor, or it has none free; `None` when every row has
+/// a core.
+pub(in crate::shell) fn coreless(
+    cores: &[ew_api::window::TypeCore],
+    rows: &[(String, String)],
+) -> Option<String> {
+    let (wire, _) = rows.iter().find(|(_, core)| core.trim().is_empty())?;
+    let free_green_yellow = cores
+        .iter()
+        .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
+        .any(ew_api::window::TypeCore::green_yellow);
+    Some(if free_green_yellow {
+        strings::format(key!("error-cable-wire-no-core-pe"), &[wire])
+    } else {
+        strings::format(
+            key!("error-cable-wire-no-core"),
+            &[wire, &cores.len().to_string()],
+        )
+    })
+}
+
 impl Frame {
     /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
@@ -391,7 +518,7 @@ impl ShellModel {
         // New cable type…, the last entry of a Cable form's list of types, opens Parts on a new cable; Save comes
         // back with the new type chosen.
         if name == "part"
-            && value == super::schematic::cables::NEW_CABLE_TYPE
+            && value == NEW_CABLE_TYPE
             && matches!(&self.dialog, Some(Dialog::Form(f)) if chooses_cable_type(f))
         {
             let _ = run_handler!(
@@ -406,8 +533,7 @@ impl ShellModel {
         if let Some(Dialog::Form(f)) = &self.dialog
             && f.action == BUS_CABLE
         {
-            if value == super::schematic::cables::NEW_BUS_PART && ["part", "plug_a", "plug_b"].contains(&name)
-            {
+            if value == NEW_BUS_PART && ["part", "plug_a", "plug_b"].contains(&name) {
                 let lines = self.selected_bus_lines();
                 let bus = self
                     .project
@@ -470,7 +596,7 @@ impl ShellModel {
                 {
                     p.value = String::new();
                 }
-                super::schematic::cables::retype(frame.project.as_ref().map(|p| &p.session), wires, form);
+                retype(frame.project.as_ref().map(|p| &p.session), wires, form);
             }
             if form.action == "layout.enclosure_new"
                 && let Some(code) = code
@@ -488,7 +614,7 @@ impl ShellModel {
                 f.options = options;
             }
             if name == "system" {
-                super::schematic::supply_place::own_names_field(form);
+                own_names_field(form);
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
             if form.action == COPY_PAGES

@@ -26,6 +26,7 @@ use crate::key;
 use crate::shell::canvas_actions::point_mm;
 use crate::shell::natural::natural_cmp;
 use crate::shell::selected::selected_ips;
+use crate::shell::tools::IpPoint;
 use crate::shell::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -47,18 +48,6 @@ type IpForms = (Arc<SymbolShape>, Option<Arc<SymbolShape>>, Vec<Value>);
 
 /// The sort key of an arranged IP: its potential name, its name, its function ID and its position (y, x).
 type ArrangeKey = (Option<String>, String, Uuid, (i64, i64));
-
-/// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
-pub(in crate::shell) struct IpPoint<'a> {
-    /// The point's name.
-    pub name: &'a str,
-    /// Its direction.
-    pub direction: &'a IpDirection,
-    /// Where it stands, in page nm.
-    pub pos: ew_units::Pt2,
-    /// Whether it joins an external connection.
-    pub external: bool,
-}
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------

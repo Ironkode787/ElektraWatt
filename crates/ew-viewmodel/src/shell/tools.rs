@@ -25,6 +25,7 @@ use ew_api::commands::{
     PlaceSymbol,
 };
 use ew_api::output::Id;
+use ew_api::symbols::schema::IpDirection;
 use ew_api::{AnyCommand, CmdError, DynCommand, Submit};
 use ew_dl::Destination;
 use ew_units::Rect;
@@ -32,7 +33,6 @@ use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
 use super::navigation::bump;
-use super::schematic::interruption::IpPoint;
 use super::{Focus, Mode, Outcome, RecordedCommand, ShellModel, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
 use crate::key;
@@ -72,6 +72,18 @@ pub struct SnapIndicator {
     pub at_nm: (i64, i64),
     /// The connection point's label for a connection-point marker.
     pub label: Option<String>,
+}
+
+/// The point of an `ip.place` or of a `connection.draw_to_ip`, as [`ShellModel::ip_placed_text`] words it.
+pub(in crate::shell) struct IpPoint<'a> {
+    /// The point's name.
+    pub name: &'a str,
+    /// Its direction.
+    pub direction: &'a IpDirection,
+    /// Where it stands, in page nm.
+    pub pos: ew_units::Pt2,
+    /// Whether it joins an external connection.
+    pub external: bool,
 }
 
 /// The modifiers of an action's parameters (`shift`, `ctrl`, `alt`).

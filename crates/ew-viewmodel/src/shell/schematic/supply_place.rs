@@ -13,12 +13,10 @@ use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::shell::forms::SUPPLY_PLACE;
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, string_param};
 use crate::tools::supply_place::{SupplyPlan, SupplyTool};
 use ew_api::commands::{DrawToIp, MarkSupplyIn, PlaceIp};
-
-/// The action.
-const SUPPLY_PLACE: &str = "supply.place";
 
 /// The marks of a system's word (`supply_1p`, `supply_3p`, `supply_3p_no_n`, `supply_dc`); `supply_own` takes the
 /// names typed, separated by
@@ -38,42 +36,6 @@ pub fn supply_names(system: &str, own: Option<&str>) -> Option<Vec<String>> {
         _ => return None,
     };
     (!names.is_empty()).then_some(names)
-}
-
-/// The form's names field comes with Own, right after the system, and goes with another system ("Own names
-/// (for Own)" stood in every form and two runs did not understand it).
-pub(in crate::shell) fn own_names_field(form: &mut FormDialog) {
-    if form.action != SUPPLY_PLACE {
-        return;
-    }
-    let own = form
-        .fields
-        .iter()
-        .any(|f| f.name == "system" && f.value == "supply_own");
-    match (own, form.fields.iter().position(|f| f.name == "names")) {
-        (true, None) => {
-            let after = form
-                .fields
-                .iter()
-                .position(|f| f.name == "system")
-                .map_or(0, |i| i + 1);
-            form.fields.insert(
-                after,
-                FormField {
-                    label: None,
-                    name: "names".into(),
-                    label_key: key!("supply-place-names"),
-                    choices: &crate::shell::choices::NONE,
-                    options: Vec::new(),
-                    value: String::new(),
-                },
-            );
-        }
-        (false, Some(i)) => {
-            form.fields.remove(i);
-        }
-        _ => {}
-    }
 }
 
 impl ShellModel {
