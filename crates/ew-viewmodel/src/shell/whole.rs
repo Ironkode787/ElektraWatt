@@ -171,16 +171,6 @@ impl Whole {
     ) -> Outcome {
         ShellModel::act_discipline_picker(&mut self.shell, mode, category)
     }
-    /// [`ShellModel::electrical_page_for`].
-    pub(in crate::shell) fn electrical_page_for(
-        &mut self,
-        solenoid: bool,
-        p: &Map<String, Value>,
-        target: (ew_api::output::Uuid, String),
-        none: crate::strings::Key<'static>,
-    ) -> Result<bool, Outcome> {
-        ShellModel::electrical_page_for(&mut self.shell, solenoid, p, target, none)
-    }
 }
 
 impl Whole {

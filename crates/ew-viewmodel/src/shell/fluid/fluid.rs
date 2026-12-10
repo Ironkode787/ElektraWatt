@@ -23,7 +23,7 @@ use crate::shell::copies::{draw_valves_params, valve_copies};
 use crate::shell::creation::{DRAW_PLUG, DRAW_SOLENOID, VALVE_TERMINAL};
 use crate::shell::forms::text_param;
 use crate::shell::whole::{Area, run_handler};
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
+use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
@@ -283,9 +283,8 @@ impl Area<State> {
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
     /// electrical page…: on the electrical page `page` names or the one in front, else the window asks which
-    /// ([`crate::shell::ShellModel::electrical_page_for`]), the solenoid's coil symbol on the pointer, so that a click
-    /// places it as that solenoid of the valve; a toast says which and where. Refused in words without an electrical
-    /// page (headless).
+    /// ([`Self::electrical_page_for`]), the solenoid's coil symbol on the pointer, so that a click places it as that
+    /// solenoid of the valve; a toast says which and where. Refused in words without an electrical page (headless).
     pub(crate) fn act_fluid_draw_solenoid(&mut self, p: &Map<String, Value>) -> Outcome {
         let function = or_return!(self.record_param(p, "function"));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
@@ -521,9 +520,9 @@ impl Area<State> {
         }
     }
 
-    /// [`crate::shell::ShellModel::electrical_page_for`] for `target` (a solenoid's coil, or a multipin terminal: what
-    /// the form names in `what`), then `function` (the coil itself, or the terminal's plug) on the pointer there; `Done`
-    /// with no tool armed while the window asks which page.
+    /// [`Self::electrical_page_for`] for `target` (a solenoid's coil, or a multipin terminal: what the form names in
+    /// `what`), then `function` (the coil itself, or the terminal's plug) on the pointer there; `Done` with no tool
+    /// armed while the window asks which page.
     fn arm_on_electrical_page(
         &mut self,
         p: &Map<String, Value>,
@@ -545,11 +544,7 @@ impl Area<State> {
 
     /// Shows the page shown when it is of kind `kind`, else the nearest such page before it, else after it; refused
     /// with `none` without one.
-    pub(in crate::shell) fn show_page_of_kind(
-        &mut self,
-        kind: &ew_api::PageType,
-        none: Key<'static>,
-    ) -> Outcome {
+    fn show_page_of_kind(&mut self, kind: &ew_api::PageType, none: Key<'static>) -> Outcome {
         let of_kind = |i: &usize| self.page_rows().get(*i).is_some_and(|r| r.kind == *kind);
         let here = self.page_index();
         let Some(page) = (here..=here)
@@ -598,16 +593,14 @@ impl Area<State> {
         }
         out
     }
-}
 
-impl ShellModel {
     /// Brings the electrical page a multipin terminal's plug (`solenoid` false) or a valve's solenoid is drawn on in
     /// front (Draw plug went to page 1 without a word): the page `page` names (the folio of a
     /// multi-line page, or `new`: a new one); without, the page in front when it is one; else in the window the form asks
     /// which, the electrical pages and New page… (`target`, its words, stands in it as what is drawn), the next one after
     /// the page in front chosen; headless the nearest one (`none` without any). `Ok(true)`: that page is in front;
     /// `Ok(false)`: the form asks.
-    pub(in crate::shell) fn electrical_page_for(
+    fn electrical_page_for(
         &mut self,
         solenoid: bool,
         p: &Map<String, Value>,
