@@ -120,6 +120,8 @@ mod revision_state;
 mod title_block_paths;
 // The words of what the library operations refuse.
 mod refusals;
+// The words of a kept preview's refusal.
+mod preview_refusal;
 // The frame: the state every area uses, with the methods that use only it.
 mod frame;
 // The whole and an area's lens: the views of the shell, and the areas' states.

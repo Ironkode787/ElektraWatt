@@ -49,7 +49,7 @@ pub struct PreviewState {
 #[derive(Debug)]
 pub struct PreviewRefusal(pub(crate) Refusal);
 
-/// The cases of a [`PreviewRefusal`], worded by its methods in `shell/tools.rs` beside the shell's other words of a
+/// The cases of a [`PreviewRefusal`], worded by its methods in `shell/preview_refusal.rs` on the shell's words of a
 /// command error.
 #[derive(Debug)]
 pub(crate) enum Refusal {
