@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The window's words for what the engine refuses in a library operation: a strip gesture ([`strip_refusal`]), an
-//! operation on a library item ([`api_refusal`], [`library_item_refusal`]). They build on the wording of a command's
-//! refusal ([`super::tools::command_failed`]), and the part dialog, the clipboard's paste, the macros and the strip
-//! editor all say a refusal through them.
+//! operation on a library item ([`api_refusal`], [`library_item_refusal`]), a parts table's error
+//! ([`catalog_error_words`]). They build on the wording of a command's refusal ([`super::tools::command_failed`]), and
+//! the part dialog, the clipboard's paste, the macros, the strip editor and the table files all say a refusal through
+//! them.
 
 use serde_json::Value;
 
 use super::{Outcome, failed};
 use crate::key;
-use crate::strings::Key;
+use crate::strings::{self, Key};
 use ew_api::ApiError;
 use ew_api::output::StripEditError;
 
@@ -61,5 +62,15 @@ pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
         ApiError::NotAMacro(_) => failed(key!("error-lib-not-macro"), &[]),
         ApiError::NothingToDo => Outcome::refused(key!("reason-lib-nothing-to-do")),
         ApiError::Strip(e) => strip_refusal(e),
+    }
+}
+
+/// A parts table's error in the window's language: a library error as the window words every library error
+/// ([`super::symbol_editor::library_error`]), any other by the error's own words.
+pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
+    use ew_api::import::Said;
+    match e {
+        ew_api::catalog::CatalogError::Library(library) => super::symbol_editor::library_error(library),
+        other => other.said(strings::rule_language()),
     }
 }

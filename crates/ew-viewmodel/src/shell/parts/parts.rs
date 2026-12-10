@@ -31,21 +31,10 @@ use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
 use crate::shell::parts_place::ImportSet;
 use crate::shell::read_jobs::Finish;
+use crate::shell::refusals::catalog_error_words;
 use crate::shell::whole::Whole;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
-
-/// A parts table's error in the window's language: a library error as the window words every library error
-/// ([`crate::shell::symbol_editor::library_error`]), any other by the error's own words.
-pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
-    use ew_api::import::Said;
-    match e {
-        ew_api::catalog::CatalogError::Library(library) => {
-            crate::shell::symbol_editor::library_error(library)
-        }
-        other => other.said(strings::rule_language()),
-    }
-}
 
 /// Why a row of the set makes no part, in words (the end of the sentence that names the row).
 fn set_refusal_words(why: &SetRefusal) -> String {

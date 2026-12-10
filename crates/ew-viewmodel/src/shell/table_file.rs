@@ -291,7 +291,7 @@ impl Frame {
             Err(e) => {
                 return failed(
                     key!("error-table-import-read"),
-                    &[&super::parts::catalog_error_words(&e)],
+                    &[&super::refusals::catalog_error_words(&e)],
                 );
             }
         };
