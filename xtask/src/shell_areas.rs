@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9): an area of the shell reaches the
-//! shell through its lens alone, nothing else reaches the area past its face, and only the whole's files hold an
-//! `impl ShellModel`. Driven by the `[shell_areas]` section of `ci/dep-rules.toml`, which names the crate and the
+//! shell through its lens alone, nothing else reaches the area past its face, and only `shell.rs` holds the methods
+//! of `ShellModel`. Driven by the `[shell_areas]` section of `ci/dep-rules.toml`, which names the crate and the
 //! whole's files.
 //!
 //! An area is a folder `shell/<area>/` of the crate that holds `state.rs`, with its module file `shell/<area>.rs`.
@@ -42,8 +42,9 @@
 //!    a lens): through `Deref` the nearer would hide the other with no error;
 //! 8. a file names `run_handler` after `.` or `::` (a call of, or a path to, `Whole::run_handler`) outside the
 //!    definition of the `run_handler!` macro, a `use` of it and the macro called by its path;
-//! 9. a frame file holds an `impl` of `ShellModel`, inherent or of a trait, at any depth: the type named alone, by a
-//!    path into the shell or through a binding (`use super::ShellModel as Model; impl Model`).
+//! 9. a file but `shell.rs` and `shell/whole.rs` (which holds its `Deref`) holds an `impl` of `ShellModel`, inherent
+//!    or of a trait, at any depth: the type named alone, by a path into the shell or through a binding
+//!    (`use super::ShellModel as Model; impl Model`); a root module, an area's file and a face too.
 //!
 //! **Not seen:** a path or an `impl` a macro builds; a field of `areas` reached through a binding of `areas` itself
 //! (`let a = &self.areas; a.plc`); a bare lower-case name that is no call (a function passed as a value); a path
@@ -1301,8 +1302,9 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
         {
             face(&krate, f, area, &mut out);
         }
-        // Item 9: a frame file holds no `impl ShellModel`, at any depth, by any name of the type.
-        if !whole && owner.is_none() {
+        // Item 9: no file but `shell.rs` and `shell/whole.rs` (its `Deref`) holds an `impl ShellModel`, at any depth,
+        // by any name of the type.
+        if f.rel != "shell.rs" && f.rel != "shell/whole.rs" {
             for k in impls(p, &f.test) {
                 if let Some(imp) = impl_at(p, k)
                     && is_shell_model(&krate, f, &imp)
@@ -1311,8 +1313,8 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                         f,
                         k,
                         9,
-                        "`impl ShellModel` in a frame file: make its methods the whole's (`impl Whole`) or the frame's \
-                         (`impl Frame`) where they stand; what needs the shell itself stands in the whole's files",
+                        "`impl ShellModel` outside shell.rs: make its methods the whole's (`impl Whole`) or the frame's \
+                         (`impl Frame`) where they stand; what needs the shell itself stands in shell.rs",
                     ));
                 }
             }
@@ -1511,6 +1513,8 @@ mod tests {
                 "shell.rs".to_owned(),
                 "shell/whole.rs".to_owned(),
                 "shell/whole/".to_owned(),
+                "command_bar.rs".to_owned(),
+                "describe/".to_owned(),
             ],
         };
         check(&files, &policy)
@@ -1771,12 +1775,13 @@ mod tests {
         assert!(!by_path.iter().any(|v| v.ends_with("item 8)")), "{by_path:#?}");
     }
 
-    /// Item 9: a frame file holds no `impl ShellModel` by any name of the type and at any depth, a file outside
-    /// the shell is a frame file too, and `#[path]` there fails as in the shell; the whole's files and test code
-    /// may hold one.
+    /// Item 9: no file but `shell.rs` and `shell/whole.rs` holds an `impl ShellModel`, by any name of the type and at
+    /// any depth: a frame file, a file outside the shell, a root module of the whole, a file of a root folder of the
+    /// whole and a face fail, and `#[path]` outside the shell fails as in it; `shell/whole.rs`'s `Deref` and test
+    /// code stand.
     #[test]
-    fn a_frame_file_holds_no_impl_of_the_shell_model() {
-        let cases: [(&str, &str, u8); 9] = [
+    fn only_the_shell_module_holds_an_impl_of_the_shell_model() {
+        let cases: [(&str, &str, u8); 12] = [
             ("shell/navigation.rs", "impl ShellModel { fn go(&self) {} }", 9),
             (
                 "shell/navigation.rs",
@@ -1810,6 +1815,18 @@ mod tests {
             ),
             ("tools.rs", "impl crate::shell::ShellModel { fn go(&self) {} }", 9),
             ("tools.rs", "#[path = \"shell/whole/tools.rs\"] mod tools;", 1),
+            // The whole's files but the shell's module and `shell/whole.rs`.
+            ("command_bar.rs", "impl crate::shell::ShellModel { fn go(&self) {} }", 9),
+            (
+                "describe/lines.rs",
+                "use crate::shell::ShellModel; impl ShellModel { fn go(&self) {} }",
+                9,
+            ),
+            (
+                "shell/whole/plc.rs",
+                "use super::Whole; impl crate::shell::ShellModel { fn go(&self) {} }",
+                9,
+            ),
         ];
         for (rel, text, item) in cases {
             let found = run_with(&[(rel, text)]);
@@ -1821,14 +1838,19 @@ mod tests {
         }
         let allowed = run_with(&[
             (
-                "shell/whole/plc.rs",
-                "use super::Whole; impl crate::shell::ShellModel { fn go(&self) {} }",
+                "shell/whole.rs",
+                "use std::ops::Deref; pub struct Whole { shell: ShellModel } pub(crate) struct Area<S>(S);
+                 impl Whole { pub fn dispatch(&mut self) { self.shell.dispatch() } }
+                 impl<S> Area<S> { pub fn state(&self) -> &S { &self.0 } }
+                 impl Deref for ShellModel { type Target = Whole; fn deref(&self) -> &Whole { todo!() } }
+                 impl Deref for Whole { type Target = Frame; fn deref(&self) -> &Frame { todo!() } }
+                 macro_rules! run_handler { ($w:expr) => { $w.run_handler() } }",
             ),
             (
                 "shell/navigation.rs",
                 "#[cfg(test)] mod tests { impl super::ShellModel { fn go(&self) {} } }",
             ),
         ]);
-        assert!(!allowed.iter().any(|v| v.ends_with("item 9)")), "{allowed:#?}");
+        assert_eq!(allowed, Vec::<String>::new());
     }
 }

@@ -267,8 +267,8 @@ reason = "Q::typeface_bytes, the font file of the project's typeface (doc 09 §4
 
 # The shell-areas rule of `cargo xtask rules` (ADR-0035 amendment 5, decision 9; the module doc of
 # xtask/src/shell_areas.rs): an area of the shell reaches it through its lens alone, nothing else reaches the area past
-# its face, and only the whole's files hold an `impl ShellModel`. `whole` lists the whole's files below `src` (a name
-# ending in `/` is a folder): the files that may name every area.
+# its face, and only shell.rs holds an `impl ShellModel` (shell/whole.rs its `Deref`). `whole` lists the whole's files
+# below `src` (a name ending in `/` is a folder): the files that may name every area.
 [shell_areas]
 src = "crates/ew-viewmodel/src"
 whole = [

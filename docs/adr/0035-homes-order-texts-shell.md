@@ -470,8 +470,10 @@ on. A later package that writes into this ADR takes the next amendment's number.
    8. a file names `run_handler` after `.` or `::` (`w.run_handler(…)`, `Whole::run_handler(w, …)`) outside the
       definition of the `run_handler!` macro, a `use` of it and the macro called by its path
       (`crate::shell::whole::run_handler!(…)`) (decision 2);
-   9. a frame file holds an `impl` of `ShellModel`, inherent or of a trait, at any depth, the type named alone, by
-      a path into the shell or through a `use` or a `type` alias.
+   9. a file but `shell.rs` and `shell/whole.rs` (which holds `ShellModel`'s `Deref`) holds an `impl` of
+      `ShellModel`, inherent or of a trait, at any depth, the type named alone, by a path into the shell or through
+      a `use` or a `type` alias: a frame file, an area's file, a face and the whole's other files alike, so that
+      `ShellModel`'s few methods stand in one place.
 
    Each finding names its remedy. The rule does not see, and a reviewer covers: a path or an `impl` that a macro
    builds; a field of `areas` reached through a binding of `areas` itself (`let a = &self.areas; a.plc`); a

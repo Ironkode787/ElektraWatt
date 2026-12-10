@@ -401,8 +401,8 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
 - The rule holds every area: its folder holds only `impl Area<State>`, its own items without `self` and the
   `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its face
   holds forwards alone; no file but its own and the whole's names its module; no method name stands both on an
-  area and on the frame or the whole; `run_handler` is called only through its macro; and no frame file has an
-  `impl ShellModel`.
+  area and on the frame or the whole; `run_handler` is called only through its macro; and no file but `shell.rs`
+  has an `impl ShellModel` (`shell/whole.rs` holds its `Deref`).
 
 ---
 
