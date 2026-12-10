@@ -454,10 +454,11 @@ on. A later package that writes into this ADR takes the next amendment's number.
       (`use crate::shell as …`, `use super::{self as …}`, `type X = super::plc::State;`), or names the crate under
       another name (`extern crate self as …`, whose paths the rule would not follow);
    7. one method name is defined on two of `impl Frame`, `impl Whole`, `impl ShellModel` and an area's
-      `impl Area<State>`, by an `impl` at any depth, or by the `impl` of a trait the crate defines for one of them
-      (each of the trait's methods counts), or on one of them and by a blanket `impl` of a trait the crate defines,
-      but where one of the two is a forward of the other in `shell/whole.rs` or a face: through `Deref` the nearer
-      would hide the other with no error;
+      `impl Area<State>`, each named alone or by a path into the shell (`impl super::ShellModel`), with
+      `impl<S> Area<S>` counted as every area's: by an `impl` at any depth, or by the `impl` of a trait the crate
+      defines for one of them (each of the trait's methods counts), or on one of them and by a blanket `impl` of a
+      trait the crate defines, but where one of the two is a forward of the other in `shell/whole.rs` or a face:
+      through `Deref` the nearer would hide the other with no error;
    8. a file names `run_handler` after `.` or `::` (`w.run_handler(…)`, `Whole::run_handler(w, …)`) outside the
       definition of the `run_handler!` macro and a `use` of it (decision 2).
 

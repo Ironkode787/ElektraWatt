@@ -33,8 +33,9 @@
 //!    item to a file that may not name it. A `use` of an area's module stays: the whole names it to call its lens;
 //! 6. a file aliases the shell's module or an area's, or `ShellModel`, `Whole`, `Area` or an area's `State`
 //!    (`use … as …`, `type`), or names the crate itself under another name (`extern crate self`);
-//! 7. one method name is defined on two of `Frame`, `Whole`, `ShellModel` and an area's `Area<State>` (by an
-//!    inherent `impl` at any depth, or by an `impl` of a trait of the crate, whose every method counts), or on one of
+//! 7. one method name is defined on two of `Frame`, `Whole`, `ShellModel` and an area's `Area<State>` (each named
+//!    alone or by a path into the shell; `impl<S> Area<S>` is every area's), by an inherent `impl` at any depth or
+//!    by an `impl` of a trait of the crate, whose every method counts, or on one of
 //!    them and by a blanket `impl` of a trait of the crate, but where one is a forward of the other in
 //!    `shell/whole.rs` or a face (its body the one call `ShellModel::<name>(…)`, `self.shell.<name>(…)` or through
 //!    a lens): through `Deref` the nearer would hide the other with no error;
@@ -875,18 +876,26 @@ impl Crate {
     }
 }
 
-/// The level an `impl`'s self type is, if it is one of the four.
-fn level(p: &Parsed, imp: &Impl, in_area: bool) -> Option<&'static str> {
-    if imp.ty_is(p, &["Frame"]) {
-        Some("Frame")
-    } else if imp.ty_is(p, &["Whole"]) {
-        Some("Whole")
-    } else if imp.ty_is(p, &["ShellModel"]) {
-        Some("ShellModel")
-    } else if in_area && imp.ty_is(p, &["Area", "<", "State", ">"]) {
-        Some("an area's lens")
-    } else {
-        None
+/// The level an `impl`'s self type is, if it is one of the four: named alone (`Whole`) or by a path into the shell
+/// (`super::ShellModel`, `crate::shell::whole::Whole`). `Area<…>` is a lens, `impl<S> Area<S>` every area's.
+fn level(krate: &Crate, f: &Source, imp: &Impl) -> Option<&'static str> {
+    let path = type_path(&f.p, imp.ty.0);
+    let into_shell = || {
+        krate
+            .resolve(&f.module, &path, 0)
+            .is_some_and(|abs| abs.first().is_some_and(|s| s == "shell"))
+    };
+    let name = match path.as_slice() {
+        [name] => name,
+        [.., name] if into_shell() => name,
+        _ => return None,
+    };
+    match name.as_str() {
+        "Frame" => Some("Frame"),
+        "Whole" => Some("Whole"),
+        "ShellModel" => Some("ShellModel"),
+        "Area" => Some("an area's lens"),
+        _ => None,
     }
 }
 
@@ -1324,10 +1333,7 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                 }
                 continue;
             }
-            if imp.has_generics() {
-                continue;
-            }
-            let Some(level) = level(p, &imp, owner.is_some()) else {
+            let Some(level) = level(&krate, f, &imp) else {
                 continue;
             };
             match (imp.for_at, &crate_trait) {
@@ -1505,7 +1511,7 @@ mod tests {
     const SHELL: &str = "mod frame; mod whole; mod getters; mod plc; mod outputs; pub struct ShellModel;";
 
     /// Each way round fails for its own item: the four forms amendment 5's review compiled past the first wording,
-    /// the pilot's own four, and the seven of the pilot's review.
+    /// the pilot's own four, the seven of the pilot's review and the two of its second.
     #[test]
     fn each_way_round_fails_for_its_own_item() {
         let private_use = format!("{SHELL} use plc::station::StationPart;");
@@ -1674,6 +1680,23 @@ mod tests {
                 &[(
                     "shell/getters.rs",
                     "trait Ask { fn is_writable(&self) -> bool { false } } impl<T> Ask for T {}",
+                )],
+                7,
+            ),
+            // The review of the mend: a level named by its path, and every lens's methods.
+            (
+                "the whole named by its path hides the frame's method",
+                &[(
+                    "shell/getters.rs",
+                    "impl crate::shell::whole::Whole { pub fn is_writable(&self) -> bool { false } }",
+                )],
+                7,
+            ),
+            (
+                "a method of every lens hides the frame's",
+                &[(
+                    "shell/getters.rs",
+                    "impl<S> crate::shell::whole::Area<S> { pub fn mode(&self) -> u8 { 1 } }",
                 )],
                 7,
             ),
