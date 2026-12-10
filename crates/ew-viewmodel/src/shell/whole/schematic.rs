@@ -47,6 +47,10 @@ impl Whole {
     ) -> Outcome {
         ShellModel::arm_part_ports(&mut self.shell, cat, pi, letter)
     }
+    /// [`ShellModel::arm_terminal_box`].
+    pub(in crate::shell) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {
+        ShellModel::arm_terminal_box(&mut self.shell, terminal)
+    }
     /// [`ShellModel::act_open_picker`], with a mode that has no row of its own (Black box).
     pub(crate) fn act_open_picker(&mut self, mode: PickerMode) -> Outcome {
         ShellModel::act_open_picker(&mut self.shell, mode)

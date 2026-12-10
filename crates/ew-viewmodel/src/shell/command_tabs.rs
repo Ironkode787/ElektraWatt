@@ -88,7 +88,7 @@ impl ShellModel {
     }
 
     /// The Fluid tab's device browser at `category` (`AirPreparation`), on a fluid page: the one shown, else the nearest,
-    /// else one made then ([`ShellModel::fluid_page_here`]).
+    /// else one made then ([`crate::shell::whole::Whole::fluid_page_here`]).
     pub(crate) fn act_fluid_picker(&mut self, category: &str) -> Outcome {
         match self.fluid_page_here() {
             Outcome::Done => self.act_discipline_picker(PickerMode::Parts, category),

@@ -17,19 +17,20 @@ use ew_api::symbols::{MlText, ident};
 use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
+use super::State;
 use crate::key;
 use crate::shell::copies::{draw_valves_params, valve_copies};
 use crate::shell::creation::VALVE_TERMINAL;
 use crate::shell::forms::text_param;
-use crate::shell::whole::run_handler;
-use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
 use ew_api::commands::DefineMedium;
 use ew_api::commands::FixAll;
 
-impl ShellModel {
+impl Area<State> {
     /// `fluid.generate_overview {station}` (FR-FLU-033, doc 11 §5.5): `valve_terminal.generate_overview` of a valve
     /// terminal as a card in the Preview tab (`Session::overview_params`: the band of the page's frame, the starter
     /// overview module for the members not drawn yet), whose changes list each page's members, the pages it creates
@@ -160,7 +161,8 @@ impl ShellModel {
         let terminal = or_return!(self.record_param(p, "terminal"));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let tag = session.device_tag(terminal).unwrap_or_default();
-        let out = self.run_logged(&draw_valves_params(session, terminal));
+        let command = draw_valves_params(session, terminal);
+        let out = self.run_logged(&command);
         if out == Outcome::Done {
             self.notify(
                 strings::format(key!("toast-terminal-valves-drawn"), &[&tag]),
@@ -257,8 +259,9 @@ impl ShellModel {
             Ok(None) => Vec::new(),
             Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
         };
+        let page = Id::from_uuid(c.page().tables.page);
         self.run_logged(&PlaceSymbol {
-            page: Id::from_uuid(c.page().tables.page),
+            page,
             symbol: Id::from_uuid(symbol),
             pos: Pt2::new(Nm(fill.at.0), Nm(fill.at.1)),
             orient: Orient2::default(),
@@ -280,8 +283,9 @@ impl ShellModel {
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
     /// electrical page…: on the electrical page `page` names or the one in front, else the window asks which
-    /// ([`Self::electrical_page_for`]), the solenoid's coil symbol on the pointer, so that a click places it as that
-    /// solenoid of the valve; a toast says which and where. Refused in words without an electrical page (headless).
+    /// ([`crate::shell::ShellModel::electrical_page_for`]), the solenoid's coil symbol on the pointer, so that a click
+    /// places it as that solenoid of the valve; a toast says which and where. Refused in words without an electrical
+    /// page (headless).
     pub(crate) fn act_fluid_draw_solenoid(&mut self, p: &Map<String, Value>) -> Outcome {
         let function = or_return!(self.record_param(p, "function"));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
@@ -517,9 +521,9 @@ impl ShellModel {
         }
     }
 
-    /// [`Self::electrical_page_for`] for `target` (a solenoid's coil, or a multipin terminal: what the form names in
-    /// `what`), then `function` (the coil itself, or the terminal's plug) on the pointer there; `Done` with no tool armed
-    /// while the window asks which page.
+    /// [`crate::shell::ShellModel::electrical_page_for`] for `target` (a solenoid's coil, or a multipin terminal: what
+    /// the form names in `what`), then `function` (the coil itself, or the terminal's plug) on the pointer there; `Done`
+    /// with no tool armed while the window asks which page.
     fn arm_on_electrical_page(
         &mut self,
         p: &Map<String, Value>,

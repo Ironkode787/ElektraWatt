@@ -154,6 +154,32 @@ impl Whole {
     ) -> Outcome {
         ShellModel::ask_put_station(&mut self.shell, pending)
     }
+    /// [`ShellModel::run_logged`].
+    pub(in crate::shell) fn run_logged(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
+        ShellModel::run_logged(&mut self.shell, cmd)
+    }
+    /// [`ShellModel::sync_tool_context`].
+    pub(in crate::shell) fn sync_tool_context(&mut self) {
+        ShellModel::sync_tool_context(&mut self.shell)
+    }
+    /// [`ShellModel::act_discipline_picker`].
+    pub(in crate::shell) fn act_discipline_picker(
+        &mut self,
+        mode: crate::tools::PickerMode,
+        category: &str,
+    ) -> Outcome {
+        ShellModel::act_discipline_picker(&mut self.shell, mode, category)
+    }
+    /// [`ShellModel::electrical_page_for`].
+    pub(in crate::shell) fn electrical_page_for(
+        &mut self,
+        solenoid: bool,
+        p: &Map<String, Value>,
+        target: (ew_api::output::Uuid, String),
+        none: crate::strings::Key<'static>,
+    ) -> Result<bool, Outcome> {
+        ShellModel::electrical_page_for(&mut self.shell, solenoid, p, target, none)
+    }
 }
 
 impl Whole {

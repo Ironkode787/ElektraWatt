@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use super::{ActionKind, ActionMeta};
 use crate::key;
 use crate::shell::ShellModel;
+use crate::shell::fluid;
 use crate::shell::outputs;
 use crate::shell::plc;
 use crate::strings;
@@ -102,7 +103,10 @@ pub(super) fn list_shown_named(m: &ShellModel, p: &Map<String, Value>) -> Result
 /// The selection is one valve terminal (Generate overview… without a row), else why not in words.
 pub(super) fn valve_terminal_selected(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    m.selected_valve_terminal().map(|_| ()).map_err(Into::into)
+    m.lens::<fluid::State>()
+        .selected_valve_terminal()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// The project can be written and the cursor of a station's view stands on a module or a valve (the PLC tab's
@@ -183,13 +187,19 @@ pub(super) fn station_module_drawn(m: &ShellModel) -> Result<(), Text> {
 /// The project can be written and the selection is one multipin valve terminal (Draw the plug).
 pub(super) fn multipin_terminal_selected(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    m.selected_multipin_terminal().map(|_| ()).map_err(Into::into)
+    m.lens::<fluid::State>()
+        .selected_multipin_terminal()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// The project can be written and a selected valve has open working ports (Plug ports).
 pub(super) fn open_ports_selected(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
-    m.selected_open_ports().map(|_| ()).map_err(Into::into)
+    m.lens::<fluid::State>()
+        .selected_open_ports()
+        .map(|_| ())
+        .map_err(Into::into)
 }
 
 /// The project can be written and has an open revision (Approve, Release, Set author).

@@ -41,7 +41,7 @@ mod getters;
 
 pub mod plc;
 
-mod fluid;
+pub(crate) mod fluid;
 
 // The closed sets of a form field's choices.
 pub mod choices;

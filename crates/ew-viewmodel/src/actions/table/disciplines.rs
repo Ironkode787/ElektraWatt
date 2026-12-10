@@ -7,6 +7,7 @@
 
 use super::super::enabled::*;
 use super::super::*;
+use crate::shell::fluid;
 use crate::shell::plc;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
@@ -140,7 +141,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_fluid_valve_terminal(p),
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_valve_terminal(p),
             ),
         )),
     ),
