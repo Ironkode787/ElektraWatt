@@ -794,7 +794,7 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
     // Apply on both: one transaction, then nothing left to update.
     done(&mut shell, "libraries.update", json!({"keys": [a, b]}));
     // The card counts the two copies wherever it counts: its summary, its Changes list, the status bar, the button.
-    assert_eq!(shell.preview_summary().as_deref(), Some("2 items"));
+    assert_eq!(shell.preview_summary().as_deref(), Some("2 library items"));
     assert_eq!(shell.preview_pane().entities().len(), 2);
     assert_eq!(
         ew_viewmodel::status::waiting_text(&shell).as_deref(),

@@ -101,7 +101,7 @@ fn parts_lead(ui: &mut Ui, lead: strings::Key<'static>, events: &mut Vec<Event>)
     ui.add_space(t.space_2);
 }
 
-/// The Libraries navigator's Update… button: "Update 3 items…" for the copies it would update (the marked rows, else
+/// The Libraries navigator's Update… button: "Update 3 library items…" for the copies it would update (the marked rows, else
 /// the cursor's, else every copy with an update), its tooltip that the changes are shown first and made with Apply;
 /// disabled with the action's reason when those rows have no update.
 fn update_bar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {

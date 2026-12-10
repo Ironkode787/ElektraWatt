@@ -101,7 +101,7 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     assert!(s.property_grid().card().is_some(), "the update's card");
     // The card counts the one copy it updates wherever it counts (its summary, its Changes list, the status bar), as
     // the sentence after Apply does, never the records of its difference.
-    assert_eq!(s.preview_summary().as_deref(), Some("1 item"));
+    assert_eq!(s.preview_summary().as_deref(), Some("1 library item"));
     assert_eq!(s.preview_pane().entities().len(), 1);
     assert_eq!(
         ew_viewmodel::status::waiting_text(&s).as_deref(),

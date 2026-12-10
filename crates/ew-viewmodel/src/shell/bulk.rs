@@ -144,7 +144,7 @@ impl Whole {
         // cross-reference texts"), the records always said.
         Some(crate::preview::counted(
             &[
-                (count_key!("preview-records"), records),
+                (crate::preview::item_words(&card.preview.name), records),
                 (count_key!("preview-tags-count"), self.preview.tags().len()),
                 (count_key!("preview-xrefs-count"), self.preview.xrefs().len()),
                 (count_key!("preview-pages-count"), self.preview.pages().len()),

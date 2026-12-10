@@ -358,6 +358,10 @@ preview-records = { $p0 ->
         [one] 1 element
        *[other] { $p0 } elementen
     }
+preview-library-items = { $p0 ->
+        [one] 1 bibliotheekitem
+       *[other] { $p0 } bibliotheekitems
+    }
 preview-records-made-of = { $p0 }: { $p1 }
 preview-move-lead = { $p0 ->
         [one] Verplaatst 1 symbool naar pagina { $p1 }

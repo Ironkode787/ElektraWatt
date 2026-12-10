@@ -119,6 +119,16 @@ pub(crate) fn item_count(command: &str, preview: &ew_api::Preview) -> usize {
     }
 }
 
+/// The words of [`item_count`] in the summary of the card of `command`: a library copy is a library item, as Update…'s
+/// button and the sentence after Apply name it; any other item is an item.
+pub(crate) fn item_words(command: &str) -> crate::strings::CountKey {
+    if command == UpdateLibraryCopies::NAME {
+        crate::count_key!("preview-library-items")
+    } else {
+        crate::count_key!("preview-records")
+    }
+}
+
 /// `entities`, the records of `preview`, as the Changes list of the card of `command` lists them: one line per item
 /// ([`item_count`]).
 pub(crate) fn item_entities(
