@@ -888,7 +888,7 @@ pub fn grid_in_words(sheet: &mut PropertySheet) {
         if let RowValue::One { json, text } = &mut row.value
             && let Some(nm) = json.as_i64()
         {
-            let mm = ew_api::output::mm_sheet(i128::from(nm), false);
+            let mm = ew_api::output::mm_words(i128::from(nm), false);
             *text = strings::format(key!("status-grid-mm"), &[&strings::decimal(&mm)]);
         }
     }

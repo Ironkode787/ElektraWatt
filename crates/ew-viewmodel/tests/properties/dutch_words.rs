@@ -874,7 +874,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
                 words(&[
                     "Surface: -UC1 mounting plate",
                     "Label mode: Abbreviated",
-                    "Grid step multiplier: 7.94 mm"
+                    "Grid step multiplier: 7.9375 mm"
                 ]),
                 words(&["Pre-delivery"]),
                 "268.4".to_owned()
@@ -883,7 +883,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
                 words(&[
                     "Vlak: -UC1 montageplaat",
                     "Labelmodus: Afgekort",
-                    "Rasterfactor: 7,94 mm"
+                    "Rasterfactor: 7,9375 mm"
                 ]),
                 words(&["Vóór oplevering"]),
                 "268,4".to_owned()

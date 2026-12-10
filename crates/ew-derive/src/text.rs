@@ -278,7 +278,9 @@ pub fn mm_with_unit(nm: i128, comma: bool) -> String {
 /// A length as a sheet shows it (Properties, the frame editor, the text styles): millimetres with at most two
 /// decimals, rounded half away from zero, trailing zeros dropped, a decimal comma where `comma` (`27.52` for a cell a
 /// split made, `7,5`, `96`). The stored value stays exact: an editor that opens on this text and is left as it was
-/// writes nothing.
+/// writes nothing. Not for a row whose value a person reads to type it again elsewhere, where it must be the same
+/// value: the page grid's step and its multiplier show it exactly with [`mm_words`]
+/// (`ew_viewmodel::properties::grid_in_words`); a rounded grid would place on another grid.
 pub fn mm_sheet(nm: i128, comma: bool) -> String {
     let hundredths = ew_units::arith::div_round_ties_away(nm, 10_000);
     mm_words(hundredths * 10_000, comma)
