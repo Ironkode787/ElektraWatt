@@ -134,6 +134,15 @@ impl IpDir {
         }
     }
 
+    /// The direction in the window's language (`ip-direction-<word>`), as the ghost's label and the HUD name it.
+    pub fn text(self) -> &'static str {
+        crate::strings::text(match self {
+            IpDir::Source => key!("ip-direction-source"),
+            IpDir::Target => key!("ip-direction-target"),
+            IpDir::Undirected => key!("ip-direction-undirected"),
+        })
+    }
+
     /// The direction of its word (`source`, `target`, `undirected`).
     pub fn from_word(w: &str) -> Option<IpDir> {
         IpDir::ALL.into_iter().find(|d| d.word() == w)
@@ -1021,12 +1030,7 @@ impl IpTool {
             text: if self.star {
                 crate::strings::format(key!("ghost-ip-star"), &[&name])
             } else {
-                let label = match direction {
-                    IpDir::Source => key!("ghost-ip-source"),
-                    IpDir::Target => key!("ghost-ip-target"),
-                    IpDir::Undirected => key!("ghost-ip-undirected"),
-                };
-                crate::strings::format(label, &[&name])
+                format!("{name} {}", direction.text())
             },
             anchor: Anchor::Beside,
         });

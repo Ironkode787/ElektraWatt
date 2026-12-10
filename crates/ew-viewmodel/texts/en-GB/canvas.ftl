@@ -258,9 +258,9 @@ hud-ip-field-keys = Enter ends the name, then { $p0 }: { $p1 }
 
 # W42b: the IP tool's ghost label of a starred point ("<name> <direction>" otherwise).
 ghost-ip-star = { $p0 } star source
-ghost-ip-source = { $p0 } source
-ghost-ip-target = { $p0 } target
-ghost-ip-undirected = { $p0 } undirected
+ip-direction-source = source
+ip-direction-target = target
+ip-direction-undirected = undirected
 pages-title = Pages
 page-rendering = Rendering page { $p0 }…
 page-no-pages = The project has no pages.

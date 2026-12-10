@@ -1581,7 +1581,7 @@ fn ip_prompt(
                 .unwrap_or_else(|| strings::text(ip_role_key(d)).to_owned())
         };
         parts.push(role);
-        let (key, next) = (key_name(model, "tool.ip_direction"), d.next().word());
+        let (key, next) = (key_name(model, "tool.ip_direction"), d.next().text());
         key_part = Some((
             parts.len(),
             strings::format(key!("hud-ip-field-keys"), &[&key, next]),

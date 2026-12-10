@@ -255,6 +255,8 @@ fn a_starred_point_is_named_the_star_source_alone_in_every_direction() {
     assert_eq!(ghost_label(&s), "0V zonder richting");
     done(&mut s, "tool.ip_direction", json!({"direction": "source"}));
     assert_eq!(ghost_label(&s), "0V bron");
+    // So does the HUD's next direction (D: doel).
+    assert!(prompt(&s).ends_with(&format!("{d}: doel")), "{}", prompt(&s));
     done(&mut s, "view.language", json!({"value": "en"}));
 }
 
