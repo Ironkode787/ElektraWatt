@@ -86,7 +86,7 @@ impl CanvasHost {
         let cp = self.views[group]
             .menu_cp
             .filter(|_| spot == MenuSpot::Object)
-            .map(|cp| ew_viewmodel::command_bar::cp_menu(shell, cp))
+            .map(|cp| shell.cp_menu(cp))
             .unwrap_or_default();
         let popup = egui::Popup::context_menu(response).id(id).open_memory(open);
         let popup = match self.views[group].menu_at {

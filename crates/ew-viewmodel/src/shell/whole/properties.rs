@@ -35,6 +35,10 @@ impl Whole {
         self.lens_mut::<properties::State>()
             .commit_value(key, value, typed, notes)
     }
+    /// properties' `cp_menu`.
+    pub fn cp_menu(&self, cp: ew_api::output::Uuid) -> Vec<crate::actions::ActionItem> {
+        self.lens::<properties::State>().cp_menu(cp)
+    }
     /// properties' `cp_unused`.
     pub fn cp_unused(&self, function: ew_api::output::Uuid, idx: u16) -> bool {
         self.lens::<properties::State>().cp_unused(function, idx)

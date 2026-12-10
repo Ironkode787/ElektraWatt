@@ -728,7 +728,7 @@ fn every_context_menu_entry_has_a_valid_icon() {
     use ew_ui::icons::IconId;
     use ew_viewmodel::actions::{ActionItem, MenuEntry, find, station_tools};
     use ew_viewmodel::command_bar::{
-        PASTE, SELECTION_GROUPS, Tab, command_bar_of, cp_menu, navigator_row_menu, pages_tree_menu,
+        PASTE, SELECTION_GROUPS, Tab, command_bar_of, navigator_row_menu, pages_tree_menu,
     };
 
     let mut missing: Vec<String> = Vec::new();
@@ -810,7 +810,7 @@ fn every_context_menu_entry_has_a_valid_icon() {
             check(&format!("canvas {folio} object {id}"), &items);
         }
         for cp in &page.tables.cps {
-            let items = cp_menu(h.state().shell(), cp.id);
+            let items = h.state().shell().cp_menu(cp.id);
             check(&format!("cp_menu {folio} {}", cp.label), &items);
         }
         dispatch(&mut h, "select.set", json!({ "ids": [] }));

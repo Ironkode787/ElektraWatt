@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 use super::{Frame, Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
 use crate::shell::plc;
+use crate::shell::properties;
 use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
@@ -76,7 +77,8 @@ impl ShellModel {
                     .iter()
                     .find(|c| c.id == e.0)
                     .and_then(|c| c.line_kind.clone());
-                self.line_kind_entries(line_kind.as_deref(), &mut out);
+                self.lens::<properties::State>()
+                    .line_kind_entries(line_kind.as_deref(), &mut out);
                 self.medium_entries(e.0, &mut out);
                 return out;
             }
@@ -204,20 +206,6 @@ impl ShellModel {
         out
     }
 
-    /// A fluid line's line kinds (the line-kind picker), each as Line: `<kind>`, checked for its own, through
-    /// the Properties row `connection/line_kind`.
-    fn line_kind_entries(&self, current: Option<&str>, out: &mut Vec<ActionItem>) {
-        for &word in strings::LINE_KINDS {
-            let kind = strings::lookup(&format!("choice-{word}")).unwrap_or(word);
-            let label = strings::format(key!("canvas-line-kind"), &[kind]);
-            let params = json!({"row": "connection/line_kind", "value": word});
-            out.extend(self.aimed("props.set", params, label).map(|mut i| {
-                i.checked = current == Some(word);
-                i
-            }));
-        }
-    }
-
     /// A fluid line's medium entries: Medium `<name>` for each medium of the project, checked for the medium its net
     /// carries (`fluid.set_medium` on the line), then New medium….
     fn medium_entries(&self, line: Uuid, out: &mut Vec<ActionItem>) {
@@ -233,20 +221,9 @@ impl ShellModel {
                 i
             }));
         }
-        self.usual_medium_entries("connection/derived.medium", session, out);
+        self.lens::<properties::State>()
+            .usual_medium_entries("connection/derived.medium", session, out);
         out.extend(self.menu_item("fluid.medium_new"));
-    }
-
-    /// In a project without a medium, the usual media of New medium…: Medium: Compressed air, 6 bar…, each made
-    /// and set through the Properties row `row` of the thing under the pointer in one step.
-    fn usual_medium_entries(&self, row: &str, session: &ew_api::Session, out: &mut Vec<ActionItem>) {
-        if !session.media().is_empty() {
-            return;
-        }
-        for (words, value) in super::creation::medium_preset_choices() {
-            let label = strings::format(key!("canvas-line-medium"), &[&words]);
-            out.extend(self.aimed("props.set", json!({ "row": row, "value": value }), label));
-        }
     }
 
     /// The item of action `id` in the present state, with no parameters.
@@ -1421,7 +1398,8 @@ impl ShellModel {
                     i
                 }));
             }
-            self.usual_medium_entries("device/derived.medium", session, out);
+            self.lens::<properties::State>()
+                .usual_medium_entries("device/derived.medium", session, out);
             out.extend(self.menu_item("fluid.medium_new"));
             return;
         }

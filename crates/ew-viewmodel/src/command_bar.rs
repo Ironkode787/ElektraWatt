@@ -20,7 +20,6 @@ use crate::shell::ShellModel;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
-use crate::shell::properties;
 use crate::shell::start;
 use crate::strings;
 use crate::strings::Key;
@@ -1141,48 +1140,6 @@ pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<
         items.push(item);
     }
     items
-}
-
-/// The canvas context menu's entries for the connection point `cp` (its ID) under the pointer: "Rename pin
-/// <label>…" (`cp.rename`) and "Mark -102F2:13 not used" / "Mark -102F2:13 used" (`cp.unused`), disabled with their
-/// reason in a read-only project; empty for a point the page on show does not draw.
-pub fn cp_menu(model: &ShellModel, cp: ew_api::output::Uuid) -> Vec<ActionItem> {
-    let Some(point) = model
-        .canvas()
-        .and_then(|c| c.page().tables.cps.iter().find(|c| c.id == cp))
-        .cloned()
-    else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    if let Some(meta) = actions::find("cp.rename") {
-        let mut item = actions::item_of(meta, model);
-        item.params = serde_json::json!({
-            "function": point.function.to_string(),
-            "idx": point.idx,
-        });
-        item.label = strings::format(key!("canvas-cp-rename"), &[&point.label]);
-        out.push(item);
-    }
-    if let Some(meta) = actions::find("cp.unused") {
-        let unused = model
-            .lens::<properties::State>()
-            .cp_unused(point.function, point.idx);
-        let mut item = actions::item_of(meta, model);
-        item.params = serde_json::json!({
-            "function": point.function.to_string(),
-            "idx": point.idx,
-            "on": !unused,
-        });
-        let label = if unused {
-            key!("canvas-cp-used")
-        } else {
-            key!("canvas-cp-unused")
-        };
-        item.label = strings::format(label, &[&point.label]);
-        out.push(item);
-    }
-    out
 }
 
 /// A navigator row's context menu, what the same thing offers on the page: on a Potentials row with a definition
