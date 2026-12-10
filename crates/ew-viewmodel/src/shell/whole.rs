@@ -182,7 +182,7 @@ impl<S: AreaState> Area<S> {
     /// The frame and the area's own state apart, for a function that holds a field of each at once.
     #[expect(
         dead_code,
-        reason = "plc holds no frame field beside its state: outputs' package (WP-20) does first (a dialog and its state)"
+        reason = "no converted area holds a frame field beside a change of its own state yet: the first that does takes them apart here"
     )]
     pub(crate) fn split(&mut self) -> (&mut Frame, &mut S) {
         let shell = &mut self.shell;
