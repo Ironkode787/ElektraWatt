@@ -23,6 +23,7 @@ use ew_api::{AnyCommand, DynCommand, Session};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
+use super::dialogs::SchematicDialog;
 use crate::key;
 use crate::notifications::{Note, Offer};
 use crate::shell::whole::run_handler;
@@ -297,7 +298,11 @@ impl ShellModel {
                 self.notify(text, false);
             }
             _ => {
-                self.open_dialog(crate::shell::Dialog::ChooseStation { card, tag, stations });
+                self.open_dialog(crate::shell::Dialog::Schematic(SchematicDialog::ChooseStation {
+                    card,
+                    tag,
+                    stations,
+                }));
             }
         }
     }

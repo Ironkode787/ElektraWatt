@@ -4,6 +4,8 @@
 //! The schematic area: the drawing, the wiring and the drawing tools.
 
 pub(in crate::shell) mod box_pins;
+// The dialog schematic alone opens.
+pub mod dialogs;
 pub(in crate::shell) mod editing;
 pub(in crate::shell) mod interruption;
 pub(in crate::shell) mod terminals;

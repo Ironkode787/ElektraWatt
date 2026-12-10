@@ -55,8 +55,12 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         Dialog::Plc(d) => model
             .lens::<crate::shell::plc::State>()
             .dialog_lines(d, &spec, lines),
+        // A dialog of schematic's: its own read.
+        Dialog::Schematic(d) => model
+            .lens::<crate::shell::schematic::State>()
+            .dialog_lines(d, &spec, lines),
         // The paragraphs.
-        Dialog::DiscardStation | Dialog::ImportEplan { .. } | Dialog::ChooseStation { .. } => {
+        Dialog::DiscardStation | Dialog::ImportEplan { .. } => {
             for line in &spec.body {
                 lines.push(format!("  label \"{}\"", user(line)));
             }

@@ -33,6 +33,7 @@ use ew_viewmodel::first_run::FirstRunStep;
 use ew_viewmodel::layout::PaneKind;
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::plc::dialogs::PlcDialog;
+use ew_viewmodel::shell::schematic::dialogs::SchematicDialog;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use ew_viewmodel::wizard::Step;
 use ew_viewmodel::{key, strings};
@@ -374,7 +375,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ImportEplan { .. } => DialogKind::ImportEplan,
         Dialog::DiscardStation => DialogKind::DiscardStation,
         Dialog::Plc(PlcDialog::PlcImport(_)) => DialogKind::PlcImport,
-        Dialog::ChooseStation { .. } => DialogKind::ChooseStation,
+        Dialog::Schematic(SchematicDialog::ChooseStation { .. }) => DialogKind::ChooseStation,
         Dialog::Start(StartDialog::ConfirmGitSetup { .. }) => DialogKind::ConfirmGitSetup,
         Dialog::Start(StartDialog::ImportQet { .. }) => DialogKind::ImportQet,
         Dialog::Start(StartDialog::ReimportMatch { .. }) => DialogKind::ReimportMatch,

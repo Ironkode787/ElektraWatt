@@ -944,7 +944,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ImportEplan { .. } => "dialog-import-eplan",
         Dialog::DiscardStation => "dialog-rack",
         Dialog::Plc(d) => d.help_topic(),
-        Dialog::ChooseStation { .. } => "dialog-rack",
+        Dialog::Schematic(d) => d.help_topic(),
     }
 }
 
@@ -1301,11 +1301,11 @@ mod tests {
                 name: text(),
             }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmGitSetup { folder: text() }),
-            Dialog::ChooseStation {
+            Dialog::Schematic(crate::shell::schematic::dialogs::SchematicDialog::ChooseStation {
                 card: ew_api::output::Uuid::nil(),
                 tag: text(),
                 stations: Vec::new(),
-            },
+            }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ImportDrawing {
                 path: text(),
                 name: text(),

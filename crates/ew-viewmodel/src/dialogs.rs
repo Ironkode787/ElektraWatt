@@ -17,8 +17,8 @@ use crate::key;
 use crate::shell::cabinet;
 use crate::shell::pages;
 use crate::shell::parts;
-use crate::shell::plc;
 use crate::shell::properties;
+use crate::shell::schematic;
 use crate::shell::{ConfirmAnswer, Dialog, PURGE_LISTED, ShellModel};
 use crate::strings;
 use crate::strings::Key;
@@ -202,43 +202,8 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         Dialog::Parts(d) => model.lens::<crate::shell::parts::State>().dialog_spec(d),
         Dialog::ConfirmReplaceDxf { dir, folder, files } => replace_dxf_spec(dir, folder, *files),
         Dialog::ImportEplan { path, name, step } => import_eplan_spec(path, name, step),
-        // Which station takes a module: the last one given a module first (Enter), the others, Cancel.
-        Dialog::ChooseStation { card, tag, stations } => {
-            let attach = |(station, name): &(ew_api::output::Uuid, String)| {
-                let mut b = DialogButton::new(
-                    key!("choose-station-button"),
-                    DialogAnswer::Action(
-                        "plc.attach_cards",
-                        json!({ "station": station.to_string(), "card": card.to_string() }),
-                    ),
-                );
-                b.label = strings::format(key!("choose-station-button"), &[name]);
-                b
-            };
-            let mut ordered = stations.clone();
-            if let Some(i) = model
-                .lens::<plc::State>()
-                .last_station()
-                .and_then(|l| ordered.iter().position(|(s, _)| *s == l))
-            {
-                let last = ordered.remove(i);
-                ordered.insert(0, last);
-            }
-            let mut buttons = ordered.iter().map(attach);
-            let primary = buttons
-                .next()
-                .unwrap_or_else(|| DialogButton::new(key!("dialog-close"), DialogAnswer::Dismiss));
-            let mut secondary: Vec<DialogButton> = buttons.collect();
-            secondary.push(cancel());
-            DialogSpec {
-                secondary,
-                ..small(
-                    strings::format(key!("choose-station-title"), &[tag]),
-                    vec![strings::text(key!("choose-station-text")).to_owned()],
-                    primary,
-                )
-            }
-        }
+        // A dialog of schematic's: its own read.
+        Dialog::Schematic(d) => model.lens::<schematic::State>().dialog_spec(d),
         // Closing the view of a station not made yet asks: Close without making it is the danger button, Cancel the
         // primary.
         Dialog::DiscardStation => DialogSpec {

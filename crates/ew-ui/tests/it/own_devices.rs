@@ -435,7 +435,9 @@ fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
     assert!(
         matches!(
             d.shell_mut().dialog(),
-            Some(ew_viewmodel::shell::Dialog::ChooseStation { .. })
+            Some(ew_viewmodel::shell::Dialog::Schematic(
+                ew_viewmodel::shell::schematic::dialogs::SchematicDialog::ChooseStation { .. }
+            ))
         ),
         "the station chooser"
     );

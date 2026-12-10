@@ -52,7 +52,7 @@ pub mod part_chooser;
 pub mod parts;
 pub mod parts_map;
 pub mod parts_place_state;
-mod schematic;
+pub mod schematic;
 pub mod start;
 // What File ▸ Import… takes and the state of its cards and jobs.
 mod imports;
@@ -424,16 +424,8 @@ pub enum Dialog {
     /// Closing the view of a station not made yet (doc 10 §6): Close without making it, or Cancel. Nothing of the
     /// station is written before Create, so closing loses what was chosen.
     DiscardStation,
-    /// Which station takes a module placed on a page where none is drawn, in a project of several stations:
-    /// a button per station, the last one a module was given to first; Cancel leaves it waiting.
-    ChooseStation {
-        /// The module.
-        card: ew_api::output::Uuid,
-        /// Its tag.
-        tag: String,
-        /// The stations that take modules, with their tags.
-        stations: Vec<(ew_api::output::Uuid, String)>,
-    },
+    /// A dialog that schematic alone opens.
+    Schematic(schematic::dialogs::SchematicDialog),
     /// A dialog that plc alone opens.
     Plc(plc::dialogs::PlcDialog),
 }
