@@ -23,13 +23,14 @@ use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
 use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, IncompleteRelease, PartyRole,
-    ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
+    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, PartyRole, ReleaseContext,
+    ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
 };
 use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField};
+use crate::shell::revision_state::{RevisionState, RevisionStep};
 use crate::shell::tools::command_failed;
 use crate::shell::{Dialog, Outcome, ShellModel, failed, string_param};
 use crate::strings;
@@ -50,48 +51,8 @@ const COMPLETE: &str = "complete";
 /// The `how` of discarding an incomplete release's archive.
 const DISCARD: &str = "discard";
 
-/// The party roles a role field offers (FR-PRJ-003), the checker's first.
-pub(in crate::shell) const ROLES: &[&str] = &[
-    "checker",
-    "engineer",
-    "author",
-    "panel_builder",
-    "customer",
-    "end_user",
-];
 /// The most findings a dialog lists before "and <n> more".
 const LISTED: usize = 8;
-
-/// The revision dialogs' view state.
-#[derive(Default)]
-pub(crate) struct RevisionState {
-    /// The integrity findings of opening the project (the gate joins them, as `ew check` does).
-    integrity: Vec<IntegrityItem>,
-    /// The open dialog's revision label (its title names it).
-    pub(crate) label: String,
-    /// The open dialog's paragraphs (at most three).
-    pub(crate) body: Vec<String>,
-    /// The list under the paragraphs: the gate's findings or the release's steps.
-    pub(crate) list: Vec<String>,
-    /// Whether the open dialog cannot be confirmed (the gate blocks, or cannot run): it shows Close only.
-    pub(crate) blocked: bool,
-    /// The date the window passed with the action (`YYYY-MM-DD`; the shell never reads a clock).
-    date: Option<String>,
-    /// The incomplete release the open offer is about (the found archive's facts).
-    pub(crate) incomplete: Option<IncompleteRelease>,
-    /// The step a blocked dialog names and offers beside Close: Save for unsaved changes, Set revision author for a
-    /// revision without one.
-    pub(crate) step: Option<RevisionStep>,
-}
-
-/// The step a revision dialog that cannot go on offers, as it names it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RevisionStep {
-    /// "Save and go on": the gate reads the saved project, and it is not saved.
-    Save,
-    /// "Set revision author…": the revision has no author yet.
-    SetAuthor,
-}
 
 /// The step a gate that cannot run offers: Save where saving lets it run.
 fn gate_step(e: &GateError) -> Option<RevisionStep> {
@@ -100,22 +61,6 @@ fn gate_step(e: &GateError) -> Option<RevisionStep> {
         GateError::Unsaved | GateError::NoManifest | GateError::Digest(_)
     )
     .then_some(RevisionStep::Save)
-}
-
-impl RevisionState {
-    /// The integrity findings of opening the project, which the release check joins (the gate, the package).
-    pub(crate) fn integrity(&self) -> &[IntegrityItem] {
-        &self.integrity
-    }
-}
-
-impl std::fmt::Debug for RevisionState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RevisionState")
-            .field("label", &self.label)
-            .field("blocked", &self.blocked)
-            .finish_non_exhaustive()
-    }
 }
 
 /// The last path component of `path` (a text in words names a file, never its folder path).

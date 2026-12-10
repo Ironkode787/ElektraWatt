@@ -508,15 +508,11 @@ impl ShellModel {
                 self.act_field_new(&Map::new())
             }
             // The frame's Columns and rows: a click chooses the rulers.
-            RowAction::Edit if key == crate::shell::pages::frame_edit::RULERS_ROW => {
+            RowAction::Edit if key == crate::properties::RULERS_ROW => {
                 self.frame_choose(crate::tools::frame::FrameChoice::Rulers)
             }
-            RowAction::Edit if key == crate::shell::pages::frame_edit::OWN_FRAME_ROW => {
-                self.act_frame_own_page()
-            }
-            RowAction::Edit if key == crate::shell::pages::frame_edit::ADOPT_ROW => {
-                self.act_frame_adopt(&Map::new())
-            }
+            RowAction::Edit if key == crate::properties::OWN_FRAME_ROW => self.act_frame_own_page(),
+            RowAction::Edit if key == crate::properties::ADOPT_ROW => self.act_frame_adopt(&Map::new()),
             RowAction::Edit => self.begin_edit(key, RowAction::Edit, None),
             RowAction::Override => self.begin_edit(key, RowAction::Override, None),
             RowAction::Clear | RowAction::Reset | RowAction::Unfreeze => {

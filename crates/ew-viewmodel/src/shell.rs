@@ -114,6 +114,8 @@ mod tips;
 mod wire_colours;
 // The file dialogs' prompts.
 mod prompts;
+// The revision dialogs' view state.
+mod revision_state;
 // The words of what the library operations refuse.
 mod refusals;
 // The frame: the state every area uses, with the methods that use only it.
@@ -132,7 +134,7 @@ pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
 pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
 pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
-pub use pages::revision::RevisionStep;
+pub use revision_state::RevisionStep;
 pub use row_ops::NavRename;
 pub use schematic::bond::BOND_KINDS;
 pub use schematic::drawing::TextPopup;
@@ -1115,7 +1117,7 @@ impl ShellModel {
                 dispatch_log: None,
                 dispatch_depth: 0,
                 person: mode == Mode::Gui,
-                revision: pages::revision::RevisionState::default(),
+                revision: revision_state::RevisionState::default(),
                 glossary: glossary::GlossaryState::default(),
                 settings_cache: std::cell::RefCell::new(None),
                 report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),

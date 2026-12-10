@@ -623,7 +623,7 @@ pub static POTENTIAL: Face = Face {
 /// frame's own, by the first word of a row's path.
 pub static FRAME: Face = Face {
     id: "frame",
-    picks: &[crate::shell::pages::frame_edit::FRAME_KIND],
+    picks: &[super::FRAME_KIND],
     icon: "frame",
     facts: &[],
     actions: &[],

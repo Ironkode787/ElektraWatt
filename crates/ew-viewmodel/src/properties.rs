@@ -165,6 +165,22 @@ pub(crate) const GRID_ROW: &str = "page/grid";
 /// A free text's style row, whose editor lists the project's text styles by their names (the Text styles page's).
 pub(crate) const STYLE_ROW: &str = "page_item/kind.free_text.style";
 
+/// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
+/// `crate::properties::plan::FRAME`, are the sections).
+pub(crate) const FRAME_KIND: &str = "frame";
+
+/// The frame's Columns and rows row: a click chooses the rulers.
+pub(crate) const RULERS_ROW: &str = "frame/frame.rulers";
+
+/// The frame's Give this page its own frame row.
+pub(crate) const OWN_FRAME_ROW: &str = "frame/frame.own_frame";
+
+/// The frame's Use the frames of a template… row.
+pub(crate) const ADOPT_ROW: &str = "frame/frame.adopt";
+
+/// The row key of Frame of the lists in the project's Properties.
+pub(crate) const LISTS_FRAME_ROW: &str = "project/lists.form";
+
 /// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles).
 pub fn opens_choices(row: &PropRow) -> bool {
     // A tagged value that is one of its words, or that holds none (a device numbered by the default scheme), offers

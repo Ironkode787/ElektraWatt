@@ -214,6 +214,9 @@ pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
     }
 }
 
+/// The action of Copy pages… (its form dispatches it).
+pub(in crate::shell) const COPY_PAGES: &str = "pages.copy";
+
 /// The action of New cable….
 pub(in crate::shell) const CABLE_NEW: &str = "cable.new";
 
@@ -488,7 +491,7 @@ impl ShellModel {
                 super::schematic::supply_place::own_names_field(form);
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
-            if form.action == super::pages::page_copy::ACTION
+            if form.action == COPY_PAGES
                 && !value.trim().is_empty()
                 && let Some(other) = match name {
                     "offset" => Some("after"),

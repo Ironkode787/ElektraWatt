@@ -23,8 +23,10 @@
 //! **After a page is created** the focused tab shows it: a person who creates a page works on it next, and a page
 //! change ends a modal tool like any other.
 
+use std::collections::BTreeSet;
+
 use ew_api::commands::{CreateReportBlock, SetPageGrid};
-use ew_api::output::{Id, PageRow};
+use ew_api::output::{Id, PageRow, Uuid};
 use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{
     ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section, StructureNode,
@@ -129,6 +131,73 @@ pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
         return Err(strings::format(key!("error-second-sign"), &[text, second]));
     }
     Ok(code.to_owned())
+}
+
+/// Aspect sign for an aspect word (`function` -> `"="`, `location` -> `"+"`, etc.).
+pub(in crate::shell) fn aspect_sign(aspect: &str) -> &'static str {
+    SIGNS.iter().find(|(_, a)| *a == aspect).map_or("", |(s, _)| *s)
+}
+
+/// Canonical aspect word for a serialized `StructureNode.aspect` (`Open<Aspect>`).
+pub(in crate::shell) fn aspect_word(aspect: &impl serde::Serialize) -> String {
+    serde_json::to_value(aspect)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// Extracts the node UUID string from a `StructureAssignment` JSON value for `aspect`, ignoring `"none"`.
+pub(in crate::shell) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
+    serde_json::to_value(assign)
+        .ok()?
+        .get(aspect)?
+        .as_str()
+        .filter(|s| *s != "none" && !s.is_empty())
+        .map(str::to_owned)
+}
+
+/// Option pairs `(value, label)` for the structure nodes of `aspect` (its word: `function`, `location` …) in `session`,
+/// in the one order of the structure (`Session::structure_nodes`, the Project structure panel's), each labelled with its
+/// full designation and description, so duplicate leaf codes under different parents stay distinguishable. With
+/// `use_designation_as_value` a node whose code no other node of the aspect has takes its sign and code (`=P01`) as the
+/// value, else its ID.
+pub(in crate::shell) fn structure_node_options(
+    session: &ew_api::Session,
+    aspect: &str,
+    exclude: &BTreeSet<Uuid>,
+    use_designation_as_value: bool,
+) -> Vec<(String, String)> {
+    let Ok(of) = aspect.parse::<ew_api::Aspect>() else {
+        return Vec::new();
+    };
+    let sign = aspect_sign(aspect);
+    let codes: std::collections::BTreeMap<Uuid, String> = session
+        .query()
+        .structure_nodes()
+        .iter()
+        .map(|(id, n)| (id.as_uuid(), n.code.as_str().to_owned()))
+        .collect();
+    let code = |id: Uuid| codes.get(&id).cloned().unwrap_or_default();
+    let nodes = session.structure_nodes(of);
+    nodes
+        .iter()
+        .filter(|n| !exclude.contains(&n.id))
+        .map(|n| {
+            let label = if n.description.is_empty() {
+                n.designation.clone()
+            } else {
+                format!("{} — {}", n.designation, n.description)
+            };
+            let own = code(n.id);
+            let value = if use_designation_as_value && nodes.iter().filter(|m| code(m.id) == own).count() == 1
+            {
+                format!("{sign}{own}")
+            } else {
+                n.id.to_string()
+            };
+            (value, label)
+        })
+        .collect()
 }
 
 /// A structure node as `structure_node` looks it up: its id, its code and its parent's id.

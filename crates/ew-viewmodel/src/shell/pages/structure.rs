@@ -16,7 +16,7 @@ use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
-use crate::shell::creation::SIGNS;
+use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, structure_node_options};
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, gated, string_param};
 use crate::strings;
@@ -29,29 +29,6 @@ const MERGE_ACTION: &str = "structure.merge";
 const DELETE_ACTION: &str = "structure.delete";
 const MOVE_LAYOUT_ACTION: &str = "structure.move_layout";
 
-/// Aspect sign for an aspect word (`function` -> `"="`, `location` -> `"+"`, etc.).
-pub(in crate::shell) fn aspect_sign(aspect: &str) -> &'static str {
-    SIGNS.iter().find(|(_, a)| *a == aspect).map_or("", |(s, _)| *s)
-}
-
-/// Canonical aspect word for a serialized `StructureNode.aspect` (`Open<Aspect>`).
-pub(in crate::shell) fn aspect_word(aspect: &impl serde::Serialize) -> String {
-    serde_json::to_value(aspect)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_owned))
-        .unwrap_or_default()
-}
-
-/// Extracts the node UUID string from a `StructureAssignment` JSON value for `aspect`, ignoring `"none"`.
-pub(in crate::shell) fn slot_node_uuid(assign: &impl serde::Serialize, aspect: &str) -> Option<String> {
-    serde_json::to_value(assign)
-        .ok()?
-        .get(aspect)?
-        .as_str()
-        .filter(|s| *s != "none" && !s.is_empty())
-        .map(str::to_owned)
-}
-
 /// Returns whether a serialized `StructureAssignment` contains `target_id` in any slot.
 fn assignment_has_node(assign: &impl serde::Serialize, target_id: &str) -> bool {
     let Ok(Value::Object(map)) = serde_json::to_value(assign) else {
@@ -59,50 +36,6 @@ fn assignment_has_node(assign: &impl serde::Serialize, target_id: &str) -> bool 
     };
     map.values()
         .any(|v| v.as_str().is_some_and(|s| s.eq_ignore_ascii_case(target_id)))
-}
-
-/// Option pairs `(value, label)` for the structure nodes of `aspect` (its word: `function`, `location` …) in `session`,
-/// in the one order of the structure (`Session::structure_nodes`, the Project structure panel's), each labelled with its
-/// full designation and description, so duplicate leaf codes under different parents stay distinguishable. With
-/// `use_designation_as_value` a node whose code no other node of the aspect has takes its sign and code (`=P01`) as the
-/// value, else its ID.
-pub(in crate::shell) fn structure_node_options(
-    session: &ew_api::Session,
-    aspect: &str,
-    exclude: &BTreeSet<Uuid>,
-    use_designation_as_value: bool,
-) -> Vec<(String, String)> {
-    let Ok(of) = aspect.parse::<ew_api::Aspect>() else {
-        return Vec::new();
-    };
-    let sign = aspect_sign(aspect);
-    let codes: std::collections::BTreeMap<Uuid, String> = session
-        .query()
-        .structure_nodes()
-        .iter()
-        .map(|(id, n)| (id.as_uuid(), n.code.as_str().to_owned()))
-        .collect();
-    let code = |id: Uuid| codes.get(&id).cloned().unwrap_or_default();
-    let nodes = session.structure_nodes(of);
-    nodes
-        .iter()
-        .filter(|n| !exclude.contains(&n.id))
-        .map(|n| {
-            let label = if n.description.is_empty() {
-                n.designation.clone()
-            } else {
-                format!("{} — {}", n.designation, n.description)
-            };
-            let own = code(n.id);
-            let value = if use_designation_as_value && nodes.iter().filter(|m| code(m.id) == own).count() == 1
-            {
-                format!("{sign}{own}")
-            } else {
-                n.id.to_string()
-            };
-            (value, label)
-        })
-        .collect()
 }
 
 /// Descendant set (including `root` itself) of a structure node in the project query.

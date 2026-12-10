@@ -17,17 +17,14 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::properties::{
-    Category, EditRoute, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction, RowValue,
+    Category, EditRoute, FRAME_KIND, FieldReadOnly, FieldType, PropRow, PropertySheet, Provenance, RowAction,
+    RowValue,
 };
 use crate::shell::{FormField, Mode, Outcome, Prompt, ShellModel, failed, string_param};
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
 use ew_api::commands::EditForm;
 use ew_api::commands::MakeFormOwn;
-
-/// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
-/// `crate::properties::plan::FRAME`, are the sections).
-pub const FRAME_KIND: &str = "frame";
 
 /// A chosen cell's Text row: its label.
 pub const TEXT_ROW: &str = "frame/cell.text";
@@ -37,14 +34,8 @@ pub const SHOWS_ROW: &str = "frame/cell.shows";
 pub const SIZE_ROW: &str = "frame/cell.size";
 /// A chosen cell's Alignment row.
 pub const ALIGN_ROW: &str = "frame/cell.align";
-/// The frame's Columns and rows row: a click chooses the rulers.
-pub const RULERS_ROW: &str = "frame/frame.rulers";
 /// The frame's Title block row: Shared with the other frames, or Its own.
 pub const TITLE_BLOCK_ROW: &str = "frame/frame.title_block";
-/// The frame's Give this page its own frame row.
-pub const OWN_FRAME_ROW: &str = "frame/frame.own_frame";
-/// The frame's Use the frames of a template… row.
-pub const ADOPT_ROW: &str = "frame/frame.adopt";
 
 /// The alignments a cell takes, by the stored word.
 const ALIGNS: &[(&str, crate::strings::Key<'static>)] = &[

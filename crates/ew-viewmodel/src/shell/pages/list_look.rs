@@ -28,6 +28,7 @@ use ew_api::output::{
 use serde_json::{Map, Value, json};
 
 use crate::key;
+use crate::properties::LISTS_FRAME_ROW;
 use crate::shell::jobs::{absolute_target, bool_param, inside};
 use crate::shell::{
     Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, ShellModel, TICK, TICKED, failed,
@@ -577,9 +578,6 @@ impl ShellModel {
         self.commit_look(ROWS, edits, toast)
     }
 }
-
-/// The row key of Frame of the lists in the project's Properties ([`ShellModel::lists_frame_in_row`]).
-pub(crate) const LISTS_FRAME_ROW: &str = "project/lists.form";
 
 impl ShellModel {
     /// The lists that print on pages of their own (the page-oriented report blocks), each with its form.

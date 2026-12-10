@@ -84,8 +84,8 @@ closed_choices! {
     SCHEMES = ew_api::commands::NumberingScheme::NAMES;
     /// Save as macro's kinds.
     MACRO_KINDS = &["window", "page"];
-    /// The revision forms' roles.
-    ROLES = super::pages::revision::ROLES;
+    /// The revision forms' roles: the party roles a role field offers (FR-PRJ-003), the checker's first.
+    ROLES = &["checker", "engineer", "author", "panel_builder", "customer", "end_user"];
     /// A fluid line's kinds (T25; not a form field).
     LINE_KINDS = crate::strings::LINE_KINDS;
     /// Supply's systems: what comes in from the mains.

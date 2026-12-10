@@ -16,7 +16,7 @@ use super::IdSourceFactory;
 use super::{
     Dialog, DispatchEntry, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project, Prompt,
     PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed, glossary,
-    imports, keymaps, navigation, navigators, pages, palette, parts_map, parts_place_state, said,
+    imports, keymaps, navigation, navigators, palette, parts_map, parts_place_state, revision_state, said,
     string_param, symbol_document, wire_colours, workspaces,
 };
 use crate::area::CanvasArea;
@@ -155,7 +155,7 @@ pub struct Frame {
     pub(in crate::shell) person: bool,
     /// The revision dialogs' view state (the gate's lines of the open dialog) and the integrity items of the opened
     /// project they run the gate with.
-    pub(in crate::shell) revision: pages::revision::RevisionState,
+    pub(in crate::shell) revision: revision_state::RevisionState,
     /// The glossary pane's search text and row cursor.
     pub(in crate::shell) glossary: glossary::GlossaryState,
     /// The project's settings rows the command search finds by their words, kept for the project session and the

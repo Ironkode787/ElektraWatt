@@ -12,13 +12,10 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::properties::Card;
 use crate::shell::CardOrigin;
-use crate::shell::forms::{FormDialog, FormField, FormTable};
+use crate::shell::forms::{COPY_PAGES, FormDialog, FormField, FormTable};
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use ew_api::commands::{Command as _, CopyPages};
-
-/// The action of Copy pages… (its form dispatches it).
-pub(in crate::shell) const ACTION: &str = "pages.copy";
 
 /// The `rename` parameter: an object of old and new texts (`{"6": "7"}`, a script), or the form table's rows
 /// (`[{"name": old, "values": {<the column's words>: new}}]`); rows without an old text are skipped.
@@ -110,13 +107,13 @@ impl ShellModel {
     /// rename table, its first row empty); headless the copies go after the last copied page. It opens the `page-copy`
     /// card; Apply commits one `page.copy`.
     pub(crate) fn act_pages_copy(&mut self, p: &Map<String, Value>) -> Outcome {
-        let submitted = self.in_form_of(ACTION);
+        let submitted = self.in_form_of(COPY_PAGES);
         let out = self.pages_copy(p);
         // The form that just opened stays; a submitted one closes on its card or keeps its refusal.
-        if !submitted && self.in_form_of(ACTION) {
+        if !submitted && self.in_form_of(COPY_PAGES) {
             return out;
         }
-        self.form_done(ACTION, out)
+        self.form_done(COPY_PAGES, out)
     }
 
     fn pages_copy(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -150,7 +147,7 @@ impl ShellModel {
             .map(|r| r.folio.clone())
             .unwrap_or_default();
         let rule = offset.is_some() || !after.is_empty() || p.contains_key("pages");
-        if !rule && self.mode == Mode::Gui && !self.in_form_of(ACTION) {
+        if !rule && self.mode == Mode::Gui && !self.in_form_of(COPY_PAGES) {
             let field = |name: &'static str, label_key, value: String| FormField {
                 label: None,
                 name: name.into(),
@@ -160,7 +157,7 @@ impl ShellModel {
                 value,
             };
             let form = FormDialog {
-                action: ACTION,
+                action: COPY_PAGES,
                 title_key: key!("page-copy-title"),
                 ok_key: key!("dialog-page-copy"),
                 fields: vec![
