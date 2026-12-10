@@ -47,6 +47,16 @@ use crate::wizard_data::{
 /// The field of the check level, the one field the draft's script does not write (Create writes it in the window).
 pub const CHECK_SCHEME_FIELD: &str = "check_scheme";
 
+/// The check levels a person chooses (the wizard's step and Check level…), from the least strict: only levels that
+/// check differently. `drafting`, the message panel's scheme, switches nothing off and so checks as `full` does; a
+/// project that names it keeps it, and Check level… shows it as Full.
+pub const CHECK_LEVELS: [&str; 2] = ["pre-delivery", "full"];
+
+/// What a check level stops, in one sentence (`check-level-<level>`); `None` for a level this build does not know.
+pub fn level_sentence(level: &str) -> Option<&'static str> {
+    strings::lookup(&format!("check-level-{level}"))
+}
+
 /// The `wizard.set` field of the last step's New projects start from this company standard (`true` or `false`): a
 /// choice of the settings, not of the template, so no field of the draft.
 pub const USE_FOR_NEW_FIELD: &str = "use_for_new";
@@ -423,7 +433,7 @@ pub static FIELDS: &[FieldMeta] = &[
         Step::Reports,
         "check_scheme",
         key!("wizard-field-check-scheme"),
-        Choice(&crate::shell::CHECK_LEVELS),
+        Choice(&CHECK_LEVELS),
         "pre-delivery",
         false,
     ),
@@ -1583,7 +1593,7 @@ impl Draft {
             key!("wizard-example-check-level"),
             &[
                 strings::scheme_words(level),
-                crate::shell::level_sentence(level).unwrap_or_default(),
+                level_sentence(level).unwrap_or_default(),
             ],
         ));
         out
@@ -2032,7 +2042,7 @@ mod tests {
         }
         if let Some(FieldKind::Choice(levels)) = field_meta(CHECK_SCHEME_FIELD).map(|f| f.kind) {
             for level in levels {
-                assert!(crate::shell::level_sentence(level).is_some(), "{level}");
+                assert!(level_sentence(level).is_some(), "{level}");
             }
         }
         let mut keys: Vec<&str> = FIELDS.iter().map(|f| f.key).collect();

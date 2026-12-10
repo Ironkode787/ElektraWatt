@@ -91,12 +91,31 @@ fn number_list(numbers: &[u64]) -> String {
 pub(crate) fn file_url_of(path: &Path) -> String {
     let path = path.to_string_lossy().replace('\\', "/");
     let path = path.strip_prefix("//?/").unwrap_or(&path);
-    let encoded = super::start::onboarding::encode_path(path);
+    let encoded = encode_path(path);
     if encoded.starts_with('/') {
         format!("file://{encoded}")
     } else {
         format!("file:///{encoded}")
     }
+}
+
+/// Percent-encodes every byte of `path` that is not unreserved (`A-Z a-z 0-9 - . _ ~`) or a path separator, a
+/// Windows drive's colon after one letter excepted, so that nothing in a directory name can end the URL or be read as
+/// part of a command line (`&`, `^`, `%`, quotes, spaces, `#`, `?`, non-ASCII).
+pub(in crate::shell) fn encode_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for (i, byte) in path.bytes().enumerate() {
+        let drive_colon = byte == b':'
+            && i == 1
+            && path.as_bytes()[0].is_ascii_alphabetic()
+            && matches!(path.as_bytes().get(2), None | Some(b'/'));
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') || drive_colon {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
 }
 
 /// The export target made absolute when the job starts (against the working directory), so the entry's path and

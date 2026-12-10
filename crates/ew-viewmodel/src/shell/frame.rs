@@ -16,9 +16,9 @@ use serde_json::{Map, Value};
 use super::IdSourceFactory;
 use super::{
     Dialog, DispatchEntry, DocRequest, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project,
-    Prompt, PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, failed, glossary,
-    keymaps, navigation, navigators, pages, palette, parts, said, start, string_param, wire_colours,
-    workspaces,
+    Prompt, PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed,
+    glossary, imports, keymaps, navigation, navigators, pages, palette, parts, said, start, string_param,
+    wire_colours, workspaces,
 };
 use crate::area::CanvasArea;
 use crate::key;
@@ -49,7 +49,7 @@ pub struct Frame {
     pub(in crate::shell) form_target: Option<ew_api::output::Uuid>,
     /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
     /// moved by value (a test holds many) stays small.
-    pub(in crate::shell) import: Box<start::projects::ImportState>,
+    pub(in crate::shell) import: Box<imports::ImportState>,
     /// Bumped on every opening of a dialog: the window gives a dialog opened again, even as the same kind, its first
     /// focus.
     pub(in crate::shell) dialog_gen: u64,
@@ -152,7 +152,7 @@ pub struct Frame {
     /// The history panel and the contexts of the commits.
     pub(in crate::shell) history: crate::undo_history::HistoryPane,
     /// The command bar's tab and the collapse state of the command bar and the rail.
-    pub(in crate::shell) chrome: start::onboarding::ChromeState,
+    pub(in crate::shell) chrome: workspaces::ChromeState,
     /// Every `dispatch` since the log was last taken, in call order, while the log is on (a visual run's evidence and a
     /// session record's; off by default, so the window and the headless runner keep nothing).
     pub(in crate::shell) dispatch_log: Option<Vec<DispatchEntry>>,
@@ -191,7 +191,7 @@ pub struct Frame {
     /// The wire-colour view's switch and its fetched Connections table.
     pub(in crate::shell) wire_colours: wire_colours::WireColourState,
     /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
-    pub(in crate::shell) collab: start::external::CollabState,
+    pub(in crate::shell) collab: collab::CollabState,
     /// The settings directory of [`ShellModel::for_tests`], removed when the shell goes. The last field: the shell's
     /// files are closed before it.
     #[cfg(test)]

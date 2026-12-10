@@ -19,6 +19,7 @@ use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
 use crate::shell::Frame;
+use crate::shell::jobs::encode_path;
 use crate::shell::{
     DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param,
 };
@@ -41,16 +42,6 @@ pub(in crate::shell) struct OnboardingState {
     pub(in crate::shell) folder_request: Option<(String, PathBuf)>,
     /// The company-standard wizard, while it is open.
     pub(in crate::shell) wizard: Option<Wizard>,
-}
-
-/// The command bar's tab and the collapse state of the command bar and the rail.
-pub(in crate::shell) struct ChromeState {
-    /// The command bar's active tab (`view.command_tab`); a session state, Draw at start.
-    pub(in crate::shell) tab: crate::command_bar::Tab,
-    /// Whether the command bar shows the tab row only (`view.command_bar`, Ctrl+F1).
-    pub(in crate::shell) bar_collapsed: bool,
-    /// Whether the left column is collapsed to its rail (`rail.show` on the shown entry); a session state.
-    pub(in crate::shell) rail_collapsed: bool,
 }
 
 fn bool_value(v: &Value) -> Option<bool> {
@@ -870,25 +861,6 @@ impl ShellModel {
         session.close();
         Ok(unstable)
     }
-}
-
-/// Percent-encodes every byte of `path` that is not unreserved (`A-Z a-z 0-9 - . _ ~`) or a path separator, a
-/// Windows drive's colon after one letter excepted, so that nothing in a directory name can end the URL or be read as
-/// part of a command line (`&`, `^`, `%`, quotes, spaces, `#`, `?`, non-ASCII).
-pub(in crate::shell) fn encode_path(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for (i, byte) in path.bytes().enumerate() {
-        let drive_colon = byte == b':'
-            && i == 1
-            && path.as_bytes()[0].is_ascii_alphabetic()
-            && matches!(path.as_bytes().get(2), None | Some(b'/'));
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') || drive_colon {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
 }
 
 /// The `file://` URL of `target` (a page and heading of the book, ours and safe) below the built book `dir`.

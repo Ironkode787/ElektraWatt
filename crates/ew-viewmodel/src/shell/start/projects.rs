@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions};
 use ew_api::import::{
-    Detected, ImportBatch, LineageInfo, QetLineages, Refusal, ReimportClass, ReimportError, Said,
-    StarterLibrary, detect_qet_reimport, import_qet_batch, imported_of, migration_counts, reimport_qet_batch,
+    Detected, LineageInfo, QetLineages, Refusal, ReimportClass, ReimportError, Said, StarterLibrary,
+    detect_qet_reimport, import_qet_batch, imported_of, migration_counts, reimport_qet_batch,
 };
 use ew_api::{
     Access, NewProjectKind, OpenError, OpenReport, Origin, ProjectTemplate, ReadOnlyReason, Recovery,
@@ -29,6 +29,7 @@ use serde_json::{Map, Value};
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::Frame;
+use crate::shell::imports::{ImportJob, PendingImport, ReimportFound, ReimportJob};
 use crate::shell::pages::revision;
 use crate::shell::parts::symbol_editor;
 use crate::shell::said::Banner;
@@ -38,91 +39,6 @@ use crate::shell::{
 };
 use crate::strings;
 use crate::strings::Key;
-
-/// The import and re-import cards of the shell and their jobs.
-#[derive(Default)]
-pub(in crate::shell) struct ImportState {
-    /// The imported project the import card shows.
-    pub(in crate::shell) pending: Option<PendingImport>,
-    /// The import job running for the import card.
-    pub(in crate::shell) job: Option<ImportJob>,
-    /// The previewed re-import the re-import card shows.
-    pub(in crate::shell) reimport_pending: Option<ew_api::import::Reimport>,
-    /// The re-import job running for the re-import card.
-    pub(in crate::shell) reimport_job: Option<ReimportJob>,
-    /// The project (its epoch), file and lineage of the re-import's proposal (T6) shown last: its Re-import imports
-    /// into that lineage, in that project only.
-    pub(in crate::shell) reimport_proposal: Option<(u64, PathBuf, ew_api::import::LineageInfo)>,
-    /// The re-import's proposal (T6) or card that waits behind a dialog open when its job ended.
-    pub(in crate::shell) reimport_waiting: Option<Dialog>,
-    /// The EPLAN Data Portal terms notice was shown in this session (FR-IMP-026).
-    pub(in crate::shell) edz_terms: bool,
-    /// The drawing import running as a job.
-    pub(in crate::shell) drawing: Option<super::drawing_import::DrawingJob>,
-    /// The imports whose reading runs as a job.
-    pub(in crate::shell) reads: Vec<crate::shell::read_jobs::ReadJob>,
-}
-
-/// An imported project the import card shows, not written yet.
-#[derive(Debug)]
-pub(crate) struct PendingImport {
-    /// The session of the committed import.
-    session: Session,
-    /// The folder the user chose.
-    dir: PathBuf,
-    /// The banner of the opened project.
-    banner: Banner,
-    /// The import card while another dialog is open: it opens when that dialog closes.
-    waiting: Option<Dialog>,
-}
-
-/// A running import job of the window: the importer on its own thread, with what its end needs.
-#[derive(Debug)]
-pub(crate) struct ImportJob {
-    /// The job: the batch, or why the front door refused the file.
-    pub(in crate::shell) job: Job<Result<ew_api::import::ImportBatch, Refusal>>,
-    /// The source's file name.
-    pub(in crate::shell) name: String,
-    /// The folder the user chose.
-    pub(in crate::shell) dir: PathBuf,
-    /// The banner's and the card's note: no starter content, a symbol map read (doc 14 §4.17).
-    pub(in crate::shell) library_note: Option<String>,
-}
-
-/// A running re-import job of the window: the importer on its own thread, with what its end needs.
-#[derive(Debug)]
-pub(crate) struct ReimportJob {
-    /// The job: what it found, or why the re-import was refused.
-    pub(in crate::shell) job: Job<Result<ReimportFound, ReimportError>>,
-    /// The source's file name.
-    pub(in crate::shell) name: String,
-    /// The file's path, as the proposal's Re-import names it.
-    pub(in crate::shell) path: PathBuf,
-    /// The epoch of the project the job reads.
-    pub(in crate::shell) epoch: u64,
-}
-
-/// What a re-import job found: a proposed lineage still to be accepted (T6), or the batch imported into the
-/// lineage it re-imports into.
-#[derive(Debug)]
-pub(crate) enum ReimportFound {
-    /// A lineage matched by its items, not accepted yet.
-    Proposed {
-        /// The lineage.
-        lineage: LineageInfo,
-        /// The source name of its earlier import.
-        source: String,
-        /// The share of the file's source keys it holds, in per cent.
-        percent: u32,
-    },
-    /// The file imported into the lineage.
-    Batch {
-        /// The lineage.
-        lineage: LineageInfo,
-        /// The batch.
-        batch: Box<ImportBatch>,
-    },
-}
 
 /// The body of a re-import job: the importer once, into the accepted proposal's lineage (`proposed`), else with the
 /// file's own lineage, which is the batch when the project holds that lineage. Only a file of a proposed lineage that

@@ -39,6 +39,16 @@ pub(super) struct PaneLayoutState {
     pub(super) changed_at: Option<f64>,
 }
 
+/// The command bar's tab and the collapse state of the command bar and the rail.
+pub(in crate::shell) struct ChromeState {
+    /// The command bar's active tab (`view.command_tab`); a session state, Draw at start.
+    pub(in crate::shell) tab: crate::command_bar::Tab,
+    /// Whether the command bar shows the tab row only (`view.command_bar`, Ctrl+F1).
+    pub(in crate::shell) bar_collapsed: bool,
+    /// Whether the left column is collapsed to its rail (`rail.show` on the shown entry); a session state.
+    pub(in crate::shell) rail_collapsed: bool,
+}
+
 /// Why a workspace could not be read.
 enum ReadError {
     Missing,

@@ -14,58 +14,16 @@
 
 use std::path::PathBuf;
 
-use ew_api::eplan::{self, ReportMap, ReportTarget};
+use ew_api::eplan::{self, ReportMap};
 use ew_api::import::Said;
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::imports::{EplanKind, EplanStep};
 use crate::shell::read_jobs::Finish;
 use crate::shell::whole::Whole;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
-
-/// What File ▸ Import… takes for EPLAN data, by the file's extension.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum EplanKind {
-    /// An EDZ part package.
-    Edz,
-    /// An EPLAN parts XML or a part XML.
-    PartsXml,
-    /// A report spreadsheet.
-    Report,
-}
-
-impl EplanKind {
-    /// The extensions File ▸ Import… takes for EPLAN data, with their kinds.
-    pub const EXTENSIONS: [(&'static str, EplanKind); 6] = [
-        ("edz", EplanKind::Edz),
-        ("7z", EplanKind::Edz),
-        ("zip", EplanKind::Edz),
-        ("xml", EplanKind::PartsXml),
-        ("xlsx", EplanKind::Report),
-        ("csv", EplanKind::Report),
-    ];
-
-    /// The kind of an extension (any case).
-    pub fn of(ext: &str) -> Option<EplanKind> {
-        let ext = ext.to_ascii_lowercase();
-        Self::EXTENSIONS.iter().find(|(e, _)| *e == ext).map(|(_, k)| *k)
-    }
-}
-
-/// The step of the EPLAN import dialog.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum EplanStep {
-    /// The Data Portal terms notice before an EDZ's first import of the session.
-    Terms,
-    /// A report's mappings that fit the file: `(name, target)`, the user's saved mapping first (`saved`).
-    Report {
-        /// The mappings that fit, by name.
-        fits: Vec<(String, ReportTarget)>,
-        /// Whether the first of them is the user's saved mapping.
-        saved: bool,
-    },
-}
 
 impl ShellModel {
     /// `file.import_eplan {file?, how?, preset?, terms?, dir?, discard?}`: a file of parts goes on to Parts

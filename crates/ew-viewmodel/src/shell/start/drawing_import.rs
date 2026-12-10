@@ -19,36 +19,11 @@ use ew_api::output::UnderlaySource;
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::imports::{AfterDrawing, Apply, DrawingError, DrawingJob, DrawingKind, Drawn};
 use crate::shell::read_jobs::read_limited;
 use crate::shell::said::Banner;
 use crate::shell::{Dialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
-
-/// The kind of drawing File ▸ Import… takes, by the file's extension.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum DrawingKind {
-    /// A DXF drawing.
-    Dxf,
-    /// A DWG drawing, read through the ODA File Converter.
-    Dwg,
-    /// A page of a PDF, as an underlay only.
-    Pdf,
-}
-
-impl DrawingKind {
-    /// The extensions File ▸ Import… takes for a drawing, with their kinds.
-    pub const EXTENSIONS: [(&'static str, DrawingKind); 3] = [
-        ("dxf", DrawingKind::Dxf),
-        ("dwg", DrawingKind::Dwg),
-        ("pdf", DrawingKind::Pdf),
-    ];
-
-    /// The kind of an extension (`dxf`, `dwg`, `pdf`, any case).
-    pub fn of(ext: &str) -> Option<DrawingKind> {
-        let ext = ext.to_ascii_lowercase();
-        Self::EXTENSIONS.iter().find(|(e, _)| *e == ext).map(|(_, k)| *k)
-    }
-}
 
 impl ShellModel {
     /// `file.import_drawing`: without `as`, the dialog; with `as` (`page`, or `underlay` on the shown page, `embed` for
@@ -342,58 +317,6 @@ impl ShellModel {
         };
         self.open_dialog(dialog)
     }
-}
-
-/// What a drawing import does after its job: the target (`page`, `underlay`), the unit of a drawing without one, an
-/// underlay's `embed`, and a DWG's converter with whether it was chosen now (kept in the settings once it converted).
-pub(crate) struct Apply {
-    target: String,
-    units: Option<Unit>,
-    embed: bool,
-    converter: Option<(String, bool)>,
-}
-
-/// A drawing import running as a job: the job, and what its end needs.
-pub(crate) struct DrawingJob {
-    job: ew_api::ew_jobs::Job<Result<Drawn, DrawingError>>,
-    after: AfterDrawing,
-}
-
-/// What a drawing import's end needs: its entry in the Jobs pane, the project session it is for, the file, and what it
-/// does (`apply`: none opens the dialog).
-pub(crate) struct AfterDrawing {
-    number: u64,
-    epoch: u64,
-    file: PathBuf,
-    name: String,
-    kind: DrawingKind,
-    apply: Option<Apply>,
-}
-
-impl std::fmt::Debug for DrawingJob {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "DrawingJob({})", self.after.number)
-    }
-}
-
-/// What a drawing import's job read: the name and bytes the import takes (a DWG's converted DXF), its report notes,
-/// whether a DXF's header names no unit, and the drawing converted for a page.
-pub(crate) struct Drawn {
-    name: String,
-    bytes: Vec<u8>,
-    notes: Vec<ew_api::import::ReportEntry>,
-    unitless: bool,
-    converted: Option<ew_api::dxf::Converted>,
-}
-
-/// Why a drawing import's job read nothing.
-pub(crate) enum DrawingError {
-    /// The file cannot be read, or is larger than the input limit.
-    Read,
-    /// The reader or the converter refused it, in words.
-    Refused(String),
-    /// Its Cancel was pressed.
-    Cancelled,
 }
 
 /// The job's body: the drawing at `file` read through the input limit, then probed (`probe`: a DXF's unit, for the

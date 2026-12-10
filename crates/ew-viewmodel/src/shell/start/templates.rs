@@ -34,12 +34,8 @@ use crate::shell::{
 };
 use crate::strings;
 use crate::strings::Key;
+use crate::wizard::CHECK_LEVELS;
 use ew_api::commands::SetCheckSchemes;
-
-/// The check levels a person chooses (the wizard's step and Check level…), from the least strict: only levels that
-/// check differently. `drafting`, the message panel's scheme, switches nothing off and so checks as `full` does; a
-/// project that names it keeps it, and Check level… shows it as Full.
-pub const CHECK_LEVELS: [&str; 2] = ["pre-delivery", "full"];
 
 /// The check level drawings are checked at before they go out when the project names none.
 pub const DEFAULT_CHECK_LEVEL: &str = "pre-delivery";
@@ -53,11 +49,6 @@ fn offered_level(level: &str) -> &'static str {
         .find(|l| **l == level || off(level).is_some_and(|o| off(l) == Some(o)))
         .copied()
         .unwrap_or(DEFAULT_CHECK_LEVEL)
-}
-
-/// What a check level stops, in one sentence (`check-level-<level>`); `None` for a level this build does not know.
-pub fn level_sentence(level: &str) -> Option<&'static str> {
-    strings::lookup(&format!("check-level-{level}"))
 }
 
 /// What a template or a project brings to a new project, in words: its frames, its check level, its text styles, its

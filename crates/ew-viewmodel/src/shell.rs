@@ -53,8 +53,11 @@ mod context_menu;
 pub mod parts;
 mod schematic;
 pub mod start;
-pub use start::drawing_import::DrawingKind;
-pub use start::eplan_import::{EplanKind, EplanStep};
+// What File ▸ Import… takes and the state of its cards and jobs.
+mod imports;
+pub use imports::{DrawingKind, EplanKind, EplanStep};
+// The collaboration state: the cloud environment, the merge driver and the state banner.
+mod collab;
 // The imports whose reading runs as a job.
 mod read_jobs;
 // Edit ▸ Bridge terminals.
@@ -86,9 +89,8 @@ mod row_ops;
 mod table;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod what_picker;
-pub use start::templates::{
-    CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence,
-};
+pub use crate::wizard::{CHECK_LEVELS, level_sentence};
+pub use start::templates::{NewProjectDialog, StartLine, TemplateRow, TemplatesDialog};
 pub mod outputs;
 pub mod properties;
 // A navigator table's export and import.
@@ -1221,7 +1223,7 @@ impl ShellModel {
                 messages: crate::navigators::messages::MessagesState::default(),
                 preview: crate::preview::PreviewPane::default(),
                 history: crate::undo_history::HistoryPane::default(),
-                chrome: start::onboarding::ChromeState {
+                chrome: workspaces::ChromeState {
                     tab: crate::command_bar::Tab::Draw,
                     bar_collapsed: false,
                     rail_collapsed: false,
@@ -1238,7 +1240,7 @@ impl ShellModel {
                 report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
                 last_station: None,
                 wire_colours: wire_colours::WireColourState::default(),
-                collab: start::external::CollabState::default(),
+                collab: collab::CollabState::default(),
                 #[cfg(test)]
                 test_dir: None,
             },
