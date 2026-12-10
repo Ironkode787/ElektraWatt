@@ -427,7 +427,7 @@ pub(super) static PAGE_NEW: Spec = Spec {
 };
 
 /// The question before the Connection grid of the page shown changes under its items: the grid, in its words;
-/// the form's foot says what will happen ([`ShellModel::form_foot`]); Change and fit or Cancel.
+/// the form's foot says what will happen (`Whole::form_foot`); Change and fit or Cancel.
 pub(super) static PAGE_GRID_FIT: Spec = Spec {
     action: "page.fit_grid",
     title_key: key!("page-grid-fit-title"),

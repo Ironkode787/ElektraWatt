@@ -53,7 +53,7 @@ impl ShellModel {
     }
 
     /// The text popup, while the Text tool types or Text edit is open: its title and its field's initial text. (A
-    /// title block cell opens the structured cell editor instead, [`ShellModel::frame_cell_editor`].)
+    /// title block cell opens the structured cell editor instead, `Whole::frame_cell_editor`.)
     pub fn text_popup(&self) -> Option<TextPopup> {
         let title_key = match (self.tools.tool.name(), self.tools.tool.state()) {
             ("text", "typing") => key!("tool-text"),

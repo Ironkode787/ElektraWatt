@@ -15,7 +15,7 @@
 //! once. The styles are the project's; a template carries them to the projects made from it.
 //!
 //! Above the styles, the *Standard typeface* line (doc 09 §4.8): Noto Sans, or a font file the project holds, which then
-//! prints every style of the Standard typeface ([`ShellModel::typeface_line`]); **Choose a font file…**
+//! prints every style of the Standard typeface ([`Area::typeface_line`]); **Choose a font file…**
 //! (`text_styles.typeface {path}`) and **Use Noto Sans** (`text_styles.typeface_clear`) are one `project.typeface.set`
 //! each.
 

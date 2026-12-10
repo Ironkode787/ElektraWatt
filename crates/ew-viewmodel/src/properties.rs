@@ -378,7 +378,7 @@ impl PropertiesState {
     }
 }
 
-/// Where a read-only row is changed instead (`ShellModel::row_offer`): a button under the row's refusal, its label and
+/// Where a read-only row is changed instead (`Whole::row_offer`): a button under the row's refusal, its label and
 /// the actions it runs in order.
 #[derive(Clone, PartialEq, Debug)]
 pub struct RowOffer {

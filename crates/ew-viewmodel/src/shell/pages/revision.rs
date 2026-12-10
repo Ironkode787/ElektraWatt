@@ -12,7 +12,8 @@
 //!
 //! **Who may confirm**: the `HumanOnly` gate is per submission. The submission carries the shell's own origin
 //! ([`Frame::origin`](crate::shell::Frame::origin)): `Origin::Gui` only in the window a person drives. The headless
-//! shell and a window a script drives ([`ShellModel::new_scripted`], the visual driver) open, fill, validate and
+//! shell and a window a script drives
+//! ([`ShellModel::new_scripted`](crate::shell::ShellModel::new_scripted), the visual driver) open, fill, validate and
 //! frame the dialogs, but their confirm is refused with `error-revision-person`, and the session judges the same
 //! origin again (`Session::approve_as`, `release_as`, `complete_release_as`, `discard_incomplete_release_as`, and
 //! `execute_with` for withdraw and set author), so no parameter or script line reaches a release.
@@ -833,7 +834,7 @@ impl Area<State> {
     /// release of the open revision (doc 05 §14.1, `Session::release_as`). The form lists the gate's blockers (then it
     /// only closes), or the six steps with the archive and the git tag; the label is typed to confirm, and in a git
     /// repository the commit and the tag are agreed to. Cancel is the Primary; Release is the destructive button. An
-    /// incomplete release of the label is offered first ([`ShellModel::act_revision_incomplete`]).
+    /// incomplete release of the label is offered first ([`Self::act_revision_incomplete`]).
     pub(crate) fn act_revision_release(&mut self, p: &Map<String, Value>) -> Outcome {
         if let Some(out) = self.revision_start(RELEASE, p) {
             return out;

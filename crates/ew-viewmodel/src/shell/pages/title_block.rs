@@ -252,7 +252,7 @@ impl Area<State> {
     }
 
     /// The line under field `field` of the open form `form`: Terminal…'s Part replaced by a choice of Kind or Levels
-    /// ([`ShellModel::terminal_part_note`]), the form's own ([`FormDialog::note`]), New page's place
+    /// (schematic's `terminal_part_note`), the form's own ([`FormDialog::note`]), New page's place
     /// under its folio ([`Frame::new_page_place`](crate::shell::Frame::new_page_place)), and the Title
     /// block fields form's rule of the revision label before Apply (a "B" must not be refused
     /// only after Apply): the project's form by the next free label, and where the form is set.
