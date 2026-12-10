@@ -811,7 +811,8 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
 fn card_said(shell: &ShellModel) -> Vec<String> {
     let mut out = vec![ew_viewmodel::script::card_summary(shell).expect("the card's line")];
     out.extend(shell.preview_pane().notices().iter().map(|n| n.text()));
-    if let Some(CardOrigin::Cabinet(CabinetOrigin::Part(p))) = shell.property_grid().card().map(|c| &c.origin) {
+    if let Some(CardOrigin::Cabinet(CabinetOrigin::Part(p))) = shell.property_grid().card().map(|c| &c.origin)
+    {
         out.push(strings::render(&p.title));
         out.extend(p.fields.iter().map(|(member, ..)| strings::render(member)));
         out.extend(p.boxes.iter().chain(&p.drawn).map(strings::render));

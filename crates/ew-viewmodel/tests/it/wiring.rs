@@ -1934,7 +1934,9 @@ fn an_arrange_card_follows_the_language() {
     let mut s = coils_out_of_line(&tmp);
     done(&mut s, "layout.arrange", json!({}));
     let said = |s: &ShellModel| {
-        let Some(CardOrigin::Cabinet(CabinetOrigin::Arrange(a))) = s.property_grid().card().map(|c| c.origin.clone()) else {
+        let Some(CardOrigin::Cabinet(CabinetOrigin::Arrange(a))) =
+            s.property_grid().card().map(|c| c.origin.clone())
+        else {
             panic!("an Arrange and route card")
         };
         let render = ew_viewmodel::strings::render;
