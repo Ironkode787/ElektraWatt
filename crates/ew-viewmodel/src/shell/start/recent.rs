@@ -133,7 +133,7 @@ pub enum StartsFrom {
 /// The look for the folders of the recent projects and the template for new projects: the running job, and what the
 /// last answer found by path (empty until the first answer: every row is listed).
 #[derive(Default)]
-pub(in crate::shell) struct RecentLook {
+pub(in crate::shell::start) struct RecentLook {
     job: Option<Job<Vec<(String, bool)>>>,
     found: BTreeMap<String, bool>,
 }

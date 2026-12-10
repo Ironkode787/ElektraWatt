@@ -6,15 +6,15 @@
 // The dialogs this area alone opens, held by `Dialog::Start`.
 pub mod dialogs;
 // File ▸ Import… of a DXF, a DWG or a PDF.
-pub(in crate::shell) mod drawing_import;
+mod drawing_import;
 // File ▸ Import… of EPLAN data: an EDZ, a parts XML, a report spreadsheet.
-pub(in crate::shell) mod eplan_import;
+mod eplan_import;
 // External change, cloud folders, .ewz, the upgrade, the merge driver
-pub(crate) mod external;
+mod external;
 // The sections of the describe text that read this area alone.
 mod menus;
-pub(in crate::shell) mod onboarding;
-pub(in crate::shell) mod projects;
+mod onboarding;
+mod projects;
 // The start page's model: the recent projects, the folders not found, what new projects start from.
 pub(in crate::shell) mod recent;
 /// The start-up offer after a crash.

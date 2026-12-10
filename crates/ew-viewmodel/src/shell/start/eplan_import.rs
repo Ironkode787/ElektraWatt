@@ -180,7 +180,7 @@ impl Area<State> {
     /// project changed while the file was read (its revision moved), or has unsaved changes it was not asked about, the
     /// unsaved-changes question is asked again first: Discard or Save runs the import again, Cancel keeps the project
     /// and drops what was read, which a toast says.
-    pub(in crate::shell) fn report_read(
+    fn report_read(
         &mut self,
         name: &str,
         dir: &std::path::Path,
@@ -239,7 +239,7 @@ impl Area<State> {
 
 /// What a report import was started with, for its end ([`Area::report_read`]): the action and its parameters
 /// that run it again, and the open project's revision when the unsaved-changes question was last answered.
-pub(in crate::shell) struct ReportAsked {
+struct ReportAsked {
     action: &'static str,
     params: Map<String, Value>,
     rev: Option<u64>,

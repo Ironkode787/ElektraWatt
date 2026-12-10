@@ -56,7 +56,7 @@ pub struct CollisionRow {
 
 /// The rows of the collision dialog counted as they read: `2 fields and 1 record`, a whole-record row
 /// counted as a record.
-pub(crate) fn collision_count(rows: &[CollisionRow]) -> String {
+pub(in crate::shell::start) fn collision_count(rows: &[CollisionRow]) -> String {
     let records = rows.iter().filter(|r| r.whole).count();
     let fields = rows.len() - records;
     let mut parts = Vec::new();

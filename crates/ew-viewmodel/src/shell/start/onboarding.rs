@@ -32,15 +32,15 @@ use ew_api::commands::SetCheckSchemes;
 
 /// The first-run flow, the start-up offer and the company-standard wizard of the shell.
 #[derive(Default)]
-pub(in crate::shell) struct OnboardingState {
+pub(in crate::shell::start) struct OnboardingState {
     /// The first-run flow, while it is open.
-    pub(in crate::shell) first_run: Option<FirstRun>,
+    pub(in crate::shell::start) first_run: Option<FirstRun>,
     /// The start-up offer: leftover journals and the crash log of an earlier session.
-    pub(in crate::shell) startup: Option<super::startup::StartupOffer>,
+    pub(in crate::shell::start) startup: Option<super::startup::StartupOffer>,
     /// The log folder `startup.open_log_folder` asks the window to open: its `file://` URL and the folder.
-    pub(in crate::shell) folder_request: Option<(String, PathBuf)>,
+    pub(in crate::shell::start) folder_request: Option<(String, PathBuf)>,
     /// The company-standard wizard, while it is open.
-    pub(in crate::shell) wizard: Option<Wizard>,
+    pub(in crate::shell::start) wizard: Option<Wizard>,
 }
 
 fn bool_value(v: &Value) -> Option<bool> {

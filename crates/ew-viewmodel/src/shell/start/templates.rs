@@ -169,17 +169,17 @@ impl Eq for Checked {}
 
 /// Whether `name` can be a folder's name on every system the program runs on: not empty, none of `\ / : * ? " < > |`
 /// or a control character, not `.` or `..`, and no point or space at its end.
-pub(in crate::shell) fn folder_name_ok(name: &str) -> bool {
+pub(in crate::shell::start) fn folder_name_ok(name: &str) -> bool {
     !name.is_empty() && name.chars().all(folder_char_ok) && !name.ends_with(['.', ' '])
 }
 
 /// Whether a folder's name may hold `c`: none of `\ / : * ? " < > |` and no control character.
-pub(in crate::shell) fn folder_char_ok(c: char) -> bool {
+pub(in crate::shell::start) fn folder_char_ok(c: char) -> bool {
     !c.is_control() && !r#"\/:*?"<>|"#.contains(c)
 }
 
 /// Whether `dir` holds anything (a folder of that name is there and not empty, or a file is).
-pub(in crate::shell) fn taken(dir: &Path) -> bool {
+pub(in crate::shell::start) fn taken(dir: &Path) -> bool {
     match std::fs::read_dir(dir) {
         Ok(mut entries) => entries.next().is_some(),
         Err(_) => dir.exists(),
