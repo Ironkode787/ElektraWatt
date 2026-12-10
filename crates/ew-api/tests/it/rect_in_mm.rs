@@ -15,10 +15,7 @@ fn a_rectangle_shows_and_is_typed_as_its_place_and_size_in_mm() {
         .find(|f| f.path == "embedded.rect")
         .expect("the embedded block's area");
     let stored = json!([[20_000_000, 15_500_000], [80_000_000, 55_500_000]]);
-    assert_eq!(
-        format_field_value(&rect.ty, &stored),
-        "20, 15.5 mm · 60 × 40 mm"
-    );
+    assert_eq!(format_field_value(&rect.ty, &stored), "20, 15.5 mm · 60 × 40 mm");
     let s = crate::common::sample();
     let value = |text: &str| {
         s.parse_field_input("report_block", "embedded.rect", text)

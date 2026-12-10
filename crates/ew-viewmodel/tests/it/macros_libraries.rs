@@ -233,14 +233,17 @@ fn the_macros_navigators_words_read_in_the_readers_language() {
     );
 }
 
+/// A navigator row's key and the number of its records.
+type CopyRow = (String, usize);
+
 /// The keys and records of the Libraries navigator's copy rows: those nothing in the project uses (their records the
 /// copy alone) and those devices use (the copy and its devices).
-fn copy_rows(shell: &ShellModel) -> (Vec<(String, usize)>, Vec<(String, usize)>) {
+fn copy_rows(shell: &ShellModel) -> (Vec<CopyRow>, Vec<CopyRow>) {
     let table = shell
         .nav(NavKind::Libraries)
         .and_then(|n| n.table())
         .expect("the Libraries table");
-    let rows: Vec<(String, usize)> = (table.nodes.iter())
+    let rows: Vec<CopyRow> = (table.nodes.iter())
         .filter(|n| n.role == NavRole::LibCopy)
         .map(|n| (n.key.clone(), n.records.len()))
         .collect();

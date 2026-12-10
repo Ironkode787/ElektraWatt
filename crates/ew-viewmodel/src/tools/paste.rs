@@ -105,14 +105,14 @@ impl PasteTool {
         let (Some((_, page)), Some(area)) = (self.at, super::area::drawing_area(cx.page)) else {
             return false;
         };
-        let (fixed, free) = self.corners();
+        let [fixed, free] = self.corners();
         !super::area::stands_inside(area, page, &fixed)
             || !super::area::stands_inside(super::wire::drawing_area(cx), page, &free)
     }
 
     /// The corners of the fragment's ghost rectangles relative to its anchor (page nm): those of its symbols, wires and
     /// boxes, and those of its free texts and graphics.
-    fn corners(&self) -> (Vec<(i64, i64)>, Vec<(i64, i64)>) {
+    fn corners(&self) -> [Vec<(i64, i64)>; 2] {
         let (mut fixed, mut free) = (Vec::new(), Vec::new());
         for (i, g) in self.fragment.ghost.iter().enumerate() {
             let to = if self.fragment.free.contains(&i) {
@@ -122,7 +122,7 @@ impl PasteTool {
             };
             to.extend([(g[0], g[1]), (g[2], g[3])]);
         }
-        (fixed, free)
+        [fixed, free]
     }
 
     /// The fragment's middle relative to its anchor (page nm): the centre of its ghost rectangles' bounds.
@@ -159,7 +159,7 @@ impl PasteTool {
         let step = cx.snapper.page_of_index(2).saturating_abs();
         let inset = [area[0] + step, area[1] + step, area[2] - step, area[3] - step];
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
-        super::area::fit_in_area(Some(inset), grid, anchor, &self.corners().0).unwrap_or(anchor)
+        super::area::fit_in_area(Some(inset), grid, anchor, &self.corners()[0]).unwrap_or(anchor)
     }
 
     /// The anchor at the sheet point `at`, snapped to the grid.
