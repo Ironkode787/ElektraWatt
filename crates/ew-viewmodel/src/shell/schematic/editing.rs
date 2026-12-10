@@ -722,7 +722,7 @@ impl ShellModel {
         // A symbol's name in the window's language.
         for s in &mut cat.symbols {
             if !s.name_text.is_empty() {
-                s.name = crate::shell::parts::symbol_editor::name_words(&s.name_text);
+                s.name = crate::shell::symbol_editor::name_words(&s.name_text);
             }
         }
         let cat = Arc::new(cat);

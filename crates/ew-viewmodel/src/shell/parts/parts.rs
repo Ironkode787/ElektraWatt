@@ -277,11 +277,13 @@ impl PartsMap {
 }
 
 /// A parts table's error in the window's language: a library error as the window words every library error
-/// ([`super::symbol_editor::library_error`]), any other by the error's own words.
+/// ([`crate::shell::symbol_editor::library_error`]), any other by the error's own words.
 pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
     use ew_api::import::Said;
     match e {
-        ew_api::catalog::CatalogError::Library(library) => super::symbol_editor::library_error(library),
+        ew_api::catalog::CatalogError::Library(library) => {
+            crate::shell::symbol_editor::library_error(library)
+        }
         other => other.said(strings::rule_language()),
     }
 }
@@ -490,7 +492,7 @@ impl ShellModel {
         let parts_too =
             |e: &str| matches!(e, "csv" | "xlsx" | "dxf") || crate::shell::EplanKind::of(e).is_some();
         let symbol = match extension.as_deref() {
-            Some(e) if super::symbol_editor::FILE_EXTENSIONS.contains(&e) && !parts_too(e) => true,
+            Some(e) if crate::shell::symbol_editor::FILE_EXTENSIONS.contains(&e) && !parts_too(e) => true,
             Some("csv" | "xlsx") => false,
             _ => drawing,
         };

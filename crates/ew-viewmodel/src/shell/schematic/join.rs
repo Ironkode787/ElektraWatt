@@ -407,7 +407,7 @@ impl ShellModel {
     pub(in crate::shell) fn device_row_what(&self, device: Uuid) -> String {
         (self.project.as_ref())
             .and_then(|p| p.session.device_what(device))
-            .map(|n| crate::shell::parts::symbol_editor::name_words(&n))
+            .map(|n| crate::shell::symbol_editor::name_words(&n))
             .unwrap_or_default()
     }
 

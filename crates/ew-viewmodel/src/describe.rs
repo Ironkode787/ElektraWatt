@@ -2022,7 +2022,7 @@ pub fn describe(model: &ShellModel) -> String {
         lines.push(format!(
             "  field \"{}\": \"{}\"",
             strings::text(key!("symbol-name")),
-            crate::shell::parts::symbol_editor::display_name(&editor.draft)
+            crate::shell::symbol_editor::display_name(&editor.draft)
         ));
         for issue in editor.draft.validate() {
             lines.push(format!(

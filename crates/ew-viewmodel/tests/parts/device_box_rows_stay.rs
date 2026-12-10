@@ -7,7 +7,7 @@
 
 use crate::common::{Tmp, actual_size, done, own_open};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::symbol_editor::side_word;
+use ew_viewmodel::shell::symbol_editor::side_word;
 use serde_json::json;
 
 /// The pin table as (pin index, edge).

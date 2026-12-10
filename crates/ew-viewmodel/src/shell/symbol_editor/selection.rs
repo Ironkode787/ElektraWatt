@@ -84,7 +84,7 @@ impl Item {
 }
 
 /// The value of `item` in the draft's document `doc`.
-pub(super) fn value_of(doc: &Value, item: Item) -> Option<&Value> {
+pub(in crate::shell) fn value_of(doc: &Value, item: Item) -> Option<&Value> {
     match item.place() {
         Some((list, i)) => doc["symbol"][list].get(i),
         None => doc["symbol"]["anchor"].get("named"),
@@ -145,7 +145,7 @@ pub(super) fn translate(v: &mut Value, dx: i64, dy: i64) {
 /// moved by as much as it moved, or, given another edge when still at the default offset, placed again as a new
 /// point's number text is placed. A text with a user-customized offset keeps its offset across direction changes; a
 /// text that is itself in `selection` stays the person's.
-pub(super) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item]) {
+pub(in crate::shell) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item]) {
     let Some(after) = doc["symbol"]["cps"]
         .as_array()
         .and_then(|a| a.iter().find(|c| c["idx"] == before["idx"]))
@@ -282,7 +282,7 @@ fn move_grip(v: &mut Value, grip: usize, to: [i64; 2]) -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct Clipboard(
     Vec<(Item, Value, Option<Value>)>,
-    pub(super) Vec<(String, String, Dir4)>,
+    pub(in crate::shell) Vec<(String, String, Dir4)>,
 );
 
 impl Clipboard {
@@ -292,13 +292,13 @@ impl Clipboard {
     }
 
     /// The pins of a device box copied.
-    pub(super) fn of_pins(pins: Vec<(String, String, Dir4)>) -> Clipboard {
+    pub(in crate::shell) fn of_pins(pins: Vec<(String, String, Dir4)>) -> Clipboard {
         Clipboard(Vec::new(), pins)
     }
 
     /// What the system clipboard takes of it: the things copied as the symbol's file writes them, or the pins' names,
     /// one a line.
-    pub(super) fn text(&self) -> String {
+    pub(in crate::shell) fn text(&self) -> String {
         if self.0.is_empty() {
             return self.1.iter().map(|p| format!("{}\n", p.0)).collect();
         }
@@ -309,14 +309,14 @@ impl Clipboard {
 
 impl SymbolEditor {
     /// Keeps of the selection what the draft still holds, after a change of the draft.
-    pub(super) fn prune_selection(&mut self) {
+    pub(in crate::shell) fn prune_selection(&mut self) {
         let doc = serde_json::to_value(&self.draft).unwrap_or_default();
         self.selection.retain(|i| value_of(&doc, *i).is_some());
     }
 
     /// Selects the thing a tool just made, the last of its list (`kind` names the list; its place is not read), so
     /// its rows show in Properties.
-    pub(super) fn select_last(&mut self, kind: Item) {
+    pub(in crate::shell) fn select_last(&mut self, kind: Item) {
         let s = &self.draft.symbol;
         let last = |n: usize| n.checked_sub(1);
         let item = match kind {
@@ -364,7 +364,7 @@ impl SymbolEditor {
     }
 
     /// Takes the changed document `doc` as the draft, one undo step.
-    pub(super) fn take(&mut self, doc: &Value) -> Result<(), String> {
+    pub(in crate::shell) fn take(&mut self, doc: &Value) -> Result<(), String> {
         let draft =
             SymbolDraft::parse(&serde_json::to_vec(doc).map_err(|e| e.to_string())?).map_err(edit_error)?;
         self.replace(draft);
@@ -373,7 +373,7 @@ impl SymbolEditor {
 
     /// `symbol.select {items, mode?}`: `items` a list of item words or `all`; `mode` `replace` (the default), `add`
     /// (Shift) or `toggle` (Ctrl).
-    pub(super) fn select(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn select(&mut self, p: &Map<String, Value>) -> Result<(), String> {
         let all = self.items();
         let named: Vec<Item> = match p.get("items") {
             Some(Value::String(s)) if s == "all" => all.clone(),
@@ -414,7 +414,11 @@ impl SymbolEditor {
 
     /// `symbol.move {dx, dy}` in millimetres, and `symbol.nudge {dx, dy}` in steps of [`SymbolEditor::move_step`] (the
     /// arrow keys): the selection moved, one undo step.
-    pub(super) fn move_selection(&mut self, p: &Map<String, Value>, steps: bool) -> Result<(), String> {
+    pub(in crate::shell) fn move_selection(
+        &mut self,
+        p: &Map<String, Value>,
+        steps: bool,
+    ) -> Result<(), String> {
         let items = self.selected()?;
         let (dx, dy) = if steps {
             let count = |name: &str| p.get(name).and_then(Value::as_i64).unwrap_or(0);
@@ -483,7 +487,7 @@ impl SymbolEditor {
     }
 
     /// `symbol.delete`: the selection removed, one undo step.
-    pub(super) fn delete_selection(&mut self) -> Result<(), String> {
+    pub(in crate::shell) fn delete_selection(&mut self) -> Result<(), String> {
         let items = self.selected()?;
         let mut doc = self.document()?;
         self.remove(&mut doc, &items);
@@ -492,7 +496,7 @@ impl SymbolEditor {
     }
 
     /// What Copy holds of the selection.
-    pub(super) fn copied(&self) -> Result<Clipboard, String> {
+    pub(in crate::shell) fn copied(&self) -> Result<Clipboard, String> {
         let doc = self.document()?;
         let mut items = self.selected()?;
         items.sort();
@@ -520,7 +524,7 @@ impl SymbolEditor {
     /// `symbol.paste` and `symbol.duplicate`: the things of `clip` added one connection-grid step right and down of
     /// where they were copied (so a connection point stays on its grid), and selected. A connection point takes the
     /// next free number and, in a draft that owns its function, a function pin of its own with the copied one's name.
-    pub(super) fn paste(&mut self, clip: &Clipboard) -> Result<(), String> {
+    pub(in crate::shell) fn paste(&mut self, clip: &Clipboard) -> Result<(), String> {
         if clip.0.is_empty() {
             return Err(words(key!("symbol-nothing-copied")));
         }
@@ -585,7 +589,7 @@ impl SymbolEditor {
 
     /// `symbol.align {to}`: the selected things lined up on the left, centre or right, or the top, middle or bottom,
     /// of what they span together; one undo step. Refused with fewer than two things.
-    pub(super) fn align(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn align(&mut self, p: &Map<String, Value>) -> Result<(), String> {
         let items = self.selected()?;
         let mut doc = self.document()?;
         let each: Vec<(Item, [i64; 4])> = items
@@ -616,7 +620,7 @@ impl SymbolEditor {
     }
 
     /// `symbol.grip {grip, x, y}`: handle `grip` of the one selected shape put at `x`/`y` (millimetres), one undo step.
-    pub(super) fn grip(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn grip(&mut self, p: &Map<String, Value>) -> Result<(), String> {
         let [item @ Item::Graphic(_)] = self.selection[..] else {
             return Err(words(key!("symbol-grip-one")));
         };
@@ -636,7 +640,7 @@ impl SymbolEditor {
 
     /// `symbol.grid {step?, snap?}`: the drawing grid's step, the offered one nearest to `step` millimetres, and
     /// whether the drawing tools snap to it.
-    pub(super) fn set_grid(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn set_grid(&mut self, p: &Map<String, Value>) -> Result<(), String> {
         if p.contains_key("step") {
             let want = nm(p, "step")?;
             self.grid = (0..super::GRID_STEPS.len())

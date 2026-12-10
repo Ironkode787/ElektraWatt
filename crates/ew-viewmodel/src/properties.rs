@@ -1743,9 +1743,7 @@ pub fn what_words(what: &SheetWhat) -> String {
         None if n.cable && what.mark => (Some(word(key!("nature-cable-mark"))), Vec::new()),
         None if n.cable => (Some(word(key!("nature-cable"))), Vec::new()),
         None => (
-            what.symbol
-                .as_ref()
-                .map(crate::shell::parts::symbol_editor::name_words),
+            what.symbol.as_ref().map(crate::shell::symbol_editor::name_words),
             Vec::new(),
         ),
     };

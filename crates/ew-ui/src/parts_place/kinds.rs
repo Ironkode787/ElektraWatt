@@ -11,7 +11,7 @@ use super::*;
 /// channels, its ports or its symbol lists them, with the sentence that says where they come from.
 pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) {
     use ew_viewmodel::ew_api::part_box::{PinsFrom, pin_roles};
-    use ew_viewmodel::shell::parts::symbol_editor::role_words;
+    use ew_viewmodel::shell::symbol_editor::role_words;
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.label(RichText::new(strings::text(key!("part-pins"))).font(theme::font(&t.type_body_strong)));

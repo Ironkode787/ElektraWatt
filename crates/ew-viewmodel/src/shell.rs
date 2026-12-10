@@ -86,6 +86,7 @@ mod palette;
 mod row_ops;
 mod table;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
+pub mod symbol_editor;
 pub mod what_picker;
 pub use start::templates::{NewProjectDialog, StartLine, TemplateRow, TemplatesDialog};
 pub mod outputs;

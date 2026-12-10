@@ -801,7 +801,7 @@ pub fn context_topic(model: &ShellModel) -> String {
 
 /// The part of the drawing in Parts on show: a box (a selected pin's own place), drawing with a tool, the selection's
 /// first connection point or shape, else the drawing's page.
-fn symbol_editor_topic(editor: &crate::shell::parts::symbol_editor::SymbolEditor) -> &'static str {
+fn symbol_editor_topic(editor: &crate::shell::symbol_editor::SymbolEditor) -> &'static str {
     if let Some(b) = editor.device_box() {
         if b.selection.is_empty() {
             "symbol-editor-device-box"
@@ -816,8 +816,8 @@ fn symbol_editor_topic(editor: &crate::shell::parts::symbol_editor::SymbolEditor
 }
 
 /// The section of what is selected in the symbol editor's drawing: a connection point's, else a shape's (or a text's).
-fn selected_part(editor: &crate::shell::parts::symbol_editor::SymbolEditor) -> Option<&'static str> {
-    use crate::shell::parts::symbol_editor::Item;
+fn selected_part(editor: &crate::shell::symbol_editor::SymbolEditor) -> Option<&'static str> {
+    use crate::shell::symbol_editor::Item;
     if editor.selection.iter().any(|i| matches!(i, Item::Cp(_))) {
         Some("symbol-editor-cp")
     } else if editor.selection.iter().any(|i| matches!(i, Item::Graphic(_))) {
@@ -844,7 +844,7 @@ pub enum EditorPart {
 /// else the outline its own section and the drawing by the tool in hand (Select its selecting and moving,
 /// another its drawing); Properties the screen's section.
 pub fn symbol_editor_part(
-    editor: &crate::shell::parts::symbol_editor::SymbolEditor,
+    editor: &crate::shell::symbol_editor::SymbolEditor,
     part: EditorPart,
 ) -> &'static str {
     if editor.device_box().is_some() {

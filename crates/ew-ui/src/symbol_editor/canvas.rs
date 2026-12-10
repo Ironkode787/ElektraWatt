@@ -17,7 +17,7 @@ use egui::{Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use ew_viewmodel::ew_api::symbols;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::symbol_editor::{Item, SymbolEditor, grips};
+use ew_viewmodel::shell::symbol_editor::{Item, SymbolEditor, grips};
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -130,7 +130,7 @@ impl View {
 /// The piece's pin names when drawing a part's piece: reads the live part sheet first, else the drawing's snapshot.
 pub(super) fn editor_pin_names<'a>(shell: &'a ShellModel, editor: &'a SymbolEditor) -> Option<&'a [String]> {
     match &editor.purpose {
-        ew_viewmodel::shell::parts::symbol_editor::Drawing::Piece(p) => shell
+        ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => shell
             .parts_place()
             .and_then(|place| place.sheet.as_ref())
             .and_then(|open| open.sheet.pieces.get(p.index))
@@ -174,7 +174,7 @@ impl EditorView {
         let response = ui.interact(rect, ui.scope_id().with("symbol-canvas"), Sense::click_and_drag());
         let name = strings::format(
             key!("symbol-canvas"),
-            &[&ew_viewmodel::shell::parts::symbol_editor::display_name(draft)],
+            &[&ew_viewmodel::shell::symbol_editor::display_name(draft)],
         );
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, &name));
         let painter = ui.painter_at(rect);

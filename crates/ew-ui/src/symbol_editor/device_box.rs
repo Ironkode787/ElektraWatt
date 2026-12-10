@@ -15,7 +15,7 @@ use ew_viewmodel::command_bar::CommandSize;
 use ew_viewmodel::ew_api::part_box::{Dir4, EDIT_STEP};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::symbol_editor::{DeviceBox, SIDES, SymbolEditor, side_word, side_words};
+use ew_viewmodel::shell::symbol_editor::{DeviceBox, SIDES, SymbolEditor, side_word, side_words};
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -188,7 +188,7 @@ impl EditorView {
                         // Its place along the edge as a length, as Properties and the box's size read it ("4 mm").
                         let at = strings::format(
                             key!("parts-size-mm"),
-                            &[&ew_viewmodel::shell::parts::symbol_editor::trim_mm(
+                            &[&ew_viewmodel::shell::symbol_editor::trim_mm(
                                 (line.at * 4) as f64,
                             )],
                         );
@@ -237,8 +237,8 @@ impl EditorView {
             let size = strings::format(
                 key!("box-size-value"),
                 &[
-                    &ew_viewmodel::shell::parts::symbol_editor::trim_mm(w_mm),
-                    &ew_viewmodel::shell::parts::symbol_editor::trim_mm(h_mm),
+                    &ew_viewmodel::shell::symbol_editor::trim_mm(w_mm),
+                    &ew_viewmodel::shell::symbol_editor::trim_mm(h_mm),
                 ],
             );
             ui.horizontal(|ui| {

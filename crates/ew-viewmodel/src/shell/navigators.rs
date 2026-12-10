@@ -351,7 +351,7 @@ impl ShellModel {
     pub fn shortcut_action(&self, action: &'static str) -> (&'static str, Value) {
         // Doc 16a P8: while the symbol editor shows, the main window's drawing keys choose its tools.
         if self.symbol_editor().is_some()
-            && let Some((tool, _)) = crate::shell::parts::symbol_editor::TOOL_KEYS
+            && let Some((tool, _)) = crate::shell::symbol_editor::TOOL_KEYS
                 .iter()
                 .find(|(_, a)| *a == action && *a != "ui.dismiss")
         {
@@ -360,7 +360,7 @@ impl ShellModel {
         // What a person learned on a page works in the editor's drawing: Delete, the clipboard, Select all, and the
         // arrows, which move the selection by the grid step.
         if self.symbol_editor().is_some()
-            && let Some((_, edit, (dx, dy))) = crate::shell::parts::symbol_editor::EDIT_KEYS
+            && let Some((_, edit, (dx, dy))) = crate::shell::symbol_editor::EDIT_KEYS
                 .iter()
                 .find(|(a, ..)| *a == action)
         {

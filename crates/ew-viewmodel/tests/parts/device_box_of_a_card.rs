@@ -8,7 +8,7 @@
 use crate::common::{Tmp, actual_size, cursor, done, failed, grid_point, new_project, tables};
 use ew_api::geometry::Dir;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::symbol_editor::side_word;
+use ew_viewmodel::shell::symbol_editor::side_word;
 use serde_json::json;
 
 /// The pin table of the open device box as (index, name, edge).
