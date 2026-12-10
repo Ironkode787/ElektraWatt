@@ -225,9 +225,6 @@ fn filter_severity_pill(
         );
     }
     crate::command_bar::state_overlay(ui, t, &response, true, t.radius_pill);
-    if response.has_focus() {
-        components::focus_ring(ui, &response, t.radius_pill);
-    }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + t.space_2 + icon / 2.0, rect.center().y),
         Vec2::splat(icon),
@@ -318,9 +315,6 @@ fn state_pill(
     );
     if interactive {
         crate::command_bar::state_overlay(ui, t, &response, true, t.radius_pill);
-        if response.has_focus() {
-            components::focus_ring(ui, &response, t.radius_pill);
-        }
     }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + t.space_2 + icon_size / 2.0, rect.center().y),

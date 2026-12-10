@@ -72,7 +72,6 @@ pub(super) fn list_row_sensing(
         painter.rect_filled(rect, theme::radius(t.radius_sm), t.accent_subtle.color32());
     }
     crate::command_bar::state_overlay(ui, &t, &response, true, t.radius_sm);
-    components::focus_ring(ui, &response, t.radius_sm);
     let left = rect.left() + t.size_tree_indent + t.space_2;
     // The name is what the row is: it takes its width first (up to most of the row), the detail gives way to it
     // (a part's number was cut for its description).
@@ -132,7 +131,6 @@ pub(super) fn todo_row(ui: &mut Ui, text: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
     crate::command_bar::state_overlay(ui, &t, &response, true, t.radius_sm);
-    components::focus_ring(ui, &response, t.radius_sm);
     let icon = Rect::from_min_size(
         egui::pos2(rect.left() + t.space_2, rect.top() + t.space_2 + 1.0),
         Vec2::splat(t.icon_sm),

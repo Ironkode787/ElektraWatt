@@ -336,3 +336,34 @@ fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// On Parts every control Tab stops on shows its focus ring on its way to the Workshop stock's first row, the row
+/// included: the chips of the list's head and the rows showed none (a text field shows its own focus).
+#[test]
+fn every_stop_of_tab_on_parts_shows_its_ring() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "104");
+    dispatch(&mut h, "parts.stock", json!({}));
+    settle(&mut h);
+    let first = (h.state().shell().parts_place().expect("Parts").found.first())
+        .map(|f| f.offer.part_number.clone())
+        .expect("a part in the sample's stock");
+    for _ in 0..80 {
+        press(&mut h, Modifiers::NONE, Key::Tab);
+        let Some(node) = h.root().children_recursive().find(|n| n.is_focused()) else {
+            continue;
+        };
+        let (role, label, rect) = (node.accesskit_node().role(), node.accesskit_node().label().unwrap_or_default(), node.rect());
+        if matches!(
+            role,
+            egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput | egui::accesskit::Role::SearchInput
+        ) {
+            continue;
+        }
+        assert!(ringed(&h, rect), "{label} ({role:?}) has the focus and shows no ring");
+        if label.contains(&first) {
+            h.state_mut().shell_mut().shutdown();
+            return;
+        }
+    }
+    panic!("Tab never reached the stock's first row {first}");
+}

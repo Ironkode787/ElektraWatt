@@ -507,7 +507,6 @@ fn steps(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Even
             painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
         }
         crate::command_bar::state_overlay(ui, &t, &response, true, 0.0);
-        components::focus_ring(ui, &response, 0.0);
         let small = theme::font(&t.type_small);
         let number = step.number().to_string();
         let number_rect = egui::Rect::from_min_max(

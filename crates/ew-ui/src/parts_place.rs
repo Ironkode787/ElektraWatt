@@ -393,7 +393,7 @@ impl PlaceView {
                             let name = strings::text(strings::Key::run_time(g.word()));
                             let spoken = strings::format(key!("part-section-name"), &[name]);
                             let r = ui.horizontal(|ui| {
-                                let r = ui.selectable_label(false, name);
+                                let r = head_chip(ui, false, name);
                                 if lacks {
                                     dot(ui, t.warning.color32());
                                 }
@@ -968,8 +968,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                         (true, key!("parts-shelf-symbols")),
                         (false, key!("parts-shelf-parts")),
                     ] {
-                        if ui
-                            .selectable_label(place.shelf_symbols == symbols, strings::text(key))
+                        if head_chip(ui, place.shelf_symbols == symbols, strings::text(key))
                             .clicked()
                             && place.shelf_symbols != symbols
                         {
@@ -1015,15 +1014,14 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     // The Workshop stock is In this project narrowed to the stock.
                     let on = place.scope == scope
                         || (scope == PartScope::Project && place.scope == PartScope::Stock);
-                    if ui.selectable_label(on, strings::text(key)).clicked() {
+                    if head_chip(ui, on, strings::text(key)).clicked() {
                         events.push(Event::Action("parts.find", json!({ "scope": scope.word() })));
                     }
                 }
                 // The set an import brought, while it applies (doc 07 §5.3).
                 if place.set.is_some()
                     && !place.shelf_symbols
-                    && ui
-                        .selectable_label(
+                    && head_chip(ui, 
                             place.scope == PartScope::Import,
                             strings::text(key!("parts-scope-import")),
                         )
@@ -1128,7 +1126,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     ),
                     _ => strings::text(key!("parts-filter-lacking")).to_owned(),
                 };
-                if ui.selectable_label(on, label).clicked() {
+                if head_chip(ui, on, label).clicked() {
                     events.push(Event::Action("parts.find", json!({ "lacking": !on })));
                 }
             });
@@ -1240,6 +1238,7 @@ fn list_group(ui: &mut Ui, word: &str, count: usize, shut: bool) -> egui::Respon
     );
     let name = format!("{word} {count}");
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::TreeItem, true, !shut, &name));
+    components::focus_ring(ui, &r, 0.0);
     r
 }
 
@@ -1252,6 +1251,14 @@ fn chip_word(lives: &Lives) -> String {
         Lives::OnlyHere => strings::text(key!("parts-chip-here")).to_owned(),
         Lives::New => strings::text(key!("parts-lives-new")).to_owned(),
     }
+}
+
+/// A chip of the list's head (a shelf, a scope, the import's set, the Workshop stock): egui's selectable label with
+/// the focus ring Tab gives it (doc 16a §6.1).
+fn head_chip(ui: &mut Ui, on: bool, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let r = ui.selectable_label(on, text);
+    crate::components::focus_ring(ui, &r, theme::current(ui.ctx()).radius_sm);
+    r
 }
 
 /// One row of the list: the part number and the maker, the description under them, where it lives as a chip at the
@@ -1272,6 +1279,8 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
     } else if r.hovered() {
         painter.rect_filled(rect, theme::SQUARE, t.state_hover.color32());
     }
+    // Tab reaches the row (it opens its part, a stock row is dragged as well): it shows the focus ring.
+    crate::components::focus_ring(ui, &r, 0.0);
     painter.hline(
         rect.x_range(),
         rect.bottom(),

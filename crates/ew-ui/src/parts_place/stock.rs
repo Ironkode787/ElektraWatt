@@ -30,8 +30,7 @@ struct StockDrag {
 /// The chip Workshop stock of the filter row: the stock, where it is changed, and back to In this project.
 pub(super) fn chip(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
     let on = place.scope == PartScope::Stock;
-    if ui
-        .selectable_label(on, strings::text(key!("parts-stock-chip")))
+    if super::head_chip(ui, on, strings::text(key!("parts-stock-chip")))
         .on_hover_text(strings::text(key!("parts-stock-chip-hint")))
         .clicked()
     {

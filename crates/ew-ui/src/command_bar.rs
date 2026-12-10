@@ -415,26 +415,22 @@ pub(crate) fn button_response(ui: &Ui, id: Id, rect: Rect, spec: Spec<'_>) -> Re
     response
 }
 
-/// The state overlay of an interactive rectangle: hover or pressed (doc 16a §6.1), on an enabled control.
+/// The states of an interactive rectangle (doc 16a §6.1): hover or pressed on an enabled control, and the keyboard
+/// focus ring on the focused one, enabled or not, so every control Tab reaches shows that it has the keyboard.
 pub(crate) fn state_overlay(ui: &Ui, t: &Tokens, response: &Response, enabled: bool, radius: f32) {
-    if !enabled {
-        return;
-    }
-    let colour = if response.is_pointer_button_down_on() {
-        t.state_pressed
+    let colour = if !enabled {
+        None
+    } else if response.is_pointer_button_down_on() {
+        Some(t.state_pressed)
     } else if response.hovered() {
-        t.state_hover
+        Some(t.state_hover)
     } else {
-        return;
+        None
     };
-    ui.painter()
-        .rect_filled(response.rect, theme::radius(radius), colour.color32());
-}
-
-/// The states of a control of the bar: hover or pressed on an enabled one ([`state_overlay`]), and the keyboard focus
-/// ring on the focused one, enabled or not (doc 16a §6.1): Tab passes every one of them on its way to the window below.
-fn bar_state(ui: &Ui, t: &Tokens, response: &Response, enabled: bool, radius: f32) {
-    state_overlay(ui, t, response, enabled, radius);
+    if let Some(colour) = colour {
+        ui.painter()
+            .rect_filled(response.rect, theme::radius(radius), colour.color32());
+    }
     crate::components::focus_ring(ui, response, radius);
 }
 
@@ -494,9 +490,9 @@ fn command_button(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect) -> (Respon
         ui.painter()
             .rect_filled(rect, theme::radius(t.radius_md), t.accent_subtle.color32());
     }
-    bar_state(ui, t, &response, b.enabled, t.radius_md);
+    state_overlay(ui, t, &response, b.enabled, t.radius_md);
     if let Some(c) = &chevron {
-        bar_state(ui, t, c, b.enabled, t.radius_md);
+        state_overlay(ui, t, c, b.enabled, t.radius_md);
     }
     let (icon_colour, text_colour) = if !b.enabled {
         (t.text_disabled, t.text_disabled)
@@ -656,7 +652,7 @@ fn menu_button(ui: &Ui, t: &Tokens, id: Id, rect: Rect, label: &str, icon: &str)
             sense: Sense::click(),
         },
     );
-    bar_state(ui, t, &response, true, t.radius_md);
+    state_overlay(ui, t, &response, true, t.radius_md);
     let colour = t.text_primary.color32();
     let icon_rect = Rect::from_min_size(
         pos2(rect.left() + t.space_icon, rect.center().y - t.icon_sm / 2.0),
@@ -703,7 +699,7 @@ fn tab_button(
     // A tab is selected, not toggled (egui maps `selected` to AccessKit's toggled state).
     ui.ctx()
         .accesskit_node_builder(response.id, |n| n.set_selected(active));
-    bar_state(ui, t, &response, enabled, t.radius_md);
+    state_overlay(ui, t, &response, enabled, t.radius_md);
     let (font, colour) = if active {
         (theme::font(&t.type_body_strong), t.text_primary)
     } else if enabled {
@@ -901,7 +897,7 @@ impl CommandBarHost {
             n.set_has_popup(egui::accesskit::HasPopup::Menu);
             n.set_expanded(open);
         });
-        bar_state(ui, t, &response, true, t.radius_md);
+        state_overlay(ui, t, &response, true, t.radius_md);
         let mark = Rect::from_min_size(
             pos2(app.left() + t.space_3, cy - t.icon_sm / 2.0),
             Vec2::splat(t.icon_sm),
@@ -972,7 +968,7 @@ impl CommandBarHost {
             )
             .tip(tooltip(b));
             offer_help(&response, b);
-            bar_state(ui, t, &response, b.enabled, t.radius_sm);
+            state_overlay(ui, t, &response, b.enabled, t.radius_sm);
             let colour = if b.enabled {
                 t.text_secondary
             } else {
@@ -1227,7 +1223,7 @@ fn workspace_switch(
                 .rect_filled(rect, theme::radius(t.radius_sm), t.surface_panel.color32());
             (chosen_font.clone(), t.text_primary)
         } else {
-            bar_state(ui, t, &response, true, t.radius_sm);
+            state_overlay(ui, t, &response, true, t.radius_sm);
             (theme::font(&t.type_small), t.text_secondary)
         };
         ui.painter().text(
