@@ -483,7 +483,7 @@ fn no_editor_opens_on_json_text() {
             // says that the action is not offered where the menu offers it.
             if !matches!(outcome, Outcome::Done) {
                 assert!(
-                    !format!("{outcome:?}").contains("reason-action-not-offered"),
+                    !format!("{outcome:?}").contains("reason-edit-"),
                     "{key} offers Edit and refuses it as not offered"
                 );
                 continue;

@@ -1183,7 +1183,7 @@ impl Area<State> {
                         .map(|address| json!(address));
                     match value {
                         Some(value) => self.commit_value(&row, value, String::new(), Vec::new()),
-                        None => Outcome::refused(key!("reason-action-not-offered")),
+                        None => Outcome::refused(key!("reason-no-free-address")),
                     }
                 }
                 RowMenuItem::RenameField | RowMenuItem::RemoveField => {

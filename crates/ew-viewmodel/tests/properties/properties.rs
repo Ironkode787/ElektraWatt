@@ -1049,7 +1049,7 @@ fn selected_page_item_properties_refresh_after_edit() {
     );
     assert_eq!(
         set(&mut shell, "kind"),
-        Outcome::refused(key!("reason-action-not-offered"))
+        Outcome::refused(key!("reason-edit-heading"))
     );
     assert_eq!(
         shell.session_calls().property_sheet,
@@ -1281,6 +1281,26 @@ fn wire_marker_beside_colour_and_the_mode_switch_counts_markers() {
     );
 }
 
+/// Insert, Delete and Alt+Up or Alt+Down stand on every row of the grid: on a row that is no list they say so in words,
+/// and on a list another place sets (the project's parties, set in the title block's fields) they name that place
+/// (FT-2527); neither says only that the action does not apply.
+#[test]
+fn insert_on_a_row_says_why_it_adds_no_item() {
+    let tmp = Tmp::new("props-list-insert");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
+    let insert = |shell: &mut ShellModel, row: &str| shell.dispatch("props.list", &json!({"row": row, "op": "add"}));
+    assert_eq!(
+        insert(&mut shell, "device/function_text"),
+        Outcome::refused(key!("reason-not-a-list"))
+    );
+    done(&mut shell, "props.project", json!({}));
+    let Outcome::Failed { message } = insert(&mut shell, "project/parties") else {
+        panic!("the parties are set elsewhere")
+    };
+    assert!(message.contains("Title block fields"), "{message}");
+}
+
 /// "in an editable project, for a row refused an action: a derived row (`is_derived`) reads
 /// `reason-row-computed`; a row with a read-only reason reads that reason: identity, narrowed, command, human-only,
 /// no command, generated; an editable row that does not offer the action reads a new key". Each text whole.
@@ -1295,14 +1315,18 @@ fn a_refused_row_action_names_why_the_row_refuses_it() {
         shell.dispatch("props.action", &json!({"row": row, "action": action}))
     };
     done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
-    // An editable row that does not offer Reset.
+    // An editable row that does not offer Reset or Override says why in its own words (FT-2527).
     assert_eq!(
         action(&mut shell, "device/function_text", "reset"),
-        Outcome::refused(key!("reason-action-not-offered"))
+        Outcome::refused(key!("reason-reset-no-override"))
     );
     assert_eq!(
-        ew_viewmodel::strings::text(key!("reason-action-not-offered")),
-        "That action does not apply to this row; its menu shows the ones that do"
+        ew_viewmodel::strings::text(key!("reason-reset-no-override")),
+        "This value has no override to take back"
+    );
+    assert_eq!(
+        action(&mut shell, "device/function_text", "override"),
+        Outcome::refused(key!("reason-override-not-derived"))
     );
     // The identity row reads its read-only reason.
     assert_eq!(

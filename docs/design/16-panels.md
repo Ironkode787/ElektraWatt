@@ -284,6 +284,13 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
 - **Override or freeze.** Derived properties (csa, colour, function text from a path) are overridden; derived
   identifiers (tag, wire number, address) are frozen. Both are explicit commands with a visible marker; typing into
   a derived tag offers "Freeze as 'S51'" or "Change numbering rule…" and never edits silently.
+- **Lists and refused actions.** A list is changed by its items and offers no Edit of its own: Insert adds an item,
+  Delete removes the one with the cursor and Alt+Up or Alt+Down move it wherever the list's route lets a person write
+  it; on a list another place sets they name that place, and on a row that is no list they say so. An action a row
+  does not offer is not in its menu (Go to source only on a value with a source, Next free address only while an
+  address is free); one asked for all the same (a script, a key) says why the row does not take it in its own words
+  (a heading's members are set under it, a value that is not derived has nothing to override, a value without an
+  override has nothing to take back), never only that the action does not apply.
 - **Read-only reasons** are stated in place: "generated", "defined at -102F2:Out1 (potential definition) · Go to",
   `project locked by <user>@<host>`, "released in V1.0; edits go to the open revision".
 

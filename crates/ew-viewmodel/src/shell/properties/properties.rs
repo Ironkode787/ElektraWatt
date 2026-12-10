@@ -103,6 +103,28 @@ fn tag_edit_of(shown: &str, letter: &str, counter: &str, typed: &str) -> Option<
     }
 }
 
+/// Why the editable row `row` does not offer `action`, in its own words: Edit on a heading, a list, a map or a value no
+/// words read; Clear on a value that is not set or that its record needs; Override on a value that is not derived; Reset
+/// on one without an override; Freeze on a value that is no derived identifier or is frozen; Unfreeze on one that is not.
+fn not_offered(row: &PropRow, action: RowAction) -> Key<'static> {
+    use crate::properties::FieldType;
+    match action {
+        RowAction::Edit => match row.ty.inner() {
+            // A group, and a tagged value whose forms hold members, stand as a heading over their member rows.
+            FieldType::Group(_) | FieldType::Variant(_) => key!("reason-edit-heading"),
+            FieldType::List(_) => key!("reason-edit-list"),
+            FieldType::Map(_) => key!("reason-edit-map"),
+            _ => key!("reason-edit-no-words"),
+        },
+        RowAction::Clear if matches!(row.value, RowValue::Absent) => key!("reason-clear-unset"),
+        RowAction::Clear => key!("reason-clear-needed"),
+        RowAction::Override => key!("reason-override-not-derived"),
+        RowAction::Reset => key!("reason-reset-no-override"),
+        RowAction::Freeze => key!("reason-freeze-not-identifier"),
+        RowAction::Unfreeze => key!("reason-unfreeze-not-frozen"),
+    }
+}
+
 /// The sentence of a strip edit's refusal (the Group row's error line).
 fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> String {
     match result {
@@ -665,8 +687,7 @@ impl Area<State> {
     /// project refuses with `reason-read-only`; in an editable project a derived row is computed
     /// (`reason-row-computed`), a human-only row keeps `reason-human-only`, a row with another read-only reason reads
     /// that reason in a sentence (`crate::properties::refusal_text`, a formatted refusal), and an editable
-    /// row that does not
-    /// offer the action reads `reason-action-not-offered`.
+    /// row that does not offer the action says why it does not ([`not_offered`]).
     fn props_refusal(&self, section: &SheetSection, row: &PropRow, action: RowAction) -> Option<Outcome> {
         let sheet = self.property_grid.sheet()?;
         let refused = |reason_key: Key<'static>| {
@@ -695,7 +716,7 @@ impl Area<State> {
                 refused(key!("reason-human-only"))
             }
             Some(message) => Some(Outcome::Failed { message }),
-            None => refused(key!("reason-action-not-offered")),
+            None => refused(not_offered(row, action)),
         }
     }
 

@@ -185,7 +185,7 @@ impl Area<State> {
             return failed(key!("error-no-row"), &[key]);
         };
         let Some(link) = row.source else {
-            return Outcome::refused(key!("reason-action-not-offered"));
+            return Outcome::refused(key!("reason-no-source"));
         };
         let (target, to) = match link {
             ew_api::output::SourceLink::Record { id, row } => (Some(id), row),
@@ -398,7 +398,7 @@ impl Area<State> {
                 return failed(key!("error-missing-param"), &["designation"]);
             }
             let Some((label, current)) = project.session.cp_info(id, idx) else {
-                return Outcome::refused(key!("reason-action-not-offered"));
+                return Outcome::refused(key!("reason-no-such-point"));
             };
             self.state_mut().cp_renamed = Some((id, idx, label));
             return self.open_dialog(crate::shell::Dialog::Form(crate::shell::FormDialog {
@@ -639,12 +639,19 @@ impl Area<State> {
         let Some((_, list)) = self.props_find(&list_key) else {
             return failed(key!("error-no-row"), &[&list_key]);
         };
-        if let Some(out) = self.props_refusal(&section, &list, RowAction::Edit) {
+        // Insert, Delete and the moves stand on every row: on a row that is no list they say so.
+        let crate::properties::FieldType::List(item) = list.ty.inner() else {
+            return Outcome::refused(key!("reason-not-a-list"));
+        };
+        // A list is changed by its items and offers no Edit of its own: what refuses it is what refuses its route (a
+        // read-only project, a computed list, another place that sets it).
+        let writes = self.is_writable()
+            && self.property_grid.sheet().is_some_and(|s| s.read_only.is_none())
+            && list.route.is_editable()
+            && !is_derived(&list);
+        if !writes && let Some(out) = self.props_refusal(&section, &list, RowAction::Edit) {
             return out;
         }
-        let crate::properties::FieldType::List(item) = list.ty.inner() else {
-            return failed(key!("error-bad-param"), &["row"]);
-        };
         let mut items = match &list.value {
             RowValue::One {
                 json: Value::Array(a),
