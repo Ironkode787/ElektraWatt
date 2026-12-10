@@ -5,7 +5,7 @@
 //! solenoids, plugs and multi-pin terminal drawn, a cell filled, a line's medium set. Each handler builds one declared
 //! command from the selection it is aimed at and commits it as one undo step, saying what it did in words.
 //!
-//! Not here: the fluid forms (New medium…, Valve terminal…, the fluid settings) are in `shell/creation.rs`; a valve
+//! Not here: the fluid forms (New medium…, the fluid settings) are in `shell/creation.rs`; a valve
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
@@ -19,7 +19,9 @@ use serde_json::{Map, Value, json};
 
 use crate::key;
 use crate::shell::copies::{draw_valves_params, valve_copies};
-use crate::shell::{Outcome, ShellModel, failed};
+use crate::shell::creation::VALVE_TERMINAL;
+use crate::shell::forms::text_param;
+use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
@@ -429,6 +431,55 @@ impl ShellModel {
             false,
         );
         Outcome::Done
+    }
+
+    /// `fluid.valve_terminal {terminal?}` (Fluid ▸ Valve terminal…): on a fluid page a valve terminal of the project
+    /// that is drawn on no fluid page yet (made as a station first) comes first: the form offers "Draw -104A1 here" for
+    /// each, then "A new terminal…". `terminal` a terminal draws it here (`fluid.draw_terminal`); `new`, or no such
+    /// terminal, opens the device browser at the valve terminals. From another page it works on the nearest fluid page,
+    /// else on one made then ([`Self::fluid_page_here`]).
+    pub(crate) fn act_fluid_valve_terminal(&mut self, p: &Map<String, Value>) -> Outcome {
+        let terminal = match text_param(p, "terminal") {
+            Ok(t) => t,
+            Err(e) => return e,
+        };
+        let here = self.fluid_page_here();
+        if here != Outcome::Done {
+            return here;
+        }
+        let undrawn = self
+            .project_session()
+            .map(ew_api::Session::undrawn_fluid_terminals)
+            .unwrap_or_default();
+        if terminal.is_empty() && !undrawn.is_empty() && self.mode == Mode::Gui {
+            let out = self.form_missing(&VALVE_TERMINAL, p, "terminal");
+            if let Some(Dialog::Form(form)) = &mut self.dialog
+                && form.action == VALVE_TERMINAL.action
+                && let Some(f) = form.fields.iter_mut().find(|f| f.name == "terminal")
+            {
+                f.options = undrawn
+                    .iter()
+                    .map(|(id, tag)| {
+                        (
+                            id.to_string(),
+                            strings::format(key!("valve-terminal-draw-here"), &[tag]),
+                        )
+                    })
+                    .chain([(
+                        "new".to_owned(),
+                        strings::text(key!("valve-terminal-new")).to_owned(),
+                    )])
+                    .collect();
+                f.value = undrawn[0].0.to_string();
+            }
+            return out;
+        }
+        // The form, if open, gives way to what was chosen.
+        let _ = self.form_done(VALVE_TERMINAL.action, Outcome::Done);
+        if terminal.is_empty() || terminal == "new" {
+            return self.act_discipline_picker(crate::tools::PickerMode::Parts, "ValveTerminalNode");
+        }
+        self.dispatch("fluid.draw_terminal", &json!({ "terminal": terminal }))
     }
 
     /// The fluid page a fluid command works on: the page shown when it is one, else the nearest

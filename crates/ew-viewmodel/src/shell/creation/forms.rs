@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The creation actions that open a form or a settings form: a medium, a valve terminal, the form that puts a station on a page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
+//! The creation actions that open a form or a settings form: a medium, the form that puts a station on a page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
 
 use super::{
     CHANNEL_SETTINGS, DRAW_PLUG, DRAW_SOLENOID, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS,
-    MODULE_SAFETY, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, VALVE_TERMINAL,
-    WIRE_STANDARD, medium_preset, report_block, report_kind_title, report_kind_words, report_kinds,
-    section_of,
+    MODULE_SAFETY, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD,
+    medium_preset, report_block, report_kind_title, report_kind_words, report_kinds, section_of,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -131,55 +130,6 @@ impl ShellModel {
             return self.commit_value(&row, Value::String(id.to_string()), name, Vec::new());
         }
         out
-    }
-
-    /// `fluid.valve_terminal {terminal?}` (Fluid ▸ Valve terminal…): on a fluid page a valve terminal of the project
-    /// that is drawn on no fluid page yet (made as a station first) comes first: the form offers "Draw -104A1 here" for
-    /// each, then "A new terminal…". `terminal` a terminal draws it here (`fluid.draw_terminal`); `new`, or no such
-    /// terminal, opens the device browser at the valve terminals. From another page it works on the nearest fluid page,
-    /// else on one made then ([`ShellModel::fluid_page_here`]).
-    pub(crate) fn act_fluid_valve_terminal(&mut self, p: &Map<String, Value>) -> Outcome {
-        let terminal = match text_param(p, "terminal") {
-            Ok(t) => t,
-            Err(e) => return e,
-        };
-        let here = self.fluid_page_here();
-        if here != Outcome::Done {
-            return here;
-        }
-        let undrawn = self
-            .project_session()
-            .map(ew_api::Session::undrawn_fluid_terminals)
-            .unwrap_or_default();
-        if terminal.is_empty() && !undrawn.is_empty() && self.mode == Mode::Gui {
-            let out = self.form_missing(&VALVE_TERMINAL, p, "terminal");
-            if let Some(Dialog::Form(form)) = &mut self.dialog
-                && form.action == VALVE_TERMINAL.action
-                && let Some(f) = form.fields.iter_mut().find(|f| f.name == "terminal")
-            {
-                f.options = undrawn
-                    .iter()
-                    .map(|(id, tag)| {
-                        (
-                            id.to_string(),
-                            strings::format(key!("valve-terminal-draw-here"), &[tag]),
-                        )
-                    })
-                    .chain([(
-                        "new".to_owned(),
-                        strings::text(key!("valve-terminal-new")).to_owned(),
-                    )])
-                    .collect();
-                f.value = undrawn[0].0.to_string();
-            }
-            return out;
-        }
-        // The form, if open, gives way to what was chosen.
-        let _ = self.form_done(VALVE_TERMINAL.action, Outcome::Done);
-        if terminal.is_empty() || terminal == "new" {
-            return self.act_discipline_picker(crate::tools::PickerMode::Parts, "ValveTerminalNode");
-        }
-        self.dispatch("fluid.draw_terminal", &json!({ "terminal": terminal }))
     }
 
     /// The form Put a station on this page: "Put -1A1 here" for each station or bus device the bus page does not draw

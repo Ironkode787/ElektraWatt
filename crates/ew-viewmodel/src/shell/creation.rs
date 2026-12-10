@@ -165,7 +165,7 @@ pub(super) static MEDIUM_NEW: Spec = Spec {
 
 /// Fluid ▸ Valve terminal… on a fluid page while a valve terminal of the project is drawn on no fluid page: which
 /// to draw, each such terminal ("Draw -104A1 here") or a new one.
-static VALVE_TERMINAL: Spec = Spec {
+pub(in crate::shell) static VALVE_TERMINAL: Spec = Spec {
     action: "fluid.valve_terminal",
     title_key: key!("valve-terminal-title"),
     fields: &[field("terminal", key!("form-valve-terminal"))],
