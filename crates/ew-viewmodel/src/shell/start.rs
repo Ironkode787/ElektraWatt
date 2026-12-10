@@ -3,6 +3,8 @@
 
 //! The start area: the projects, the wizard and the imports.
 
+// The sections of the describe text that read this area alone.
+mod describe;
 // The dialogs this area alone opens, held by `Dialog::Start`.
 pub mod dialogs;
 // File ▸ Import… of a DXF, a DWG or a PDF.
@@ -11,8 +13,6 @@ mod drawing_import;
 mod eplan_import;
 // External change, cloud folders, .ewz, the upgrade, the merge driver
 mod external;
-// The sections of the describe text that read this area alone.
-mod menus;
 mod onboarding;
 mod projects;
 // The start page's model: the recent projects, the folders not found, what new projects start from.
