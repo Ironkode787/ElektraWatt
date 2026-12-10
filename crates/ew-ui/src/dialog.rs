@@ -275,8 +275,6 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
         if focus && b.disabled.is_none() {
             r.request_focus();
         }
-        // The focused button shows its focus ring (doc 16a §6.1).
-        components::focus_ring(ui, &r, t.radius_md);
         if r.clicked() {
             clicked = Some(b.answer.clone());
         }

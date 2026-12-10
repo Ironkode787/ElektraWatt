@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The screens that take the whole window are left and worked by the keyboard (doc 16a §6.8): Escape is the
+//! company-standard wizard's Close, asking as Close asks, and Parts' Back when Parts was opened from the start page;
+//! Tab and Shift+Tab move a focus that shows its ring over the wizard's controls, and Enter presses the focused one,
+//! also while a project lies behind the wizard (its keys stay the wizard's).
+
+use crate::support::{Scripted, Tmp, dispatch, harness_with, on_sample, settle, shapes};
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use ew_ui::app::App;
+use ew_viewmodel::shell::{Mode, Screen, ShellModel};
+use ew_viewmodel::{key, strings};
+use serde_json::json;
+
+fn start_page(tmp: &Tmp) -> Harness<'static, App> {
+    let mut h = harness_with(
+        ShellModel::new(Mode::Gui, tmp.config_with_resources()),
+        Scripted::default(),
+        None,
+    );
+    settle(&mut h);
+    h
+}
+
+fn press(h: &mut Harness<'_, App>, mods: Modifiers, key: Key) {
+    h.key_press_modifiers(mods, key);
+    settle(h);
+}
+
+/// The label and the place of the node that has the keyboard focus, if one has it.
+fn focused(h: &Harness<'_, App>) -> Option<(String, egui::Rect)> {
+    h.root()
+        .children_recursive()
+        .find(|n| n.is_focused())
+        .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
+}
+
+/// The wizard's Close in the bar at the foot of its step (a banner's Close stands at the top).
+fn wizard_close(h: &Harness<'_, App>) -> egui::Rect {
+    let close = strings::text(key!("wizard-cancel"));
+    h.get_all_by_label(close)
+        .map(|n| n.rect())
+        .max_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the wizard's Close")
+}
+
+/// Tabs until the control at `rect` has the focus (at most once round every control of the step).
+fn tab_to(h: &mut Harness<'_, App>, rect: egui::Rect) {
+    for _ in 0..80 {
+        if focused(h).is_some_and(|(_, at)| at == rect) {
+            return;
+        }
+        press(h, Modifiers::NONE, Key::Tab);
+    }
+    panic!("Tab never reached {rect:?}: the focus is on {:?}", focused(h));
+}
+
+/// Whether the focus ring of doc 16a §6.1 (2-px `color.focus`, 1 px outside the element) stands round `rect`.
+fn ringed(h: &Harness<'_, App>, rect: egui::Rect) -> bool {
+    let t = ew_ui::theme::current(&h.ctx);
+    let want = rect.expand(1.0);
+    shapes(h).iter().any(|(s, _)| {
+        matches!(s, egui::Shape::Rect(r)
+            if (r.rect.min - want.min).length() < 0.5
+                && (r.rect.max - want.max).length() < 0.5
+                && r.stroke.width == t.focus_width
+                && r.stroke.color == t.focus.color32())
+    })
+}
+
+/// Escape on the wizard is its Close: without answers it closes; with answers it asks as Close does, Escape on that
+/// question goes back to the wizard (Stay), and the answers are kept or dropped only by the question's own buttons.
+#[test]
+fn escape_is_the_wizard_s_close_and_asks_as_close_does() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(h.state().shell().wizard().is_none(), "Escape closed the wizard");
+    assert_eq!(h.state().shell().screen(), Screen::Start);
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    dispatch(
+        &mut h,
+        "wizard.set",
+        json!({"field": "company_name", "value": "Example Panels"}),
+    );
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(
+        h.state().shell().wizard().is_some_and(|w| w.closing()),
+        "with answers Escape asks, as Close does"
+    );
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(
+        h.state().shell().wizard().is_some_and(|w| !w.closing()),
+        "Escape on the question stays in the wizard"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Tab moves the keyboard's focus over the wizard's controls with its ring on show, Shift+Tab moves it back, and Enter
+/// presses the focused button: Close closes the wizard.
+#[test]
+fn tab_shows_its_focus_on_the_wizard_and_enter_presses_the_focused_button() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    let rect = wizard_close(&h);
+    tab_to(&mut h, rect);
+    assert!(h.state().shell().palette().is_none(), "Tab passed the command search");
+    assert!(ringed(&h, rect), "the focused Close shows its focus ring");
+    press(&mut h, Modifiers::SHIFT, Key::Tab);
+    assert!(
+        focused(&h).is_some_and(|(_, at)| at != rect),
+        "Shift+Tab moves the focus back"
+    );
+    assert!(!ringed(&h, rect), "the ring went with the focus");
+    tab_to(&mut h, rect);
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(h.state().shell().wizard().is_none(), "Enter pressed Close");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Over an open project the wizard's keys are its own: Enter on its focused Close presses Close and reaches no
+/// shortcut of the page behind it (the canvas's Enter), and Escape closes the wizard, not the page's tool.
+#[test]
+fn over_a_project_the_wizard_keeps_its_keys() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "tool.wire", json!({}));
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    let rect = wizard_close(&h);
+    tab_to(&mut h, rect);
+    crate::support::sent(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(h.state().shell().wizard().is_none(), "Enter pressed Close");
+    let sent = crate::support::sent_ids(&mut h);
+    assert!(
+        !sent.iter().any(|a| a.starts_with("canvas.")),
+        "no key of the page: {sent:?}"
+    );
+    dispatch(&mut h, "tools.company_standard", json!({}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(h.state().shell().wizard().is_none(), "Escape closed the wizard");
+    assert_eq!(
+        h.state().shell().tool().name(),
+        "wire",
+        "the page's tool was not escaped"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Parts opened from the start page (no project) is left by Escape, as over a project: Escape reached nothing there.
+#[test]
+fn escape_leaves_parts_opened_from_the_start_page() {
+    let tmp = Tmp::new();
+    let mut h = start_page(&tmp);
+    dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    assert_eq!(h.state().shell().screen(), Screen::Parts);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(h.state().shell().screen(), Screen::Start, "Escape is Parts' Back");
+    h.state_mut().shell_mut().shutdown();
+}

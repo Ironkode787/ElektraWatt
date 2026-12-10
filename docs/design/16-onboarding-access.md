@@ -115,7 +115,10 @@ bar at the foot of the step holds Close and Start over as Subtle buttons at the 
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
 Close. Close with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back to the
 wizard stays, Close and drop my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a script, a
-finished wizard and one without answers close at once, the draft kept). The review step ends with **New projects start
+finished wizard and one without answers close at once, the draft kept). Escape is Close and asks as Close does; Escape
+on that question is Back to the wizard. Tab and Shift+Tab move the focus, its ring on show, through the wizard's
+controls, and Enter presses the focused one; the wizard's keys are its own, never a shortcut of a project behind it.
+The review step ends with **New projects start
 from this company standard** (on; `wizard.set {field: "use_for_new"}`): the company standard joins the list either way,
 and new projects start from it only when it is on. The check scheme is called the **check level** on the screen. The
 defaults are the sample project's conventions (numbering `{page}{letter}{counter}`, strips `{letter}{page}{counter}`,
@@ -256,7 +259,10 @@ popup has no node (the status hint names the target).
 Every action is reachable through the palette and the keymap (§4.3, §4.4); every tool works without a pointer
 ([06](06-schematic-editor.md) §4.4: arrows move the grid cursor, `]`, `[` and N jump between CPs, Enter acts as a
 click). Focus is visible and moves in a logical order: menu → toolbar → left dock → canvas → right dock → bottom
-dock → status bar (F6). Nothing traps focus, and Escape closes every dialog (NFR-A11Y-01).
+dock → status bar (F6). Nothing traps focus, and Escape closes every dialog (NFR-A11Y-01). A screen that takes the
+whole window as a flow of its own (the first run, the company-standard wizard) is modal as a dialog is: every key is its
+own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
+page). Every button shows the focus ring while it has the keyboard.
 
 ### 10.3 Colour, patterns and icons
 

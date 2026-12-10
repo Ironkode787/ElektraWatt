@@ -78,7 +78,8 @@ the bar.
 5. **Command search**, right-aligned, `size.search` (280 × 24): `color.surface.panel` fill, a 1-px
    `color.border.default`, `radius.md`, a 16-px search icon, the placeholder "Search commands and devices" in
    `color.text.tertiary` and the key chip "Ctrl K" at its right end. The icon and the placeholder identify the
-   field (WCAG 1.4.11). Focusing it opens the command palette (§6.14) anchored under the field.
+   field (WCAG 1.4.11). A click on it, or Enter or Space once Tab has reached it (its focus ring on show), opens the
+   command palette (§6.14) anchored under the field; Tab alone passes on.
 
 **The command row (52 px Comfortable, 36 px Compact, `space.3` gutters)** shows the active tab's **groups**, left to
 right in task order, separated by a 1-px `color.border.subtle` divider with `space.2` either side; buttons in a

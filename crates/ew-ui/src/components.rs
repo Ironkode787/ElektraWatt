@@ -423,8 +423,10 @@ pub(crate) fn button_with_icon(
     ui.visuals_mut().disabled_alpha = 1.0;
     let response = ui.add_enabled(enabled, b);
     ui.visuals_mut().disabled_alpha = alpha;
-    // The state overlay (doc 16a §6.1): an explicit fill hides egui's own hover fill.
+    // The state overlay (doc 16a §6.1): an explicit fill hides egui's own hover fill; so the keyboard's focus shows as
+    // its ring, on every surface (a focused button looked as any other, so Tab moved an unseen focus).
     crate::command_bar::state_overlay(ui, &t, &response, enabled, t.radius_md);
+    focus_ring(ui, &response, t.radius_md);
     match refusal {
         Some(why) => response.disabled_tip(why),
         None => response,

@@ -687,6 +687,14 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// Escape on the wizard (`ui.dismiss`): its Close, which asks as Close does; Escape on that question is its Stay,
+    /// as Escape cancels a question.
+    pub(crate) fn dismiss_wizard(&mut self) -> Outcome {
+        let closing = self.state().onboarding.wizard.as_ref().is_some_and(Wizard::closing);
+        let answer = closing.then(|| ("answer".to_owned(), Value::from("stay")));
+        self.act_wizard_cancel(&answer.into_iter().collect())
+    }
+
     /// The folder the template's own folder is made in: the one chosen with Browse…, else the user's templates folder;
     /// `None` without a wizard, or without a folder chosen and a projects folder.
     pub fn wizard_folder(&self) -> Option<PathBuf> {

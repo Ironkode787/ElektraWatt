@@ -1651,9 +1651,13 @@ impl Whole {
             return Outcome::Done;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
-        // changes not saved.
-        if self.dialog.is_none() && self.palette().is_none() && self.screen() == Screen::Parts {
-            return self.lens_mut::<parts::State>().act_parts_back(&Map::new());
+        // changes not saved; on the company-standard wizard it is its Close (doc 16 §9.2).
+        if self.dialog.is_none() && self.palette().is_none() {
+            match self.screen() {
+                Screen::Parts => return self.lens_mut::<parts::State>().act_parts_back(&Map::new()),
+                Screen::Wizard => return self.lens_mut::<start::State>().dismiss_wizard(),
+                _ => {}
+            }
         }
         // Escape in the confirmation that Discard… opened returns to the recovery dialog.
         // And Escape in the unsaved-changes question of the import card's Apply returns to the card.

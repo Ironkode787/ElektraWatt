@@ -8,8 +8,8 @@ use super::*;
 
 impl App {
     /// The shell's shortcuts. Routing order: a focused text field, then an open popup or dialog, then the
-    /// shortcuts; Escape closes the topmost popup or dialog and otherwise goes to the active canvas tool through
-    /// `ui.dismiss`. Help's keys are handled at the end of the frame, in every state. While a canvas has the
+    /// shortcuts; Escape closes the topmost popup or dialog and otherwise goes through `ui.dismiss` to what the screen
+    /// shows (the wizard's Close, Parts' Back, the active canvas tool). Help's keys are handled at the end of the frame, in every state. While a canvas has the
     /// focus, `[` and `]` are matched as the physical keys (no AltGr on QWERTZ and AZERTY, doc 16 §4.4).
     pub(super) fn route_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) {
         // The platform answers the last frame's request for the clipboard in this frame, or not at all.
@@ -31,7 +31,8 @@ impl App {
     }
 
     /// The keys of what lies over the window, in order: Escape for an open menu, the collapsed bar's popover, the
-    /// palette, a dialog or a popup, the start-up offer, and the Potential panel's ([`App::panel_keys`]); then nothing
+    /// palette, a dialog or a popup, the start-up offer, the first run and the wizard (every key theirs), and the
+    /// Potential panel's ([`App::panel_keys`]); then nothing
     /// more while a dialog or a popup is open or a text field outside the palette has the focus. `true` when the routing
     /// ends here.
     fn popup_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
@@ -72,6 +73,16 @@ impl App {
         if self.shell.startup_offer().is_some() {
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 events.push(Event::Action("startup.dismiss", Value::Null));
+            }
+            return true;
+        }
+        // A screen that takes the whole window as a flow of its own (the first run, the company-standard wizard) is
+        // modal too: its keys stay with its controls (Tab moves the focus, Enter presses the focused one), never a
+        // shortcut of the window behind it, and Escape is `ui.dismiss` (the wizard's Close), once a field of it has
+        // had its own Escape (doc 16a §6.8).
+        if matches!(self.shell.screen(), Screen::FirstRun | Screen::Wizard) {
+            if !ctx.text_edit_focused() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                events.push(Event::Action("ui.dismiss", Value::Null));
             }
             return true;
         }
@@ -167,9 +178,10 @@ impl App {
         if self.options_typing && ctx.input(|i| i.key_pressed(Key::Escape)) {
             return true;
         }
-        // While the symbol editor shows, Escape is its own (a gesture ends, then Select).
+        // While the symbol editor shows, Escape is its own (a gesture ends, then Select). On the start page Escape has
+        // nothing to leave; Parts opened from it (no project) leaves by it as over a project.
         if !palette_open
-            && self.shell.has_project()
+            && self.shell.screen() != Screen::Start
             && self.shell.symbol_editor().is_none()
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         {

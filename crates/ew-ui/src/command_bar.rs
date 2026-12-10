@@ -1098,8 +1098,10 @@ impl CommandBarHost {
             // The field holds no text of its own (it opens the palette).
             n.set_value("");
         });
+        // A click, or Enter or Space on the field Tab reached, opens the palette; Tab alone passes on with the focus
+        // ring on show (opened on the focus, the palette held Tab there and never let it reach the screen below).
         let open = shell.palette().is_some();
-        if (response.clicked() || response.gained_focus()) && !open {
+        if response.clicked() && !open {
             events.push(Event::Action("tools.palette", Value::Null));
         }
         ui.painter()
@@ -1110,6 +1112,7 @@ impl CommandBarHost {
             theme::stroke(t.border_width, t.border_default),
             egui::StrokeKind::Inside,
         );
+        crate::components::focus_ring(ui, &response, t.radius_md);
         let icon = Rect::from_min_size(
             pos2(search.left() + t.space_3, cy - t.icon_sm / 2.0),
             Vec2::splat(t.icon_sm),

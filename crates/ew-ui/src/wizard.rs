@@ -117,7 +117,9 @@ fn choice_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, choices:
     }
     for choice in choices {
         let text = strings::text(strings::Key::run_time(&format!("choice-{}-{choice}", meta.key)));
-        if ui.radio(*choice == value, text).clicked() && *choice != value {
+        let radio = ui.radio(*choice == value, text);
+        components::focus_ring(ui, &radio, t.radius_sm);
+        if radio.clicked() && *choice != value {
             set(events, meta.key, choice);
         }
         if level && let Some(sentence) = level_sentence(choice) {
@@ -505,6 +507,7 @@ fn steps(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Even
             painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
         }
         crate::command_bar::state_overlay(ui, &t, &response, true, 0.0);
+        components::focus_ring(ui, &response, 0.0);
         let small = theme::font(&t.type_small);
         let number = step.number().to_string();
         let number_rect = egui::Rect::from_min_max(
@@ -798,6 +801,7 @@ fn xref_comparison_cards(ui: &mut Ui, selected: &str, events: &mut Vec<Event>) {
                 .interact(egui::Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, is_selected, note));
+            components::focus_ring(col, &resp, t.radius_md);
             if resp.clicked() && !is_selected {
                 set(events, "xref", choice);
             }
