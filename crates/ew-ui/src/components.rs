@@ -365,17 +365,24 @@ pub(crate) fn button_look(
 }
 
 /// The keyboard focus ring of `response`'s widget while it has the focus (doc 16a §6.1): 2-px `color.focus`, 1 px
-/// outside the element, at the element's `radius` + 1.
+/// outside the element, at the element's `radius` + 1; inside the element where it fills its clip (a step row of the
+/// wizard, a tab of the bar), which would cut the ring outside it to two lines.
 pub(crate) fn focus_ring(ui: &Ui, response: &Response, radius: f32) {
     if !response.has_focus() {
         return;
     }
     let t = tokens(ui);
+    let outside = response.rect.expand(1.0);
+    let (rect, radius, kind) = if ui.clip_rect().contains_rect(outside.expand(t.focus_width)) {
+        (outside, radius + 1.0, egui::StrokeKind::Outside)
+    } else {
+        (response.rect, radius, egui::StrokeKind::Inside)
+    };
     ui.painter().rect_stroke(
-        response.rect.expand(1.0),
-        theme::radius(radius + 1.0),
+        rect,
+        theme::radius(radius),
         theme::stroke(t.focus_width, t.focus),
-        egui::StrokeKind::Outside,
+        kind,
     );
 }
 

@@ -58,16 +58,24 @@ fn tab_to(h: &mut Harness<'_, App>, rect: egui::Rect) {
     panic!("Tab never reached {rect:?}: the focus is on {:?}", focused(h));
 }
 
-/// Whether the focus ring of doc 16a §6.1 (2-px `color.focus`, 1 px outside the element) stands round `rect`.
+/// Whether the focus ring of doc 16a §6.1 (2-px `color.focus`) stands round `rect` whole: 1 px outside the element, or
+/// inside it where the element fills its clip, never cut by the clip to two lines (a step row, a tab of the bar).
 fn ringed(h: &Harness<'_, App>, rect: egui::Rect) -> bool {
     let t = ew_ui::theme::current(&h.ctx);
-    let want = rect.expand(1.0);
-    shapes(h).iter().any(|(s, _)| {
-        matches!(s, egui::Shape::Rect(r)
-            if (r.rect.min - want.min).length() < 0.5
-                && (r.rect.max - want.max).length() < 0.5
-                && r.stroke.width == t.focus_width
-                && r.stroke.color == t.focus.color32())
+    shapes(h).iter().any(|(s, clip)| {
+        let egui::Shape::Rect(r) = s else {
+            return false;
+        };
+        let (want, outer) = match r.stroke_kind {
+            egui::StrokeKind::Outside => (rect.expand(1.0), r.rect.expand(r.stroke.width)),
+            egui::StrokeKind::Inside => (rect, r.rect),
+            egui::StrokeKind::Middle => return false,
+        };
+        r.stroke.width == t.focus_width
+            && r.stroke.color == t.focus.color32()
+            && (r.rect.min - want.min).length() < 0.5
+            && (r.rect.max - want.max).length() < 0.5
+            && clip.expand(0.5).contains_rect(outer)
     })
 }
 
@@ -327,3 +335,4 @@ fn a_covering_screen_keeps_the_page_s_keys_from_the_page() {
     assert!(focused(&h).is_some(), "Tab moved the wizard's focus");
     h.state_mut().shell_mut().shutdown();
 }
+
