@@ -754,14 +754,35 @@ impl SheetRefusal {
         Self { field, why }
     }
 
-    /// In the window's words, the field first as `field_words` names it.
+    /// In the window's words, the field first as `field_words` names it; without a field the refusal stands alone at
+    /// the sheet's foot and starts as a sentence ([`strings::sentence_of`]).
     pub fn words(&self, field_words: impl Fn(&str) -> String) -> String {
         match &self.field {
             Some(field) => strings::format(
                 key!("part-form-message"),
                 &[&field_words(field), &strings::render(&self.why)],
             ),
-            None => strings::render(&self.why),
+            None => strings::sentence_of(&self.why),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SheetRefusal;
+    use crate::strings;
+
+    /// A refusal at the foot of a sheet stands alone and starts as a sentence, a command's words being lower-case to
+    /// stand after a title; one that opens with a value of its own (a maker's name) keeps it as it was written.
+    #[test]
+    fn a_refusal_at_the_foot_starts_as_a_sentence_and_a_name_as_written() {
+        let words = |why| SheetRefusal { field: None, why }.words(str::to_owned);
+        assert_eq!(
+            words(ew_api::Text::bare("the project has no part copy `1`")),
+            "The project has no part copy `1`"
+        );
+        let exists = strings::static_key("error-part-exists").expect("the key of a part that exists");
+        let named = words(strings::keyed(exists, vec!["CON-18-24".into(), "acme".into()]));
+        assert!(named.starts_with("acme CON-18-24 "), "{named}");
     }
 }

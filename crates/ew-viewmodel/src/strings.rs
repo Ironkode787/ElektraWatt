@@ -1134,6 +1134,22 @@ pub fn sentence_start(part: &str) -> Cow<'_, str> {
     }
 }
 
+/// `text`, a refusal shown on a line of its own, in the UI language starting as a sentence ([`sentence_start`]), unless
+/// its words open with one of its values (a maker's name, a part number), which stays as it was written.
+pub fn sentence_of(text: &ew_api::Text) -> String {
+    let words = render(text);
+    let opens_with_value = !text.is_bare()
+        && text.args().iter().any(|a| match a {
+            ew_api::TextArg::Plain(value) => !value.is_empty() && words.starts_with(value.as_str()),
+            _ => false,
+        });
+    if opens_with_value {
+        words
+    } else {
+        sentence_start(&words).into_owned()
+    }
+}
+
 /// A phrase of a command (a notice) as a sentence of its own: [`sentence_start`], and a full stop where it ends without
 /// one.
 pub fn sentence(phrase: &str) -> String {
