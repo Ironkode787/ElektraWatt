@@ -46,6 +46,9 @@ The rule is the target. The tables say where each statement stands today. Their 
 
 ## The cards
 
+The `Arrange`, `Part` and `Cabinet` cards are the three variants of `CabinetOrigin` (`Arrange`, `Part` and `Route`), held
+by `CardOrigin::Cabinet`.
+
 | Card (`CardOrigin`) | Opened by | What it says | Where it comes from today | From the preview | Shape | The audit |
 |---|---|---|---|---|---|---|
 | `Properties` | An edit of a Properties row whose policy asks for a card: several targets, an identifier, a tag change, a bulk command (`ShellModel::run_edit`) | Title "Preview of Set property"; line "3 devices · 3 changes, 1 tag, 2 cross-reference texts" (`properties::card_line`); the first 20 tag changes "-101K1 → -101K2". After Apply, for several targets: "Set function text on 3 devices.", then each notice of the command as a sentence, then for a rail's or a duct's fixing "The fixing holes of the rails and ducts followed: 12 holes now, 8 before." | Targets and their kind: parameters (the edit's targets). Changes: preview (`Preview::diff`). Tags, cross-reference texts: preview (`Session::derived_diff`). Toast: the targets and the row's label are parameters (`ShellModel::commit_edit`); the notices are the committed outcome's; the fixing holes are session (`Session::carrier_fixing_holes`, read before and after the commit). | Already, but for two. The targets stay: they say what was asked. The fixing holes can: holes over the preview's candidate against the project. | Count (changes, tags, cross-reference texts; holes with the number before). The card's own numbers serve. | Not run, not named. |
