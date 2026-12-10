@@ -236,7 +236,10 @@ fn the_macros_navigators_words_read_in_the_readers_language() {
 /// The keys and records of the Libraries navigator's copy rows: those nothing in the project uses (their records the
 /// copy alone) and those devices use (the copy and its devices).
 fn copy_rows(shell: &ShellModel) -> (Vec<(String, usize)>, Vec<(String, usize)>) {
-    let table = shell.nav(NavKind::Libraries).and_then(|n| n.table()).expect("the Libraries table");
+    let table = shell
+        .nav(NavKind::Libraries)
+        .and_then(|n| n.table())
+        .expect("the Libraries table");
     let rows: Vec<(String, usize)> = (table.nodes.iter())
         .filter(|n| n.role == NavRole::LibCopy)
         .map(|n| (n.key.clone(), n.records.len()))
@@ -245,7 +248,11 @@ fn copy_rows(shell: &ShellModel) -> (Vec<(String, usize)>, Vec<(String, usize)>)
 }
 
 /// Selects the navigator rows `keys` of `kind`: the property sheet it shows.
-fn selected(shell: &mut ShellModel, kind: &str, keys: &[&str]) -> ew_viewmodel::ew_api::output::PropertySheet {
+fn selected(
+    shell: &mut ShellModel,
+    kind: &str,
+    keys: &[&str],
+) -> ew_viewmodel::ew_api::output::PropertySheet {
     done(shell, "navigator.select", json!({"kind": kind, "keys": keys}));
     shell.property_grid().sheet().cloned().expect("a sheet")
 }
@@ -268,27 +275,48 @@ fn library_items_picked_together_read_as_records_picked_together() {
     let b = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU block");
     let sheet = selected(&mut shell, "macros", &[&a, &b]);
     assert_eq!((sheet.missing, sheet.header.items), (0, 2), "{:?}", sheet.header);
-    let value = |row: &str| find_row(&sheet, row).unwrap_or_else(|| panic!("{row}")).1.value.clone();
+    let value = |row: &str| {
+        find_row(&sheet, row)
+            .unwrap_or_else(|| panic!("{row}"))
+            .1
+            .value
+            .clone()
+    };
     assert!(matches!(value("macro/derived.item_library"), RowValue::One { text, .. } if text == "Mine"));
-    assert!(matches!(value("macro/derived.item_name"), RowValue::Varies { count: 2, .. }));
+    assert!(matches!(
+        value("macro/derived.item_name"),
+        RowValue::Varies { count: 2, .. }
+    ));
 
     done(&mut shell, "navigator.show", json!({"kind": "libraries"}));
     let (unused, used) = copy_rows(&shell);
-    let [(c1, _), (c2, _), ..] = unused.as_slice() else { panic!("two copies nothing uses: {unused:?}") };
+    let [(c1, _), (c2, _), ..] = unused.as_slice() else {
+        panic!("two copies nothing uses: {unused:?}")
+    };
     let sheet = selected(&mut shell, "libraries", &[c1, c2]);
     assert_eq!((sheet.missing, sheet.header.items), (0, 2), "{:?}", sheet.header);
 
     let (u, records) = used.first().expect("a copy devices use");
     let sheet = selected(&mut shell, "libraries", &[u]);
-    assert_eq!((sheet.missing, sheet.header.items), (0, *records), "{:?}", sheet.header);
+    assert_eq!(
+        (sheet.missing, sheet.header.items),
+        (0, *records),
+        "{:?}",
+        sheet.header
+    );
 
     let sheet = selected(&mut shell, "libraries", &[c1, u]);
-    assert_eq!((sheet.missing, sheet.header.items), (0, records + 1), "{:?}", sheet.header);
+    assert_eq!(
+        (sheet.missing, sheet.header.items),
+        (0, records + 1),
+        "{:?}",
+        sheet.header
+    );
 }
 
 /// A macro clicked by the macro tool past the right edge of the drawing area, and one dropped there by `macros.place`,
-/// stand inside the area with every symbol's place: the macro tool takes the one rule of what a tool puts down (doc 06 window
-/// edges, item 2).
+/// stand inside the area with every symbol's body: the macro tool takes the one rule of what a tool puts down over the
+/// macro's whole extent (doc 06 window edges, item 2).
 #[test]
 fn a_macro_put_down_past_the_right_edge_stands_inside_the_drawing_area() {
     let tmp = Tmp::new("macros-edge");
@@ -299,24 +327,40 @@ fn a_macro_put_down_past_the_right_edge_stands_inside_the_drawing_area() {
     done(&mut shell, "navigator.show", json!({"kind": "macros"}));
     let core = row_key(&shell, NavKind::Macros, NavRole::Macro, "PSU 24 V DC");
     let area = ew_viewmodel::tools::area::drawing_area(shell.canvas().unwrap().page()).expect("a frame grid");
-    let inside = |p: (i64, i64)| (area[0]..=area[2]).contains(&p.0) && (area[1]..=area[3]).contains(&p.1);
+    let inside = |b: [i64; 4]| area[0] <= b[0] && area[1] <= b[1] && b[2] <= area[2] && b[3] <= area[3];
     for by_tool in [true, false] {
         let rev = shell.revision();
         if by_tool {
-            done(&mut shell, "navigator.open", json!({"kind": "macros", "key": core}));
+            done(
+                &mut shell,
+                "navigator.open",
+                json!({"kind": "macros", "key": core}),
+            );
             assert_eq!(shell.tool().name(), "macro");
             done(&mut shell, "canvas.press", json!({"x_mm": 285.0, "y_mm": 100.0}));
-            done(&mut shell, "canvas.release", json!({"x_mm": 285.0, "y_mm": 100.0}));
+            done(
+                &mut shell,
+                "canvas.release",
+                json!({"x_mm": 285.0, "y_mm": 100.0}),
+            );
         } else {
-            done(&mut shell, "macros.place", json!({"key": core, "x_mm": 285.0, "y_mm": 100.0}));
+            done(
+                &mut shell,
+                "macros.place",
+                json!({"key": core, "x_mm": 285.0, "y_mm": 100.0}),
+            );
         }
         done(&mut shell, "preview.apply", json!({}));
         assert_ne!(shell.revision(), rev, "placed");
         let t = &shell.canvas().unwrap().page().tables;
         assert!(!t.reps.is_empty());
-        // The macro's extent is its symbols' places padded by 5 mm (`MacroDetail::extent`): each place stands inside.
         for r in &t.reps {
-            assert!(inside(r.pos), "{} at {:?} inside {area:?}", r.symbol_key, r.pos);
+            assert!(
+                inside(r.body),
+                "{} body {:?} inside {area:?}",
+                r.symbol_key,
+                r.body
+            );
         }
         done(&mut shell, "edit.undo", json!({}));
     }
@@ -1079,8 +1123,12 @@ fn save_as_macro_takes_kind_insertion_point_and_marked_pages() {
         "macros.save",
         json!({"name": "PSU corner", "library": "Mine", "x_mm": "1", "y_mm": "1", "confirm": true}),
     );
-    let anchored = detail_of(&mut shell, "PSU anchored").extent.expect("an extent");
-    let corner = detail_of(&mut shell, "PSU corner").extent.expect("an extent");
+    let mut extent = |name: &str| {
+        detail_of(&mut shell, name);
+        shell.macro_thumbnail().and_then(|t| t.extent).expect("an extent")
+    };
+    let anchored = extent("PSU anchored");
+    let corner = extent("PSU corner");
     assert!(
         anchored[0] <= 0,
         "the selection's anchor is at its records: {anchored:?}"

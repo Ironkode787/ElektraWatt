@@ -380,6 +380,18 @@ impl Area<State> {
             .and_then(|(_, _, d)| d.as_deref())
     }
 
+    /// The whole extent of the window macro of row `key` about its insertion point (`MacroThumbnail::extent`): the
+    /// cursor row's thumbnail's, else that of one drawn for it; `None` without one.
+    fn macro_extent(&self, key: &str) -> Option<[i64; 4]> {
+        if let Some((k, _, t)) = &self.state().macros.detail
+            && k == key
+        {
+            return t.as_ref().and_then(|t| t.extent);
+        }
+        let session = &self.project.as_ref()?.session;
+        session.macro_thumbnail(key)?.extent
+    }
+
     /// The variables Make variable remembered for the next Save as macro….
     pub fn macro_variables(&self) -> &[MacroVariable] {
         &self.state().macros.variables
@@ -516,10 +528,11 @@ impl Area<State> {
         if self.navs.contains_key(&NavKind::Macros) {
             self.set_cursor(NavKind::Macros, key);
         }
+        let extent = self.macro_extent(key);
         self.activate_tool(Box::new(MacroTool::new(
             key.to_owned(),
             detail.name.clone(),
-            detail.extent,
+            extent,
         )));
         Outcome::Done
     }
@@ -550,9 +563,7 @@ impl Area<State> {
         };
         let snapped = c.page().snapper.snap_grid(at).page_nm;
         // Inside the drawing area with the macro's whole extent, as the macro tool puts it (doc 06 window edges, item 2).
-        let extent = (self.project.as_ref())
-            .and_then(|p| p.session.macro_detail(&key))
-            .and_then(|d| d.extent);
+        let extent = self.macro_extent(&key);
         let fitted = extent.map_or(Ok(snapped), |g| {
             crate::tools::area::fit_on_page(c.page(), snapped, &[(g[0], g[1]), (g[2], g[3])])
         });

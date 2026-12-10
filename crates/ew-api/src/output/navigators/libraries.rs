@@ -21,10 +21,7 @@ use std::sync::Arc;
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_mltext::MlText;
-use ew_schema::{
-    Device, FormDef, FormKind, Kind, LibCopy, LibDocument, LibRef, MacroDef, MacroKind, Representation,
-    Sha256,
-};
+use ew_schema::{Device, FormDef, FormKind, Kind, LibCopy, LibDocument, LibRef, MacroDef, MacroKind, Sha256};
 
 use super::plain;
 use super::{Builder, NavRole, kind_text};
@@ -450,47 +447,6 @@ fn var_type_word(ty: &ew_schema::VarType) -> String {
         .unwrap_or_default()
 }
 
-/// The extent of a macro's first variant about its anchor, `[x0, y0, x1, y1]` in nm: its representations' positions,
-/// padded by 5 mm on every side; `None` without a representation.
-fn macro_extent(m: &MacroDef) -> Option<[i64; 4]> {
-    const PAD: i64 = 5_000_000;
-    let variant = m.variants.first()?;
-    let anchor = variant
-        .fragment
-        .get("anchor")
-        .and_then(|a| serde_json::from_value::<ew_units::Pt2>(a.clone()).ok())
-        .unwrap_or_default();
-    let mut out: Option<[i64; 4]> = None;
-    for r in variant
-        .fragment
-        .get("records")
-        .and_then(|r| r.as_array())
-        .into_iter()
-        .flatten()
-    {
-        if r.get("$k").and_then(|k| k.as_str()) != Some("representation") {
-            continue;
-        }
-        let Ok(rep) = serde_json::from_value::<Representation>(r.clone()) else {
-            continue;
-        };
-        let x = rep.pos.x.0.saturating_sub(anchor.x.0);
-        let y = rep.pos.y.0.saturating_sub(anchor.y.0);
-        out = Some(match out {
-            None => [x, y, x, y],
-            Some([x0, y0, x1, y1]) => [x0.min(x), y0.min(y), x1.max(x), y1.max(y)],
-        });
-    }
-    out.map(|[x0, y0, x1, y1]| {
-        [
-            x0.saturating_sub(PAD),
-            y0.saturating_sub(PAD),
-            x1.saturating_add(PAD),
-            y1.saturating_add(PAD),
-        ]
-    })
-}
-
 /// What the Macros navigator's detail shows of a macro (FR-MAC-006).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MacroDetail {
@@ -526,9 +482,6 @@ pub struct MacroDetail {
     pub reference: Option<LibRef>,
     /// The copy ID the macro has in a project.
     pub copy: Uuid,
-    /// The ghost of the first variant about its anchor, `[x0, y0, x1, y1]` in nm ([`MacroDetail::extent`]'s rule:
-    /// the representations' positions padded by 5 mm); `None` without a representation.
-    pub extent: Option<[i64; 4]>,
 }
 
 impl MacroDetail {
@@ -559,13 +512,13 @@ impl MacroDetail {
             value_set_values: c.item.value_sets.iter().map(|v| v.values.clone()).collect(),
             reference,
             copy: c.id.as_uuid(),
-            extent: macro_extent(&c.item),
         }
     }
 }
 
 /// A macro's thumbnail: the macro inserted on a blank page of a throwaway copy of the
-/// project, drawn as the page's sheet display list, and the region of the sheet its records cover.
+/// project, drawn as the page's sheet display list, the region of the sheet its records cover, and that region about
+/// the insertion point on the page.
 #[derive(Clone, Debug)]
 pub struct MacroThumbnail {
     /// The sheet's width and height, nm.
@@ -574,6 +527,10 @@ pub struct MacroThumbnail {
     pub content: Arc<ew_dl::DisplayList>,
     /// The region the macro's records cover, `[x0, y0, x1, y1]` in sheet nm, padded by 5 mm on every side.
     pub region: [i64; 4],
+    /// A window macro's whole extent about its insertion point, `[x0, y0, x1, y1]` in page nm: the region its records
+    /// cover there (its symbols' bodies and their texts), padded by 5 mm, which the macro tool's ghost shows and the
+    /// drawing area takes in; `None` for a page macro.
+    pub extent: Option<[i64; 4]>,
 }
 
 /// What the Libraries navigator's detail shows of a project's library copy: as the Macros navigator's
@@ -827,15 +784,42 @@ impl Session {
             });
         }
         let [x0, y0, x1, y1] = region?;
+        let region = [
+            x0.saturating_sub(PAD),
+            y0.saturating_sub(PAD),
+            x1.saturating_add(PAD),
+            y1.saturating_add(PAD),
+        ];
+        // The region on the page, about the insertion point: the blank page's frame maps it back.
+        let extent = window.then(|| {
+            let frame = q.get::<crate::output::view::PageFrameOf>(ew_derive::PageRef::Drawn(
+                ew_ids::Id::from_uuid(blank),
+            ));
+            let map = (*frame)
+                .as_ref()
+                .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
+                    ew_scene::forms::SheetMap::of(&f.form)
+                });
+            let lo = map.unapply(ew_units::Pt2::new(
+                ew_units::Nm(region[0]),
+                ew_units::Nm(region[1]),
+            ));
+            let hi = map.unapply(ew_units::Pt2::new(
+                ew_units::Nm(region[2]),
+                ew_units::Nm(region[3]),
+            ));
+            [
+                lo.x.0.saturating_sub(corner.0),
+                lo.y.0.saturating_sub(corner.0),
+                hi.x.0.saturating_sub(corner.0),
+                hi.y.0.saturating_sub(corner.0),
+            ]
+        });
         Some(MacroThumbnail {
             sheet: (first.width.0, first.height.0),
             content: Arc::new(first.content),
-            region: [
-                x0.saturating_sub(PAD),
-                y0.saturating_sub(PAD),
-                x1.saturating_add(PAD),
-                y1.saturating_add(PAD),
-            ],
+            region,
+            extent,
         })
     }
 

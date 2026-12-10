@@ -305,7 +305,6 @@ fn the_macros_navigator_lists_a_saved_macro_and_its_detail() {
     assert_eq!(detail.copy, saved.copy);
     let reference = detail.reference.clone().expect("installed");
     assert_eq!(reference.item, saved.reference.item);
-    assert!(detail.extent.is_some());
     // The thumbnail draws the macro on a blank page of a throwaway copy; the project is not touched.
     let pages = s.query().pages().iter().count();
     let thumb = s.macro_thumbnail(&m.key).expect("a thumbnail");
@@ -326,6 +325,9 @@ fn the_macros_navigator_lists_a_saved_macro_and_its_detail() {
         !thumb.content.entity_bounds().is_empty(),
         "the macro's records are drawn"
     );
+    // A window macro's extent about its insertion point, on the page.
+    let [x0, y0, x1, y1] = thumb.extent.expect("a window macro's extent");
+    assert!(x0 < x1 && y0 < y1, "{:?}", thumb.extent);
     assert!(s.macro_thumbnail("tier:user/macro:nonsense").is_none());
     assert_eq!(s.macro_detail("tier:user/macro:nonsense"), None);
 

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The macro tool (FR-MAC-006): a macro chosen in the Macros navigator floats at the snapped grid point
-//! under the pointer or the grid cursor, as the paste tool floats a fragment (its ghost is the macro's extent and the
-//! label "Insert `<name>`"). The ghost stands inside the frame's drawing area with its whole extent, moved in by whole
-//! grid steps by the one rule of what a tool puts down (`area::fit_on_page`); a macro larger than the area is refused
-//! with both sizes in words and the tool stays armed.
+//! under the pointer or the grid cursor, as the paste tool floats a fragment (its ghost is the macro's whole extent,
+//! its symbols' bodies and texts as `MacroThumbnail::extent` reads them, and the label "Insert `<name>`"). The ghost
+//! stands inside the frame's drawing area with its whole extent, moved in by whole grid steps by the one rule of what a
+//! tool puts down (`area::fit_on_page`); a macro larger than the area is refused with both sizes in words and the tool
+//! stays armed.
 //!
 //! State `floating` (not sticky). `PointerMove` or `CursorMove` → `Transient`; `Press` or `Activate` → the host step
 //! [`HostStep::MacroPlace`] (`ToolOutput::Host`), which is no command: the host composes `macro.insert` there
