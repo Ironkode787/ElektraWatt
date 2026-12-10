@@ -11,6 +11,7 @@ use crate::shell::symbol_editor::{
     Clipboard, DISCIPLINES, Drawing, Item, SymbolEditor, TOOLS, damaged, edit_error, key_from_name,
     key_of_name, library_error, name_words, nm, symbol_error, text, words,
 };
+use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, Prompt, ShellModel, failed};
 use crate::{key, strings};
 use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
@@ -1155,7 +1156,7 @@ impl ShellModel {
             .page_nm;
         let params = json!({"cmd":PlaceSymbol::NAME,"params":{"page":page.uuid_text(),"symbol":symbol,"copies":docs,
             "pos":[pos.0,pos.1],"orient":crate::tools::orient2(variant),"target":{"new_device":{"letter":"U"}}}});
-        match self.act_command_run(params.as_object().ok_or_else(damaged)?) {
+        match run_handler!(self, "command.run", params.as_object().ok_or_else(damaged)?) {
             Outcome::Done => {}
             Outcome::Failed { message } => return Err(message),
             Outcome::Refused { reason: reason_key } => return Err(strings::render(&reason_key)),

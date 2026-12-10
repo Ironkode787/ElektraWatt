@@ -18,6 +18,7 @@ use super::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
+use crate::shell::whole::run_handler;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -390,7 +391,11 @@ impl ShellModel {
             && value == super::schematic::cables::NEW_CABLE_TYPE
             && matches!(&self.dialog, Some(Dialog::Form(f)) if chooses_cable_type(f))
         {
-            let _ = self.act_parts_new(&Map::from_iter([("start".to_owned(), Value::from("cable"))]));
+            let _ = run_handler!(
+                self,
+                "parts.new",
+                &Map::from_iter([("start".to_owned(), Value::from("cable"))])
+            );
             return;
         }
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the
@@ -412,7 +417,7 @@ impl ShellModel {
                     ("bus".to_owned(), Value::String(bus)),
                     ("field".to_owned(), Value::String(name.to_owned())),
                 ]);
-                let _ = self.act_parts_new(&params);
+                let _ = run_handler!(self, "parts.new", &params);
                 return;
             }
             if name == "cable" {

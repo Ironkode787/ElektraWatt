@@ -1359,7 +1359,11 @@ impl ShellModel {
         }
         // The heading's "-102Q1 uses it": the device on its page.
         if let Some(device) = show {
-            return self.act_nav_show(&Map::from_iter([("record".to_owned(), Value::String(device))]));
+            return run_handler!(
+                self,
+                "nav.show",
+                &Map::from_iter([("record".to_owned(), Value::String(device))])
+            );
         }
         Outcome::Done
     }

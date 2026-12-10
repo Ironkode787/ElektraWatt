@@ -1136,24 +1136,24 @@ impl ShellModel {
                 RowMenuItem::MakeVariable => {
                     let mut params = Map::new();
                     params.insert("row".to_owned(), Value::String(row));
-                    self.act_props_make_variable(&params)
+                    run_handler!(self, "props.make_variable", &params)
                 }
                 // The Parts row's Choose part… (the device's own part, wherever its use stands), Add part… and Edit
                 // part….
-                RowMenuItem::ChoosePart { .. } => self.act_part_choose(&Map::new()),
+                RowMenuItem::ChoosePart { .. } => run_handler!(self, "part.choose", &Map::new()),
                 RowMenuItem::ReplacePart { index } => {
                     let mut params = Map::new();
                     params.insert("use".to_owned(), json!(index));
-                    self.act_part_choose(&params)
+                    run_handler!(self, "part.choose", &params)
                 }
                 RowMenuItem::AddPart => {
                     let mut params = Map::new();
                     params.insert("add".to_owned(), Value::Bool(true));
-                    self.act_part_choose(&params)
+                    run_handler!(self, "part.choose", &params)
                 }
                 RowMenuItem::RemovePart { index } => self.remove_part_use(index),
-                RowMenuItem::EditPart => self.act_parts_open(&Map::new()),
-                RowMenuItem::Placeholder => self.act_part_placeholder(&Map::new()),
+                RowMenuItem::EditPart => run_handler!(self, "parts.open", &Map::new()),
+                RowMenuItem::Placeholder => run_handler!(self, "part.placeholder", &Map::new()),
                 RowMenuItem::GoToSource => self.props_go_to_source(&row),
                 RowMenuItem::DefinePotential => self.act_potential_draw(&Map::new()),
                 RowMenuItem::CpUnused { on } => {

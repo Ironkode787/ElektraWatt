@@ -10,6 +10,7 @@ use crate::properties::{
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
+use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, ShellModel, failed, string_param};
 use crate::strings;
 use ew_api::commands::SetProjectSettings;
@@ -114,7 +115,7 @@ impl ShellModel {
             if let Some(i) = use_ {
                 params.insert("use".to_owned(), json!(i));
             }
-            return self.act_part_choose(&params);
+            return run_handler!(self, "part.choose", &params);
         }
         // A bus line's Cable and Plugs rows open its Cable form (doc 10 §2.7).
         if matches!(&row.route, crate::properties::EditRoute::Command { command } if command == "bus.cable") {
