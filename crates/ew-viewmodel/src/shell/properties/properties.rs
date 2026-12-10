@@ -518,7 +518,7 @@ impl ShellModel {
             &|id, kind, path| p.session.stored_field_json(kind, id, path),
         );
         self.made_from_in_words(&mut sheet);
-        Self::people_in_rows(&mut sheet);
+        crate::shell::title_block_paths::people_in_rows(&mut sheet);
         self.own_fields_in_rows(&mut sheet);
         if sheet.sections.iter().any(|s| s.kind == "project") {
             self.lists_frame_in_row(&mut sheet, &form_choices(&p.session));

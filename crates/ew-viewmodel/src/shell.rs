@@ -116,6 +116,8 @@ mod wire_colours;
 mod prompts;
 // The revision dialogs' view state.
 mod revision_state;
+// The title-block paths a cell shows and the people it can print.
+mod title_block_paths;
 // The words of what the library operations refuse.
 mod refusals;
 // The frame: the state every area uses, with the methods that use only it.
