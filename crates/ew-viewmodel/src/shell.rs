@@ -1572,7 +1572,7 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Ends the shell at the end of a run or of the window (also on a log-off): a clean project is closed, a dirty
     /// one keeps its journal. The journal of unsaved work is deleted only by a clean close or an explicit Discard;
     /// any other exit leaves it for the next open to offer (crash-recovery semantics, doc 05 section 8).
