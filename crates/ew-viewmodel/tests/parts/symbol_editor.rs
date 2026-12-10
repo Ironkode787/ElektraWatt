@@ -471,7 +471,7 @@ fn an_import_over_an_unsaved_drawing_says_why() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     drawn(&mut shell, "Kept");
     let file = json!({"path": tmp.0.join("other.symbol.json")});
-    let mut import = |shell: &mut ShellModel| {
+    let import = |shell: &mut ShellModel| {
         shell.run_said(
             Some("parts.import"),
             |s| s.dispatch("parts.import", &file),
