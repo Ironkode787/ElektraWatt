@@ -21,6 +21,7 @@ use crate::key;
 use crate::shell::copies::{draw_valves_params, valve_copies};
 use crate::shell::creation::VALVE_TERMINAL;
 use crate::shell::forms::text_param;
+use crate::shell::whole::run_handler;
 use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -113,7 +114,7 @@ impl ShellModel {
         if let Some(valve) = valve.filter(|_| self.canvas().is_some() && !seated) {
             let mut pick = Map::new();
             pick.insert("function".into(), Value::String(valve.to_string()));
-            let _ = self.act_place_pick(&pick);
+            let _ = run_handler!(self, "place.pick", &pick);
         }
         Outcome::Done
     }
@@ -410,7 +411,7 @@ impl ShellModel {
                 Some(main) => {
                     let mut pick = Map::new();
                     pick.insert("function".into(), Value::String(main.to_string()));
-                    self.act_place_pick(&pick)
+                    run_handler!(self, "place.pick", &pick)
                 }
                 None => self.arm_terminal_box(terminal),
             },
@@ -531,7 +532,7 @@ impl ShellModel {
             Ok(true) => {
                 let mut pick = Map::new();
                 pick.insert("function".into(), Value::String(function.to_string()));
-                self.act_place_pick(&pick)
+                run_handler!(self, "place.pick", &pick)
             }
             Ok(false) => Outcome::Done,
             Err(out) => out,

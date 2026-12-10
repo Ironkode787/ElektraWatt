@@ -1209,7 +1209,7 @@ impl ShellModel {
                         params.insert("function".into(), f.clone());
                     }
                     params.insert("page".into(), page);
-                    self.act_fluid_draw_solenoid(&params)
+                    run_handler!(self, "fluid.draw_solenoid", &params)
                 }
             };
         }
