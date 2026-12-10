@@ -7,9 +7,9 @@
 //! in one command with the toast, the edit policy with the card and its stale rule, the editors' refusals and the
 //! read-only rules.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, done, refused, state};
 use ew_viewmodel::properties::{Provenance, RowValue, find_row};
@@ -190,7 +190,10 @@ fn a_strips_terminals_get_a_part_in_one_command() {
     done(&mut shell, "props.focus", json!({}));
     done(&mut shell, "props.edit", json!({"row": "device/parts[0].part"}));
     assert!(
-        matches!(shell.dialog(), Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(_)))),
+        matches!(
+            shell.dialog(),
+            Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::PartChoose(_)))
+        ),
         "the part dialog"
     );
     done(&mut shell, "part.pick", json!({ "part": other }));

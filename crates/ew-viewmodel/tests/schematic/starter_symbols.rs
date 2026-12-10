@@ -6,8 +6,8 @@
 //! auxiliary symbol joins a device by the join chooser. The table [`PATHS`] must name every starter symbol, so a
 //! symbol added later fails the test until it has a path. The device's "Add" menu is not built; no path uses it.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use std::collections::BTreeSet;
 

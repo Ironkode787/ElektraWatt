@@ -6,8 +6,8 @@
 //! opens the list and a toast says how many devices have no part and are not listed; its Select them selects exactly
 //! the devices that the check's "Device without part" group names, so Edit ▸ Choose part… gives them one.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use std::collections::BTreeSet;
 

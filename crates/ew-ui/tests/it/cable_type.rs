@@ -3,9 +3,9 @@
 
 //! New cable type…: a cable part made where the cable is made, in a small form, by the window's own path.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support::Tmp;
 use crate::wires_and_cables::{click, key, new_project, select_both, two_named_wires, two_wires};
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use ew_ui::visual::{Driver, Input};
 use ew_viewmodel::shell::{Dialog, Outcome};

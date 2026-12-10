@@ -6,9 +6,9 @@
 //! the dialog specifications and the UI strings; the palette lists no action it cannot run from the window and
 //! gives each result its breadcrumb; the outcome words.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
 use ew_viewmodel::strings::Key;
 

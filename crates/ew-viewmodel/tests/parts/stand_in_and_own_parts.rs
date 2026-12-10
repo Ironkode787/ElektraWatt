@@ -6,8 +6,8 @@
 //! dialog with its field; Make variable says what it is; Remove from my parts library… in the search under "delete
 //! part" and "remove part"; New part… on the PLC tab. On the sample's 102, its contactor -102Q1.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, done};
 use ew_viewmodel::command_bar::command_bar;

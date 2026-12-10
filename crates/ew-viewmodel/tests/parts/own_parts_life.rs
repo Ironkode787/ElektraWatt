@@ -7,8 +7,8 @@
 //! goes to My parts with the parts of his own it names; a device takes a part with what it names; a part is one row
 //! wherever it is listed; no message names a part by an internal identifier.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, done, toast};
 use ew_viewmodel::ew_api::parts::Lives;

@@ -6,8 +6,8 @@
 //! refusal under its field) and Save as macro…'s value-set table (add, rename, remove, save; an invalid cell
 //! is refused naming the set and the variable), in the shell on copies of the sample with a fixture user library.
 
-use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 
 use std::path::Path;
 

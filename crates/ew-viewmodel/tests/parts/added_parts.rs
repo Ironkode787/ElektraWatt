@@ -6,8 +6,8 @@
 //! arms a contact of the added part; Replace part…'s "Add it to … instead"; Remove part; and a piece's pin named in its
 //! drawing. Every part here is made in Parts by the test, on a writable copy of the sample, folio 101.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, at, done, state, tables};
 use ew_api::output::TableRep;
@@ -218,7 +218,9 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     // Add part…
     done(&mut s, "part.choose", json!({"add": true}));
     match s.dialog() {
-        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => assert_eq!(c.title(), format!("Add a part to {tag}")),
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
+            assert_eq!(c.title(), format!("Add a part to {tag}"))
+        }
         other => panic!("the part dialog: {other:?}"),
     }
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));

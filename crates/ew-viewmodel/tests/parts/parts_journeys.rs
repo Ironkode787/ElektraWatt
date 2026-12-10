@@ -5,8 +5,8 @@
 //! part… asks What is it? first; a card's start presets the sheet; the person types what the journey names and saves.
 //! The part is then offered where its kind is offered, and Ready for lacks nothing for what the journey makes it for.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common::{Tmp, cursor, done, form, grid_point, tables};
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;
@@ -613,7 +613,9 @@ fn back_with_changes_not_saved_asks_save_discard_or_stay() {
     assert!(
         matches!(
             s.dialog(),
-            Some(ew_viewmodel::shell::Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
+            Some(ew_viewmodel::shell::Dialog::Parts(
+                PartsDialog::ConfirmLeavePart { .. }
+            ))
         ),
         "Back asks first"
     );

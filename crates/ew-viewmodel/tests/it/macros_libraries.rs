@@ -8,9 +8,9 @@
 //! library and refuses headless), Update… (the bulk card of `library.update`), Make variable, and `navigator.show`
 //! (shows the pane asked for).
 
-use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 
 use std::path::Path;
 

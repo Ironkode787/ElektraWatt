@@ -6,8 +6,8 @@
 //! chosen one (doc 08 §6.3); the part dialog's Type not known yet… gives the selected devices a placeholder part, and a
 //! real part chosen later for one of them replaces it on all (doc 07 §3.3). On a writable copy of the sample, folio 102.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, done, failed, tables};
 use ew_viewmodel::shell::{Dialog, Mode, ShellModel};

@@ -7,8 +7,8 @@
 //! "sensor"; its contactor's description names an auxiliary normally open contact while its main function is the
 //! coil, and its pushbutton's main function is a normally open contact.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, done, refused};
 use ew_viewmodel::dialogs::spec;

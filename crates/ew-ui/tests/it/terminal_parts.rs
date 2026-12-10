@@ -8,8 +8,8 @@
 //! terminals without one, and Add terminal carries it on. A terminal's EW-CORE-041 is read where the window shows it,
 //! in the header of its Properties.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use egui::{Key, Modifiers, PointerButton, Pos2};
 use egui_kittest::Harness;
@@ -186,7 +186,10 @@ fn entry<'h>(h: &'h Harness<'_, App>, at: Pos2, label: &'h str) -> egui_kittest:
 /// chosen for the person).
 fn choose_part(h: &mut Harness<'static, App>, number: &str) {
     assert!(
-        matches!(h.state().shell().dialog(), Some(Dialog::Parts(PartsDialog::PartChoose(_)))),
+        matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Parts(PartsDialog::PartChoose(_)))
+        ),
         "the part dialog"
     );
     h.event(egui::Event::Text(number.to_owned()));

@@ -6,9 +6,9 @@
 //! parts. The window's own path: clicks and keys on a new project at 1920 × 1080. Not here: a module part nothing
 //! draws, greyed in the next project's station catalogue (`ew-viewmodel`'s `own_parts.rs`).
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::relays_paste_and_ip_wires::{click, key, typed};
 use crate::support::Tmp;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use ew_ui::visual::Driver;
 use ew_viewmodel::ew_api::library::LibraryTiers;
@@ -739,7 +739,10 @@ fn a_part_of_ones_own_is_corrected_and_the_next_placement_takes_it() {
     d.settle();
     press(&mut d, "Save");
     assert!(
-        matches!(d.shell_mut().dialog(), Some(Dialog::Parts(PartsDialog::SavePart(_)))),
+        matches!(
+            d.shell_mut().dialog(),
+            Some(Dialog::Parts(PartsDialog::SavePart(_)))
+        ),
         "Save asks first: the placed switch is drawn anew"
     );
     assert_eq!(

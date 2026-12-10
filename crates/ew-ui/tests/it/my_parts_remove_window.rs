@@ -5,9 +5,9 @@
 //! so the sheet's button opens a confirmation whose Primary is Cancel; Cancel returns to Parts and
 //! leaves the part in My parts, Remove takes it out. The window's own path: clicks on a new project at 1920 × 1080.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::own_parts::{edit_part, new_project, press};
 use crate::support::Tmp;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use ew_viewmodel::shell::{Dialog, Outcome};
 use serde_json::json;

@@ -8,8 +8,8 @@
 //! reads as it did. The Route and Arrange cards are in `wiring.rs`; the macro, Update library and Part cards in
 //! `macros_libraries.rs`, where their scenes are.
 
-use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use crate::common;
+use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 
 use common::{Tmp, done, select_ids};
 use ew_viewmodel::ew_api::Text;

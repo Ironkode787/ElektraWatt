@@ -6,8 +6,8 @@
 //! entry from the keyboard alone (override the description of folio 101, see the finding, reset, undo), the exact
 //! counts of the window host, and the accessible-name walker after every step.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::support;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;

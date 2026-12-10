@@ -8,9 +8,9 @@
 //! target snapping, Shift and the 1 mm grid; -201K1-Q2's slot on Rail 2 against `layout.place_assembly`; Tab and
 //! Shift+Tab, the live region, the nudges, R, X, Delete, Lock and Unlock.
 
-use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use crate::common;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use common::{Tmp, at, done, refused, state};
 use ew_api::output::{PanelTables, Uuid};
