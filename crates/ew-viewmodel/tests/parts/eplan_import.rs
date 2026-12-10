@@ -8,6 +8,7 @@
 use crate::common::{SAMPLE, Tmp, copy_dir, done, library_tiers};
 
 use ew_viewmodel::shell::{Dialog, EplanStep, Mode, ShellModel};
+use ew_viewmodel::{key, strings};
 use serde_json::json;
 use std::path::Path;
 
@@ -145,6 +146,24 @@ fn an_edz_s_parts_come_into_parts_as_a_set_and_save_writes_my_parts() {
     let (new, changed, same, _) = again.counts();
     assert_eq!((new, changed), (0, 0), "{:#?}", again.rows);
     assert!(same > 0);
+    s.shutdown();
+}
+
+/// A parts file that cannot be read ends its read in the banner with the words that name it, and no set stands in Parts:
+/// the read's end comes after the step that started it, so the window shows its failure there.
+#[test]
+fn an_edz_that_cannot_be_read_says_so_at_its_read_s_end() {
+    let tmp = Tmp::new("eplan-unreadable");
+    let mut s = on_sample(&tmp);
+    s.dismiss_banner();
+    let missing = tmp.0.join("absent.edz");
+    done(&mut s, "parts.import", json!({"path": missing.to_string_lossy()}));
+    s.wait_jobs();
+    assert_eq!(
+        s.banner().map(str::to_owned),
+        Some(strings::format(key!("error-import-read"), &["absent.edz"]))
+    );
+    assert!(s.import_set().is_none());
     s.shutdown();
 }
 
