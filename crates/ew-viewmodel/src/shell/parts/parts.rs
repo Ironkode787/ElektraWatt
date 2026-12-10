@@ -30,7 +30,7 @@ use serde_json::{Map, Value};
 use super::State;
 use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
-use crate::shell::parts_place::ImportSet;
+use crate::shell::parts_place_state::ImportSet;
 use crate::shell::refusals::catalog_error_words;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_param};
@@ -240,7 +240,7 @@ impl Area<State> {
         let parts_too =
             |e: &str| matches!(e, "csv" | "xlsx" | "dxf") || crate::shell::EplanKind::of(e).is_some();
         let symbol = match extension.as_deref() {
-            Some(e) if crate::shell::symbol_editor::FILE_EXTENSIONS.contains(&e) && !parts_too(e) => true,
+            Some(e) if crate::shell::symbol_document::FILE_EXTENSIONS.contains(&e) && !parts_too(e) => true,
             Some("csv" | "xlsx") => false,
             _ => drawing,
         };

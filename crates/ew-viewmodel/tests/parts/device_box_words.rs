@@ -6,7 +6,7 @@
 
 use crate::common::{Tmp, actual_size, done, own_open};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::symbol_editor::DeviceBox;
+use ew_viewmodel::shell::symbol_document::DeviceBox;
 use serde_json::json;
 
 fn device_box(s: &ShellModel) -> &DeviceBox {

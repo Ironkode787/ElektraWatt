@@ -16,8 +16,8 @@ use super::IdSourceFactory;
 use super::{
     Dialog, DispatchEntry, Focus, HistoryMarker, Mode, NavRename, Outcome, PaletteState, Project, Prompt,
     PromptRequest, Record, SessionCalls, ShellConfig, StatusNote, canvas_actions, collab, failed, glossary,
-    imports, keymaps, navigation, navigators, pages, palette, parts_map, parts_place, said, string_param,
-    symbol_editor, wire_colours, workspaces,
+    imports, keymaps, navigation, navigators, pages, palette, parts_map, parts_place_state, said,
+    string_param, symbol_document, wire_colours, workspaces,
 };
 use crate::area::CanvasArea;
 use crate::key;
@@ -27,9 +27,9 @@ use crate::strings;
 
 /// The shell's state that every area uses: every field of the shell but the areas' states.
 pub struct Frame {
-    pub(in crate::shell) symbol_editor: Option<symbol_editor::SymbolEditor>,
+    pub(in crate::shell) symbol_editor: Option<symbol_document::SymbolEditor>,
     /// Parts, the one place for parts, while it is shown.
-    pub(in crate::shell) parts_place: Option<Box<parts_place::PartsPlace>>,
+    pub(in crate::shell) parts_place: Option<Box<parts_place_state::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
     /// session is the project's (parts' `parts_session`).
     pub(in crate::shell) parts_alone: Option<Box<Session>>,

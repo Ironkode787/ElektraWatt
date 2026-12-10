@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 use super::part_dialog::{card_fields, draft_refusal};
 use crate::key;
 use crate::properties::PartCard;
-use crate::shell::parts_place::ManySheet;
+use crate::shell::parts_place_state::ManySheet;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, Prompt, failed, flag, string_param};
 use crate::strings;

@@ -51,7 +51,7 @@ mod context_menu;
 pub mod part_chooser;
 pub mod parts;
 pub mod parts_map;
-pub mod parts_place;
+pub mod parts_place_state;
 mod schematic;
 pub mod start;
 // What File ▸ Import… takes and the state of its cards and jobs.
@@ -89,7 +89,7 @@ mod palette;
 mod row_ops;
 mod table;
 pub use start::recent::{LastOpened, RecentRow, StartPage, StartsFrom};
-pub mod symbol_editor;
+pub mod symbol_document;
 pub mod what_picker;
 pub use start::templates::{NewProjectDialog, StartLine, TemplateRow, TemplatesDialog};
 pub mod outputs;

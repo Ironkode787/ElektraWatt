@@ -9,7 +9,7 @@ use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, vec2};
 use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::PartScope;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts_place::{OpenSheet, PartsPlace};
+use ew_viewmodel::shell::parts_place_state::{OpenSheet, PartsPlace};
 use ew_viewmodel::{key, strings};
 
 use crate::app::Event;
@@ -120,8 +120,8 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
             let missing = open
                 .missing
                 .as_ref()
-                .map(|m| ew_viewmodel::shell::parts_place::Says {
-                    kind: ew_viewmodel::shell::parts_place::SaysKind::Warning,
+                .map(|m| ew_viewmodel::shell::parts_place_state::Says {
+                    kind: ew_viewmodel::shell::parts_place_state::SaysKind::Warning,
                     line: m.clone(),
                     whole: m.clone(),
                 });
@@ -167,8 +167,8 @@ fn on_a_bus_page(
             .filter(|(_, s)| !s.is_empty())
             .map(|(key, sockets)| strings::format(key, &[&sockets.join(", ")]))
             .collect();
-            let says = (!lines.is_empty()).then(|| ew_viewmodel::shell::parts_place::Says {
-                kind: ew_viewmodel::shell::parts_place::SaysKind::Warning,
+            let says = (!lines.is_empty()).then(|| ew_viewmodel::shell::parts_place_state::Says {
+                kind: ew_viewmodel::shell::parts_place_state::SaysKind::Warning,
                 line: lines.join(" "),
                 whole: lines.join("\n"),
             });
@@ -245,7 +245,7 @@ pub(super) fn ready_for(ui: &mut Ui, title: &str, ready: &[ew_viewmodel::ew_api:
     use ew_viewmodel::ew_api::part_fields::Readiness;
     let t = theme::current(ui.ctx());
     let focused = crate::parts_sheet::focused_field(ui.ctx())
-        .map(|f| ew_viewmodel::shell::parts_place::declared_path(&f));
+        .map(|f| ew_viewmodel::shell::parts_place_state::declared_path(&f));
     // A heading a screen reader names: where Ready for starts.
     ui.label(RichText::new(title).font(theme::font(&t.type_label)))
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, title));

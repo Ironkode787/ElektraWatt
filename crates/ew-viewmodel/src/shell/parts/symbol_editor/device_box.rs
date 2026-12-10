@@ -3,12 +3,14 @@
 
 //! The actions of the device box (doc 07 §2.5, §5.6: Arrange…): `parts.draw {what: box}`, `part.pin`, `part.box_size`,
 //! `part.box_select` and the drawing's own actions while a box is arranged, on the box of
-//! [`crate::shell::symbol_editor::DeviceBox`].
+//! [`crate::shell::symbol_document::DeviceBox`].
 
 use crate::shell::Frame;
 use crate::shell::Outcome;
 use crate::shell::parts::State;
-use crate::shell::symbol_editor::{DeviceBox, SIDES, SymbolEditor, from_words, names_locked, trim_mm, words};
+use crate::shell::symbol_document::{
+    DeviceBox, SIDES, SymbolEditor, from_words, names_locked, trim_mm, words,
+};
 use crate::shell::whole::Area;
 use crate::{key, strings};
 use ew_api::PartSheet;

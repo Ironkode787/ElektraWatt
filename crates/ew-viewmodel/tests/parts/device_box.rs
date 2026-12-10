@@ -9,7 +9,7 @@ use crate::common::{
     self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, save_asked, tables,
 };
 use ew_api::geometry::Dir;
-use ew_viewmodel::shell::symbol_editor::{DeviceBox, side_word};
+use ew_viewmodel::shell::symbol_document::{DeviceBox, side_word};
 use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::json;
 

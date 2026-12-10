@@ -11,7 +11,7 @@ use super::*;
 /// channels, its ports or its symbol lists them, with the sentence that says where they come from.
 pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) {
     use ew_viewmodel::ew_api::part_box::{PinsFrom, pin_roles};
-    use ew_viewmodel::shell::symbol_editor::role_words;
+    use ew_viewmodel::shell::symbol_document::role_words;
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.label(RichText::new(strings::text(key!("part-pins"))).font(theme::font(&t.type_body_strong)));
@@ -164,7 +164,7 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
     use ew_viewmodel::ew_api::{channel_kind_words, plc_role_words};
     let t = theme::current(ui.ctx());
     let mut save = false;
-    let label = |m: &str| ew_viewmodel::shell::parts_place::plc_label(m).to_owned();
+    let label = |m: &str| ew_viewmodel::shell::parts_place_state::plc_label(m).to_owned();
     let message = |ui: &mut Ui, m: &str| {
         if let Some(text) = field_message(d, &format!("plc.{m}")) {
             ui.colored_label(t.error.color32(), text);
@@ -336,7 +336,7 @@ pub(super) fn cable_section(
 ) -> bool {
     let t = theme::current(ui.ctx());
     let mut save = false;
-    let label = |m: &str| ew_viewmodel::shell::parts_place::cable_label(m).to_owned();
+    let label = |m: &str| ew_viewmodel::shell::parts_place_state::cable_label(m).to_owned();
 
     let send = |events: &mut Vec<Event>, field: &str, value: String| {
         events.push(Event::Action(
@@ -461,7 +461,7 @@ pub(super) fn cable_section(
 pub(super) fn plug_section(
     ui: &mut Ui,
     d: &ew_viewmodel::ew_api::PartSheet,
-    plug: ew_viewmodel::shell::parts_place::BusPart,
+    plug: ew_viewmodel::shell::parts_place_state::BusPart,
     events: &mut Vec<Event>,
 ) {
     let t = theme::current(ui.ctx());
@@ -558,7 +558,7 @@ pub(super) fn bus_section(
     if d.bus.is_empty() {
         ui.label(RichText::new(strings::text(key!("part-bus-none"))).color(t.text_secondary.color32()));
     }
-    let label = |m: &str| ew_viewmodel::shell::parts_place::bus_label(m).to_owned();
+    let label = |m: &str| ew_viewmodel::shell::parts_place_state::bus_label(m).to_owned();
     if !d.bus.is_empty() {
         // The columns share the row; the remove button keeps its own width.
         let gap = t.space_2;

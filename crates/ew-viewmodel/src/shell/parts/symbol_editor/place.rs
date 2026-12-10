@@ -12,8 +12,8 @@
 
 use crate::shell::Frame;
 use crate::shell::parts::State;
-use crate::shell::parts_place::{Origin, SymbolFound};
-use crate::shell::symbol_editor::{
+use crate::shell::parts_place_state::{Origin, SymbolFound};
+use crate::shell::symbol_document::{
     BOX, BusDrawing, Drawing, GRID_STEPS, PageDrawing, PieceDrawing, SymbolEditor, name_words, symbol_error,
     what_kinds, words,
 };

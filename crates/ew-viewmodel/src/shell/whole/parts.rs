@@ -20,8 +20,8 @@ use crate::shell::parts::part_dialog::ReplaceWords;
 use crate::shell::parts::parts_place::PartMenu;
 use crate::shell::parts::stock::StockPlace;
 use crate::shell::parts_map::PartsMap;
-use crate::shell::parts_place::{ImportSet, ManySheet, Origin, PartsPlace};
-use crate::shell::symbol_editor::{Sheet, SymbolEditor};
+use crate::shell::parts_place_state::{ImportSet, ManySheet, Origin, PartsPlace};
+use crate::shell::symbol_document::{Sheet, SymbolEditor};
 use crate::shell::{MacroVariable, Outcome};
 
 impl Whole {

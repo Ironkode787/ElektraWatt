@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The actions of the symbol editor (doc 07 §5.6) on its drawing, [`crate::shell::symbol_editor::SymbolEditor`]: an
+//! The actions of the symbol editor (doc 07 §5.6) on its drawing, [`crate::shell::symbol_document::SymbolEditor`]: an
 //! import, its history, its tools and selection, a test placement, the save. Where the drawing opens and what its next
 //! step does is [`place`]'s.
 
 use super::State;
 use crate::notifications::{Note, NoteTone, back_to_editor};
 use crate::shell::Frame;
-use crate::shell::symbol_editor::{
+use crate::shell::symbol_document::{
     Clipboard, DISCIPLINES, Drawing, Item, SymbolEditor, TOOLS, damaged, edit_error, key_from_name,
     key_of_name, library_error, name_words, nm, symbol_error, text, words,
 };

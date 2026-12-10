@@ -4,7 +4,7 @@
 //! The parts area's state: the fields of the shell that only the files of this folder name.
 
 use super::macros::MacroState;
-use crate::shell::symbol_editor::Clipboard;
+use crate::shell::symbol_document::Clipboard;
 
 /// The fields of the shell that only the parts area reads and writes (`Areas::parts`).
 #[derive(Default)]

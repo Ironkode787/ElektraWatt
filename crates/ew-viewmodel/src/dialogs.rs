@@ -336,7 +336,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> D
                 .kept_symbol_editor()
                 .map(|e| match e.device_box().filter(|b| b.dirty()) {
                     Some(b) => b.title(),
-                    None => crate::shell::symbol_editor::name_words(&e.draft.symbol.name),
+                    None => crate::shell::symbol_document::name_words(&e.draft.symbol.name),
                 })
                 .unwrap_or_default()],
         ),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The part selection dialog's state (doc 07 §5.11): what `PartsDialog::PartChoose` holds and what Parts, opened from the
-//! dialog, returns to ([`Origin::Chooser`](super::parts_place::Origin::Chooser)). What the dialog does, its actions,
+//! dialog, returns to ([`Origin::Chooser`](super::parts_place_state::Origin::Chooser)). What the dialog does, its actions,
 //! is parts'.
 
 use crate::key;

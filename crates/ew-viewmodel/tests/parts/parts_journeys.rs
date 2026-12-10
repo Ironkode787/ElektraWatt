@@ -10,7 +10,7 @@ use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;
-use ew_viewmodel::shell::parts_place::Asking;
+use ew_viewmodel::shell::parts_place_state::Asking;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 

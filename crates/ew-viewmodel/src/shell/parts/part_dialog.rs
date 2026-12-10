@@ -26,7 +26,7 @@ use serde_json::{Map, Value};
 
 use crate::key;
 use crate::shell::part_chooser::PartChooser;
-use crate::shell::parts_place::{BusPart, declared_text, declared_word, field_label};
+use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Outcome, failed, flag, string_param};

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The actions of the symbol editor's Properties: `parts.field` on a row of the symbol's short sheet and `symbol.prop`,
-//! which sets a row for every selected thing that has it ([`crate::shell::symbol_editor::Sheet`]).
+//! which sets a row for every selected thing that has it ([`crate::shell::symbol_document::Sheet`]).
 
 use crate::key;
 use crate::shell::parts::State;
-use crate::shell::symbol_editor::{Item, Sheet, cp_texts_follow, value_of, words};
+use crate::shell::symbol_document::{Item, Sheet, cp_texts_follow, value_of, words};
 use crate::shell::whole::Area;
 use serde_json::{Map, Value, json};
 

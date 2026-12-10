@@ -24,7 +24,7 @@ use ew_viewmodel::command_bar::{ButtonKind, CommandButton, CommandSize};
 use ew_viewmodel::ew_api::symbols;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::symbol_editor::{SymbolEditor, TOOL_KEYS};
+use ew_viewmodel::shell::symbol_document::{SymbolEditor, TOOL_KEYS};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
@@ -78,7 +78,7 @@ pub(crate) struct EditorView {
     /// pointer move draws it, a change of the draft makes it again.
     outline: Option<(
         OutlineKey,
-        std::rc::Rc<ew_viewmodel::shell::symbol_editor::Outline>,
+        std::rc::Rc<ew_viewmodel::shell::symbol_document::Outline>,
     )>,
 }
 
@@ -667,7 +667,7 @@ impl EditorView {
     ) {
         let t = theme::current(ui.ctx());
         let draft = &editor.draft;
-        let symbol_name = ew_viewmodel::shell::symbol_editor::display_name(draft);
+        let symbol_name = ew_viewmodel::shell::symbol_document::display_name(draft);
         ui.label(crate::components::small_secondary(
             &t,
             label(key!("symbol-variants")),
@@ -874,7 +874,7 @@ impl EditorView {
             }
         };
         let piece = match &editor.purpose {
-            ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => Some(p),
+            ew_viewmodel::shell::symbol_document::Drawing::Piece(p) => Some(p),
             _ => None,
         };
         if piece.is_none() {
@@ -1088,11 +1088,11 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
 fn own_rows(
     ui: &mut Ui,
     editor: &SymbolEditor,
-    rows: &[ew_viewmodel::shell::symbol_editor::SheetRow],
+    rows: &[ew_viewmodel::shell::symbol_document::SheetRow],
     events: &mut Vec<Event>,
 ) {
     let mut own = Vec::new();
-    let name = ew_viewmodel::shell::symbol_editor::display_name(&editor.draft);
+    let name = ew_viewmodel::shell::symbol_document::display_name(&editor.draft);
     let choices = || editor.what_choices();
     panels::sheet_rows_with(
         ui,
@@ -1135,7 +1135,7 @@ fn short_sheet_lines(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, eve
     let grid = editor.draft.symbol.grid;
     let mut pins_on = ew_viewmodel::status::grid_words(grid.num() as i64, grid.den() as i64);
     // Drawn for a page on that page's grid: whose grid it is.
-    if let ew_viewmodel::shell::symbol_editor::Drawing::Page(page) = &editor.purpose
+    if let ew_viewmodel::shell::symbol_document::Drawing::Page(page) = &editor.purpose
         && page.grid == (grid.num(), grid.den())
     {
         pins_on = strings::format(key!("symbol-pins-on-page"), &[&pins_on, &page.folio]);
@@ -1165,7 +1165,7 @@ fn short_sheet_lines(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, eve
     // Parts drawn with it: the parts a page draws with this symbol, of his libraries and of the project.
     if matches!(
         editor.purpose,
-        ew_viewmodel::shell::symbol_editor::Drawing::Symbol
+        ew_viewmodel::shell::symbol_document::Drawing::Symbol
     ) && (editor.published().is_some() || editor.opened_from.is_some())
     {
         let parts = shell.drawing_parts();
@@ -1206,7 +1206,7 @@ fn piece_head(
     ui: &mut Ui,
     shell: &ShellModel,
     editor: &SymbolEditor,
-    piece: &ew_viewmodel::shell::symbol_editor::PieceDrawing,
+    piece: &ew_viewmodel::shell::symbol_document::PieceDrawing,
 ) {
     let t = theme::current(ui.ctx());
     let Some(open) = shell.parts_place().and_then(|p| p.sheet.as_ref()) else {
@@ -1234,7 +1234,7 @@ fn piece_head(
                 .map_or_else(|| row.what.clone(), |k| strings::render(&k.words));
             let symbol = if i == piece.index {
                 if editor.stored() && !editor.dirty() {
-                    ew_viewmodel::shell::symbol_editor::display_name(&editor.draft)
+                    ew_viewmodel::shell::symbol_document::display_name(&editor.draft)
                 } else {
                     label(key!("parts-piece-mine-not-saved")).to_owned()
                 }
@@ -1311,7 +1311,7 @@ fn piece_head(
 /// The drawing grid's step and Snap to grid; the tooltip names the connection grid that connection points
 /// keep to.
 fn grid_controls(ui: &mut Ui, editor: &SymbolEditor, events: &mut Vec<Event>) {
-    use ew_viewmodel::shell::symbol_editor::GRID_STEPS;
+    use ew_viewmodel::shell::symbol_document::GRID_STEPS;
     let words = |(num, den): (i64, i64)| ew_viewmodel::status::grid_words(num, den);
     let grid = editor.draft.symbol.grid;
     let tip = strings::format(
@@ -1386,7 +1386,7 @@ fn tool_items(
 mod tests {
     use super::*;
     use ew_viewmodel::ew_api::symbols::SymbolDraft;
-    use ew_viewmodel::shell::symbol_editor::Item;
+    use ew_viewmodel::shell::symbol_document::Item;
 
     /// A click on a text's glyphs, drawn before the rectangle around it, picks the text, the smaller item; a click on
     /// the line of the rectangle, which is not filled, picks it, a click inside it elsewhere nothing.

@@ -9,7 +9,7 @@
 //! changes for the project, a part only in this project in place); `parts.discard` drops the changes; `parts.own`
 //! makes a part of one's own from a part that is not; `parts.keep` puts a part only in this project into My parts;
 //! `parts.remove` takes a part out of My parts or out of the project; `parts.back` returns to where the person came
-//! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_editor`); the list's
+//! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_document`); the list's
 //! Symbols shelf lists the symbols to open.
 
 use super::State;
@@ -26,7 +26,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::PartCard;
 use crate::shell::Frame;
-use crate::shell::parts_place::{
+use crate::shell::parts_place_state::{
     Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, field_label, lives_word,
 };
 use crate::shell::whole::{Area, run_handler};

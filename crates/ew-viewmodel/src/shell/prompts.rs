@@ -252,7 +252,7 @@ impl Prompt {
                 None,
                 vec![filter(
                     strings::text(key!("prompt-symbol-filter")),
-                    &super::symbol_editor::FILE_EXTENSIONS,
+                    &super::symbol_document::FILE_EXTENSIONS,
                 )],
             ),
             Prompt::SaveSymbol => (

@@ -14,7 +14,11 @@ use crate::strings::Key;
 
 impl Area<State> {
     /// Parts' list and the open part (`parts_lines`), then where the open part stands in the project's workshop stock.
-    pub(crate) fn place_lines(&self, place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<String>) {
+    pub(crate) fn place_lines(
+        &self,
+        place: &crate::shell::parts_place_state::PartsPlace,
+        lines: &mut Vec<String>,
+    ) {
         parts_lines(place, lines);
         // Where the open part stands in the project's workshop stock.
         match self.open_stock_place() {
@@ -29,14 +33,14 @@ impl Area<State> {
     /// The drawing in Parts: its strip, its name and what keeps it from being saved.
     pub(crate) fn editor_lines(
         &self,
-        editor: &crate::shell::symbol_editor::SymbolEditor,
+        editor: &crate::shell::symbol_document::SymbolEditor,
         lines: &mut Vec<String>,
     ) {
         lines.push(format!("drawing \"{}\"", editor.strip().unwrap_or_default()));
         lines.push(format!(
             "  field \"{}\": \"{}\"",
             strings::text(key!("symbol-name")),
-            crate::shell::symbol_editor::display_name(&editor.draft)
+            crate::shell::symbol_document::display_name(&editor.draft)
         ));
         for issue in editor.draft.validate() {
             lines.push(format!(
@@ -87,7 +91,7 @@ impl Area<State> {
 
 /// The lines of Parts: its list's query and rows, then the open part's where it lives, its fields, its tables and
 /// forms.
-fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<String>) {
+fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut Vec<String>) {
     lines.push(format!(
         "parts \"{}\" scope {}",
         user(&place.query),
@@ -136,7 +140,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     let Some(open) = &place.sheet else {
         // New part…'s question: each card by its start's name and title, or the part to start from.
         match place.asking {
-            Some(crate::shell::parts_place::Asking::WhatIsIt) => {
+            Some(crate::shell::parts_place_state::Asking::WhatIsIt) => {
                 for s in ew_api::parts::STARTS {
                     if let Some(card) = s.card {
                         lines.push(format!(
@@ -147,7 +151,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
                     }
                 }
             }
-            Some(crate::shell::parts_place::Asking::LikeWhich) => {
+            Some(crate::shell::parts_place_state::Asking::LikeWhich) => {
                 lines.push(format!("  asks \"{}\"", strings::text(key!("parts-like-which"))));
             }
             None => {}
@@ -173,7 +177,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     for f in ew_api::identity_fields() {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::parts_place::field_label(f),
+            crate::shell::parts_place_state::field_label(f),
             user(d.text(f))
         ));
     }
@@ -184,7 +188,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
     for row in d.rows.iter().filter(|r| listed.contains(&r.group)) {
         lines.push(format!(
             "  field \"{}\" \"{}\"",
-            crate::shell::parts_place::field_label(row.path),
+            crate::shell::parts_place_state::field_label(row.path),
             user(&row.text)
         ));
     }
@@ -275,7 +279,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
         on_off(d.fork)
     ));
     for m in &d.messages {
-        let label = crate::shell::parts_place::field_label(&m.field);
+        let label = crate::shell::parts_place_state::field_label(&m.field);
         lines.push(format!(
             "  invalid \"{}\" \"{}\"",
             user(&label),
@@ -290,7 +294,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
 /// The lines of an import's set in Parts: the file and its counts; while it shows, a table's mapping (each column, its
 /// first value and the field it goes to, the map's refusal), each row with its chip and the sentence of What was read,
 /// and the shown row's fields.
-fn set_lines(shown: &crate::shell::parts_place::ImportSet, middle: bool, lines: &mut Vec<String>) {
+fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, lines: &mut Vec<String>) {
     let (new, changed, same, refused) = shown.set.as_ref().map_or((0, 0, 0, 0), |s| s.counts());
     lines.push(format!(
         "  set \"{}\" new {new} changed {changed} same {same} refused {refused}",

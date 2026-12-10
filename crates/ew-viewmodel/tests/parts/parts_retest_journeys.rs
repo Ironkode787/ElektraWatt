@@ -426,7 +426,7 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
     // Among the starter's accessories, his end plate is left out of their rows and counted at their heading.
     done(&mut s, "parts.find", json!({"scope": "all"}));
     let place = s.parts_place().expect("Parts");
-    let group = ew_viewmodel::shell::parts_place::ListGroup::Kind("accessory".to_owned());
+    let group = ew_viewmodel::shell::parts_place_state::ListGroup::Kind("accessory".to_owned());
     let (_, rows, _) = (place.list_groups().into_iter())
         .find(|(g, _, _)| *g == group)
         .expect("the accessories");

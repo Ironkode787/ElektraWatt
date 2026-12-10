@@ -438,10 +438,10 @@ impl Settings {
         dedup(&mut self.symbols_recent);
         self.symbols_recent.truncate(MAX_RECENT);
         // A word, a grid or a scope this version does not offer reads as none.
-        let what = crate::shell::symbol_editor::what_kinds();
+        let what = crate::shell::symbol_document::what_kinds();
         self.symbol_last_kind = (self.symbol_last_kind.take()).filter(|w| what.iter().any(|(k, _)| k == w));
         self.symbol_drawing_grid =
-            (self.symbol_drawing_grid).filter(|g| *g < crate::shell::symbol_editor::GRID_STEPS.len());
+            (self.symbol_drawing_grid).filter(|g| *g < crate::shell::symbol_document::GRID_STEPS.len());
         self.symbols_scope = (self.symbols_scope.take())
             .filter(|s| ew_api::parts::PartScope::ALL.iter().any(|p| p.word() == s));
         // The template of a file written before the list (one path) is a list of that one.

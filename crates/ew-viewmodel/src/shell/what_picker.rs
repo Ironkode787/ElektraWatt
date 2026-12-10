@@ -10,7 +10,7 @@ use crate::strings;
 /// One choice of a piece or symbol's "What it is" selector.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WhatChoice {
-    /// The starter function's key (or [`super::symbol_editor::BOX`] for a symbol device box).
+    /// The starter function's key (or [`super::symbol_document::BOX`] for a symbol device box).
     pub key: String,
     /// What it is, in the window's language.
     pub words: String,
@@ -72,7 +72,7 @@ pub fn filter_choices(filter: &str, for_symbol: bool) -> Vec<WhatChoice> {
             entries.insert(
                 0,
                 WhatChoice {
-                    key: super::symbol_editor::BOX.to_owned(),
+                    key: super::symbol_document::BOX.to_owned(),
                     words: box_words,
                     found_by: None,
                 },

@@ -11,7 +11,7 @@ use ew_viewmodel::ew_api::part_fields::{Feature, Readiness};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
-fn sheet(s: &ShellModel) -> &ew_viewmodel::shell::parts_place::OpenSheet {
+fn sheet(s: &ShellModel) -> &ew_viewmodel::shell::parts_place_state::OpenSheet {
     s.parts_place()
         .and_then(|p| p.sheet.as_ref())
         .expect("a part open")

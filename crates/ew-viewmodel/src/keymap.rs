@@ -329,7 +329,7 @@ pub fn key_contexts(shell: &crate::shell::ShellModel) -> Vec<Context> {
 /// the binding takes no key press now. Under the symbol editor the canvas's bindings take only the editor's keys:
 /// those that choose its tools and those that act on its selection as on a page's (doc 16a P8).
 pub fn context_takes(contexts: &[Context], context: Context, action: &str) -> Option<usize> {
-    use crate::shell::symbol_editor::{EDIT_KEYS, TOOL_KEYS};
+    use crate::shell::symbol_document::{EDIT_KEYS, TOOL_KEYS};
     let at = contexts.iter().position(|c| *c == context)?;
     let editor_key =
         TOOL_KEYS.iter().any(|(_, a)| *a == action) || EDIT_KEYS.iter().any(|(a, ..)| *a == action);
