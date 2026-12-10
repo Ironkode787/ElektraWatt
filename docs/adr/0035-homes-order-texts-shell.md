@@ -228,8 +228,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
    decision 6: `act_plc_export_file`, which has no row, from plc's own `act_plc_export` in `creation/forms.rs` (its
    test 2), and `act_open_picker` with a typed mode from the handler of `bus.put_station` (plc's, test 2; Black box
    has no row) and from `command_tabs.rs`, which hands on the mode it is given (test 6). An area's direct call of a
-   frame file's handler (outputs' of `act_messages_show`) stays a direct call: it is a call down to a frame
-   function, not a crossing. The documentation of `ActionMeta` ("an
+   frame file's handler that is `Frame`'s (outputs' of `act_messages_show`) stays a direct call through `Deref`: it is
+   a call down to a frame function, not a crossing; one still `ShellModel`'s or the whole's is called as its row
+   calls it (test 1). The documentation of `ActionMeta` ("an
    action runs only through `ShellModel::dispatch`") and of `Handler` becomes untrue inside the crate; the frame's
    package rewords it: outside the crate an action runs only through `dispatch`, inside it a row's handler also
    runs alone through `run_handler!`.
