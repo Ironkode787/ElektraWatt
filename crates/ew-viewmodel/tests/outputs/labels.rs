@@ -101,6 +101,8 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     let cables = cables.name;
     let dir = tmp.0.join("labels");
     done(&mut s, "labels.write", json!({ "dir": dir.to_string_lossy() }));
+    // Export, done, answered the dialog, which closed (doc 16a §6.12).
+    assert!(s.dialog().is_none(), "{:?}", s.dialog());
     let written: Vec<String> = std::fs::read_dir(&dir)
         .expect("the folder")
         .map(|e| e.expect("an entry").file_name().to_string_lossy().into_owned())
@@ -112,7 +114,8 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     assert_eq!(toast.actions(), ["open", "show_folder"]);
     let text = std::fs::read_to_string(dir.join(&wires.name)).expect("the wire markers' file");
     assert!(text.starts_with("\u{feff}Line\r\n-101Q1:1\r\n"), "{text}");
-    // Nothing ticked: Export is refused in words.
+    // Nothing ticked: Export is refused in words, and the dialog stays.
+    done(&mut s, "labels.show", json!({}));
     for f in labels(&s).files.clone().expect("the files") {
         done(&mut s, "labels.tick", json!({ "file": f.name, "on": false }));
     }
@@ -120,6 +123,7 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
         refused(&mut s, "labels.write", json!({ "dir": "x" })),
         "reason-labels-none"
     );
+    labels(&s);
     done(&mut s, "ui.dismiss", json!({}));
     // Workshop settings: the project's Properties at its Workshop rows, the label file's among them in a line.
     done(&mut s, "workshop.settings", json!({}));
@@ -128,6 +132,9 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     assert!(d.contains("CSV with semicolons · Line"), "{d}");
     // Generic columns fills the form with the generic profile; Apply gives the project the generic one back.
     done(&mut s, "labels.columns", json!({}));
+    done(&mut s, "labels.columns", json!({ "generic": true }));
+    // Pressed again it changes nothing, and the form stays: Generic columns works inside it, it does not answer it
+    // (doc 16a §6.12).
     done(&mut s, "labels.columns", json!({ "generic": true }));
     let form = common::form(&s);
     let file = form.fields.iter().find(|f| f.name == "file").expect("File");

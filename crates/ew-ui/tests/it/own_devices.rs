@@ -378,14 +378,11 @@ fn waiting(d: &mut Driver) -> Vec<String> {
         .collect()
 }
 
-/// Item 3: a card goes behind a station where a person puts it. In a project with the starter CPU and a head station
-/// of one's own, a card placed beside the head station is attached to it; one placed on a page without a station
-/// waits, and its toast says where it gets one. Its row in the PLC panel dragged onto the head station's row attaches
-/// it.
-#[test]
-fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
-    let tmp = Tmp::new();
-    let mut d = new_project(&tmp);
+/// A project with the starter CPU and a head station of one's own, a card placed beside the head station (attached to
+/// it) and a second placed on a page without a station, which waits while the station chooser asks which station
+/// takes it: the driver, the head station's tag and the second card's.
+fn chooser_over_a_waiting_card(tmp: &Tmp) -> (Driver, String, String) {
+    let mut d = new_project(tmp);
     make_head_station(&mut d, "HEAD-DP");
     make_card(&mut d, "DI8-24", "1-32");
     place_box(&mut d, "EW-GEN-CPU-2", (10, 10), (20, 16));
@@ -441,6 +438,17 @@ fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
         ),
         "the station chooser"
     );
+    (d, head, second)
+}
+
+/// Item 3: a card goes behind a station where a person puts it. In a project with the starter CPU and a head station
+/// of one's own, a card placed beside the head station is attached to it; one placed on a page without a station
+/// waits, and its toast says where it gets one. Its row in the PLC panel dragged onto the head station's row attaches
+/// it.
+#[test]
+fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
+    let tmp = Tmp::new();
+    let (mut d, head, second) = chooser_over_a_waiting_card(&tmp);
     // Its describe lines, schematic's read of its lens: the paragraph as a label.
     let paragraph = ew_viewmodel::strings::text(ew_viewmodel::key!("choose-station-text"));
     let text = d.shell_mut().describe();
@@ -475,6 +483,43 @@ fn a_card_goes_behind_the_station_it_is_placed_beside_or_dragged_onto() {
     assert!(waiting(&mut d).is_empty(), "the dragged card is attached");
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(toast, format!("Attached {second} to {head}."));
+}
+
+/// A station's button in the station chooser attaches the card and closes the chooser (doc 16a §6.12): the
+/// dialog's button ran its action and it was done. Refused, the chooser stays, the refusal said in it.
+#[test]
+fn the_station_chooser_closes_when_its_station_s_button_attached_the_card() {
+    let tmp = Tmp::new();
+    let (mut d, _, second) = chooser_over_a_waiting_card(&tmp);
+    let chooser = d.shell_mut().dialog().cloned();
+    let refused = json!({"station": "00000000-0000-0000-0000-000000000000"});
+    // Run and said as the window runs a button's action.
+    let outcome = d.shell_mut().run_said(
+        Some("plc.attach_cards"),
+        |s| s.dispatch("plc.attach_cards", &refused),
+        |_| false,
+    );
+    assert_ne!(outcome, Outcome::Done);
+    d.settle();
+    assert_eq!(d.shell_mut().dialog().cloned(), chooser, "refused, the chooser stays");
+    let shell = d.shell_mut();
+    assert!(
+        shell.dialog_refusal().or(shell.message_banner()).is_some(),
+        "with the refusal in words"
+    );
+    let station = {
+        let shell = d.shell_mut();
+        let dialog = shell.dialog().expect("the chooser").clone();
+        ew_viewmodel::dialogs::spec(&dialog, shell).primary.label
+    };
+    // A frame painted after the dispatches, so that the labels are the window's now.
+    d.input(&Input::Hover { at: (900, 600) });
+    d.settle();
+    press(&mut d, &station);
+    assert!(d.shell_mut().dialog().is_none(), "the chooser closed");
+    assert!(waiting(&mut d).is_empty(), "the card is attached");
+    let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.starts_with(&format!("Attached {second} to ")), "{toast}");
 }
 
 /// Item 1: the starter CPU and a head station of one's own (such as an IM 152), each placed from the device browser on

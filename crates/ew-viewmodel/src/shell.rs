@@ -1286,8 +1286,14 @@ impl ShellModel {
         // The context before the action is kept for the history entries it commits.
         let context = self.take_context();
         self.tools.notes_before = self.notes.newest_serial();
+        // The dialog a button of it answers with this action closes when the action is done and leaves it as it was;
+        // refused, it stays with the refusal in words (`run_said`).
+        let answered = self.answered_dialog(action);
         let outcome = (meta.handler)(self, p);
         self.keep_contexts(context);
+        if outcome == Outcome::Done {
+            self.close_answered(answered);
+        }
         // The canvases follow the pages and the revision the action left (section 6.1), and a
         // busy tool is escaped when its canvas changed; the property grid fetches its sheet when its
         // key changed.
@@ -1491,6 +1497,27 @@ impl Whole {
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
+    }
+
+    /// The open dialog as it stands (its generation, itself and the path asked for) where a button of it answers it
+    /// with `action` ([`crate::dialogs::DialogSpec::answered_by`]).
+    fn answered_dialog(&self, action: &str) -> Option<(u64, Dialog, Option<PromptRequest>)> {
+        let dialog = self.dialog.as_ref()?;
+        crate::dialogs::spec(dialog, self)
+            .answered_by(action)
+            .then(|| (self.dialog_gen, dialog.clone(), self.prompt.clone()))
+    }
+
+    /// Closes the dialog `answered` kept before its action ran, when the action left it as it was: no other dialog in
+    /// its place, no change to it, no path asked for first (the action runs again with the path).
+    fn close_answered(&mut self, answered: Option<(u64, Dialog, Option<PromptRequest>)>) {
+        if let Some((generation, dialog, prompt)) = answered
+            && self.dialog_gen == generation
+            && self.dialog.as_ref() == Some(&dialog)
+            && self.prompt == prompt
+        {
+            self.dialog = None;
+        }
     }
 }
 

@@ -250,6 +250,8 @@ fn the_editor_records_refuses_shadows_resets_and_round_trips() {
         "keymap.export",
         json!({"path": file.to_string_lossy()}),
     );
+    // Shortcuts, whose Primary is Close, is a place to work in: its Export done leaves it open (doc 16a §6.12).
+    assert!(shell.keymap_editor_open());
     done(
         &mut shell,
         "keymap.record",

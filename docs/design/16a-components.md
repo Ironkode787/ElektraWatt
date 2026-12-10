@@ -347,7 +347,13 @@ Modal only when the work cannot continue without the answer (doc 16 §4.1). `col
 `type.body`, at most three short paragraphs, facts as a two-column label and value list; **footer** with buttons
 right-aligned in the platform's order (Windows: Primary then Secondary; Linux: Secondary then Primary), a
 destructive action left-aligned and apart from the others. Escape cancels; Enter runs the Primary; the first focus is
-the Primary unless it is destructive. No close cross: Cancel is the way out.
+the Primary unless it is destructive. No close cross: Cancel is the way out. **A button that runs an action answers
+the dialog:** done, and the dialog left as it was (no other dialog in its place, no path asked for first), the dialog
+closes, the station chooser after its station, an export after Export; refused, it stays with the refusal in words.
+This holds for every action button of a dialog whose Primary answers it, and for the destructive step of a
+confirmation; one rule in the shell's dispatch (`DialogSpec::answered_by`). A dialog whose Primary is Close is a place
+to work in and stays (Keyboard shortcuts' Import and Export, Text styles' Standard sizes, About's links), as does a
+button that fills its dialog (the Label file form's Generic columns).
 
 **A floating overlay is no dialog:** the browser (§5.6), the command palette, the Join chooser,
 the junction editor, the text popup, Show changes and the notifications log close by Escape, by a click beside them

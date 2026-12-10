@@ -53,6 +53,9 @@ pub struct DialogButton {
     /// The icon drawn before its label (an icon key of the window's set), where the design gives it one: a footer's
     /// New company standard… and Add from a folder…, the entries of a company standard's More menu.
     pub icon: Option<&'static str>,
+    /// Whether its action works inside the dialog, which stays open when it is done (Generic columns fills the Label
+    /// file form); every other action button answers a dialog whose Primary answers it ([`DialogSpec::answered_by`]).
+    pub stays: bool,
 }
 
 impl DialogButton {
@@ -63,6 +66,7 @@ impl DialogButton {
             disabled: None,
             tip: None,
             icon: None,
+            stays: false,
         }
     }
 
@@ -125,6 +129,17 @@ impl DialogSpec {
     /// a Primary in `color.error` (doc 16a §6.2).
     pub fn confirms_destruction(&self) -> bool {
         self.danger.is_some() && self.primary.cancels()
+    }
+
+    /// Whether a button of the dialog answers it with `action`, so that the dialog closes when the action is done
+    /// (doc 16a §6.12): the destructive step of a confirmation, and every action button of a dialog whose Primary
+    /// answers it (a station of the station chooser). A dialog whose Primary is Close is a place to work in (Shortcuts'
+    /// Import and Export, Text styles' Standard sizes, About's Documentation): its actions leave it open, as does a
+    /// button that [`DialogButton::stays`]. The buttons at the footer's left answer nothing.
+    pub(crate) fn answered_by(&self, action: &str) -> bool {
+        let runs = |b: &DialogButton| !b.stays && matches!(b.answer, DialogAnswer::Action(a, _) if a == action);
+        self.danger.as_ref().is_some_and(runs)
+            || (!self.primary.cancels() && std::iter::once(&self.primary).chain(&self.secondary).any(runs))
     }
 }
 
@@ -549,10 +564,13 @@ fn form_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
     if form.action == "labels.columns" {
         secondary.insert(
             0,
-            DialogButton::new(
-                key!("labels-generic"),
-                DialogAnswer::Action("labels.columns", json!({ "generic": true })),
-            ),
+            DialogButton {
+                stays: true,
+                ..DialogButton::new(
+                    key!("labels-generic"),
+                    DialogAnswer::Action("labels.columns", json!({ "generic": true })),
+                )
+            },
         );
     }
     // Create enclosure draws an enclosure the location has, and off a panel layout page makes the page.
