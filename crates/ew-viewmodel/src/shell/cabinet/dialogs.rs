@@ -40,7 +40,7 @@ impl CabinetOrigin {
     }
 
     /// The transcript's word (`cabinet`, `arrange`, `part`).
-    pub(crate) fn word(&self) -> &'static str {
+    pub(in crate::shell) fn word(&self) -> &'static str {
         match self {
             CabinetOrigin::Route(_) => "cabinet",
             CabinetOrigin::Arrange(_) => "arrange",

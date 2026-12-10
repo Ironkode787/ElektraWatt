@@ -66,7 +66,7 @@ pub enum PartsCardOrigin {
 
 impl PartsCardOrigin {
     /// The transcript's word (`macro`).
-    pub(crate) fn word(&self) -> &'static str {
+    pub(in crate::shell) fn word(&self) -> &'static str {
         match self {
             PartsCardOrigin::Macro(_) => "macro",
         }

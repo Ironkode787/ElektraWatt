@@ -552,7 +552,7 @@ impl Area<State> {
     /// `tag.frozen` ← `{"text": <its product designation>, "sign": "shown"}`, all in one `fields.set_many` through the
     /// preview and the policy (rule 2 opens the card). Each device's product designation is the derived tag row of its
     /// own sheet: one `Session::property_sheet` call per device, on this action only (as "set all").
-    pub(super) fn freeze_devices(&mut self, section: &SheetSection, row: &PropRow) -> Outcome {
+    fn freeze_devices(&mut self, section: &SheetSection, row: &PropRow) -> Outcome {
         let project = or_return!(crate::shell::gated(&self.project));
         let mut edits: Vec<SetFields> = Vec::new();
         for t in &section.targets {

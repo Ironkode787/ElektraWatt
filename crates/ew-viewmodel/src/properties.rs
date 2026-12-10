@@ -182,13 +182,13 @@ pub(crate) const ADOPT_ROW: &str = "frame/frame.adopt";
 pub(crate) const LISTS_FRAME_ROW: &str = "project/lists.form";
 
 /// The row path of a field of the project's own: `own.<key>`.
-pub const OWN: &str = "own.";
+pub(crate) const OWN: &str = "own.";
 
 /// The row of Project properties ▸ Fields of your own that makes a new field.
-pub const OWN_NEW_ROW: &str = "project/own.new";
+pub(crate) const OWN_NEW_ROW: &str = "project/own.new";
 
 /// Whether `row` is a field of the project's own or the row that makes one.
-pub fn is_own_row(row: &PropRow) -> bool {
+pub(crate) fn is_own_row(row: &PropRow) -> bool {
     row.path.starts_with(OWN)
 }
 

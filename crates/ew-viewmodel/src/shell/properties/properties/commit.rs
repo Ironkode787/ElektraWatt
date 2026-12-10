@@ -363,7 +363,7 @@ impl Area<State> {
     /// A layout row: one `Session::layout_edit` of the row's text, through the commit
     /// path of every edit (one preview, the policy, the commit); the text on show again builds no command, and a text
     /// that does not read stays under the row in words.
-    pub(super) fn commit_layout_row(
+    fn commit_layout_row(
         &mut self,
         section: &crate::properties::SheetSection,
         row: &crate::properties::PropRow,
@@ -519,7 +519,7 @@ impl Area<State> {
 
     /// The Group row of terminals: one `StripEdit::GroupLabel` over the section's terminals, through
     /// the commit path of every edit (one preview, the policy, the commit or the card); the same text builds no command.
-    pub(super) fn commit_group_label(
+    fn commit_group_label(
         &mut self,
         section: &crate::properties::SheetSection,
         row: &crate::properties::PropRow,
@@ -815,7 +815,7 @@ impl Area<State> {
     /// refusal's text: its preview must succeed and change the device's printed tag; the tag comes from that preview's
     /// derived tag change and the counter from the device's `tag.counter` in the preview's after-state. `None` for several targets, another field, a proposal whose preview
     /// fails, or one that changes no tag (a refusal the cleared counter does not cure).
-    pub(super) fn tag_proposal_for(&mut self, edit: &PendingEdit) -> Option<crate::properties::TagProposal> {
+    fn tag_proposal_for(&mut self, edit: &PendingEdit) -> Option<crate::properties::TagProposal> {
         if edit.kind != "device" || edit.path != "tag.letter" || edit.targets.len() != 1 {
             return None;
         }
@@ -868,7 +868,7 @@ impl Area<State> {
     /// `text` typed into one device's Tag field names another device the device's one
     /// representation can join (`Session::join_proposal`): the rename is refused and the error line proposes the join,
     /// accepted by `props.accept_tag_proposal` ("Join -K1"). `None` otherwise (the field's other behaviour).
-    pub(super) fn propose_join(&mut self, section: &SheetSection, key: &str, text: &str) -> Option<Outcome> {
+    fn propose_join(&mut self, section: &SheetSection, key: &str, text: &str) -> Option<Outcome> {
         let [device] = section.targets.as_slice() else {
             return None;
         };

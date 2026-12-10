@@ -80,12 +80,7 @@ impl Area<State> {
     }
 
     /// Opens the editor of `key` for `action` (Edit or Override) with `buffer`, else the value's text.
-    pub(in crate::shell) fn begin_edit(
-        &mut self,
-        key: &str,
-        action: RowAction,
-        buffer: Option<String>,
-    ) -> Outcome {
+    pub(super) fn begin_edit(&mut self, key: &str, action: RowAction, buffer: Option<String>) -> Outcome {
         self.ensure_row_visible(key, false);
         let Some((section, row)) = self.props_find(key) else {
             return failed(key!("error-no-row"), &[key]);
@@ -491,7 +486,7 @@ impl Area<State> {
 
     /// The row after `key` (`step` 1) or before it (−1) in the sheet's visible order whose value is typed in its
     /// field: one that can be edited now, not a checkbox and not a form's button. `None` at the sheet's end.
-    pub(super) fn typed_row_after(&self, key: &str, step: i64) -> Option<String> {
+    fn typed_row_after(&self, key: &str, step: i64) -> Option<String> {
         let sheet = self.property_grid.sheet.clone()?;
         let rows = self.properties_rows();
         let here = rows.iter().position(|r| r.row.key == key)?;

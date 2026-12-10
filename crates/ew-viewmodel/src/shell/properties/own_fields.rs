@@ -29,7 +29,7 @@ const FIELD_RENAME: &str = "field.rename";
 
 /// The key of the field of the project's own that row `key` shows (`page/own.order` → `order`); `None` for another row
 /// and for the row that makes one.
-pub fn own_key(key: &str) -> Option<&str> {
+pub(super) fn own_key(key: &str) -> Option<&str> {
     let (_, rest) = key.split_once('/')?;
     rest.strip_prefix(OWN).filter(|_| key != OWN_NEW_ROW)
 }
@@ -43,7 +43,7 @@ impl Area<State> {
     /// The project's sheet gets a row per field of the whole project with its value, and the row New field of your
     /// own…; a page's sheet a row per field of each page with the page's value (the value of several pages when it is
     /// the same, else that they differ). Both stand in the group Fields of your own.
-    pub(in crate::shell) fn own_fields_in_rows(&self, sheet: &mut PropertySheet) {
+    pub(super) fn own_fields_in_rows(&self, sheet: &mut PropertySheet) {
         let Some(project) = self.project.as_ref() else {
             return;
         };
@@ -124,7 +124,7 @@ impl Area<State> {
     /// A value typed into a field's row, in the window's language: its project's or pages' value lists written whole
     /// (`fields.set_many` of `user_props`, `ew_api::output::typed_own_values`), an empty text removing the value; the row New field of your own… opens its form. `None` for
     /// another row.
-    pub(in crate::shell) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
+    pub(super) fn commit_own_field(&mut self, key: &str, text: &str) -> Option<Outcome> {
         if key == OWN_NEW_ROW {
             self.property_grid.edit = None;
             return Some(self.act_field_new(&Map::new()));
@@ -291,7 +291,7 @@ fn text_field(name: &'static str, label_key: crate::strings::Key<'static>, value
 
 /// New field of your own…'s form: its name, whether it has one value for the whole project or one for each page, and its
 /// value now.
-pub(in crate::shell) fn new_field_form() -> FormDialog {
+fn new_field_form() -> FormDialog {
     FormDialog {
         action: FIELD_NEW,
         title_key: key!("form-field-new-title"),
