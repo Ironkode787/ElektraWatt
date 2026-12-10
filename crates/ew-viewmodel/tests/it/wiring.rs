@@ -15,8 +15,8 @@ use common::{
     Tmp, actual_size, at, canvas, click_at, cursor, describe_line, done, grid_point, refused, sheet, tables,
 };
 use ew_api::output::{PageTables, TableConnection, TableCp, TableEnd};
-use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::tools::route_edit::GripMove;
 use ew_viewmodel::tools::{MarkerKind, OverlayItem, WireKind};
 use serde_json::{Value, json};
